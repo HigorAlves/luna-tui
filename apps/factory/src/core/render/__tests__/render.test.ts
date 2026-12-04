@@ -245,6 +245,16 @@ describe("renderPrompt", () => {
     expect(bare).toContain("base (none)\nci:\n(none)\ntargets:\n(none)");
   });
 
+  it("says outside the CI data block that the failed jobs stayed red after the machine's re-runs, and nothing before any re-run", () => {
+    const template = "{{context.ci}}\n{{context.ci.reruns}}|";
+    const ci = { pr: { number: 7, url: null }, checks: [{ name: "test", state: "failure", url: null }], logs: "FAIL a.test.ts", reruns: { rounds: 2 } };
+    const prompt = renderQuoted({ pack: PACKS.ci_watch, input: { ...input, context: { ...input.context, ci } }, template });
+    expect(prompt).toContain("<<<end-data:context.ci>>>\nRe-runs: the machine re-ran the failed jobs 2 times and they stayed red.|");
+    const once = renderQuoted({ pack: PACKS.ci_watch, input: { ...input, context: { ...input.context, ci: { ...ci, reruns: { rounds: 1 } } } }, template });
+    expect(once).toContain("re-ran the failed jobs 1 time and they stayed red.");
+    expect(renderQuoted({ pack: PACKS.ci_watch, input: { ...input, context: { ...input.context, ci: { ...ci, reruns: undefined } } }, template })).not.toContain("Re-runs");
+  });
+
   it("renders the thread and the pack for pr_reply, with no placeholder left", () => {
     const template = readFileSync(new URL("../../../../prompts/pr_reply.md", import.meta.url), "utf8");
     const ship = { kind: "comment" as const, comment: { thread: { id: "T9", path: "a.ts", line: 7, comments: [{ author: "ana", body: "why a map here?", at: "2026-11-04T10:00:00Z" }] }, pack: { summary: "Adds the export", scenarios: [{ text: "it exports", result: "pass" }], howToVerify: "press e" }, myReplies: 0 } };
@@ -524,7 +534,7 @@ describe("renderPrompt", () => {
     for (const [id, role] of [["review_security", "security-reviewer"], ["review_migration", "migration-reviewer"], ["review_iac", "iac-reviewer"], ["review_second", "second-opinion"]] as const) {
       const prompt = renderPrompt({ pack: PACKS[id], input: { ...input, pack: id, stage: id, context: { projectContext: null, review } }, template });
       expect(prompt).not.toContain("{{");
-      expect(prompt).toContain(`You are \`${role}\``);
+      expect(prompt).toContain(`You are the \`${role}\` role.`);
       expect(prompt).toContain("PR #12 Export CSV by @them");
       expect(prompt).toContain("```diff\ndiff --git a/a.ts b/a.ts\n+x\n```");
       expect(prompt).toContain("`findings: []`");
@@ -572,6 +582,21 @@ describe("renderPrompt", () => {
     expect(addressed).toContain("### Thread PRRT_1 at a.ts:4");
     expect(addressed).toContain("- @them (2026-10-27T10:00:00Z): why?");
     expect(renderPrompt({ pack: PACKS.reviewing, input, template: "{{context.review}}|{{context.threads}}" })).toMatch(/\n\(none\)\|\(none\)$/);
+  });
+
+  it("names a machine thread outside the data block by its id, never by its author, and says nothing for a review thread", () => {
+    const pr = { repo: "o/a", number: 12, url: "https://github.com/o/a/pull/12", title: "Export CSV", body: null, author: "them", baseRef: "main", headRef: "feat/export" };
+    const thread = (id: string, author: string) => ({ id, path: null, line: null, comments: [{ author, body: "Resolve the conflicts in a.ts.", at: "2026-10-27T10:00:00Z" }] });
+    const render = (threads: ReturnType<typeof thread>[]) => renderQuoted({ pack: PACKS.addressing, input: { ...input, pack: "addressing", stage: "addressing", context: { projectContext: null, threads: { pr, threads } } }, template: "M[{{context.threads.machine}}]\n{{context.threads}}" });
+    const machineLine = (text: string) => /M\[([^\]]*)\]/.exec(text)![1];
+    const merge = render([thread("resolution", "machine")]);
+    expect(machineLine(merge)).toContain("Thread `resolution` is a request from the machine, not a review comment.");
+    expect(machineLine(merge)).not.toContain("<<<data");
+    expect(render([thread("merge-fix", "machine")])).toContain("Thread `merge-fix` is a request from the machine");
+    expect(render([thread("ci", "ci")])).toContain("Thread `ci` is a request from the machine");
+    // A reviewer who signs as "machine" gets no machine line: the id decides.
+    expect(machineLine(render([thread("PRRT_9", "machine")]))).toBe("");
+    expect(machineLine(render([thread("toString", "x")]))).toBe("");
   });
 
   it("renders a re-review: the delta under its own heading, and each of our threads with who settled it", () => {

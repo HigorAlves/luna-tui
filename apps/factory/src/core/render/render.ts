@@ -135,6 +135,18 @@ const threadsText = (threads: StageInput["context"]["threads"]): string => {
   return `${prLine(threads.pr)}\n\n${list.join("\n\n") || "(no unresolved threads)"}`;
 };
 
+/** The machine's own line for each thread whose id the machine set (a merge resolution, a merge repair, a red CI after ship), printed outside the
+ *  data block. Chosen by the id, never by the author text: a GitHub thread id never takes these values (BV-023). */
+const MACHINE_THREADS: Readonly<Record<string, string>> = {
+  resolution:
+    "Thread `resolution` is a request from the machine, not a review comment. The machine merged the base into the branch, and git left conflict markers in the files that the thread lists. Resolve every conflict in those files and change no other file. Keep this ticket's change and what the base added. Remove every marker line. Remove a file that one side deleted with `git rm <path>`. Then commit with plain `git commit`.",
+  "merge-fix":
+    "Thread `merge-fix` is a request from the machine, not a review comment. After the machine merged the base, the checks that the thread lists fail on the merged tree. Correct them. Change only the files that had conflicts and the files that this ticket's branch changes. Keep this ticket's change and what the base added. Then commit with plain `git commit`.",
+  ci: "Thread `ci` is a request from the machine, not a review comment: a check fails on this pull request. The text of the thread describes the failure. Correct its cause.",
+};
+const machineThreadsText = (threads: StageInput["context"]["threads"]): string =>
+  (threads?.threads ?? []).flatMap((t) => (Object.hasOwn(MACHINE_THREADS, t.id) ? [MACHINE_THREADS[t.id]!] : [])).join("\n");
+
 /** The inbox batch, as slack_triage reads it: one block per item, context and matches inline. */
 const slackText = (slack: StageInput["context"]["slack"]) => {
   if (!slack) return { me: NONE, watches: NONE, rules: NONE, items: NONE };
@@ -1016,7 +1028,10 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.labels}}": labelsText(input.context.labels),
     "{{context.blastRadius}}": bullets(input.context.blastRadius),
     "{{context.ci}}": ciText(input.context.ci),
+    // The machine's own fact, outside the data block: the failed jobs stayed red after its re-runs (BV-011).
+    "{{context.ci.reruns}}": input.context.ci?.reruns ? `Re-runs: the machine re-ran the failed jobs ${input.context.ci.reruns.rounds} time${input.context.ci.reruns.rounds === 1 ? "" : "s"} and they stayed red.` : "",
     "{{context.review}}": reviewText(input.context.review),
+    "{{context.threads.machine}}": machineThreadsText(input.context.threads),
     "{{context.threads}}": threadsText(input.context.threads),
     "{{context.ship}}": shipText(input.context.ship),
     "{{context.retro}}": retroText(input.context.ship),

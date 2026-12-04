@@ -292,7 +292,7 @@ export function buildStageInput(opts: {
   testsCommit?: { sha: string; files: string[] };
   /** For e2e: the repo's QA targets from luna.yaml. */
   qaTargets?: QaTarget[];
-  /** For implementing and verifying: the repo's checks from luna.yaml. */
+  /** For implementing, verifying, ui_design and addressing: the repo's checks from luna.yaml. */
   checks?: CheckSpec[] | null;
   /** For design_spec and ui_design: the card's design reference, composed by the machine. */
   design?: DesignContext | null;
@@ -429,7 +429,7 @@ export function buildStageInput(opts: {
       ...(pack === "verifying" && opts.coverage ? { coverage: opts.coverage } : {}),
       ...((pack === "e2e" || pack === "a11y_audit" || pack === "recording") && opts.qaTargets ? { qaTargets: opts.qaTargets } : {}),
       ...(VIDEO_PACKS.has(pack) && opts.video ? { video: opts.video } : {}),
-      ...((pack === "implementing" || pack === "verifying" || pack === "ui_design") && opts.checks ? { checks: opts.checks } : {}),
+      ...((pack === "implementing" || pack === "verifying" || pack === "ui_design" || pack === "addressing") && opts.checks ? { checks: opts.checks } : {}),
       ...((pack === "reviewing" || pack === "compliance_review" || isReviewHelper(pack)) && opts.review ? { review: opts.review } : {}),
       ...(pack === "compliance_review" && opts.compliance ? { compliance: opts.compliance } : {}),
       ...(pack === "docs_drift" && opts.docsDrift ? { docsDrift: opts.docsDrift } : {}),
