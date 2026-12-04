@@ -470,7 +470,7 @@ export function evidenceStage(deps: EvidenceStageDeps): StageRunner {
         // 22 of them checked by tests or by reading, asked for 25 demo scenes and fell back to captures).
         scenarios: browserCases(approvedCases(context.approvals)),
         record: task.record ?? null,
-        pack: { summary: facts_.summary, howToVerify: facts_.howToVerify, risk: facts_.risk },
+        pack: { summary: facts_.summary, howToVerify: facts_.howToVerify, risk: facts_.risk, commitSha },
         e2eDir: facts.qaDir,
         target: target ? { name: target.name, baseUrl: target.baseUrl, credential: target.credential ?? null } : null,
         fixCards: card ? [card] : [],

@@ -1658,7 +1658,7 @@ export type VideoFixCard = z.infer<typeof VideoFixCard>;
 export const VideoContext = z.object({
   scenarios: z.array(TestCase),
   record: TriageRecord.nullable(),
-  pack: z.object({ summary: z.string(), howToVerify: z.string(), risk: Risk.nullable() }),
+  pack: z.object({ summary: z.string(), howToVerify: z.string(), risk: Risk.nullable(), /** The commit the Evidence Pack is of: the timeline's `meta.commit`. */ commitSha: z.string().optional() }),
   /** `steps.jsonl` lines from the browser run, capped at 400. */
   steps: z.array(z.string()).max(400),
   chapters: z.array(z.object({ title: z.string(), start: z.number() })),
@@ -1785,6 +1785,8 @@ export const StageInput = z.object({
     sweepFailures: z.array(z.object({ name: z.string(), tail: z.string() })).optional(),
     /** Where the task branch forked from the repo; verifying diffs against it. */
     baseCommit: z.string().nullable().optional(),
+    /** verifying, in a fix round on a shipped PR: the commit the fix started from and the one line of what the review asked (a reviewer's words: data). */
+    fixDelta: z.object({ base: z.string(), request: z.string() }).optional(),
     /** verifying: how many approved scenarios are browser checks the e2e stage runs after Verify (left out of `testCases`). */
     browserScenarios: z.number().int().nonnegative().optional(),
     /** implementing: locked test files a person approved changing, after the implementer's test-change request named them. */

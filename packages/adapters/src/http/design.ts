@@ -76,7 +76,7 @@ export function designRoutes(deps: DesignRoutes) {
     if (!deps.qaImage) return fail(c, 503, "qa_image_missing", "the QA image is not built on this machine (pnpm runner-qa:build)");
     if (!deps.runs) return agentsOff(c);
     try {
-      const result = await deps.runs.run({ pack: "a11y_audit", ...(engine ? { engine } : {}), context: { a11y: { level: settings.a11y.level } } }, "board", c.req.raw.signal, { readRepo: repo, qa: { repoPath: repo, target } });
+      const result = await deps.runs.run({ pack: "a11y_audit", ...(engine ? { engine } : {}), context: { a11y: { level: settings.a11y.level, target } } }, "board", c.req.raw.signal, { readRepo: repo, qa: { repoPath: repo, target } });
       const answer = A11yAuditAnswer.parse(result.answer);
       const mapped = a11yFindings(answer.findings, settings.a11y);
       const report: A11yReport = { kind: "audit", target: target.name, level: settings.a11y.level, mode: settings.a11y.mode, findings: mapped.findings, pages: answer.pages, notes: mapped.notes };

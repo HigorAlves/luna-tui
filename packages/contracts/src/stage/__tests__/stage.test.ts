@@ -720,7 +720,7 @@ describe("the video packs", () => {
   });
 
   it("recording is the demo recorder: the QA skills and a browser job's commands, 40 turns, 20 minutes", () => {
-    expect(video("recording")).toMatchObject({ agent: "demo-recorder", skills: ["demo-recording", "qa-targets", "playwright-qa"], writable: true, maxTurns: 40, timeoutMs: 1_200_000, effort: "medium", template: "recording.md", engines: { default: "claude:sonnet", allowed: ["claude:sonnet"] } });
+    expect(video("recording")).toMatchObject({ agent: "demo-recorder", skills: ["demo-recording"], writable: true, maxTurns: 40, timeoutMs: 1_200_000, effort: "medium", template: "recording.md", engines: { default: "claude:sonnet", allowed: ["claude:sonnet"] } });
     expect(video("recording").access.commands).toEqual(expect.arrayContaining(["node", "npx", "npx playwright", "ffmpeg", "curl", "command -v"]));
   });
 

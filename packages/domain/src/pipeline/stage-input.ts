@@ -269,6 +269,8 @@ export function buildStageInput(opts: {
   projectContext?: string | null;
   /** Where the task branch forked from the repo; verifying diffs against it. */
   baseCommit?: string | null;
+  /** verifying in a fix round: the fix's base commit and what the review asked; the run checks only that fix. */
+  fixDelta?: { base: string; request: string };
   /** For ci_watch: the PR, checks and failed-run log the host fetched. */
   ci?: CiContext | null;
   /** The repo's PIPELINE.md holds test_design's cases out of implementing's input, so the
@@ -402,6 +404,7 @@ export function buildStageInput(opts: {
       ...((pack === "implementing" || pack === "ui_design") && opts.scenarioTests?.length ? { scenarioTests: opts.scenarioTests } : {}),
       ...(pack === "implementing" && opts.sweepFailures?.length ? { sweepFailures: opts.sweepFailures.slice(0, SWEEP_FAILURES_MAX).map((f) => ({ name: safe(f.name).slice(0, 60), tail: safe(f.tail.slice(-SWEEP_TAIL_CAP)).slice(-SWEEP_TAIL_CAP) })) } : {}),
       baseCommit: opts.baseCommit ?? null,
+      ...(pack === "verifying" && opts.fixDelta ? { fixDelta: opts.fixDelta } : {}),
       ...((pack === "implementing" || pack === "verifying") && plan && isDocsOnly((plan.slices ?? []).flatMap((s) => (s as { touchpoints?: string[] }).touchpoints ?? [])) ? { docsOnly: true } : {}),
       ...(pack === "verifying" && opts.testsCommit ? { testsCommit: opts.testsCommit } : {}),
       ...(pack === "implementing" && opts.unlockedTests?.length ? { unlockedTests: opts.unlockedTests } : {}),
@@ -501,7 +504,10 @@ export function buildContextPackInput(pack: ContextPackId, context: PackContext,
   const chat: ChatTriageContext | null = "chat" in context ? context.chat : null;
   const foreman: ForemanContext | null = "foreman" in context ? context.foreman : null;
   const design: DesignContext | null = "design" in context ? context.design : null;
-  const a11y: A11yContext | null = "a11y" in context ? context.a11y : null;
+  // An on-demand audit names its target: the prompt reads it as the QA targets, and the a11y context keeps only the level.
+  const a11yGiven: A11yContext | null = "a11y" in context ? context.a11y : null;
+  const a11y: A11yContext | null = a11yGiven ? (({ target: _target, ...rest }) => rest)(a11yGiven) : null;
+  const a11yTargets: QaTarget[] = a11yGiven?.target ? [a11yGiven.target] : [];
   const ticketChat: TicketChatContext | null = "ticketChat" in context ? context.ticketChat : null;
   const exceptions: ChangeExceptionsContext | null = "exceptions" in context ? context.exceptions : null;
   const access: AccessReviewContext | null = "access" in context ? context.access : null;
@@ -535,7 +541,7 @@ export function buildContextPackInput(pack: ContextPackId, context: PackContext,
     bridge: [],
     decisions: [],
     priorFindings: [],
-    context: { projectContext: null, ...(issue ? { issue } : {}), ...(chat ? { chat } : {}), ...(foreman ? { foreman } : {}), ...(design ? { design } : {}), ...(a11y ? { a11y } : {}), ...(ticketChat ? { ticketChat } : {}), ...(exceptions ? { exceptions } : {}), ...(access ? { access } : {}), ...(breach ? { breach } : {}), ...(capacity ? { capacity } : {}), ...(status ? { status } : {}), ...(postmortem ? { postmortem } : {}), ...(questionnaire ? { questionnaire } : {}), ...(vulns ? { vulns } : {}), ...(release ? { release } : {}), ...(plan ? { plan } : {}), ...(check ? { check } : {}), ...(evidence ? { evidence } : {}), ...(ship ? { ship } : {}), ...(dedup ? { dedup } : {}), ...(size ? { size } : {}), ...(split ? { split } : {}), ...(ticket ? { ticket } : {}), ...(conversation ? { conversation } : {}), ...(prLink ? { prLink } : {}), ...(propose ? { propose } : {}) },
+    context: { projectContext: null, ...(issue ? { issue } : {}), ...(chat ? { chat } : {}), ...(foreman ? { foreman } : {}), ...(design ? { design } : {}), ...(a11y ? { a11y } : {}), ...(a11yTargets.length ? { qaTargets: a11yTargets } : {}), ...(ticketChat ? { ticketChat } : {}), ...(exceptions ? { exceptions } : {}), ...(access ? { access } : {}), ...(breach ? { breach } : {}), ...(capacity ? { capacity } : {}), ...(status ? { status } : {}), ...(postmortem ? { postmortem } : {}), ...(questionnaire ? { questionnaire } : {}), ...(vulns ? { vulns } : {}), ...(release ? { release } : {}), ...(plan ? { plan } : {}), ...(check ? { check } : {}), ...(evidence ? { evidence } : {}), ...(ship ? { ship } : {}), ...(dedup ? { dedup } : {}), ...(size ? { size } : {}), ...(split ? { split } : {}), ...(ticket ? { ticket } : {}), ...(conversation ? { conversation } : {}), ...(prLink ? { prLink } : {}), ...(propose ? { propose } : {}) },
     limits: { maxTurns, timeoutMs },
     env: { LUNA_FACTORY: "1" },
   };

@@ -52,12 +52,11 @@ describe("the browser the machine launches", () => {
 });
 
 describe("the QA login helper", () => {
-  it("is installed in the QA image as qa-fill, and the e2e and recording prompts tell the agent to use only it for a credential", () => {
+  it("is installed in the QA image as qa-fill, and the e2e and a11y_audit prompts include the credential rule that names it", () => {
     expect(readFileSync(join(machineDir, "runner-qa", "Dockerfile"), "utf8")).toMatch(/COPY .*qa-fill\.mjs \/usr\/local\/bin\/qa-fill/);
-    for (const prompt of ["e2e", "recording"]) {
-      const text = readFileSync(join(machineDir, "..", "factory", "prompts", `${prompt}.md`), "utf8");
-      expect(text, prompt).toContain("qa-fill <selector> <VARIABLE>");
-      expect(text, prompt).toMatch(/never type, read, print or write a credential's value/);
-    }
+    const rule = readFileSync(join(machineDir, "..", "factory", "prompts", "fragments", "qa-credential.md"), "utf8");
+    expect(rule).toContain("qa-fill <selector> <VARIABLE>");
+    expect(rule).toMatch(/Do not type the value in a command\. Do not read, print, log or write the value/);
+    for (const prompt of ["e2e", "a11y_audit"]) expect(readFileSync(join(machineDir, "..", "factory", "prompts", `${prompt}.md`), "utf8"), prompt).toContain("{{> qa-credential}}");
   });
 });

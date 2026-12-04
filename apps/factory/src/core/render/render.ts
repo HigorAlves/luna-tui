@@ -661,6 +661,10 @@ const videoText = (video: StageInput["context"]["video"]) => ({
   report: jsonText(video?.report),
   transcript: txt(video?.transcript),
   sheets: bullets(video?.sheets),
+  // What the Evidence Pack will say, from the facts the machine assembled before the film: task.evidence is empty on a first film.
+  pack: video?.pack
+    ? [`Summary: ${video.pack.summary}`, `How to verify: ${video.pack.howToVerify}`, `Risk: ${video.pack.risk ?? "unknown"}`, `Commit: ${video.pack.commitSha ? video.pack.commitSha.slice(0, 7) : "unknown"}`].join("\n")
+    : NONE,
   fixCards: bullets(
     (video?.fixCards ?? []).map((c) => {
       const where = [c.t != null ? `t=${c.t}` : "", c.scene ? `scene=${c.scene}` : "", c.element ? `el=${c.element}` : ""].filter(Boolean).join(" ");
@@ -716,12 +720,12 @@ const retroText = (ship: StageInput["context"]["ship"]): string => {
     "|---|---|---|",
     `| size | ${r.predicted.size ?? "unknown"} | ${loc} lines changed (+${r.actual.added} -${r.actual.removed}) |`,
     `| estimated LOC | ${r.predicted.estLoc ?? "unknown"} | ${loc} |`,
-    `| risk | ${r.predicted.risk ?? "unknown"} | (see the pack) |`,
+    `| risk | ${r.predicted.risk ?? "unknown"} | (not recorded) |`,
     `| iterations | 0 retries | verify ${r.actual.retries.verify}, e2e ${r.actual.retries.e2e}, ci ${r.actual.retries.ci}, ${r.actual.retries.total} in all |`,
     `| escalations | 0 | ${r.actual.escalations} |`,
     `| format | (chosen at Evidence) | ${r.actual.format ?? "none"} |`,
     `| wall time | unknown | ${r.actual.durationMin === null ? "unknown" : `${r.actual.durationMin} min`} |`,
-    ...(r.predicted.urgency ? [`| urgency | ${r.predicted.urgency} | (see the pack) |`] : []),
+    ...(r.predicted.urgency ? [`| urgency | ${r.predicted.urgency} | (not recorded) |`] : []),
     "",
     `Stage runs: ${r.runs}`,
     ...(r.actual.overrides !== undefined ? [`A person changed what the machine made ${r.actual.overrides} time${r.actual.overrides === 1 ? "" : "s"}.`] : []),
@@ -765,6 +769,9 @@ function graphText(graph: StageInput["context"]["graph"]): string {
 /** Said to the implementer and Verify when every file the approved plan touches is documentation. */
 const DOCS_ONLY =
   "This change touches only documentation (the machine read it off the plan's files). Write no new test and no test file for it: a test of a markdown file measures the prose, not behaviour. Check each scenario by reading the files and the diff. Run a command only when a scenario's approach names one, and run only that command: never a package-wide or repository-wide suite (`pnpm test`, `cargo test`, `go test ./...`), which can run for many minutes and has nothing to say about prose. A command that has run for 5 minutes is not going to help: stop it and judge that scenario by reading. A test file this branch added that only checks the prose (written before this rule) is not the repo's: delete it.";
+/** Said to verifying in a fix round on a shipped PR: only the fix is checked, and the run commits nothing. */
+const fixDeltaText = (base: string): string =>
+  `\nThis run checks one fix on a shipped pull request, not the whole change. The fix is \`git diff ${base}..HEAD\`. Check that the fix does what the review asked: the request is below. Check that the fix breaks no criterion. Do not fail a criterion that the fix does not touch. In this run, add no test, write no file and do not commit: a commit stops the push of the fix.`;
 /** Said to the test designer when every file the plan touches is documentation. */
 const DOCS_ONLY_SCENARIOS =
   "This plan touches only documentation (the machine read it off the plan's files). Every scenario is a check a reviewer makes by reading the files or the diff, or the repo's existing command that already covers them: never a new test or test file, and never a command the repo does not have.";
@@ -905,6 +912,9 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.helper.base}}": helper.base,
     "{{context.helper.conflict}}": helper.conflict,
     "{{context.docsOnly}}": input.context.docsOnly ? DOCS_ONLY : "",
+    // A fix round on a shipped PR: the run checks that one fix, and its own commits would stop the push.
+    "{{context.fixDelta}}": input.context.fixDelta ? fixDeltaText(input.context.fixDelta.base) : "",
+    "{{context.fixDelta.request}}": input.context.fixDelta?.request ?? "",
     "{{context.plan.docsOnly}}": input.context.plan?.docsOnly ? DOCS_ONLY_SCENARIOS : "",
     // The machine's own words around a hex sha it checked; the files are the writer's, so they go in as data.
     "{{context.testsCommit}}": input.context.testsCommit
@@ -947,6 +957,7 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.video.transcript}}": video.transcript,
     "{{context.video.sheets}}": video.sheets,
     "{{context.video.fixCards}}": video.fixCards,
+    "{{context.video.pack}}": video.pack,
     "{{task.evidence}}": evidenceText(input.task.evidence),
     "{{context.slack.me}}": slack.me,
     "{{context.slack.watches}}": slack.watches,

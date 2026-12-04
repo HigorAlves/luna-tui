@@ -44,7 +44,8 @@ describe("agent definitions", () => {
       expect(defs[helper]!.model, helper).toBe("claude-sonnet-5-5");
       expect(defs[helper]!.tools).toEqual(["Read", "Glob", "Grep"]);
     }
-    for (const file of [join(ROOT, "prompts", "verifying.md"), join(ROLES, "verifier", "role.md")]) {
+    // The globs have one home: the verifying prompt's steps (the role keeps no copy).
+    for (const file of [join(ROOT, "prompts", "verifying.md")]) {
       const text = readFileSync(file, "utf8");
       for (const needle of ["`migration-reviewer`", "`iac-reviewer`", "`**/migrations/**`", "`*.sql`", "`**/prisma/schema.prisma`", "`*.tf`", "`**/k8s/**`", "`Dockerfile*`", "`docker-compose*.y*ml`", "AWSTemplateFormatVersion"]) expect(text, `${file}: ${needle}`).toContain(needle);
     }
