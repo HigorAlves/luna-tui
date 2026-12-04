@@ -293,7 +293,7 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
         async (s) => {
           const id = s.id!;
           const output = reds[id];
-          if (output === undefined) return { id, verdict: "missing", problems: [`${id}: no red reported; run its test and report the failing output with scenario_red`], fixes: [`${id}: no red reported. Run its test and report the failure with mcp__luna__scenario_red.`], outcomes: [] };
+          if (output === undefined) return { id, verdict: "missing", problems: [`${id}: no red reported; run its test and report the failing output with scenario_red`], fixes: [`${id}: no red reported. Run its test and report the failure with \`scenario_red\`.`], outcomes: [] };
           // A summary of the failure ("./testing/harness missing (lambda not built)") is no output: neither the machine nor the judge can read it.
           if (!RUNNER_LINE.test(output)) {
             const summary = `${id}: the reported red is a summary, not the runner's own lines; run the test and paste the runner's own error lines with their file paths`;

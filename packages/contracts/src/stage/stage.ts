@@ -1237,7 +1237,8 @@ export const PlanContext = z.object({
   map: CodeMapAnswer.nullable().optional(),
   /** The risk scored before the plan, which the planner writes for. */
   risk: PlanRisk.optional(),
-  /** A plan found wrong in Build, Verify or review is back with the planner: who raised it, why and the evidence (all data: flattened and capped by the machine). */
+  /** A plan found wrong in Build, Verify or review is back with the planner: who raised it, why and the evidence (all data: flattened and capped by the machine).
+   *  A red CI after ship starts its `reason` with CI_REPLAN_REASON: its requests are the CI investigator's diagnosis, not a review's. */
   replan: z
     .object({
       raised_by: z.string(),
@@ -1828,6 +1829,8 @@ export const StageInput = z.object({
     /** Build's regression sweep failed: each failing check's name and the tail of its output, flattened and capped (data, never instruction). */
     /** `own` (the failing lines only the change has, repository output) and `base` (8 characters) are set for a check that also fails on the base. */
     sweepFailures: z.array(z.object({ name: z.string(), tail: z.string(), own: z.array(z.string()).optional(), base: z.string().optional() })).optional(),
+    /** triage, sent round once: the record fields its last answer left out, in the machine's own words (machine text, never data; FI-002, MS-005). */
+    triage: z.object({ missing: z.array(z.string()) }).optional(),
     /** Where the task branch forked from the repo; verifying diffs against it. */
     baseCommit: z.string().nullable().optional(),
     /** verifying, in a fix round on a shipped PR: the commit the fix started from and the one line of what the review asked (a reviewer's words: data). */
@@ -2003,3 +2006,6 @@ export const StageOutput = z.object({
   path: ["outcome"],
 });
 export type StageOutput = z.infer<typeof StageOutput>;
+
+/** How the reason of a re-plan for a red CI after ship starts (ship-monitor writes it): the planner's lead then asks for a fix of the failing check, not answers to a review (FS-012). */
+export const CI_REPLAN_REASON = "a failing CI check after ship needs a new plan";

@@ -90,6 +90,8 @@ describe("mergeRound: a branch that no longer merges", () => {
     expect(runPack).toHaveBeenCalledTimes(1);
     const thread = (runPack.mock.calls[0]![2] as { threads: { threads: Array<{ comments: Array<{ body: string }> }> } }).threads.threads[0]!;
     expect(thread.comments[0]!.body).toContain("- doc.md");
+    // Facts only: every instruction is the machine's line for the thread, outside the data block (NEW-4).
+    expect(thread.comments[0]!.body).not.toMatch(/Resolve every conflict|git -C|Then commit/);
     const head = wgit(w.workspace.path, "rev-parse", "HEAD");
     expect(wgit(w.workspace.path, "rev-list", "--parents", "-n", "1", head).split(" ").slice(1)).toEqual([w.before, w.base]);
     expect(readFileSync(join(w.workspace.path, "doc.md"), "utf8")).toBe("one\nTWO, the card's rewrite, and a new fact\nthree\n");
@@ -202,7 +204,8 @@ describe("mergeRound: a branch that no longer merges", () => {
     const second = (runPack.mock.calls[1]![2] as { threads: { threads: Array<{ id: string; comments: Array<{ body: string }> }> } }).threads.threads[0]!;
     expect(second.id).toBe("merge-fix");
     expect(second.comments[0]!.body).toContain("GET /docs");
-    expect(second.comments[0]!.body).toContain("carry the base's change to where the branch moved that code");
+    // The moved-code rule is the machine's line for `merge-fix` (render.ts), not text in the thread's data block (NEW-4).
+    expect(second.comments[0]!.body).not.toContain("carry the base's change");
     const head = git(w.remote, "rev-parse", "refs/heads/card");
     expect(wgit(w.workspace.path, "rev-list", "--parents", "-n", "1", head).split(" ").slice(1)).toEqual([w.before, w.base]);
     expect(wgit(w.workspace.path, "show", `${head}:doc.md`)).toBe("one\nresolved, with the base's audit carried in\nthree");
@@ -237,6 +240,8 @@ describe("mergeRound: a branch that no longer merges", () => {
     expect(body(1)).toContain("- unit tests: `yarn test`");
     expect(body(1)).toContain("- lint: `yarn lint`");
     expect(body(1)).not.toContain("yarn e2e");
+    expect(body(1)).toContain("Checks to run before the commit:");
+    expect(body(1)).not.toMatch(/git rm|git -C|Fix them/);
     expect(body(2)).toContain("organizeImports");
     expect(wgit(w.workspace.path, "show", `${git(w.remote, "rev-parse", "refs/heads/card")}:doc.md`)).toBe("one\nresolved, round 3\nthree");
   });

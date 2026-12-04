@@ -7,7 +7,7 @@ import { type ClassifyOptions, type DecisionOverrides, FACTORY_DEFAULTS, type Fa
 import { type Located, fastLane, ownersCheck } from "@hardness/domain/planning";
 import { goalRefOf } from "@hardness/domain/planning";
 import { trustOf } from "@hardness/domain/shared";
-import { MAX_SUMMARY_WORDS, composeRecord, recordGaps } from "@hardness/domain/planning";
+import { composeRecord, recordGaps } from "@hardness/domain/planning";
 import { askedQuestions, triageVerdicts, withPersonAnswers } from "@hardness/domain/planning";
 
 import type { TaskRow } from "@hardness/domain/tasks";
@@ -254,9 +254,9 @@ export function withTriageSignals(triage: StageRunner, deps: TriageSignalDeps): 
       let gaps = recordGaps(record);
       if (gaps.machine.length > 0) return noReading(result, gaps.machine);
       if (gaps.agent.length > 0) {
-        // Only the agent's own fields go back to it. The machine's fields come from the signals: the agent cannot write them.
-        const guidance = { id: "triage-record", taskId: task.id, kind: "triage", requested: {}, decision: "sent_back", reason: `Your last answer did not give a complete record. Missing: ${gaps.agent.join(", ")}. Write them again. The summary has at most ${MAX_SUMMARY_WORDS} words.`, response: null, createdAt: new Date(), decidedAt: new Date() } as unknown as StageContext["approvals"][number];
-        finalContext = { ...enriched, approvals: [...enriched.approvals, guidance] };
+        // Only the agent's own fields go back to it. The machine's fields come from the signals: the agent cannot write them. They go as the
+        // machine's own line (context.triage.missing), never as an approval: a decision is data that the agent must not obey (FI-002, MS-005).
+        finalContext = { ...enriched, triageMissing: gaps.agent };
         result = await runAgent(finalContext);
         if (finished.has(result)) return result;
         if (result.outcome === "pass") {

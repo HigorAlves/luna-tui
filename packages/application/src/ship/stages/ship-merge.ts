@@ -144,12 +144,12 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
     const unread = await readPr();
     if (unread) return stop(unread);
     const listed = conflicted.slice(0, CONFLICTS_SHOWN).map((p) => `- ${p}`).join("\n");
-    const cutNote = conflicted.length > CONFLICTS_SHOWN ? `There are ${conflicted.length} conflicted files. The first ${CONFLICTS_SHOWN} are listed. Find the rest with \`git grep -lE "^(<{7}|>{7})( |$)"\` and resolve them too. Touch no file that has no markers.` : "";
+    // Facts only: what to do with them is the machine's line for the `resolution` thread, outside the data block (render.ts MACHINE_THREADS).
+    const cutNote = conflicted.length > CONFLICTS_SHOWN ? `There are ${conflicted.length} conflicted files. The first ${CONFLICTS_SHOWN} are listed.` : "";
     const body = [
       `The branch conflicts with ${input.base.name} (${input.base.sha.slice(0, 7)}), which moved since the branch left it. The machine merged it; git's conflict markers are committed in:`,
       listed,
       ...(cutNote ? [cutNote] : []),
-      "Resolve every conflict in the files listed above. Do not change a file that has no conflict. Keep the change of this branch. Keep what the base added or changed, because it is newer. Write it in the style of this branch. Remove every marker line. Remove a file that one side deleted with `git rm <path>`. Then commit. Run git as plain `git status` and `git commit` from the folder you are in; a command that starts `git -C` is refused.",
     ].join("\n");
     // Markers in a manifest or lockfile break the machine's install before the pack begins (DISC-53: packages/ui/package.json, `yarn install
     // --immutable`); the pack then resolves text without the dependencies, and the checks below install on the resolved tree.
@@ -190,11 +190,11 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
     const specs = await (async () => ((await deps.policies.for(task.repoPath ?? null)) as { checks?: CheckSpec[] }).checks ?? [])().catch(() => [] as CheckSpec[]);
     const verify = specs.filter((c) => failedNames.includes(c.name) || GATE_CHECK.test(c.name)).map((c) => `- ${c.name}: \`${c.run}\``);
     const failures = findings.length > 0 ? findings.map((f) => `### ${f.title ?? "a check failed"}\n${String(f.body ?? "").slice(-2500)}`).join("\n\n") : String(failedChecks.detail?.error ?? failedChecks.detail?.summary ?? "the checks failed");
+    // Facts only: what to do with them is the machine's line for the `merge-fix` thread, outside the data block (render.ts MACHINE_THREADS).
     const body = [
       `The machine merged ${input.base.name} (${input.base.sha.slice(0, 7)}) into the branch and the conflicts are resolved, but these checks fail on the merged tree while they pass on the branch before the merge and on ${input.base.name}: the merge itself broke them.`,
       failures.slice(0, 4000),
-      ...(verify.length > 0 ? [`Before you commit, run these from the folder you are in and fix what they report in the files you changed (an error in a file you did not touch is not yours):\n${verify.join("\n")}`] : []),
-      "Fix them. You may edit the files that had conflicts and the files this branch changes. Do not edit any other file. Keep the change of this branch. Keep what the base brought. When the branch deleted or moved code that the base changed, leave it deleted with `git rm <path>`. Then carry the base's change to where the branch moved that code. Then commit. Run git as plain `git status` and `git commit` from the folder you are in; a command that starts `git -C` is refused.",
+      ...(verify.length > 0 ? [`Checks to run before the commit:\n${verify.join("\n")}`] : []),
     ].join("\n\n");
     const asked = await askPack("merge-fix", body, `merge-fix-${input.label}${round > 1 ? `-${round}` : ""}`, false, `the checks failed after merging ${input.base.name} and the pack could not fix them`, conflicted);
     if (asked) return { stop: asked };

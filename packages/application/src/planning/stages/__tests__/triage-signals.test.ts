@@ -60,20 +60,23 @@ describe("withTriageSignals's record", () => {
     expect((saved[0] as [string, { record: { source: string; model: string } }])[1].record).toMatchObject({ source: "manual", decision: "plan", model: "unknown" });
   });
 
-  it("sends the agent round once with what is missing, then escalates: a card never leaves triage with an incomplete record", async () => {
-    const seen: string[] = [];
+  it("sends the agent round once with what is missing, as the machine's own field and never a fake approval, then escalates (FI-002, MS-005)", async () => {
+    const seen: Array<string[] | undefined> = [];
+    const approvals: number[] = [];
     let runs = 0;
     const inner: StageRunner = async (c) => {
       runs++;
-      seen.push(c.approvals.map((a) => a.reason ?? "").join("|"));
+      seen.push(c.triageMissing);
+      approvals.push(c.approvals.length);
       return agentPass({ record: { goal: "", reason: "r" } });
     };
     const saved: unknown[] = [];
     const result = await withTriageSignals(inner, { classify: null, save: async (...a) => void saved.push(a) })(context({ task: task({ classification }) }));
     expect(runs).toBe(2);
-    expect(seen[1]).toContain("`record.goal`");
-    expect(seen[1]).toContain("Your last answer did not give a complete record");
-    expect(seen[1]).not.toContain("kind");
+    expect(seen[0]).toBeUndefined();
+    expect(seen[1]?.join(" ")).toContain("`record.goal`");
+    expect(seen[1]?.join(" ")).not.toContain("kind");
+    expect(approvals).toEqual([0, 0]);
     expect(result).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("goal") } });
     expect(saved).toEqual([]);
   });

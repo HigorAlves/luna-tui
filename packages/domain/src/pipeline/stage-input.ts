@@ -287,6 +287,8 @@ export function buildStageInput(opts: {
   holdoutCases?: boolean;
   /** For implementing: the checks Build's regression sweep saw fail, with the tail of each one's output. */
   sweepFailures?: { name: string; tail: string; own?: string[]; base?: string }[];
+  /** For triage, sent round once: the record fields its last answer left out (the machine's own names from recordGaps). */
+  triageMissing?: string[];
   /** A retry of a run that ended on its turn cap: how many steps more of limits it gets (RFC 0014). */
   limitsBump?: number;
   /** For implementing: the minutes Build's budget has left; the run's time limit is the smaller of its own and this. */
@@ -421,6 +423,7 @@ export function buildStageInput(opts: {
             : [],
       ...((pack === "implementing" || pack === "ui_design") && opts.scenarioTests?.length ? { scenarioTests: opts.scenarioTests } : {}),
       ...(pack === "implementing" && opts.sweepFailures?.length ? { sweepFailures: opts.sweepFailures.slice(0, SWEEP_FAILURES_MAX).map((f) => ({ name: safe(f.name).slice(0, 60), tail: safe(f.tail.slice(-SWEEP_TAIL_CAP)).slice(-SWEEP_TAIL_CAP), ...(f.own?.length && f.base ? { own: f.own.slice(0, SWEEP_OWN_MAX).map((l) => safe(l).slice(0, SWEEP_OWN_LINE)), base: safe(f.base).slice(0, 12) } : {}) })) } : {}),
+      ...(pack === "triage" && opts.triageMissing?.length ? { triage: { missing: opts.triageMissing.slice(0, 20) } } : {}),
       baseCommit: opts.baseCommit ?? null,
       ...(pack === "verifying" && opts.fixDelta ? { fixDelta: opts.fixDelta } : {}),
       ...((pack === "implementing" || pack === "verifying") && plan && isDocsOnly((plan.slices ?? []).flatMap((s) => (s as { touchpoints?: string[] }).touchpoints ?? [])) ? { docsOnly: true } : {}),

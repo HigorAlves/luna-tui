@@ -4207,6 +4207,8 @@ export class Pipeline {
     const text = (value: unknown): string => (typeof value === "string" ? value : "");
     const reasonText = text(planned.reason) || preview.reason || "Build escalated";
     const budget = objectOf(detail.budget);
+    // The tests step and the parallel build flag a spent budget with `budgetSpent` and no numbers: the machine's result too, never the agent's (MA-003).
+    const machineBudget = budget !== undefined || detail.budgetSpent === true;
     const last = (await this.store.findFinishedEvents(id)).find((e) => e.payload.stage === "implementing");
     const lastDetail = objectOf(last?.payload.detail);
     const agentReason = EscalationReason.safeParse(detail.escalation);
@@ -4215,7 +4217,7 @@ export class Pipeline {
       stage: "implementing",
       summary: text(detail.summary) || reasonText,
       // A spent budget is the machine's own result, with no run behind it: no agent said it, so it is not "the agent's own words" (the numbers reach the judge as a fact).
-      agent: budget ? {} : { ...(agentReason.success ? { reason: agentReason.data } : {}), text: text(detail.reason) },
+      agent: machineBudget ? {} : { ...(agentReason.success ? { reason: agentReason.data } : {}), text: text(detail.reason) },
       output: text(detail.error) || text(detail.output) || text(lastDetail?.error) || text(lastDetail?.output),
       facts: {
         ...(why.secondScopeRed ? { scopeTwice: true } : {}),
@@ -4226,14 +4228,18 @@ export class Pipeline {
         ...(detail.headMoved === true ? { headMoved: true } : {}),
         ...(why.loopGuard ? { loopGuard: why.loopGuard } : {}),
         ...(budget ? { budget: { spent: String(budget.spent), numbers: `${String(budget.iterations)} of ${limits.max_iterations} iterations, ${budget.tokens === null ? "tokens not counted" : `${String(budget.tokens)} of ${limits.max_tokens} tokens`}, ${String(budget.minutes)} of ${limits.max_minutes} minutes`, consecutiveReds: Number(budget.consecutiveReds ?? 0) } } : {}),
-        notes: [...(why.stuck ? ["the stuck detector stopped the same failure repeating"] : []), ...(planned.outcome !== "escalated" ? [`the machine escalated: ${preview.reason ?? "a cap was reached"}`] : [])],
+        notes: [
+          ...(why.stuck ? ["the stuck detector stopped the same failure repeating"] : []),
+          ...(!budget && detail.budgetSpent === true ? ["Build's budget is spent: the card has no minutes left for the next run"] : []),
+          ...(planned.outcome !== "escalated" ? [`the machine escalated: ${preview.reason ?? "a cap was reached"}`] : []),
+        ],
       },
       decide: this.escalationDecide.decide,
       repoPath: task.repoPath,
       overrides: (await this.policyFor(task.repoPath)).decisions,
     })));
     // Build's own budget flag (the pipeline's `budget`, or the tests step's `budgetSpent`): the gate this ends at is labelled `budget`, not by the decision.
-    return { decision, reasonText, budgetSpent: budget !== undefined || detail.budgetSpent === true };
+    return { decision, reasonText, budgetSpent: machineBudget };
   }
 
   /** How many implementing runs of the card ended in a scope red (a blocker the scope check found). */

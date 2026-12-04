@@ -53,6 +53,8 @@ export interface StageContext {
   recordedPrs?: number[];
   /** Findings from the latest verifying run, fed to the next implementing attempt. */
   priorFindings?: Finding[];
+  /** For triage, sent round once: the record fields its last answer left out (recordGaps' agent fields), told to it as the machine's own line. */
+  triageMissing?: string[];
   /** Aborted when you abort the task; the runner should stop its container. */
   signal: AbortSignal;
   /** Set after a restart found the stage's container still running: wait on it, do not start another. `engine` is the one it started on. */

@@ -1540,7 +1540,7 @@ describe("planStage's review lines and notes (the pack text review)", () => {
   it("gives the high-risk recipe only to a high-risk plan, and names the level", async () => {
     const high = setup({ answers: { plan_check: [bad, good.plan_check] } });
     await high.run(context({ task: highTask }));
-    expect(high.calls.filter((c) => c.pack === "plan")[1]!.plan?.review).toEqual(["the plan check found the plan not appropriate to its high risk: a high-risk plan names a migration or a flag strategy and keeps its steps small"]);
+    expect(high.calls.filter((c) => c.pack === "plan")[1]!.plan?.review).toEqual(["the plan check found the plan not appropriate to its high risk: a high-risk plan keeps its steps small and, when it moves data or changes a shared contract, names a migration or a flag strategy"]);
     const medium = setup({ answers: { plan_check: [bad, good.plan_check] } });
     await medium.run(context());
     expect(medium.calls.filter((c) => c.pack === "plan")[1]!.plan?.review).toEqual(["the plan check found the plan not appropriate to its medium risk"]);
