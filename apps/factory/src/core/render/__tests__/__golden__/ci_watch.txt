@@ -91,4 +91,4 @@ The machine fetched the pull request, every check and the end of the failed log,
 - After the re-runs stay red, the machine asks you again. If you then answer `flake` with findings, the machine sends the findings to `implementing`. If you answer `flake` with no findings, the machine asks a person.
 - `infra`, `needs_debug` and `conflict_unresolvable`: the machine asks a person, with your `reason` and `options`.
 - `green`: the stage passes.
-- After the pull request ships, the machine uses only your `summary` and your findings.
+- After the pull request ships, the machine already judged the failure real. It uses only your `summary` and your findings, not your verdict. An escalation still goes to a person.

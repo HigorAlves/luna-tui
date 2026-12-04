@@ -18,6 +18,11 @@ export function severityOf(text: string): SeverityLevel {
   return NIT.has(s) ? "nit" : "should_fix";
 }
 
+/** Where a finding points, in words, for a text a model reads: `step 3 (src/a.ts)`. A finding about the plan as a whole (path `plan`, line 1) has no place: empty. */
+export function findingPlace(f: Pick<Finding, "path" | "line">): string {
+  return f.line === 1 && f.path === "plan" ? "" : `step ${f.line} (${f.path})`;
+}
+
 const RANK: Record<SeverityLevel, number> = { blocker: 2, should_fix: 1, nit: 0 };
 
 /** A short stable id (`F` and eight hex digits, FNV-1a) from the path, the line and the title. */

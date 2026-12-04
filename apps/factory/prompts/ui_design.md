@@ -42,6 +42,11 @@ When this list is not empty, your earlier commits conflicted with the implemente
 
 Run each check from the directory that its line names. Run the checks in this list whose paths cover a file that you changed.
 
+### Code graph
+{{context.graph}}
+
+{{> code-graph}}
+
 ### Project context
 {{context.projectContext}}
 
@@ -54,6 +59,7 @@ Run each check from the directory that its line names. Run the checks in this li
    - Build each state that the spec lists for the frames of the slice.
    - Use the accessibility notes of the spec as part of the acceptance of the slice.
 3. Read a frame with `get_design_context` or `get_screenshot` only when the spec does not tell you enough. Use the `figma_*` tools first. Use the `figma_desktop_*` tools when a `figma_*` tool answers that it is not logged in.
+   - Search Mobbin only when the spec leaves a pattern open, such as an empty state.
 4. Before you answer, call `scope_check` with what you changed and each file outside your own list, with its reason. Correct what it reports one time, in a new commit.
 
 ### Slice steps

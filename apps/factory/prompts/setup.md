@@ -66,6 +66,7 @@ Every key is optional.
 - {{> read-only-stage}}
 - The machine saves the approved config as the settings of this repository. People read these settings. Do not put a secret value in the config: use a reference (`env:NAME`) or a throwaway local value.
 - Write in `notes[]` each point that you could not settle but could still propose around.
+- You may fetch the public documentation of a tool from the web. Fetch nothing else.
 
 ## Answer
 - `kind`: `proposal` or `escalated`.

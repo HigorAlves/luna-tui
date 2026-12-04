@@ -66,7 +66,7 @@ export function jiraContext(issue: JiraIssue, repoPath: string | null, classific
     priority: issue.priority,
     labels: issue.labels,
     dueAt: issue.dueAt,
-    comments: issue.comments.map((c) => `${c.author}: ${c.text}`),
+    comments: issue.comments.map((c) => `${c.mine ? "Luna (this machine)" : c.author}: ${c.text}`),
     repoPath,
     ...(classification ? { classification } : {}),
   };

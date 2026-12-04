@@ -80,7 +80,7 @@ describe("reviewing", () => {
     expect(posted(github)).toHaveLength(0);
     expect(result).toMatchObject({ outcome: "pass", detail: { verdict: "comment", posted: false, reason: "verdict", comments: 1 } });
     expect(result.requested).toEqual([
-      { kind: "pr_review_post", target: node.url, payload: { event: "COMMENT", body: "Two nits.", comments: [{ path: "a.ts", line: 1, side: "RIGHT", body: "nit" }] } },
+      { kind: "pr_review_post", target: node.url, payload: { event: "COMMENT", body: "Two nits. Findings: 1 nit.", comments: [{ path: "a.ts", line: 1, side: "RIGHT", body: "nit" }] } },
     ]);
   });
 
@@ -90,7 +90,7 @@ describe("reviewing", () => {
     expect(posted(github)).toHaveLength(0);
     expect(result).toMatchObject({ outcome: "pass", detail: { reason: "verdict", verdict: "request_changes", posted: false } });
     expect(result.requested).toEqual([
-      { kind: "pr_review_post", target: node.url, payload: { event: "REQUEST_CHANGES", body: "Blocking.", comments: [{ path: "a.ts", line: 1, side: "RIGHT", body: "bug" }] } },
+      { kind: "pr_review_post", target: node.url, payload: { event: "REQUEST_CHANGES", body: "Blocking. Findings: 1 bug.", comments: [{ path: "a.ts", line: 1, side: "RIGHT", body: "bug" }] } },
     ]);
   });
 

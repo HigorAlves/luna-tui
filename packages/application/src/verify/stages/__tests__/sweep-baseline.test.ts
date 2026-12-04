@@ -63,11 +63,11 @@ describe("confirmOnBase: the sweep's failing checks asked again on the base", ()
     const cardLint = [baseLint, "apps/lambdas/evaluation/src/app.test.ts:1:1 assist/source/organizeImports", "  × The imports and exports are not sorted."].join("\n");
     const result = await confirmOnBase({ ...outcome, failed: [{ name: "lint", tail: cardLint }] }, { checks, base: async () => "c".repeat(40), clone: async () => ({ path: "/c" }), remove: async () => {}, run: async () => ({ reports: [{ name: "lint", ok: false, tail: baseLint }] }) });
     expect(result.failed).toHaveLength(1);
-    const tail = result.failed[0]!.tail;
-    const own = tail.slice(tail.lastIndexOf("---"));
+    const own = result.failed[0]!.own!.join("\n");
     expect(own).toContain("apps/lambdas/evaluation/src/app.test.ts:1:1");
     expect(own).not.toContain("packages/domain/src/Task/index.ts");
-    expect(tail).toMatch(/fail on the base \(cccccccc\) too/);
+    expect(result.failed[0]!.base).toBe("cccccccc");
+    expect(result.failed[0]!.tail).not.toContain("not yours to fix");
   });
 
   it("passes the sweep when every failure is the base's", async () => {
@@ -116,8 +116,10 @@ describe("confirmOnBase: the base's whole output is what is kept and compared, n
     const shifted = [...errors.slice(0, 27), cardsOwn, ...errors.slice(27), "check ━━━━━━━━━━", "", "  × Some errors were emitted while running checks."].join("\n");
     const { result } = await ask(shifted);
     expect(result.redOnBase).toBeUndefined();
-    expect(result.failed[0]!.tail.split("only these failing lines")[1]).toContain("src/card.ts:1:1");
-    expect(result.failed[0]!.tail.split("only these failing lines")[1]).not.toContain("src/f28.ts");
+    expect(result.failed[0]!.own!.join("\n")).toContain("src/card.ts:1:1");
+    expect(result.failed[0]!.own!.join("\n")).not.toContain("src/f28.ts");
+    expect(result.failed[0]!.base).toHaveLength(8);
+    expect(result.failed[0]!.tail).not.toContain("not yours to fix");
   });
 
   it("compares a coloured output with an uncoloured one, and leaves the whole outputs out of what Build is handed", async () => {

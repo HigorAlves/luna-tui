@@ -35,6 +35,8 @@ export function scenarioFindings(rows: readonly ScenarioRow[], seen: string, cau
       const text = flat(row.text, TEXT_CAP);
       const why = cause instanceof Map ? (cause.get(row.text) ?? null) : (cause as string | null);
       const body = [`expected: ${text}`, `seen: ${flat(row.seen || seen, TEXT_CAP)}`, ...(names.length > 0 ? [`artifacts: ${names.join(", ")}`] : []), ...(why && /^[a-z_]{1,40}$/.test(why) ? [`cause: ${why}`] : [])].join("\n");
-      return finding(`${row.result === "fail" ? "scenario failed" : "scenario partly done"}: ${flat(row.text, TITLE_CAP)}`, body, row.criterion ? flat(row.criterion, 40) : null);
+      // A test_bug says the app behaves as intended and the scenario or its driving is wrong: the title carries it, so Build sees it first.
+      const tag = why === "test_bug" ? " (test_bug)" : "";
+      return finding(`${row.result === "fail" ? "scenario failed" : "scenario partly done"}${tag}: ${flat(row.text, TITLE_CAP)}`, body, row.criterion ? flat(row.criterion, 40) : null);
     });
 }

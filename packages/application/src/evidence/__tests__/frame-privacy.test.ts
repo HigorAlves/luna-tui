@@ -6,12 +6,13 @@ import { judgePrivacy, privacyTexts } from "../frame-privacy.ts";
 const answer = (choice: string, confidence: number) => ({ exposure: { choice, confidence } });
 
 describe("privacyTexts", () => {
-  it("flattens, drops the empty and the repeated, caps each at 1000 characters and the list at 40", () => {
+  it("flattens, drops the empty and the repeated, and splits a text over 1000 characters; nothing is left out", () => {
     const texts = privacyTexts([{ text: "a\n\nb  c" }, { text: "a b c" }, { text: "   " }, { text: "x".repeat(1500) }, ...Array.from({ length: 60 }, (_, i) => ({ text: `t${i}` }))]);
     expect(texts[0]).toBe("a b c");
     expect(texts[1]).toHaveLength(1000);
-    expect(texts).toHaveLength(40);
-    expect(new Set(texts).size).toBe(40);
+    expect(texts[2]).toHaveLength(500);
+    expect(texts).toHaveLength(63);
+    expect(new Set(texts).size).toBe(63);
   });
 });
 
@@ -29,6 +30,15 @@ describe("judgePrivacy", () => {
     const never = ask(answer("none", 0.9));
     expect(await judgePrivacy(never, {}, [], null)).toBe("clear");
     expect(never).not.toHaveBeenCalled();
+  });
+  it("asks in batches of 40 and is exposed when any batch is not none", async () => {
+    const texts = Array.from({ length: 85 }, (_, i) => `t${i}`);
+    const decide = vi.fn(async (_p: string, c: { frames: { texts: string[] } }) => (c.frames.texts.includes("t50") ? answer("credential", 0.9) : answer("none", 0.9)) as Record<string, unknown>);
+    expect(await judgePrivacy(decide as never, {}, texts, null)).toBe("exposed");
+    expect(decide).toHaveBeenCalledTimes(2);
+    const clear = ask(answer("none", 0.9));
+    expect(await judgePrivacy(clear, {}, texts, null)).toBe("clear");
+    expect(clear).toHaveBeenCalledTimes(3);
   });
   it("asks frame_privacy with a frames check context", async () => {
     const decide = ask(answer("none", 0.9));

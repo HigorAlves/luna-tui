@@ -116,7 +116,8 @@ describe("closeTask rules step", () => {
     const report = await closeTask({ ...task(path), rules }, { git: gitPort, exec, worktreeRemove: false });
 
     const body = readFileSync(join(path, "docs/agents/project-context.md"), "utf8");
-    expect(body).toContain("## Critical rules");
+    // A rule under no heading files under Patterns to follow, never as a binding Critical rule (FE-008).
+    expect(body).toContain("## Patterns to follow");
     expect(body).toContain("- Run pnpm verify before any commit.");
     expect(report.steps.map((s) => s.step)).toEqual(["rules", "watch-tab", "worktree"]);
     expect(report.steps[0]).toMatchObject({ step: "rules", ok: true });
@@ -160,7 +161,7 @@ describe("closeTask rules step", () => {
     mkdirSync(join(path, "docs/agents"), { recursive: true });
     writeFileSync(join(path, "docs/agents/project-context.md"), "# Project context\n\n## Critical rules\n\n- Old.\n\n## Conventions\n\n- Keep.\n");
     const { exec } = recordingExec();
-    await closeTask({ ...task(path), rules }, { git: gitPort, exec, worktreeRemove: false });
+    await closeTask({ ...task(path), rules: { ...rules, markdown: "## Critical rules\n\n- Run pnpm verify before any commit.\n" } }, { git: gitPort, exec, worktreeRemove: false });
     const body = readFileSync(join(path, "docs/agents/project-context.md"), "utf8");
     expect(body.indexOf("- Run pnpm verify")).toBeGreaterThan(body.indexOf("- Old."));
     expect(body.indexOf("- Run pnpm verify")).toBeLessThan(body.indexOf("## Conventions"));

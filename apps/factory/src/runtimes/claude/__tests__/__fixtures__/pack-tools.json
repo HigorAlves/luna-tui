@@ -144,8 +144,6 @@
       "Bash(graphify path:*)",
       "Bash(graphify affected:*)",
       "Bash(graphify god-nodes:*)",
-      "WebFetch",
-      "Bash(gh issue view:*)",
       "mcp__luna__decision_get"
     ],
     "tools": [
@@ -155,7 +153,6 @@
       "Skill",
       "mcp__luna__step",
       "Bash",
-      "WebFetch",
       "mcp__luna__decision_get"
     ]
   },
@@ -192,8 +189,6 @@
       "Bash(graphify path:*)",
       "Bash(graphify affected:*)",
       "Bash(graphify god-nodes:*)",
-      "WebFetch",
-      "Bash(gh issue view:*)",
       "mcp__luna__decision_get"
     ],
     "tools": [
@@ -203,7 +198,6 @@
       "Skill",
       "mcp__luna__step",
       "Bash",
-      "WebFetch",
       "mcp__luna__decision_get"
     ]
   },
@@ -386,20 +380,6 @@
     ]
   },
   "ui_design": {
-    "tools": [
-      "Read",
-      "Glob",
-      "Grep",
-      "Write",
-      "Edit",
-      "Skill",
-      "mcp__luna__step",
-      "mcp__luna__slice_set",
-      "mcp__luna__slice_list",
-      "mcp__luna__decision_get",
-      "mcp__luna__scope_check",
-      "Bash"
-    ],
     "allowedTools": [
       "Read",
       "Glob",
@@ -410,7 +390,6 @@
       "mcp__luna__step",
       "mcp__luna__slice_set",
       "mcp__luna__slice_list",
-      "mcp__luna__decision_get",
       "mcp__luna__scope_check",
       "Bash(cat:*)",
       "Bash(ls:*)",
@@ -459,6 +438,19 @@
       "Bash(pip:*)",
       "Bash(pytest:*)",
       "Bash(make:*)"
+    ],
+    "tools": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Write",
+      "Edit",
+      "Skill",
+      "mcp__luna__step",
+      "mcp__luna__slice_set",
+      "mcp__luna__slice_list",
+      "mcp__luna__scope_check",
+      "Bash"
     ]
   },
   "verifying": {
@@ -731,8 +723,7 @@
       "Bash(git ls-files:*)",
       "Bash(git -C /work ls-files:*)",
       "Bash(git blame:*)",
-      "Bash(git -C /work blame:*)",
-      "mcp__luna__slice_list"
+      "Bash(git -C /work blame:*)"
     ],
     "tools": [
       "Read",
@@ -740,8 +731,7 @@
       "Grep",
       "Skill",
       "mcp__luna__step",
-      "Bash",
-      "mcp__luna__slice_list"
+      "Bash"
     ]
   },
   "reviewing": {
@@ -815,10 +805,6 @@
       "Agent",
       "Write",
       "Edit",
-      "mcp__luna__slice_init",
-      "mcp__luna__slice_set",
-      "mcp__luna__slice_list",
-      "mcp__luna__decision_get",
       "Bash(git add:*)",
       "Bash(git -C /work add:*)",
       "Bash(git commit:*)",
@@ -858,11 +844,7 @@
       "Bash",
       "Agent",
       "Write",
-      "Edit",
-      "mcp__luna__slice_init",
-      "mcp__luna__slice_set",
-      "mcp__luna__slice_list",
-      "mcp__luna__decision_get"
+      "Edit"
     ]
   },
   "jira_intake": {
@@ -1306,7 +1288,6 @@
       "Bash(graphify god-nodes:*)",
       "Write",
       "Edit",
-      "mcp__luna__decision_get",
       "Bash(git add:*)",
       "Bash(git -C /work add:*)",
       "Bash(git mv:*)",
@@ -1347,7 +1328,6 @@
       "Bash",
       "Write",
       "Edit",
-      "mcp__luna__decision_get",
       "mcp__luna__scenario_red"
     ]
   },
@@ -1372,19 +1352,10 @@
     "tools": []
   },
   "council_security": {
-    "tools": [
-      "Read",
-      "Glob",
-      "Grep",
-      "Skill",
-      "mcp__luna__step",
-      "Bash"
-    ],
     "allowedTools": [
       "Read",
       "Glob",
       "Grep",
-      "Skill",
       "mcp__luna__step",
       "Bash(cat:*)",
       "Bash(ls:*)",
@@ -1412,22 +1383,20 @@
       "Bash(graphify path:*)",
       "Bash(graphify affected:*)",
       "Bash(graphify god-nodes:*)"
+    ],
+    "tools": [
+      "Read",
+      "Glob",
+      "Grep",
+      "mcp__luna__step",
+      "Bash"
     ]
   },
   "council_second": {
-    "tools": [
-      "Read",
-      "Glob",
-      "Grep",
-      "Skill",
-      "mcp__luna__step",
-      "Bash"
-    ],
     "allowedTools": [
       "Read",
       "Glob",
       "Grep",
-      "Skill",
       "mcp__luna__step",
       "Bash(cat:*)",
       "Bash(ls:*)",
@@ -1455,6 +1424,13 @@
       "Bash(graphify path:*)",
       "Bash(graphify affected:*)",
       "Bash(graphify god-nodes:*)"
+    ],
+    "tools": [
+      "Read",
+      "Glob",
+      "Grep",
+      "mcp__luna__step",
+      "Bash"
     ]
   },
   "question_council": {
@@ -1546,19 +1522,10 @@
     ]
   },
   "design_spec": {
-    "tools": [
-      "Read",
-      "Glob",
-      "Grep",
-      "Skill",
-      "mcp__luna__step",
-      "Bash"
-    ],
     "allowedTools": [
       "Read",
       "Glob",
       "Grep",
-      "Skill",
       "mcp__luna__step",
       "Bash(cat:*)",
       "Bash(ls:*)",
@@ -1586,22 +1553,20 @@
       "Bash(graphify path:*)",
       "Bash(graphify affected:*)",
       "Bash(graphify god-nodes:*)"
+    ],
+    "tools": [
+      "Read",
+      "Glob",
+      "Grep",
+      "mcp__luna__step",
+      "Bash"
     ]
   },
   "design_parity": {
-    "tools": [
-      "Read",
-      "Glob",
-      "Grep",
-      "Skill",
-      "mcp__luna__step",
-      "Bash"
-    ],
     "allowedTools": [
       "Read",
       "Glob",
       "Grep",
-      "Skill",
       "mcp__luna__step",
       "Bash(cat:*)",
       "Bash(ls:*)",
@@ -1629,6 +1594,13 @@
       "Bash(graphify path:*)",
       "Bash(graphify affected:*)",
       "Bash(graphify god-nodes:*)"
+    ],
+    "tools": [
+      "Read",
+      "Glob",
+      "Grep",
+      "mcp__luna__step",
+      "Bash"
     ]
   },
   "review_security": {

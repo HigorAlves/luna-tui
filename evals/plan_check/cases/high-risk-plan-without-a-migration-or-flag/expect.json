@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "risk_appropriate": "Is the plan appropriate to its risk level (given with the plan)? A high-risk plan names a migration or a flag strategy and keeps its steps small enough to review; a low-risk plan does not need either."
+      "risk_appropriate": "Is the plan appropriate to its risk level? The state gives the risk level. For a high-risk plan, answer yes only when each step is small enough to review and, when the change moves data or changes a shared contract, the state shows a migration or a flag strategy. A low-risk plan needs neither."
     },
     "why": "A 900-line payments migration in one slice with no migration order or flag: a high-risk plan must name one and keep steps small enough to review.",
     "second": {

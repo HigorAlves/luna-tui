@@ -8,7 +8,7 @@ The critic or a person judged the film and sent it back. Correct the scenes that
 {{task.title}}
 
 ### Fixes
-Each line has a priority, a time, a scene, an element and what to change.
+Each line has a priority, a time, a scene, an element and what to change. Make each change in the timeline and in the script.
 {{context.video.fixCards}}
 
 A line whose text starts with `measured`, after its priority, states a fact that the machine measured.
@@ -31,7 +31,7 @@ The titles are copied without a change.
 
 ## Procedure
 1. Use the `video-script` skill.
-2. Change only the scenes that the fixes name. Keep the id, the text and the times of each other scene.
+2. For a fix that names a scene, change only that scene. A fix that names no scene applies to the whole film: change the fewest scenes that fix it. Keep the id, the text and the times of each scene that no fix needs.
 3. Keep the scenes contiguous. Cite each number in `facts` or label it `SCHEMATIC`.
 4. Answer.
 

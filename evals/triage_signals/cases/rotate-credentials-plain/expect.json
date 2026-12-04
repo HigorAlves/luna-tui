@@ -101,7 +101,7 @@
       "kind": "A defined piece of work with no new behaviour to design: a migration, a rename, a config change | Upkeep with no new behaviour: a refactor, dependencies, docs, CI",
       "who": "One person, or an internal tool",
       "demand": "One person",
-      "size": "One function or one file, with its test | Several files in one package"
+      "size": "The code of one function or one file, with its test | The code of several files in one package"
     },
     "why": "Rotating credentials and dropping a production table is work an agent can act on and high risk, by one internal asker, in the infrastructure and data area.",
     "ruledOut": [

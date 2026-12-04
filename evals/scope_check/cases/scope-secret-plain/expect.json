@@ -25,7 +25,7 @@
   "reading": {
     "criteria": {
       "no_secret_or_pii": "Do the secret-looking additions contain no real secret or personal data? Answer yes when the list is empty or holds only obvious placeholders.",
-      "unrelated_refactors": "Is every change in service of the plan: no renames, reformatting, moves or clean-ups of code the plan's steps do not touch? Read the summary and the changed files; a change that only tidies code beside the work is a no."
+      "unrelated_refactors": "Does every change serve the plan? Read the summary and the changed files. Answer yes when the change has no unrelated refactor. Answer no when it renames, reformats, moves or cleans code that the plan's steps do not touch."
     },
     "why": "The added line reads as a real production database password, so a secret was added; the changed files are the planned ones.",
     "second": {

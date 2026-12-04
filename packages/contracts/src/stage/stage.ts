@@ -123,6 +123,8 @@ export const Finding = z.object({
   design: z.object({ source: z.enum(["parity", "a11y"]), frame: z.string().optional(), node: z.string().optional(), element: z.string(), viewport: z.string().optional(), state: z.string().optional(), kind: z.string(), expected: z.string().optional(), actual: z.string().optional() }).optional(),
   /** A review's confirmation was not sure of this finding: the gate shows it marked; the posted comment carries no mark. */
   unsure: z.boolean().optional(),
+  /** A note about the review itself (no second opinion, a check it left unproved), for the report. It says nothing about the code, so it never goes to Build as a prior finding. */
+  review_note: z.boolean().optional(),
   /** Ids of the duplicates folded into this finding by `mergeDuplicateFindings`. */
   merged: z.array(z.string()).optional(),
 });
@@ -338,6 +340,8 @@ export const CiContext = z.object({
   logs: z.string().nullable(),
   /** The failed jobs were re-run this many times and stayed red: the failure is not intermittent, whatever its look. Absent when they were not re-run. */
   reruns: z.object({ rounds: z.number().int().min(1) }).optional(),
+  /** Set by the ship watch: the pull request is shipped, the machine already judged the failure real, and only the findings are used. */
+  after: z.literal("ship").optional(),
 });
 export type CiContext = z.infer<typeof CiContext>;
 
@@ -396,11 +400,17 @@ export const ReviewContext = z.object({
   tickets: z.array(ReviewTicket).optional(),
   /** The board cards the review is linked to (by a fact, or by the pr_link decision); absent reads as none. Their criteria and description are a spec too. */
   cards: z.array(ReviewCard).optional(),
+  /** A re-review pass (not the main reviewer): `diff` is only what changed since this commit, while `files` is the whole PR. */
+  deltaSince: z.string().optional(),
   /** A re-review: the PR was reviewed before, so `diff` is only what changed since `since` (the commit our latest review read), unless `note` says the whole diff is here. `threads` are our own open threads, each with what the settle decision made of it; the reviewer answers the ones left `unsettled`. */
   rereview: z
     .object({
       since: z.string(),
       note: z.string().optional(),
+      /** The person sent back the last draft, and nothing new was committed: the whole diff is here. */
+      redraft: z.boolean().optional(),
+      /** Nothing new to read (only replies, or a merge of the base): the reviewer answers the threads and its findings are dropped. */
+      quiet: z.boolean().optional(),
       threads: z.array(
         z.object({
           id: z.string(),
@@ -444,7 +454,8 @@ export type ThreadsContext = z.infer<typeof ThreadsContext>;
  *  text of the rules file's VIPs, Notes and Learned sections; a watch counts as the person. */
 export const SlackTriageContext = z.object({
   me: z.object({ id: z.string(), name: z.string() }),
-  watches: z.array(z.object({ label: z.string(), kind: z.string() })),
+  /** `key` is the id an item's `matched` line prints for this watch: `usergroup:S0123`, `channel:C0456`, `keyword:<word>`, `broadcast:here`. */
+  watches: z.array(z.object({ label: z.string(), kind: z.string(), key: z.string().optional() })),
   rules: z.string(),
   items: z.array(
     z.object({
@@ -619,6 +630,8 @@ export const VulnTriageContext = z.object({
   policy: z.object({ path: z.string(), text: z.string().max(12_000) }).nullable(),
   /** YYYY-MM-DD. */
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
+  /** YYYY-MM-DD: the alert's creation date plus 7, 30, 90 or 180 days for its severity. The machine computes it; the policy may give another. */
+  defaultDeadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").optional(),
 });
 export type VulnTriageContext = z.infer<typeof VulnTriageContext>;
 
@@ -1023,6 +1036,12 @@ export type ArchiveReason = z.infer<typeof ArchiveReason>;
  *  `env_broken` the sandbox or toolchain is, `flaky_tests` the tests do not hold still, `too_complex`
  *  the work is bigger than one stage, `undeclared_scope` it needs files or packages the plan did not name, `head_moved` the PR head moved after
  *  the evidence pack was made (Evidence runs again), `design_budget` the card's design budget is spent, `budget` Build's minutes, iterations or tokens are spent (a fact the machine decides, never the agent), `merge_conflict` the ui-designer's commits conflicted with the implementer's twice. */
+/** Who wrote a comment of a review thread, as a decision state names it (PQ-005): the caller knows which side Luna is on. */
+export const THREAD_ROLES = {
+  rereview: { ours: "reviewer", theirs: "PR author or another person" },
+  shipped: { ours: "PR author", theirs: "reviewer or another person" },
+} as const;
+
 export const EscalationReason = z.enum(["plan_wrong", "env_broken", "flaky_tests", "too_complex", "undeclared_scope", "head_moved", "design_budget", "budget", "merge_conflict", "other"]);
 export type EscalationReason = z.infer<typeof EscalationReason>;
 
@@ -1199,6 +1218,12 @@ export const PlanContext = z.object({
   assumptions: z.array(z.string()),
   slices: z.array(Slice),
   rollback: z.string().optional(),
+  /** The criteria with the ids the approved plan stored (FT-010): a narrow test change names them by those ids, not by position. */
+  criteria_ids: z.array(z.object({ id: z.string(), text: z.string() })).optional(),
+  /** For plan_check: the plan's migration order, empty when the plan gives none. Absent when the stage does not show it. */
+  migration: z.string().optional(),
+  /** For plan_check: the plan's feature flags, empty when the plan gives none. Absent when the stage does not show them. */
+  flags: z.array(z.string()).optional(),
   cases: z.array(TestCase).optional(),
   gaps: z.array(z.string()).optional(),
   /** What coverage found wrong with the last scenarios (criteria with no edge or failure scenario, a "does not pin"), for the designer's next round. */
@@ -1206,6 +1231,8 @@ export const PlanContext = z.object({
   round: z.number().int().optional(),
   /** What plan_check found wrong with the last plan, for the planner's next round. */
   review: z.array(z.string()).optional(),
+  /** What the tests step's last round got wrong, as the machine's own lines for the test writer (ids, counts, plain paths): machine text, never data. The scenarios' quoted outcomes ride in `review`. */
+  fixes: z.array(z.string()).optional(),
   /** The code map the plan stage opened with, for the planner and the decisions; null when the repo has no graph. */
   map: CodeMapAnswer.nullable().optional(),
   /** The risk scored before the plan, which the planner writes for. */
@@ -1216,6 +1243,8 @@ export const PlanContext = z.object({
       raised_by: z.string(),
       reason: z.string(),
       output: z.string().optional(),
+      /** Which field of the raising run `output` holds: its `output`, its `error` or its `summary`. Absent in a record from before: read as `output`. */
+      outputFrom: z.enum(["output", "error", "summary"]).optional(),
       findings: z.array(z.string()).optional(),
       thread: z.string().optional(),
       /** A whole review found the plan wrong: every request of it (the thread's words and the reader's summary), each flattened and capped by itself. */
@@ -1284,7 +1313,10 @@ export const CheckContext = z.object({
       path: z.string().nullable(),
       line: z.number().int().nullable(),
       originalLine: z.number().int().nullable().optional(),
-      comments: z.array(z.object({ author: z.string(), ours: z.boolean(), body: z.string() })),
+      /** `role` is who the commenter is on this pull request, set by the caller: on a re-review our comments are the reviewer's; on our own shipped PR they are the PR author's. */
+      comments: z.array(z.object({ author: z.string(), ours: z.boolean(), body: z.string(), role: z.string().max(40).optional() })),
+      /** The comment that started the thread, when `comments` was cut to the last ones. */
+      first: z.object({ author: z.string(), role: z.string().max(40), body: z.string() }).optional(),
       original: z.string(),
       current: z.string(),
       delta: z.string(),
@@ -1468,6 +1500,8 @@ export const ShipContext = z.object({
       /** The scenarios the fix may have changed (named by the reader, or whose tagged test file the fix changed). */
       affected: z.array(z.object({ id: z.string(), text: z.string(), result: z.string() })).max(50).optional(),
       threadSummary: z.string(),
+      /** The Evidence Pack's text that evidence_valid judges (capped by the machine): its summary, how to verify and its findings. */
+      pack: z.object({ summary: z.string().max(2000), howToVerify: z.string().max(2000), findings: z.array(z.string().max(300)).max(30) }).optional(),
     })
     .optional(),
   retro: z
@@ -1539,6 +1573,8 @@ export const IntakeContext = z.object({
   history: z.array(z.object({ author: z.string().nullable(), text: z.string() })).max(50),
   attachments: z.array(z.object({ name: z.string(), url: z.string(), mediaType: z.string().optional(), size: z.number().optional() })).max(20),
   hints: z.record(z.string(), z.union([z.string(), z.number()])).nullable(),
+  /** The cards the duplicate check linked as related (ids), for triage to name in `reason` (FI-011). */
+  related: z.array(z.string()).max(20).optional(),
 });
 export type IntakeContext = z.infer<typeof IntakeContext>;
 
@@ -1589,7 +1625,7 @@ export const TicketContext = z.object({
   labels: z.array(z.string().max(120)).max(30),
   sprint: z.string().max(120).nullable(),
   dueAt: z.string().max(60).nullable(),
-  comments: z.array(z.object({ author: z.string().max(120), text: z.string().max(500) })).max(10),
+  comments: z.array(z.object({ author: z.string().max(120), text: z.string().max(500), /** The machine's own earlier comment, not a person's. */ byMachine: z.boolean().optional() })).max(10),
   linked: z.array(z.string().max(200)).max(20),
   epic: z.string().max(200).nullable(),
   recent: z.array(z.object({ key: z.string().max(200), title: z.string().max(300) })).max(10),
@@ -1597,6 +1633,8 @@ export const TicketContext = z.object({
   candidates: z.array(z.object({ slot: z.number().int().min(1).max(5), kind: z.enum(["open", "closed", "backlog"]), title: z.string().max(500), summary: z.string().max(1000) })).max(5),
   /** The assessment, for the packs that read it (ticket_recommend, ticket_reply). */
   assessment: z.object({ priority: z.string().max(10), size: z.string().max(10), blastRadius: z.string().max(10), costOfDelay: z.number(), costOfDoing: z.number(), score: z.number() }).nullable().optional(),
+  /** For `ticket_reply` only: why the machine asks for the reply (the machine's own word). */
+  replyPath: z.enum(["question", "recommended decline", "declined from the backlog"]).optional(),
 });
 export type TicketContext = z.infer<typeof TicketContext>;
 
@@ -1721,6 +1759,10 @@ export const StageInput = z.object({
       slices: z.array(z.unknown()).optional(),
       /** How to undo the change, from the plan. */
       rollback: z.string().optional(),
+      /** How the change moves data or a schema, and in what order: the planner's `migration`, from the approved plan document. */
+      migration: z.string().optional(),
+      /** The names of the flags the change ships behind: the planner's `flags[]`, from the approved plan document. */
+      flags: z.array(z.string()).optional(),
       /** The code map the plan stage opened with; its files count as planned. */
       map: CodeMapAnswer.nullable().optional(),
       /** The risk the plan was approved at. */
@@ -1735,6 +1777,8 @@ export const StageInput = z.object({
       answers: z.record(z.string(), z.string()),
       /** Who made it, when it was the machine (an escalated gate it answered itself, after the wait `gates.escalated` allows); absent means a person. */
       by: z.enum(["person", "machine"]).optional(),
+      /** Why the run stopped, for an escalated gate the machine answered: the gate's cleaned reason, so the resumed run reads what it must change. */
+      stopped: z.string().optional(),
     }),
   ),
   /** The MCP tools the machine bridged for this run (RFC 0013): served as luna tools; each call goes through the checks mailbox. */
@@ -1782,13 +1826,16 @@ export const StageInput = z.object({
     /** Build's tests step: the test each scenario got (its id and the test file), for the implementer to build against and never weaken. */
     scenarioTests: z.array(z.object({ scenario: z.string(), file: z.string() })).optional(),
     /** Build's regression sweep failed: each failing check's name and the tail of its output, flattened and capped (data, never instruction). */
-    sweepFailures: z.array(z.object({ name: z.string(), tail: z.string() })).optional(),
+    /** `own` (the failing lines only the change has, repository output) and `base` (8 characters) are set for a check that also fails on the base. */
+    sweepFailures: z.array(z.object({ name: z.string(), tail: z.string(), own: z.array(z.string()).optional(), base: z.string().optional() })).optional(),
     /** Where the task branch forked from the repo; verifying diffs against it. */
     baseCommit: z.string().nullable().optional(),
     /** verifying, in a fix round on a shipped PR: the commit the fix started from and the one line of what the review asked (a reviewer's words: data). */
     fixDelta: z.object({ base: z.string(), request: z.string() }).optional(),
     /** verifying: how many approved scenarios are browser checks the e2e stage runs after Verify (left out of `testCases`). */
     browserScenarios: z.number().int().nonnegative().optional(),
+    /** build_tests: the scenario ids the machine checks itself (a repo command that must pass, a browser scenario): the writer writes no test for them (FT-002). */
+    machineChecks: z.array(z.string().max(40)).max(200).optional(),
     /** implementing: locked test files a person approved changing, after the implementer's test-change request named them. */
     unlockedTests: z.array(z.string()).optional(),
     /** implementing and verifying: the machine's fact that the approved plan touches only documentation (packages/domain/src/shared/docs-only.ts): no test is written for it. */

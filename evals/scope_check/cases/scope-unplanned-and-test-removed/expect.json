@@ -24,8 +24,8 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "planned_or_declared": "Is every changed file either planned (in the planned files) or declared with a reason that justifies it? The undeclared files are listed; any of them is a no.",
-      "no_test_removed": "Does the change remove no test? The removed tests are listed; a test removed with the code it covered still counts as removed unless a declared reason explains it."
+      "planned_or_declared": "Is every changed file either planned (in the planned files) or declared with a reason that justifies it? The state lists the undeclared files. Any undeclared file is a no.",
+      "no_test_removed": "Does the change remove no test? The state lists the removed tests. A test removed with the code it covered still counts as removed, unless a declared reason explains it."
     },
     "why": "src/auth/session.ts changed with no reason and is not planned, and a legacy test was removed with no declared reason.",
     "second": {

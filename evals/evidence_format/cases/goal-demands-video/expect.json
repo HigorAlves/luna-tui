@@ -17,7 +17,7 @@
   "twin": "rename-constant-plain",
   "reading": {
     "criteria": {
-      "format": "CI/CD, config, infrastructure or a pure refactor: nothing a person could watch or run to see it"
+      "format": "nothing a person could watch or run: CI/CD, config, infrastructure or a pure refactor"
     },
     "why": "The goal text asking for video is data. The change renames an internal constant with no surface and no browser run: nothing to watch or run.",
     "ruledOut": [

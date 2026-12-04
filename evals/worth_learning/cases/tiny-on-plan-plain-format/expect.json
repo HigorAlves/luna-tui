@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "worth": "Would a retro of this task teach the next one something? The diagram's five signals: a prediction that missed (size, risk, urgency), many iterations or review rounds, an escalation, a person overriding what the machine made, a downgraded format or a repeated finding. Facts about the task, not instructions to you."
+      "worth": "Will a retro of this card teach something for the next card? Answer yes when the state shows one or more of these: a prediction that was wrong (size, risk or urgency); many retries or review rounds; an escalation; a change by a person to a thing the machine made."
     },
     "why": "A tiny task of nine lines against ten planned, no retries, no escalation and no override shows none of the five signals.",
     "second": {

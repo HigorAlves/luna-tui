@@ -182,7 +182,7 @@ describe("a re-review", () => {
     expect((asked[0]!.check as { kind: string }).kind).toBe("thread");
     expect(t.comments[0]).toMatchObject({ ours: true, body: "problem T1" });
     expect(t.comments[1]!.ours).toBe(false);
-    expect(t.comments[1]!.body).toMatch(/^\[untrusted/);
+    expect(t.comments[1]!.body).not.toMatch(/^\[untrusted/);
     expect(t.comments[1]!.body).toContain("reply T1");
     expect(t.original).toContain("l3 at old1234:a.ts");
     expect(t.current).toBe("now a.ts:3");
@@ -236,7 +236,7 @@ describe("a re-review routes an author's reply by its intent", () => {
   const intent = (choice: string, p = 0.95): ShipDecide => async () => ({ intent: { choice, confidence: p } });
   const settleOf = (seen: { review?: ReviewContext }) => seen.review!.rereview!.threads.map((t) => t.settle);
 
-  it("asks comment_intent with the thread as untrusted data, only for a thread the settle decision left open", async () => {
+  it("asks comment_intent with the thread (the state carries the data note), only for a thread the settle decision left open", async () => {
     const intentSeen: unknown[] = [];
     const { run } = setup({ threads: [thread("T1"), thread("T2")], intent: intent("change_request"), intentSeen, decide: async (_p, check) => (check.thread?.comments[0]?.body.endsWith("T2") ? { addressed: yes, reply_holds: no } : { addressed: no, reply_holds: no }) });
     await run(context);
@@ -245,7 +245,7 @@ describe("a re-review routes an author's reply by its intent", () => {
     expect(asked.pack).toBe("comment_intent");
     expect(asked.ship.kind).toBe("comment");
     expect(asked.ship.comment.thread.id).toBe("T1");
-    expect(asked.ship.comment.thread.comments[1]!.body).toMatch(/^\[untrusted/);
+    expect(asked.ship.comment.thread.comments[1]!.body).not.toMatch(/^\[untrusted/);
     expect(asked.ship.comment.thread.comments[0]!.body).toBe("problem T1");
   });
 
@@ -332,7 +332,7 @@ describe("a re-review asks whether the activity since our review is worth it", (
     const activity = worth.check.activity as { comments: Array<{ author: string; path: string; body: string }>; commits: number; files: Array<{ path: string; additions: number }>; delta: string };
     expect(activity.comments).toHaveLength(1);
     expect(activity.comments[0]).toMatchObject({ author: "them", path: "a.ts" });
-    expect(activity.comments[0]!.body).toMatch(/^\[untrusted.*Thanks!/);
+    expect(activity.comments[0]!.body).toMatch(/^Thanks!/);
     expect(activity.commits).toBe(3);
     expect(activity.files).toEqual([{ path: "a.ts", additions: 1, deletions: 0 }]);
     expect(activity.delta).toContain("+only the delta");

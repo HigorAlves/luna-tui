@@ -28,6 +28,7 @@ function fakes(trees: Array<{ nameStatus: string; diff: string }>, over: Partial
   let headValue = "base0";
   const headNow = () => headValue;
   const reviews: Array<string[] | undefined> = [];
+  const quotes: Array<string[] | undefined> = [];
   const implemented: Array<{ scenarioTests?: { scenario: string; file: string }[]; testsFiles?: string[] }> = [];
   let tree = trees[0]!;
   let commit: { subject: string; body: string } | null = null;
@@ -43,7 +44,8 @@ function fakes(trees: Array<{ nameStatus: string; diff: string }>, over: Partial
     },
     runWriter: async (_c, extra: { plan?: PlanContext }) => {
       calls.push("writer");
-      reviews.push(extra.plan?.review);
+      reviews.push(extra.plan?.fixes);
+      quotes.push(extra.plan?.review);
       tree = trees[Math.min(reviews.length - 1, trees.length - 1)]!;
       return { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/w" }, run: { inputCommit: "base0" }, detail: { scenarioReds: reds[Math.min(reviews.length - 1, reds.length - 1)] } };
     },
@@ -64,7 +66,7 @@ function fakes(trees: Array<{ nameStatus: string; diff: string }>, over: Partial
     },
     ...over,
   };
-  return { deps, calls, reviews, implemented, bases, moveHead: (sha: string) => void (headValue = sha), commit: () => commit };
+  return { deps, calls, reviews, quotes, implemented, bases, moveHead: (sha: string) => void (headValue = sha), commit: () => commit };
 }
 
 describe("the red check, per scenario", () => {
@@ -207,13 +209,14 @@ describe("a scenario that only runs one of the repo's commands", () => {
     expect(result.detail).toMatchObject({ testsStep: { status: "committed", commandChecks: ["S13"] } });
   });
 
-  it("does not show the writer the scenarios it asks no test for: the command check and the browser scenario", async () => {
-    const extras: Array<{ noTestScenarios?: string[] }> = [];
+  it("does not show the writer the scenarios it asks no test for, and tells it their ids (FT-002): the command check and the browser scenario", async () => {
+    const extras: Array<{ noTestScenarios?: string[]; machineChecks?: string[] }> = [];
     const f = fakes([tagged("S1")], { repoCommands: async () => ["pnpm board:test"] }, [{ S1: "FAIL: no part marker" }]);
     const writer = f.deps.runWriter;
     f.deps.runWriter = async (c, extra) => (extras.push(extra), writer(c, extra));
     await buildTestsStep(f.deps)(context([withCheck]));
     expect(extras[0]).toMatchObject({ noTestScenarios: ["S13"] });
+    expect(extras[0]?.machineChecks).toEqual(["S13"]);
   });
 
   it("still asks for a test when the repo has no such command", async () => {
@@ -788,7 +791,10 @@ describe("what the writer is told when a test is rejected", () => {
     const tautological = "the test would still pass without the behaviour: it asserts its own setup (a scenario that already holds before the change goes in holdsToday, with its reason, and gets no test)";
     const f = fakes([tagged("S1")], { judgeRed: async () => (n++ < 2 ? { verdict: "flag", problems: [tautological] } : { verdict: "proceed", problems: [] }) }, [{ S1: "AssertionError: expected 0 to be 3" }]);
     await buildTestsStep(f.deps)(context([withThen]));
-    expect(f.reviews[1]!.join("\n")).toContain(`assert this outcome itself: "only that manager's visible participants are returned"`);
+    // The machine's instruction is machine text; the scenario's own words go in the quoted list only.
+    expect(f.reviews[1]!.join("\n")).toContain("Assert the outcome given for S1 below");
+    expect(f.reviews[1]!.join("\n")).not.toContain("only that manager's visible participants");
+    expect(f.quotes[1]).toEqual([`S1: "only that manager's visible participants are returned"`]);
   });
 });
 

@@ -73,10 +73,7 @@ Report a `nit` only when the documented standards of the repository tell reviewe
 - `findings[]`: every finding of yours, in the shape of `review-contract`.
 - `comments[]`: one `{path, line, side, body}` for each finding worth showing the author. Give at most 15 comments. Put the most severe first.
 - `verdict`: `approve` when there is no finding; `request_changes` when a finding is `bug`, `security`, `api-surface` or `test`; `comment` in all other cases. The machine computes the verdict again from the severities.
-- `summary`: the body of the review, in two sentences at most.
-  - Say what the pull request does in one clause, then give the count of findings by severity.
-  - Count the standards findings and the spec findings apart.
-  - Name the Jira tickets and board cards that you reviewed against, by key and id, or say that none was linked.
+- `summary`: the body of the review, in one sentence. Say what the pull request does and what you checked it against: the Jira keys and the card ids, or that none was linked. Do not count the findings: the machine adds the counts.
 
 ## What the machine does with your answer
 

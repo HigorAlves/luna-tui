@@ -115,7 +115,7 @@ describe("a plan as the state", () => {
     expect(text).toContain("Goal: Stop the panic");
     expect(text).toContain("Brief: Guard the empty list in the key handler");
     expect(text).toContain("Criteria:\n- no panic on j\n- list stays selected");
-    expect(text).toContain("1. guard j (~12 LOC; touches board/src/keys.rs): no panic on j");
+    expect(text).toContain("1. guard j (~12 LOC; files board/src/keys.rs): no panic on j");
     expect(text).toContain("Rollback: Revert the commit; nothing else changes.");
     expect(text).toContain("Scenarios:\n- no panic on j\n  - j on empty: cargo test keys::empty");
     expect(text).toContain("No scenario names these criteria:\n- list stays selected");
@@ -162,7 +162,7 @@ describe("a check context", () => {
     expect(state.description).toContain("The tagged test exists in the diff: yes");
     expect(state.description).toContain("TypeError: applyCoupon is not a function");
     // Tests come first: the decision is told the code under test is not there yet, so "is not a function" is not read as a broken import.
-    expect(state.description).toContain("written before the production code");
+    expect(state.description).not.toContain("written before the production code");
   });
 
   it("renders an escalation: the stage, the summary, the agent's own word, the machine's facts and the output's tail, each as data", () => {
@@ -193,7 +193,9 @@ describe("a finding and an e2e check context", () => {
     const check = { kind: "finding", finding: { path: "src/a.ts", line: 3, severity: "bug", title: "off by one", body: "loops past the end", confidence: 0.8 }, excerpt: "for (let i = 0; i <= n; i++) {}" };
     const state = stateOf({ ...base, context: { projectContext: null, check } } as never);
     expect(state.title).toBe("Finding: off by one");
-    expect(state.description).toContain("Finding (bug, confidence 0.8): off by one");
+    // finding_classify does not see the reviewer's label (PQ-017); finding_confirm does.
+    expect(state.description).toContain("Finding: off by one\n");
+    expect(stateOf({ ...base, pack: "finding_confirm", context: { projectContext: null, check } } as never).description).toContain("Finding (bug, confidence 0.8): off by one");
     expect(state.description).toContain("src/a.ts:3");
     expect(state.description).toContain("Excerpt:\nfor (let i = 0; i <= n; i++) {}");
   });
@@ -338,7 +340,7 @@ describe("a ship context", () => {
   it("titles a comment by its path, with the thread and the pack", () => {
     const ship = { kind: "comment", comment: { thread: { id: "T1", path: "a.ts", line: 4, comments: [{ author: "ana", body: "why?", at: "t" }] }, pack: { summary: "Adds x", scenarios: [{ text: "x works", result: "pass" }], howToVerify: "run it" }, myReplies: 1 } };
     expect(state(ship).title).toBe("Comment on a.ts");
-    for (const part of ["Thread T1 at a.ts:4", "@ana (t): why?", "Pack summary: Adds x", "- x works: pass", "How to verify: run it", "Replies already posted here: 1"]) expect(state(ship).description).toContain(part);
+    for (const part of ["Thread T1 at a.ts:4", "@ana (t): why?", "Evidence Pack summary: Adds x", "- x works: pass", "How to verify: run it", "Replies already posted here: 1"]) expect(state(ship).description).toContain(part);
     expect(state({ ...ship, comment: { ...ship.comment, thread: { ...ship.comment.thread, path: null } } }).title).toBe("Comment on the PR");
   });
 
@@ -421,7 +423,7 @@ describe("renderCheck: a red", () => {
   it("gives the judge the test's source beside the writer's report, and says whose report it is", () => {
     const text = renderCheck({ ...red, test: "// @scenario:S2\nit('x', () => {});" });
     expect(text).toContain("The test, as the machine read it from the worktree:\n// @scenario:S2");
-    expect(text).toContain("Failing output (the test writer's report):\nAssertionError: x");
+    expect(text).toContain("Failing output (the report of the agent that wrote the test):\nAssertionError: x");
   });
   it("renders as before when the source could not be read", () => {
     expect(renderCheck(red)).not.toContain("The test, as the machine read it");

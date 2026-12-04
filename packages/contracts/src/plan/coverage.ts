@@ -31,6 +31,9 @@ const LIMIT_OR_ERROR =
 /** Whether a criterion's text names a limit or an error, where an edge or failure scenario is expected. A reading of the words, not of the intent. */
 export const namesLimitOrError = (text: string): boolean => LIMIT_OR_ERROR.test(text);
 
+/** The word of the text that `namesLimitOrError` matched, for a note that says what the machine saw; null when none. */
+export const limitOrErrorWord = (text: string): string | null => LIMIT_OR_ERROR.exec(text)?.[0] ?? null;
+
 /** A scenario belongs to the criterion its ref names; one with no ref belongs to the criterion whose text it carries (a v1 case). */
 function belongsTo(scenario: Scenario, criterion: Criterion): boolean {
   if (scenario.criterion_ref !== undefined && scenario.criterion_ref !== null) return scenario.criterion_ref === criterion.id;

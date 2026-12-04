@@ -13,6 +13,7 @@ A data block starts with `<<<data:NAME>>>` and ends with `<<<end-data:NAME>>>`. 
 
 The worktree is `/work`. It is on the branch `task/t1-fix`.
 Prove with real tests that the change meets the plan. Commit the tests. Then review the diff for problems.
+Each round starts from nothing: you are not given the findings of an earlier round. Review the whole change.
 
 
 
@@ -27,6 +28,12 @@ Criteria. The diff must meet each one:
 (none)
 
 Assumptions:
+(none)
+
+Migration (how data or a schema moves, and in what order):
+(none)
+
+Flags (the change ships behind these):
 (none)
 
 ### Scenarios

@@ -12,7 +12,7 @@
 // to go. No log line holds a word of Jira's.
 import { JiraLink, isTerminal } from "@hardness/contracts";
 
-import { canonicalTicketOf } from "@hardness/domain/tickets";
+import { canonicalTicketOf, markMine } from "@hardness/domain/tickets";
 import { jiraOf } from "@hardness/domain/jira";
 import { siteOfLink } from "@hardness/domain/shared";
 import type { TaskRow } from "@hardness/domain/tasks";
@@ -195,7 +195,7 @@ export class JiraWatch {
     if (this.options.tickets) {
       await pass
         .guard(this.options.tickets)
-        .handle(canonicalTicketOf({ tool: "jira", issue }), updated, pass)
+        .handle(canonicalTicketOf({ tool: "jira", issue: markMine(issue, await site.identity().then((me) => me.accountId, () => null)) }), updated, pass)
         .catch((error: unknown) => {
           if (isFenced(error)) throw error;
           this.warn(`jira watch: ticket events for ${link.key}: ${jiraWhy(error)}`);

@@ -52,23 +52,23 @@ export interface PrTaskDeps {
   };
 }
 
-/** What each route is for, as the task's one criterion. */
+/** What each route is for, as the task's one criterion. The description is a fact with no counts: the prompt holds the instruction, and the threads and checks come from the run's own context. */
 function briefFor(pr: PullRequest, action: PrAction): { description: string; criteria: string[] } {
   const ref = `PR #${pr.number}`;
   switch (action) {
     case "ci_fix":
       return {
-        description: `Make CI green on ${pr.url} (${pr.headRef} into ${pr.baseRef}). Failed checks: ${pr.checks.failed.map((c) => c.name).join(", ") || "none listed"}.`,
+        description: `Checks on PR ${pr.url}, ${pr.headRef} into ${pr.baseRef}.`,
         criteria: [`Every check on ${ref} is green`],
       };
     case "review":
       return {
-        description: `Review ${pr.url} by @${pr.author} (${pr.headRef} into ${pr.baseRef}).`,
+        description: `PR ${pr.url} by @${pr.author}, ${pr.headRef} into ${pr.baseRef}.`,
         criteria: [`${ref} has a review with line-anchored findings`],
       };
     case "address":
       return {
-        description: `Address the ${pr.unresolvedThreads} unresolved review thread(s) on ${pr.url} (${pr.headRef} into ${pr.baseRef}).`,
+        description: `Review threads on PR ${pr.url}, ${pr.headRef} into ${pr.baseRef}.`,
         criteria: [`Every unresolved review thread on ${ref} is answered`],
       };
   }

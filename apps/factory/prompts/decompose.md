@@ -13,6 +13,8 @@ One change is too big for one pull request. Propose how to cut it into smaller c
 ## Procedure
 1. Propose from 2 children up to the maximum number above.
 2. On a later round, correct what the checks of the machine and the note say was wrong. Then answer the whole list again.
+   - A line that says the split check "was not sure" is a doubt, not a defect. Change only a child that fails.
+3. When the plan's steps are given, cut along them where you can.
 
 ## Rules
 - {{> no-tools-stage}}

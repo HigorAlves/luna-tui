@@ -49,7 +49,7 @@ describe("harvest", () => {
     const expectation = Expect.parse(read(dir, "rec-6b0f2c52", "expect.json"));
     expect(expectation.checks).toEqual([{ kind: "equals", path: "worth.value", value: false }]);
     expect(expectation).toMatchObject({ label: { worth: { value: false } }, recordId: "6b0f2c52-7a3e-4d0b-9c1e-0a1f2b3c4d5e", traceId: "t-1" });
-    expect(expectation.rubric).toMatch(/^worth: Would a retro/);
+    expect(expectation.rubric).toMatch(/^worth: Will a retro/);
     expect(expectation.review).toBe(true);
   });
 

@@ -1,6 +1,7 @@
 // A role is a folder: apps/factory/roles/<role>/role.md holds a frontmatter with the role's one-line
 // description and, after it, the body the model gets as the role's prompt. The frontmatter is
-// for the harness and never reaches the model. The body may include shared fragments with
+// for the harness. The description reaches a model when the role is a helper: as the subagent's
+// description or in the delegate tool's list. The body may include shared fragments with
 // `{{> name}}` (apps/factory/prompts/fragments/); they are resolved here, so every runtime and the
 // fingerprint get the text with the fragments in it.
 import type { AgentRole } from "@hardness/contracts";

@@ -21,6 +21,8 @@ The machine does not list two kinds of scenario here, and it asks no test for th
 
 A listed scenario that only runs a command is one whose command the machine did not find. Write a test that runs it, or list it in `holdsToday` when it passes today.
 
+{{context.machineChecks}}
+
 ### Code map
 {{plan.map}}
 
@@ -29,8 +31,16 @@ The code map names the test files and the entry points of the repository.
 ### Files of each plan step
 {{plan.slices}}
 
-### Tests that the last round rejected
+### What the last round got wrong
+{{context.plan.fixes}}
+
+### Outcomes that the tests must assert
 {{context.plan.review}}
+
+### Code graph
+{{context.graph}}
+
+{{> code-graph}}
 
 ### Project context
 {{context.projectContext}}
@@ -38,6 +48,8 @@ The code map names the test files and the entry points of the repository.
 {{> project-context}}
 
 ## Procedure
+Use the `tdd` skill for what a good test is and where a test goes. Its loop does not apply here: you write the test of each scenario before any code.
+
 1. For each scenario, write one test that fails today because the behaviour is missing.
    - Put the tag `@scenario:<id>` in the name of the test, or in a comment on the line above it. Put one tag on each line.
    - Use the testing conventions in the project context to decide where a test goes and how you name it.
@@ -46,7 +58,8 @@ The code map names the test files and the entry points of the repository.
 3. A scenario where a command of the repository must report an error is a behaviour, and it needs a test. Write the bad input as a fixture beside the test. Run the command on it from the test. Assert that the command fails with the message of the rule.
 4. Run each test and read its failure.
 5. Report each red with `scenario_red {scenario, output}`. In `output`, paste the last lines that the test runner printed, with the error and its file path. Do not write a summary: the machine rejects it.
-6. If this prompt lists tests that the last round rejected, change each test as its line says. The machine rejects again a test that you do not change.
+6. If this prompt lists what the last round got wrong, change each test as its line says. The machine rejects again a test that you do not change.
+   - Tests that the last round left in `/work` stay there. Complete them. Do not write a second test for the same scenario.
 
 ## Rules
 - A test must fail because the behaviour is missing: a missing function, route or branch. A typo, a bad import or a syntax error is not a correct failure.

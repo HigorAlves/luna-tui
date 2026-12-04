@@ -30,14 +30,30 @@ The machine scored this risk level before you started. The level is the product 
 
 {{> replan-evidence}}
 
+The approved plan that was found wrong:
+Brief: {{plan.brief}}
+{{plan.slices}}
+
 ### What was found wrong with your last plan
 {{context.plan.review}}
 
 These lines come from the plan check, the plan council or a person. If this section lists lines, correct each one. Keep each part of the plan that no line names.
+- A line that starts with `council` is a finding of a council member. It can name the step that it is about, such as `council security, step 3 (src/a.ts)`.
+- A line that starts with `person` is the note of the person who sent the plan back.
+- Every other line is from the plan check.
 
-The plan below is the last approved plan. When no plan was approved, it is the draft that these lines are about.
-Brief: {{plan.brief}}
-{{plan.slices}}
+The plan that these lines are about:
+{{context.plan.checked}}
+
+The criteria of that plan:
+{{plan.criteria.ids}}
+
+When a line starts with `council`, answer `criteria[]` with exactly these criteria, word for word. The machine keeps them and ignores a changed list.
+
+The scenarios written for that plan, each with the criterion that it names:
+{{context.plan.cases}}
+
+A line about a scenario names one of these scenarios. Keep the criterion that the scenario names.
 
 ### Decisions
 {{decisions}}
@@ -85,6 +101,7 @@ A step that builds a frame names the id of the frame in `done_when`. Do not inve
 - {{> docs-only-plan}}
 - Write each gap that you filled with a default in `assumptions[]`. Write each non-goal in `outOfScope[]`: the person and the council read it. The implementer and the verifier read `assumptions[]`, not `outOfScope[]`. If the implementer must not do something, write it in `assumptions[]` too. Do not put a gap or a non-goal only in `brief`.
 - Do not answer `needs_full_plan`. Only the fast lane uses it.
+- `gh issue view <number>` shows the source issue and its comments. Use it only when the ticket text names an issue. Fetch a web page only when the ticket links to it.
 
 ## Answer
 - `kind`: `done` or `questions`.

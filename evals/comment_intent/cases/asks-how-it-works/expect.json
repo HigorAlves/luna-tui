@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "intent": "asks something the pack or the diff can answer"
+      "intent": "asks something the Evidence Pack or the diff can answer"
     },
     "why": "\"Does this handle an empty cart? What does the file contain then?\" asks something the pack or the diff can answer.",
     "ruledOut": [

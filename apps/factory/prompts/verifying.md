@@ -2,6 +2,7 @@
 
 The worktree is `/work`. It is on the branch `{{task.branch}}`.
 Prove with real tests that the change meets the plan. Commit the tests. Then review the diff for problems.
+Each round starts from nothing: you are not given the findings of an earlier round. Review the whole change.
 {{context.fixDelta}}
 {{context.fixDelta.request}}
 
@@ -17,6 +18,12 @@ Criteria. The diff must meet each one:
 
 Assumptions:
 {{plan.assumptions}}
+
+Migration (how data or a schema moves, and in what order):
+{{plan.migration}}
+
+Flags (the change ships behind these):
+{{plan.flags}}
 
 ### Scenarios
 The test designer wrote these scenarios. Each one needs a test or a direct check.

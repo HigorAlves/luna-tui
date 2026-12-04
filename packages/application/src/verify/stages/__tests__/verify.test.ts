@@ -379,7 +379,8 @@ describe("verifying stage", () => {
       const bare = verifyRunner({ git: gitPort, fs: fsPort, exec: async (c, a) => (calls.push([c, ...a]), { code: 0, stdout: "", stderr: "" }), runPack, stateDir: mkdtempSync(join(tmpdir(), "verify-")), gitIdentity: async () => ({ name: "A", email: "a@x" }), policy: async () => ({ checks: null, services: {} }), detect: async () => ({ manager: "pnpm", test: ["t"] }) as never, changedPaths: async () => ["board/src/a.rs"], graph: { currentDir: () => null } });
       const result = await bare(context);
       expect(result.detail).not.toHaveProperty("blastRadius");
-      expect(runPack).toHaveBeenLastCalledWith(context, {});
+      // No luna.yaml checks: the verifier is told the check the machine detected (FV-008).
+      expect(runPack).toHaveBeenLastCalledWith(context, { detectedChecks: [{ name: "test", run: "t" }] });
     });
   });
 

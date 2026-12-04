@@ -576,7 +576,7 @@ describe("decision truth at the merge", () => {
 });
 
 /** The loop's world: a worktree whose head moves when addressing "commits", decisions by table, and every sub-run recorded. */
-function loopWorld(over: { fresh?: boolean; choices?: Record<string, string>; confidence?: number; confidences?: Record<string, number>; addressed?: Record<string, unknown>; checks?: object; ciVerdict?: Record<string, unknown>; replyConfidence?: number; read?: Record<string, unknown>; changedFiles?: string; numstat?: string } = {}) {
+function loopWorld(over: { fresh?: boolean; choices?: Record<string, string>; confidence?: number; confidences?: Record<string, number>; addressed?: Record<string, unknown>; checks?: object; ciVerdict?: Record<string, unknown>; ciEscalated?: Record<string, unknown>; replyConfidence?: number; read?: Record<string, unknown>; changedFiles?: string; numstat?: string } = {}) {
   const NEW = "e".repeat(40);
   let head = HEAD;
   const git: string[][] = [];
@@ -603,6 +603,7 @@ function loopWorld(over: { fresh?: boolean; choices?: Record<string, string>; co
       head = NEW;
       return { outcome: "pass" as const, detail: over.addressed ?? { answer: { kind: "done", summary: "renamed x", replies: [{ threadId: "T1", body: "Renamed.", resolve: true }] } } };
     }
+    if (pack === "ci_watch" && over.ciEscalated) return { outcome: "escalated" as const, detail: over.ciEscalated };
     if (pack === "ci_watch") return { outcome: "pass" as const, detail: { answer: over.ciVerdict ?? { verdict: "fixable", summary: "the lint step fails", findings: [] } } };
     return { outcome: "pass" as const, detail: {} };
   });
@@ -799,7 +800,7 @@ describe("a review is one piece of work", () => {
     const key: Record<string, string> = { comment_intent: "intent", fix_scope: "scope", event_class: "event", evidence_valid: "validity" };
     world.decide.mockImplementation(async (pack: string, ship: unknown) => {
       const body = (ship as { comment?: { thread: { comments: Array<{ body: string }> } } }).comment?.thread.comments.at(-1)?.body ?? "";
-      const given = says[body.replace(/^\[untrusted[^\]]*\] /, "")] ?? {};
+      const given = says[body.replace(/^a comment by a person who is not a collaborator: /, "")] ?? {};
       const choice = pack === "event_class" ? "comment" : pack === "comment_intent" ? (given.intent ?? "change_request") : pack === "fix_scope" ? (given.scope ?? "in_place") : "refresh_text";
       return { [key[pack]!]: { choice, confidence: given.confidence ?? 0.95 } };
     });
@@ -903,7 +904,7 @@ describe("a review is one piece of work", () => {
       const world = loopWorld();
       byBody(world, { "the whole thing": { scope: "re_plan" } });
       const answering = world.runPack.getMockImplementation()!;
-      world.runPack.mockImplementation(async (pack: string, context: unknown, more: unknown) => (pack === "addressing" ? { outcome: "pass" as const, detail: { answer: { kind: "done", summary: "the new plan covers it", replies: [] } } } : answering(pack, context, more)));
+      world.runPack.mockImplementation(async (pack: string, context: unknown, more: unknown) => (pack === "addressing" ? { outcome: "pass" as const, detail: { answer: { kind: "done", summary: "log line, not posted", replies: [{ threadId: "comment:7", body: "the new plan covers it", resolve: false }] } } } : answering(pack, context, more)));
       const item = commentAct({ id: "comment:7", kind: "comment" as never, body: "the whole thing" });
       const first = review(world, { prThreads: async () => [] }, [item]);
       expect(await first.run()).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong" } });
@@ -1125,7 +1126,7 @@ describe("the review loop: fixes", () => {
       expect(JSON.stringify(addressing![2])).toContain("please rename x");
     });
 
-    it("reaches the reader and the decisions only inside a block marked as from an untrusted author", async () => {
+    it("reaches the reader and the decisions labelled as a comment by a person who is not a collaborator", async () => {
       const world = loopWorld({ choices: { comment_intent: "change_request" } });
       const { run } = review(world, { prThreads: async () => [thread()] }, [next]);
       await run();
@@ -1134,9 +1135,9 @@ describe("the review loop: fixes", () => {
       for (const ship of seen) {
         const comments = (ship as { comment: { thread: { comments: Array<{ author: string; body: string }> } } }).comment.thread.comments;
         const eve = comments.find((c) => c.author === "eve")!;
-        expect(eve.body).toMatch(/^\[untrusted author/);
+        expect(eve.body).toMatch(/^a comment by a person who is not a collaborator: /);
         expect(eve.body).toContain(HOSTILE);
-        expect(comments.filter((c) => c.author !== "eve").every((c) => !c.body.startsWith("[untrusted"))).toBe(true);
+        expect(comments.filter((c) => c.author !== "eve").every((c) => !c.body.startsWith("a comment by a person who is not"))).toBe(true);
       }
     });
 
@@ -1279,6 +1280,14 @@ describe("the review loop: CI and conflicts", () => {
     expect(ask.event.log.endsWith("AssertionError")).toBe(true);
     // the pack's own verdict (flake here) is not read: a ci_real goes to a fix round
     expect(world.runPack.mock.calls.map((c) => c[0])).toEqual(["ci_watch", "addressing"]);
+  });
+
+  it("tells ci_watch the PR is shipped, and shows a person the escalation's own reason and options", async () => {
+    const world = loopWorld({ choices: { event_class: "ci_real" }, ciEscalated: { reason: "the runner ran out of disk: no space left on device", options: ["free the runner's disk, then run the watch again"], escalation: "other" } });
+    const { run } = review(world, redPr(), []);
+    const result = await run();
+    expect((world.runPack.mock.calls[0]![2] as { ci: { after: string } }).ci.after).toBe("ship");
+    expect(result).toMatchObject({ outcome: "escalated", detail: { reason: "the runner ran out of disk: no space left on device", options: ["free the runner's disk, then run the watch again"] } });
   });
 
   it("re-runs the failed jobs for ci_flaky without asking ci_watch", async () => {

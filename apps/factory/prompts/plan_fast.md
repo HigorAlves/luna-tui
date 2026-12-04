@@ -58,6 +58,7 @@ The machine matched the goal against the code graph. Start from the files that t
 - {{> read-only-stage}}
 - {{> verify-from-branch}}
 - {{> docs-only-plan}}
+- `gh issue view <number>` shows the source issue and its comments. Use it only when the ticket text names an issue. Fetch a web page only when the ticket links to it.
 
 ## Answer
 - `kind`: `done`, `needs_full_plan` or `questions`.

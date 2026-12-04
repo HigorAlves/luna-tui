@@ -28,7 +28,7 @@ export interface EvidencePackInput {
   now: Date;
 }
 
-export const DEFAULT_ROLLBACK = "Revert the commit(s) on the branch; nothing else changes.";
+export const DEFAULT_ROLLBACK = "The plan names no rollback. Revert the commits on the branch.";
 export const DEFAULT_HOW_TO_VERIFY = "run the checks in luna.yaml";
 export const SUMMARY_MAX_WORDS = 200;
 

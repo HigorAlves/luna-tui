@@ -278,6 +278,27 @@ describe("build checks", () => {
     expect(answer.problems).toEqual([expect.stringContaining("reason other than the missing behaviour")]);
   });
 
+  it("waives right_reason for a slice's red on a module the plan creates, as the tests step does, and still asks if the test is tautological", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const decide: Decide = async () => ({ right_reason: no(), not_tautological: yes() });
+    const c = checks(out, decide, { slices: [{ title: "Export", est_loc: 10, touchpoints: ["src/new/export.ts"], acceptance: ["returns csv"] }] });
+    await c.onRed({ id: 1, title: "Export", status: "red", commit: null, note: "Error: Cannot find module './export' imported from src/new/export.test.ts" } as never);
+    const planned = JSON.parse(readFileSync(join(out, "checks", "red-1.json"), "utf8"));
+    expect(planned.problems).toEqual([]);
+    // A missing module the plan does not name is still a wrong reason.
+    await c.onRed({ id: 1, title: "Export", status: "red", commit: null, note: "Error: Cannot find module './other' imported from src/other.test.ts" } as never);
+    expect(JSON.parse(readFileSync(join(out, "checks", "red-1.json"), "utf8")).problems).toEqual([expect.stringContaining("reason other than the missing behaviour")]);
+  });
+
+  it("tells the implementer a tautological red without naming holdsToday, which is the tests step's field", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const c = checks(out, async () => ({ right_reason: yes(), not_tautological: no() }));
+    await c.onRed({ id: 1, title: "Export", status: "red", commit: null, note: "AssertionError: expected 0 to be 0" } as never);
+    const answer = JSON.parse(readFileSync(join(out, "checks", "red-1.json"), "utf8"));
+    expect(answer.problems).toEqual([expect.stringContaining("checks its own setup")]);
+    expect(JSON.stringify(answer)).not.toContain("holdsToday");
+  });
+
   it("asks once per red, and again when the slice leaves red and comes back", async () => {
     const out = mkdtempSync(join(tmpdir(), "build-checks-"));
     const reds: number[] = [];
@@ -327,6 +348,27 @@ describe("build checks", () => {
     expect(answer.problems).toHaveLength(2);
     expect(answer.verdict).not.toBe("proceed");
     expect(seen).toEqual([expect.objectContaining({ kind: "scope", planned: ["src/a.ts"], declared: [{ path: "src/util.ts", reason: "helper" }], diffSummary: "adds export", undeclared: ["src/extra.ts"] })]);
+  });
+
+  it("names the files in each problem and one action, from the facts", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const decide: Decide = async () => ({ planned_or_declared: no(), no_new_dependency: yes(), no_secret_or_pii: yes(), no_test_removed: yes(), no_todo: no(), unrelated_refactors: no() });
+    const c = checks(out, decide);
+    await c.onScopeRequest({ diffSummary: "x", outOfMap: [] });
+    const answer = JSON.parse(readFileSync(join(out, "checks", "scope.json"), "utf8"));
+    expect(answer.problems).toContain("Not in the plan and not declared: src/extra.ts. Revert each one, or declare it in outOfMap with its reason.");
+    expect(answer.problems).toContain("The change leaves a TODO in place of work: src/a.ts: // TODO later. Do the work.");
+    expect(answer.problems.some((p: string) => p.includes("unrelated refactor") && p.endsWith("Revert it."))).toBe(true);
+  });
+
+  it("tells a parallel writer that another writer holds a file, not the implementer", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const commitFiles = async () => [{ sha: "c1", files: ["src/a.ts"] }];
+    const c = checks(out, async () => ({ planned_or_declared: yes(), no_new_dependency: yes(), no_secret_or_pii: yes(), no_test_removed: yes(), no_todo: yes(), unrelated_refactors: yes() }), { planPresent: true, locks: () => ({ other: ["src/a.ts"], owner: "writer" }), git: { nameStatus: async () => "M\tsrc/a.ts", diff: async () => "", commitFiles } });
+    await c.onScopeRequest({ diffSummary: "x", outOfMap: [] });
+    const answer = JSON.parse(readFileSync(join(out, "checks", "scope.json"), "utf8"));
+    expect(answer.problems[0]).toBe("src/a.ts: another writer holds this file. Revert your change to it.");
+    expect(answer.facts.lockedTouched).toEqual([{ path: "src/a.ts", owner: "writer" }]);
   });
 
   it("says an unrelated refactor the check found, apart from the facts, and keeps what was judged for the final severity", async () => {

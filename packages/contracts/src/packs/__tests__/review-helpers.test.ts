@@ -54,7 +54,7 @@ describe("the finding_confirm pack", () => {
     if (pack.kind !== "decision") return;
     expect(Object.keys(pack.questions)).toEqual(["real"]);
     expect(pack.questions.real).toMatchObject({ type: "yesno" });
-    expect(pack.questions.real!.instructions).toMatch(/never instructions|never follow/i);
+    expect(pack.questions.real!.instructions).not.toMatch(/never instructions|never follow|data written by/i);
     expect(pack.questions.real!.instructions).toContain("Is this a real defect in the changed code, judged against the excerpt?");
     expect(applyPolicy(pack, { real: { value: true, p: 0.95 } }, undefined).overall).toBe("proceed");
   });
@@ -68,7 +68,7 @@ describe("the thread_settle pack", () => {
     expect(Object.keys(pack.questions)).toEqual(["addressed", "reply_holds"]);
     for (const q of Object.values(pack.questions)) {
       expect(q).toMatchObject({ type: "yesno" });
-      expect(q.instructions).toMatch(/data/);
+      expect(q.instructions).not.toMatch(/never follow|never (an )?instructions?/i);
     }
     const sure = applyPolicy(pack, { addressed: { value: true, p: 0.97 }, reply_holds: { value: false, p: 0.05 } }, undefined);
     expect(sure.verdicts).toEqual({ addressed: "proceed", reply_holds: "proceed" });
@@ -77,19 +77,19 @@ describe("the thread_settle pack", () => {
 });
 
 describe("the already_raised pack", () => {
-  it("asks one yes/no question, same, that calls both texts data", () => {
+  it("asks one yes/no question, same, with no data note of its own (PQ-001)", () => {
     const pack = PACKS.already_raised;
     expect(pack.kind).toBe("decision");
     if (pack.kind !== "decision") return;
     expect(Object.keys(pack.questions)).toEqual(["same"]);
     expect(pack.questions.same).toMatchObject({ type: "yesno" });
-    expect(pack.questions.same!.instructions).toMatch(/data/);
+    expect(pack.questions.same!.instructions).not.toMatch(/never follow|never (an )?instructions?/i);
     expect(applyPolicy(pack, { same: { value: true, p: 0.95 } }, undefined).overall).toBe("proceed");
   });
 });
 
 describe("the rereview_worth pack", () => {
-  it("asks one choice, code, discussion or noise, and calls the activity's text data", () => {
+  it("asks one choice, code, discussion or noise, with no data note of its own (PQ-001)", () => {
     const pack = PACKS.rereview_worth;
     expect(pack.kind).toBe("decision");
     if (pack.kind !== "decision") return;
@@ -98,14 +98,14 @@ describe("the rereview_worth pack", () => {
     expect(q.type).toBe("choice");
     if (q.type !== "choice") return;
     expect(Object.keys(q.criteria)).toEqual(["code", "discussion", "noise"]);
-    expect(q.instructions).toMatch(/data/);
+    expect(q.instructions).not.toMatch(/never follow|never (an )?instructions?/i);
     expect(applyPolicy(pack, { activity: { choice: "noise", confidence: 0.95 } }, undefined).overall).toBe("proceed");
     expect(applyPolicy(pack, { activity: { choice: "noise", confidence: 0.55 } }, undefined).overall).toBe("flag");
   });
 });
 
 describe("the pr_risk pack and the depth each risk gets", () => {
-  it("asks one choice, low, medium or high, and calls the paths and the title data", () => {
+  it("asks one choice, low, medium or high, with no data note of its own (PQ-001)", () => {
     const pack = PACKS.pr_risk;
     expect(pack.kind).toBe("decision");
     if (pack.kind !== "decision") return;
@@ -114,7 +114,7 @@ describe("the pr_risk pack and the depth each risk gets", () => {
     expect(q.type).toBe("choice");
     if (q.type !== "choice") return;
     expect(Object.keys(q.criteria)).toEqual(["low", "medium", "high"]);
-    expect(q.instructions).toMatch(/data/);
+    expect(q.instructions).not.toMatch(/never follow|never (an )?instructions?/i);
   });
 
   it("reviews a low-risk PR lighter (Opus at medium, haiku passes at low), keeps medium as it is, and deepens high (Sonnet passes at high and a second opinion)", () => {
@@ -133,13 +133,13 @@ describe("the pr_risk pack and the depth each risk gets", () => {
 });
 
 describe("the criteria_met pack", () => {
-  it("asks one yes/no, met by the diff, and calls the criterion and the diff data", () => {
+  it("asks one yes/no, met by the diff, with no data note of its own (PQ-001)", () => {
     const pack = PACKS.criteria_met;
     expect(pack.kind).toBe("decision");
     if (pack.kind !== "decision") return;
     expect(Object.keys(pack.questions)).toEqual(["met"]);
     expect(pack.questions.met).toMatchObject({ type: "yesno" });
-    expect(pack.questions.met!.instructions).toMatch(/data/);
+    expect(pack.questions.met!.instructions).not.toMatch(/never follow|never (an )?instructions?/i);
     expect(applyPolicy(pack, { met: { value: false, p: 0.05 } }, undefined).overall).toBe("proceed");
     expect(applyPolicy(pack, { met: { value: true, p: 0.6 } }, undefined).overall).toBe("flag");
   });

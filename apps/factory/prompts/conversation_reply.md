@@ -29,7 +29,7 @@ Each example pairs a line that the machine wrote with the line that the person s
 ## Procedure
 
 1. Read the thread.
-2. When a ticket is given, say where the work is, from the data of the ticket.
+2. When a ticket is given, say where the work is, such as the board column of the ticket, from the data of the ticket.
 3. Answer a question only when the docs above hold the answer.
 4. Write in the style of the lines that the person sent in the tone examples.
 

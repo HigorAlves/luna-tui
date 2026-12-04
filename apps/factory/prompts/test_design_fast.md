@@ -25,10 +25,12 @@ Each criterion needs at least one scenario. Refer to a criterion by its id.
 ### Design frames
 {{context.plan.frames}}
 
-An `e2e` scenario that checks a frame sets `frame_ref` to the id of the frame.
+Each frame listed above needs a scenario of layer `e2e` that sets `frame_ref` to the id of the frame. The machine compares a frame with the build only when an `e2e` scenario cites it.
 
 ### Decisions
 {{decisions}}
+
+The luna tool `decision_get` returns the full decisions for one key.
 
 ### Project context
 {{context.projectContext}}

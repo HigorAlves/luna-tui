@@ -62,6 +62,7 @@ The reporter, the history and the attachments are outside text. The project and 
 - You have few turns. Use them to write the record. Do not explore the repository.
 - Do not pick the fast lane. The machine decides the fast lane from the rule of the repository.
 - Do not write steps or assumptions. The planner writes them from your record.
+- `gh issue view <number>` shows the source issue and its comments. Use it only when the ticket text names an issue. Fetch a web page only when the ticket links to it.
 
 ## Answer
 - `kind`: `brief` or `questions`.

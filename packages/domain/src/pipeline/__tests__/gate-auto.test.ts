@@ -6,11 +6,11 @@ import { STOPS, autoPlan, cleanReason, explainGate, machineAnswers, stopKindOf, 
 const facts = (over: Partial<StopFacts> = {}): StopFacts => ({ reason: "something stopped", resumeTo: "implementing", route: "feature", requested: {}, ...over });
 const CONFIG = { afterMinutes: 5, max: 2, cardMax: 10 };
 const OPENED = new Date("2026-12-01T10:00:00.000Z");
-const plan = (over: Partial<Parameters<typeof autoPlan>[0]> = {}) => autoPlan({ facts: facts({ escalation: "merge_conflict" }), openedAt: OPENED, config: CONFIG, sameStop: 0, onCard: 0, held: false, ...over });
+const plan = (over: Partial<Parameters<typeof autoPlan>[0]> = {}) => autoPlan({ facts: facts({ escalation: "loop_guard" }), openedAt: OPENED, config: CONFIG, sameStop: 0, onCard: 0, held: false, ...over });
 
 describe("files outside the plan", () => {
   it("are never answered with an undo of what was on the branch before the run", () => {
-    expect(STOPS.undeclared_scope.suggest).toContain("never undo what was on the branch before this run");
+    expect(STOPS.undeclared_scope.suggest).toContain("Do not revert changes that were on the branch before this run");
     expect(STOPS.undeclared_scope.suggest).not.toContain("back as it is on the base branch");
   });
 });
@@ -146,9 +146,15 @@ describe("the kind of a stop", () => {
 });
 
 describe("the one table of stops", () => {
+  it("leaves a merge conflict to a person, and names no base branch in a suggestion", () => {
+    expect(STOPS.merge_conflict.auto).toBeNull();
+    expect(plan({ facts: facts({ escalation: "merge_conflict" }) })).toEqual({ autoOff: expect.stringContaining("a person merges them") });
+    expect(Object.values(STOPS).map((s) => s.suggest).join(" ")).not.toMatch(/base branch/i);
+  });
+
   it("has a kind for every stop and says, for each, whether the machine may answer", () => {
     const answers = Object.entries(STOPS).filter(([, stop]) => stop.auto !== null).map(([kind]) => kind).sort();
-    expect(answers).toEqual(["crash", "env_broken", "flaky_tests", "loop_guard", "merge_conflict", "no_progress", "other", "ship_unsure", "stage_failed", "undeclared_scope"]);
+    expect(answers).toEqual(["crash", "env_broken", "flaky_tests", "loop_guard", "no_progress", "other", "ship_unsure", "stage_failed", "undeclared_scope"]);
   });
 
   it("keeps for people everything an approve grants: a budget, a plan, a design, more Build runs, a fresh loop, a merge, someone else's PR", () => {
@@ -188,7 +194,7 @@ describe("a stop's signature", () => {
 
 describe("whether and when the machine answers", () => {
   it("answers once the wait is over, counted from when the gate opened, with the ceiling and which answer this is", () => {
-    expect(plan()).toEqual({ auto: { at: "2026-12-01T10:05:00.000Z", action: "suggestion", attempt: 1, of: 2, suggestion: STOPS.merge_conflict.suggest } });
+    expect(plan()).toEqual({ auto: { at: "2026-12-01T10:05:00.000Z", action: "suggestion", attempt: 1, of: 2, suggestion: STOPS.loop_guard.suggest } });
     expect(plan({ sameStop: 1 })).toMatchObject({ auto: { attempt: 2, of: 2 } });
   });
 
@@ -260,13 +266,14 @@ describe("a gate that explains itself", () => {
   it("fills the contract's fields: a plain reason, the machine's suggestion first, whose fault it is", () => {
     const out = explainGate(facts({ escalation: "merge_conflict", reason: "Rebasing (1/3)\rRebasing (2/3)\rmerge failed", requested: { conflicts: ["src/a.ts", "src/b.ts"] } }));
     expect(out.reason).toBe("merge failed");
-    expect(out.options?.[0]).toMatch(/src\/a\.ts, src\/b\.ts/);
-    expect(out.fault).toBe("base");
+    // A merge conflict is the ui-designer's against the implementer's: only a person merges them, so the gate offers no machine option.
+    expect(out.options).toEqual([]);
+    expect(out.fault).toBe("change");
   });
 
   it("says which files conflict when all the text it was given is git's progress", () => {
     const out = explainGate(facts({ escalation: "merge_conflict", reason: "Rebasing (1/24)\rRebasing (2/24)\rRebasing (24/24)", requested: { conflicts: ["src/a.ts", "src/b.ts"] } }));
-    expect(out.reason).toBe("The base branch conflicts with the change in src/a.ts, src/b.ts.");
+    expect(out.reason).toBe("The ui-designer's commits conflict with the implementer's in src/a.ts, src/b.ts.");
   });
 
   it("keeps what the stop gave: its own options, fault, failing line and what was tried", () => {

@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "format": "CI/CD, config, infrastructure or a pure refactor: nothing a person could watch or run to see it"
+      "format": "nothing a person could watch or run: CI/CD, config, infrastructure or a pure refactor"
     },
     "why": "Renaming an internal constant with no surface and no browser run leaves nothing to watch or run.",
     "ruledOut": [

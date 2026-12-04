@@ -614,14 +614,22 @@ describe("OctokitGitHub: shipping", () => {
   });
 
   it("reads each thread comment with its author's association", async () => {
-    const { github, calls } = stub({ graphql: { repository: { pullRequest: { reviewThreads: { nodes: [{ id: "T1", isResolved: false, path: "a.ts", line: 3, comments: { nodes: [{ author: { login: "bo" }, authorAssociation: "MEMBER", body: "x", createdAt: "t" }, { author: null, body: "y", createdAt: "t2" }] } }] } } } } });
+    const { github, calls } = stub({ graphql: { repository: { pullRequest: { reviewThreads: { nodes: [{ id: "T1", isResolved: false, path: "a.ts", line: 3, opener: { nodes: [{ author: { login: "bo" }, authorAssociation: "MEMBER", body: "x", createdAt: "t" }] }, recent: { nodes: [{ author: null, body: "y", createdAt: "t2" }] } }] } } } } });
     expect(await github.prThreads("o/a", 3)).toEqual([{ id: "T1", path: "a.ts", line: 3, resolved: false, outdated: false, originalLine: null, originalCommit: null, comments: [{ author: "bo", body: "x", at: "t", association: "MEMBER" }, { author: "ghost", body: "y", at: "t2", association: null }] }]);
     expect(String((calls[0]![1] as { query: string }).query)).toContain("authorAssociation");
   });
 
+  it("keeps the opener first and the newest replies of a thread longer than fifty comments, each once", async () => {
+    const c = (id: number) => ({ databaseId: id, author: { login: "bo" }, body: `c${id}`, createdAt: `t${id}` });
+    const { github, calls } = stub({ graphql: { repository: { pullRequest: { reviewThreads: { nodes: [{ id: "T1", isResolved: false, path: "a.ts", line: 3, opener: { nodes: [c(1)] }, recent: { nodes: [c(1), c(80), c(81)] } }] } } } } });
+    const threads = await github.prThreads("o/a", 3);
+    expect(threads[0]!.comments.map((x) => x.body)).toEqual(["c1", "c80", "c81"]);
+    expect(String((calls[0]![1] as { query: string }).query)).toContain("comments(last:49)");
+  });
+
   it("keeps resolved threads only when asked, with the original line, commit and comment ids", async () => {
     // GitHub keeps the commit a thread was opened on on its comments, not on the thread (PullRequestReviewThread has no originalCommit).
-    const node = (id: string, isResolved: boolean) => ({ id, isResolved, isOutdated: true, path: "a.ts", line: null, originalLine: 7, comments: { nodes: [{ databaseId: 9, author: { login: "bo" }, body: "x", createdAt: "t", originalCommit: { oid: "abc" } }] } });
+    const node = (id: string, isResolved: boolean) => ({ id, isResolved, isOutdated: true, path: "a.ts", line: null, originalLine: 7, opener: { nodes: [{ databaseId: 9, author: { login: "bo" }, body: "x", createdAt: "t", originalCommit: { oid: "abc" } }] }, recent: { nodes: [{ databaseId: 9, author: { login: "bo" }, body: "x", createdAt: "t", originalCommit: { oid: "abc" } }] } });
     const { github, calls } = stub({ graphql: { repository: { pullRequest: { reviewThreads: { nodes: [node("T1", false), node("T2", true)] } } } } });
     expect((await github.prThreads("o/a", 3)).map((t) => t.id)).toEqual(["T1"]);
     const all = await github.prThreads("o/a", 3, { includeResolved: true });
@@ -982,7 +990,7 @@ describe("release notes", () => {
 
 describe("OctokitGitHub: more review threads than a page", () => {
   const info = (next: string | null) => ({ hasNextPage: next !== null, endCursor: next });
-  const thread = (id: string, isResolved = true) => ({ id, isResolved, path: "a.ts", line: 1, comments: { nodes: [] } });
+  const thread = (id: string, isResolved = true) => ({ id, isResolved, path: "a.ts", line: 1, opener: { nodes: [] }, recent: { nodes: [] } });
   const pages = (make: (id: string) => unknown) => (_query: string, variables?: Record<string, unknown>) => {
     const after = (variables?.after as string | null | undefined) ?? null;
     const threads =

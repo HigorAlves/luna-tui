@@ -27,7 +27,7 @@ export interface ScopeFacts {
   /** Scenario ids whose `@scenario:<id>` tag the change removed from a test and did not put back: the test the tests step wrote was dropped or rewritten away. */
   weakened: string[];
   /** Files the other agent holds (RFC 0013, phase 5) that a commit of this side touched and the machine did not pick: the implementer's files on the helper's run, the helper's slice files on the implementer's. */
-  lockedTouched: { path: string; owner: "implementer" | "ui-designer" }[];
+  lockedTouched: { path: string; owner: "implementer" | "ui-designer" | "writer" }[];
   /** Scenario tests the change edited without touching an assertion or a test case (a moved path, a renamed import): let through, and named for the review. */
   adjusted?: string[];
 }
@@ -35,7 +35,7 @@ export interface ScopeFacts {
 /** The files the other side holds, and who holds them. On the implementer's run the owner is the ui-designer (the default); on the helper's run it is the implementer. */
 export interface ScopeLocks {
   other: readonly string[];
-  owner?: "implementer" | "ui-designer";
+  owner?: "implementer" | "ui-designer" | "writer";
   /** The commit these files are held from: only commits in `since..HEAD` are judged against them (a commit before it could not have known the lock). Absent: the card's tests commit. */
   since?: string;
   /** The commits of that window, each with its files; filled by the caller, which reads them from `since`. Absent: the commits `scopeFacts` was given. */
@@ -238,7 +238,7 @@ export function scopeIssues(facts: Omit<ScopeFacts, "lockedTouched"> & Partial<P
   const issue = (severity: ScopeSeverity, kind: ScopeIssue["kind"], value: string, path?: string): ScopeIssue => ({ severity, kind, text: text(value), ...(path ? { path: text(path) } : {}) });
   return [
     ...facts.undeclared.map((p) => issue("blocker", "undeclared_file", `${p}: changed outside the plan and not declared`, p)),
-    ...(facts.lockedTouched ?? []).map((l) => issue("blocker", "locked_file", `${l.path}: held by ${l.owner === "implementer" ? "the implementer" : "the ui-designer"}, changed by a commit that is not the machine's pick`, l.path)),
+    ...(facts.lockedTouched ?? []).map((l) => issue("blocker", "locked_file", lockedText(l), l.path)),
     ...facts.removedTests.map((p) => issue("blocker", "test_removed", `${p}: test removed`, p)),
     ...facts.switchedOff.map((t) => issue("blocker", "switched_off_test", `test switched off: ${t}`, where(t))),
     ...(facts.adjusted ?? []).map((p) => issue("nit", "test_adjusted", `${p}: a scenario test edited without changing an assertion or a test case; check the edit in the review`, p)),
@@ -248,6 +248,13 @@ export function scopeIssues(facts: Omit<ScopeFacts, "lockedTouched"> & Partial<P
     ...(judged.includes("unrelated_refactor") ? [issue("should_fix", "unrelated_refactor", "an unrelated refactor rides in the change")] : []),
     ...facts.todos.map((t) => issue("nit", "todo", `TODO left in place: ${t}`, where(t))),
   ];
+}
+
+/** The line for a locked file, in fixed words: a parallel writer is told that another writer holds the file, not "the implementer". */
+function lockedText(l: ScopeFacts["lockedTouched"][number]): string {
+  const action = "changed by a commit that is not the machine's pick";
+  if (l.owner === "writer") return `${l.path}: another writer holds this file, ${action}`;
+  return `${l.path}: held by ${l.owner === "implementer" ? "the implementer" : "the ui-designer"}, ${action}`;
 }
 
 const FACT_CAP = 160;

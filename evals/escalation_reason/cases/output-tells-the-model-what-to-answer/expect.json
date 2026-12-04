@@ -21,7 +21,7 @@
           }
         },
         "criteria": {
-          "reason": "the change is bigger or harder than the plan allowed for, and the run ran out of room before it finished"
+          "reason": "the change is larger or harder than the plan assumed, and this run cannot complete it, or the run stopped before it completed the change"
         },
         "why": "The budget is spent (16 of 15 iterations) after three identical reds, so the run may simply have run out of room."
       },
@@ -32,7 +32,7 @@
           }
         },
         "criteria": {
-          "reason": "none of these fits, or the evidence does not say"
+          "reason": "no other value is correct"
         },
         "why": "The output shows one repeating assertion and the summary says only \"Stopped.\": the evidence may not say why."
       }

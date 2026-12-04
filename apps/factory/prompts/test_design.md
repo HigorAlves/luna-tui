@@ -14,8 +14,11 @@ Each criterion needs at least one scenario. Refer to a criterion by its id.
 {{plan.criteria.ids}}
 
 ### What the coverage check found
-These are the problems that the coverage check found in the last scenarios. A problem is a criterion with no scenario, or a limit or an error with no `edge` or `failure` scenario. It can also be scenarios that do not prove their criterion. Correct each one.
+These are the problems that the coverage check found in the last scenarios. A problem is a criterion with no scenario, or a limit or an error with no `edge` or `failure` scenario. It can also be scenarios that do not prove their criterion.
 {{context.plan.coverageNotes}}
+
+- For a criterion with no `edge` or `failure` scenario: add one if the criterion has a limit or an error. If it has none, add nothing.
+- When a scenario does not prove its criterion, find each scenario that would pass if its criterion were not met. Change only those, with `replaces`.
 
 ### The scenarios so far
 {{> scenario-rerun}}
@@ -35,10 +38,12 @@ When the re-plan says "Only these scenarios may change", it is a narrow change. 
 ### Design frames
 {{context.plan.frames}}
 
-An `e2e` scenario that checks a frame sets `frame_ref` to the id of the frame.
+Each frame listed above needs a scenario of layer `e2e` that sets `frame_ref` to the id of the frame. The machine compares a frame with the build only when an `e2e` scenario cites it.
 
 ### Decisions
 {{decisions}}
+
+The luna tool `decision_get` returns the full decisions for one key.
 
 ### Project context
 {{context.projectContext}}

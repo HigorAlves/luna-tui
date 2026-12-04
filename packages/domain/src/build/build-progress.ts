@@ -7,6 +7,8 @@ import type { GateFault } from "@hardness/contracts";
 
 /** What a no-progress stop says first in the run's error, as `LOOP_STUCK` does for the loop guard. */
 export const NO_PROGRESS = "the run made no progress";
+/** What the next run gets after a stop on no progress or a repeated failure (the gate table and the stop's own option share it). */
+export const NO_PROGRESS_SUGGESTION = "Read the last failing line first. Change what it names before you run a command again. If a locked test cannot pass, answer kind test_change.";
 
 export type ProgressFact =
   | { at: number; kind: "slice"; id: number; status: string }
@@ -116,7 +118,7 @@ export function noProgressStop(input: ProgressInput & { limitMinutes: number; do
     reason,
     ...(input.failing?.trim() ? { failing: input.failing.trim().slice(0, 300) } : {}),
     tried: (input.tried ?? []).filter((t) => t.trim() !== "").slice(0, 8),
-    options: ["run Build again, and take another way to it: read the last failing line first, change what it names before running anything again, or name the locked tests that cannot pass as they stand"],
+    options: [NO_PROGRESS_SUGGESTION],
     fault: "unknown",
     minutes: Math.round(minutes * 10) / 10,
   };

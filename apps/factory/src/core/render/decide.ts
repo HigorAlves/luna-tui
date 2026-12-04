@@ -30,10 +30,10 @@ export type DecisionState = {
 
 const KIND_WORDS = { open: "open card", closed: "closed card", backlog: "backlog item" } as const;
 
-/** The dedup context as text: the new report, then each candidate by slot. Everything in it is a stranger's words: the state's note says so. */
+/** The dedup context as text: the new issue, then each candidate by slot (PQ-012: the question says "the new issue" too). Everything in it is a stranger's words: the state's note says so. */
 export function renderDedup(dedup: DedupContext): string {
   return [
-    `New report: ${dedup.title}`,
+    `New issue: ${dedup.title}`,
     dedup.text,
     "Candidates:",
     ...dedup.candidates.map((c) => `slot${c.slot} (${KIND_WORDS[c.kind]}): ${c.title}${c.summary ? ` | ${c.summary}` : ""}`),
@@ -78,6 +78,7 @@ export function renderSplit(split: SplitContext): string {
     ...split.origin.criteria.map((c) => `- ${flatLine(c.id, 20)}: ${flatLine(c.text, 500)}`),
     `Files the code map names: ${split.files.map(fileLine).join(", ") || "none"}`,
     `A child is aimed at ${split.limit.target[0]} to ${split.limit.target[1]} changed lines; ${split.limit.hard} is the hard limit; at most ${split.limit.maxChildren} children. Round ${split.round}.`,
+    ...(split.planSteps?.length ? ["The plan that was over the limit, step by step:", ...split.planSteps.map((s, i) => `- Step ${i + 1}: ${flatLine(s.description, 300)} (files: ${s.files.map((f) => flatLine(f, 300)).join(", ") || "none"}; about ${s.est_loc} lines)`)] : []),
     "Children:",
     ...split.children.flatMap((c, i) => [
       `Child ${i + 1}: ${flatLine(c.title, 200)}`,
@@ -95,12 +96,15 @@ export function renderSplit(split: SplitContext): string {
 /** The ticket context as text: the ticket, its comments and enrichment, then the candidates by slot. A stranger wrote all of it. */
 export function renderTicket(ticket: TicketContext): string {
   return [
+    // MA-004: a comment the machine posted is marked, and the state says what the mark means; the reply path is a fact the caller set.
+    ...(ticket.comments.some((c) => c.byMachine) ? ["A comment by Luna (this machine) is the machine's earlier answer, not the person's."] : []),
+    ...(ticket.replyPath ? [`Reply path: ${ticket.replyPath}.`] : []),
     `Ticket ${ticket.key}: ${ticket.title}`,
     `Type: ${ticket.type ?? "unknown"} · Priority: ${ticket.priority ?? "unknown"} · Reporter: ${ticket.reporter ?? "none"} · Labels: ${ticket.labels.join(", ") || "none"}`,
     `Sprint: ${ticket.sprint ?? "none"} · Due: ${ticket.dueAt ?? "none"}`,
     ticket.description,
     "Comments:",
-    ...ticket.comments.map((c) => `${c.author}: ${c.text}`),
+    ...(ticket.comments.length > 0 ? ticket.comments.map((c) => `${c.byMachine ? "Luna (this machine)" : c.author}: ${c.text}`) : ["(none)"]),
     `Linked tickets: ${ticket.linked.join(", ") || "none"} · Epic: ${ticket.epic ?? "none"}`,
     "Recent tickets from the same reporter or component:",
     ...ticket.recent.map((r) => `${r.key}: ${r.title}`),
@@ -168,8 +172,11 @@ export function renderPlan(plan: PlanContext): string {
     ...(plan.brief ? [`Brief: ${plan.brief}`] : []),
     `Criteria:\n${list(plan.criteria)}`,
     ...(plan.assumptions.length ? [`Assumptions:\n${list(plan.assumptions)}`] : []),
-    `Slices:\n${plan.slices.map((s, i) => `${i + 1}. ${s.title} (~${s.est_loc} LOC; touches ${s.touchpoints.join(", ") || "?"}): ${s.acceptance.join("; ") || "(no acceptance)"}`).join("\n")}`,
+    `Steps:\n${plan.slices.map((s, i) => `${i + 1}. ${s.title} (~${s.est_loc} LOC; files ${s.touchpoints.join(", ") || "?"}): ${s.acceptance.join("; ") || "(no done_when)"}`).join("\n")}`,
     ...(plan.rollback ? [`Rollback: ${plan.rollback}`] : []),
+    // plan_check tells "not needed" from "not shown" only when the state says what the plan gave.
+    ...(plan.migration !== undefined ? [`Migration: ${plan.migration.trim() || "none given"}`] : []),
+    ...(plan.flags !== undefined ? [`Flags: ${plan.flags.length ? plan.flags.join(", ") : "none given"}`] : []),
     ...(byCriterion.size ? [`Scenarios:\n${[...byCriterion].map(([criterion, lines]) => `- ${criterion}\n${lines.join("\n")}`).join("\n")}`] : []),
     ...(plan.gaps?.length ? [`No scenario names these criteria:\n${list(plan.gaps)}`] : []),
     ...(plan.map
@@ -181,15 +188,15 @@ export function renderPlan(plan: PlanContext): string {
 const bullets = (title: string, items: string[] | undefined): string[] => (items?.length ? [`${title}:\n${items.map((i) => `- ${i}`).join("\n")}`] : []);
 
 /** A check context as text: a red's slice and failing output, or a change's scope facts. */
-export function renderCheck(check: CheckContext): string {
+export function renderCheck(check: CheckContext, pack?: string): string {
   if (check.kind === "red") {
     return [
       ...(check.scenario
-        ? [`Scenario ${check.scenario.id}: ${check.scenario.given && check.scenario.when && check.scenario.then ? `given ${check.scenario.given}, when ${check.scenario.when}, then ${check.scenario.then}` : (check.scenario.approach ?? check.scenario.title)}`, `The tagged test exists in the diff: ${check.exists ? "yes" : "no"}`, "This test was written before the production code: what it exercises may not exist yet."]
+        ? [`Scenario ${check.scenario.id}: ${check.scenario.given && check.scenario.when && check.scenario.then ? `given ${check.scenario.given}, when ${check.scenario.when}, then ${check.scenario.then}` : (check.scenario.approach ?? check.scenario.title)}`, `The tagged test exists in the diff: ${check.exists ? "yes" : "no"}`]
         : []),
       ...(check.slice ? [`Slice ${check.slice.id}: ${check.slice.title}`, ...bullets("Acceptance", check.slice.acceptance)] : []),
       ...(check.test ? [`The test, as the machine read it from the worktree:\n${check.test}`] : []),
-      `Failing output (the test writer's report):\n${check.output ?? "(none)"}`,
+      `Failing output (the report of the agent that wrote the test):\n${check.output ?? "(none)"}`,
     ].join("\n");
   }
   if (check.kind === "escalation") {
@@ -208,7 +215,8 @@ export function renderCheck(check: CheckContext): string {
   if (check.kind === "finding") {
     const f = check.finding;
     return [
-      ...(f ? [`Finding (${f.severity}, confidence ${f.confidence}): ${f.title}`, f.body, `${f.path}:${f.line}`] : ["Finding: (none)"]),
+      // finding_classify judges the severity itself: it does not see the reviewer's label (PQ-017).
+      ...(f ? [pack === "finding_classify" ? `Finding: ${f.title}` : `Finding (${f.severity}, confidence ${f.confidence}): ${f.title}`, f.body, `${f.path}:${f.line}`] : ["Finding: (none)"]),
       ...(check.existing
         ? [`An existing comment on the PR by ${check.existing.author} at ${check.existing.path ?? "the PR"}${check.existing.line ? `:${check.existing.line}` : ""}:`, check.existing.body]
         : [`Excerpt:\n${check.excerpt ?? "(none)"}`]),
@@ -218,9 +226,10 @@ export function renderCheck(check: CheckContext): string {
     const t = check.thread;
     if (!t) return "Thread: (none)";
     return [
-      `Thread on ${t.path ?? "the PR"}${t.line ? `:${t.line}` : t.originalLine ? ` (was line ${t.originalLine})` : ""}. "ours" is a comment by this machine; each other comment names its login.`,
-      // "ours" is the machine's own comment: the reviewer's on a re-review, the PR author's on Luna's own PR (PQ-005), so no role is claimed for either side.
-      ...t.comments.map((c, i) => `[${i + 1}] ${c.ours ? "ours" : `@${c.author}`}: ${c.body}`),
+      `Thread on ${t.path ?? "the PR"}${t.line ? `:${t.line}` : t.originalLine ? ` (was line ${t.originalLine})` : ""}. The reviewer started the thread.${t.comments.some((c) => !c.role) ? ` "ours" is a comment by this machine; each other comment names its login.` : ""}`,
+      ...(t.first ? [`The first comment, by the ${t.first.role} @${t.first.author}: ${t.first.body}`, "The last comments:"] : []),
+      // The role the caller set says which side wrote it (PQ-005); a state from before it keeps "ours", the machine's own comment.
+      ...t.comments.map((c, i) => `[${i + 1}] ${c.role ? `${c.role} @${c.author}` : c.ours ? "ours" : `@${c.author}`}: ${c.body}`),
       `The code at the line the thread was made on:\n${t.original || "(not available)"}`,
       `The code at that place now:\n${t.current || "(not available)"}`,
       `What the PR changed in this file since our review:\n${t.delta || "(nothing)"}`,
@@ -309,7 +318,7 @@ export function renderEvidence(evidence: EvidenceContext): string {
   ].join("\n");
 }
 
-/** A ship context as text: a review event, a comment thread against the pack, a fix, or a finished task's predicted and actual facts. */
+/** A ship context as text: a review event, a comment thread against the Evidence Pack, a fix, or a finished task's predicted and actual facts. */
 export function renderShip(ship: ShipContext): string {
   if (ship.kind === "event" && ship.event) {
     const e = ship.event;
@@ -327,7 +336,7 @@ export function renderShip(ship: ShipContext): string {
     return [
       `Thread ${c.thread.id} at ${c.thread.path ? `${c.thread.path}${c.thread.line !== null ? `:${c.thread.line}` : ""}` : "the PR as a whole"}`,
       ...c.thread.comments.map((m) => `- @${m.author} (${m.at}): ${m.body}`),
-      `Pack summary: ${c.pack.summary}`,
+      `Evidence Pack summary: ${c.pack.summary}`,
       ...bullets("Scenarios", c.pack.scenarios.map((s) => `${s.text}: ${s.result}`)),
       `How to verify: ${c.pack.howToVerify}`,
       `Replies already posted here: ${c.myReplies}`,
@@ -341,6 +350,7 @@ export function renderShip(ship: ShipContext): string {
       ...bullets("Changed files", f.changed),
       `Diff summary: ${f.diffSummary}`,
       ...bullets("Scenarios", f.scenarios.map((s) => `${s.text}: ${s.result}`)),
+      ...(f.pack ? [`Evidence Pack summary: ${f.pack.summary}`, `How to verify: ${f.pack.howToVerify}`, ...bullets("Evidence Pack findings", f.pack.findings)] : []),
       ...(f.affected?.length ? bullets("Scenarios the fix may have changed", f.affected.map((s) => `${s.text}: ${s.result}`)) : []),
     ].join("\n");
   }
@@ -441,7 +451,7 @@ function stateBody(input: StageInput): Omit<DecisionState, "note"> {
   if (dedup) return { title: "Duplicate check", description: renderDedup(dedup) };
   if (ship) return { title: shipTitle(ship, input.task.title), description: renderShip(ship) };
   if (evidence) return { title: evidence.record ? `Evidence format: ${evidence.record.goal}` : "Evidence format", description: renderEvidence(evidence) };
-  if (check) return { title: checkTitle(check), description: renderCheck(check) };
+  if (check) return { title: checkTitle(check), description: renderCheck(check, input.pack) };
   if (plan && input.pack === "coverage_check") return { title: PLAN_TITLES.coverage_check!, description: renderCoverage(plan) };
   if (plan) return { title: PLAN_TITLES[input.pack] ?? "Plan", description: renderPlan(plan) };
   const { title, description, labels, source, answers } = input.context.issue ?? { title: input.task.title, description: input.task.description };

@@ -26,7 +26,7 @@ Triage has open questions for this ticket. Settle each question that the code or
 ## Procedure
 1. For each question, read the code that bears on it.
 2. The `card_search` tool finds tickets of this repository with a related title. Use it when a question asks about other work.
-3. A question that names a reading of the machine (a field, a guess, a confidence) asks you to confirm or correct that reading. Give your own confidence.
+3. A question about a triage signal gives the reading of the triage signals and its confidence. Confirm or correct that reading. Give your own confidence.
 
 ## Rules
 - {{> read-only-stage}}

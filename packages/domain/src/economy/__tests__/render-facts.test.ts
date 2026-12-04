@@ -16,7 +16,7 @@ const fact = (over: Partial<FactRecord> = {}): FactRecord => {
 describe("injected", () => {
   it("names the caps upstream does and counts the header in them", () => {
     expect([MAX_FACTS, MAX_TOKENS]).toEqual([4, 150]);
-    expect(FACTS_HEADER).toBe("# environment facts learned from earlier sessions in this repository");
+    expect(FACTS_HEADER).toBe("# Facts about the environment, from earlier runs");
   });
 
   it("is the text of the active free facts that fire, nothing for the rest", () => {
@@ -121,7 +121,7 @@ describe("manual", () => {
     const long = (i: number) => proposed({ key: `p${i}`, text: `${"x".repeat(180)} ${i}`, confirmations: 10 - i });
     const lines = manual([long(0), long(1), long(2), long(3)], "/work/some-repository");
     expect(lines.length).toBeLessThan(4);
-    expect(`# repo operating manual (some-repository) — learned from earlier sessions in this repository\n${lines.map((l) => `- ${l}`).join("\n")}`.length).toBeLessThanOrEqual(MAX_TOKENS * 4);
+    expect(`# Notes on this repository (some-repository), from earlier runs\n${lines.map((l) => `- ${l}`).join("\n")}`.length).toBeLessThanOrEqual(MAX_TOKENS * 4);
   });
 
   it("leaves out a line that reads as advice to skip or that is shaped like a secret", () => {

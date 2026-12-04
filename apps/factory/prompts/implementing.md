@@ -25,6 +25,12 @@ Criteria:
 Assumptions:
 {{plan.assumptions}}
 
+Migration (how data or a schema moves, and in what order):
+{{plan.migration}}
+
+Flags (the change ships behind these):
+{{plan.flags}}
+
 Slices, in order:
 {{plan.slices}}
 
@@ -40,9 +46,12 @@ The test designer wrote these scenarios. They show what the finished change must
 {{priorFindings}}
 
 {{context.sweepFailures}}
+{{context.sweepNote}}
 
 ### Decisions
 {{decisions}}
+
+The luna tool `decision_get` returns the full decisions for one key.
 
 ### Code graph
 {{context.graph}}
@@ -69,11 +78,13 @@ A check whose name starts with `ci: ` failed in CI for this ticket. Run it and c
    - If the ledger has no slices, make one entry for each slice of the plan, in order: `{"id": 1, "title": "..."}`. Count the ids from 1. Then call `slice_init` with `{slices: [...]}`.
    - If the prompt has no plan, make one slice for each finding, in order.
    - If the ledger has slices, keep them. Start at the first slice that is not `committed`.
+   - On a resumed attempt, run `git status` first. Uncommitted changes are the work of the last run. Keep what the next slice needs, and commit it with that slice. Restore the rest.
 2. Build each slice with the steps under "Slice steps".
 3. Go to the next slice after each commit. Stop only when every slice is `committed` or a trigger in your role fires.
    The work that remains is not a reason to stop. The machine sized the time of this run to the slices of the plan, and it keeps each committed slice. If the time ends, the next run continues from the first slice that is not `committed`.
 4. Correct each finding under "Findings to fix" at its cause. Add a test for it. Make a new commit: do not amend.
    - A finding of severity `question` is context. Do not change code only because of a question.
+   - A finding whose title says `test_bug` means that the app is right and the test is wrong. Check the scenario against the code. If the code is right, answer `kind: "escalated"` with `escalation: "other"`.
    - A finding can name a rule that the text breaks: a word limit, a voice or a style. Then correct each place in the changed files that breaks the rule.
 5. Call `scope_check` with `{diffSummary, outOfMap}`. Correct what it reports one time, in a new commit.
 6. Read your diff: `git diff {{context.baseCommit}}..HEAD`. If the base is `(none)`, find the first commit of your branch with `git log --oneline`. Write `diffSummary` from the diff. Then answer.

@@ -599,7 +599,7 @@ describe("ci_failure_class's wording", () => {
   it("calls a timing or ordering failure the change cannot have caused a flake, leans to real when unsure, and asks for unclear when the log tail shows no failure", () => {
     expect(question.criteria.flake).toMatch(/cannot have caused/);
     expect(question.criteria.flake).not.toMatch(/does not touch/);
-    expect(question.instructions).toMatch(/say real/);
+    expect(question.instructions).toMatch(/choose real/);
     expect(question.criteria.flake).toMatch(/time limit|timing/);
     expect(question.criteria.flake).toMatch(/teardown|ordering/);
     expect(question.criteria.unclear).toMatch(/no line/);

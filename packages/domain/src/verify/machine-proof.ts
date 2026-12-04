@@ -45,6 +45,8 @@ export function tieToChecks(results: readonly unknown[], statusOf: (check: strin
         body: check === null ? "The review marked it as proved by the machine's checks without naming one." : `The review named the check "${check}", which ${status === "not_run" ? "did not run in this pass" : "is not one of this repository's checks"}.`,
         suggestion_code: null,
         confidence: 1,
+        // About the review's own proof, not the code: the report keeps it, Build is not asked to fix it.
+        review_note: true,
       });
     }
     return entry;

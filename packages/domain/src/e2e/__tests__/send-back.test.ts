@@ -28,4 +28,9 @@ describe("what a card sent back from the browser run carries", () => {
     expect(one!.body).not.toContain("passwd");
     expect(one!.body).not.toMatch(/cause:/);
   });
+
+  it("puts a test_bug cause in the title, and no other cause", () => {
+    expect(scenarioFindings(rows, "s", "test_bug").map((f) => f.title)).toEqual(["scenario failed (test_bug): A reader can export the report", "scenario partly done (test_bug): Large reports do not time out"]);
+    expect(scenarioFindings(rows, "s", "product_bug")[0]!.title).toBe("scenario failed: A reader can export the report");
+  });
 });

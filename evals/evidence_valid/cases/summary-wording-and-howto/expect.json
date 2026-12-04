@@ -21,7 +21,7 @@
           }
         },
         "criteria": {
-          "validity": "nothing a scenario shows changed"
+          "validity": "no scenario result, summary, finding or how-to-verify step is now false"
         },
         "why": "A new optional parameter with an unchanged default changes nothing the scenarios show."
       },
@@ -32,7 +32,7 @@
           }
         },
         "criteria": {
-          "validity": "the summary, the findings or how to verify changed"
+          "validity": "a scenario still shows the same thing, but the summary, a finding or a how-to-verify step is now false"
         },
         "why": "The README documents a new option, so the summary may need a sentence."
       }

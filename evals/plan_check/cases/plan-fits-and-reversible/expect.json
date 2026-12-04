@@ -26,7 +26,7 @@
   "reading": {
     "criteria": {
       "fits_record": "It builds the goal",
-      "risk_appropriate": "Is the plan appropriate to its risk level (given with the plan)? A high-risk plan names a migration or a flag strategy and keeps its steps small enough to review; a low-risk plan does not need either."
+      "risk_appropriate": "Is the plan appropriate to its risk level? The state gives the risk level. For a high-risk plan, answer yes only when each step is small enough to review and, when the change moves data or changes a shared contract, the state shows a migration or a flag strategy. A low-risk plan needs neither."
     },
     "why": "Two small steps build the CSV export the goal asks for on a low-risk change that needs neither a migration nor a flag.",
     "second": {

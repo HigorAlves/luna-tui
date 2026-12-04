@@ -25,7 +25,7 @@ The worktree is `/work`, on the branch `{{task.branch}}`. Look back at how this 
 ## Procedure
 
 1. Read `context.ledger` and `context.runs` in `/in/stage.json`.
-   - `context.ledger` is the slice ledger of the last `implementing` run. Each slice has `estLoc`, `actualLoc`, `status` and `commit`. The `slice_list` tool returns the same ledger.
+   - `context.ledger` is the slice ledger of the last `implementing` run. Each slice has `estLoc`, `actualLoc`, `status` and `commit`.
    - `context.runs` has one row for each earlier stage run: `stage`, `attempt`, `outcome`, `turns` and `costUsd`.
 2. Read `git log` of the ticket's branch. Use `git blame` to find the commit that made a line.
 3. Find the incidents and the patterns, as your role says.

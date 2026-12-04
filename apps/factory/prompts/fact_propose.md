@@ -27,6 +27,7 @@ A detector has three clauses:
 
 Each clause is `{ "all": [atom, ...] }`, with one to four atoms. A clause holds in a run when every atom holds. An atom is one of these:
 - `{ "predicate": name }`. `name` is one of `ran_tests`, `tests_passed`, `tests_failed`, `ran_checks`, `ran_build`, `edited`, `command_failed`, `missing_command`, `missing_dependency`, `bad_usage`.
+  Use `edited`, `tests_passed` and `tests_failed` only in `scope`. The digests do not show them, so you cannot check them.
 - `{ "commandIncludes": text }`: a literal of 2 to 80 characters from a command in the run. Use only letters, digits, spaces and `. _ - / : = @`. It is plain text, not a pattern.
 - `{ "errorClass": name }`. `name` is one of `module_missing`, `command_missing`, `script_missing`, `permission_denied`, `usage_error`, `connection_refused`, `name_resolution`, `unreachable`.
 - `{ "intent": name }`. `name` is one of `test`, `interpreter`, `build`, `package`, `fetch`, `vcs`.
