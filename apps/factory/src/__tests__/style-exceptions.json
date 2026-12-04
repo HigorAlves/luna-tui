@@ -361,12 +361,6 @@
       "reason": "seed: the text before the rewrite"
     }
   },
-  "apps/factory/prompts/access_review.md": {
-    "sections": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
   "apps/factory/prompts/addressing.md": {
     "terms": {
       "subagent": {
@@ -407,26 +401,6 @@
       "reason": "seed: the text before the rewrite"
     }
   },
-  "apps/factory/prompts/change_exceptions.md": {
-    "longSentences": {
-      "count": 1,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/prompts/chat_triage.md": {
-    "longSentences": {
-      "count": 1,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
   "apps/factory/prompts/ci_watch.md": {
     "terms": {
       "card": {
@@ -456,34 +430,6 @@
     },
     "sections": {
       "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/prompts/compliance_review.md": {
-    "terms": {
-      "subagent": {
-        "count": 4,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 2,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/prompts/conversation_reply.md": {
-    "terms": {
-      "card": {
-        "count": 3,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "sections": {
-      "count": 4,
       "reason": "seed: the text before the rewrite"
     }
   },
@@ -561,12 +507,6 @@
       "reason": "seed: the text before the rewrite"
     }
   },
-  "apps/factory/prompts/eval_judge.md": {
-    "sections": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
   "apps/factory/prompts/evidence.md": {
     "terms": {
       "task": {
@@ -580,28 +520,6 @@
     },
     "sections": {
       "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/prompts/fact_propose.md": {
-    "terms": {
-      "task": {
-        "count": 1,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 2,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/prompts/foreman.md": {
-    "sections": {
-      "count": 4,
       "reason": "seed: the text before the rewrite"
     }
   },
@@ -640,16 +558,6 @@
     },
     "sections": {
       "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/prompts/jira_intake.md": {
-    "longSentences": {
-      "count": 1,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 4,
       "reason": "seed: the text before the rewrite"
     }
   },
@@ -703,16 +611,6 @@
       "reason": "seed: the text before the rewrite"
     }
   },
-  "apps/factory/prompts/postmortem.md": {
-    "longSentences": {
-      "count": 2,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
   "apps/factory/prompts/pr_reply.md": {
     "longSentences": {
       "count": 1,
@@ -732,16 +630,6 @@
     },
     "sections": {
       "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/prompts/questionnaire.md": {
-    "longSentences": {
-      "count": 1,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 4,
       "reason": "seed: the text before the rewrite"
     }
   },
@@ -843,32 +731,6 @@
       "reason": "seed: the text before the rewrite"
     }
   },
-  "apps/factory/prompts/slack_triage.md": {
-    "longSentences": {
-      "count": 1,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/prompts/status_report.md": {
-    "terms": {
-      "the user": {
-        "count": 1,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 2,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
   "apps/factory/prompts/test_design.md": {
     "terms": {
       "task": {
@@ -918,32 +780,6 @@
     },
     "sections": {
       "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/prompts/ticket_chat.md": {
-    "terms": {
-      "acceptance criterion": {
-        "count": 1,
-        "reason": "seed: the text before the rewrite"
-      },
-      "markers": {
-        "count": 1,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 1,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/prompts/ticket_reply.md": {
-    "sections": {
-      "count": 4,
       "reason": "seed: the text before the rewrite"
     }
   },
@@ -1045,45 +881,9 @@
       "reason": "seed: the text before the rewrite"
     }
   },
-  "apps/factory/prompts/vuln_triage.md": {
-    "terms": {
-      "card": {
-        "count": 4,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
   "apps/factory/roles/a11y-auditor/role.md": {
     "longSentences": {
       "count": 3,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/access-reviewer/role.md": {
-    "longSentences": {
-      "count": 2,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/chat-triager/role.md": {
-    "longSentences": {
-      "count": 5,
       "reason": "seed: the text before the rewrite"
     },
     "sections": {
@@ -1147,22 +947,6 @@
       "reason": "seed: the text before the rewrite"
     }
   },
-  "apps/factory/roles/compliance-lead/role.md": {
-    "terms": {
-      "subagent": {
-        "count": 5,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 8,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
   "apps/factory/roles/decomposer/role.md": {
     "longSentences": {
       "count": 2,
@@ -1205,48 +989,6 @@
       "reason": "seed: the text before the rewrite"
     }
   },
-  "apps/factory/roles/eval-judge/role.md": {
-    "terms": {
-      "task": {
-        "count": 1,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/exception-explainer/role.md": {
-    "longSentences": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/fact-proposer/role.md": {
-    "terms": {
-      "task": {
-        "count": 2,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 2,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
   "apps/factory/roles/fast-planner/eve.md": {
     "longSentences": {
       "count": 1,
@@ -1266,48 +1008,6 @@
     },
     "longSentences": {
       "count": 3,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/foreman/role.md": {
-    "longSentences": {
-      "count": 4,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/gdpr-reviewer/role.md": {
-    "terms": {
-      "subagent": {
-        "count": 1,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 2,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/hipaa-reviewer/role.md": {
-    "terms": {
-      "subagent": {
-        "count": 1,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 4,
       "reason": "seed: the text before the rewrite"
     },
     "sections": {
@@ -1342,42 +1042,6 @@
     },
     "longSentences": {
       "count": 7,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/incident-writer/role.md": {
-    "longSentences": {
-      "count": 5,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/jira-triager/role.md": {
-    "longSentences": {
-      "count": 7,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/lgpd-reviewer/role.md": {
-    "terms": {
-      "subagent": {
-        "count": 1,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 5,
       "reason": "seed: the text before the rewrite"
     },
     "sections": {
@@ -1479,16 +1143,6 @@
         "count": 1,
         "reason": "seed: the text before the rewrite"
       }
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/questionnaire-drafter/role.md": {
-    "longSentences": {
-      "count": 2,
-      "reason": "seed: the text before the rewrite"
     },
     "sections": {
       "count": 3,
@@ -1603,52 +1257,6 @@
       "reason": "seed: the text before the rewrite"
     }
   },
-  "apps/factory/roles/slack-triager/role.md": {
-    "longSentences": {
-      "count": 5,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/soc2-reviewer/role.md": {
-    "terms": {
-      "subagent": {
-        "count": 1,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 2,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/status-writer/role.md": {
-    "terms": {
-      "card": {
-        "count": 1,
-        "reason": "seed: the text before the rewrite"
-      },
-      "the user": {
-        "count": 3,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 9,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
   "apps/factory/roles/test-designer/role.md": {
     "terms": {
       "acceptance criterion": {
@@ -1689,22 +1297,6 @@
       "reason": "seed: the text before the rewrite"
     }
   },
-  "apps/factory/roles/thread-writer/role.md": {
-    "terms": {
-      "card": {
-        "count": 4,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 2,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
   "apps/factory/roles/ticket-planner/role.md": {
     "terms": {
       "card": {
@@ -1714,16 +1306,6 @@
     },
     "longSentences": {
       "count": 2,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/ticket-writer/role.md": {
-    "longSentences": {
-      "count": 3,
       "reason": "seed: the text before the rewrite"
     },
     "sections": {
@@ -1760,26 +1342,6 @@
     },
     "longSentences": {
       "count": 2,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/us-privacy-reviewer/role.md": {
-    "terms": {
-      "the harness": {
-        "count": 1,
-        "reason": "seed: the text before the rewrite"
-      },
-      "subagent": {
-        "count": 1,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 5,
       "reason": "seed: the text before the rewrite"
     },
     "sections": {
@@ -1838,26 +1400,6 @@
     },
     "longSentences": {
       "count": 5,
-      "reason": "seed: the text before the rewrite"
-    },
-    "sections": {
-      "count": 3,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/roles/vuln-triager/role.md": {
-    "terms": {
-      "card": {
-        "count": 4,
-        "reason": "seed: the text before the rewrite"
-      },
-      "work item": {
-        "count": 2,
-        "reason": "seed: the text before the rewrite"
-      }
-    },
-    "longSentences": {
-      "count": 3,
       "reason": "seed: the text before the rewrite"
     },
     "sections": {
