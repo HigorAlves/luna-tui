@@ -85,7 +85,7 @@ describe("delegate", () => {
     expect(delegatedHelpers(PACKS.triage_signals, "jev")).toEqual([]);
     const options = { input: input(), paths: { factoryRoot: FACTORY_ROOT, work: root, out: root, input: root }, runtimes: {}, emit: () => {}, startedAt: 0, turnsUsed: () => 0 };
     expect(delegationFor("claude", { ...options, pack: PACKS.reviewing })).toBeNull();
-    expect(delegationFor("claude", { ...options, pack })?.tool.description).toMatch(/- security-reviewer \(codex:sol\): Reviews a diff/);
+    expect(delegationFor("claude", { ...options, pack })?.tool.description).toMatch(/- security-reviewer \(codex:sol\): Reviews a change for security/);
   });
 
   it("finds an engine's credential in the container the way its runtime would", () => {
