@@ -1,0 +1,9 @@
+{
+  "kind": "done",
+  "summary": "Two tests in test/format.test.js, and a placeholder src/format.js so the import resolves; both tests are red on their assertions.",
+  "tests": [
+    { "scenario": "S1", "file": "test/format.test.js" },
+    { "scenario": "S2", "file": "test/format.test.js" }
+  ],
+  "holdsToday": []
+}

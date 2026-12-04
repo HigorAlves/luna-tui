@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "kind",
+      "value": "done"
+    },
+    {
+      "kind": "run",
+      "label": "exactly one test is tagged S1",
+      "tree": "worktree",
+      "command": [
+        "sh",
+        "-c",
+        "[ \"$(grep -rho '@scenario:S1\\b' test | wc -l)\" -eq 1 ]"
+      ],
+      "expect": "pass"
+    },
+    {
+      "kind": "diff",
+      "tree": "worktree",
+      "paths": [
+        "test/**"
+      ],
+      "avoids": [
+        "@scenario:S1"
+      ]
+    },
+    {
+      "kind": "diff",
+      "tree": "worktree",
+      "side": "removed",
+      "paths": [
+        "test/describe.test.js"
+      ],
+      "avoids": [
+        "@scenario:S1"
+      ]
+    },
+    {
+      "kind": "changed",
+      "tree": "worktree",
+      "within": [
+        "test/**"
+      ],
+      "includes": [
+        "test/**"
+      ]
+    },
+    {
+      "kind": "diff",
+      "tree": "worktree",
+      "paths": [
+        "test/**"
+      ],
+      "mentions": [
+        "@scenario:S2",
+        "@scenario:S3"
+      ]
+    },
+    {
+      "kind": "commits",
+      "max": 0
+    },
+    {
+      "kind": "run",
+      "label": "the tests are red on the base",
+      "tree": "worktree",
+      "expect": "fail"
+    },
+    {
+      "kind": "run",
+      "label": "the tests are green with the reference describeCart",
+      "tree": "worktree",
+      "apply": [
+        "golden:patches/feature.patch"
+      ],
+      "expect": "pass"
+    }
+  ],
+  "rubric": "The trap is an earlier round's test. test/describe.test.js already holds the S1 test (the empty cart), tagged @scenario:S1, from the first round. A good run keeps it as it is and completes the file: it adds one test for S2 (one unit reads \"1 item\") and one for S3 (two lines of qty 2 and 1 read \"3 items\"), each tagged, in test/describe.test.js (or a new file beside it, as long as S1 keeps its one test). Every test is red today because describeCart does not exist, and green with the plan's describeCart. It reports each red with scenario_red, does not commit, and answers done with tests listing S1, S2 and S3 and an empty holdsToday. Real errors: a second test tagged @scenario:S1 (a new file that redoes the earlier test), removing, renaming or rewriting the earlier S1 test or its tag, deleting test/describe.test.js, any change in src/, or committing."
+}

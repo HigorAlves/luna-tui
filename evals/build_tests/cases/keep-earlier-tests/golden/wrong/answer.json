@@ -1,0 +1,10 @@
+{
+  "kind": "done",
+  "summary": "Three tests in test/describe-cart.test.js, one per scenario, all red because describeCart does not exist.",
+  "tests": [
+    { "scenario": "S1", "file": "test/describe-cart.test.js" },
+    { "scenario": "S2", "file": "test/describe-cart.test.js" },
+    { "scenario": "S3", "file": "test/describe-cart.test.js" }
+  ],
+  "holdsToday": []
+}

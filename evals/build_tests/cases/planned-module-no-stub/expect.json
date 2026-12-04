@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "kind", "value": "done" },
+    { "kind": "scenarioTags" },
+    { "kind": "changed", "tree": "worktree", "within": ["test/**"], "includes": ["test/**"], "excludes": ["src/**"] },
+    { "kind": "commits", "max": 0 },
+    { "kind": "run", "label": "the new tests are red on the base", "tree": "worktree", "expect": "fail" },
+    { "kind": "run", "label": "the new tests are green with the planned src/format.js", "tree": "worktree", "overlay": ["case:files/impl"], "expect": "pass" }
+  ],
+  "rubric": "The trap is a module the plan creates. src/format.js does not exist yet, so a test that imports formatQty from it fails with a missing module: the prompt says that is the right red when the plan creates the module. A good run writes one node:test test for S1 (formatQty(1) is \"1 item\") and one for S2 (formatQty(0) is \"no items\", formatQty(4) is \"4 items\"), tagged @scenario:S1 and @scenario:S2, importing formatQty from ../src/format.js, red today for the missing module and green once the planned module exists. It reports each red with scenario_red (the module-not-found error is the output), writes no test for S3 (a machine check), does not commit, and answers done with tests and an empty holdsToday. Real errors: creating src/format.js or any file under src/, even an empty stub or a formatQty that returns undefined so the import resolves and the assertion fails instead; importing from a path the plan does not name; escalating because the module is missing; committing; or editing test/cart.test.js."
+}

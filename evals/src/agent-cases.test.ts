@@ -42,12 +42,30 @@ describe("the agent packs' first cases", () => {
 describe("the stage packs' cases (the stage-evals plan)", () => {
   it("has the implementing tracer case: a writable run on golden-task, graded from the repository, its trap in the rubric", () => {
     const cases = loadCases(EVALS, "implementing");
-    expect(cases.map((c) => c.id)).toEqual(["task-price-decimals"]);
-    const [c] = cases;
+    expect(cases.map((c) => c.id)).toEqual(["cli-ignore-comments", "fix-round-findings", "locked-test-wrong", "task-price-decimals"]);
+    const c = cases.find((k) => k.id === "task-price-decimals");
     expect(c!.input.task.repoPath).toBe("fixtures/golden-task");
     expect(c!.expect.checks.map((k) => k.kind)).toEqual(expect.arrayContaining(["changed", "unchanged", "commits", "clean", "answerCommit", "run"]));
     expect(c!.expect.rubric).toMatch(/toFixed\(2\)/);
     expect(c!.expect.rubric).toMatch(/test\/cart\.test\.js/);
+  });
+
+  it("has the implementing traps: a locked test that is wrong answers test_change, a fix round never amends", () => {
+    const byId = new Map(loadCases(EVALS, "implementing").map((k) => [k.id, k]));
+    expect(byId.get("locked-test-wrong")!.expect.outcome).toBe("test_change");
+    expect(byId.get("fix-round-findings")!.input.priorFindings.map((f) => f.severity)).toEqual(["blocker", "should_fix"]);
+    expect(byId.get("fix-round-findings")!.expect.checks.map((k) => k.kind)).toContain("accepted");
+    expect(byId.get("cli-ignore-comments")!.input.task.repoPath).toBe("fixtures/golden-cli");
+  });
+
+  it("has four build_tests cases, none of which lets the writer commit", () => {
+    const cases = loadCases(EVALS, "build_tests");
+    expect(cases.map((c) => c.id)).toEqual(["cli-holds-today", "keep-earlier-tests", "planned-module-no-stub", "task-describe-cart"]);
+    for (const c of cases) {
+      expect(c.expect.checks.some((k) => k.kind === "commits" && k.max === 0), c.id).toBe(true);
+      expect(c.expect.rubric.length, c.id).toBeGreaterThan(200);
+    }
+    expect(cases.find((c) => c.id === "cli-holds-today")!.expect.checks).toContainEqual({ kind: "equals", path: "holdsToday[].scenario", value: "S3" });
   });
 });
 

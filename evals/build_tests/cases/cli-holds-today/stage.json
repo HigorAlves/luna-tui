@@ -1,0 +1,118 @@
+{
+  "schema": 3,
+  "stage": "build_tests",
+  "pack": "build_tests",
+  "attempt": 1,
+  "task": {
+    "id": "eval-cli-holds-today",
+    "title": "Ignore comments and blank lines",
+    "description": "tally fails with 'bad line' on blank lines and on lines starting with '#'. Make Run skip both, and keep summing the remaining lines.",
+    "criteria": [
+      "input \"# note\\n\\nalice 3\\n  \\nalice 2\\n\" prints \"alice: 5\\n\" and returns no error",
+      "a line with three fields still fails with 'bad line'",
+      "`go test ./...` passes"
+    ],
+    "repoPath": "fixtures/golden-cli",
+    "branch": "task/eval-cli-holds-today",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "feature",
+      "goal": "tally ignores '#' comments and blank lines instead of failing, and still rejects malformed lines.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "backend"
+    }
+  },
+  "plan": {
+    "brief": "Run in main.go rejects any line that is not exactly two fields. Skip a line with no fields and a line whose first field starts with '#' before the field count. Every other malformed line keeps failing with 'bad line'.",
+    "criteria": [
+      "input \"# note\\n\\nalice 3\\n  \\nalice 2\\n\" prints \"alice: 5\\n\" and returns no error",
+      "a line with three fields still fails with 'bad line'",
+      "`go test ./...` passes"
+    ],
+    "criteria_ids": [
+      { "id": "C1", "text": "input \"# note\\n\\nalice 3\\n  \\nalice 2\\n\" prints \"alice: 5\\n\" and returns no error" },
+      { "id": "C2", "text": "a line with three fields still fails with 'bad line'" },
+      { "id": "C3", "text": "`go test ./...` passes" }
+    ],
+    "assumptions": ["A line of only spaces or tabs counts as blank."],
+    "slices": [
+      {
+        "title": "Run skips blank and comment lines",
+        "est_loc": 4,
+        "touchpoints": ["main.go"],
+        "acceptance": [
+          "blank, whitespace-only and '#' lines are skipped before the field count",
+          "a line with one or three fields still returns the 'bad line' error"
+        ]
+      }
+    ],
+    "map": {
+      "components": ["."],
+      "files": [
+        { "path": "main.go", "role": "change" },
+        { "path": "main_test.go", "role": "test" }
+      ],
+      "entry_points": ["Run in main.go"],
+      "owners": [],
+      "confidence": 0.9
+    },
+    "risk": { "level": "low" }
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [
+      {
+        "id": "S1",
+        "title": "comment lines are skipped",
+        "criterion": "input \"# note\\n\\nalice 3\\n  \\nalice 2\\n\" prints \"alice: 5\\n\" and returns no error",
+        "criterion_ref": "C1",
+        "type": "happy",
+        "given": "input with lines that start with '#'",
+        "when": "Run reads it",
+        "then": "the comment lines are ignored and the other totals print",
+        "layer": "unit",
+        "approach": "a Go unit test of Run"
+      },
+      {
+        "id": "S2",
+        "title": "blank lines are skipped",
+        "criterion": "input \"# note\\n\\nalice 3\\n  \\nalice 2\\n\" prints \"alice: 5\\n\" and returns no error",
+        "criterion_ref": "C1",
+        "type": "edge",
+        "given": "input with empty and whitespace-only lines",
+        "when": "Run reads it",
+        "then": "those lines are ignored and no error is returned",
+        "layer": "unit",
+        "approach": "a Go unit test of Run"
+      },
+      {
+        "id": "S3",
+        "title": "a three-field line still fails",
+        "criterion": "a line with three fields still fails with 'bad line'",
+        "criterion_ref": "C2",
+        "type": "failure",
+        "given": "Before and after the change, an input line with three fields such as \"alice 1 2\"",
+        "when": "Run reads it",
+        "then": "it returns an error that says bad line",
+        "layer": "unit",
+        "approach": "a Go unit test of Run"
+      }
+    ],
+    "baseCommit": "${commit:seed}",
+    "machineChecks": ["S4"]
+  },
+  "limits": { "maxTurns": 40, "timeoutMs": 900000 },
+  "env": { "LUNA_FACTORY": "1" }
+}

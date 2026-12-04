@@ -236,7 +236,7 @@ describe("the seed cases", () => {
   const packs = readdirSync(EVALS, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(EVALS, d.name, "cases"))).map((d) => d.name);
 
   /** Packs whose cases are being written now, each with the case count it has until the case author finishes it (the stage-evals plan). Only shrinks. */
-  const BEING_WRITTEN: Record<string, number> = { implementing: 1 };
+  const BEING_WRITTEN: Record<string, number> = {};
 
   it("cover triage, slack_triage and triage_signals, three cases each at least", () => {
     expect(packs.sort()).toEqual(expect.arrayContaining(["triage_signals", "slack_triage", "triage"]));
