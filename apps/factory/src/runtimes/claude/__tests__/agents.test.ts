@@ -50,7 +50,8 @@ describe("agent definitions", () => {
     }
     const reviewing = readFileSync(join(ROOT, "prompts", "reviewing.md"), "utf8");
     expect(reviewing).not.toContain("Agent tool");
-    expect(reviewing).toContain("on every review");
+    // The passes run beside the reviewer whenever there is new code (FS-009: a quiet re-review runs none).
+    expect(reviewing).toContain("When there is new code, four other reviewers read this pull request at the same time");
     expect(defsFor("migration-reviewer")).toMatch(/CONCURRENTLY[\s\S]*GDPR Art\. 5\(1\)\(e\)/);
     expect(defsFor("iac-reviewer")).toMatch(/0\.0\.0\.0\/0[\s\S]*SOC2 CC6\.6/);
   });

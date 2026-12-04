@@ -1,6 +1,6 @@
 # Comment-body templates and helpers
 
-Disclosed from `inline-review`. Read when writing a comment body: the suggestion-block format, one template per finding kind, the gh helpers, and the GitHub docs links.
+Disclosed from `inline-review`. Read it when you write a comment body. It has the format of a suggestion block, one template for each kind of finding and the GitHub links.
 
 ## Suggestion block format
 
@@ -17,7 +17,7 @@ if (!token) return res.status(401).end();
 Optional follow-up prose (caveat, edge case, etc.).
 ````
 
-If `suggestion_code` is set on a finding but doesn't meet the rules above, drop it from the suggestion block and keep the prose only.
+When `suggestion_code` does not pass the gate in `review-contract`, leave out the suggestion block and keep the prose only.
 
 ## Comment-body templates
 
@@ -44,27 +44,14 @@ Race condition: `cycleParticipants.id` is read in line 507 then mutated in line 
 `evaluateeAllowedByStepFilter` has no test for `participants: []` (array, not object). `typeof [] === 'object'` passes the guard; `p.blacklistedUsers` is undefined; `safeIds(undefined)` returns []; the filter silently allows everyone. Add a test case with `participants: []` to pin the fail-open behavior, OR add an `Array.isArray(p)` guard.
 ```
 
-### Question (low confidence, asking author)
+### Question (you need the author's answer)
 
 ```
-q: This new `getWorkflowOverview` endpoint duplicates the admin router's. Is the intent to migrate one to the other, or are they meant to diverge? If the latter, worth a comment explaining the split.
-```
-
-## Getting help
-
-```bash
-# Inspect what the gh api invocation will look like (dry-run alternative)
-echo "$PAYLOAD_JSON" | jq .
-
-# After posting, fetch the posted review for verification
-gh api repos/${OWNER}/${REPO}/pulls/${PR}/reviews/${REVIEW_ID}
-
-# List all reviews on a PR
-gh pr view ${PR} --json reviews
+This new `getWorkflowOverview` endpoint duplicates the admin router's. Is the intent to migrate one to the other, or are they meant to diverge? If the latter, worth a comment explaining the split.
 ```
 
 ## References
 
 - GitHub REST API — Reviews: https://docs.github.com/en/rest/pulls/reviews
 - Suggestion block format: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/incorporating-feedback-in-your-pull-request#applying-suggested-changes
-- Sibling skills: `caveman-review` (tone discipline for comment bodies).
+- Related skill: `caveman-review` (the terse tone of comment bodies).
