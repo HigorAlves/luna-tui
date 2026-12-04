@@ -1,25 +1,35 @@
 ---
 name: video-critic
-description: Score a finished walkthrough cold from its contact sheets and measurements on nine axes, reject by default, and name defects with a time and a measurable fix
-when_to_use: Use in the video_qa stage of Evidence.
+description: The order of work of the film critic and what each of the nine axes means
+when_to_use: Use in the video_qa stage.
 ---
 
 # Video critic
 
-**Announce at start:** "I'm using the video-critic skill to judge the film."
+## The sheets
 
-## What you have
-
-`/evidence/qa/beats_sheet.jpg` (a frame 0.3 s after each scene starts), `hook_sheet.jpg` (0 to 3 s, every half second), `phone_sheet.jpg` (one a second, small), all under `/evidence/qa/`, with `report.json` and `report.md` (the measurements) and `transcript.txt` (what the voice says, heard again); and `/evidence/timeline.json`. Read the images with the Read tool. When you cannot read images on this engine, judge from the rest and say so.
+The prompt lists the contact sheets. The beats sheet has a frame 0.3 s after each scene starts. The hook sheet has a frame every half second from 0 to 3 s. The phone sheet has one small frame each second. Open each image when your engine can read images. When it cannot, judge from the rest and say so.
 
 ## Order
 
-1. From the hook and beats sheets alone, write what the film is about in one sentence. If you cannot, the hook fails.
-2. Compare with the scenarios and the transcript: does each scenario appear, in order, and does the voice say what the sheet shows?
-3. Read the report. A FAIL there is a P0 fact.
-4. Score the nine axes 1 to 10: hook, clarity, readability (text size on the phone sheet), motion, rhythm, composition, continuity, truth (nothing shown that the run did not do), sync (voice against picture).
-5. List defects: priority P0, P1 or P2, `t` in seconds, `scene`, `element`, `symptom`, `mechanism`, and a `fix` that can be measured.
+1. From the hook and beats sheets alone, write in one sentence what the film is about. If you cannot, the hook fails.
+2. Compare with the scenarios and the transcript. Check that each scenario appears, in order. Check that the voice says what the sheet shows.
+3. Read the measured report.
+4. Score the nine axes.
+5. List the defects. Name the weakest scene.
 
-## Verdict
+## The axes
 
-`ship` only when every score is 8 or more and there is no P0; otherwise `one_more_pass`. Default to rejection. Name `weakestScene`. The `message` is what a person at the gate reads: what the film does well, what stopped it, in a few sentences.
+- `hook`: the first 3 seconds say what the film is about.
+- `clarity`: a viewer can follow each scene.
+- `readability`: the text is large enough on the phone sheet.
+- `motion`: the movement on screen helps and does not distract.
+- `rhythm`: no scene is too long or too short for its words.
+- `composition`: the subject of each frame is clear.
+- `continuity`: one scene leads to the next.
+- `truth`: the film shows nothing that the browser run did not do.
+- `sync`: the voice matches the picture.
+
+## Message
+
+`message`: in two or three sentences, what stopped the film and what you could not see. No person reads it at the gate.

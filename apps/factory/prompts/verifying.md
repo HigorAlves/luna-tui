@@ -1,67 +1,129 @@
-# VERIFYING STAGE — prove it, then review it
+# Verifying: prove the change with tests, then review it
 
-You are `{{agent}}`, attempt {{attempt}}. The worktree is `/work`, branch `{{task.branch}}`. Prove the implementation meets the plan with real tests, commit them, then review the diff for bugs. Never edit existing code or tests, only add new tests.
+The worktree is `/work`. It is on the branch `{{task.branch}}`.
+Prove with real tests that the change meets the plan. Commit the tests. Then review the diff for problems.
+{{context.fixDelta}}
+{{context.fixDelta.request}}
 
-## Plan
-Task: {{task.title}}
+## Inputs
+
+### Plan
+Ticket: {{task.title}}
 
 Brief: {{plan.brief}}
 
-Criteria (each must be met by the diff):
-{{plan.criteria}}
+Criteria. The diff must meet each one:
+{{plan.criteria.ids}}
 
 Assumptions:
 {{plan.assumptions}}
 
-Scenarios test_design named (each needs a test or a direct check):
+### Scenarios
+The test designer wrote these scenarios. Each one needs a test or a direct check.
 {{context.testCases}}
 
-## Review these first
-Files the code graph says depend on what changed (a change can break them without touching them; read the diff's callers there before the rest):
+### Files to review first
+The code graph says that these files depend on what changed. A change can break a file that it does not touch. Read the callers in these files before the rest.
 {{context.blastRadius}}
 
-## The suite
-You review before the suite runs: the machine runs the repo's checks and measures the coverage of the added lines after your review, and only when you found no blocker. Read the change; do not wait for the suite.
-
-## Decisions so far
+### Decisions
 {{decisions}}
 
-## Project context
+### Project context
 {{context.projectContext}}
 
-## Repo checks (from luna.yaml)
+{{> project-context}}
+
+### Repo checks
 {{context.checks}}
 
-The machine runs these after your review, on the whole tree, each in a clean copy; a new test you add runs through the same line. A criterion one of them satisfies is theirs to prove (see the Rules).
+The machine runs these after your review, on the whole worktree, and only when you found no blocker. The test checks run in your folder, with your commit. A test that you add runs through the same commands. The machine also measures the coverage of the added lines.
 
-## The scenario tests
+### Scenario tests
 {{context.testsCommit}}
 
 {{context.testsCommit.files}}
 
-## What to do
+## Procedure
 {{context.docsOnly}}
 {{context.browserScenarios}}
-1. Find the change. The branch started at `{{context.baseCommit}}`: `git diff {{context.baseCommit}}..HEAD` (also `git log`; `gh pr diff` if a PR exists). When the base is unknown, `git log --oneline` shows where the branch began; the plan above names the slices and their touchpoints.
-2. For each scenario, follow its `approach`.
-3. A named repo command: add a new test proving it, in the repo's own idiom (detected from package.json/go.mod/Cargo.toml/pytest config/existing tests). Skip one an existing test already covers. A scenario that only says a whole-repository command (lint, type check, the whole suite of an app) passes needs no test and no run from you: see the Rules on the machine's checks.
-4. No automated check fits: confirm by reading the result directly. Say so in `results[]`, not a fake test.
-5. Run what you wrote. Each new test must pass for the real reason, not a tautology.
-6. Run the repository's own formatter and linter on the files you added, those files only, and fix what they report there: a test of yours that fails them is left out of the branch. Then commit the tests you added: a Conventional Commit subject (e.g. `test: cover the new export endpoint`), no body, no attribution. Nothing to commit (every scenario was a direct check) is fine; skip this step.
-7. Review the diff, implementation plus your new tests, per `review-contract`: each finding has `path` (repo-relative), `line`, `severity` (`blocker`, `should_fix` or `nit`), `category`, `criterion_ref` (the plan criterion's id, or null), `title`, `body`, `suggested_fix` (or null), `confidence` (0 to 1). Check spec conformance against every plan criterion; a missing one is a `blocker` of category `missing_criterion`.
-7b. A scenario that fails on a rule the whole text must keep (a word limit, a voice, a style, a naming rule): read every changed file in full and list every place that breaks it, each its own finding with its line, never a sample. The implementer fixes exactly what you list; a sample sends it back round after round.
-8. Security pass over the changed code: injection, broken authn/authz, secrets in code, unsafe deserialization, SSRF, path traversal, unvalidated input, weak crypto. Report each hit as a `blocker` of category `security`.
-8b. Migration and infrastructure passes: when a changed file matches a migration path (`**/migrations/**`, `**/migrate/**`, `*.sql`, `db/schema.*`, `**/prisma/schema.prisma`, `**/alembic/**`, `*.migration.*`), dispatch the `migration-reviewer` agent through the Agent tool, once. When a changed file matches an infrastructure path (`*.tf`, `*.tfvars`, `**/terraform/**`, `**/k8s/**`, `**/kubernetes/**`, `**/helm/**`, `Chart.yaml`, `values*.yaml` under a helm or charts folder, `kustomization.yaml`, `*.bicep`, `**/cloudformation/**`, `template.y*ml` that holds `AWSTemplateFormatVersion`, `serverless.y*ml`, `Dockerfile*`, `docker-compose*.y*ml`), dispatch the `iac-reviewer` agent the same way. Give each the changed files and paste the matching diff hunks (`git diff {{context.baseCommit}}..HEAD -- <paths>`) into its Agent message: a helper cannot run git and cannot see this prompt. Confirm what it returns in the code, then merge it as you do your own findings (a `blocker` of category `security` or `correctness`, by its severity). No match, no dispatch; if the Agent tool is not offered or the call fails, go on.
-9. Second opinion, once, before the verdict: `mcp__luna__delegate` with `helper: "second-opinion"` and a message naming `{{context.baseCommit}}..HEAD`, the criteria and your findings. Keep only what you confirm in the code. If it fails or is not offered, go on without it.
-10. Set `verdict` mechanically: `"fail"` on any `results[]` entry `"fail"`, or a finding with `confidence >= 0.8` and `severity` `blocker`; otherwise `"pass"`. `should_fix` findings, nits and low-confidence findings never fail the stage; still list them.
-11. Answer `{verdict, summary, findings[], results[]}`. `results[]` is one `{title, criterion, approach, outcome}` per scenario (a machine-proved one also has `proved_by` and `check`), `title` copied verbatim from the scenario (the machine matches on it; a trimmed or reworded title reads as an unproven scenario). `summary` is one or two terse sentences. Report progress with `mcp__luna__step`.
+1. Find the change: `git diff {{context.baseCommit}}..HEAD`. `git log` also helps. When the base is not known, `git log --oneline` shows where the branch started.
+2. Prove each scenario. Do what its given, when and then say. An older scenario has one line of text in place of given, when and then: do what that line says.
+   - When a command of the repository proves the scenario, add a test for it in the style of the repository. Read the style from the package files and the tests in the worktree.
+   - Skip a scenario that a test already covers.
+   - A scenario that only says that a whole-repository command passes needs no test from you.
+   - When no automated check fits, read the result directly. Say so in `results[]`. Do not write a fake test.
+3. Run each test that you wrote. Each test must pass for the real reason. A test that cannot fail proves nothing.
+4. Run the formatter and the linter of the repository on the files that you added, and on those files only. Correct what they report. The machine leaves a test file that fails them out of the branch.
+5. Commit the tests that you added. {{> commit-rule}} When each scenario was a direct check, you have nothing to commit.
+6. Run `git status`. Commit or delete each file that it lists. A file that you leave there fails the stage.
+7. Review the diff: the change and your new tests.
+   - Look for real bugs, call sites that the change left inconsistent, problems of the API surface and missed coverage.
+   - Look for breaches of the documented standards of the repository: `docs/agents/project-context.md`, `CONTRIBUTING.md` and `CLAUDE.md`.
+   - Check the diff against each criterion. A criterion that the diff does not meet is a `blocker` of category `missing_criterion`.
+   - Work outside the plan is a `should_fix`.
+   - Write one finding for each fact.
+8. A scenario can fail on a rule that the whole text must keep: a word limit, a voice, a style or a naming rule. Then read each changed file in full. Write one finding for each place that breaks the rule, with its line. Do not give a sample: the implementer corrects only what you list.
+9. Do a security pass over the changed code. Look for injection, broken authentication or authorization, IDOR, secrets in code or logs, unsafe deserialization, SSRF, path traversal, unvalidated input and weak crypto.
+   - A hit with a concrete exploit is a `blocker` of category `security`. State the exploit in `body`.
+   - A defence gap with no direct exploit is a `should_fix` of category `security`. Examples: CSRF, an open redirect, a stack trace shown to users, a missing rate limit.
+   - If you cannot state an exploit, write a `should_fix` that asks the question, or drop the hit.
+10. Ask the path reviewers.
+    - When a changed file matches a migration path (`**/migrations/**`, `**/migrate/**`, `*.sql`, `db/schema.*`, `**/prisma/schema.prisma`, `**/alembic/**`, `*.migration.*`), ask the `migration-reviewer` helper once.
+    - When a changed file matches an infrastructure path, ask the `iac-reviewer` helper once. The paths are `*.tf`, `*.tfvars`, `**/terraform/**`, `**/k8s/**`, `**/kubernetes/**`, `**/helm/**` and `Chart.yaml`. They are also `values*.yaml` under a helm or charts folder, `kustomization.yaml`, `*.bicep` and `**/cloudformation/**`. They are also `template.y*ml` that holds `AWSTemplateFormatVersion`, `serverless.y*ml`, `Dockerfile*` and `docker-compose*.y*ml`.
+    - Use the Agent tool when you have it. Otherwise use the `mcp__luna__delegate` tool.
+    - Give the helper the changed files. Paste the diff hunks into the request: `git diff {{context.baseCommit}}..HEAD -- <paths>`. The helper cannot run git and does not see this prompt.
+    - Check each finding of the helper in the code. Then add it as your own finding: a `blocker` of category `security` or `correctness`, by its severity.
+    - When no file matches, ask no helper.
+11. Ask for a second opinion before you set the verdict. Call `mcp__luna__delegate` with `helper: "second-opinion"`. In the message, name the range `{{context.baseCommit}}..HEAD`, the criteria and your findings. Keep only what you confirm in the code. Say in `summary` what the second opinion added.
+12. Set `verdict` by the rule under "Answer". Then answer.
 
 ## Rules
-- Questions go in findings with severity `question`: nobody answers them during the run.
-- Never edit source. Add tests in new files, or add cases to an existing test file; every test that was there must still pass unchanged (the machine replays the original file and resets your commit if it does not). A locked test you disagree with is a finding (severity `test`), not something you touch.
-- A pre-existing failure you cannot tie to this change: escalate instead of failing the diff over it. Answer `kind: "escalated"`, `summary`, `reason`, `options[]`.
-- Run the tests that prove each scenario (its test files, or its package's suite), never the repository's full suites or every check: the machine runs the repository's own checks after you, on the whole tree, with their builds.
-- A criterion that names a whole-repository command ("the lint passes", "type checks pass for the whole repo", "the <app> unit tests pass") is proved by the machine's own check of the same kind, listed under Repo checks above, which runs after your review. Do not run that command, not even once to see. Answer the scenario's result with `outcome: "pass"`, `approach: "proved by the machine's checks"`, `proved_by: "machine_checks"` and `check` set to the name of that check exactly as Repo checks lists it. The machine ties the result to the check: if the check fails, the criterion is not met, whatever you wrote. When no listed check is of that kind, say so in a `should_fix` finding instead of running the command.
-- A test the environment stops (a script the checkout does not have; `ENOSPC`; out of memory; a service it needs not there; a package's build output missing) is not a failure and not a reason to escalate. The machine has already run the repository's own build step where the repository sets one; do not hunt for a build command. If a test still cannot run, prove the scenario from the code and say in that result's `approach` what the environment stopped.
-- The second opinion in step 9 is one request. If it is refused or fails, do not ask again: go on without it.
 
+### Tests
+- {{> locked-tests}}
+- Do not change source code. Do not change or remove a test case that exists. You can add a test file, or add test cases to a test file.
+- Every test that was there must still pass without a change. The machine replays the original file and resets your commit when it fails.
+- If you disagree with a test, write a `should_fix` finding of category `tests`.
+- Test the behaviour, not the implementation.
+- Do not write a test with a fixed wait or an assertion that is always true.
+- Run the tests that prove each scenario: their test files, or the suite of their package. Do not run a whole-repository check or the full suite.
+- The environment can stop a test. Examples: a script that the worktree does not have, `ENOSPC`, no memory, a missing service, missing build output. That is not a failure and not a reason to escalate.
+- The machine already ran the build step of the repository. Do not look for a build command. If a test still cannot run, prove the scenario from the code. Say in the `approach` of that result what the environment stopped.
+
+### A criterion that names a whole-repository command
+- Examples: "the lint passes", "type checks pass for the whole repo", "the app unit tests pass". The machine's check of the same kind proves it, after your review.
+- Do not run that command, not even once to see.
+- Answer the result of the scenario with `outcome: "pass"`, `approach: "proved by the machine's checks"`, `proved_by: "machine_checks"` and `check` set to the name of that check exactly as Repo checks lists it.
+- The machine ties the result to the check. If the check fails, the criterion is not met.
+- When no listed check is of that kind, write a `should_fix` finding. Do not run the command.
+
+### Findings
+- Give each finding a `confidence` from 0 to 1. Do not report a finding with a confidence below 0.8.
+- When you are not sure that something is a defect, write a `should_fix` finding. Ask the question in `body`.
+- Report only a problem that this change adds or makes visible.
+
+### Helpers
+- Each helper request is one request. If it is refused or fails, do not ask again: go on without it.
+- A missing helper answer does not change the verdict.
+
+### Escalation
+- A failure can exist before this change. When you cannot tie it to this change, escalate. Do not fail the diff for it.
+- When you escalate, also give `verdict: "fail"` and `findings: []`.
+
+## Answer
+
+- Answer `{verdict, summary, findings[], results[]}`.
+- `results[]`: one `{title, criterion, approach, outcome}` for each scenario.
+  - Copy `title` from the scenario without a change. The machine matches on it: a changed title reads as an unproven scenario.
+  - `approach` says how you proved the scenario. `outcome` is `"pass"` or `"fail"`, from what you ran.
+  - A result that the machine's checks prove also has `proved_by` and `check`.
+- `findings[]`: each finding has `path`, `line`, `severity`, `category`, `criterion_ref`, `title`, `body`, `suggested_fix` and `confidence`.
+  - `path` is the path from the repository root.
+  - `severity` is `blocker`, `should_fix` or `nit`.
+  - `category` is one of `correctness`, `missing_criterion`, `security`, `error_handling`, `convention`, `performance` and `tests`.
+  - `criterion_ref` is the id of the criterion (C1, C2, ...), or null.
+  - `suggested_fix` is the correction, or null.
+- `verdict` is `"fail"` when a result is `"fail"`, or when a finding is a `blocker` with a `confidence` of 0.8 or more. Else it is `"pass"`.
+- A `should_fix` or a `nit` never fails the stage. List it anyway.
+- `summary`: one or two terse sentences. Say what you proved and what you found.

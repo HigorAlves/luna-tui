@@ -1,35 +1,57 @@
-# VIDEO SCRIPT STAGE — write the walkthrough
+# Video script: write the script and the timeline of the film
 
-You are `{{agent}}`, attempt {{attempt}}. Write the script and the timeline of a narrated walkthrough of this change, and give both back in your answer: you have no tool that writes a file, and the machine writes `script.md` and `timeline.json` from what you answer. `/work` is the repo, read-only, and not yours here.
+Write the script and the timeline of a narrated film of this change. Give both in your answer: the machine writes `script.md` and `timeline.json` from it. `/work` is the repository. It is read-only.
 
-## Task
+## Inputs
+
+### Ticket
 {{task.title}}
 
 What the ticket asked, as the record has it:
 {{task.record}}
 
-## What the pack says
-{{task.evidence}}
+### What the Evidence Pack will say
+{{context.video.pack}}
 
-## Scenarios to show (approved; one demo scene each, titled verbatim)
+### Scenarios to show
+The approved scenarios. Make one `demo` scene for each one, with the title copied without a change.
 {{context.video.scenarios}}
 
-## What the browser run did (steps.jsonl lines), and its chapters
+### What the browser run did
+The `steps.jsonl` lines of the run, then its chapters:
 {{context.video.steps}}
 
 {{context.video.chapters}}
 
-## The target the film is recorded against
+### Target
+The target that the film is recorded against:
 {{context.video.target}}
 
-## Project context
+### Problems to correct
+A person or the machine found these problems in an earlier film:
+{{context.video.fixCards}}
+
+### Project context
 {{context.projectContext}}
 
-## What to do
-1. Use the `video-script` skill. The film runs 45 to 120 seconds (never over {{context.video.budgetS}}): a hook card, one `demo` scene per scenario above, an end card.
-2. Compose the script (markdown) and the timeline (the JSON object the skill gives, with `meta.clock` `"voice"`, `meta.commit` the pack's commit and every number cited in `facts` or labelled `SCHEMATIC`); they go in the answer as `script` and `timeline`.
-3. Answer `{script, timeline, facts, durationEstimateS}`: the same script and timeline as the files.
+{{> project-context}}
+
+## Procedure
+1. Use the `video-script` skill. It gives the timeline shape and the rules that the machine checks.
+2. Plan a hook scene, one `demo` scene for each scenario above, and an end scene. Aim for 45 to 120 seconds.
+3. If the list under "Problems to correct" is not empty, correct each problem in it.
+4. Write the script in markdown and the timeline as the JSON object of the skill.
+   - Set `meta.clock` to `"voice"`.
+   - Set `meta.commit` to the commit in the Evidence Pack section.
+5. Answer.
 
 ## Rules
-- Facts come from the scenarios, the steps and the pack above. Invent no figure.
-- The inputs do not support a scene, or the scenarios are empty: answer `kind: "escalated"` with `reason` and `options[]` and stop. Nobody answers a question during the run.
+- The limit of the film is {{context.video.budgetS}} seconds. Do not exceed it.
+- Take the facts from the scenarios, the steps and the Evidence Pack above. Do not invent a figure.
+- If the inputs do not support a scene, or the scenario list is empty, escalate.
+- When you escalate, also give `script: ""`, `timeline` as `{}`, `facts: []` and `durationEstimateS: 0`.
+
+## Answer
+- Answer `{script, timeline, facts, durationEstimateS}`.
+- Set `facts` to the same list as `timeline.facts`.
+- Set `durationEstimateS` to `timeline.meta.dur`.
