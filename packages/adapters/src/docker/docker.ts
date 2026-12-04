@@ -443,7 +443,7 @@ export function sandboxExecArgs(run: SandboxExec): string[] {
   if (hasSecrets && !run.secretsDir) throw new Error("sandboxExecArgs: secrets need a secretsDir, they are never passed as -e");
   if (hasSecrets) args.push(...secretsMount(run.secretsDir!));
   args.push(...cacheArgs(run.cacheVolume));
-  args.push(...networkArgs(run.network, run.serviceEnv, false, run.cardNetwork, run.alsoJoin, Object.keys(run.services ?? {}), run.serviceHosts));
+  args.push(...networkArgs(run.network, run.serviceEnv, run.networkNone, run.cardNetwork, run.alsoJoin, Object.keys(run.services ?? {}), run.serviceHosts));
   // Writable: a test runner writes its cache next to the code (node_modules/.vite, go's are on the tmpfs).
   args.push("-v", `${run.worktree}:/work`);
   // Later mounts shadow earlier ones: the pointer file stays the machine's.
