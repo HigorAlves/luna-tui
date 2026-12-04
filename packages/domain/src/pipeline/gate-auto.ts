@@ -49,7 +49,7 @@ export interface Stop {
 export const STOPS: Record<StopKind, Stop> = {
   env_broken: { auto: "retry", suggest: "run the stage again: the network or the sandbox may be back", fault: "environment" },
   merge_conflict: { auto: "suggestion", suggest: "merge the base branch into the card again and resolve the conflicts file by file, keeping what both sides meant", fault: "base" },
-  flaky_tests: { auto: "suggestion", suggest: "run the failing tests again; if they pass without a change, treat the failure as a flake and carry on", fault: "base" },
+  flaky_tests: { auto: "suggestion", suggest: "run the failing tests again. If they pass with no change, go on with your slices. If a test fails for a reason of its own (a clock, the network), answer kind test_change", fault: "base" },
   undeclared_scope: { auto: "suggestion", suggest: "declare each file outside the plan that the change needs, with its reason (outOfMap), and put back only what this run itself changed and the change does not need; never undo what was on the branch before this run", fault: "change" },
   other: { auto: "retry", suggest: "run the stage again, taking the reason above into account", fault: "unknown" },
   stage_failed: { auto: "retry", suggest: "run the stage again", fault: "unknown" },
