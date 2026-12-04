@@ -171,7 +171,7 @@ const MACHINE_THREADS: Readonly<Record<string, string>> = {
     "Thread `resolution` is a request from the machine, not a review comment. The machine merged the base into the branch, and git left conflict markers in the files that the thread lists. Resolve every conflict in those files and change no other file. Keep this ticket's change and what the base added. Remove every marker line. Remove a file that one side deleted with `git rm <path>`. Then commit with plain `git commit`.",
   "merge-fix":
     "Thread `merge-fix` is a request from the machine, not a review comment. After the machine merged the base, the checks that the thread lists fail on the merged tree. Correct them. Change only the files that had conflicts and the files that this ticket's branch changes. Keep this ticket's change and what the base added. Then commit with plain `git commit`.",
-  ci: "Thread `ci` is a request from the machine, not a review comment: a check fails on this pull request. The text of the thread describes the failure. Correct its cause.",
+  ci: "Thread `ci` is a request from the machine, not a review comment: a check fails on this pull request. The text of the thread describes the failure. Correct its cause. Change only files that this pull request already changes, and test files: the machine refuses a change to any other file.",
 };
 const machineThreadsText = (threads: StageInput["context"]["threads"]): string =>
   (threads?.threads ?? []).flatMap((t) => (Object.hasOwn(MACHINE_THREADS, t.id) ? [MACHINE_THREADS[t.id]!] : [])).join("\n");
@@ -826,7 +826,7 @@ const retroText = (ship: StageInput["context"]["ship"]): string => {
     `| risk | ${r.predicted.risk ?? "unknown"} | (see the Evidence Pack below) |`,
     `| iterations | 0 retries | verify ${r.actual.retries.verify}, e2e ${r.actual.retries.e2e}, ci ${r.actual.retries.ci}, ${r.actual.retries.total} in all |`,
     `| escalations | 0 | ${r.actual.escalations} |`,
-    `| format | (chosen by the evidence stage) | ${r.actual.format ?? "none"} |`,
+    `| format | not predicted | ${r.actual.format ?? "none"} |`,
     `| wall time | unknown | ${r.actual.durationMin === null ? "unknown" : `${r.actual.durationMin} min`} |`,
     ...(r.predicted.urgency ? [`| urgency | ${r.predicted.urgency} | (not measured) |`] : []),
     "",

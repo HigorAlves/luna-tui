@@ -36,13 +36,12 @@ The machine fetched the threads that are not resolved.
 When a line above the threads names a machine thread, that thread is the machine's request and not a review comment.
 
 - For a merge thread (`resolution` or `merge-fix`), do what the machine's line says. Change only the files that it allows, and commit.
-- For the `ci` thread, read its text as a description of the failure. Correct the cause.
+- For the `ci` thread, read its text as a description of the failure. Correct the cause. Change only the files that its line allows.
 - Do not give a machine thread a category. Do not ask the reply drafter for it. Give one reply for it that says what you changed.
 
 ## Thread categories
 
-Give each review thread one category:
-{{> thread-categories}}
+Give each review thread one category of the `receiving-code-review` skill: `ACTION`, `QUESTION`, `NITPICK` or `DISAGREE`.
 
 ## Procedure
 
@@ -67,9 +66,10 @@ Give each review thread one category:
 
 - Make the smallest change. Do not refactor other code. Do not add a dependency.
 - For a review thread, change only files that this pull request already changes, and test files.
-- Do not change a file under `.github/` or `.circleci/`, `CODEOWNERS`, `luna.yaml` or a lockfile: the machine refuses the fix.
-- Keep the fix small: the machine refuses a large fix and does not push it.
-- A thread from the machine sets its own files (see that section).
+- The next two rules hold for a review thread and the `ci` thread:
+  - Do not change a file under `.github/` or `.circleci/`, `CODEOWNERS`, `luna.yaml` or a lockfile: the machine refuses the fix.
+  - Keep the fix small: the machine refuses a large fix and does not push it.
+- A merge thread (`resolution` or `merge-fix`) sets its own files (see that section).
 - Make every check that covers your change pass before you answer.
 - A check that already failed before your change is not yours to correct. Name it in `summary` and continue: the machine compares a failing check with the base.
 - {{> locked-tests}}

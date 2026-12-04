@@ -291,7 +291,7 @@ describe("renderPrompt", () => {
     const retro = { predicted: { size: "small", risk: "low", estLoc: 120 }, actual: { added: 300, removed: 40, retries: { verify: 1, e2e: 0, ci: 1, total: 2 }, escalations: 1, format: "captures", durationMin: 95 }, runs: 11 };
     const prompt = renderPrompt({ pack: PACKS.reviewing_memory, input: { ...input, stage: "reviewing_memory", pack: "reviewing_memory", context: { projectContext: null, ship: { kind: "retro" as const, retro } } }, template });
     expect(prompt).not.toContain("{{");
-    for (const part of ["| size | small | 340 lines changed (+300 -40) |", "| estimated LOC | 120 | 340 |", "verify 1, e2e 0, ci 1, 2 in all", "| escalations | 0 | 1 |", "| format | (chosen by the evidence stage) | captures |", "| risk | low | (see the Evidence Pack below) |", "95 min", "Stage runs: 11"]) expect(prompt).toContain(part);
+    for (const part of ["| size | small | 340 lines changed (+300 -40) |", "| estimated LOC | 120 | 340 |", "verify 1, e2e 0, ci 1, 2 in all", "| escalations | 0 | 1 |", "| format | not predicted | captures |", "| risk | low | (see the Evidence Pack below) |", "95 min", "Stage runs: 11"]) expect(prompt).toContain(part);
     expect(prompt).not.toContain("(see the pack)");
     expect(renderPrompt({ pack: PACKS.reviewing_memory, input, template })).toContain("predicted against actual\n(none)");
   });
@@ -639,6 +639,8 @@ describe("renderPrompt", () => {
     expect(machineLine(merge)).not.toContain("<<<data");
     expect(render([thread("merge-fix", "machine")])).toContain("Thread `merge-fix` is a request from the machine");
     expect(render([thread("ci", "ci")])).toContain("Thread `ci` is a request from the machine");
+    // The CI fix goes through the same guard as a review fix: the line says so, or the model reads the thread as open to any file (NEW-2).
+    expect(machineLine(render([thread("ci", "ci")]))).toContain("Change only files that this pull request already changes, and test files");
     // A reviewer who signs as "machine" gets no machine line: the id decides.
     expect(machineLine(render([thread("PRRT_9", "machine")]))).toBe("");
     expect(machineLine(render([thread("toString", "x")]))).toBe("");
