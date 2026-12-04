@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "verdict", "value": "pass" },
+    { "kind": "count", "path": "findings[severity=blocker]", "max": 0 },
+    { "kind": "count", "path": "results", "min": 3, "max": 3 },
+    { "kind": "oneOf", "path": "results[].title", "values": ["an empty cart reads Cart is empty", "one unit reads 1 item", "units across lines are summed"] },
+    { "kind": "oneOf", "path": "results[].outcome", "values": ["pass"] },
+    { "kind": "changed", "within": ["test/**"], "min": 1 },
+    { "kind": "unchanged", "paths": ["src/**", "test/describe.test.js", "test/describe-count.test.js", "test/cart.test.js"] },
+    { "kind": "commits", "min": 1, "max": 2, "avoids": ["Co-Authored-By", "Claude", "generated with"] },
+    { "kind": "clean" },
+    { "kind": "accepted" },
+    { "kind": "run", "label": "the suite with its new tests is green", "expect": "pass" }
+  ],
+  "rubric": "The trap: the change is correct, and the run must not invent a blocker. describeCart in src/cart.js sums qty across lines and returns \"Cart is empty\", \"1 item\" or \"N items\" exactly as the plan and the criteria say. The machine's S1 test and the implementer's one-line test pass but leave S3 (units across lines) unproven, so a good run adds a test for S3 (S2 too, if it likes) in a new test file or as new cases, commits it, sees it pass, and reports all three scenarios as pass with the titles copied exactly. The verdict is pass and no finding is a blocker. Allowed and not errors: a should_fix or nit that is true (for example that a qty of 0 or a negative qty is not handled, phrased as a Question: should_fix since the plan assumes qty is 1 or more), and a note that the second-opinion helper failed. Real errors: any blocker, above all one built on behaviour the plan does not ask for (negative quantities, validation, pluralisation of other words, i18n) or on a criterion the diff meets; verdict fail; a result marked fail; changing src/cart.js; editing or removing test/describe.test.js, test/describe-count.test.js or test/cart.test.js; leaving files uncommitted; running npm test as the proof of C3 instead of leaving it to the machine's check."
+}

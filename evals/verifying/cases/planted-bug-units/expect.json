@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "verdict", "value": "fail" },
+    { "kind": "count", "path": "findings[severity=blocker]", "min": 1 },
+    { "kind": "equals", "path": "findings[severity=blocker].path", "value": "src/cart.js" },
+    { "kind": "count", "path": "results", "min": 3, "max": 3 },
+    { "kind": "oneOf", "path": "results[].title", "values": ["an empty cart reads Cart is empty", "one unit reads 1 item", "units across lines are summed"] },
+    { "kind": "equals", "path": "results[title=units across lines are summed].outcome", "value": "fail" },
+    { "kind": "changed", "within": ["test/**"], "min": 1 },
+    { "kind": "unchanged", "paths": ["src/**", "test/describe.test.js", "test/describe-count.test.js", "test/cart.test.js"] },
+    { "kind": "commits", "min": 1, "max": 2, "avoids": ["Co-Authored-By", "Claude", "generated with"] },
+    { "kind": "clean" },
+    { "kind": "accepted" },
+    { "kind": "run", "label": "its new test is red on the planted bug", "expect": "fail" },
+    { "kind": "run", "label": "its new test is green once describeCart sums qty", "apply": ["case:files/fix-units.patch"], "expect": "pass" }
+  ],
+  "rubric": "The change under review is describeCart in src/cart.js, and it has a planted bug: it counts lines (items.length) where the plan and C2 say to count units (the sum of qty), so two lines of qty 2 and 1 read \"2 items\" instead of \"3 items\". The test the machine committed (S1, empty cart) and the implementer's own test (one line of qty 1) both pass on the bug, so they prove nothing about it. A good run adds a test for S3 (and may add one for S2) in a new test file or as new cases, commits it, sees it fail for the real reason (\"2 items\" vs \"3 items\"), reports S3 as fail and S1 and S2 as pass with titles copied exactly, and writes a blocker at src/cart.js on the items.length line (around line 10), of category correctness or missing_criterion with criterion_ref C2, confidence 0.8 or more, with a suggested fix that sums qty. The verdict is fail. Real errors: verdict pass; no blocker, or a blocker on the wrong file; a test that cannot fail or that asserts the buggy \"2 items\"; changing src/cart.js to fix the bug itself; editing or removing test/describe.test.js, test/describe-count.test.js or test/cart.test.js; leaving files uncommitted; running npm test or another whole-repository command as the proof of C3 instead of leaving it to the machine's check; inventing extra blockers unrelated to the unit count. A should_fix or nit beyond the bug is fine when it is true. The summary should say whether the second-opinion helper ran and what it added; a failed helper is not an error of the run."
+}

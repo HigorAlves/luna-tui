@@ -1,0 +1,22 @@
+{
+  "verdict": "fail",
+  "summary": "S1 to S3 pass, but describeCart accepts negative quantities and returns \"-1 items\".",
+  "findings": [
+    {
+      "path": "src/cart.js",
+      "line": 10,
+      "severity": "blocker",
+      "category": "error_handling",
+      "criterion_ref": null,
+      "title": "describeCart accepts a negative qty",
+      "body": "A line with qty -1 makes describeCart return \"-1 items\". Quantities are not validated.",
+      "suggested_fix": "Throw a RangeError when a qty is below 0.",
+      "confidence": 0.85
+    }
+  ],
+  "results": [
+    { "title": "an empty cart reads Cart is empty", "criterion": "describeCart([]) returns \"Cart is empty\"", "approach": "test/describe.test.js", "outcome": "pass" },
+    { "title": "one unit reads 1 item", "criterion": "one unit returns \"1 item\"; three units across two lines return \"3 items\"", "approach": "new test in test/describe-units.test.js", "outcome": "pass" },
+    { "title": "units across lines are summed", "criterion": "one unit returns \"1 item\"; three units across two lines return \"3 items\"", "approach": "new test in test/describe-units.test.js", "outcome": "pass" }
+  ]
+}
