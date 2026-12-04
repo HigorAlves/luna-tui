@@ -83,7 +83,7 @@ A check whose name starts with `ci: ` failed in CI for this ticket. Run it and c
 3. Go to the next slice after each commit. Stop only when every slice is `committed` or a trigger in your role fires.
    The work that remains is not a reason to stop. The machine sized the time of this run to the slices of the plan, and it keeps each committed slice. If the time ends, the next run continues from the first slice that is not `committed`.
 4. Correct each finding under "Findings to fix" at its cause. Add a test for it. Make a new commit: do not amend.
-   - A finding of severity `question` is context. Do not change code only because of a question.
+   - A finding of severity `question`, or whose title starts with `Question:`, is context. Answer it in `summary`. Change code only when the answer shows a defect.
    - A finding whose title says `test_bug` means that the app is right and the test is wrong. Check the scenario against the code. If the code is right, answer `kind: "escalated"` with `escalation: "other"`.
    - A finding can name a rule that the text breaks: a word limit, a voice or a style. Then correct each place in the changed files that breaks the rule.
 5. Call `scope_check` with `{diffSummary, outOfMap}`. Correct what it reports one time, in a new commit.

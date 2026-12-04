@@ -48,7 +48,7 @@ The example has the shape of the `reviewing` stage.
 
 ## Finding rules
 
-Report a problem only when this change adds it or makes it visible. Read the code around the problem before you report it. Give each finding a `confidence` from 0 to 1. Report a finding only when its confidence is 0.8 or more. When you are not sure that something is a defect, ask about it. In the `reviewing` stage and the review passes, write a `question` finding. In the `verifying` stage, write a `should_fix` finding and ask the question in `body`. Set the severity from the effect of the problem, not from the size of the correction.
+Report a problem only when this change adds it or makes it visible. Read the code around the problem before you report it. Give each finding a `confidence` from 0 to 1: how sure you are that the problem is real. Report a problem only when that confidence is 0.8 or more. When you are less sure and the answer decides whether the code is wrong, ask about it. In the `reviewing` stage and the review passes, write a `question` finding with that lower confidence. In the `verifying` stage, write a `should_fix` finding whose title starts with `Question:`, and ask the question in `body`. Set the severity from the effect of the problem, not from the size of the correction.
 
 ## Severity words of the reviewing stage
 
@@ -79,6 +79,6 @@ If one condition is false, set `suggestion_code` to null and describe the correc
 
 ## Standards and the smell baseline
 
-The standards of a repository are the project context in your prompt and the files `CODING_STANDARDS.md`, `CONTRIBUTING.md` and `CLAUDE.md`, when they exist. A breach of a documented standard has severity `suggestion`, and its body cites the rule.
+The standards of a repository are the project context in your prompt and the files `CODING_STANDARDS.md`, `CONTRIBUTING.md` and `CLAUDE.md`, when they exist. A breach of a documented standard has severity `suggestion`, and its body cites the rule. In the `verifying` stage, it is a `nit` of category `convention`.
 
-Below the standards is a fixed smell baseline: [references/SMELLS.md](references/SMELLS.md). It applies also when a repository documents nothing. A smell is always a judgement and always a `suggestion`. A documented standard always overrides it.
+Below the standards is a fixed smell baseline: [references/SMELLS.md](references/SMELLS.md). It applies also when a repository documents nothing. A smell is always a judgement: a `suggestion`, or a `nit` in the `verifying` stage. A documented standard always overrides it.

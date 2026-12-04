@@ -87,7 +87,7 @@ Do these steps for the slice, in order.
 8. Commit the slice. Obey the commit rule below the steps.
 9. Call `slice_set` with `{id, status: "committed", commit, actualLoc}`. `commit` is the new sha. `actualLoc` is the lines added plus the lines deleted in the commit.
 
-Commit rule: Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not amend a commit. Do not use `--no-verify`. The machine refuses a commit that credits an AI, amends a commit or skips the hooks.
+Commit rule: Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not credit one in a code comment or in code either. Do not amend a commit. Do not use `--no-verify`. The machine refuses a commit that credits an AI, amends a commit or skips the hooks.
 
 ## Rules
 - Change only the touchpoints of your slice. You can add a new file only in the same directory as a touchpoint.

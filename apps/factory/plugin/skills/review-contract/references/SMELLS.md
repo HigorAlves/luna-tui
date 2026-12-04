@@ -3,7 +3,7 @@
 A fixed set of Fowler code smells (_Refactoring_, ch. 3). The standards review applies them in every review, also when the repository documents nothing. Two rules bind them:
 
 - **The repository overrides.** A documented standard of the repository (the list in SKILL.md) always wins. Where it allows something that the baseline would flag, do not report the smell.
-- **Always a judgement.** Each smell is a labelled heuristic ("possible Feature Envy"), never a hard breach. Report it with severity `suggestion`: it never blocks. Skip anything that a tool already enforces.
+- **Always a judgement.** Each smell is a labelled heuristic ("possible Feature Envy"), never a hard breach. Report it with severity `suggestion` (a `nit` in the `verifying` stage): it never blocks. Skip anything that a tool already enforces.
 
 Each smell reads *what it is* → *how to correct it*. Match it against the diff only, never against code that the change did not touch.
 
@@ -24,5 +24,5 @@ Each smell reads *what it is* → *how to correct it*. Match it against the diff
 
 - `title`: `possible <Smell>`.
 - `body`: quote the hunk in one line, then the correction, terse.
-- `severity`: `suggestion`.
+- `severity`: `suggestion` (a `nit` in the `verifying` stage).
 - `confidence`: the finding rules in SKILL.md apply.

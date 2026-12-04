@@ -74,7 +74,7 @@ This ticket has no tests commit of the machine's: every file that the branch cha
    - When no automated check fits, read the result directly. Say so in `results[]`. Do not write a fake test.
 3. Run each test that you wrote. Each test must pass for the real reason. A test that cannot fail proves nothing.
 4. Run the formatter and the linter of the repository on the files that you added, and on those files only. Correct what they report. The machine leaves a test file that fails them out of the branch.
-5. Commit the tests that you added. Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not amend a commit. Do not use `--no-verify`. The machine refuses a commit that credits an AI, amends a commit or skips the hooks. When each scenario was a direct check, you have nothing to commit.
+5. Commit the tests that you added. Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not credit one in a code comment or in code either. Do not amend a commit. Do not use `--no-verify`. The machine refuses a commit that credits an AI, amends a commit or skips the hooks. When each scenario was a direct check, you have nothing to commit.
 6. Run `git status`. Commit or delete each file that it lists. A file that you leave there fails the stage.
 7. Review the diff: the change and your new tests.
    - Look for real bugs, call sites that the change left inconsistent, problems of the API surface and missed coverage.
@@ -91,9 +91,9 @@ This ticket has no tests commit of the machine's: every file that the branch cha
     - When a changed file matches a migration path (`**/migrations/**`, `**/migrate/**`, `*.sql`, `db/schema.*`, `**/prisma/schema.prisma`, `**/alembic/**`, `*.migration.*`), ask the `migration-reviewer` helper once.
     - When a changed file matches an infrastructure path, ask the `iac-reviewer` helper once. The paths are `*.tf`, `*.tfvars`, `**/terraform/**`, `**/k8s/**`, `**/kubernetes/**`, `**/helm/**` and `Chart.yaml`. They are also `values*.yaml` under a helm or charts folder, `kustomization.yaml`, `*.bicep` and `**/cloudformation/**`. They are also `template.y*ml` that holds `AWSTemplateFormatVersion`, `serverless.y*ml`, `Dockerfile*` and `docker-compose*.y*ml`.
     - Give the helper the changed files. Paste the diff hunks into the request: `git diff (none)..HEAD -- <paths>`. A helper never sees this prompt, and the migration-reviewer and the iac-reviewer may have no git.
-    - Check each finding of the helper in the code. Then add it as your own finding: a `blocker` of category `security` or `correctness`, by its severity.
+    - Check each finding of the helper in the code. Then add it as your own finding. Map the helper's severity: `bug` or `security` is a `blocker`, `test` or `question` is a `should_fix`, `suggestion` or `nit` is a `nit`. Keep the helper's category (`security` or `correctness`).
     - When no file matches, ask no helper.
-11. Ask the `second-opinion` helper before you set the verdict. In the message, name the range `(none)..HEAD`, the criteria and your findings. Keep only what you confirm in the code. Say in `summary` what the second opinion added.
+11. Ask the `second-opinion` helper before you set the verdict. In the message, name the range `(none)..HEAD` and ask it to read the diff of that range (`git diff (none)..HEAD`). Add the criteria and your findings. Keep only what you confirm in the code, and add it as your own finding, with its severity mapped as in step 10. Say in `summary` what the second opinion added.
 12. Set `verdict` by the rule under "Answer". Then answer.
 
 ## Rules
@@ -119,7 +119,7 @@ This ticket has no tests commit of the machine's: every file that the branch cha
 
 ### Findings
 - Give each finding a `confidence` from 0 to 1. Do not report a finding with a confidence below 0.8.
-- When you are not sure that something is a defect, write a `should_fix` finding. Ask the question in `body`.
+- When you are not sure that something is a defect, write a `should_fix` finding whose title starts with `Question:`. Ask the question in `body`.
 - Report only a problem that this change adds or makes visible.
 
 ### Helpers

@@ -96,7 +96,7 @@ A check whose name starts with `ci: ` failed in CI for this ticket. Run it and c
 3. Go to the next slice after each commit. Stop only when every slice is `committed` or a trigger in your role fires.
    The work that remains is not a reason to stop. The machine sized the time of this run to the slices of the plan, and it keeps each committed slice. If the time ends, the next run continues from the first slice that is not `committed`.
 4. Correct each finding under "Findings to fix" at its cause. Add a test for it. Make a new commit: do not amend.
-   - A finding of severity `question` is context. Do not change code only because of a question.
+   - A finding of severity `question`, or whose title starts with `Question:`, is context. Answer it in `summary`. Change code only when the answer shows a defect.
    - A finding whose title says `test_bug` means that the app is right and the test is wrong. Check the scenario against the code. If the code is right, answer `kind: "escalated"` with `escalation: "other"`.
    - A finding can name a rule that the text breaks: a word limit, a voice or a style. Then correct each place in the changed files that breaks the rule.
 5. Call `scope_check` with `{diffSummary, outOfMap}`. Correct what it reports one time, in a new commit.
@@ -114,7 +114,7 @@ Do these steps for each slice, in order.
 8. Commit the slice. Obey the commit rule below the steps.
 9. Call `slice_set` with `{id, status: "committed", commit, actualLoc}`. `commit` is the new sha. `actualLoc` is the lines added plus the lines deleted in the commit.
 
-Commit rule: Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not amend a commit. Do not use `--no-verify`. The machine refuses a commit that credits an AI, amends a commit or skips the hooks.
+Commit rule: Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not credit one in a code comment or in code either. Do not amend a commit. Do not use `--no-verify`. The machine refuses a commit that credits an AI, amends a commit or skips the hooks.
 
 ## Rules
 

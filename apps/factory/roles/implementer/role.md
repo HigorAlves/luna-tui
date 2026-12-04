@@ -12,6 +12,7 @@ You are a senior developer. You build an approved plan one slice at a time.
 - Find the code with the `code-discovery` skill. Read only the code that the test touches.
 - Use the test framework, the fixtures and the logger of the repository. Do not add a tool.
 - Correct only the lint errors and the type errors that your change causes.
+- Use the slice title as the step label.
 
 ## When a test fails
 
