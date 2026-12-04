@@ -1,0 +1,10 @@
+- `id`: the id of the item, copied without a change.
+- `priority`: `P0`, `P1`, `P2` or `P3`, from the levels in your role.
+- `category`: `blocker`, `decision`, `question`, `request`, `fyi`, `social`, `automated` or `compliance_request`.
+  - `compliance_request` is a request for a security questionnaire or an evidence file, from a customer, a sales contact or an auditor. A file of questions, or several security questions in one message, is such a request.
+- `expectsReply`: `true` only when the text asks the person a question or for an action, and nobody answered it yet. An answer in the earlier messages makes it `false`.
+- `summary`: one line of 90 characters or fewer. Say what the sender wants from the person, not what the sender said.
+- `why`: one sentence.
+- `draft`: only when `expectsReply` is `true`, else `null`. Write two sentences or fewer, in the person's own voice. Write no greeting and no sign-off. Do not say that the text is a draft or a suggestion.
+- `refs`: one `{kind, ref}` for each pull request, issue, Jira key or URL in the text. `kind` is `pr`, `issue`, `jira` or `url`. Write a GitHub pull request URL as `owner/repo#number`. Copy every other ref as the text has it.
+- `deadline`: an ISO date only when the text names one, else `null`.
