@@ -34,6 +34,12 @@
     "dev": {
       "cache": false,
       "persistent": true
+    },
+    "@hardness/factory#test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false
     }
   }
 }
