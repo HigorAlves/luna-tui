@@ -671,7 +671,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
           replyable: owed.map((t) => t.id),
           scope: "in_place",
           summary: `answering ${count} review comment${count === 1 ? "" : "s"} that had no reply`,
-          // A conversation comment is answered with the round's summary, and needs no change either.
+          // A conversation comment is answered with the reply the pack wrote for it (conversationReply), and needs no change either.
           postReplies: true,
           quote: `${count} review comment${count === 1 ? "" : "s"} with no reply`,
           topLevel: comments.length > 0,

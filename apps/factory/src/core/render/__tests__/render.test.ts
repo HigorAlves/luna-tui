@@ -622,6 +622,14 @@ describe("renderPrompt", () => {
     expect(includeFragments(fast)).toMatch(/Write one `happy` scenario for each criterion/);
   });
 
+  it("gives verifying the approved plan's stored criteria ids, not their positions (FT-012)", () => {
+    const plan = { brief: "b", criteria: ["no panic", "stays selected"], criteria_ids: [{ id: "C1", text: "no panic" }, { id: "C3", text: "stays selected" }], assumptions: [] };
+    const verifier = { ...input, stage: "verifying", pack: "verifying", plan } as never;
+    expect(renderQuoted({ pack: PACKS.verifying, input: verifier, template: "[{{plan.criteria.ids}}]" })).toContain("| C1: no panic\n| C3: stays selected");
+    const old = { ...input, stage: "verifying", pack: "verifying", plan: { ...plan, criteria_ids: undefined } } as never;
+    expect(renderQuoted({ pack: PACKS.verifying, input: old, template: "[{{plan.criteria.ids}}]" })).toContain("| C1: no panic\n| C2: stays selected");
+  });
+
   it("renders scenarios as given/when/then wherever later stages read them, and a v1 case by its approach", () => {
     const v2 = { id: "S1", title: "the discount counts once", criterion: "A coupon applies once", criterion_ref: "C1", type: "happy", given: "a cart", when: "applied twice", then: "it counts once", approach: "Given a cart, when applied twice, then it counts once (unit)", layer: "unit" };
     const v1 = { title: "j on empty", criterion: "no panic", approach: "run `cargo test keys::empty`" };
@@ -915,6 +923,8 @@ describe("renderPrompt", () => {
     expect(on).toContain("slice_delegate");
     expect(on).toContain("slice_wait");
     expect(on).toContain("merge_conflict");
+    // Every luna tool can carry a pick error, not only the two delegation tools: the rule is said once, here (PQ-038).
+    expect(on).toContain("A result of any luna tool can carry `pickError`");
     expect(render()).not.toContain("ui-designer");
     expect(render({ available: false, reason: "no design reference" })).not.toContain("slice_delegate");
     expect(on).not.toContain("{{");
@@ -1624,6 +1634,8 @@ describe("verifying: a fix round on a shipped pull request (context.fixDelta)", 
     const prompt = verify({ base: "b4f0e1c", request: "Rename the flag" });
     expect(prompt).toContain("This run checks one fix on a shipped pull request, not the whole change. The fix is `git diff b4f0e1c..HEAD`.");
     expect(prompt).toContain("do not commit");
+    // /work is read-only in this run: the `git status` step cannot be done and is skipped (FV-001).
+    expect(prompt).toContain("Skip the steps that add, format and commit tests, and skip step 6.");
     expect(prompt).toContain("The machine refuses `git add` and `git commit` in this run.");
     expect(prompt).not.toContain("Review the whole change.");
     // The request is the reviewer's words: quoted as data, never as the machine's.

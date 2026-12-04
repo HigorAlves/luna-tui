@@ -551,3 +551,12 @@ describe("what a helper out changes in the other tools", () => {
   });
 });
 
+
+describe("the pick errors' words", () => {
+  it("name the ticket's branch, not the board's card (RM-048)", () => {
+    const source = readFileSync(new URL("../helper-tools.ts", import.meta.url), "utf8");
+    const errors = source.split("\n").filter((line) => /error: /.test(line));
+    expect(errors.filter((line) => line.includes("could not move the ticket's branch")).length).toBeGreaterThan(0);
+    expect(errors.filter((line) => line.includes("card's branch"))).toEqual([]);
+  });
+});

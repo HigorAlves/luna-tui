@@ -59,12 +59,12 @@ export const LUNA_TOOLS = {
   },
   slice_list: { description: "The slice ledger as it stands.", input: {} },
   slice_delegate: {
-    description: "Hand one pending UI slice to the ui-designer, which builds it in its own worktree while you continue: { slice: 3, message: '...' }. The result comes at once: the ui-designer's handle and the files that you must not change, or the machine's refusal. After a refusal, build the slice yourself. `pickError` on any result: read the message and do what it says.",
+    description: "Hand one pending UI slice to the ui-designer, which builds it in its own worktree while you continue: { slice: 3, message: '...' }. The result comes at once: the ui-designer's handle and the files that you must not change, or the machine's refusal. After a refusal, build the slice yourself.",
     input: { slice: z.number().int(), message: z.string().max(2000).optional() },
   },
   slice_wait: {
     description:
-      "Wait for the ui-designer's slice: { slice: 3, waitSeconds: 120 }. The result is the state of the slice after at most waitSeconds (240 at most). When the ui-designer has returned, the machine puts its commits on your branch first. running, returned, picking or conflict_rerun: the ui-designer still holds the slice; call slice_wait again. committed: the slice is done. refused, failed or cancelled: the slice is yours again; build it. merge_conflict: do not build it; complete your other slices and answer. `pickError` on any result: read the message and do what it says.",
+      "Wait for the ui-designer's slice: { slice: 3, waitSeconds: 120 }. The result is the state of the slice after at most waitSeconds (240 at most). When the ui-designer has returned, the machine puts its commits on your branch first. running, returned, picking or conflict_rerun: the ui-designer still holds the slice; call slice_wait again. committed: the slice is done. refused, failed or cancelled: the slice is yours again; build it. merge_conflict: do not build it; complete your other slices and answer.",
     input: { slice: z.number().int(), waitSeconds: z.number().int().min(1).max(240).optional() },
   },
   decision_get: {

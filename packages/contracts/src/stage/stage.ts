@@ -1034,16 +1034,16 @@ export type TaskClassification = z.infer<typeof TaskClassification>;
 export const ArchiveReason = z.enum(["duplicate", "sla_expired", "rejected", "not_for_agent", "pr_closed", "no_setup", "no_answer", "split", "cancelled"]);
 export type ArchiveReason = z.infer<typeof ArchiveReason>;
 
-/** Why a stage stopped on purpose: `plan_wrong` the plan cannot be built as written (the planner runs again with the evidence),
- *  `env_broken` the sandbox or toolchain is, `flaky_tests` the tests do not hold still, `too_complex`
- *  the work is bigger than one stage, `undeclared_scope` it needs files or packages the plan did not name, `head_moved` the PR head moved after
- *  the evidence pack was made (Evidence runs again), `design_budget` the card's design budget is spent, `budget` Build's minutes, iterations or tokens are spent (a fact the machine decides, never the agent), `merge_conflict` the ui-designer's commits conflicted with the implementer's twice. */
 /** Who wrote a comment of a review thread, as a decision state names it (PQ-005): the caller knows which side Luna is on. */
 export const THREAD_ROLES = {
   rereview: { ours: "reviewer", theirs: "PR author or another person" },
   shipped: { ours: "PR author", theirs: "reviewer or another person" },
 } as const;
 
+/** Why a stage stopped on purpose: `plan_wrong` the plan cannot be built as written (the planner runs again with the evidence),
+ *  `env_broken` the sandbox or toolchain is, `flaky_tests` the tests do not hold still, `too_complex`
+ *  the work is bigger than one stage, `undeclared_scope` it needs files or packages the plan did not name, `head_moved` the PR head moved after
+ *  the evidence pack was made (Evidence runs again), `design_budget` the card's design budget is spent, `budget` Build's minutes, iterations or tokens are spent (a fact the machine decides, never the agent), `merge_conflict` the ui-designer's commits conflicted with the implementer's twice. */
 export const EscalationReason = z.enum(["plan_wrong", "env_broken", "flaky_tests", "too_complex", "undeclared_scope", "head_moved", "design_budget", "budget", "merge_conflict", "other"]);
 export type EscalationReason = z.infer<typeof EscalationReason>;
 
@@ -1760,6 +1760,8 @@ export const StageInput = z.object({
     .object({
       brief: z.string(),
       criteria: z.array(z.string()),
+      /** The criteria with the ids the approved plan document stores (a re-plan never reuses a retired id); absent for a gate without that document. */
+      criteria_ids: z.array(z.object({ id: z.string(), text: z.string() })).optional(),
       assumptions: z.array(z.string()),
       /** The slices the planner proposed, when it split the work. */
       slices: z.array(z.unknown()).optional(),

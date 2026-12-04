@@ -186,6 +186,7 @@ export function approvedPlan(approvals: ApprovalRow[]): StageInput["plan"] {
   // The planner's migration and flags live only in the gate's v2.2 plan document (`requested.plan`); Build and Verify read them from here.
   const document = (typeof requested.plan === "object" && requested.plan !== null ? requested.plan : {}) as { migration?: unknown; flags?: unknown };
   const flags = strings(document.flags).filter((flag) => flag.trim() !== "");
+  const stored = Plan.safeParse(requested.plan);
   return {
     brief: typeof requested.brief === "string" ? requested.brief : "",
     criteria: strings(requested.criteria),
@@ -196,6 +197,8 @@ export function approvedPlan(approvals: ApprovalRow[]): StageInput["plan"] {
     ...(flags.length > 0 ? { flags } : {}),
     ...(map.success ? { map: map.data } : {}),
     ...(risk.success ? { risk: risk.data } : {}),
+    // The stored ids of the criteria: a re-plan retires an id and never reuses it, so the position is not the id (FT-012).
+    ...(stored.success && stored.data.acceptance_criteria.length > 0 ? { criteria_ids: stored.data.acceptance_criteria } : {}),
   };
 }
 

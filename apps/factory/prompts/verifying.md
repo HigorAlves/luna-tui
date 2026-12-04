@@ -62,7 +62,7 @@ The machine runs these after your review, on the whole worktree, and only when y
 3. Run each test that you wrote. Each test must pass for the real reason. A test that cannot fail proves nothing.
 4. Run the formatter and the linter of the repository on the files that you added, and on those files only. Correct what they report. The machine leaves a test file that fails them out of the branch.
 5. Commit the tests that you added. {{> commit-rule}} When each scenario was a direct check, you have nothing to commit.
-6. Run `git status`. Commit or delete each file that it lists. A file that you leave there fails the stage.
+6. Write in /work only the files that you commit. Run the tests in a way that writes no other file there. Then run `git status`. A file that it lists fails the stage: name each one in `summary`.
 7. Review the diff: the change and your new tests.
    - Look for real bugs, call sites that the change left inconsistent, problems of the API surface and missed coverage.
    - Look for breaches of the documented standards of the repository: `docs/agents/project-context.md`, `CONTRIBUTING.md` and `CLAUDE.md`.

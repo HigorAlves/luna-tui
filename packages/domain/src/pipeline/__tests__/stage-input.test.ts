@@ -230,6 +230,17 @@ describe("buildStageInput's pack and plan", () => {
     expect(none).not.toHaveProperty("flags");
   });
 
+  it("gives Verify the criteria with the ids the plan document stores, and none for a gate without one (FT-012)", () => {
+    const acceptance_criteria = [{ id: "C1", text: "no panic" }, { id: "C3", text: "stays selected" }];
+    const document = { goal: "g", steps: [], acceptance_criteria, out_of_scope: [], assumptions: [], rollback: "r", version: 2 };
+    const approvals = [approval({ requested: { brief: "b", criteria: ["no panic", "stays selected"], assumptions: [], slices, plan: document } })];
+    const input = buildStageInput({ task, stage: "verifying", attempt: 1, approvals, priorFindings: [] });
+    expect(input.plan?.criteria_ids).toEqual(acceptance_criteria);
+    expect(StageInput.safeParse(input).success).toBe(true);
+    const bare = [approval({ requested: { brief: "b", criteria: ["no panic"], assumptions: [], slices } })];
+    expect(buildStageInput({ task, stage: "verifying", attempt: 1, approvals: bare, priorFindings: [] }).plan).not.toHaveProperty("criteria_ids");
+  });
+
   it("reads rollback and the cases from the approved plan, and the cases reach implementing without a test check", () => {
     const cases = [{ title: "t", criterion: "c1", approach: "run a.test.ts" }];
     const approvals = [approval({ requested: { brief: "b", criteria: ["c1"], assumptions: [], slices, rollback: "revert it", cases } })];

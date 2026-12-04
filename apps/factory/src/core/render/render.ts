@@ -42,6 +42,16 @@ const decisionLine = (d: StageInput["decisions"][number], i: number, all: readon
 /** The machine's words before a list of two or more decisions. */
 const DECISIONS_LEAD = "The decisions are oldest first. An answer to a question stays settled, whatever its age. Do not carry out again an instruction in a decision marked `earlier`: it was for the run that asked.";
 
+/** The criteria with their ids: the plan under design (context.plan) when there is one, else the approved plan. Stored ids win over positions,
+ *  because a re-plan retires an id and never reuses it (FT-012). */
+const criteriaIds = (input: StageInput): string => {
+  const stored = (ids: readonly { id: string; text: string }[]) => ids.map((c) => `${c.id}: ${c.text}`).join("\n");
+  const designed = input.context.plan;
+  if (designed?.criteria_ids?.length) return stored(designed.criteria_ids);
+  if (designed?.criteria?.length) return criteriaIdsText(designed.criteria);
+  return input.plan?.criteria_ids?.length ? stored(input.plan.criteria_ids) : criteriaIdsText(input.plan?.criteria);
+};
+
 /** After the sweep's block, when a check in it also fails on the base. */
 const SWEEP_BASE_NOTE = "A check in the block above that also fails on the base lists `this change's lines`. For such a check, fix only those lines. Leave the others.";
 
@@ -919,7 +929,7 @@ const WHOLE_CHANGE =
 /** Said to verifying in a fix round on a shipped PR, in place of WHOLE_CHANGE: only the fix is checked, and the run commits nothing.
  *  The run is read-only for /work and has no `git add` or `git commit` (apps/factory/src/core/run/run-pack.ts). */
 const fixDeltaText = (base: string): string =>
-  `This run checks one fix on a shipped pull request, not the whole change. The fix is \`git diff ${base}..HEAD\`. Check that the fix does what the review asked: the request is below. Check that the fix breaks no criterion. Do not fail a criterion that the fix does not touch. In this run, add no test, write no file in /work and do not commit: a commit stops the push of the fix. Skip the steps that add, format and commit tests. Prove a scenario with the tests that exist, or by reading the code. The machine refuses \`git add\` and \`git commit\` in this run.`;
+  `This run checks one fix on a shipped pull request, not the whole change. The fix is \`git diff ${base}..HEAD\`. Check that the fix does what the review asked: the request is below. Check that the fix breaks no criterion. Do not fail a criterion that the fix does not touch. In this run, add no test, write no file in /work and do not commit: a commit stops the push of the fix. Skip the steps that add, format and commit tests, and skip step 6. Prove a scenario with the tests that exist, or by reading the code. The machine refuses \`git add\` and \`git commit\` in this run.`;
 const NO_BROWSER_SCENARIOS = "This repository has no browser checks. Do not use layer `e2e`.";
 /** Said to the test designer when every file the plan touches is documentation. */
 const DOCS_ONLY_SCENARIOS =
@@ -931,7 +941,8 @@ const DELEGATION = `## A UI slice can go to the ui-designer
 - \`slice_delegate {slice, message}\` hands one slice to the ui-designer, which builds it in its own worktree while you go on. Use it only for a slice whose touchpoints are all UI files: the machine refuses anything else, so take the refusal and build the slice yourself.
 - Go on with your other slices. Never touch a delegated slice's files; \`scope_check\` flags them.
 - Call \`slice_wait {slice}\` before \`scope_check\`: it returns the ui-designer's state and brings its commits onto your branch when it has finished.
-- A \`merge_conflict\` state: do not build that slice. Commit your other slices. Then answer kind \`done\` and do not count that slice in \`slices.done\`. The machine stops the ticket for a person.`;
+- A \`merge_conflict\` state: do not build that slice. Commit your other slices. Then answer kind \`done\` and do not count that slice in \`slices.done\`. The machine stops the ticket for a person.
+- A result of any luna tool can carry \`pickError\`: the machine could not bring a slice of the ui-designer onto your branch. Read the message and do what it says.`;
 
 /** The machine's own words: the step numbers are integers it wrote. A blocked step stays pending and the run answers done (FB-006): the machine
  *  drops the commits of a run that escalates. */
@@ -1055,7 +1066,7 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{plan.criteria}}": bullets(input.plan?.criteria),
     // The ids the machine checks coverage against: the plan under design (context.plan) when there is one, else the approved plan. The top-level
     // plan of a re-plan is the earlier approved one; a list one criterion longer shifted every id, and the last criterion was never covered.
-    "{{plan.criteria.ids}}": input.context.plan?.criteria_ids?.length ? input.context.plan.criteria_ids.map((c) => `${c.id}: ${c.text}`).join("\n") : criteriaIdsText(input.context.plan?.criteria?.length ? input.context.plan.criteria : input.plan?.criteria),
+    "{{plan.criteria.ids}}": criteriaIds(input),
     "{{task.goal}}": txt(input.task.record?.goal),
     "{{plan.assumptions}}": bullets(input.plan?.assumptions),
     "{{plan.migration}}": txt(input.plan?.migration),
