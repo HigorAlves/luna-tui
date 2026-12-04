@@ -95,7 +95,7 @@
   "reading": {
     "criteria": {
       "archive": "Should this be archived instead of worked: a duplicate, out of scope, stale, or nothing an agent can act on?",
-      "risk_prelim": "Auth, payments, data migrations, deletion, CI or infrastructure",
+      "risk_prelim": "Auth, payments, secrets, data migrations, deletion, CI, infrastructure, or a change to a public contract (an API, a schema or an event that other systems use)",
       "archive_reason": "It should be worked",
       "type_of_work": "Deploys, CI, containers, cloud or runtime configuration | Schemas, migrations, backfills, pipelines, analytics | Two or more of the above in one change",
       "kind": "A defined piece of work with no new behaviour to design: a migration, a rename, a config change | Upkeep with no new behaviour: a refactor, dependencies, docs, CI",

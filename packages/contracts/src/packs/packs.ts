@@ -625,6 +625,9 @@ const COMPLIANCE_REQUEST = "A customer, a sales person or an auditor asks for a 
 /** `count` slot labels, `slot1` to `slot<count>`, each with `label(n)`. */
 const slots = (count: number, label: (n: number) => string): Record<string, string> => Object.fromEntries(Array.from({ length: count }, (_, i) => [`slot${i + 1}`, label(i + 1)]));
 
+/** The areas both risk packs call high (PQ-010, the owner's pick): one list, so what triage calls risky to break, review calls risky to ship. */
+const HIGH_RISK_AREAS = "Auth, payments, secrets, data migrations, deletion, CI, infrastructure, or a change to a public contract (an API, a schema or an event that other systems use)";
+
 /** What triage_signals asks about an issue (v2.2 panel 2): the kind, the type of work, a size on five levels, five urgency
  *  sub-scores that `scorePriority` turns into P0 to P3, a preliminary risk and the archive suggestion. One call, one schema.
  *  The goal reference is not asked: the machine reads it from the source. */
@@ -673,7 +676,7 @@ const TRIAGE_SIGNALS: QuestionSet = {
     criteria: {
       low: "Isolated code with tests, docs or copy",
       medium: "Shared code other features depend on",
-      high: "Auth, payments, data migrations, deletion, CI or infrastructure",
+      high: HIGH_RISK_AREAS,
     },
   },
   archive: { type: "yesno", instructions: "Should this be archived instead of worked: a duplicate, out of scope, stale, or nothing an agent can act on?" },
@@ -855,7 +858,7 @@ const PR_RISK_QUESTIONS: QuestionSet = {
     criteria: {
       low: "Docs, tests, copy, styling or a small change in one place with no data, auth, money or shared contract near it",
       medium: "An ordinary feature or fix across a few files in one area",
-      high: "Auth, payments, secrets, migrations, infrastructure, a public contract, or a large change across many areas",
+      high: `${HIGH_RISK_AREAS}, or a large change across many areas`,
     },
   },
 };
