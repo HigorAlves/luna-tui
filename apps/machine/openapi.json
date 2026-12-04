@@ -6846,6 +6846,14 @@
                     "confidence"
                   ]
                 }
+              },
+              "flagged": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "maxItems": 20
               }
             },
             "required": [
