@@ -24,9 +24,9 @@ The parts exist. `runPackOnce` runs a pack with no card. `ensureCleanCheckout` g
 
 ## Decisions (the owner's)
 
-- A **workspace file** names the repositories, the standard and the documentation repository. One run covers one workspace.
+- A **workspace** names the repositories, the standard and the documentation repository. It is a setting the machine stores, like a project's settings, and a client sets it through the API. One run covers one workspace.
 - Outputs are **pull requests**: each repository gets its own documents, and one documentation repository gets the system documents and every JSON file. Nothing is pushed before a person says yes.
-- The standard is **a file the owner writes**. With no standard there is no audit, and the steps that need it are left out with a note.
+- The standard is **a document the owner writes** and saves on the workspace. With no standard there is no audit, and the steps that need it are left out with a note.
 - After the roadmap, a second approval **files Jira tickets**: one epic, one story per item.
 - A run is started and followed **through the machine API only**. Nothing goes into the board.
 - A second run **rescans only the repositories that changed**.
@@ -51,29 +51,35 @@ workspace → run
 
 Atlas is its own feature (`atlas`), built like the Slack triage and the compliance status report: a runner over `runPackOnce`, its own tables, its own routes. It is not a card and it does not use the generic jobs queue (see Alternatives).
 
-### The workspace file
+### The workspace
 
-`~/.config/hardness/atlas.yaml`, beside `sandbox.yaml` and `mcp.yaml`:
+A workspace is a row the machine stores (`atlas_workspaces`), handled like a project's settings: it carries a `rev`, a client reads and changes it through the API, and a change with a stale `rev` is refused. No file on the host holds it, so the notch can create and edit one.
 
-```yaml
-workspaces:
-  payments:
-    repos:
-      - acme/billing-api
-      - acme/ledger
-      - repo: acme/platform        # a large repository, read as several units
-        paths: [services/invoices, services/payouts]
-    standard: ~/standards/company-standard.md
-    docs_repo: acme/engineering-docs
-    docs_dir: docs/atlas           # where documents go inside each repository
-    jira: { project: PAY }
-    at_once: 3                     # repositories read at the same time
-    budget_usd: 40                 # one run stops asking for more work past this
+```jsonc
+{
+  "id": "payments",                  // a slug, set at creation
+  "name": "Payments",
+  "rev": 4,
+  "repos": [
+    { "repo": "github.com/acme/billing-api" },
+    { "repo": "github.com/acme/ledger" },
+    // a large repository, read as several units
+    { "repo": "github.com/acme/platform", "paths": ["services/invoices", "services/payouts"] }
+  ],
+  "docsRepo": "github.com/acme/engineering-docs",
+  "docsDir": "docs/atlas",           // where documents go inside each repository
+  "jira": { "site": "acme", "project": "PAY" },
+  "atOnce": 3,                       // repositories read at the same time
+  "budgetUsd": 40,                   // one run stops asking for more work past this
+  "standard": { "name": "company-standard.md", "sha256": "…", "chars": 18230, "updatedAt": "…" }
+}
 ```
 
-A repository is named `owner/name` and resolved through the machine's repository map, so the API never carries a host path. A repository the machine does not know fails the run before any agent starts, with its name. The standard is read on the host and capped at 200,000 characters; a longer file is refused, not cut.
+A repository is named by its address (`host/owner/name`), the key project settings already use, and resolved through the machine's repository map, so the API never carries a host path. Saving a workspace with a repository the machine does not know is refused, with its name.
 
-`standard`, `docs_repo` and `jira` are each optional. Without `standard` the audit, the shared-package step and the migration plan do not run. Without `docs_repo` the system documents can be read from the API but not published. Without `jira` the second approval does not exist.
+The standard is text, not a path: the client sends the document and the machine stores it beside the workspace (`PUT /atlas/workspaces/{id}/standard`, Markdown, at most 200,000 characters; a longer one is refused, not cut). The workspace shows only its name, hash and size; the text is read back from its own route. A new standard changes the hash, which makes every audit run again.
+
+`standard`, `docsRepo` and `jira` are each optional. Without a standard the audit, the shared-package step and the migration plan do not run. Without `docsRepo` the system documents can be read from the API but not published. Without `jira` the second approval does not exist.
 
 ### The six packs
 
@@ -205,17 +211,19 @@ Pure functions in `packages/domain/src/atlas/`, written test-first.
 
 ### Keeping results, and running again
 
-Two tables: `atlas_runs` (a run, its state, notes, cost, the pull requests and ticket keys it made) and `atlas_results` (one answer). A result's key is the workspace, the repository unit, the pack, the repository's head commit, and for the audit the hash of the standard. A run reuses any result whose key matches, so an unchanged repository costs nothing; the cross-repository steps always run again, because any change can move them. The key should also hold the version of the pack's own text, so that a changed role or prompt reads again (see Open points).
+Besides the workspaces, two tables: `atlas_runs` (a run, its state, notes, cost, the pull requests and ticket keys it made) and `atlas_results` (one answer). A result's key is the workspace, the repository unit, the pack, the repository's head commit, and for the audit the hash of the standard. A run reuses any result whose key matches, so an unchanged repository costs nothing; the cross-repository steps always run again, because any change can move them. The key should also hold the version of the pack's own text, so that a changed role or prompt reads again (see Open points).
 
 A repository that fails (its checkout, its agent, its answer) becomes a note on the run and a marked gap in the documents. The run goes on. A machine restart resumes a run from its stored results.
 
-Money: the cost of each pack run is added to the run and to the machine's daily total. Before each pack starts, the run checks the workspace's `budget_usd` and the daily ceiling; past either it stops asking for work, keeps what it has, and says which steps did not run.
+Money: the cost of each pack run is added to the run and to the machine's daily total. Before each pack starts, the run checks the workspace's `budgetUsd` and the daily ceiling; past either it stops asking for work, keeps what it has, and says which steps did not run.
 
 ### The API
 
 | Route | Does |
 |---|---|
-| `GET /atlas/workspaces` | The workspaces in the file, with what each can do (audit, publish, tickets). |
+| `GET /atlas/workspaces`, `POST /atlas/workspaces` | Lists the workspaces, each with what it can do (audit, publish, tickets); creates one. |
+| `GET`, `PATCH`, `DELETE /atlas/workspaces/{id}` | Reads, changes (with `rev`) or removes one. Removing a workspace removes its stored results, not its pull requests or tickets. |
+| `GET`, `PUT`, `DELETE /atlas/workspaces/{id}/standard` | The standard's text. |
 | `POST /atlas/runs` | Starts a run for a workspace. Answers 202 with the run. One run per workspace at a time. |
 | `GET /atlas/runs`, `GET /atlas/runs/{id}` | State, per-repository progress, notes, cost. |
 | `GET /atlas/runs/{id}/files` | The documents and JSON as they would be published, to read before saying yes. |
@@ -223,7 +231,7 @@ Money: the cost of each pack run is added to the run and to the machine's daily 
 | `POST /atlas/runs/{id}/tickets` | Approval 2: files the epic and the stories. |
 | `POST /atlas/runs/{id}/stop` | Stops a run; stored results stay. |
 
-Run changes go on the event stream like other state.
+Workspace and run changes go on the event stream like other state.
 
 ### Publishing
 
@@ -235,6 +243,7 @@ One epic for the roadmap; one story per step of `MigrationPlan.repos`, with its 
 
 ## Alternatives
 
+- **A workspace file on the host** (`~/.config/hardness/atlas.yaml`). Simple to write by hand, but a client cannot set it, and its path to the standard would put a host path in the design. Project settings already live in the database behind the API; a workspace follows them.
 - **A card route.** A card has one repository, a state machine, columns and gates the board draws. Stretching it to many repositories touches all of those, and the board takes no new feature.
 - **The jobs queue.** It gives `POST /jobs` and progress for free, but it does not keep its input, a restart fails a running job, and Atlas needs results that last between runs.
 - **`PackRuns`.** Two runs at a time, no extra mounts, and the run folder is deleted when the call ends.
@@ -247,7 +256,7 @@ One epic for the roadmap; one story per step of `MigrationPlan.repos`, with its 
 Stacked pull requests on top of #276, each left open for review.
 
 1. This RFC.
-2. Contracts and the code that computes: schemas, the workspace file, links, candidate groups, waves, scores, diagrams, documents. No model call.
+2. Contracts and the code that computes: schemas, the workspace and its routes, links, candidate groups, waves, scores, diagrams, documents. No model call.
 3. The three per-repository packs: roles, prompts, runner, tables, the start and read routes, reuse of results.
 4. The three cross-repository packs and the full run.
 5. Publishing and tickets.
@@ -255,8 +264,8 @@ Stacked pull requests on top of #276, each left open for review.
 
 ## Open points
 
-- **Codex.** The Codex login runs one stage at a time on the whole machine, so a workspace on a `codex:*` engine reads repositories one by one whatever `at_once` says.
-- **Units of a large repository.** `paths:` is set by hand. Splitting by the graph's communities could come later.
+- **Codex.** The Codex login runs one stage at a time on the whole machine, so a workspace on a `codex:*` engine reads repositories one by one whatever `atOnce` says.
+- **Units of a large repository.** `paths` is set by hand. Splitting by the graph's communities could come later.
 - **Tickets after a second run.** New steps are filed; a step that went away leaves its ticket. Closing or commenting on such tickets is not designed.
 - **Links the code cannot see.** A call built from a string at run time, or a service reached through a gateway that renames paths, stays an orphan. The topology mapper may say what an orphan probably is; it may not add an edge.
 - **The version of a pack's text.** The factory hashes the text a model gets, but only once a run has started. The machine needs that version before a run, to decide whether a stored result still counts. Until that is settled, a run may be started with `fresh: true` to read everything again.
