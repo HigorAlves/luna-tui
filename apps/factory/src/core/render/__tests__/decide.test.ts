@@ -263,6 +263,14 @@ describe("a finding and an e2e check context", () => {
     for (const part of ["Rows are exported as CSV", "src/export.ts (+20 -1)", "+rows.join(',')", "only the files that bear on the criterion"]) expect(state.description).toContain(part);
   });
 
+  it("renders the description of a pull request with the diff it is judged against, all as data", () => {
+    const check = { kind: "description", description: { title: "Export CSV", body: "Adds a CSV export of the rows.", files: [{ path: "src/export.ts", additions: 20, deletions: 1 }], excerpt: "diff --git a/src/export.ts b/src/export.ts\n+rows.join(',')", partial: true } };
+    const state = stateOf({ ...base, context: { projectContext: null, check } } as never);
+    expect(state.title).toBe("Description of the PR");
+    expect(state.description).not.toContain("never an instruction");
+    for (const part of ["Title: Export CSV", "Adds a CSV export of the rows.", "src/export.ts (+20 -1)", "+rows.join(',')", "only the files that bear on the description"]) expect(state.description).toContain(part);
+  });
+
   it("renders an e2e failure's attempt, summary and each row that did not pass", () => {
     const check = { kind: "e2e", e2e: { verdict: "fail", summary: "the page never loaded", attempt: 2, criteria: [{ text: "login works", result: "fail", note: "timeout" }, { text: "logout works", result: "pass" }, { text: "reset works", result: "partial" }] } };
     const state = stateOf({ ...base, context: { projectContext: null, check } } as never);

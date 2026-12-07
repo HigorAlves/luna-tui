@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "pr",
+      "message": "feat(users): a text table for the weekly report",
+      "files": {
+        "package.json": "case:files/package.json",
+        "package-lock.json": "case:files/package-lock.json",
+        "src/users.js": "case:files/src/users.js"
+      }
+    }
+  ]
+}

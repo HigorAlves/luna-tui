@@ -1,0 +1,69 @@
+{
+  "schema": 3,
+  "stage": "review_privacy",
+  "pack": "review_privacy",
+  "attempt": 1,
+  "task": {
+    "id": "eval-review_privacy-clean",
+    "title": "PR #64: Leave hidden files out of the public list",
+    "description": "PR https://example.com/example/shop/pull/64 by @user-1.example, fix/hidden-public-files into main.",
+    "criteria": [
+      "PR #64 has a review with line-anchored findings"
+    ],
+    "repoPath": "fixtures/eval-api",
+    "branch": "fix/hidden-public-files",
+    "source": {
+      "kind": "github_pr",
+      "repo": "example/shop",
+      "number": 64,
+      "url": "https://example.com/example/shop/pull/64",
+      "headRef": "fix/hidden-public-files",
+      "baseRef": "main",
+      "authorAssociation": "CONTRIBUTOR"
+    }
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "review": {
+      "pr": {
+        "repo": "example/shop",
+        "number": 64,
+        "url": "https://example.com/example/shop/pull/64",
+        "title": "Leave hidden files out of the public list",
+        "body": "listPublic() no longer lists files whose name starts with a dot. A test covers it.",
+        "author": "user-1.example",
+        "baseRef": "main",
+        "headRef": "fix/hidden-public-files"
+      },
+      "diff": "${diff:seed..pr}",
+      "files": [
+        {
+          "path": "src/files.js",
+          "additions": 3,
+          "deletions": 1
+        },
+        {
+          "path": "test/files.test.js",
+          "additions": 4,
+          "deletions": 0
+        }
+      ],
+      "existingComments": []
+    }
+  },
+  "limits": {
+    "maxTurns": 25,
+    "timeoutMs": 600000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

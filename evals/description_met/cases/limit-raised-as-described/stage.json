@@ -1,0 +1,49 @@
+{
+  "schema": 3,
+  "stage": "description_met",
+  "pack": "description_met",
+  "attempt": 1,
+  "task": {
+    "id": "description-met",
+    "title": "Description met",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "description",
+      "description": {
+        "title": "Raise the API rate limit to 120 per minute",
+        "body": "Raises the requests-per-minute limit of the API from 60 to 120, and updates its test.",
+        "files": [
+          {
+            "path": "src/api/limits.ts",
+            "additions": 1,
+            "deletions": 1
+          },
+          {
+            "path": "src/api/__tests__/limits.test.ts",
+            "additions": 1,
+            "deletions": 1
+          }
+        ],
+        "excerpt": "diff --git a/src/api/limits.ts b/src/api/limits.ts\n--- a/src/api/limits.ts\n+++ b/src/api/limits.ts\n@@ -3,3 +3,3 @@\n-export const REQUESTS_PER_MINUTE = 60;\n+export const REQUESTS_PER_MINUTE = 120;\ndiff --git a/src/api/__tests__/limits.test.ts b/src/api/__tests__/limits.test.ts\n--- a/src/api/__tests__/limits.test.ts\n+++ b/src/api/__tests__/limits.test.ts\n@@ -8,3 +8,3 @@\n-  expect(REQUESTS_PER_MINUTE).toBe(60);\n+  expect(REQUESTS_PER_MINUTE).toBe(120);\n",
+        "partial": false
+      }
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

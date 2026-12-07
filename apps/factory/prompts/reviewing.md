@@ -36,7 +36,7 @@ The machine fetched this pull request.
    - For each function, type, route or exported value that the diff changes, ask the code graph which code depends on it: `graphify affected "<symbol>" --depth 2 --graph <path>`.
    - Read the callers that the diff did not change. A caller that still uses the old behaviour is a `bug` once you read it.
    - The graph is built from the base branch: a symbol that this pull request adds is not in it, so search the files for it. With no graph, search the files.
-4. When there is new code, four other reviewers read this pull request at the same time: security, migration, infrastructure and a second opinion. The machine merges their findings with yours. Do not do their work in depth. Report a security problem that you see while you review.
+4. When there is new code, seven other reviewers read this pull request at the same time. They cover security, migrations, infrastructure, dependencies and licences, personal data, the documented patterns of the repository, and a second opinion. The machine merges their findings with yours. Do not do their work in depth. Report a security problem that you see while you review.
 5. Review as your role says: defects, security, API surface, test gaps, the spec (see the next step) and the documented standards. Then apply the smell baseline in `review-contract` (`references/SMELLS.md`). Write one finding for each real problem.
 6. Check the spec.
    - The pull request above lists the Jira tickets that it names under "Linked Jira tickets". It lists the board cards that it is linked to under "Linked board cards".
@@ -72,7 +72,7 @@ Report a `nit` only when the documented standards of the repository tell reviewe
 - Answer `{verdict, summary, findings[], comments[], threads[]}` with `kind: "done"`, or omit `kind`. Give `threads[]` only on a re-review.
 - `findings[]`: every finding of yours, in the shape of `review-contract`.
 - `comments[]`: one `{path, line, side, body}` for each finding worth showing the author. Give at most 15 comments. Put the most severe first.
-- `verdict`: `approve` when there is no finding; `request_changes` when a finding is `bug`, `security`, `api-surface` or `test`; `comment` in all other cases. The machine computes the verdict again from the severities.
+- `verdict`: `approve` when there is no finding; `request_changes` when a finding is `bug`, `security`, `api-surface` or `test`; `comment` in all other cases. Findings that are all `nit` give `approve` too. The machine computes the verdict again from the severities.
 - `summary`: the body of the review, in one sentence. Say what the pull request does and what you checked it against: the Jira keys and the card ids, or that none was linked. Do not count the findings: the machine adds the counts.
 
 ## What the machine does with your answer

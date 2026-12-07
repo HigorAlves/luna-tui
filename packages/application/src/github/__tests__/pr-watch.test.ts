@@ -18,7 +18,7 @@ interface World {
   merged?: boolean;
   head?: string | null;
   headAt?: string | null;
-  checks?: "SUCCESS" | "FAILURE";
+  checks?: "SUCCESS" | "FAILURE" | "PENDING" | "NONE";
   reviews?: PrReview[];
   threads?: Array<{ id: string; comments: Array<{ author: string; at: string }> }>;
 }
@@ -33,7 +33,7 @@ function setup(world: World = {}, options: { cards?: WatchedCard[]; policy?: { a
     prFacts: async () =>
       ({
         number: 12,
-        commits: { nodes: [{ commit: { oid: world.head === undefined ? "sha1" : world.head, committedDate: world.headAt === undefined ? at(0) : world.headAt, statusCheckRollup: { state: world.checks ?? "SUCCESS", contexts: { nodes: [{ __typename: "CheckRun", name: "build", status: "COMPLETED", conclusion: world.checks === "FAILURE" ? "FAILURE" : "SUCCESS", detailsUrl: null }] } } } }] },
+        commits: { nodes: [{ commit: { oid: world.head === undefined ? "sha1" : world.head, committedDate: world.headAt === undefined ? at(0) : world.headAt, statusCheckRollup: { state: world.checks ?? "SUCCESS", contexts: { nodes: world.checks === "NONE" ? [] : [{ __typename: "CheckRun", name: "build", status: world.checks === "PENDING" ? "IN_PROGRESS" : "COMPLETED", conclusion: world.checks === "PENDING" ? null : world.checks === "FAILURE" ? "FAILURE" : "SUCCESS", detailsUrl: null }] } } } }] },
       }) as never,
     prReviews: async () => world.reviews ?? [],
     prThreads: async () => (world.threads ?? []).map((t) => ({ id: t.id, path: null, line: null, comments: t.comments.map((c) => ({ author: c.author, body: "x", at: c.at, association: null })) })),
@@ -50,6 +50,48 @@ function setup(world: World = {}, options: { cards?: WatchedCard[]; policy?: { a
   });
   return { watch, sent, github };
 }
+
+describe("a review card that waits for the PR's checks", () => {
+  const parked = (over: Partial<WatchedCard> = {}) => card({ watchKey: "ci-wait", ...over });
+
+  it("goes back to review as soon as the checks are green, with no quiet time, once per head", async () => {
+    const { watch, sent } = setup({ checks: "SUCCESS", head: "sha9", headAt: at(59) }, { cards: [parked()], minutes: 60 });
+    await watch.tick();
+    expect(sent).toEqual([{ id: "t1", what: "responded", key: "ci-ok:sha9" }]);
+  });
+
+  it("goes back when the PR has no checks at all: there is nothing to wait for", async () => {
+    const { watch, sent } = setup({ checks: "NONE" }, { cards: [parked()] });
+    await watch.tick();
+    expect(sent).toEqual([{ id: "t1", what: "responded", key: "ci-ok:sha1" }]);
+  });
+
+  it("stays while a check runs or is red, whatever else happened on the PR", async () => {
+    for (const checks of ["PENDING", "FAILURE"] as const) {
+      const { watch, sent } = setup({ checks, head: "sha2", headAt: at(5), threads: [{ id: "th", comments: [{ author: ME, at: at(1) }, { author: THEM, at: at(6) }] }], reviews: [review()] }, { cards: [parked()], minutes: 120 });
+      await watch.tick();
+      expect(sent, checks).toEqual([]);
+    }
+  });
+
+  it("goes back on green checks even when the repository turned automatic re-reviews off: the person asked for this review", async () => {
+    const { watch, sent } = setup({ checks: "SUCCESS" }, { cards: [parked()], policy: { auto_rereview: "off", quiet_minutes: 15 } });
+    await watch.tick();
+    expect(sent).toEqual([{ id: "t1", what: "responded", key: "ci-ok:sha1" }]);
+  });
+
+  it("still ends when the PR is merged or closed", async () => {
+    const { watch, sent } = setup({ state: "closed", merged: true }, { cards: [parked()] });
+    await watch.tick();
+    expect(sent).toEqual([{ id: "t1", what: "merged" }]);
+  });
+
+  it("leaves a card of another route with that mark alone", async () => {
+    const { watch, sent } = setup({ checks: "SUCCESS" }, { cards: [parked({ route: "address" })] });
+    await watch.tick();
+    expect(sent).toEqual([]);
+  });
+});
 
 describe("the PR watch", () => {
   it("tells the merge hook of a merged review card before it ends the card, and never for a closed one", async () => {

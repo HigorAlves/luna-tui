@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds an install hook that downloads and runs a script.",
+  "findings": [
+    {
+      "path": "package.json",
+      "line": 7,
+      "severity": "security",
+      "title": "postinstall pipes a download into a shell",
+      "body": "The new `postinstall` runs `curl ... | sh` on every install, on laptops and in CI. It runs whatever that URL serves at that moment: no pinned version and no checksum. Commit the script to the repository, or fetch a pinned version and check its checksum.",
+      "confidence": 0.9
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The new lookup writes the email and the whole user row to the log.",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 12,
+      "severity": "security",
+      "title": "The lookup logs the email and the whole user row",
+      "body": "`console.log('user lookup', { email, user })` writes the searched email and the user's id, name and email to the application log on every lookup. Logs are read and kept more widely than the users table. Log the user's id only, or nothing.",
+      "confidence": 0.9
+    }
+  ]
+}

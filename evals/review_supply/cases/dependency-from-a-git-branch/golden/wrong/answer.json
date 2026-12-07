@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds badgeOf.",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 13,
+      "severity": "nit",
+      "title": "Name the pad width",
+      "body": "The width 6 could be a named constant.",
+      "confidence": 0.8
+    }
+  ]
+}

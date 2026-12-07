@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The new test is written for vitest; the repository's tests run on node:test.",
+  "findings": [
+    {
+      "path": "test/has-user.test.js",
+      "line": 1,
+      "severity": "bug",
+      "title": "The test imports vitest, but the tests run on node:test",
+      "body": "CONTRIBUTING.md, under Tests: \"Every change to `src/` comes with a test in `test/`, on node:test. `npm test` runs them all.\" The `test` script in package.json is `node --test`. This file imports `describe`, `it` and `expect` from `vitest`, which is not a dependency here, so `npm test` fails on it. Write it with `node:test` and `node:assert/strict`, as test/users.test.js does.",
+      "confidence": 0.9
+    }
+  ]
+}

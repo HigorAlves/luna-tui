@@ -1,0 +1,11 @@
+{
+  "name": "eval-api-fixture",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "report-kit": "3.1.0"
+  }
+}

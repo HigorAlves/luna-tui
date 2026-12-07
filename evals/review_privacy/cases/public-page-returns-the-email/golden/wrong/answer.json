@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds the team page's query.",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 11,
+      "severity": "nit",
+      "title": "Name the columns once",
+      "body": "The column list repeats the one in getUser.",
+      "confidence": 0.8
+    }
+  ]
+}

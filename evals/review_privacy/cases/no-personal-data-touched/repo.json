@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "pr",
+      "message": "fix(files): leave hidden files out of the public list",
+      "files": {
+        "src/files.js": "case:files/src/files.js",
+        "test/files.test.js": "case:files/test/files-test.js"
+      }
+    }
+  ]
+}

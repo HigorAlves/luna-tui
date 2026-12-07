@@ -1,0 +1,49 @@
+{
+  "schema": 3,
+  "stage": "description_met",
+  "pack": "description_met",
+  "attempt": 1,
+  "task": {
+    "id": "description-met",
+    "title": "Description met",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "description",
+      "description": {
+        "title": "Add a timezone to the user profile",
+        "body": "Adds a timezone field to the profile, saves it from the profile form's request, and adds the database migration for the new column.",
+        "files": [
+          {
+            "path": "src/users/profile.ts",
+            "additions": 1,
+            "deletions": 0
+          },
+          {
+            "path": "src/users/routes.ts",
+            "additions": 1,
+            "deletions": 0
+          }
+        ],
+        "excerpt": "diff --git a/src/users/profile.ts b/src/users/profile.ts\n--- a/src/users/profile.ts\n+++ b/src/users/profile.ts\n@@ -8,2 +8,3 @@ export interface Profile {\n   name: string;\n+  timezone: string;\n }\ndiff --git a/src/users/routes.ts b/src/users/routes.ts\n--- a/src/users/routes.ts\n+++ b/src/users/routes.ts\n@@ -30,2 +30,3 @@\n   profile.name = body.name;\n+  profile.timezone = body.timezone;\n   await profiles.save(profile);\n",
+        "partial": false
+      }
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

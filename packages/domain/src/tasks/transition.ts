@@ -46,6 +46,9 @@ export interface Retries {
   watchKey?: string;
 }
 
+/** The watch key of a review card that waits for its PR's checks: the review did not run, and the PR watch sends the card back when they are green. A card that comes back still carrying it was sent back by a person. */
+export const CI_WAIT_KEY = "ci-wait";
+
 export const NO_RETRIES: Retries = { verify: 0, e2e: 0, ci: 0, total: 0, stronger: 0 };
 
 export interface Snapshot {
@@ -413,6 +416,8 @@ function prStageDone(task: Snapshot, event: Extract<PipelineEvent, { type: "stag
     switch (state) {
       case "reviewing":
         // A run with nothing to post (a re-review with no new commit and no thread to answer) goes back to watching: the PR is still open.
+        // A review that waits for the PR's checks watches the PR too, under the wait's own mark.
+        if (outcome === "pass" && event.reason === "ci_wait") return move("pr_watch", { ...retries, watchKey: CI_WAIT_KEY });
         if (outcome === "pass") return event.reason === "verdict" ? wait("awaiting_ship", retries) : move("pr_watch", retries);
         if (outcome === "fail") return escalate("review failed", "reviewing", retries);
         break;

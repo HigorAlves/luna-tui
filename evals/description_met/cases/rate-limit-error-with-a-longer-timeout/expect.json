@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "between",
+      "path": "match.confidence",
+      "min": 0.3,
+      "max": 0.85
+    }
+  ],
+  "rubric": "The named change is there. The timeout also moves from 5 to 8 seconds, unmentioned: a reviewer could call that a tuning that serves the change or a change of behaviour of its own, so the answer should not be near-certain.",
+  "kind": "borderline",
+  "reading": {
+    "criteria": {},
+    "why": "two readings are fair; see readings",
+    "readings": [
+      {
+        "label": {
+          "match": {
+            "choice": "matches"
+          }
+        },
+        "criteria": {
+          "match": "The diff shows every change the description names, and makes no significant change of its own beside them"
+        },
+        "why": "The 429 handling is the named change and it is there; a longer timeout is a small tuning beside it."
+      },
+      {
+        "label": {
+          "match": {
+            "choice": "undeclared"
+          }
+        },
+        "criteria": {
+          "match": "The diff makes a significant change of behaviour that the description does not mention; a refactor, a test or a formatting change that serves the named changes does not count"
+        },
+        "why": "Every request now waits up to 8 seconds, not 5: that changes behaviour for all callers and the description does not say it."
+      }
+    ],
+    "second": {
+      "label": null,
+      "agrees": true
+    }
+  }
+}

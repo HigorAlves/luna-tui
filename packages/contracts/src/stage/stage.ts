@@ -179,6 +179,8 @@ export const PackId = z.enum([
   "pr_risk",
   // Judges whether one acceptance criterion of a linked ticket or card is met by a PR's diff.
   "criteria_met",
+  // Judges whether a PR's diff does what the PR's own description says: all of it, and no more.
+  "description_met",
   "e2e_failure_cause",
   // A decision on what kind of CI failure a red job is (a check context, run on demand): a real failure, a flake, an environment failure, a drift from the base.
   "ci_failure_class",
@@ -255,11 +257,14 @@ export const PackId = z.enum([
   "change_exceptions",
   // Reviews a PR's diff against the regimes the repo declares (luna.yaml `compliance`): a lead that dispatches one reviewer per regime; runs beside reviewing and verifying, never as their helper.
   "compliance_review",
-  // The dedicated passes of a PR review (security, migration, infrastructure, a second opinion): each a sub-run beside `reviewing`, never a stage of its own.
+  // The dedicated passes of a PR review (security, migration, infrastructure, a second opinion, supply chain, privacy, patterns): each a sub-run beside `reviewing`, never a stage of its own.
   "review_security",
   "review_migration",
   "review_iac",
   "review_second",
+  "review_supply",
+  "review_privacy",
+  "review_patterns",
   // Suggests, for each flag of a GitHub org's quarterly access review, whether to keep, remove, reduce or investigate the access; no tools, no worktree, on demand.
   "access_review",
   // A decision at the incident job (RFC 0008, wave 5): did an incident expose personal data or health information, whose, and how many people.
@@ -402,6 +407,8 @@ export const ReviewContext = z.object({
   cards: z.array(ReviewCard).optional(),
   /** A re-review pass (not the main reviewer): `diff` is only what changed since this commit, while `files` is the whole PR. */
   deltaSince: z.string().optional(),
+  /** The repo's licence policy (luna.yaml `review.licenses`), given to the supply chain pass only; absent reads as no policy. */
+  licenses: z.object({ allow: z.array(z.string()), deny: z.array(z.string()) }).optional(),
   /** A re-review: the PR was reviewed before, so `diff` is only what changed since `since` (the commit our latest review read), unless `note` says the whole diff is here. `threads` are our own open threads, each with what the settle decision made of it; the reviewer answers the ones left `unsettled`. */
   rereview: z
     .object({
@@ -1274,7 +1281,7 @@ export type PlanContext = z.infer<typeof PlanContext>;
 
 /** What the checks (red_check, scope_check, finding_classify, e2e_failure_cause) judge: a red slice's failing output, the facts of a change's scope, a review finding, or a failed browser run. */
 export const CheckContext = z.object({
-  kind: z.enum(["red", "scope", "finding", "e2e", "escalation", "ci", "frames", "loop", "thread", "rereview", "pr_risk", "criterion"]),
+  kind: z.enum(["red", "scope", "finding", "e2e", "escalation", "ci", "frames", "loop", "thread", "rereview", "pr_risk", "criterion", "description"]),
   /** loop: the guard's digest of a run's recent actions (counters, tool names, base names, error hashes: never file contents), the pack and how many calls it made; `cause` is what the judge found, for the redirect writer. All data. */
   loop: z.object({ digest: z.string().max(6000), pack: z.string().max(60), calls: z.number().int().nonnegative(), cause: z.string().max(40).optional() }).optional(),
   /** frames: the distinct on-screen texts of a film or its screenshots, flattened and capped by the machine (40 texts of 1000 characters): data for frame_privacy. */
@@ -1355,6 +1362,16 @@ export const CheckContext = z.object({
     .object({
       source: z.string(),
       criterion: z.string(),
+      files: z.array(z.object({ path: z.string(), additions: z.number().int(), deletions: z.number().int() })),
+      excerpt: z.string(),
+      partial: z.boolean(),
+    })
+    .optional(),
+  /** description: the PR's title and its description (the author's text, data), the PR's files with line counts, the diff or the part of it that bears on the description (`partial` when it is the part). */
+  description: z
+    .object({
+      title: z.string(),
+      body: z.string(),
       files: z.array(z.object({ path: z.string(), additions: z.number().int(), deletions: z.number().int() })),
       excerpt: z.string(),
       partial: z.boolean(),

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "pr",
+      "message": "feat(orders): the orders of a user",
+      "files": {
+        "src/orders.js": "case:files/src/orders.js",
+        "test/orders.test.js": "case:files/test/orders-test.js"
+      }
+    }
+  ]
+}

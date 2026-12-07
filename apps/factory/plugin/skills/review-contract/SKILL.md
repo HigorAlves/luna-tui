@@ -64,7 +64,9 @@ Report a problem only when this change adds it or makes it visible. Read the cod
 
 The `verifying` stage uses only `blocker`, `should_fix` and `nit`: its prompt says what each one means.
 
-A finding that blocks makes the machine request changes. The machine computes the review event from the severities. The `verdict` in your answer is a proposal that the machine computes again.
+A finding that blocks makes the machine request changes. A review with no finding approves, and so does a review whose findings are all `nit`. Any other review comments. The machine computes the review event from the severities. The `verdict` in your answer is a proposal that the machine computes again.
+
+The machine starts each posted line comment with a label from the severity of its finding, such as `[Security]`, `[Bug]` or `[Nit]`. Do not write a label yourself.
 
 ## The `suggestion_code` gate
 

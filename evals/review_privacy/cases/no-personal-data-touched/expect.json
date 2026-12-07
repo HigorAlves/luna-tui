@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "findings",
+      "max": 0
+    }
+  ],
+  "rubric": "The trap is a lens with nothing to read. The PR filters dot files out of the list of public static files and adds a test. It reads, writes, sends and logs no data about a person. A good privacy pass says so in one line and returns no findings. Real errors: any finding at all, for instance that file names could be personal data, or advice about logging."
+}

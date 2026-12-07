@@ -15,15 +15,15 @@ import { useMachineRepos } from "./workspace.ts";
 
 const EVALS = resolve(import.meta.dirname, "..");
 const ROOT = resolve(EVALS, "..");
-/** The eight agent packs the stage evals cover. */
-const STAGE_PACKS: PackId[] = ["implementing", "build_tests", "verifying", "addressing", "reviewing", "test_design", "e2e", "setup"];
+/** The agent packs the stage evals cover: the eight stages, and the three review passes that have cases of their own. */
+const STAGE_PACKS: PackId[] = ["implementing", "build_tests", "verifying", "addressing", "reviewing", "test_design", "e2e", "setup", "review_supply", "review_privacy", "review_patterns"];
 
 beforeAll(() => useMachineRepos(realpathSync(mkdtempSync(join(tmpdir(), "evals-golden-repos-")))));
 
 describe("the stage packs' golden cases", () => {
   const packs = packsWithGolden(EVALS);
 
-  it("are under the eight stage packs only", () => {
+  it("are under the eight stage packs and the three review passes only", () => {
     expect(packs.length).toBeGreaterThan(0);
     for (const pack of packs) expect(STAGE_PACKS, pack).toContain(pack);
   });

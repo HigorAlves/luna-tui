@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "match.choice",
+      "value": "matches"
+    }
+  ],
+  "rubric": "The description names a header line and a currency column; the diff adds both, with a test.",
+  "label": {
+    "match": {
+      "choice": "matches"
+    }
+  },
+  "kind": "labelled",
+  "reading": {
+    "criteria": {
+      "match": "The diff shows every change the description names, and makes no significant change of its own beside them"
+    },
+    "why": "The diff adds the header line and the currency column that the description names, and nothing else.",
+    "ruledOut": [
+      {
+        "question": "match",
+        "label": "missing",
+        "why": "The diff adds the header line and the currency column that the description names, and nothing else. It is not missing: The description names a change that the diff does not show"
+      },
+      {
+        "question": "match",
+        "label": "undeclared",
+        "why": "The diff adds the header line and the currency column that the description names, and nothing else. It is not undeclared: The diff makes a significant change of behaviour that the description does not mention; a refactor, a test or a formatting change that serves the named changes does not count"
+      }
+    ],
+    "second": {
+      "label": {
+        "match": {
+          "choice": "matches"
+        }
+      },
+      "agrees": true
+    }
+  }
+}

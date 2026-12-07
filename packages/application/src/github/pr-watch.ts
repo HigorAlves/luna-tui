@@ -6,6 +6,7 @@ import type { TaskRoute } from "@hardness/contracts";
 
 import { summarizeChecks, type CheckRunNode, type StatusContextNode } from "@hardness/domain/github";
 import { isSelf, selfOf } from "@hardness/domain/shared";
+import { CI_WAIT_KEY } from "@hardness/domain/tasks";
 import { Fence, type Pass, isFenced } from "@application/ops/fence.ts";
 import { type GitHub, messageOf } from "@application/shared/github.ts";
 import { onePassOf } from "./routed-github.ts";
@@ -148,11 +149,21 @@ export class PrWatch {
       return;
     }
     const policy = await this.options.policy(card.repoPath);
-    if (card.route === "review" && policy.auto_rereview === "off") return;
+    const waitsForCi = card.route === "review" && card.watchKey === CI_WAIT_KEY;
+    if (card.route === "review" && policy.auto_rereview === "off" && !waitsForCi) return;
     const node = await github.prFacts(source.repo, source.number);
     if (!node) return;
     const commit = node.commits.nodes[0]?.commit;
     const head = commit?.oid ?? null;
+    // A review that waits for the PR's checks waits for nothing else: it goes back the moment they are green (or the PR has none), with no quiet
+    // time, and whatever `auto_rereview` says, for a person asked for this review.
+    if (waitsForCi) {
+      const state = summarizeChecks((commit?.statusCheckRollup?.contexts.nodes ?? []) as Array<CheckRunNode | StatusContextNode>).state;
+      if (state !== "success" && state !== "none") return;
+      await through.sync?.(card);
+      await through.send(card.id, "responded", `ci-ok:${head ?? "?"}`);
+      return;
+    }
     const headAt = ms(commit?.committedDate);
     const seen = await this.activity(github, card, source, { head, headAt, rollup: (commit?.statusCheckRollup?.contexts.nodes ?? []) as Array<CheckRunNode | StatusContextNode> });
     if (seen === null) return;

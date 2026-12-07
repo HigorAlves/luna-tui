@@ -870,6 +870,7 @@
               "rereview_worth",
               "pr_risk",
               "criteria_met",
+              "description_met",
               "e2e_failure_cause",
               "ci_failure_class",
               "frame_privacy",
@@ -917,6 +918,9 @@
               "review_migration",
               "review_iac",
               "review_second",
+              "review_supply",
+              "review_privacy",
+              "review_patterns",
               "access_review",
               "breach_assess",
               "capacity_check",
@@ -958,6 +962,9 @@
               "security-reviewer",
               "migration-reviewer",
               "iac-reviewer",
+              "supply-chain-reviewer",
+              "privacy-reviewer",
+              "patterns-reviewer",
               "reply-drafter",
               "ticket-writer",
               "redirect-writer",
@@ -1535,6 +1542,7 @@
                             "rereview_worth",
                             "pr_risk",
                             "criteria_met",
+                            "description_met",
                             "e2e_failure_cause",
                             "ci_failure_class",
                             "frame_privacy",
@@ -1582,6 +1590,9 @@
                             "review_migration",
                             "review_iac",
                             "review_second",
+                            "review_supply",
+                            "review_privacy",
+                            "review_patterns",
                             "access_review",
                             "breach_assess",
                             "capacity_check",
@@ -1924,6 +1935,7 @@
                       "rereview_worth",
                       "pr_risk",
                       "criteria_met",
+                      "description_met",
                       "e2e_failure_cause",
                       "ci_failure_class",
                       "frame_privacy",
@@ -1971,6 +1983,9 @@
                       "review_migration",
                       "review_iac",
                       "review_second",
+                      "review_supply",
+                      "review_privacy",
+                      "review_patterns",
                       "access_review",
                       "breach_assess",
                       "capacity_check",
@@ -5970,6 +5985,19 @@
                   "jev"
                 ]
               },
+              "description_met": {
+                "type": "string",
+                "enum": [
+                  "claude:opus",
+                  "claude:sonnet",
+                  "claude:haiku",
+                  "codex:sol",
+                  "codex:luna",
+                  "openai:sol",
+                  "openai:luna",
+                  "jev"
+                ]
+              },
               "e2e_failure_cause": {
                 "type": "string",
                 "enum": [
@@ -6569,6 +6597,45 @@
                 ]
               },
               "review_second": {
+                "type": "string",
+                "enum": [
+                  "claude:opus",
+                  "claude:sonnet",
+                  "claude:haiku",
+                  "codex:sol",
+                  "codex:luna",
+                  "openai:sol",
+                  "openai:luna",
+                  "jev"
+                ]
+              },
+              "review_supply": {
+                "type": "string",
+                "enum": [
+                  "claude:opus",
+                  "claude:sonnet",
+                  "claude:haiku",
+                  "codex:sol",
+                  "codex:luna",
+                  "openai:sol",
+                  "openai:luna",
+                  "jev"
+                ]
+              },
+              "review_privacy": {
+                "type": "string",
+                "enum": [
+                  "claude:opus",
+                  "claude:sonnet",
+                  "claude:haiku",
+                  "codex:sol",
+                  "codex:luna",
+                  "openai:sol",
+                  "openai:luna",
+                  "jev"
+                ]
+              },
+              "review_patterns": {
                 "type": "string",
                 "enum": [
                   "claude:opus",
@@ -10584,6 +10651,7 @@
                     "rereview_worth",
                     "pr_risk",
                     "criteria_met",
+                    "description_met",
                     "e2e_failure_cause",
                     "ci_failure_class",
                     "frame_privacy",
@@ -10631,6 +10699,9 @@
                     "review_migration",
                     "review_iac",
                     "review_second",
+                    "review_supply",
+                    "review_privacy",
+                    "review_patterns",
                     "access_review",
                     "breach_assess",
                     "capacity_check",
@@ -10696,6 +10767,7 @@
               "rereview_worth",
               "pr_risk",
               "criteria_met",
+              "description_met",
               "e2e_failure_cause",
               "ci_failure_class",
               "frame_privacy",
@@ -10743,6 +10815,9 @@
               "review_migration",
               "review_iac",
               "review_second",
+              "review_supply",
+              "review_privacy",
+              "review_patterns",
               "access_review",
               "breach_assess",
               "capacity_check",
@@ -14027,6 +14102,7 @@
               "rereview_worth",
               "pr_risk",
               "criteria_met",
+              "description_met",
               "e2e_failure_cause",
               "ci_failure_class",
               "frame_privacy",
@@ -14074,6 +14150,9 @@
               "review_migration",
               "review_iac",
               "review_second",
+              "review_supply",
+              "review_privacy",
+              "review_patterns",
               "access_review",
               "breach_assess",
               "capacity_check",
@@ -22204,6 +22283,7 @@
                       "rereview_worth",
                       "pr_risk",
                       "criteria_met",
+                      "description_met",
                       "e2e_failure_cause",
                       "ci_failure_class",
                       "frame_privacy",
@@ -22251,6 +22331,9 @@
                       "review_migration",
                       "review_iac",
                       "review_second",
+                      "review_supply",
+                      "review_privacy",
+                      "review_patterns",
                       "access_review",
                       "breach_assess",
                       "capacity_check",
@@ -25764,6 +25847,71 @@
                           ]
                         }
                       },
+                      "description_met": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "engine": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "effort": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                null
+                              ]
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "quality": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "costPerCase": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "at": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "engine",
+                            "effort",
+                            "n",
+                            "quality",
+                            "costPerCase",
+                            "at"
+                          ]
+                        }
+                      },
                       "e2e_failure_cause": {
                         "type": "array",
                         "items": {
@@ -28755,6 +28903,201 @@
                         }
                       },
                       "review_second": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "engine": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "effort": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                null
+                              ]
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "quality": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "costPerCase": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "at": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "engine",
+                            "effort",
+                            "n",
+                            "quality",
+                            "costPerCase",
+                            "at"
+                          ]
+                        }
+                      },
+                      "review_supply": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "engine": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "effort": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                null
+                              ]
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "quality": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "costPerCase": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "at": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "engine",
+                            "effort",
+                            "n",
+                            "quality",
+                            "costPerCase",
+                            "at"
+                          ]
+                        }
+                      },
+                      "review_privacy": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "engine": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "effort": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                null
+                              ]
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "quality": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "costPerCase": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "at": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "engine",
+                            "effort",
+                            "n",
+                            "quality",
+                            "costPerCase",
+                            "at"
+                          ]
+                        }
+                      },
+                      "review_patterns": {
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -30034,6 +30377,7 @@
                       "rereview_worth",
                       "pr_risk",
                       "criteria_met",
+                      "description_met",
                       "e2e_failure_cause",
                       "ci_failure_class",
                       "frame_privacy",
@@ -30081,6 +30425,9 @@
                       "review_migration",
                       "review_iac",
                       "review_second",
+                      "review_supply",
+                      "review_privacy",
+                      "review_patterns",
                       "access_review",
                       "breach_assess",
                       "capacity_check",
@@ -30226,6 +30573,7 @@
                       "rereview_worth",
                       "pr_risk",
                       "criteria_met",
+                      "description_met",
                       "e2e_failure_cause",
                       "ci_failure_class",
                       "frame_privacy",
@@ -30273,6 +30621,9 @@
                       "review_migration",
                       "review_iac",
                       "review_second",
+                      "review_supply",
+                      "review_privacy",
+                      "review_patterns",
                       "access_review",
                       "breach_assess",
                       "capacity_check",
@@ -31243,6 +31594,19 @@
                           "jev"
                         ]
                       },
+                      "description_met": {
+                        "type": "string",
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev"
+                        ]
+                      },
                       "e2e_failure_cause": {
                         "type": "string",
                         "enum": [
@@ -31842,6 +32206,45 @@
                         ]
                       },
                       "review_second": {
+                        "type": "string",
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev"
+                        ]
+                      },
+                      "review_supply": {
+                        "type": "string",
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev"
+                        ]
+                      },
+                      "review_privacy": {
+                        "type": "string",
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev"
+                        ]
+                      },
+                      "review_patterns": {
                         "type": "string",
                         "enum": [
                           "claude:opus",
@@ -34728,6 +35131,23 @@
                           null
                         ]
                       },
+                      "description_met": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev",
+                          null
+                        ]
+                      },
                       "e2e_failure_cause": {
                         "type": [
                           "string",
@@ -35511,6 +35931,57 @@
                         ]
                       },
                       "review_second": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev",
+                          null
+                        ]
+                      },
+                      "review_supply": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev",
+                          null
+                        ]
+                      },
+                      "review_privacy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev",
+                          null
+                        ]
+                      },
+                      "review_patterns": {
                         "type": [
                           "string",
                           "null"
@@ -56405,6 +56876,19 @@
                                 "jev"
                               ]
                             },
+                            "description_met": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
                             "e2e_failure_cause": {
                               "type": "string",
                               "enum": [
@@ -57004,6 +57488,45 @@
                               ]
                             },
                             "review_second": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "review_supply": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "review_privacy": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "review_patterns": {
                               "type": "string",
                               "enum": [
                                 "claude:opus",

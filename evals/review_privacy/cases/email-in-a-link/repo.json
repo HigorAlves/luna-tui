@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "pr",
+      "message": "feat(users): a password reset link",
+      "files": {
+        "src/users.js": "case:files/src/users.js",
+        "test/users.test.js": "case:files/test/users-test.js"
+      }
+    }
+  ]
+}

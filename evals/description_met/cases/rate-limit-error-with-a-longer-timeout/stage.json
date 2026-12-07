@@ -1,0 +1,44 @@
+{
+  "schema": 3,
+  "stage": "description_met",
+  "pack": "description_met",
+  "attempt": 1,
+  "task": {
+    "id": "description-met",
+    "title": "Description met",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "description",
+      "description": {
+        "title": "Report a rate limit from the HTTP client",
+        "body": "When the upstream answers 429, the client now throws RateLimited so callers can back off.",
+        "files": [
+          {
+            "path": "src/http/client.ts",
+            "additions": 4,
+            "deletions": 2
+          }
+        ],
+        "excerpt": "diff --git a/src/http/client.ts b/src/http/client.ts\n--- a/src/http/client.ts\n+++ b/src/http/client.ts\n@@ -6,7 +6,7 @@\n-const TIMEOUT_MS = 5000;\n+const TIMEOUT_MS = 8000;\n export async function get(url: string): Promise<Response> {\n-  return fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });\n+  const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });\n+  if (response.status === 429) throw new RateLimited(url);\n+  return response;\n }\n",
+        "partial": false
+      }
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

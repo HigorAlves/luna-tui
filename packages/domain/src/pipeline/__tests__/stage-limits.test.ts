@@ -29,7 +29,7 @@ describe("limits that grow with the work", () => {
 
   it("scales the review and each of its passes by the files of the change", () => {
     expect(at("reviewing", { files: 130 })).toEqual({ maxTurns: 120, timeoutMs: 45 * MINUTE, by: "files×3" });
-    for (const pack of ["review_security", "review_migration", "review_iac", "review_second"] as const) {
+    for (const pack of ["review_security", "review_migration", "review_iac", "review_second", "review_supply", "review_privacy", "review_patterns"] as const) {
       expect(at(pack, { files: 130 }).by, pack).toBe("files×3");
       expect(at(pack, { files: 130 }).maxTurns, pack).toBe(PACK_LIMITS[pack].maxTurns * 3);
       expect(at(pack, { files: 10 }).by, pack).toBe("default");

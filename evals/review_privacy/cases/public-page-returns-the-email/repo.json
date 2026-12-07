@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "pr",
+      "message": "feat(users): the public team page",
+      "files": {
+        "src/users.js": "case:files/src/users.js",
+        "test/users.test.js": "case:files/test/users-test.js"
+      }
+    }
+  ]
+}

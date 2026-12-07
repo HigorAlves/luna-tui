@@ -1,0 +1,69 @@
+{
+  "schema": 3,
+  "stage": "review_patterns",
+  "pack": "review_patterns",
+  "attempt": 1,
+  "task": {
+    "id": "eval-review_patterns-own-query-helper",
+    "title": "PR #72: The orders of a user",
+    "description": "PR https://example.com/example/shop/pull/72 by @user-1.example, feature/orders into main.",
+    "criteria": [
+      "PR #72 has a review with line-anchored findings"
+    ],
+    "repoPath": "fixtures/eval-api",
+    "branch": "feature/orders",
+    "source": {
+      "kind": "github_pr",
+      "repo": "example/shop",
+      "number": 72,
+      "url": "https://example.com/example/shop/pull/72",
+      "headRef": "feature/orders",
+      "baseRef": "main",
+      "authorAssociation": "CONTRIBUTOR"
+    }
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "review": {
+      "pr": {
+        "repo": "example/shop",
+        "number": 72,
+        "url": "https://example.com/example/shop/pull/72",
+        "title": "The orders of a user",
+        "body": "Adds ordersOf(userId) with its own small query helper for the orders table, and a test.",
+        "author": "user-1.example",
+        "baseRef": "main",
+        "headRef": "feature/orders"
+      },
+      "diff": "${diff:seed..pr}",
+      "files": [
+        {
+          "path": "src/orders.js",
+          "additions": 17,
+          "deletions": 0
+        },
+        {
+          "path": "test/orders.test.js",
+          "additions": 8,
+          "deletions": 0
+        }
+      ],
+      "existingComments": []
+    }
+  },
+  "limits": {
+    "maxTurns": 25,
+    "timeoutMs": 600000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

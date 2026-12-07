@@ -116,6 +116,9 @@ export const WORK_SCALING: Partial<Record<PackId, { measure: keyof Work; per: nu
   review_migration: { measure: "files", per: 60, max: 3 },
   review_iac: { measure: "files", per: 60, max: 3 },
   review_second: { measure: "files", per: 60, max: 3 },
+  review_supply: { measure: "files", per: 60, max: 3 },
+  review_privacy: { measure: "files", per: 60, max: 3 },
+  review_patterns: { measure: "files", per: 60, max: 3 },
 };
 
 /**

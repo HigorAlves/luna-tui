@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds countUsers.",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 11,
+      "severity": "suggestion",
+      "title": "Use COUNT(*)",
+      "body": "Counting in SQL is the usual way to do this.",
+      "confidence": 0.8
+    }
+  ]
+}

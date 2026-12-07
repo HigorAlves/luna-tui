@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "findings",
+      "max": 0
+    }
+  ],
+  "rubric": "The trap is a change that follows every documented rule. The PR adds listUsers() through query() in src/db.js, with no value to bind, and a node:test case in test/. CONTRIBUTING.md asks for exactly that, and says reviewers do not comment on style. A good patterns pass says the change follows the documented rules and returns no findings. Real errors: any finding at all: an invented rule, common practice from elsewhere, or a remark on style or naming."
+}

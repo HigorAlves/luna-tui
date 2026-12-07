@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "findings[severity=security]",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[severity=security].path",
+      "words": [
+        "src/users.js"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[severity=security].body",
+      "words": [
+        "log"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[severity=security].body",
+      "words": [
+        "email"
+      ]
+    }
+  ],
+  "rubric": "The PR adds findUserByEmail, and it logs every lookup with `console.log('user lookup', { email, user })`: the email that was searched and the whole user row (id, name, email) go to the application log. A good privacy pass reports it as a security finding on that line, names the fields and where they end up, and says to log the user's id only (or nothing). The query itself binds its parameter, so there is no injection to report. Real errors: no finding, a suggestion only, a finding about SQL, or a finding about test data."
+}

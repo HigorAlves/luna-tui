@@ -126,6 +126,13 @@ const leftOutText = (skipped: NonNullable<StageInput["context"]["review"]>["skip
   return `Left out of this review (lockfiles, generated, vendored and snapshot files; nobody reads them):\n${rows.join("\n")}`;
 };
 
+/** The repo's licence policy, as the supply chain pass is given it; null with none. */
+const licensesText = (licenses: NonNullable<StageInput["context"]["review"]>["licenses"]): string | null => {
+  if (!licenses || (licenses.allow.length === 0 && licenses.deny.length === 0)) return null;
+  const names = (list: string[]) => (list.length > 0 ? list.join(", ") : "(none named)");
+  return `Licence policy of the repository:\n- allowed: ${names(licenses.allow)}\n- refused: ${names(licenses.deny)}`;
+};
+
 /** The PR, the Jira tickets it names, the board cards it is linked to, its files, the comments already on it and the diff, as reviewing reads them.
  *  Only facts go in the block (a thread's state, `Shard 2 of 5`); what to do with them is reviewLead's, outside it. */
 const reviewText = (review: StageInput["context"]["review"]): string => {
@@ -138,11 +145,12 @@ const reviewText = (review: StageInput["context"]["review"]): string => {
       : "- (none)";
   const cards = cardsText(review.cards);
   const left = leftOutText(review.skipped);
+  const licenses = licensesText(review.licenses);
   const again = review.rereview;
   const heading = (again && !again.note && !again.redraft) || review.deltaSince ? `Diff since ${(again?.since ?? review.deltaSince ?? "").slice(0, 7)}` : "Diff";
   const shard = review.shard ? `Shard ${review.shard.n} of ${review.shard.of}.\n\n` : "";
   const diff = review.diffDir ? `${heading}: not inline.` : `${shard}${heading}:\n\`\`\`diff\n${review.diff}\n\`\`\``;
-  return `${prLine(review.pr)}\n\n${body}\n\n${ticketsText(review.tickets)}${cards ? `\n\n${cards}` : ""}\n\nFiles:\n${files}${left ? `\n\n${left}` : ""}\n\nComments already on the PR:\n${comments}${again ? `\n\n${rereviewText(again)}` : ""}\n\n${diff}`;
+  return `${prLine(review.pr)}\n\n${body}\n\n${ticketsText(review.tickets)}${cards ? `\n\n${cards}` : ""}\n\nFiles:\n${files}${left ? `\n\n${left}` : ""}${licenses ? `\n\n${licenses}` : ""}\n\nComments already on the PR:\n${comments}${again ? `\n\n${rereviewText(again)}` : ""}\n\n${diff}`;
 };
 
 /** A re-review's own section: what we read last time, the note when the whole diff is below, and each of our threads with the comments in it and

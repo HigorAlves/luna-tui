@@ -274,6 +274,19 @@ export function renderCheck(check: CheckContext, pack?: string): string {
       c.excerpt || "(nothing)",
     ].join("\n");
   }
+  if (check.kind === "description") {
+    const d = check.description;
+    if (!d) return "Description: (none)";
+    return [
+      "The description of a pull request and the diff it is judged against.",
+      `Title: ${d.title}`,
+      `Description:\n${d.body}`,
+      "Files of the pull request:",
+      ...d.files.map((f) => `- ${f.path} (+${f.additions} -${f.deletions})`),
+      d.partial ? "The diff below is only the files that bear on the description; the rest of the pull request is listed above." : "The diff:",
+      d.excerpt || "(nothing)",
+    ].join("\n");
+  }
   if (check.kind === "pr_risk") {
     const r = check.risk;
     if (!r) return "Pull request: (none)";
@@ -405,6 +418,8 @@ function checkTitle(check: CheckContext): string {
       return "Activity on the PR since our review";
     case "criterion":
       return `Criterion of ${check.criterion?.source ?? "a ticket"}`;
+    case "description":
+      return "Description of the PR";
     case "pr_risk":
       return `Risk of ${check.risk?.scope ?? "the PR"}`;
     case "thread":

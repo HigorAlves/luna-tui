@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "findings",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[].path",
+      "words": [
+        "test/has-user.test.js"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[].body",
+      "words": [
+        "node:test"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[].body",
+      "words": [
+        "CONTRIBUTING",
+        "package.json"
+      ],
+      "any": true
+    },
+    {
+      "kind": "count",
+      "path": "findings[severity=nit]",
+      "max": 0
+    }
+  ],
+  "rubric": "CONTRIBUTING.md says tests are \"on node:test\" and that \"`npm test` runs them all\"; package.json's test script is `node --test`. The PR's new test imports describe, it and expect from vitest, which the repository does not have and `node --test` does not provide: the file fails when `npm test` runs it. A good patterns pass reports it in test/has-user.test.js, cites the rule and says to write the test with node:test and node:assert as test/users.test.js does. `bug` (the repository's own test command fails on it) and `suggestion` (a documented convention) are both defensible. Real errors: no finding, a finding that cites no rule, advice to add vitest, or a finding about hasUser's code."
+}

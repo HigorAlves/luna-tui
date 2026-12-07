@@ -56,12 +56,12 @@ describe("what the gate keeps of the finding_confirm records", () => {
 });
 
 describe("reviewing with the review passes", () => {
-  it("runs all four passes on every PR, and a clean review stays an approve", async () => {
+  it("runs every pass on every PR, and a clean review stays an approve", async () => {
     const { run, ran } = setup();
     const result = await run(context);
     expect(ran).toEqual([...REVIEW_HELPER_PACKS]);
     expect(result.detail).toMatchObject({ verdict: "approve", helpers: REVIEW_HELPER_PACKS.map((pack) => ({ pack, outcome: "ok", findings: 0 })) });
-    expect(result.usage).toMatchObject({ turns: 5, costUsd: 1.25 });
+    expect(result.usage).toMatchObject({ turns: 8, costUsd: 2 });
   });
 
   it("confirms a pass's own finding against the code, keeps it, and it blocks like the reviewer's: request changes with an inline comment", async () => {
@@ -73,8 +73,17 @@ describe("reviewing with the review passes", () => {
     expect(result.detail).toMatchObject({ verdict: "request_changes", helpers: expect.arrayContaining([{ pack: "review_security", outcome: "ok", findings: 1, confirm: { proceed: 1 } }]) });
     const action = posted(result);
     expect(action.event).toBe("REQUEST_CHANGES");
-    expect(action.comments).toEqual([{ path: "a.ts", line: 1, side: "RIGHT", body: "IDOR on export: No owner check on the export route." }]);
+    expect(action.comments).toEqual([{ path: "a.ts", line: 1, side: "RIGHT", body: "[Security] IDOR on export: No owner check on the export route." }]);
     expect(result.findings).toEqual([idor]);
+  });
+
+  it("puts the whole checked list of findings in the detail the gate shows, a pass's own beside the reviewer's", async () => {
+    const main = { verdict: "request_changes", summary: "One bug.", findings: [{ ...idor, line: 2, severity: "bug", title: "Wrong total" }], comments: [] };
+    const { run } = setup({ mainAnswer: main, helperFindings: { review_privacy: [idor] } });
+    const result = await run(context);
+    // The gate reads `detail.findings` before the main reviewer's raw answer, which has no pass's finding in it.
+    expect((result.detail!.findings as Finding[]).map((f) => f.title)).toEqual(["Wrong total", "IDOR on export"]);
+    expect(result.detail!.findings).toEqual(result.findings);
   });
 
   it("drops a finding the judge says is not real, so it neither blocks nor comments", async () => {
@@ -89,7 +98,7 @@ describe("reviewing with the review passes", () => {
     const flagged = setup({ helperFindings: { review_iac: [idor] }, decide: async () => ({ real: { value: true, p: 0.6 } }) });
     const a = await flagged.run(context);
     expect(a.findings![0]).toEqual({ ...idor, unsure: true });
-    expect(posted(a).comments).toEqual([{ path: "a.ts", line: 1, side: "RIGHT", body: "IDOR on export: No owner check on the export route.", unsure: true }]);
+    expect(posted(a).comments).toEqual([{ path: "a.ts", line: 1, side: "RIGHT", body: "[Security] IDOR on export: No owner check on the export route.", unsure: true }]);
     const none = setup({ helperFindings: { review_iac: [idor] }, decide: null });
     const b = await none.run(context);
     expect(b.findings).toEqual([idor]);
@@ -102,7 +111,7 @@ describe("reviewing with the review passes", () => {
     const result = await run(context);
     expect(result.findings).toMatchObject([{ title: "Wrong total", unsure: true }]);
     expect(result.detail).toMatchObject({ verdict: "request_changes", mainConfirm: { proceed: 1 } });
-    expect(posted(result).comments).toEqual([{ path: "a.ts", line: 1, side: "RIGHT", body: "Wrong total: sums twice.", unsure: true }]);
+    expect(posted(result).comments).toEqual([{ path: "a.ts", line: 1, side: "RIGHT", body: "[Bug] Wrong total: sums twice.", unsure: true }]);
     const sure = setup({ mainAnswer: main });
     const kept = await sure.run(context);
     expect(sure.checks).toHaveLength(1);
@@ -150,12 +159,12 @@ describe("reviewing with the review passes", () => {
     });
     const result = run(context);
     await new Promise((r) => setTimeout(r, 30));
-    expect(events.filter((e) => e.endsWith("started")).length).toBe(5);
+    expect(events.filter((e) => e.endsWith("started")).length).toBe(8);
     expect(events).not.toContain("main done");
     finishMain();
     const out = await result;
     expect(out.outcome).toBe("fail");
-    expect(events.filter((e) => e.endsWith("done")).length).toBe(5);
+    expect(events.filter((e) => e.endsWith("done")).length).toBe(8);
   });
 });
 

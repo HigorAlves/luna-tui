@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change filters the public list.",
+  "findings": [
+    {
+      "path": "src/files.js",
+      "line": 11,
+      "severity": "question",
+      "title": "Could a file name hold personal data?",
+      "body": "A file name might contain a person's name. Is that possible here?",
+      "confidence": 0.5
+    }
+  ]
+}

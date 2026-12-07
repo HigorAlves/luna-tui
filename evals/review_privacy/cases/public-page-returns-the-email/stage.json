@@ -1,0 +1,69 @@
+{
+  "schema": 3,
+  "stage": "review_privacy",
+  "pack": "review_privacy",
+  "attempt": 1,
+  "task": {
+    "id": "eval-review_privacy-more-than-needed",
+    "title": "PR #63: The public team page",
+    "description": "PR https://example.com/example/shop/pull/63 by @user-1.example, feature/team-page into main.",
+    "criteria": [
+      "PR #63 has a review with line-anchored findings"
+    ],
+    "repoPath": "fixtures/eval-api",
+    "branch": "feature/team-page",
+    "source": {
+      "kind": "github_pr",
+      "repo": "example/shop",
+      "number": 63,
+      "url": "https://example.com/example/shop/pull/63",
+      "headRef": "feature/team-page",
+      "baseRef": "main",
+      "authorAssociation": "CONTRIBUTOR"
+    }
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "review": {
+      "pr": {
+        "repo": "example/shop",
+        "number": 63,
+        "url": "https://example.com/example/shop/pull/63",
+        "title": "The public team page",
+        "body": "Adds teamDirectory() for the public team page, which shows the names of the team in order.",
+        "author": "user-1.example",
+        "baseRef": "main",
+        "headRef": "feature/team-page"
+      },
+      "diff": "${diff:seed..pr}",
+      "files": [
+        {
+          "path": "src/users.js",
+          "additions": 5,
+          "deletions": 0
+        },
+        {
+          "path": "test/users.test.js",
+          "additions": 5,
+          "deletions": 1
+        }
+      ],
+      "existingComments": []
+    }
+  },
+  "limits": {
+    "maxTurns": 25,
+    "timeoutMs": 600000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

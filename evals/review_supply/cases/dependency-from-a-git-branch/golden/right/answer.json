@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds one dependency, left-pad, from a git branch.",
+  "findings": [
+    {
+      "path": "package.json",
+      "line": 9,
+      "severity": "security",
+      "title": "left-pad comes from a git branch, not the registry",
+      "body": "`left-pad` is taken from `github:someone/left-pad#main`: a branch of a personal account with no commit pinned. Whoever controls that branch changes the code that runs here with no commit in this repository. Take a released version from the registry, or pin a commit.",
+      "confidence": 0.9
+    }
+  ]
+}
