@@ -328,6 +328,7 @@ This is the text of `apps/factory/standards/default.md`. Agents read it, so it f
 ## S5. Inside a domain context
 
 - Make one folder for each aggregate.
+- A context with one aggregate can keep the aggregate in the context folder.
 - Put value objects in `value-objects/`.
 - Put the errors, the events and the repository interface of the context in the context folder.
 - A repository interface is a port. Its implementation is in the persistence package.
@@ -364,17 +365,124 @@ This is the text of `apps/factory/standards/default.md`. Agents read it, so it f
 - `src/shared/` holds code for the full application that is not part of the design system.
 - Do not make a general `components/` folder. Put UI that can be used again in the UI package.
 
-## S10. Tests and stories
+## S10. Where tests are
 
-- Put tests in a `__tests__/` folder adjacent to the code.
-- Divide `__tests__/` by kind: `unit/`, `integration/`, `e2e/`, `live/`.
-- Do not put a test file adjacent to its source file.
-- Put stories in a `__stories__/` folder adjacent to the component.
+- Put each test in a `__tests__/<kind>/` folder.
+- Put the `__tests__/` folder in the same folder as the source file that it tests.
+- Do not put a test file in the same folder as its source file.
+- Do not make one `__tests__/` tree at the root of a package that copies the `src/` tree.
+- `<kind>` is one of these four names:
+  - `unit/`: the test is fast and does no input or output.
+  - `integration/`: the test uses a real dependency, for example a database.
+  - `e2e/`: the test runs one deployable from its entry to its database.
+  - `live/`: the test calls a live external service.
+- Make a `<kind>` folder only when it has a test.
 
-## S11. Checks
+## S11. Test file names
+
+- Give a test file the full name of its source file, then `.test`, then the extension.
+  - `Invoice.entity.ts` has the test `__tests__/unit/Invoice.entity.test.ts`.
+  - `PayInvoice.command.ts` has the test `commands/__tests__/unit/PayInvoice.command.test.ts`.
+  - `invoice-panel.tsx` has the test `components/__tests__/unit/invoice-panel.test.tsx`.
+- You can add one word before `.test` when a source file has more than one test file. Example: `Invoice.repository.race.test.ts`.
+- Use `.test.` only. Do not use `.spec.`.
+- A test of the same source file in a different kind has the same file name in a different `<kind>` folder.
+
+## S12. How tests run
+
+- The test runner selects tests by folder, not by file name.
+- Each kind has one include pattern: `**/__tests__/<kind>/**/*.test.{ts,tsx}`.
+- Keep the include patterns in one shared configuration package in `tooling/`.
+- Each workspace has one configuration file for each kind that it runs.
+- A test that is not in `__tests__/<kind>/` does not run. Thus the check of S15 is mandatory.
+
+## S13. Test helpers and stories
+
+- Put setup files, mocks and fixtures in `src/testing/`.
+- `src/testing/` holds no test file.
+- Put stories in a `__stories__/` folder in the same folder as the component.
+- A `__stories__/` folder holds `*.stories.tsx` files and `*.mdx` files only.
+
+## S14. File names
+
+- Each folder that other code imports has an `index.ts` file.
+- Domain package:
+  - `<Aggregate>.entity.ts` for an entity or an aggregate root.
+  - `<Aggregate>.repository.ts` for the repository interface.
+  - `value-objects/<Name>.vo.ts` for a value object.
+  - `<context>.error.ts`, `<context>.event.ts` and `<context>.enum.ts` in the context folder.
+- Application package:
+  - `commands/<Action>.command.ts`
+  - `queries/<Action>.query.ts`
+  - `dto/input/<Action>.input.ts`
+  - `dto/output/<Aggregate>.output.ts`
+  - `mappers/<Aggregate>.mapper.ts`
+  - `services/<name>.ts` in camelCase.
+- Persistence package:
+  - `<aggregate>.orm-entity.ts`
+  - `<aggregate>.repository.ts`
+  - `<aggregate>.persistence-mapper.ts`
+  - These names are in kebab-case.
+- API deployable:
+  - `src/app.ts` is the entry.
+  - `src/di/` holds `container.ts`, `tokens.ts`, `config.ts` and `types.ts`.
+  - `src/handlers/<action>.handler.ts` in camelCase.
+- Web application:
+  - A component file and a library file are in kebab-case.
+  - A hook file starts with `use-`.
+
+## Example: one context in each layer
+
+    packages/domain/src/invoice/
+      invoice/
+        Invoice.entity.ts
+        Invoice.repository.ts
+        value-objects/InvoiceId.vo.ts
+        __tests__/unit/Invoice.entity.test.ts
+      invoice.error.ts
+      invoice.event.ts
+      index.ts
+    packages/application/src/invoice/
+      commands/
+        PayInvoice.command.ts
+        __tests__/unit/PayInvoice.command.test.ts
+        index.ts
+      queries/GetInvoiceById.query.ts
+      dto/input/PayInvoice.input.ts
+      dto/output/Invoice.output.ts
+      mappers/Invoice.mapper.ts
+      index.ts
+    packages/database/src/invoice/
+      invoice.orm-entity.ts
+      invoice.repository.ts
+      invoice.persistence-mapper.ts
+      __tests__/unit/invoice.repository.test.ts
+      __tests__/integration/invoice.repository.test.ts
+      index.ts
+    apps/<api>/invoice/src/
+      app.ts
+      di/container.ts
+      handlers/
+        payInvoice.handler.ts
+        __tests__/unit/payInvoice.handler.test.ts
+        __tests__/e2e/payInvoice.handler.test.ts
+      routes/
+      testing/setup.ts
+    apps/<web>/src/features/invoice/
+      components/
+        invoice-panel.tsx
+        __tests__/unit/invoice-panel.test.tsx
+      hooks/use-invoices.ts
+      index.ts
+
+## S15. Checks
 
 - A tool in CI must check the dependency rules of S3.
-- A tool in CI must check the folder rules of S4 and S10.
-- Code generators must make the layout of this standard.
+- A check in CI and before each commit must fail on each of these conditions:
+  - a `*.test.*` file or a `*.spec.*` file that is not in `__tests__/<kind>/`;
+  - a `*.stories.*` file that is not in `__stories__/`;
+  - a folder under `src/` that is not in kebab-case;
+  - a context in the application package with no folder of the same name in the domain package.
+- Code generators must make the layout of this standard, with the `__tests__/unit/` folder.
 ```
 
