@@ -2,6 +2,7 @@ import { TERMINAL, type TaskRoute, TaskState } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
+  CI_WAIT_KEY,
   CONTINUE_CAP,
   IMPLEMENTER_CAP,
   LOOP_CAP,
@@ -615,6 +616,18 @@ describe("PR task routes", () => {
     const step = transition(at("reviewing", { route: "review" }), { type: "stage_done", outcome: "pass", reason: "watching" });
     expect(step.state).toBe("pr_watch");
     expect(step.effect).toEqual({ kind: "move" });
+  });
+
+  it("review: a run that waits for the PR's checks watches the PR with the wait's mark, and the mark stays until the watch or a person sends it back", () => {
+    const step = transition(at("reviewing", { route: "review", retries: { ...NO_RETRIES, watchKey: "sha1:t" } }), { type: "stage_done", outcome: "pass", reason: "ci_wait" });
+    expect(step.state).toBe("pr_watch");
+    expect(step.retries.watchKey).toBe(CI_WAIT_KEY);
+    // A person's own send-back has no key: the mark is kept, and the review reads it as "do not wait again".
+    const byHand = transition(at("pr_watch", { route: "review", retries: step.retries }), { type: "pr_watch", what: "responded" });
+    expect(byHand).toMatchObject({ state: "reviewing", retries: { watchKey: CI_WAIT_KEY } });
+    // The watch's send-back carries its own key, which replaces the mark.
+    const byWatch = transition(at("pr_watch", { route: "review", retries: step.retries }), { type: "pr_watch", what: "responded", key: "ci-ok:sha1" });
+    expect(byWatch).toMatchObject({ state: "reviewing", retries: { watchKey: "ci-ok:sha1" } });
   });
 
   it("ci_fix: a green poll closes; a red one loops through implementing, checks and a push back to ci_watch", () => {

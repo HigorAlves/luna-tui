@@ -461,8 +461,10 @@ describe("the sections of the v2.2 config reach the policy", () => {
   });
 
   it("takes the review section (the watch on a PR card) from a real luna.yaml, and keeps the defaults when it is absent", () => {
-    expect(parseLunaConfig("").factory.review).toEqual({ auto_rereview: "on", quiet_minutes: 15, shard_lines: 4000, max_shards: 25 });
-    expect(parseLunaConfig(["review:", "  auto_rereview: off", "  quiet_minutes: 5", ""].join("\n")).factory.review).toEqual({ auto_rereview: "off", quiet_minutes: 5, shard_lines: 4000, max_shards: 25 });
+    expect(parseLunaConfig("").factory.review).toEqual({ auto_rereview: "on", quiet_minutes: 15, shard_lines: 4000, max_shards: 25, wait_for_ci: "on", licenses: { allow: [], deny: [] } });
+    expect(parseLunaConfig(["review:", "  auto_rereview: off", "  quiet_minutes: 5", ""].join("\n")).factory.review).toMatchObject({ auto_rereview: "off", quiet_minutes: 5, shard_lines: 4000, max_shards: 25 });
+    expect(parseLunaConfig(["review:", "  wait_for_ci: off", "  licenses:", "    allow: [MIT, Apache-2.0]", "    deny: [AGPL-3.0]", ""].join("\n")).factory.review).toMatchObject({ wait_for_ci: "off", licenses: { allow: ["MIT", "Apache-2.0"], deny: ["AGPL-3.0"] } });
+    expect(() => parseLunaConfig(["review:", "  wait_for_ci: sometimes", ""].join("\n"))).toThrow(/review\.wait_for_ci/);
     expect(parseLunaConfig(["review:", "  shard_lines: 1000", "  max_shards: 3", ""].join("\n")).factory.review).toMatchObject({ shard_lines: 1000, max_shards: 3 });
     expect(() => parseLunaConfig(["review:", "  shard_lines: 499", ""].join("\n"))).toThrow(/review\.shard_lines/);
     expect(() => parseLunaConfig(["review:", "  max_shards: 0", ""].join("\n"))).toThrow(/review\.max_shards/);

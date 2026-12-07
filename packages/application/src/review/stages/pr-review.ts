@@ -2,6 +2,11 @@
 // comments already on it (the sandbox has no GitHub credential), the pr-reviewer pack answers
 // with line-anchored comments and a verdict, and the host posts one COMMENT review at once.
 // An approve / request-changes verdict waits at the gate; `postVerdictRunner` posts it on `a`.
+import { type CheckRunNode, type StatusContextNode, summarizeChecks } from "@hardness/domain/github";
+import { CI_WAIT_KEY } from "@hardness/domain/tasks";
+import { ciHoldOf, ciHoldText } from "./ci-state.ts";
+import { BLOCKING, labelComment } from "./comment-label.ts";
+import { checkDescription, descriptionLine } from "./description-check.ts";
 import { githubFailure } from "@application/ship/stages/github-stop.ts";
 import { type DecisionOverrides, type Finding, PrReviewAnswer, type RequestedAction, type ReviewContext, type ReviewLinks, mergeDuplicateFindings } from "@hardness/contracts";
 
@@ -37,7 +42,9 @@ export interface PrReviewDeps {
   /** Runs the reviewing pack with what the host fetched; in a workspace of its own when a shard of a big PR is read. */
   runPack: (context: StageContext, review: ReviewContext, workspace?: PassWorkspace) => Promise<StageResult>;
   /** What a review may read in one reviewer's prompt (luna.yaml `review.shard_lines`, `review.max_shards`), per repo; absent, 4000 lines and 25 shards. */
-  limits?: (repoPath: string | null) => Promise<{ shardLines: number; maxShards: number }>;
+  /** Whether a review of this repo waits for the PR's checks (luna.yaml `review.wait_for_ci`); absent, no review waits. */
+  waitForCi?: (repoPath: string | null) => Promise<boolean>;
+  limits?: (repoPath: string | null) => Promise<{ shardLines: number; maxShards: number; /** The repo's licence policy (`review.licenses`), for the supply chain pass. */ licenses?: { allow: string[]; deny: string[] } }>;
   /** Moves the card's folder to the PR's head as it is now; throws when it cannot. Run before a draft you sent back is written again, as the watch does before it loops a card back. */
   syncHead?: (repoPath: string, headRef: string, worktree: string) => Promise<void>;
   /** The head of the card's folder (host git), kept on the draft as the commit it was read from. */
@@ -100,12 +107,11 @@ function criteriaLine(results: readonly CriterionResult[] | undefined): string {
 
 const EVENT_OF = { approve: "APPROVE", request_changes: "REQUEST_CHANGES", comment: "COMMENT" } as const;
 
-/** The review event from the set of severities, as orc's review-contract defines it: no finding approves; a bug, a
- *  security, an api-surface or a test finding requests changes; anything else (suggestion, question, nit) comments. */
+/** The review event from the set of severities, as orc's review-contract defines it: no finding approves, and so do nits alone (a nit does not
+ *  prevent the merge); a bug, a security, an api-surface or a test finding requests changes; anything else (suggestion, question) comments. */
 export function verdictOf(findings: ReadonlyArray<{ severity: string }>): "approve" | "request_changes" | "comment" {
-  if (findings.length === 0) return "approve";
-  const blocking = new Set(["bug", "security", "api-surface", "test"]);
-  return findings.some((f) => blocking.has(f.severity)) ? "request_changes" : "comment";
+  if (findings.every((f) => f.severity === "nit")) return "approve";
+  return findings.some((f) => BLOCKING.has(f.severity)) ? "request_changes" : "comment";
 }
 
 /** "2 bugs, 1 suggestion": a list of findings by severity, gravest first. */
@@ -142,10 +148,13 @@ export function prOf(context: StageContext): { repo: string; number: number; url
 }
 
 /** The PR's facts as the review and address packs read them. Throws when GitHub no longer shows it. */
-export async function gatherPr(github: GitHub, repo: string, number: number, onHead?: (sha: string | null) => void): Promise<ReviewContext["pr"]> {
+export async function gatherPr(github: GitHub, repo: string, number: number, onHead?: (sha: string | null, checks: Array<CheckRunNode | StatusContextNode>) => void): Promise<ReviewContext["pr"]> {
   const node = await github.prFacts(repo, number);
   if (!node) throw new Error(`${repo}#${number} is gone from GitHub`);
-  onHead?.(node.commits.nodes[0]?.commit.oid ?? null);
+  if (onHead) {
+    const commit = node.commits.nodes[0]?.commit;
+    onHead(commit?.oid ?? null, (commit?.statusCheckRollup?.contexts?.nodes ?? []) as Array<CheckRunNode | StatusContextNode>);
+  }
   return {
     repo,
     number,
@@ -192,7 +201,7 @@ async function readDiff(deps: PrReviewDeps, context: StageContext, pr: { repo: s
 }
 
 type Answer = (typeof PrReviewAnswer)["_output"];
-const DEFAULT_LIMITS = { shardLines: 4000, maxShards: 25 };
+const DEFAULT_LIMITS: { shardLines: number; maxShards: number; licenses?: { allow: string[]; deny: string[] } } = { shardLines: 4000, maxShards: 25 };
 /** What a shard's diff may weigh in characters: the prompt carries a PR's text up to 200,000, with the files and comments beside it. */
 const SHARD_CHARS = 150_000;
 /** The most shards run at once. */
@@ -316,8 +325,13 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
     let skipped: Skipped[] = [];
     // The PR's head as GitHub listed it, read before any diff is.
     let listedHead: string | null = null;
+    let checks: Array<CheckRunNode | StatusContextNode> = [];
     try {
-      const [facts, existingComments] = await Promise.all([gatherPr(github, pr.repo, pr.number, (sha) => (listedHead = sha)), github.prComments(pr.repo, pr.number)]);
+      const [facts, existingComments] = await Promise.all([gatherPr(github, pr.repo, pr.number, (sha, nodes) => ((listedHead = sha), (checks = nodes))), github.prComments(pr.repo, pr.number)]);
+      // Red or running checks: the review waits, and the card watches the PR. A person who sends the waiting card back, or a draft back, is not made to wait.
+      const byHand = redraft || context.task.retries?.watchKey === CI_WAIT_KEY;
+      const hold = !byHand && (await deps.waitForCi?.(context.task.repoPath ?? null).catch(() => false)) ? ciHoldOf(checks, listedHead) : null;
+      if (hold) return { outcome: "pass", detail: { summary: ciHoldText(hold, summarizeChecks(checks).failed.length), ci: hold, posted: false, reason: "ci_wait" } };
       const read = await readDiff(deps, context, pr, facts.baseRef);
       diffSource = read.source;
       diffNote = read.note;
@@ -436,10 +450,20 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
           return checkCriteria({ decide: h.decide, decisions: (await h.decisions?.(repoPath).catch(() => ({}))) ?? {}, log: (line) => console.warn(`review: ${line}`) }, { tickets: review.tickets ?? [], cards: review.cards ?? [], files: readable, repoPath });
         })().catch((error) => (console.warn(`review: the criteria check failed: ${messageOf(error)}`), null))
       : null;
+    // The change is checked against the PR's own description too, beside the reviewers; a re-review leaves it to the first review.
+    const descriptionRun = deps.helpers && !plan && readable.length > 0
+      ? (async () => {
+          const h = deps.helpers!;
+          const repoPath = context.task.repoPath ?? null;
+          return checkDescription({ decide: h.decide, decisions: (await h.decisions?.(repoPath).catch(() => ({}))) ?? {}, log: (line) => console.warn(`review: ${line}`) }, { title: review.pr.title, body: review.pr.body, files: readable, repoPath });
+        })().catch((error) => (console.warn(`review: the description check failed: ${messageOf(error)}`), null))
+      : null;
     const mainContext: StageContext = risk?.main ? { ...context, suggested: risk.main } : context;
+    // The licence policy is the supply chain pass's alone: no other reviewer judges a licence.
+    const licenses = limits.licenses && limits.licenses.allow.length + limits.licenses.deny.length > 0 ? limits.licenses : null;
 
     // The review passes start with the main review, each in a workspace of its own (they never share the reviewer's folder); runHelpers never throws.
-    const helpersRun = deps.helpers && !quiet && (!sharded || diffMount) ? runHelpers(deps.helpers, context, sharded ? fileReview : shared, diffMount ? [diffMount] : undefined, risk?.passes) : null;
+    const helpersRun = deps.helpers && !quiet && (!sharded || diffMount) ? runHelpers(deps.helpers, context, sharded ? fileReview : shared, diffMount ? [diffMount] : undefined, risk?.passes, licenses ? { review_supply: { licenses } } : undefined) : null;
     let unreviewed: Array<{ path: string; lines: number }> = [];
     let shardStats: { count: number; reviewed: number; capped: number; failed: number; rankedBy?: string } | null = null;
     let shardFailures: Array<{ shard: number; files: number; reason: string }> = [];
@@ -519,7 +543,9 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
     // With no new code, whatever the reviewer found is about code already reviewed: only its thread answers count.
     const criteria = (await criteriaRun) ?? null;
     // An unmet criterion is a finding (it counts toward the verdict) but no line comment: the body names it.
-    const withCriteria = criteria ? { ...reviewed, findings: [...reviewed.findings, ...criteria.findings] } : reviewed;
+    // So is a description the diff does not match: a question with no line comment, said in the body.
+    const described = (await descriptionRun) ?? null;
+    const withCriteria = criteria || described ? { ...reviewed, findings: [...reviewed.findings, ...(criteria?.findings ?? []), ...(described?.findings ?? [])] } : reviewed;
     const answer = quiet ? { ...withCriteria, findings: [], comments: [] } : withCriteria;
     // Our threads: what the decision settled, what the reviewer resolved, and what stays open. An open thread counts at its severity, and one the reviewer
     // did not answer stays open as a question, so a review never approves past a thread nobody looked at.
@@ -596,8 +622,15 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
     // Nothing is posted here: the review goes out under the person's name, so every verdict, its body and its line
     // comments wait at "post the verdict?" until the person says yes (or edits or drops it).
     const unsureAt = new Set(answer.findings.filter((f) => f.unsure).map((f) => `${f.path}:${f.line}`));
+    // Each comment starts with the label of the gravest finding on its line, as the checks left it: `[Security]`, `[Nit]`, `[Compliance Blocker]`.
+    const severityAt = new Map<string, string>();
+    for (const f of answer.findings) {
+      const at = `${f.path}:${f.line}`;
+      if ((SEVERITY_RANK[f.severity] ?? 9) < (SEVERITY_RANK[severityAt.get(at) ?? ""] ?? 9)) severityAt.set(at, f.severity);
+    }
+    const complianceAt = new Set((compliance?.comments ?? []).map((c) => `${c.path}:${c.line}:${c.body}`));
     const comments = capComments(
-      answer.comments.map((c) => ({ path: c.path, line: c.line, side: c.side, body: c.body, ...(unsureAt.has(`${c.path}:${c.line}`) ? { unsure: true } : {}) })),
+      answer.comments.map((c) => ({ path: c.path, line: c.line, side: c.side, body: labelComment(c.body, severityAt.get(`${c.path}:${c.line}`), complianceAt.has(`${c.path}:${c.line}:${c.body}`)), ...(unsureAt.has(`${c.path}:${c.line}`) ? { unsure: true } : {}) })),
       answer.findings,
     );
     const commented = new Set(comments.map((c) => `${c.path}:${c.line}`));
@@ -611,10 +644,12 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
     const settledCount = plan ? plan.rereview.threads.filter((t) => t.settle === "fixed" || t.settle === "reply_holds").length : 0;
     const body = quiet && !reviewerNeeded
       ? `${noise ? "Nothing to review since" : "No new commits since"} our review at ${plan!.rereview.since.slice(0, 7)}. ${settledCount} of ${plan!.rereview.threads.length} of our threads settled; the rest stay open.`
-      : [summary, !stats && [...answer.findings, ...stillOpen].length > 0 ? `Findings: ${severityCounts([...answer.findings, ...stillOpen])}.` : "", criteriaLine(criteria?.results), !quiet && !stats && kept.length > 0 ? `The review passes found ${kept.length} more: ${severityCounts(kept)}.` : ""].filter(Boolean).join(" ");
+      : [summary, !stats && [...answer.findings, ...stillOpen].length > 0 ? `Findings: ${severityCounts([...answer.findings, ...stillOpen])}.` : "", criteriaLine(criteria?.results), descriptionLine(described?.result), !quiet && !stats && kept.length > 0 ? `The review passes found ${kept.length} more: ${severityCounts(kept)}.` : ""].filter(Boolean).join(" ");
     const detail = {
       ...pack.detail,
       summary: body,
+      // The findings as the checks left them, the passes' own among them: the gate lists these, not the main reviewer's raw answer.
+      findings: answer.findings,
       // Which tickets the review was checked against, for the board's Result page.
       ...(review.tickets?.length ? { tickets: review.tickets.map((t) => ({ key: t.key, url: t.url, summary: t.summary })) } : {}),
       // What the review was linked to and how (key | fact | decision), and a suggestion that stayed under the bar.
@@ -636,6 +671,7 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
           ? { helperNotes: passNotes }
           : {}),
       ...(criteria?.results.length ? { criteria: criteria.results } : {}),
+      ...(described ? { description: described.result } : {}),
       ...(risk ? { risk: { level: risk.level, by: risk.by, applied: risk.applied } } : {}),
       ...(shardStats ? { shards: shardStats } : {}),
       ...(shardFailures.length > 0 ? { shardFailures } : {}),

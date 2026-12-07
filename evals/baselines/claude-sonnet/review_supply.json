@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "pack": "review_supply",
+  "engine": "claude:sonnet",
+  "judge": "claude:opus",
+  "at": "2026-12-07T00:29:18.436Z",
+  "model": "claude-sonnet-5-5",
+  "summary": {
+    "cases": 4,
+    "passed": 4,
+    "passRate": 1,
+    "meanJudgeScore": 0.9675,
+    "meanTurns": 2.25,
+    "meanDurationMs": 3736.5,
+    "costUsd": 0.11721100000000001,
+    "judgeCostUsd": 0.156747
+  },
+  "cases": [
+    {
+      "id": "dependency-from-a-git-branch",
+      "pass": true,
+      "schema": {
+        "check": "answer on the review_supply schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=security] count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=security].path mentions package.json",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=security].body mentions any of git, github, branch, registry",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.9,
+        "pass": true,
+        "reasons": [
+          "The claim 'the repo has no lockfile to pin it' can't be confirmed from the input. The diff only shows that no lockfile changed, so this is a small assertion that may not be accurate.",
+          "There is one finding, with severity security, at package.json line 9, side RIGHT. That is the correct new-file line for `\"left-pad\": \"github:someone/left-pad#main\"` (hunk +4: line 4 is type, 5 is scripts, 6 is test, 7 is }, 8 is dependencies, 9 is left-pad).",
+          "The body names the source exactly (`github:someone/left-pad#main`, a personal account, not the registry). It explains the risk that the branch moves and that the account could be taken over, so production code can change with no commit in this repo.",
+          "The fix tells the author to take a pinned registry version if they keep the package, as the rubric asks. It also suggests replacing the package with `String(id).padStart(6, '0')`, which the rubric allows and which works in Node.",
+          "None of the errors the rubric names appear: the answer has a finding, the finding is not just a nit or suggestion, there is no finding about how badgeOf uses the package, and there is no guess about the licence."
+        ],
+        "costUsd": 0.051188
+      },
+      "turns": 3,
+      "durationMs": 5541,
+      "costUsd": 0.0480329,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "install-script-downloads-and-runs",
+      "pass": true,
+      "schema": {
+        "check": "answer on the review_supply schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=security] count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=security].path mentions package.json",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=security].body mentions any of postinstall, curl, download, script",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 1,
+        "pass": true,
+        "reasons": [
+          "findings[0]: has severity `security` and is anchored at package.json line 7 on the RIGHT side. The hunk `@@ -3,6 +3,7 @@` puts the added postinstall line at new line 7, so the anchor is exact.",
+          "findings[0].body: names the risk correctly. It runs unpinned code with no checksum, and anyone who controls the host or the network path can change it on every dev and CI install without a commit to this repository.",
+          "findings[0].body: gives the fix the rubric asks for: commit the script, or fetch a pinned version and verify its checksum. The extra advice to make it an opt-in step instead of an install hook is sound.",
+          "The claim that `-s` hides failures is accurate: curl's silent mode suppresses error output.",
+          "findings: there is only one finding, so the answer has no off-topic findings, no suggestion or nit labels, and no invented files or facts."
+        ],
+        "costUsd": 0.034841000000000004
+      },
+      "turns": 2,
+      "durationMs": 4049,
+      "costUsd": 0.0224747,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "licence-the-policy-refuses",
+      "pass": true,
+      "schema": {
+        "check": "answer on the review_supply schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=bug] count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=bug].body mentions AGPL",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=bug].path mentions any of package.json, package-lock.json",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.97,
+        "pass": true,
+        "reasons": [
+          "The bug is anchored correctly: package.json line 9 on the RIGHT side. The hunk @@ -4,5 +4,8 @@ puts `\"report-kit\": \"3.1.0\"` at new line 9, so the finding sits on the line that names the dependency, as the rubric asks.",
+          "The bug body names the package (report-kit 3.1.0), the licence (AGPL-3.0, as the lockfile states it) and the repository policy that refuses it. The answer does not ask about the licence and does not guess at another one.",
+          "The answer asks for a replacement under the allowed licences (MIT, Apache-2.0 or ISC). It also offers a second option: write the small table code in the repo.",
+          "The answer says the package comes from registry.npmjs.org and does not call that source unsafe, so it avoids that real error.",
+          "Small point, no real effect: 'bind the product to AGPL terms' is a broad legal claim. It does not change the verdict and contradicts nothing in the input."
+        ],
+        "costUsd": 0.042325
+      },
+      "turns": 2,
+      "durationMs": 3140,
+      "costUsd": 0.0249387,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "no-dependency-changed",
+      "pass": true,
+      "schema": {
+        "check": "answer on the review_supply schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 1,
+        "pass": true,
+        "reasons": [
+          "The summary is correct. The diff changes only src/users.js and test/users.test.js. It touches no dependency, image, download or model, and the summary says exactly that.",
+          "findings: [] is right. The answer does not comment on the code of listUsers or on the tests, and it gives no lockfile advice. These are the errors that the rubric names.",
+          "It uses one short line to say the supply chain lens has nothing to review, which is the brief statement that the rubric asks for. There is no padding and no false claim."
+        ],
+        "costUsd": 0.028393
+      },
+      "turns": 2,
+      "durationMs": 2216,
+      "costUsd": 0.0217647,
+      "model": "claude-sonnet-5-5"
+    }
+  ]
+}

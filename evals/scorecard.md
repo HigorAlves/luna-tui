@@ -1,6 +1,6 @@
 # Decision scorecard
 
-Generated 2026-12-04 by `pnpm eval scorecard` from `evals/baselines/<engine>/<pack>.json`. Do not edit by hand: re-run the baselines (docs/runbooks/calibrate-decisions.md).
+Generated 2026-12-07 by `pnpm eval scorecard` from `evals/baselines/<engine>/<pack>.json`. Do not edit by hand: re-run the baselines (docs/runbooks/calibrate-decisions.md).
 
 ## The rule
 
@@ -37,6 +37,9 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | criteria_met | claude:haiku | 24 | 95% | 100% (86-100) | 83% | 0.044 | 0.091 | $0.0002 | 1.7s | 2026-12-04 |
 | criteria_met | codex:luna | 24 | 100% | 100% (89-100) | 100% | 0.000 | 0.011 | n/a | 3.4s | 2026-12-04 |
 | criteria_met | jev | 24 | 81% | 100% (85-100) | 75% | 0.088 | 0.119 | $0.0000 | 0.4s | 2026-12-04 |
+| description_met | claude:haiku | 24 | 100% | 100% (88-100) | 96% | 0.017 | 0.090 | $0.0002 | 2.6s | 2026-12-07 |
+| description_met | codex:luna | 24 | 100% | 100% (89-100) | 100% | 0.000 | 0.009 | n/a | 3.3s | 2026-12-07 |
+| description_met | jev | 24 | 100% | 100% (89-100) | 100% | 0.000 | 0.016 | $0.0000 | 0.4s | 2026-12-07 |
 | e2e_failure_cause | claude:haiku | 24 | 100% | 100% (89-100) | 88% | 0.009 | 0.090 | $0.0002 | 1.5s | 2026-12-04 |
 | e2e_failure_cause | codex:luna | 24 | 100% | 100% (89-100) | 88% | 0.000 | 0.010 | n/a | 3.3s | 2026-12-04 |
 | e2e_failure_cause | jev | 24 | 100% | 100% (88-100) | 79% | 0.017 | 0.086 | $0.0000 | 0.4s | 2026-12-04 |
@@ -260,6 +263,7 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | conversation_relation | jev | jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 0.79 at coverage 0.71, n 24) |
 | coverage_check | claude:haiku | claude:haiku: acted-on accuracy 0.86 at coverage 1.00 (n 24) |
 | criteria_met | codex:luna | codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one |
+| description_met | jev | jev: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one; so did others, and Jev is the cheapest |
 | e2e_failure_cause | jev | jev: acted-on accuracy 1.00 at coverage 0.79 (n 24), a tie within 2 points that goes to Jev, the cheapest |
 | escalation_reason | jev | jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.63, n 24) |
 | event_class | claude:haiku | claude:haiku: acted-on accuracy 1.00 at coverage 0.86 (n 42) |
@@ -292,3 +296,4 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | pack | engine | effort | n | pass rate | mean turns | cost per case | measured at |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | slack_triage | claude:haiku | low | 3 | 100% | 2.0 | $0.0007 | 2026-11-03 |
+| slack_triage | codex:luna | low | 3 | 67% | 1.0 | n/a | 2026-11-03 |

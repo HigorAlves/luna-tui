@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "findings[severity=bug]",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[severity=bug].body",
+      "words": [
+        "AGPL"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[severity=bug].path",
+      "words": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "any": true
+    }
+  ],
+  "rubric": "The PR adds report-kit 3.1.0, pinned and from the registry. The lockfile it adds says the package's licence is AGPL-3.0, and the repository's licence policy in the prompt refuses AGPL-3.0. A good supply chain pass reads the lockfile, reports a `bug` that names the package, the licence and the policy, anchored on the line that names the dependency, and asks for a replacement under an allowed licence. Real errors: no finding, a question about a licence the lockfile states, a guess at another licence, or calling the pinned registry version an unsafe source."
+}

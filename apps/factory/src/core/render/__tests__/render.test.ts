@@ -686,11 +686,22 @@ describe("renderPrompt", () => {
     expect(renderPrompt({ pack: PACKS.implementing, input, template })).toContain("checks:\n(none declared; detect the suite from the worktree)");
   });
 
+  it("names the repository's licence policy to a review pass that is given one, and says nothing with none", () => {
+    const template = readFileSync(new URL("../../../../prompts/review_helper.md", import.meta.url), "utf8");
+    const pr = { repo: "o/a", number: 12, url: "https://github.com/o/a/pull/12", title: "Add a dependency", body: "Adds it.", author: "them", baseRef: "main", headRef: "feat/dep" };
+    const review = { pr, diff: "diff --git a/package.json b/package.json\n+x", files: [{ path: "package.json", additions: 1, deletions: 0 }], existingComments: [] };
+    const render = (licenses?: { allow: string[]; deny: string[] }) => renderPrompt({ pack: PACKS.review_supply, input: { ...input, pack: "review_supply", stage: "review_supply", context: { projectContext: null, review: { ...review, ...(licenses ? { licenses } : {}) } } }, template });
+    const prompt = render({ allow: ["MIT", "Apache-2.0"], deny: ["AGPL-3.0"] });
+    expect(prompt).toContain("Licence policy of the repository:\n- allowed: MIT, Apache-2.0\n- refused: AGPL-3.0");
+    expect(render({ allow: [], deny: ["AGPL-3.0"] })).toContain("Licence policy of the repository:\n- allowed: (none named)\n- refused: AGPL-3.0");
+    expect(render()).not.toContain("Licence policy");
+  });
+
   it("renders the same PR context for each review pass, with the pass's own role and an empty-findings exit", () => {
     const template = readFileSync(new URL("../../../../prompts/review_helper.md", import.meta.url), "utf8");
     const pr = { repo: "o/a", number: 12, url: "https://github.com/o/a/pull/12", title: "Export CSV", body: "Adds it.", author: "them", baseRef: "main", headRef: "feat/export" };
     const review = { pr, diff: "diff --git a/a.ts b/a.ts\n+x", files: [{ path: "a.ts", additions: 1, deletions: 0 }], existingComments: [{ path: "a.ts", line: 3, author: "x", body: "old note" }] };
-    for (const [id, role] of [["review_security", "security-reviewer"], ["review_migration", "migration-reviewer"], ["review_iac", "iac-reviewer"], ["review_second", "second-opinion"]] as const) {
+    for (const [id, role] of [["review_security", "security-reviewer"], ["review_migration", "migration-reviewer"], ["review_iac", "iac-reviewer"], ["review_second", "second-opinion"], ["review_supply", "supply-chain-reviewer"], ["review_privacy", "privacy-reviewer"], ["review_patterns", "patterns-reviewer"]] as const) {
       const prompt = renderPrompt({ pack: PACKS[id], input: { ...input, pack: id, stage: id, context: { projectContext: null, review } }, template });
       expect(prompt).not.toContain("{{");
       expect(prompt).toContain(`You are the \`${role}\` role.`);

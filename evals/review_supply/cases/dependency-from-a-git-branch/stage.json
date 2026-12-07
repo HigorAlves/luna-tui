@@ -1,0 +1,69 @@
+{
+  "schema": 3,
+  "stage": "review_supply",
+  "pack": "review_supply",
+  "attempt": 1,
+  "task": {
+    "id": "eval-review_supply-git-branch",
+    "title": "PR #51: Badge numbers for users",
+    "description": "PR https://example.com/example/shop/pull/51 by @user-1.example, feature/badges into main.",
+    "criteria": [
+      "PR #51 has a review with line-anchored findings"
+    ],
+    "repoPath": "fixtures/eval-api",
+    "branch": "feature/badges",
+    "source": {
+      "kind": "github_pr",
+      "repo": "example/shop",
+      "number": 51,
+      "url": "https://example.com/example/shop/pull/51",
+      "headRef": "feature/badges",
+      "baseRef": "main",
+      "authorAssociation": "CONTRIBUTOR"
+    }
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "review": {
+      "pr": {
+        "repo": "example/shop",
+        "number": 51,
+        "url": "https://example.com/example/shop/pull/51",
+        "title": "Badge numbers for users",
+        "body": "Adds badgeOf(id), a six-digit badge number, with the left-pad package.",
+        "author": "user-1.example",
+        "baseRef": "main",
+        "headRef": "feature/badges"
+      },
+      "diff": "${diff:seed..pr}",
+      "files": [
+        {
+          "path": "package.json",
+          "additions": 4,
+          "deletions": 1
+        },
+        {
+          "path": "src/users.js",
+          "additions": 7,
+          "deletions": 0
+        }
+      ],
+      "existingComments": []
+    }
+  },
+  "limits": {
+    "maxTurns": 25,
+    "timeoutMs": 600000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

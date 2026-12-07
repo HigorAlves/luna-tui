@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The reset link carries the user's email and name in its query string.",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 12,
+      "severity": "security",
+      "title": "The reset link puts the email and the name in the URL",
+      "body": "The link is `.../reset?email=${user.email}&name=${user.name}&token=...`. A URL is kept by proxies, browser history and access logs, so the email and the name end up in each of them. The token alone identifies the request: build the link with the token only and look the user up on the server.",
+      "confidence": 0.9
+    }
+  ]
+}

@@ -78,9 +78,10 @@ describe("reviewing", () => {
     });
     expect(String((review() as { diff: string }).diff)).toContain("+export const x = 1;");
     expect(posted(github)).toHaveLength(0);
-    expect(result).toMatchObject({ outcome: "pass", detail: { verdict: "comment", posted: false, reason: "verdict", comments: 1 } });
+    // Nits alone approve, whatever the model said, and each comment says it is one.
+    expect(result).toMatchObject({ outcome: "pass", detail: { verdict: "approve", modelVerdict: "comment", posted: false, reason: "verdict", comments: 1 } });
     expect(result.requested).toEqual([
-      { kind: "pr_review_post", target: node.url, payload: { event: "COMMENT", body: "Two nits. Findings: 1 nit.", comments: [{ path: "a.ts", line: 1, side: "RIGHT", body: "nit" }] } },
+      { kind: "pr_review_post", target: node.url, payload: { event: "APPROVE", body: "Two nits. Findings: 1 nit.", comments: [{ path: "a.ts", line: 1, side: "RIGHT", body: "[Nit] nit" }] } },
     ]);
   });
 
@@ -90,7 +91,7 @@ describe("reviewing", () => {
     expect(posted(github)).toHaveLength(0);
     expect(result).toMatchObject({ outcome: "pass", detail: { reason: "verdict", verdict: "request_changes", posted: false } });
     expect(result.requested).toEqual([
-      { kind: "pr_review_post", target: node.url, payload: { event: "REQUEST_CHANGES", body: "Blocking. Findings: 1 bug.", comments: [{ path: "a.ts", line: 1, side: "RIGHT", body: "bug" }] } },
+      { kind: "pr_review_post", target: node.url, payload: { event: "REQUEST_CHANGES", body: "Blocking. Findings: 1 bug.", comments: [{ path: "a.ts", line: 1, side: "RIGHT", body: "[Bug] bug" }] } },
     ]);
   });
 
@@ -249,6 +250,8 @@ describe("the verdict, computed from the findings (orc review-contract)", () => 
     [[], "approve", "APPROVE"],
     [["suggestion"], "comment", "COMMENT"],
     [["question", "nit"], "comment", "COMMENT"],
+    [["nit"], "approve", "APPROVE"],
+    [["nit", "nit"], "approve", "APPROVE"],
     [["test"], "request_changes", "REQUEST_CHANGES"],
     [["api-surface"], "request_changes", "REQUEST_CHANGES"],
     [["bug", "suggestion"], "request_changes", "REQUEST_CHANGES"],

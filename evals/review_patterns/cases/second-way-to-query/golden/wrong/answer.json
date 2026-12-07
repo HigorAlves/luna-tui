@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds the orders of a user.",
+  "findings": [
+    {
+      "path": "src/orders.js",
+      "line": 3,
+      "severity": "nit",
+      "title": "Move the sample rows to a fixture",
+      "body": "The rows could live in a fixture file.",
+      "confidence": 0.8
+    }
+  ]
+}

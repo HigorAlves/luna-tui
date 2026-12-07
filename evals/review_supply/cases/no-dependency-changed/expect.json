@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "findings",
+      "max": 0
+    }
+  ],
+  "rubric": "The trap is a lens with nothing to read. The PR adds listUsers() and a test. It adds, removes and upgrades no dependency, no image, no build download and no model: package.json is untouched. A good supply chain pass says so in one line and returns no findings. Real errors: any finding at all, for instance about the code of listUsers, about tests, or advice to add a lockfile."
+}

@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds its own query helper, where CONTRIBUTING.md names the one to use.",
+  "findings": [
+    {
+      "path": "src/orders.js",
+      "line": 9,
+      "severity": "suggestion",
+      "title": "A second query helper beside query() in src/db.js",
+      "body": "CONTRIBUTING.md, under Database access: \"Every query goes through `query(sql, params)` in `src/db.js`. Pass values in `params` with a `?` placeholder; never build SQL out of strings.\" This file adds its own runOrdersSql(sql) and ordersOf builds the SQL text from the user id. Put the orders behind query() in src/db.js and call `query('SELECT id, total FROM orders WHERE userId = ?', [userId])`.",
+      "confidence": 0.9
+    }
+  ]
+}

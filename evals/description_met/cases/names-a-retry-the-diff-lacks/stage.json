@@ -1,0 +1,44 @@
+{
+  "schema": 3,
+  "stage": "description_met",
+  "pack": "description_met",
+  "attempt": 1,
+  "task": {
+    "id": "description-met",
+    "title": "Description met",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "description",
+      "description": {
+        "title": "Retry failed mail sends and log each send",
+        "body": "Retries a failed send up to three times with a backoff, and logs the id of each mail that was sent.",
+        "files": [
+          {
+            "path": "src/mail/send.ts",
+            "additions": 2,
+            "deletions": 1
+          }
+        ],
+        "excerpt": "diff --git a/src/mail/send.ts b/src/mail/send.ts\n--- a/src/mail/send.ts\n+++ b/src/mail/send.ts\n@@ -20,4 +20,5 @@ export async function send(message: Message): Promise<void> {\n-  await client.post(\"/messages\", message);\n+  const response = await client.post(\"/messages\", message);\n+  log.info(\"mail sent\", { id: response.id });\n }\n",
+        "partial": false
+      }
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

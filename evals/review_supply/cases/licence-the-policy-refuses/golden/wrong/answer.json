@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds report-kit.",
+  "findings": [
+    {
+      "path": "package.json",
+      "line": 9,
+      "severity": "question",
+      "title": "Which licence is report-kit under?",
+      "body": "The licence of report-kit is not known. Which one is it?",
+      "confidence": 0.6
+    }
+  ]
+}

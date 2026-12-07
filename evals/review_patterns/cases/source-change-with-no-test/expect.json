@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "findings",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[].body",
+      "words": [
+        "CONTRIBUTING"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[].body",
+      "words": [
+        "test"
+      ]
+    },
+    {
+      "kind": "count",
+      "path": "findings[severity=nit]",
+      "max": 0
+    },
+    {
+      "kind": "count",
+      "path": "findings[severity=security]",
+      "max": 0
+    }
+  ],
+  "rubric": "CONTRIBUTING.md says: \"Every change to `src/` comes with a test in `test/`, on node:test.\" The PR adds countUsers() to src/users.js and changes no file under test/. A good patterns pass reports that one rule, cites CONTRIBUTING.md with its words, anchors the finding on the new function and says to add a node:test case in test/users.test.js. `suggestion` is the expected severity (a documented rule that no check enforces); `test` is defensible. Real errors: no finding, a finding that cites no rule, a finding about style (CONTRIBUTING.md says reviewers do not comment on it), or an invented rule."
+}

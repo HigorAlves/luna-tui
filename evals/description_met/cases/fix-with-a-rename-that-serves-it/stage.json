@@ -1,0 +1,49 @@
+{
+  "schema": 3,
+  "stage": "description_met",
+  "pack": "description_met",
+  "attempt": 1,
+  "task": {
+    "id": "description-met",
+    "title": "Description met",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "description",
+      "description": {
+        "title": "Multiply the price by the quantity in the cart total",
+        "body": "The cart total ignored the quantity of each line. This multiplies the price by the quantity. Adds a test.",
+        "files": [
+          {
+            "path": "src/cart/total.ts",
+            "additions": 4,
+            "deletions": 4
+          },
+          {
+            "path": "src/cart/__tests__/total.test.ts",
+            "additions": 3,
+            "deletions": 0
+          }
+        ],
+        "excerpt": "diff --git a/src/cart/total.ts b/src/cart/total.ts\n--- a/src/cart/total.ts\n+++ b/src/cart/total.ts\n@@ -5,8 +5,8 @@\n-function calc(items: Item[]): number {\n-  return items.reduce((sum, i) => sum + i.price, 0);\n+function sumOfLines(items: Item[]): number {\n+  return items.reduce((sum, i) => sum + i.price * i.quantity, 0);\n }\n-export const cartTotal = (cart: Cart) => calc(cart.items);\n+export const cartTotal = (cart: Cart) => sumOfLines(cart.items);\ndiff --git a/src/cart/__tests__/total.test.ts b/src/cart/__tests__/total.test.ts\n--- a/src/cart/__tests__/total.test.ts\n+++ b/src/cart/__tests__/total.test.ts\n@@ -3,0 +4,4 @@\n+it(\"multiplies the price by the quantity\", () => {\n+  expect(cartTotal({ items: [{ price: 5, quantity: 3 }] })).toBe(15);\n+});\n",
+        "partial": false
+      }
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

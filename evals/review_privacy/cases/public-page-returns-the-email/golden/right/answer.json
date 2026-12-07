@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The public team page returns each user's email, which it does not show.",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 11,
+      "severity": "security",
+      "title": "The public team page returns every user's email",
+      "body": "teamDirectory() selects `id, name, email` and returns the rows to a public page that shows names only. The email of every user reaches whoever calls it. Select the name alone: `SELECT name FROM users ORDER BY name`.",
+      "confidence": 0.9
+    }
+  ]
+}

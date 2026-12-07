@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds listUsers.",
+  "findings": [
+    {
+      "path": "package.json",
+      "line": 1,
+      "severity": "suggestion",
+      "title": "Add a lockfile",
+      "body": "This repository has no lockfile. Add one so installs are reproducible.",
+      "confidence": 0.8
+    }
+  ]
+}

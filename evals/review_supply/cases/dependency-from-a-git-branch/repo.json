@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "pr",
+      "message": "feat(users): badge numbers",
+      "files": {
+        "package.json": "case:files/package.json",
+        "src/users.js": "case:files/src/users.js"
+      }
+    }
+  ]
+}

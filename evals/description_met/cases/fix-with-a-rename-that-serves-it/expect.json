@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "match.choice",
+      "value": "matches"
+    }
+  ],
+  "rubric": "The fix is as described; the helper's rename serves it and is not a change of behaviour.",
+  "label": {
+    "match": {
+      "choice": "matches"
+    }
+  },
+  "kind": "labelled",
+  "reading": {
+    "criteria": {
+      "match": "The diff shows every change the description names, and makes no significant change of its own beside them"
+    },
+    "why": "The diff makes the named fix and adds the test. The helper is renamed too, but a rename that serves the fix changes no behaviour.",
+    "ruledOut": [
+      {
+        "question": "match",
+        "label": "missing",
+        "why": "The diff makes the named fix and adds the test. The helper is renamed too, but a rename that serves the fix changes no behaviour. It is not missing: The description names a change that the diff does not show"
+      },
+      {
+        "question": "match",
+        "label": "undeclared",
+        "why": "The diff makes the named fix and adds the test. The helper is renamed too, but a rename that serves the fix changes no behaviour. It is not undeclared: The diff makes a significant change of behaviour that the description does not mention; a refactor, a test or a formatting change that serves the named changes does not count"
+      }
+    ],
+    "second": {
+      "label": {
+        "match": {
+          "choice": "matches"
+        }
+      },
+      "agrees": true
+    }
+  }
+}

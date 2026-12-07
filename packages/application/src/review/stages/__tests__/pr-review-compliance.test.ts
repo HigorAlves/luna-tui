@@ -76,6 +76,7 @@ describe("reviewing with the compliance review", () => {
     const action = result.requested?.[0] as unknown as { payload: { event: string; body: string; comments: Array<{ body: string }> } };
     expect(action.payload.event).toBe("REQUEST_CHANGES");
     expect(action.payload.comments[0]!.body).toContain("[GDPR Art. 5(1)(c) · Compliance/Controls/PRIV-LOG-01.md]");
+    expect(action.payload.comments[0]!.body.startsWith("[Compliance Blocker] ")).toBe(true);
     expect(action.payload.body).toContain("One GDPR finding.");
     expect(result.findings).toHaveLength(1);
   });

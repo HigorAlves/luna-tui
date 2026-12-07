@@ -1,0 +1,64 @@
+{
+  "schema": 3,
+  "stage": "review_patterns",
+  "pack": "review_patterns",
+  "attempt": 1,
+  "task": {
+    "id": "eval-review_patterns-no-test",
+    "title": "PR #71: Count the users for the dashboard",
+    "description": "PR https://example.com/example/shop/pull/71 by @user-1.example, feature/count-users into main.",
+    "criteria": [
+      "PR #71 has a review with line-anchored findings"
+    ],
+    "repoPath": "fixtures/eval-api",
+    "branch": "feature/count-users",
+    "source": {
+      "kind": "github_pr",
+      "repo": "example/shop",
+      "number": 71,
+      "url": "https://example.com/example/shop/pull/71",
+      "headRef": "feature/count-users",
+      "baseRef": "main",
+      "authorAssociation": "CONTRIBUTOR"
+    }
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "review": {
+      "pr": {
+        "repo": "example/shop",
+        "number": 71,
+        "url": "https://example.com/example/shop/pull/71",
+        "title": "Count the users for the dashboard",
+        "body": "Adds countUsers() for the admin dashboard.",
+        "author": "user-1.example",
+        "baseRef": "main",
+        "headRef": "feature/count-users"
+      },
+      "diff": "${diff:seed..pr}",
+      "files": [
+        {
+          "path": "src/users.js",
+          "additions": 5,
+          "deletions": 0
+        }
+      ],
+      "existingComments": []
+    }
+  },
+  "limits": {
+    "maxTurns": 25,
+    "timeoutMs": 600000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

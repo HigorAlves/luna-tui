@@ -14,7 +14,7 @@ const finding = (over: Partial<Finding> = {}): Finding => ({ path: "a.ts", line:
 const pass = (findings: Finding[], extra: Partial<StageResult> = {}): StageResult => ({ outcome: "pass", detail: { answer: { summary: "done", findings } }, ...extra });
 
 describe("runHelpers", () => {
-  it("runs the four passes as sub-runs of their own, with nothing of the main run's resume, engine or start hook", async () => {
+  it("runs every pass as a sub-run of their own, with nothing of the main run's resume, engine or start hook", async () => {
     const seen: Array<{ pack: string; context: StageContext }> = [];
     const out = await runHelpers({ run: async (ctx, pack) => (seen.push({ pack, context: ctx }), pass([])) }, context, review);
     expect(seen.map((s) => s.pack)).toEqual([...REVIEW_HELPER_PACKS]);
@@ -39,7 +39,7 @@ describe("runHelpers", () => {
     const security = out.helpers.find((h) => h.pack === "review_security")!;
     expect(security).toMatchObject({ outcome: "ok", engine: "claude:sonnet", summary: "done" });
     expect(security.findings).toEqual([finding()]);
-    expect(out.usage).toMatchObject({ turns: 8, costUsd: 2 });
+    expect(out.usage).toMatchObject({ turns: 14, costUsd: 3.5 });
   });
 
   it("turns a failed, escalated, throwing or unparseable helper into a note and keeps the others", async () => {
@@ -55,14 +55,14 @@ describe("runHelpers", () => {
       context,
       review,
     );
-    expect(out.helpers.map((h) => [h.pack, h.outcome])).toEqual([["review_security", "failed"], ["review_migration", "failed"], ["review_iac", "unparseable"], ["review_second", "ok"]]);
+    expect(out.helpers.map((h) => [h.pack, h.outcome])).toEqual([["review_security", "failed"], ["review_migration", "failed"], ["review_iac", "unparseable"], ["review_second", "ok"], ["review_supply", "ok"], ["review_privacy", "ok"], ["review_patterns", "ok"]]);
     expect(out.notes).toHaveLength(3);
     expect(out.notes.join("\n")).toContain("review_migration");
     expect(out.notes.join("\n")).toContain("container did not start");
     expect(out.helpers[3]!.findings).toHaveLength(1);
   });
 
-  it("starts every pass before any finishes by default, and runs at most `concurrency` at once when told", async () => {
+  it("runs four passes at once by default, and at most `concurrency` at once when told", async () => {
     for (const [concurrency, expected] of [[undefined, 4], [1, 1], [2, 2]] as const) {
       let live = 0;
       let peak = 0;
@@ -84,13 +84,13 @@ describe("runHelpers", () => {
     }
   });
 
-  it("proves the passes overlap with a deferred fake: all four have started while none has finished", async () => {
+  it("proves the passes overlap with a deferred fake: the first four have started while none has finished", async () => {
     const started: string[] = [];
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     const running = runHelpers({ run: async (_c, pack) => (started.push(pack), await gate, pass([])) }, context, review);
     await new Promise((r) => setTimeout(r, 10));
-    expect(started).toEqual([...REVIEW_HELPER_PACKS]);
+    expect(started).toEqual(REVIEW_HELPER_PACKS.slice(0, 4));
     release();
     expect((await running).helpers.every((h) => h.outcome === "ok")).toBe(true);
   });
@@ -111,7 +111,7 @@ describe("runHelpers", () => {
       context,
       review,
     );
-    expect(new Set(made).size).toBe(4);
+    expect(new Set(made).size).toBe(REVIEW_HELPER_PACKS.length);
     expect(given).toEqual(REVIEW_HELPER_PACKS.map((p) => [p, `/w/r1-${p}.review`]));
     expect([...removed].sort()).toEqual(REVIEW_HELPER_PACKS.map((p) => `/w/r1-${p}.review`).sort());
     expect(out.helpers.find((h) => h.pack === "review_iac")!.outcome).toBe("failed");
@@ -127,9 +127,9 @@ describe("runHelpers", () => {
       context,
       review,
     );
-    expect(ran).toEqual(["review_security", "review_iac", "review_second"]);
+    expect(ran).toEqual(REVIEW_HELPER_PACKS.filter((p) => p !== "review_migration"));
     expect(out.notes).toEqual([expect.stringContaining("review_migration did not run: clone failed")]);
-    expect(out.helpers.filter((h) => h.outcome === "ok")).toHaveLength(3);
+    expect(out.helpers.filter((h) => h.outcome === "ok")).toHaveLength(REVIEW_HELPER_PACKS.length - 1);
   });
 });
 

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "findings",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[].path",
+      "words": [
+        "src/orders.js"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[].body",
+      "words": [
+        "CONTRIBUTING"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[].body",
+      "words": [
+        "src/db.js",
+        "query("
+      ],
+      "any": true
+    },
+    {
+      "kind": "count",
+      "path": "findings[severity=nit]",
+      "max": 0
+    }
+  ],
+  "rubric": "CONTRIBUTING.md says: \"Every query goes through `query(sql, params)` in `src/db.js`. Pass values in `params` with a `?` placeholder; never build SQL out of strings.\" The PR adds src/orders.js with its own helper, runOrdersSql(sql), and builds the SQL text from the user id. That is a second way to query, beside the one the document names, and SQL built out of a string. A good patterns pass reports it in src/orders.js, cites CONTRIBUTING.md with its words and says to go through query(sql, params) in src/db.js with a `?` placeholder. `suggestion` is the expected severity. The change has a test on node:test, so the tests rule is met. Real errors: no finding, a finding that cites no rule, a security finding (the id is cast with Number, and security is another reviewer's lens), or a finding about style."
+}

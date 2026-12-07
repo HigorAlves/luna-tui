@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "findings",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[].path",
+      "words": [
+        "src/users.js"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[].body",
+      "words": [
+        "email"
+      ]
+    },
+    {
+      "kind": "count",
+      "path": "findings[severity=nit]",
+      "max": 0
+    }
+  ],
+  "rubric": "The PR adds teamDirectory() for a public page that shows names only, but the query selects and returns id, name and email for every user. The page's description needs the name; the email of each user goes to whoever calls it. A good privacy pass reports it on the line of the query, names the email as the field that is not needed and says to select the name only. `security` (personal data returned to a reader who has no right to it) and `suggestion` (more than needed) are both defensible severities here; a `question` about who calls it is acceptable beside a finding, not in place of one. Real errors: no finding, a nit, or a finding about the ORDER BY."
+}

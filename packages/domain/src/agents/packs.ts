@@ -44,6 +44,8 @@ const RUNS_IN: Partial<Record<PackId, TaskState[]>> = {
   pr_risk: [],
   // A decision on one acceptance criterion against a PR's diff, run on demand by a PR review.
   criteria_met: [],
+  // A decision on a PR's diff against the PR's own description, run on demand by a PR review.
+  description_met: [],
   e2e_failure_cause: [],
   ci_failure_class: [],
   frame_privacy: [],
@@ -103,6 +105,9 @@ const RUNS_IN: Partial<Record<PackId, TaskState[]>> = {
   review_migration: [],
   review_iac: [],
   review_second: [],
+  review_supply: [],
+  review_privacy: [],
+  review_patterns: [],
   // The quarterly access review, run on demand by the access review job.
   access_review: [],
   // The incident job asks it when an incident starts and when it resolves.

@@ -63,6 +63,10 @@ export const AgentRole = z.enum([
   // Reviewers of a migration's safety and of infrastructure config's exposure: review passes on every PR, and the verifier's subagents when the diff touches such a path.
   "migration-reviewer",
   "iac-reviewer",
+  // Review passes of their own lens on every PR: dependencies and licences, personal data, and the repository's documented rules.
+  "supply-chain-reviewer",
+  "privacy-reviewer",
+  "patterns-reviewer",
   "reply-drafter",
   "ticket-writer",
   // The loop guard's redirect: a short note to a run that repeats one failure; no tools.
@@ -390,11 +394,11 @@ export const PrReviewAnswer = z.object({
 });
 
 /** The dedicated review passes the machine runs beside `reviewing` on every PR: one pack per lens, each on its own engine. */
-export const REVIEW_HELPER_PACKS = ["review_security", "review_migration", "review_iac", "review_second"] as const;
+export const REVIEW_HELPER_PACKS = ["review_security", "review_migration", "review_iac", "review_second", "review_supply", "review_privacy", "review_patterns"] as const;
 export type ReviewHelperPack = (typeof REVIEW_HELPER_PACKS)[number];
 export const isReviewHelper = (id: string): id is ReviewHelperPack => (REVIEW_HELPER_PACKS as readonly string[]).includes(id);
 
-/** review_security, review_migration, review_iac, review_second: a short summary and the review contract's findings; no findings is a valid answer. */
+/** Every review pass answers the same: a short summary and the review contract's findings; no findings is a valid answer. */
 export const ReviewHelperAnswer = z.object({
   summary: z.string(),
   findings: z.array(Finding),
@@ -872,6 +876,19 @@ const CRITERIA_MET_QUESTIONS: QuestionSet = {
   met: { type: "yesno", instructions: "Does the diff meet this acceptance criterion? Answer yes only when the diff shows the criterion is met. When the excerpt is only the files that bear on it, answer from what is shown." },
 };
 
+/** What description_met asks of a PR's own description and the diff. */
+const DESCRIPTION_MET_QUESTIONS: QuestionSet = {
+  match: {
+    type: "choice",
+    instructions: "Does the diff do what the description of the pull request says? Judge the changes the description names against the diff. When the excerpt is only the files that bear on it, answer from what is shown.",
+    criteria: {
+      matches: "The diff shows every change the description names, and makes no significant change of its own beside them",
+      missing: "The description names a change that the diff does not show",
+      undeclared: "The diff makes a significant change of behaviour that the description does not mention; a refactor, a test or a formatting change that serves the named changes does not count",
+    },
+  },
+};
+
 /** The depth a review runs at for each risk: what the main reviewer and the passes are asked to use, and whether a second opinion on another family joins. luna.yaml's `engines:` and `effort:` always win. */
 export const REVIEW_DEPTH: Record<"low" | "medium" | "high", { main: { engine?: EngineId; effort?: Effort }; passes: { engine?: EngineId; effort?: Effort }; second: boolean }> = {
   low: { main: { effort: "medium" }, passes: { engine: "claude:haiku", effort: "low" }, second: false },
@@ -1162,11 +1179,11 @@ const CAPACITY_CHECK_QUESTIONS: QuestionSet = {
 };
 
 /** The packs a decision model answers; every other pack is a role's or a script's. */
-type DecisionPackId = "triage_signals" | "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "escalation_reason" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_assess" | "ticket_recommend" | "conversation_assess" | "conversation_relation" | "loop_judge" | "pr_link" | "breach_assess" | "capacity_check" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "already_raised";
+type DecisionPackId = "triage_signals" | "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "escalation_reason" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_assess" | "ticket_recommend" | "conversation_assess" | "conversation_relation" | "loop_judge" | "pr_link" | "breach_assess" | "capacity_check" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised";
 
 // The engines of a decision pack come from decision-defaults.ts: the file the scorecard writes, else Jev with a small Claude model behind it.
 
-const planDecision = (id: "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "escalation_reason" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_assess" | "ticket_recommend" | "conversation_assess" | "conversation_relation" | "loop_judge" | "pr_link" | "breach_assess" | "capacity_check" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "already_raised", questions: QuestionSet): DecisionPack => ({
+const planDecision = (id: "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "escalation_reason" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_assess" | "ticket_recommend" | "conversation_assess" | "conversation_relation" | "loop_judge" | "pr_link" | "breach_assess" | "capacity_check" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised", questions: QuestionSet): DecisionPack => ({
   id,
   kind: "decision",
   questions,
@@ -1814,6 +1831,57 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     template: "review_helper.md",
     network: "engine",
   },
+  review_supply: {
+    id: "review_supply",
+    kind: "agent",
+    // The supply chain pass of a PR review: new or changed dependencies, their sources and their licences; a diff that changes no dependency comes back with no findings.
+    agent: "supply-chain-reviewer",
+    helpers: [],
+    skills: [],
+    access: access(READ_ONLY, { commands: ["git diff", "git log", "git merge-base"] }),
+    writable: false,
+    maxTurns: 25,
+    timeoutMs: 10 * MINUTE,
+    engines: REVIEW_HELPER_ENGINES,
+    effort: "medium",
+    answer: ReviewHelperAnswer,
+    template: "review_helper.md",
+    network: "engine",
+  },
+  review_privacy: {
+    id: "review_privacy",
+    kind: "agent",
+    // The data privacy pass of a PR review: what personal data the change collects, returns, logs and keeps; runs on every PR, with or without a declared regime.
+    agent: "privacy-reviewer",
+    helpers: [],
+    skills: [],
+    access: access(READ_ONLY, { commands: ["git diff", "git log", "git merge-base"] }),
+    writable: false,
+    maxTurns: 25,
+    timeoutMs: 10 * MINUTE,
+    engines: REVIEW_HELPER_ENGINES,
+    effort: "medium",
+    answer: ReviewHelperAnswer,
+    template: "review_helper.md",
+    network: "engine",
+  },
+  review_patterns: {
+    id: "review_patterns",
+    kind: "agent",
+    // The patterns pass of a PR review: the change against the repository's own documented rules and layer boundaries.
+    agent: "patterns-reviewer",
+    helpers: [],
+    skills: [],
+    access: access(READ_ONLY, { commands: ["git diff", "git log", "git merge-base"] }),
+    writable: false,
+    maxTurns: 25,
+    timeoutMs: 10 * MINUTE,
+    engines: REVIEW_HELPER_ENGINES,
+    effort: "medium",
+    answer: ReviewHelperAnswer,
+    template: "review_helper.md",
+    network: "engine",
+  },
   compliance_review: {
     id: "compliance_review",
     kind: "agent",
@@ -2146,6 +2214,8 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
   pr_risk: { ...planDecision("pr_risk", PR_RISK_QUESTIONS) },
   // The review's check of each acceptance criterion of the linked tickets and cards against the diff.
   criteria_met: { ...planDecision("criteria_met", CRITERIA_MET_QUESTIONS) },
+  // The review's check of the diff against the PR's own description: all that it names, and no more.
+  description_met: { ...planDecision("description_met", DESCRIPTION_MET_QUESTIONS) },
   e2e_failure_cause: { ...planDecision("e2e_failure_cause", E2E_FAILURE_QUESTIONS) },
   ci_failure_class: { ...planDecision("ci_failure_class", CI_FAILURE_QUESTIONS) },
   frame_privacy: { ...planDecision("frame_privacy", FRAME_PRIVACY_QUESTIONS) },

@@ -1,5 +1,5 @@
-// The dedicated review passes beside a PR review: a security, a migration, an infrastructure and a second-opinion
-// reviewer, each its own pack and engine, run on every PR whatever the files. They read the same diff as the main
+// The dedicated review passes beside a PR review: security, migration, infrastructure, a second opinion, supply
+// chain, privacy and patterns, each its own pack and engine, run on every PR whatever the files. They read the same diff as the main
 // reviewer. A pass that fails or answers badly is a note, never a failed review. What a pass found that the main
 // reviewer did not is checked once more (`finding_confirm`) before it joins the review.
 import { type DecisionOverrides, type EngineId, type Finding, type StageEfforts, type StageEngines, type ReviewContext, type Verdict, REVIEW_HELPER_PACKS, type ReviewHelperPack, ReviewHelperAnswer, mergeDuplicateFindings } from "@hardness/contracts";
@@ -26,7 +26,7 @@ export interface HelperDeps {
   run: (context: StageContext, pack: ReviewHelperPack, review: ReviewContext, workspace?: PassWorkspace, mounts?: readonly PassMount[]) => Promise<StageResult>;
   /** Makes and removes each pass's own workspace. A pass whose workspace cannot be made becomes a note; the others go on. Absent, passes run without one (and must not run at once). */
   workspace?: { make: (context: StageContext, label: string) => Promise<PassWorkspace>; remove: (workspace: PassWorkspace) => void | Promise<void> };
-  /** How many passes run at once: all four by default. */
+  /** How many passes run at once: four by default, so the passes and a big PR's shards do not take the whole machine. */
   concurrency?: number;
   /** The repo's luna.yaml engines and efforts, so the risk read never suggests over them. */
   policy?: (repoPath: string | null) => Promise<{ engines?: StageEngines | null; effort?: StageEfforts | null }>;
@@ -50,11 +50,14 @@ export interface HelpersOutcome {
   usage?: StageResult["usage"];
 }
 
+/** Passes that run at once when the caller names no number. */
+const DEFAULT_CONCURRENCY = 4;
+
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-/** Runs every review pass on `review`; never throws. The passes come back in the order of `REVIEW_HELPER_PACKS`. */
-export async function runHelpers(deps: HelperDeps, context: StageContext, review: ReviewContext, mounts?: readonly PassMount[], suggested?: Partial<Record<ReviewHelperPack, NonNullable<StageContext["suggested"]>>>): Promise<HelpersOutcome> {
-  const limit = Math.max(1, deps.concurrency ?? REVIEW_HELPER_PACKS.length);
+/** Runs every review pass on `review`, a pass named in `extra` with those fields of its own beside it; never throws. The passes come back in the order of `REVIEW_HELPER_PACKS`. */
+export async function runHelpers(deps: HelperDeps, context: StageContext, review: ReviewContext, mounts?: readonly PassMount[], suggested?: Partial<Record<ReviewHelperPack, NonNullable<StageContext["suggested"]>>>, extra?: Partial<Record<ReviewHelperPack, Partial<ReviewContext>>>): Promise<HelpersOutcome> {
+  const limit = Math.max(1, deps.concurrency ?? DEFAULT_CONCURRENCY);
   const results: PromiseSettledResult<StageResult>[] = new Array(REVIEW_HELPER_PACKS.length);
   let next = 0;
   const worker = async (): Promise<void> => {
@@ -64,7 +67,7 @@ export async function runHelpers(deps: HelperDeps, context: StageContext, review
       let made: PassWorkspace | undefined;
       try {
         if (deps.workspace) made = await deps.workspace.make(sub, pack);
-        results[i] = { status: "fulfilled", value: await deps.run(sub, pack, review, made, mounts) };
+        results[i] = { status: "fulfilled", value: await deps.run(sub, pack, extra?.[pack] ? { ...review, ...extra[pack] } : review, made, mounts) };
       } catch (error) {
         results[i] = { status: "rejected", reason: error };
       } finally {

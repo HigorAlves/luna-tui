@@ -202,7 +202,7 @@ describe("a diff too big for one reviewer", () => {
   it("hands the four passes the whole PR once, as files in a read-only mount, with no diff inline and no shard workspace", async () => {
     const { run, log } = setup();
     await run(context);
-    expect(log.passRuns).toHaveLength(4);
+    expect(log.passRuns).toHaveLength(7);
     expect(log.written).toHaveLength(1);
     expect(log.written[0]!.paths).toHaveLength(12);
     expect(log.written[0]!.whole).toContain("m6/b.ts");

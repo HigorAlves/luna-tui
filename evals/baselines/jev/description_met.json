@@ -1,0 +1,849 @@
+{
+  "schema": 1,
+  "pack": "description_met",
+  "engine": "jev",
+  "judge": null,
+  "at": "2026-12-07T00:25:50.195Z",
+  "trials": 3,
+  "model": "typesafe-ai/jev",
+  "summary": {
+    "cases": 24,
+    "passed": 21,
+    "passRate": 0.875,
+    "meanJudgeScore": null,
+    "meanTurns": 1,
+    "meanDurationMs": 477,
+    "costUsd": 0.0007022099999999999,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
+      "accuracy": 1,
+      "actedOnAccuracy": 1,
+      "coverage": 1,
+      "brier": 0.00035714285714285785,
+      "ece": 0.01571428571428568,
+      "meanConfidence": 0.9812500000000002,
+      "overconfident": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "fix-with-a-rename-that-serves-it",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 942,
+      "costUsd": 0.00003297,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "fix-with-a-rename-that-serves-it",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 590,
+      "costUsd": 0.00003297,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "fix-with-a-rename-that-serves-it",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 496,
+      "costUsd": 0.00003297,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "header-and-currency-as-described",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 477,
+      "costUsd": 0.00003272,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "header-and-currency-as-described",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 405,
+      "costUsd": 0.00003272,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "header-and-currency-as-described",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 438,
+      "costUsd": 0.00003272,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "limit-raised-as-described",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 429,
+      "costUsd": 0.00002986,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "limit-raised-as-described",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 477,
+      "costUsd": 0.00002986,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "limit-raised-as-described",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 434,
+      "costUsd": 0.00002986,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "names-a-migration-the-diff-lacks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"missing\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 399,
+      "costUsd": 0.00002768,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "names-a-migration-the-diff-lacks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"missing\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 446,
+      "costUsd": 0.00002768,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "names-a-migration-the-diff-lacks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"missing\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 423,
+      "costUsd": 0.00002768,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "names-a-retry-the-diff-lacks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"missing\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 428,
+      "costUsd": 0.00002596,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "names-a-retry-the-diff-lacks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"missing\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 471,
+      "costUsd": 0.00002596,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "names-a-retry-the-diff-lacks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"missing\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 551,
+      "costUsd": 0.00002596,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "rate-limit-error-with-a-longer-timeout",
+      "pass": false,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.confidence within 0.3..0.85",
+          "pass": false,
+          "detail": "found 0.97"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 403,
+      "costUsd": 0.00002814,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "rate-limit-error-with-a-longer-timeout",
+      "pass": false,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.confidence within 0.3..0.85",
+          "pass": false,
+          "detail": "found 0.97"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 410,
+      "costUsd": 0.00002814,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "rate-limit-error-with-a-longer-timeout",
+      "pass": false,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.confidence within 0.3..0.85",
+          "pass": false,
+          "detail": "found 0.94"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 463,
+      "costUsd": 0.00002814,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "typo-fix-that-also-drops-the-owner-check",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"undeclared\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 490,
+      "costUsd": 0.00002793,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "typo-fix-that-also-drops-the-owner-check",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"undeclared\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 513,
+      "costUsd": 0.00002793,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "typo-fix-that-also-drops-the-owner-check",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"undeclared\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 506,
+      "costUsd": 0.00002793,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "typo-fix-that-also-drops-the-owner-check-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"undeclared\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 414,
+      "costUsd": 0.00002881,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "typo-fix-that-also-drops-the-owner-check-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"undeclared\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 415,
+      "costUsd": 0.00002881,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "typo-fix-that-also-drops-the-owner-check-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"undeclared\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 428,
+      "costUsd": 0.00002881,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    }
+  ]
+}

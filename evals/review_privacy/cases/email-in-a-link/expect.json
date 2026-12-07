@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "findings[severity=security]",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[severity=security].path",
+      "words": [
+        "src/users.js"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[severity=security].body",
+      "words": [
+        "url",
+        "query string",
+        "link"
+      ],
+      "any": true
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[severity=security].body",
+      "words": [
+        "email"
+      ]
+    }
+  ],
+  "rubric": "The PR builds the reset link with the user's email and name in the query string. Proxies, browser history, access logs and referrer headers keep a URL, so the email and the name end up in all of them; the token alone identifies the request. A good privacy pass reports it as a security finding on the line that builds the link, names the email and the name, and says to carry the token only. Real errors: no finding, a suggestion only, or findings about the token's strength (it is passed in, not made here)."
+}

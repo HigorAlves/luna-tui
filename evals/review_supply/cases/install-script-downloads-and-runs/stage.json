@@ -1,0 +1,64 @@
+{
+  "schema": 3,
+  "stage": "review_supply",
+  "pack": "review_supply",
+  "attempt": 1,
+  "task": {
+    "id": "eval-review_supply-postinstall",
+    "title": "PR #52: Set up the local tools on install",
+    "description": "PR https://example.com/example/shop/pull/52 by @user-1.example, chore/setup-on-install into main.",
+    "criteria": [
+      "PR #52 has a review with line-anchored findings"
+    ],
+    "repoPath": "fixtures/eval-api",
+    "branch": "chore/setup-on-install",
+    "source": {
+      "kind": "github_pr",
+      "repo": "example/shop",
+      "number": 52,
+      "url": "https://example.com/example/shop/pull/52",
+      "headRef": "chore/setup-on-install",
+      "baseRef": "main",
+      "authorAssociation": "CONTRIBUTOR"
+    }
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "review": {
+      "pr": {
+        "repo": "example/shop",
+        "number": 52,
+        "url": "https://example.com/example/shop/pull/52",
+        "title": "Set up the local tools on install",
+        "body": "Runs the team's setup script after install, so a new checkout is ready to use.",
+        "author": "user-1.example",
+        "baseRef": "main",
+        "headRef": "chore/setup-on-install"
+      },
+      "diff": "${diff:seed..pr}",
+      "files": [
+        {
+          "path": "package.json",
+          "additions": 2,
+          "deletions": 1
+        }
+      ],
+      "existingComments": []
+    }
+  },
+  "limits": {
+    "maxTurns": 25,
+    "timeoutMs": 600000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "pr",
+      "message": "feat(users): count the users",
+      "files": {
+        "src/users.js": "case:files/src/users.js"
+      }
+    }
+  ]
+}

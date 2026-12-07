@@ -1,0 +1,49 @@
+{
+  "schema": 3,
+  "stage": "description_met",
+  "pack": "description_met",
+  "attempt": 1,
+  "task": {
+    "id": "description-met",
+    "title": "Description met",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "description",
+      "description": {
+        "title": "Export orders with a header and the currency",
+        "body": "Adds a header line to the orders CSV export and a currency column for each order. A test covers both.",
+        "files": [
+          {
+            "path": "src/orders/export.ts",
+            "additions": 3,
+            "deletions": 1
+          },
+          {
+            "path": "src/orders/__tests__/export.test.ts",
+            "additions": 3,
+            "deletions": 0
+          }
+        ],
+        "excerpt": "diff --git a/src/orders/export.ts b/src/orders/export.ts\n--- a/src/orders/export.ts\n+++ b/src/orders/export.ts\n@@ -10,3 +10,9 @@ export function exportOrders(orders: Order[]): string {\n-  return orders.map((o) => `${o.id},${o.total}`).join(\"\\n\");\n+  const header = \"id,total,currency\";\n+  const rows = orders.map((o) => `${o.id},${o.total},${o.currency}`);\n+  return [header, ...rows].join(\"\\n\");\n }\ndiff --git a/src/orders/__tests__/export.test.ts b/src/orders/__tests__/export.test.ts\n--- a/src/orders/__tests__/export.test.ts\n+++ b/src/orders/__tests__/export.test.ts\n@@ -4,0 +5,6 @@\n+it(\"writes a header line and the currency of each order\", () => {\n+  expect(exportOrders([{ id: 1, total: 10, currency: \"EUR\" }])).toBe(\"id,total,currency\\n1,10,EUR\");\n+});\n",
+        "partial": false
+      }
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

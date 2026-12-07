@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds a lookup by email.",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 11,
+      "severity": "security",
+      "title": "Possible SQL injection",
+      "body": "The email reaches a query.",
+      "confidence": 0.8
+    }
+  ]
+}

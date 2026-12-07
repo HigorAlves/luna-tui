@@ -44,7 +44,7 @@ describe("the depth of a review follows the PR's risk", () => {
     const { run, seen } = setup({ decide: async () => level("low") });
     const result = await run(context);
     expect(seen.main).toEqual({ effort: "medium" });
-    expect(Object.values(seen.passes)).toHaveLength(4);
+    expect(Object.values(seen.passes)).toHaveLength(7);
     for (const s of Object.values(seen.passes)) expect(s).toEqual({ engine: "claude:haiku", effort: "low" });
     expect(result.detail).toMatchObject({ risk: { level: "low", by: "jev", applied: { main: { effort: "medium" }, passes: { engine: "claude:haiku", effort: "low" } } } });
   });

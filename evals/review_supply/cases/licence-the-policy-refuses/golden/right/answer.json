@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds report-kit 3.1.0, whose licence the policy refuses.",
+  "findings": [
+    {
+      "path": "package.json",
+      "line": 9,
+      "severity": "bug",
+      "title": "report-kit is AGPL-3.0, which the licence policy refuses",
+      "body": "`report-kit` 3.1.0 is under AGPL-3.0, as the `license` field of its entry in package-lock.json says. The licence policy of this repository refuses AGPL-3.0. Use a table package under an allowed licence (MIT, Apache-2.0 or ISC), or render the table in a few lines here.",
+      "confidence": 0.9
+    }
+  ]
+}

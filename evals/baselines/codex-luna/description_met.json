@@ -1,0 +1,849 @@
+{
+  "schema": 1,
+  "pack": "description_met",
+  "engine": "codex:luna",
+  "judge": null,
+  "at": "2026-12-07T00:24:53.568Z",
+  "trials": 3,
+  "model": "gpt-6-luna-fast",
+  "summary": {
+    "cases": 24,
+    "passed": 21,
+    "passRate": 0.875,
+    "meanJudgeScore": null,
+    "meanTurns": 1,
+    "meanDurationMs": 3467.375,
+    "costUsd": null,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
+      "accuracy": 1,
+      "actedOnAccuracy": 1,
+      "coverage": 1,
+      "brier": 0.00009523809523809543,
+      "ece": 0.008571428571428563,
+      "meanConfidence": 0.9904166666666665,
+      "overconfident": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "fix-with-a-rename-that-serves-it",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4238,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "fix-with-a-rename-that-serves-it",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3346,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "fix-with-a-rename-that-serves-it",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4540,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "header-and-currency-as-described",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3099,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "header-and-currency-as-described",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3152,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "header-and-currency-as-described",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3111,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "limit-raised-as-described",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3298,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "limit-raised-as-described",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3226,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "limit-raised-as-described",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"matches\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3069,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "names-a-migration-the-diff-lacks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"missing\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3128,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "names-a-migration-the-diff-lacks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"missing\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3435,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "names-a-migration-the-diff-lacks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"missing\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3456,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "names-a-retry-the-diff-lacks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"missing\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3109,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "names-a-retry-the-diff-lacks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"missing\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4511,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "names-a-retry-the-diff-lacks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"missing\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3315,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "rate-limit-error-with-a-longer-timeout",
+      "pass": false,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.confidence within 0.3..0.85",
+          "pass": false,
+          "detail": "found 0.99"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4596,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "rate-limit-error-with-a-longer-timeout",
+      "pass": false,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.confidence within 0.3..0.85",
+          "pass": false,
+          "detail": "found 0.97"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3244,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "rate-limit-error-with-a-longer-timeout",
+      "pass": false,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.confidence within 0.3..0.85",
+          "pass": false,
+          "detail": "found 0.99"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3304,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "typo-fix-that-also-drops-the-owner-check",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"undeclared\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4072,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "typo-fix-that-also-drops-the-owner-check",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"undeclared\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3199,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "typo-fix-that-also-drops-the-owner-check",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"undeclared\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2970,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "typo-fix-that-also-drops-the-owner-check-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"undeclared\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3447,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "typo-fix-that-also-drops-the-owner-check-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"undeclared\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3171,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "typo-fix-that-also-drops-the-owner-check-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the description_met schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"undeclared\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3181,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    }
+  ]
+}

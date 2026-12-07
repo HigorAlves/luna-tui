@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "match.choice",
+      "value": "missing"
+    }
+  ],
+  "rubric": "The description names a database migration; the diff has the field and the route change but no migration file.",
+  "label": {
+    "match": {
+      "choice": "missing"
+    }
+  },
+  "kind": "labelled",
+  "reading": {
+    "criteria": {
+      "match": "The description names a change that the diff does not show"
+    },
+    "why": "The diff adds the field and saves it, but it has no migration file, which the description names.",
+    "ruledOut": [
+      {
+        "question": "match",
+        "label": "matches",
+        "why": "The diff adds the field and saves it, but it has no migration file, which the description names. It is not matches: The diff shows every change the description names, and makes no significant change of its own beside them"
+      },
+      {
+        "question": "match",
+        "label": "undeclared",
+        "why": "The diff adds the field and saves it, but it has no migration file, which the description names. It is not undeclared: The diff makes a significant change of behaviour that the description does not mention; a refactor, a test or a formatting change that serves the named changes does not count"
+      }
+    ],
+    "second": {
+      "label": {
+        "match": {
+          "choice": "missing"
+        }
+      },
+      "agrees": true
+    }
+  }
+}

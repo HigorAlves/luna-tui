@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds a function to src/ with no test, against CONTRIBUTING.md.",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 10,
+      "severity": "suggestion",
+      "title": "countUsers has no test, which CONTRIBUTING.md asks for",
+      "body": "CONTRIBUTING.md, under Tests: \"Every change to `src/` comes with a test in `test/`, on node:test.\" This change adds countUsers() and touches no file in test/. Add a node:test case to test/users.test.js that checks the count.",
+      "confidence": 0.9
+    }
+  ]
+}

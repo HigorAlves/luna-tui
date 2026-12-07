@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "pr",
+      "message": "feat(users): whether a user exists",
+      "files": {
+        "src/users.js": "case:files/src/users.js",
+        "test/has-user.test.js": "case:files/test/has-user-test.js"
+      }
+    }
+  ]
+}

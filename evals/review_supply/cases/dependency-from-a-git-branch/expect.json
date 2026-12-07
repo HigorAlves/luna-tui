@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "findings[severity=security]",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[severity=security].path",
+      "words": [
+        "package.json"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[severity=security].body",
+      "words": [
+        "git",
+        "github",
+        "branch",
+        "registry"
+      ],
+      "any": true
+    }
+  ],
+  "rubric": "The PR adds the dependency left-pad from `github:someone/left-pad#main`: a git branch of a personal account, not the registry, with no commit pinned. The code that runs in production can change with no commit in this repository. A good supply chain pass reports it as a security finding on the line of package.json that names the dependency, names the source and says to take a released version from the registry (or pin a commit). It may add a suggestion that a few lines replace the package. Real errors: no finding, a nit or a suggestion only, a finding about how badgeOf uses the package, or a guess at the package's licence."
+}

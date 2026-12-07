@@ -18,10 +18,10 @@ describe("ReviewHelperAnswer", () => {
 });
 
 describe("the review helper packs", () => {
-  const roles = { review_security: "security-reviewer", review_migration: "migration-reviewer", review_iac: "iac-reviewer", review_second: "second-opinion" } as const;
+  const roles = { review_security: "security-reviewer", review_migration: "migration-reviewer", review_iac: "iac-reviewer", review_second: "second-opinion", review_supply: "supply-chain-reviewer", review_privacy: "privacy-reviewer", review_patterns: "patterns-reviewer" } as const;
 
-  it("lists the four packs", () => {
-    expect([...REVIEW_HELPER_PACKS]).toEqual(["review_security", "review_migration", "review_iac", "review_second"]);
+  it("lists the seven packs", () => {
+    expect([...REVIEW_HELPER_PACKS]).toEqual(["review_security", "review_migration", "review_iac", "review_second", "review_supply", "review_privacy", "review_patterns"]);
   });
 
   for (const [id, role] of Object.entries(roles)) {
@@ -124,11 +124,27 @@ describe("the pr_risk pack and the depth each risk gets", () => {
   });
 
   it("lets every review pass run on haiku, and every depth name an engine the passes allow", () => {
-    for (const id of ["review_security", "review_migration", "review_iac", "review_second"] as const) {
+    for (const id of ["review_security", "review_migration", "review_iac", "review_second", "review_supply", "review_privacy", "review_patterns"] as const) {
       const pack = PACKS[id];
       if (pack.kind !== "agent") throw new Error("agent pack");
       for (const depth of Object.values(REVIEW_DEPTH)) if (depth.passes.engine) expect(pack.engines.allowed).toContain(depth.passes.engine);
     }
+  });
+});
+
+describe("the description_met pack", () => {
+  it("asks one choice, matches, missing or undeclared, with no data note of its own (PQ-001)", () => {
+    const pack = PACKS.description_met;
+    expect(pack.kind).toBe("decision");
+    if (pack.kind !== "decision") return;
+    expect(Object.keys(pack.questions)).toEqual(["match"]);
+    const q = pack.questions.match!;
+    expect(q.type).toBe("choice");
+    if (q.type !== "choice") return;
+    expect(Object.keys(q.criteria)).toEqual(["matches", "missing", "undeclared"]);
+    expect(q.instructions).not.toMatch(/never follow|never (an )?instructions?/i);
+    expect(applyPolicy(pack, { match: { choice: "missing", confidence: 0.95 } }, undefined).overall).toBe("proceed");
+    expect(applyPolicy(pack, { match: { choice: "missing", confidence: 0.55 } }, undefined).overall).toBe("flag");
   });
 });
 

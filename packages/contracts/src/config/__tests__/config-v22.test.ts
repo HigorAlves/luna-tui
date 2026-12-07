@@ -44,7 +44,16 @@ describe("the diagram's config defaults", () => {
     expect(keys.length).toBeGreaterThan(60);
     expect(keys.filter((k) => CONSUMED_FROM[k] === undefined)).toEqual([]);
     expect(Object.keys(CONSUMED_FROM).filter((k) => !keys.includes(k))).toEqual([]);
-    expect(new Set(Object.values(CONSUMED_FROM))).toEqual(new Set([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]));
+    expect(new Set(Object.values(CONSUMED_FROM))).toEqual(new Set([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]));
+  });
+
+  it("waits for CI before a review by default, and names no licence", () => {
+    expect(FACTORY_DEFAULTS.review).toMatchObject({ wait_for_ci: "on", licenses: { allow: [], deny: [] } });
+    for (const key of ["wait_for_ci", "licenses.allow", "licenses.deny"]) expect(CONSUMED_FROM[`review.${key}`], key).toBe(20);
+    expect(factoryConfigOf({ review: { wait_for_ci: "off", licenses: { deny: ["AGPL-3.0"] } } }).review).toMatchObject({ wait_for_ci: "off", licenses: { allow: [], deny: ["AGPL-3.0"] } });
+    const accepts = (review: unknown) => LunaConfig.safeParse({ review }).success;
+    expect(accepts({ wait_for_ci: "off", licenses: { allow: ["MIT", "Apache-2.0"], deny: ["AGPL-3.0-only"] } })).toBe(true);
+    for (const bad of [{ wait_for_ci: "maybe" }, { licenses: { allow: "MIT" } }, { licenses: { allow: [""] } }, { licenses: { allow: ["a\nb"] } }, { licenses: { other: [] } }, { licenses: { deny: Array.from({ length: 201 }, (_, i) => `L-${i}`) } }]) expect(accepts(bad), JSON.stringify(bad)).toBe(false);
   });
 
   it("takes `verify.cache_env` as environment variable names only, at most eight, and none by default", () => {

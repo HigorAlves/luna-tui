@@ -1,0 +1,14 @@
+{
+  "kind": "done",
+  "summary": "The change adds listUsers.",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 10,
+      "severity": "suggestion",
+      "title": "Add pagination",
+      "body": "Lists usually take a page and a limit.",
+      "confidence": 0.8
+    }
+  ]
+}
