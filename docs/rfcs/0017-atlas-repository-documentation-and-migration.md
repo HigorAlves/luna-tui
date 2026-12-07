@@ -26,7 +26,7 @@ The parts exist. `runPackOnce` runs a pack with no card. `ensureCleanCheckout` g
 
 - A **workspace** names the repositories, the standard and the documentation repository. It is a setting the machine stores, like a project's settings, and a client sets it through the API. One run covers one workspace.
 - Outputs are **pull requests**: each repository gets its own documents, and one documentation repository gets the system documents and every JSON file. Nothing is pushed before a person says yes.
-- The standard is **a document the owner writes** and saves on the workspace. With no standard there is no audit, and the steps that need it are left out with a note.
+- Luna ships a **default standard** (the appendix): the folder structure, layers and names of the owner's reference monorepo. A workspace uses it until the owner saves a standard of their own on that workspace.
 - After the roadmap, a second approval **files Jira tickets**: one epic, one story per item.
 - A run is started and followed **through the machine API only**. Nothing goes into the board.
 - A second run **rescans only the repositories that changed**.
@@ -40,7 +40,7 @@ The parts exist. `runPackOnce` runs a pack with no card. `ensureCleanCheckout` g
 
 ```
 workspace → run
-  each repository, N at once:   profile → contracts → audit (needs the standard)
+  each repository, N at once:   profile → contracts → audit (against the standard)
   code:                         link the contracts → topology
   across repositories:          topology notes, shared packages
   code:                         wave order
@@ -71,15 +71,17 @@ A workspace is a row the machine stores (`atlas_workspaces`), handled like a pro
   "jira": { "site": "acme", "project": "PAY" },
   "atOnce": 3,                       // repositories read at the same time
   "budgetUsd": 40,                   // one run stops asking for more work past this
-  "standard": { "name": "company-standard.md", "sha256": "…", "chars": 18230, "updatedAt": "…" }
+  "standard": { "source": "default", "name": "default-standard.md", "sha256": "…", "chars": 6200 }
 }
 ```
 
 A repository is named by its address (`host/owner/name`), the key project settings already use, and resolved through the machine's repository map, so the API never carries a host path. Saving a workspace with a repository the machine does not know is refused, with its name.
 
-The standard is text, not a path: the client sends the document and the machine stores it beside the workspace (`PUT /atlas/workspaces/{id}/standard`, Markdown, at most 200,000 characters; a longer one is refused, not cut). The workspace shows only its name, hash and size; the text is read back from its own route. A new standard changes the hash, which makes every audit run again.
+A workspace always has a standard. It starts on the default one, which ships with the machine as a file (`apps/factory/standards/default.md`) and is the appendix of this RFC. To replace it, the client sends a document and the machine stores it beside the workspace (`PUT /atlas/workspaces/{id}/standard`, Markdown, at most 200,000 characters; a longer one is refused, not cut). The standard is text, never a path. The workspace shows its source (`default` or `custom`), name, hash and size; the text is read back from its own route. `DELETE` goes back to the default. A new standard, or a new default in a later version of Luna, changes the hash, which makes every audit run again.
 
-`standard`, `docsRepo` and `jira` are each optional. Without a standard the audit, the shared-package step and the migration plan do not run. Without `docsRepo` the system documents can be read from the API but not published. Without `jira` the second approval does not exist.
+The default is a document, not code. The harness knows nothing of what it says: the auditor reads it as it reads a custom one, and cites its rules by their headings. A rule that does not apply to a repository (a rule about a web application in a repository with none) is reported as not applicable, never as a gap.
+
+`docsRepo` and `jira` are each optional. Without `docsRepo` the system documents can be read from the API but not published. Without `jira` the second approval does not exist.
 
 ### The six packs
 
@@ -153,6 +155,7 @@ ComplianceAudit = {
     effort: "small" | "medium" | "large",
   }>,
   compliant: string[],                  // rules the repository already follows
+  notApplicable: string[],              // rules with nothing in this repository to judge
   prose: { summary: string },
   truncated: boolean,
 }
@@ -223,7 +226,7 @@ Money: the cost of each pack run is added to the run and to the machine's daily 
 |---|---|
 | `GET /atlas/workspaces`, `POST /atlas/workspaces` | Lists the workspaces, each with what it can do (audit, publish, tickets); creates one. |
 | `GET`, `PATCH`, `DELETE /atlas/workspaces/{id}` | Reads, changes (with `rev`) or removes one. Removing a workspace removes its stored results, not its pull requests or tickets. |
-| `GET`, `PUT`, `DELETE /atlas/workspaces/{id}/standard` | The standard's text. |
+| `GET`, `PUT`, `DELETE /atlas/workspaces/{id}/standard` | The standard's text: the default until one is put; `DELETE` returns to the default. |
 | `POST /atlas/runs` | Starts a run for a workspace. Answers 202 with the run. One run per workspace at a time. |
 | `GET /atlas/runs`, `GET /atlas/runs/{id}` | State, per-repository progress, notes, cost. |
 | `GET /atlas/runs/{id}/files` | The documents and JSON as they would be published, to read before saying yes. |
@@ -269,5 +272,109 @@ Stacked pull requests on top of #276, each left open for review.
 - **Tickets after a second run.** New steps are filed; a step that went away leaves its ticket. Closing or commenting on such tickets is not designed.
 - **Links the code cannot see.** A call built from a string at run time, or a service reached through a gateway that renames paths, stays an orphan. The topology mapper may say what an orphan probably is; it may not add an edge.
 - **The version of a pack's text.** The factory hashes the text a model gets, but only once a run has started. The machine needs that version before a run, to decide whether a stored result still counts. Until that is settled, a run may be started with `fresh: true` to read everything again.
+- **A default for other shapes.** The default standard describes one monorepo with layer packages. A workspace of many single-service repositories needs its own standard, or a second default; none is written yet.
+- **Turning the audit off.** A workspace cannot ask for documentation only. A flag could be added if that is wanted.
 - **Turning a wave into cards.** Not in this RFC.
 - **A schedule.** Runs start by hand.
+
+## Appendix: the default standard
+
+This is the text of `apps/factory/standards/default.md`. Agents read it, so it follows Simplified Technical English. Each heading is a rule that the auditor cites. `<context>` is the name of a bounded context.
+
+```markdown
+# Default standard: layers, contexts and folders
+
+## S1. Top-level folders
+
+- Put each deployable in `apps/`.
+- Put each library in `packages/`.
+- Put only infrastructure as code in `infra/`.
+- Put shared build and test configuration in `tooling/`.
+- Put documents in `docs/`, scripts in `scripts/` and evals in `evals/`.
+- Do not put a library in `infra/` or in `tooling/`.
+
+## S2. Layer packages
+
+- `packages/kernel/*` holds cross-cutting code: errors, logs, authorization, encryption.
+- `packages/domain` holds the business rules.
+- `packages/application` holds the use cases.
+- `packages/database` holds persistence.
+- `packages/integration` holds the adapters for external services.
+- Each deployable in `apps/` is an adapter for a transport or a user interface.
+
+## S3. Dependency direction
+
+- A kernel package imports only other kernel packages.
+- The domain package imports only the kernel error package.
+- The application package imports the domain and the kernel. It does not import persistence, an integration or a deployable.
+- Only the application package imports the domain package. A deployable gets domain types through the application package.
+- A deployable does not import another deployable.
+- Packages do not import each other in a circle.
+- The domain package does not import a framework, a database client or an HTTP client.
+
+## S4. One name for each bounded context
+
+- Give each bounded context one name. The name is singular and in kebab-case.
+- Use the same name in each layer:
+  - `packages/domain/src/<context>/`
+  - `packages/application/src/<context>/`
+  - `packages/database/src/<context>/`
+  - `apps/<api>/<context>/`
+  - `apps/<web>/src/features/<context>/`
+- A context in the application package must have a folder with the same name in the domain package.
+- Write each folder name under `src/` in kebab-case.
+- URL paths can be plural.
+
+## S5. Inside a domain context
+
+- Make one folder for each aggregate.
+- Put value objects in `value-objects/`.
+- Put the errors, the events and the repository interface of the context in the context folder.
+- A repository interface is a port. Its implementation is in the persistence package.
+- Change an aggregate only through its aggregate root.
+- Create an aggregate only through a factory method.
+- An aggregate holds its rules. Do not put the rules of an aggregate in a use case.
+
+## S6. Inside an application context
+
+- Use only these folders: `commands/`, `queries/`, `dto/input/`, `dto/output/`, `mappers/`, `events/`, `services/`.
+- A command changes state. A query only reads.
+- Give each command and each query a name that is unique in the repository.
+- A use case gets its dependencies as ports. It does not create an adapter.
+
+## S7. Inside a persistence context
+
+- Put the ORM entity, the repository and the persistence mapper of a context in `packages/database/src/<context>/`.
+- Keep migrations in one central folder.
+- A repository returns domain objects. It does not return ORM entities.
+
+## S8. Inside an API deployable
+
+- Use these folders for each context: `di/`, `handlers/`, `routes/`.
+- A handler calls a command or a query. It holds no business rule.
+- An adapter does not call another adapter directly.
+
+## S9. Inside a web application
+
+- `src/app/` holds routes only. A page reads its parameters and shows one screen.
+- `src/features/<context>/` holds the code of one context.
+- `index.ts` is the only entry of a feature. It has named exports only.
+- Code outside a feature imports only the `index.ts` of that feature.
+- Use only these folders in a feature: `components/`, `hooks/`, `services/`, `lib/`, `types/`, `server/`.
+- `src/shared/` holds code for the full application that is not part of the design system.
+- Do not make a general `components/` folder. Put UI that can be used again in the UI package.
+
+## S10. Tests and stories
+
+- Put tests in a `__tests__/` folder adjacent to the code.
+- Divide `__tests__/` by kind: `unit/`, `integration/`, `e2e/`, `live/`.
+- Do not put a test file adjacent to its source file.
+- Put stories in a `__stories__/` folder adjacent to the component.
+
+## S11. Checks
+
+- A tool in CI must check the dependency rules of S3.
+- A tool in CI must check the folder rules of S4 and S10.
+- Code generators must make the layout of this standard.
+```
+
