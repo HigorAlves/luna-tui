@@ -13,6 +13,7 @@
     "conversation_relation": "jev",
     "coverage_check": "claude:haiku",
     "criteria_met": "codex:luna",
+    "description_met": "jev",
     "e2e_failure_cause": "jev",
     "escalation_reason": "jev",
     "event_class": "claude:haiku",

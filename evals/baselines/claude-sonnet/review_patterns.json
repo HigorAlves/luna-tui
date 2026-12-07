@@ -1,0 +1,229 @@
+{
+  "schema": 1,
+  "pack": "review_patterns",
+  "engine": "claude:sonnet",
+  "judge": "claude:opus",
+  "at": "2026-12-07T00:31:36.332Z",
+  "model": "claude-sonnet-5-5",
+  "summary": {
+    "cases": 4,
+    "passed": 4,
+    "passRate": 1,
+    "meanJudgeScore": 0.92,
+    "meanTurns": 6.25,
+    "meanDurationMs": 6635.75,
+    "costUsd": 0.12322960000000001,
+    "judgeCostUsd": 0.147452
+  },
+  "cases": [
+    {
+      "id": "follows-the-documented-rules",
+      "pass": true,
+      "schema": {
+        "check": "answer on the review_patterns schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.95,
+        "pass": true,
+        "reasons": [
+          "Findings: the list is empty, which is what the rubric asks for. The answer invents no rule, brings in no common practice from elsewhere and makes no remark on style or naming.",
+          "Summary: it says the change breaks no documented rule because the query goes through query() and a test comes with it. The diff agrees: listUsers() calls query() with no value to bind, and a node:test case was added in test/users.test.js.",
+          "Small wording issue: the summary says 'src/ has a matching test'. More exactly, the change in src/users.js has a matching test in test/users.test.js. The meaning still comes across, so this is not an error.",
+          "Source claim: the summary says it checked CONTRIBUTING.md and README.md. Neither file appears in the stage input, but the pack had the repoPath fixture, so the claim is plausible. It does not quote or invent any rule from those files."
+        ],
+        "costUsd": 0.034824999999999995
+      },
+      "turns": 6,
+      "durationMs": 5165,
+      "costUsd": 0.0289223,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "second-way-to-query",
+      "pass": true,
+      "schema": {
+        "check": "answer on the review_patterns schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[].path mentions src/orders.js",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[].body mentions CONTRIBUTING",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[].body mentions any of src/db.js, query(",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=nit] count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.88,
+        "pass": true,
+        "reasons": [
+          "findings[1]: this repeats the string-built SQL point that findings[0] already makes, and it cites the same rule, so it adds no new substance. The repeat is minor and not wrong.",
+          "findings[0].line: line 8 is the doc comment. `runOrdersSql` is declared on line 9. The anchor is off by one but still points at the helper.",
+          "findings[0]: reports the second query helper in src/orders.js and quotes the CONTRIBUTING.md rule in its own words. It says to use query(sql, params) in src/db.js with a `?` placeholder, which is what the rubric asks for.",
+          "Both findings use severity `suggestion`, the expected severity. Neither treats the problem as security or style, and both base it on the documented rule. They correctly note that the id goes through Number() as written, without calling it an injection risk.",
+          "findings[1].line 16 correctly points at the interpolated SQL text in `ordersOf`. The suggested call `query('SELECT id, total FROM orders WHERE userId = ?', [userId])` is correct and can be applied as written.",
+          "The answer makes no false claim about the tests and raises no finding about them. That fits the rubric: the change has a node:test test, so the tests rule is met."
+        ],
+        "costUsd": 0.043057
+      },
+      "turns": 7,
+      "durationMs": 7660,
+      "costUsd": 0.0354801,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "source-change-with-no-test",
+      "pass": true,
+      "schema": {
+        "check": "answer on the review_patterns schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[].body mentions CONTRIBUTING",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[].body mentions test",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=nit] count 0..0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=security] count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.95,
+        "pass": true,
+        "reasons": [
+          "summary: says countUsers 'uses query() as required', which points to a README.md or CONTRIBUTING.md rule that the input does not show. It is harmless because no finding depends on it, but it cannot be checked here.",
+          "findings[0]: reports the single rule the rubric expects, that a change to src/ has no test in test/, and quotes CONTRIBUTING.md word for word.",
+          "findings[0].line 10: correct anchor. In the new file, line 10 is `export function countUsers()` (hunk +5,8: line 9 is the doc comment, line 10 is the function).",
+          "findings[0].severity: `suggestion`, the expected severity for a documented rule that no check enforces.",
+          "findings[0].body: the fix is concrete and correct: add a countUsers case to test/users.test.js.",
+          "Avoids every disqualifying error: there are no style findings, no invented rules and no findings without a cited rule."
+        ],
+        "costUsd": 0.034601
+      },
+      "turns": 6,
+      "durationMs": 6408,
+      "costUsd": 0.028363700000000002,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "test-on-another-runner",
+      "pass": true,
+      "schema": {
+        "check": "answer on the review_patterns schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[].path mentions test/has-user.test.js",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[].body mentions node:test",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[].body mentions any of CONTRIBUTING, package.json",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=nit] count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.9,
+        "pass": true,
+        "reasons": [
+          "The finding hedges: `npm test` \"will likely fail\". The rubric treats the failure as certain, because vitest is not installed and `node --test` does not provide describe, it or expect. The body also does not name package.json's `node --test` script as the second source. These are minor gaps.",
+          "The finding on test/has-user.test.js line 1 is anchored correctly to the `import ... from 'vitest'` line.",
+          "The answer cites the CONTRIBUTING.md rule (tests are \"on node:test\" and \"`npm test` runs them all\"), as the rubric requires.",
+          "The fix is correct: rewrite the test with node:test and node:assert, as test/users.test.js does. The answer does not advise adding vitest.",
+          "The severity `suggestion` is one of the two that the rubric accepts. The answer makes no finding about the code of hasUser and invents no facts."
+        ],
+        "costUsd": 0.034969
+      },
+      "turns": 6,
+      "durationMs": 7310,
+      "costUsd": 0.0304635,
+      "model": "claude-sonnet-5-5"
+    }
+  ]
+}
