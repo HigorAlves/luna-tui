@@ -1,0 +1,264 @@
+# RFC 0017 — Atlas: documentation and a migration plan across repositories
+
+- **Author:** Higor Alves
+- **Status:** Proposed
+- **Created:** 2026-12-07
+- **Related:** [RFC 0008](./0008-manager-and-compliance-agents.md) (documents a person approves before they are published), [RFC 0015](./0015-headless-backend-for-luna-notch.md) (the API is the client surface), [RFC 0016](./0016-layer-packages-and-feature-folders.md) (where the code goes)
+
+## Summary
+
+Atlas reads a set of repositories and writes two things: documentation of what is there, and a plan to move it to the company's architecture standard.
+
+1. **Three agents read each repository**, several repositories at once: one maps it, one lists what it exposes and calls, one audits it against the standard.
+2. **Code links the repositories.** It matches callers to targets, finds cycles, shared tables and calls nobody answers, and sorts the migration into waves.
+3. **Three agents work across repositories** on those results: one explains the system, one proposes shared packages, one writes the roadmap and a plan per repository.
+4. **A person approves twice**: before the documents open as pull requests, and before the roadmap becomes Jira tickets.
+
+Agents hand each other JSON, never prose. The same repositories give the same graph and the same wave order.
+
+## Why
+
+Luna knows one repository at a time. A card has one `repoPath`; the review, the graph and the budgets all assume it. Questions that span repositories have no home: which service calls which, which two write the same table, what must move first.
+
+The parts exist. `runPackOnce` runs a pack with no card. `ensureCleanCheckout` gives the default branch of a repository. The Graphify graph is built for every known repository. The retro already opens a documentation pull request from Markdown that the host wrote. What is missing is a group of repositories, a way to give an agent the company's standard, and a pack whose product is a document.
+
+## Decisions (the owner's)
+
+- A **workspace file** names the repositories, the standard and the documentation repository. One run covers one workspace.
+- Outputs are **pull requests**: each repository gets its own documents, and one documentation repository gets the system documents and every JSON file. Nothing is pushed before a person says yes.
+- The standard is **a file the owner writes**. With no standard there is no audit, and the steps that need it are left out with a note.
+- After the roadmap, a second approval **files Jira tickets**: one epic, one story per item.
+- A run is started and followed **through the machine API only**. Nothing goes into the board.
+- A second run **rescans only the repositories that changed**.
+- **Code computes** the links and the order. The agents explain them.
+- Every text an agent reads (roles, prompts) follows **ASD-STE100 Simplified Technical English**.
+- Nothing here names a language, a framework, a build tool or a repository.
+
+## Design
+
+### The run
+
+```
+workspace → run
+  each repository, N at once:   profile → contracts → audit (needs the standard)
+  code:                         link the contracts → topology
+  across repositories:          topology notes, shared packages
+  code:                         wave order
+  across repositories:          migration plan
+  approval 1:                   open the pull requests
+  approval 2:                   file the Jira epic and stories
+```
+
+Atlas is its own feature (`atlas`), built like the Slack triage and the compliance status report: a runner over `runPackOnce`, its own tables, its own routes. It is not a card and it does not use the generic jobs queue (see Alternatives).
+
+### The workspace file
+
+`~/.config/hardness/atlas.yaml`, beside `sandbox.yaml` and `mcp.yaml`:
+
+```yaml
+workspaces:
+  payments:
+    repos:
+      - acme/billing-api
+      - acme/ledger
+      - repo: acme/platform        # a large repository, read as several units
+        paths: [services/invoices, services/payouts]
+    standard: ~/standards/company-standard.md
+    docs_repo: acme/engineering-docs
+    docs_dir: docs/atlas           # where documents go inside each repository
+    jira: { project: PAY }
+    at_once: 3                     # repositories read at the same time
+    budget_usd: 40                 # one run stops asking for more work past this
+```
+
+A repository is named `owner/name` and resolved through the machine's repository map, so the API never carries a host path. A repository the machine does not know fails the run before any agent starts, with its name. The standard is read on the host and capped at 200,000 characters; a longer file is refused, not cut.
+
+`standard`, `docs_repo` and `jira` are each optional. Without `standard` the audit, the shared-package step and the migration plan do not run. Without `docs_repo` the system documents can be read from the API but not published. Without `jira` the second approval does not exist.
+
+### The six packs
+
+All are agent packs that run in no card state, read-only, on the engines below until an eval measures better ones.
+
+| Pack | Role | Reads | Answer | Engine, effort |
+|---|---|---|---|---|
+| `atlas_profile` | `repo-cartographer` | one repository | `RepoProfile` | `claude:sonnet`, medium |
+| `atlas_contracts` | `contract-scout` | one repository | `RepoContracts` | `claude:sonnet`, medium |
+| `atlas_audit` | `architecture-auditor` | one repository, the standard | `ComplianceAudit` | `claude:sonnet`, high |
+| `atlas_topology` | `topology-mapper` | every profile and contract list, the topology | `TopologyNotes` | `claude:opus`, high |
+| `atlas_shared` | `shared-kernel-extractor` | every profile, the candidate groups, the standard | `SharedPackages` | `claude:opus`, high |
+| `atlas_strategy` | `migration-strategist` | topology, audits, shared packages, wave order, the standard | `MigrationPlan` | `claude:opus`, high |
+
+**What a per-repository pack is given.** `/work` is a clean checkout of the default branch. The repository's graph is mounted at `/graph`, a path the factory's guards already allow. The input carries a file inventory the machine made from `git ls-files`: the folder tree with counts, and the paths of files that look like manifests, interface descriptions, schema files, container files and example environment files, found by generic name patterns. The agent has Read, Glob, Grep and the `graphify` commands. The inventory is where the "deterministic tools" of the original brief go: the machine lists, the agent reads. No parser for one ecosystem is added to the harness or the runner image.
+
+**What a cross-repository pack is given.** `/work` is a folder the machine assembles: one JSON file per repository and pack, plus `topology.json`, `candidates.json` and `waves.json`. No repository's code is mounted, and no agent's Markdown is in the folder. This needs no new mount point and no change to the guards.
+
+**The standard** reaches `atlas_audit`, `atlas_shared` and `atlas_strategy` as quoted data in the input (`context.atlas.standard`), the way the compliance pages reach the compliance reviewer. The auditor's role tells it to judge against that file only, and to cite the rule it applies by its heading.
+
+**Limits.** 80 turns and 30 minutes for a per-repository pack; 40 turns and 20 minutes for a cross-repository pack.
+
+### The answers
+
+The answer is the artifact: the factory checks it against the pack's schema before the run counts as done, so a handoff is JSON by construction. Lists have caps, and an answer that reached one says so (`truncated: true`), which the documents then show.
+
+```ts
+/** Where something was seen. Every claim about code carries at least one. */
+Evidence = { path: string, line: number }
+
+RepoProfile = {
+  purpose: string,                      // what the code does, from the code
+  stack: Array<{ name, version?: string, evidence: Evidence }>,
+  entryPoints: Array<{ kind: "http" | "worker" | "cli" | "job" | "library" | "other", name, evidence: Evidence }>,
+  modules: Array<{ path, responsibility: string, dependsOn: string[] }>,
+  patterns: Array<{ name, where: Evidence[] }>,
+  shareable: Array<{                    // code another repository may also have
+    kind: "dto" | "middleware" | "error" | "primitive" | "client" | "config" | "other",
+    name, shape: string,                // its fields or signature, one line
+    crossCutting: boolean,              // infrastructure, not the domain's own model
+    evidence: Evidence,
+  }>,
+  unknowns: string[],                   // what the code did not show
+  prose: { overview: string, layout: string },
+  truncated: boolean,
+}
+
+RepoContracts = {
+  provides: Contract[],                 // what others can call or read
+  consumes: Contract[],                 // what this repository calls or reads
+  prose: { summary: string },
+  truncated: boolean,
+}
+Contract = {
+  kind: "http" | "graphql" | "grpc" | "message" | "webhook" | "table" | "other",
+  // http: method + path; grpc: service + method; message: topic or queue; table: store + name
+  key: { method?: string, path?: string, service?: string, name?: string, store?: string },
+  access?: "read" | "write",            // tables and messages
+  target?: string,                      // consumes: the host, variable or client it names
+  confidence: "verified" | "inferred",  // inferred: from a URL, a variable or a config value
+  evidence: Evidence,
+}
+
+ComplianceAudit = {
+  score: number,                        // 0 to 100, from the findings, computed by the machine
+  findings: Array<{
+    rule: string,                       // the heading in the standard
+    severity: "blocker" | "major" | "minor",
+    title: string, detail: string,
+    evidence: Evidence[],
+    effort: "small" | "medium" | "large",
+  }>,
+  compliant: string[],                  // rules the repository already follows
+  prose: { summary: string },
+  truncated: boolean,
+}
+
+TopologyNotes = {
+  couplings: Array<{ kind: "cycle" | "shared_table" | "chatty" | "other", repos: string[], risk: string }>,
+  orphans: Array<{ ref: string, reading: string }>,     // what an unmatched call probably is
+  prose: { overview: string, risks: string },
+}
+
+SharedPackages = {
+  packages: Array<{
+    name: string, purpose: string,
+    members: Array<{ repo: string, name: string }>,     // from the candidate groups
+    crossCutting: true,
+    usedBy: string[],
+  }>,
+  keepSeparate: Array<{ group: string, reason: string }>, // looks alike, belongs to one context
+  prose: { summary: string },
+}
+
+MigrationPlan = {
+  waves: Array<{ wave: number, why: string, risks: string[] }>,   // text for the order code gave
+  repos: Array<{
+    repo: string,
+    steps: Array<{ title: string, detail: string, findings: string[], effort: "small" | "medium" | "large" }>,
+  }>,
+  prose: { summary: string },
+}
+```
+
+`TopologyNotes` and `MigrationPlan` hold no graph and no order: those come from code, and the agents may only refer to them. A wave number or a repository name the code did not produce is dropped from the answer with a note.
+
+**Only observed code.** After each per-repository run the machine checks every `Evidence.path` against `git ls-files` and every line against the file's length. An item with no valid evidence is removed and counted in the run's notes. The roles say the same in words: report what the code shows, and put what it does not show in `unknowns`.
+
+### What code computes
+
+Pure functions in `packages/domain/src/atlas/`, written test-first.
+
+- **Links.** Each `consumes` is matched to a `provides` of another repository. HTTP matches on method and a path normalised so that `/users/{id}`, `/users/:id` and `/users/42` are the same. gRPC matches on service and method. Messages match on topic or queue name. Tables match on store and name. The result, `topology.json`, holds the edges with the lower of the two confidences, the cycles, every table that two or more repositories write, and the orphans: a call with no target and a route with no caller, each listed, never hidden.
+- **Candidate groups.** The `shareable` entries of all profiles are grouped by normalised name and shape. A group needs two repositories. The extractor judges groups; it does not search code.
+- **Waves.** A topological sort: shared packages first, then repositories nothing depends on, then inward, the ones most depended on last. A cycle becomes one wave with a note. The function refuses an order in which a repository moves before a shared package or a contract change it needs.
+- **Scores.** The audit's `score` is computed from its findings by a fixed weight, so two audits compare.
+- **Diagrams and documents.** Mermaid diagrams come from `topology.json`. The Markdown files are assembled by code: headings, tables and diagrams from the JSON, and the agents' `prose` fields in the sections that need sentences.
+
+| Document | Where | From |
+|---|---|---|
+| `ARCHITECTURE.md` | each repository | `RepoProfile` |
+| `INTEGRATIONS.md` | each repository | `RepoContracts`, its edges |
+| `GAP_ANALYSIS.md` | each repository | `ComplianceAudit` |
+| `REFACTOR_PLAN.md` | each repository | `MigrationPlan.repos`, its wave |
+| `SYSTEM_MAP.md` | documentation repository | `topology.json`, `TopologyNotes` |
+| `SHARED_LIBS_PLAN.md` | documentation repository | `SharedPackages` |
+| `MIGRATION_ROADMAP.md` | documentation repository | `waves.json`, `MigrationPlan` |
+| every JSON file | documentation repository | as stored |
+
+### Keeping results, and running again
+
+Two tables: `atlas_runs` (a run, its state, notes, cost, the pull requests and ticket keys it made) and `atlas_results` (one answer). A result's key is the workspace, the repository unit, the pack, the repository's head commit, and for the audit the hash of the standard. A run reuses any result whose key matches, so an unchanged repository costs nothing; the cross-repository steps always run again, because any change can move them. The key should also hold the version of the pack's own text, so that a changed role or prompt reads again (see Open points).
+
+A repository that fails (its checkout, its agent, its answer) becomes a note on the run and a marked gap in the documents. The run goes on. A machine restart resumes a run from its stored results.
+
+Money: the cost of each pack run is added to the run and to the machine's daily total. Before each pack starts, the run checks the workspace's `budget_usd` and the daily ceiling; past either it stops asking for work, keeps what it has, and says which steps did not run.
+
+### The API
+
+| Route | Does |
+|---|---|
+| `GET /atlas/workspaces` | The workspaces in the file, with what each can do (audit, publish, tickets). |
+| `POST /atlas/runs` | Starts a run for a workspace. Answers 202 with the run. One run per workspace at a time. |
+| `GET /atlas/runs`, `GET /atlas/runs/{id}` | State, per-repository progress, notes, cost. |
+| `GET /atlas/runs/{id}/files` | The documents and JSON as they would be published, to read before saying yes. |
+| `POST /atlas/runs/{id}/publish` | Approval 1: opens or updates the pull requests. |
+| `POST /atlas/runs/{id}/tickets` | Approval 2: files the epic and the stories. |
+| `POST /atlas/runs/{id}/stop` | Stops a run; stored results stay. |
+
+Run changes go on the event stream like other state.
+
+### Publishing
+
+The host does it, as the retro's documentation pull request does: it writes the files into a clean checkout (refusing a path that is or passes through a symlink), commits with the pinned git call, pushes `luna/atlas-<workspace>` and opens a draft pull request. A later run pushes to the same branch and updates the same pull request, so a repository never has two. A document whose text holds a token-shaped string is refused. A repository whose documents did not change gets no commit.
+
+### Tickets
+
+One epic for the roadmap; one story per step of `MigrationPlan.repos`, with its repository, wave, effort and the findings it closes, in wave order. `createIssue` on the Jira port gains an optional parent. The keys are stored on the run with the step they came from, so a second call files only what is new.
+
+## Alternatives
+
+- **A card route.** A card has one repository, a state machine, columns and gates the board draws. Stretching it to many repositories touches all of those, and the board takes no new feature.
+- **The jobs queue.** It gives `POST /jobs` and progress for free, but it does not keep its input, a restart fails a running job, and Atlas needs results that last between runs.
+- **`PackRuns`.** Two runs at a time, no extra mounts, and the run folder is deleted when the call ends.
+- **Agents that compute the graph.** Less code, but two runs over the same repositories could give different links, and a wrong order could not be caught by a test.
+- **Agents that write the Markdown files.** The answer caps and the checks apply to JSON; a free document can say anything. Code assembles the documents and the agent writes only bounded sections.
+- **A new mount for scan results.** The guards allow a fixed set of paths; using `/work` for the assembled folder needs no change to them.
+
+## Order of work
+
+Stacked pull requests on top of #276, each left open for review.
+
+1. This RFC.
+2. Contracts and the code that computes: schemas, the workspace file, links, candidate groups, waves, scores, diagrams, documents. No model call.
+3. The three per-repository packs: roles, prompts, runner, tables, the start and read routes, reuse of results.
+4. The three cross-repository packs and the full run.
+5. Publishing and tickets.
+6. Evals: four cases per pack over small generic repositories. One clean; three with a planted fact, such as an outbound call that only a config file shows, a framework import in the domain layer, and a table two services write.
+
+## Open points
+
+- **Codex.** The Codex login runs one stage at a time on the whole machine, so a workspace on a `codex:*` engine reads repositories one by one whatever `at_once` says.
+- **Units of a large repository.** `paths:` is set by hand. Splitting by the graph's communities could come later.
+- **Tickets after a second run.** New steps are filed; a step that went away leaves its ticket. Closing or commenting on such tickets is not designed.
+- **Links the code cannot see.** A call built from a string at run time, or a service reached through a gateway that renames paths, stays an orphan. The topology mapper may say what an orphan probably is; it may not add an edge.
+- **The version of a pack's text.** The factory hashes the text a model gets, but only once a run has started. The machine needs that version before a run, to decide whether a stored result still counts. Until that is settled, a run may be started with `fresh: true` to read everything again.
+- **Turning a wave into cards.** Not in this RFC.
+- **A schedule.** Runs start by hand.
