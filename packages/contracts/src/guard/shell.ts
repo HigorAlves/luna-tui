@@ -2,7 +2,7 @@
 // removed. One parser means the hard policy (guards.ts) and the scan (scan.ts) read quotes, nested `sh -c` and `eval` the same way.
 
 // ---------------------------------------------------------------------------------------
-// Command parsing. A quote-aware scanner rather than a regex split: the attribution check
+// Command parsing. A quote-aware scanner, not a regex split. The attribution check
 // reads the commit message, and a message split on an inner `;` would hide its tail.
 // ---------------------------------------------------------------------------------------
 

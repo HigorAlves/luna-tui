@@ -1,10 +1,10 @@
-// The factory's side of the guard's judge (RFC 0012), on the pattern of the run slots (core/economy/slot-mailbox.ts): a request file in
+// The factory's side of the guard's judge (RFC 0012). It follows the run slots (core/economy/slot-mailbox.ts): a request file in
 // /out/checks, a wait for the machine's answer, a timeout. The answer is read ONLY from the read-only folder the machine mounts
-// (`StageGuard.answers`): /out is writable by the container, so an answer found there could be forged by the agent. A missing folder,
-// a bad file and silence are all a timeout, and the caller decides what a timeout means. The client never throws.
+// (`StageGuard.answers`). The container can write /out, so the agent could forge an answer found there. A missing folder,
+// a bad file and silence are all a timeout. The caller decides what a timeout means. The client never throws.
 //
-// It also writes the block notice (`guard-block-<nonce>-<n>.json`): the factory writes it BEFORE it ends an untrusted run, so the machine
-// stops the container whatever the container does next. The notice is a claim from the container, so it can only make the outcome stricter.
+// It also writes the block notice (`guard-block-<nonce>-<n>.json`). The factory writes it BEFORE it ends an untrusted run,
+// so the machine stops the container whatever the container does next. The notice is a claim from the container, so it can only make the outcome stricter.
 import { GUARD_MAILBOX, type GuardFinding, GuardAnswer, GuardRequest, guardRequestCanon } from "@hardness/contracts";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -53,7 +53,7 @@ export function guardJudgeClient(o: { checksDir: string | undefined; answersDir:
     }
   };
 
-  /** The machine's answer to request `n`, or null while there is none, when the file is not an answer, or when it names another request body. */
+  /** The machine's answer to request `n`. Null while there is none, when the file is not an answer, or when it names another request body. */
   const answerOf = (n: number, hash: string): JudgeReply | null => {
     if (!answers) return null;
     try {

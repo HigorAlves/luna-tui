@@ -24,7 +24,7 @@ export function refusal(tool: GuardedCall["tool"], input: unknown, narrow?: Narr
   return decision.allow ? null : decision.reason;
 }
 
-/** What the runner's gate needs to name one call: eve's call id (the same id on a replay or a recheck, so the runner answers once), the tool's own name, and what a write adds. */
+/** What the runner's gate needs to name one call: eve's call id, the tool's own name, and what a write adds. The id is the same on a replay or a recheck, so the runner answers once. */
 export interface CallInfo {
   id: string;
   rawTool: string;
@@ -40,9 +40,9 @@ const gateOpen = (): boolean => process.env.LUNA_EVE_GUARD_OPEN === "1";
 
 const denied = (reason: string): ApprovalStatus => ({ type: "denied", reason });
 
-/** The approval for one call: run it, or refuse it with the reason. The hard policy decides first; with the runner's gate on, its decision goes to
- *  the gate over the bridge (the approval may be async: eve awaits it with no time limit and passes `abortSignal` for the turn's end), and the
- *  gate's answer is final. A call the hard policy refused is still sent, so an attack it stops still ends an untrusted run. */
+/** The approval for one call: run it, or refuse it with the reason. The hard policy decides first. With the runner's gate on, its decision goes to
+ *  the gate over the bridge. The approval may be async: eve awaits it with no time limit and passes `abortSignal` for the turn's end.
+ *  The gate's answer is final. A call the hard policy refused is still sent, so an attack it stops still ends an untrusted run. */
 export async function approve(tool: GuardedCall["tool"], input: unknown, narrow?: Narrowing, call?: CallInfo): Promise<ApprovalStatus> {
   const reason = refusal(tool, input, narrow);
   if (!call || !gateOn()) return reason === null ? "not-applicable" : denied(reason);

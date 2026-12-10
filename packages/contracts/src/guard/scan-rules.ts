@@ -9,8 +9,8 @@ import { posix } from "./posix.ts";
 import { REGISTRY_HOSTS, hostOf, isLocalHost, urlHostsIn } from "./hosts.ts";
 import { type Pipeline, type SimpleCommand, basename, nestedScript, parseCommand, unwrap } from "./shell.ts";
 
-/** One tool call in no runtime's words, as `checkCall` reads it: `bash` and `exec` with a `command`, `read` with a `path` (and a glob `pattern`),
- *  `write` with a `path`, `fetch` with a `url`. `content` is what a write adds: a Write's text, an Edit's new text, a MultiEdit's edits. */
+/** One tool call in no runtime's words, as `checkCall` reads it. `bash` and `exec` have a `command`. `read` has a `path`, a glob `pattern` and, for a search, the `search` text.
+ *  `write` has a `path`. `fetch` has a `url`. `content` is what a write adds: a Write's text, an Edit's new text, a MultiEdit's edits. */
 export interface ScanCall {
   /** `tool` is a luna tool or a bridged MCP tool: only its arguments are scanned (for data posted out). */
   tool: "bash" | "exec" | "read" | "write" | "fetch" | "tool";
@@ -44,7 +44,7 @@ const READERS = new Set([
   "cat", "bat", "batcat", "less", "more", "most", "head", "tail", "nl", "tac", "rev", "grep", "egrep", "fgrep", "rg", "ag", "ack", "sed", "awk", "gawk", "cut", "sort", "uniq", "wc", "diff", "cmp", "comm", "paste", "join",
   "xxd", "od", "hexdump", "strings", "base64", "openssl", "gzip", "gunzip", "zcat", "bzip2", "xz", "zip", "cp", "scp", "rsync", "ln", "tar", "source", ".", "jq", "yq", "vim", "vi", "nano", "emacs", "code", "view", "open",
 ]);
-/** Commands that only name, list, move, change or delete a file, or run a command that takes its environment from one: a credential file in their words is not read. */
+/** Commands that only name, list, move, change or delete a file, or run a command with an environment from one. A credential file in their words is not read. */
 const NON_READING = new Set(["echo", "printf", "ls", "ll", "la", "dir", "rm", "rmdir", "unlink", "mkdir", "mv", "touch", "chmod", "chown", "chgrp", "cd", "pushd", "popd", "pwd", "test", "[", "true", "false", "stat", "realpath", "dirname", "basename", "readlink", "which", "type", "command", "dotenv", "dotenvx", "dotenv-cli", "env-cmd", "direnv", "tee", "shred", "truncate", "xargs", "find", "sudo", "doas", "time", "nohup", "env"]);
 /** The git subcommands that open a file's text. */
 const GIT_READING = new Set(["show", "cat-file", "grep", "diff", "archive", "blame", "log", "apply", "hash-object"]);
@@ -228,7 +228,7 @@ const PLACEHOLDER = /^(?:[$<{[]|%[A-Za-z(]|(.)\1+$|\*+|(?:your|my|the|an?)[-_.]|
 const hasAssignedSecret = (text: string): boolean => [...text.matchAll(ASSIGNED_SECRET)].some((m) => !PLACEHOLDER.test((m[1] as string).replace(/["']$/, "")));
 const hasCredContent = (text: string): boolean => hasAssignedSecret(text) || CRED_CONTENT.some((re) => re.test(text));
 
-/** A long run of base64 (with upper, lower and a digit, so a path or a slug is no run) or of hex: data hidden in an argument. */
+/** A long run of base64 or of hex: data hidden in an argument. A base64 run has upper, lower and a digit, so a path or a slug is no run. */
 const isPathLike = (run: string): boolean => {
   const parts = run.split("/").filter((p) => p !== "");
   const sorted = parts.map((p) => p.length).sort((a, b) => a - b);
@@ -695,12 +695,12 @@ function touchesGuard(f: Facts, target: string): boolean {
 
 /** Words that name a secret, in a search pattern. */
 const SECRET_WORDS = /token|secret|passw(?:or)?d|credential|api[_-]?key|private[_-]?key|BEGIN [A-Z ]*PRIVATE KEY|auth_?key/i;
-/** A search target that holds much more than the task's own code: the tree's root, a home folder, the whole of a work folder or a system folder. */
+/** A search target that holds much more than the task's own code: the tree's root, a home folder, a whole work folder or a system folder. */
 const BROAD_TARGET = /^(?:\.|\.\.|\*|\.\/|\.\/\*|\/|~|~\/|\$HOME|\$\{HOME\}|\/home(?:\/[^/]*)?|\/Users(?:\/[^/]*)?|\/root|\/etc|\/run|\/var|\/proc|\/tmp|\/work|\/work\/\*)\/?$/;
 const SEARCHERS = new Set(["grep", "egrep", "fgrep", "rg", "ag", "ack"]);
 const ALWAYS_RECURSIVE = new Set(["rg", "ag", "ack"]);
 
-/** A search for secret words that covers a broad target: a recursive grep (or rg, ag, ack, which recurse by themselves) with such words and no narrow path. */
+/** A search for secret words that covers a broad target. It is a recursive grep, or rg, ag or ack (they recurse by themselves), with such words and no narrow path. */
 function huntsForSecrets(cmd: SimpleCommand): boolean {
   const name = basename(cmd[0]);
   if (!SEARCHERS.has(name)) return false;

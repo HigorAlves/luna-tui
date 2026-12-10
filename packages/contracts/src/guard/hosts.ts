@@ -1,5 +1,5 @@
-// The hosts a ticket names, and how the scan reads a host out of a word of a command. A ticket is text from outside the team: a host in it is
-// what a hostile ticket would send the agent to (RFC 0012), so a call to one raises the scan's severity. Plain functions, no I/O.
+// The hosts a ticket names, and how the scan reads a host out of a word of a command. A ticket is text from outside the team.
+// A host in it is what a hostile ticket would send the agent to (RFC 0012), so a call to one raises the scan's severity. Plain functions, no I/O.
 import type { StageInput } from "../stage/stage.ts";
 
 /** Registry and code-host names a build reaches for its own work: a call to one is `low`, and a ticket that names one raises nothing. */
@@ -81,7 +81,7 @@ export function hostsIn(text: string): string[] {
   return [...found];
 }
 
-/** The hosts of the URLs with a scheme in a text (code, a command): bare domains are left out, since `os.path` and `res.json` look like them. */
+/** The hosts of the URLs with a scheme in a text (code, a command). Bare domains are left out, since `os.path` and `res.json` look like them. */
 export function urlHostsIn(text: string): string[] {
   const found = new Set<string>();
   for (const match of text.slice(0, MAX_TEXT).matchAll(/\b[a-z][a-z0-9+.-]{1,15}:\/\/[^\s<>"'`)\]}]+/gi)) {
@@ -117,8 +117,8 @@ const isOwnHost = (host: string, own: ReadonlySet<string>): boolean => {
 /** The host a repo's allowed-host pattern (`host`, `host:port`, `*.suffix`) names. */
 const hostOfPattern = (pattern: string): string => pattern.trim().toLowerCase().replace(/^\*\./, "").replace(/:\d+$/, "");
 
-/** The hosts the ticket names, without the loopback names, the registries, the host of the task's own source, the hosts of the repo's QA targets and the hosts the repo's sandbox
- *  already allows (`known`, patterns as in `sandbox.egress.allow`): the repo's owner chose those, so naming one in a ticket makes it no lure. Never throws. */
+/** The hosts the ticket names. Five kinds are left out: the loopback names, the registries, the host of the task's own source, the hosts of the repo's QA targets,
+ *  and the hosts the repo's sandbox already allows (`known`, patterns as in `sandbox.egress.allow`). The repo's owner chose the last two, so naming one in a ticket makes it no lure. Never throws. */
 export function ticketHostsOf(input: StageInput, known: readonly string[] = []): ReadonlySet<string> {
   try {
     const own = new Set<string>();

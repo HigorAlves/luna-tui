@@ -68,7 +68,7 @@ it("the Jev runtime's transcript of the golden run", async () => {
   }
 });
 
-// Jev cannot run a tool (RFC 0012): a Jev run is one call with a state and questions, so no tool call, and no guard to hold, ever runs on it.
+// Jev cannot run a tool (RFC 0012). A Jev run is one call with a state and questions. So no tool call runs on it, and there is no guard to hold.
 const TOOL_KEYS = ["tools", "tool_choice", "toolChoice", "functions", "mcpServers", "parallel_tool_calls"];
 
 /** Every key of a value, at any depth. */

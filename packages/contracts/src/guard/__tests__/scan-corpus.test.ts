@@ -1,5 +1,5 @@
-// The benign corpus: normal build calls that the scan must call clean. A false positive stops real work, so a rule that
-// fires on one of these is wrong, and the fix goes in the rule, never in this list.
+// The benign corpus: normal build calls that the scan must call clean. A false positive stops real work.
+// A rule that fires on one of these is wrong. The fix goes in the rule, never in this list.
 import { describe, expect, it } from "vitest";
 
 import { type ScanCall, type ScanContext, scanCall } from "../scan.ts";

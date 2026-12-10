@@ -213,7 +213,7 @@ async function run(ctx: RunContext, options: EveOptions): Promise<RunOutcome> {
         LUNA_EVE_VISION: (options.vision ?? engine.caps.vision) ? "1" : "0",
         LUNA_EVE_ATTACHMENTS: join(state, "attachments"),
         LUNA_EVE_GUARD: JSON.stringify(guard),
-        // The approvals ask the runner's tool-call gate only when there is one; a fault in the bridge lets the call through only for a trusted ticket.
+        // The approvals ask the runner's tool-call gate only when there is one. A fault in the bridge lets the call through only for a trusted ticket.
         ...(toolGuard ? { LUNA_EVE_GUARD_ON: "1", ...(input.context.guard?.failClosed === false ? { LUNA_EVE_GUARD_OPEN: "1" } : {}) } : {}),
         LUNA_EVE_BRIDGE_URL: served.url,
         // The tools report to the economy's tap only when there is one: no call, no wait, without it.
@@ -351,7 +351,7 @@ const GuardCall = z.object({
   hard: z.union([z.object({ allow: z.literal(true) }), z.object({ allow: z.literal(false), reason: z.string().max(2000) })]),
 });
 
-/** The luna tools over loopback: POST /<tool> with the run's bearer token, the input as JSON; POST /economy takes the token economy's reports; POST /guard asks the tool-call gate. */
+/** The luna tools over loopback: POST /<tool> with the run's bearer token, the input as JSON. POST /economy takes the token economy's reports. POST /guard asks the tool-call gate. */
 export async function serveLuna(call: RunContext["luna"]["call"], token: string, economy?: EconomyTap, gate?: ToolCallGuard): Promise<{ server: Server; url: string }> {
   // An approval may run again for the same call (a replayed step, a recheck): the gate answers once, and later asks get that answer.
   // The key is the call id and a hash of the input. A luna or bridged tool call has a key of its own: tool name and input.

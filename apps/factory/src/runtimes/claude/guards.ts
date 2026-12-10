@@ -33,7 +33,7 @@ function deny(reason: string): HookJSONOutput {
 
 const toolInput = (input: HookInput): unknown => ("tool_input" in input ? input.tool_input : undefined);
 
-/** The tool-call gate (RFC 0012) as the hooks ask it: the gate, and whether the machine's judge answers, which decides how long a hook may wait. */
+/** The tool-call gate (RFC 0012) as the hooks ask it: the gate, and whether the machine's judge answers. That decides how long a hook may wait. */
 export interface Gate {
   guard: ToolCallGuard;
   judge: boolean;
@@ -102,8 +102,8 @@ function writePath(input: HookInput): { path: unknown } {
   return { path: typeof fields.file_path === "string" ? fields.file_path : fields.notebook_path };
 }
 
-/** Read names its target `file_path`; Glob and Grep a folder `path` (the worktree when absent). Glob's `pattern` may name a folder of its own;
- *  Grep's `pattern` is the text it looks for (`search`) and its `glob` the files it looks in. */
+/** Read names its target `file_path`; Glob and Grep a folder `path` (the worktree when absent). Glob's `pattern` may name a folder of its own.
+ *  Grep's `pattern` is the text it looks for (`search`). Its `glob` names the files it looks in. */
 function readPath(input: HookInput): { path: unknown; pattern?: unknown; search?: unknown } {
   const target = toolInput(input);
   if (typeof target !== "object" || target === null) return { path: undefined };
@@ -129,7 +129,7 @@ export function preToolUseGuards(ctx: GuardContext, onDecision?: OnDecision, slo
     { matcher: `^(${WRITE_TOOLS.join("|")})$`, hooks: [asHook((input) => ({ tool: "write", input: writePath(input) }), ctx, onDecision, undefined, gate)], ...within(judgeS) },
     { matcher: `^(${READ_TOOLS.join("|")})$`, hooks: [asHook((input) => ({ tool: "read", input: readPath(input) }), ctx, onDecision, undefined, gate)], ...within(judgeS) },
     { matcher: "^WebFetch$", hooks: [asHook((input) => ({ tool: "fetch", input: toolInput(input) }), ctx, onDecision, undefined, gate)], ...within(judgeS) },
-    // The luna tools and the machine's bridged tools (RFC 0013): the hard policy has no rule for them; the gate scans their arguments for data posted out.
+    // The luna tools and the machine's bridged tools (RFC 0013). The hard policy has no rule for them. The gate scans their arguments for data posted out.
     ...(gate ? [{ matcher: "^mcp__", hooks: [asHook((input) => ({ tool: "tool", input: toolInput(input) }), ctx, onDecision, undefined, gate)], ...within(judgeS) }] : []),
   ];
 }

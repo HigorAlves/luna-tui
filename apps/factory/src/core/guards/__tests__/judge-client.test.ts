@@ -24,7 +24,7 @@ const requestFiles = () => readdirSync(checks).filter((n) => n.startsWith(`${GUA
 
 const hashOf = (request: GuardRequest): string => createHash("sha256").update(guardRequestCanon(request)).digest("hex");
 
-/** The machine: answers the first request that appears, with `body` plus the hash of the request it read (a string is written as it is; `hash` replaces the hash). */
+/** The machine: answers the first request that appears, with `body` plus the hash of the request it read. A string is written as it is. `hash` replaces the hash. */
 function machine(body: unknown, { after = 0, hash }: { after?: number; hash?: string } = {}) {
   const timer = setInterval(() => {
     const name = requestFiles()[0];
