@@ -4,6 +4,8 @@
 import type { ApprovalStatus } from "eve/tools/approval";
 
 import { type GuardContext, type GuardedCall, checkCall } from "../../../core/guards/guards.ts";
+import { GUARD_JUDGE_WAIT_MS } from "../../../core/guards/judge-client.ts";
+import { bridge } from "./bridge.ts";
 
 function policy(): GuardContext {
   try {
@@ -22,14 +24,43 @@ export function refusal(tool: GuardedCall["tool"], input: unknown, narrow?: Narr
   return decision.allow ? null : decision.reason;
 }
 
-/** The approval for one call: run it, or refuse it with the reason. */
-export function approve(tool: GuardedCall["tool"], input: unknown, narrow?: Narrowing): ApprovalStatus {
-  const reason = refusal(tool, input, narrow);
-  return reason === null ? "not-applicable" : { type: "denied", reason };
+/** What the runner's gate needs to name one call: eve's call id (the same id on a replay or a recheck, so the runner answers once), the tool's own name, and what a write adds. */
+export interface CallInfo {
+  id: string;
+  rawTool: string;
 }
 
-/** eve's file tools name their target `filePath`; the guards read `path`. */
-export const fileInput = (input: unknown): { path: unknown } => ({ path: (input as { filePath?: unknown } | undefined)?.filePath });
+const GUARD_FAULT = "The stage guard could not check this call. It stays blocked.";
+/** The bridge call waits for the judge's whole wait and a margin. */
+const GUARD_BRIDGE_MS = GUARD_JUDGE_WAIT_MS + 5_000;
+
+/** Whether the runner's tool-call gate (RFC 0012) is on for this run, and whether a fault in it lets the call through (a trusted ticket). */
+const gateOn = (): boolean => process.env.LUNA_EVE_GUARD_ON === "1";
+const gateOpen = (): boolean => process.env.LUNA_EVE_GUARD_OPEN === "1";
+
+const denied = (reason: string): ApprovalStatus => ({ type: "denied", reason });
+
+/** The approval for one call: run it, or refuse it with the reason. The hard policy decides first; with the runner's gate on, its decision goes to
+ *  the gate over the bridge (the approval may be async: eve awaits it with no time limit and passes `abortSignal` for the turn's end), and the
+ *  gate's answer is final. A call the hard policy refused is still sent, so an attack it stops still ends an untrusted run. */
+export async function approve(tool: GuardedCall["tool"], input: unknown, narrow?: Narrowing, call?: CallInfo): Promise<ApprovalStatus> {
+  const reason = refusal(tool, input, narrow);
+  if (!call || !gateOn()) return reason === null ? "not-applicable" : denied(reason);
+  try {
+    const content = tool === "write" && typeof (input as { content?: unknown } | undefined)?.content === "string" ? (input as { content: string }).content : undefined;
+    const answer = (await bridge("guard", { id: call.id, rawTool: call.rawTool, tool, input, ...(content !== undefined && { content }), hard: reason === null ? { allow: true } : { allow: false, reason } }, GUARD_BRIDGE_MS)) as { allow?: unknown; reason?: unknown } | null;
+    if (typeof answer?.allow !== "boolean") throw new Error("the gate's answer is not a decision");
+    if (answer.allow) return reason === null ? "not-applicable" : denied(reason);
+    return denied(typeof answer.reason === "string" && answer.reason !== "" ? answer.reason : GUARD_FAULT);
+  } catch {
+    // A fault in the bridge: the hard policy's refusal stands; otherwise a trusted ticket goes on and an untrusted one stops.
+    if (reason !== null) return denied(reason);
+    return gateOpen() ? "not-applicable" : denied(GUARD_FAULT);
+  }
+}
+
+/** eve's file tools name their target `filePath`; the guards read `path`. A write's `content` goes to the scan. */
+export const fileInput = (input: unknown): { path: unknown; content: unknown } => ({ path: (input as { filePath?: unknown } | undefined)?.filePath, content: (input as { content?: unknown } | undefined)?.content });
 
 /** eve's glob and grep search a folder `path` (the workspace when absent) for a `pattern`. */
 export const searchInput = (input: unknown): { path: unknown; pattern: unknown } => {

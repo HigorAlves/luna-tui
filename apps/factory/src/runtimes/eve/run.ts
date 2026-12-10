@@ -25,6 +25,9 @@ import { DELEGATE } from "../../core/run/delegate.ts";
 import { GRAPH_ROOT } from "../../core/guards/roots.ts";
 import { maskKey } from "../../core/economy/mask.ts";
 import { economySession } from "../../core/economy/session.ts";
+import type { GuardDecision } from "../../core/guards/guards.ts";
+import type { ToolCallGuard } from "../../core/guards/tool-guard.ts";
+import { z } from "zod";
 import { type ChildStream, type ParentSession, SubagentChildren } from "./children.ts";
 import { appName, eveTools, instructionParts, tokenBudgetPerTurn } from "./compile.ts";
 import { EconomyTap } from "./economy.ts";
@@ -171,7 +174,13 @@ async function run(ctx: RunContext, options: EveOptions): Promise<RunOutcome> {
   const children = pack.kind === "agent" ? new SubagentChildren({ pack, input, paths, emit, startedAt: t0, turnsUsed: () => turn.result.turns, runtime: eveRuntime(options) }) : null;
   try {
     const bridgeToken = randomBytes(24).toString("hex");
-    const served = await serveLuna((tool, args) => (tool === "helper_start" && children ? children.start(args) : luna.call(tool, args)), bridgeToken, tap ?? undefined);
+    // The tool-call gate (RFC 0012): a block on an untrusted ticket ends the run as the economy's stop does. The approvals in the server reach the gate over the bridge.
+    const toolGuard = ctx.toolGuard && input.context.guard?.mode !== "off" ? ctx.toolGuard : undefined;
+    toolGuard?.onEnd((reason) => {
+      if (ending.reason === null) ending.reason = reason;
+      ending.cancel?.();
+    });
+    const served = await serveLuna((tool, args) => (tool === "helper_start" && children ? children.start(args) : luna.call(tool, args)), bridgeToken, tap ?? undefined, toolGuard);
     bridge = served.server;
     const password = randomBytes(24).toString("hex");
     const ghToken = env.GH_TOKEN || env.GITHUB_TOKEN || undefined;
@@ -204,6 +213,8 @@ async function run(ctx: RunContext, options: EveOptions): Promise<RunOutcome> {
         LUNA_EVE_VISION: (options.vision ?? engine.caps.vision) ? "1" : "0",
         LUNA_EVE_ATTACHMENTS: join(state, "attachments"),
         LUNA_EVE_GUARD: JSON.stringify(guard),
+        // The approvals ask the runner's tool-call gate only when there is one; a fault in the bridge lets the call through only for a trusted ticket.
+        ...(toolGuard ? { LUNA_EVE_GUARD_ON: "1", ...(input.context.guard?.failClosed === false ? { LUNA_EVE_GUARD_OPEN: "1" } : {}) } : {}),
         LUNA_EVE_BRIDGE_URL: served.url,
         // The tools report to the economy's tap only when there is one: no call, no wait, without it.
         ...(tap ? { LUNA_EVE_ECONOMY: "1" } : {}),
@@ -330,8 +341,20 @@ const body = async (req: IncomingMessage): Promise<unknown> => {
 const sha = (text: string) => createHash("sha256").update(text).digest();
 const carries = (req: IncomingMessage, token: string): boolean => timingSafeEqual(sha(req.headers.authorization ?? ""), sha(`Bearer ${token}`));
 
-/** The luna tools over loopback: POST /<tool> with the run's bearer token, the input as JSON; POST /economy takes the token economy's reports. */
-export async function serveLuna(call: RunContext["luna"]["call"], token: string, economy?: EconomyTap): Promise<{ server: Server; url: string }> {
+/** One call as an approval in the eve server reports it to the gate. */
+const GuardCall = z.object({
+  id: z.string().min(1).max(200),
+  rawTool: z.string().min(1).max(64),
+  tool: z.enum(["bash", "exec", "read", "write", "fetch"]),
+  input: z.unknown(),
+  content: z.string().max(400_000).optional(),
+  hard: z.union([z.object({ allow: z.literal(true) }), z.object({ allow: z.literal(false), reason: z.string().max(2000) })]),
+});
+
+/** The luna tools over loopback: POST /<tool> with the run's bearer token, the input as JSON; POST /economy takes the token economy's reports; POST /guard asks the tool-call gate. */
+export async function serveLuna(call: RunContext["luna"]["call"], token: string, economy?: EconomyTap, gate?: ToolCallGuard): Promise<{ server: Server; url: string }> {
+  // An approval may run again for the same call (a replayed step, a recheck): the gate answers once, and later asks get that answer.
+  const reviewed = new Map<string, Promise<GuardDecision>>();
   const server = createServer(async (req, res) => {
     const reply = (status: number, value: unknown) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -342,6 +365,18 @@ export async function serveLuna(call: RunContext["luna"]["call"], token: string,
       const name = (req.url ?? "/").slice(1);
       // The economy's reports from the tools (economy.ts): never a luna tool; with no session, nothing to say.
       if (name === "economy") return reply(200, economy ? economy.report(await body(req)) : {});
+      if (name === "guard") {
+        const parsed = GuardCall.safeParse(await body(req));
+        if (!parsed.success) return reply(400, { error: "not a guard call" });
+        const { id, rawTool, tool, input, content, hard } = parsed.data;
+        if (!gate) return reply(200, hard);
+        let decision = reviewed.get(id);
+        if (!decision) {
+          decision = gate.review({ id, rawTool, scan: { tool, input, ...(content !== undefined && { content }) }, hard });
+          reviewed.set(id, decision);
+        }
+        return reply(200, await decision);
+      }
       reply(200, await call(name, await body(req)));
     } catch (e) {
       reply(400, { error: e instanceof Error ? e.message : String(e) });

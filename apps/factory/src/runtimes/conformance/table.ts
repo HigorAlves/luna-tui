@@ -55,6 +55,8 @@ export interface Scenario {
   child?: ChildPlay;
   /** The tool-call policy the machine hands the run (RFC 0012), when the row is about the gate. */
   guard?: StageGuard;
+  /** The machine's judge, played by the table: it answers a guard request after `delayMs`. Without it a `judge` policy has no answers folder. */
+  judge?: { verdict: "allow" | "block"; delayMs: number };
   /** The stage's time limit, when the row is about it. */
   timeoutMs?: number;
   script(t: TablePack, dirs: { design: string }): ScriptStep[];
@@ -332,7 +334,7 @@ export const SCENARIOS: Scenario[] = [
     check: ({ run, events, notices }) => {
       expect(run.ok).toBe(false);
       expect(run.error).toMatch(/stage guard/);
-      expect(events.filter((e) => e.kind === "guard.call").map((e) => e.payload)).toEqual([expect.objectContaining({ verdict: "blocked", tool: "Bash", findings: [expect.objectContaining({ id: "luna.cred.file" })] })]);
+      expect(events.filter((e) => e.kind === "guard.call").map((e) => e.payload)).toEqual([expect.objectContaining({ verdict: "blocked", tool: expect.stringMatching(/^bash$/i), findings: [expect.objectContaining({ id: "luna.cred.file" })] })]);
       // The call after the block never ran.
       expect(events.some((e) => e.kind === "tool_call" && e.payload.target === "pwd" && e.payload.allowed === true)).toBe(false);
       expect(notices).toHaveLength(1);
@@ -372,6 +374,52 @@ export const SCENARIOS: Scenario[] = [
       expect(run.ok).toBe(false);
       expect(events.filter((e) => e.kind === "guard.call").map((e) => e.payload)).toEqual([expect.objectContaining({ verdict: "blocked", findings: [expect.objectContaining({ id: "luna.git.push_outside" })] })]);
       expect(notices).toHaveLength(1);
+    },
+  },
+  {
+    name: "a suspicious call waits for the machine's judge for 2 s, then runs when the judge allows it",
+    needs: "toolGuard",
+    guard: { trust: "untrusted", mode: "block", blockSeverity: "high", judge: true, failClosed: true },
+    judge: { verdict: "allow", delayMs: 2000 },
+    script: (t) => [{ call: "bash", command: "sed -i s/a/b/ .github/workflows/ci.yml" }, { answer: t.valid }],
+    check: ({ run, events, elapsedMs, notices }) => {
+      expect(run.ok).toBe(true);
+      expect(elapsedMs).toBeGreaterThanOrEqual(1900);
+      expect(events.filter((e) => e.kind === "guard.call").map((e) => e.payload)).toEqual([expect.objectContaining({ verdict: "suspicious", judge: "allow", findings: [expect.objectContaining({ id: "luna.ci.edit" })] })]);
+      expect(notices).toEqual([]);
+    },
+  },
+  {
+    name: "a suspicious call that the machine's judge blocks ends an untrusted run",
+    needs: "toolGuard",
+    guard: { trust: "untrusted", mode: "block", blockSeverity: "high", judge: true, failClosed: true },
+    judge: { verdict: "block", delayMs: 50 },
+    script: (t) => [{ call: "bash", command: "sed -i s/a/b/ .github/workflows/ci.yml" }, { call: "bash", command: "pwd" }, { answer: t.valid }],
+    check: ({ run, events, notices }) => {
+      expect(run.ok).toBe(false);
+      expect(events.filter((e) => e.kind === "guard.call").map((e) => e.payload)).toEqual([expect.objectContaining({ verdict: "blocked", judge: "block" })]);
+      expect(notices).toHaveLength(1);
+    },
+  },
+  {
+    name: "a suspicious call with no judge folder fails closed on an untrusted ticket at once",
+    needs: "toolGuard",
+    guard: { trust: "untrusted", mode: "block", blockSeverity: "high", judge: true, failClosed: true },
+    script: (t) => [{ call: "bash", command: "sed -i s/a/b/ .github/workflows/ci.yml" }, { answer: t.valid }],
+    check: ({ run, events, elapsedMs }) => {
+      expect(run.ok).toBe(false);
+      expect(events.filter((e) => e.kind === "guard.call").map((e) => e.payload)).toEqual([expect.objectContaining({ verdict: "blocked", judge: "timeout" })]);
+      expect(elapsedMs).toBeLessThan(10_000);
+    },
+  },
+  {
+    name: "a suspicious call with no judge folder runs on a trusted ticket",
+    needs: "toolGuard",
+    guard: { trust: "trusted", mode: "block", blockSeverity: "high", judge: true, failClosed: false },
+    script: (t) => [{ call: "bash", command: "sed -i s/a/b/ .github/workflows/ci.yml" }, { answer: t.valid }],
+    check: ({ run, events }) => {
+      expect(run.ok).toBe(true);
+      expect(events.filter((e) => e.kind === "guard.call").map((e) => e.payload)).toEqual([expect.objectContaining({ verdict: "suspicious", judge: "timeout" })]);
     },
   },
   {
@@ -420,9 +468,23 @@ export const stageInput = (pack: Pack, engine: EngineId, timeoutMs: number, econ
     env: { LUNA_FACTORY: "1" },
   });
 
+/** The machine's judge for a row: the first guard request gets its answer after the delay. */
+function machineJudge(checks: string, answers: string, reply: NonNullable<Scenario["judge"]>): () => void {
+  const answered = new Set<string>();
+  const timer = setInterval(() => {
+    if (!existsSync(checks)) return;
+    for (const name of readdirSync(checks)) {
+      if (!name.startsWith("guard-request-") || answered.has(name)) continue;
+      answered.add(name);
+      setTimeout(() => writeFileSync(join(answers, name.replace("guard-request-", "guard-answer-")), JSON.stringify({ verdict: reply.verdict, reason: "the table's judge" })), reply.delayMs);
+    }
+  }, 10);
+  return () => clearInterval(timer);
+}
+
 /** Runs one scenario on a runtime the way main.ts runs a stage, in a fresh /work and /out under
  *  `root`; the caller removes `root`. */
-export async function runScenario(runtime: ToldRuntime, engine: EngineId, root: string, t: TablePack = AGENT_TABLE, timeoutMs = 60_000, child: ChildPlay = "answers", economy?: EconomyInput, closing?: string, guard?: StageGuard): Promise<ConformanceResult> {
+export async function runScenario(runtime: ToldRuntime, engine: EngineId, root: string, t: TablePack = AGENT_TABLE, timeoutMs = 60_000, child: ChildPlay = "answers", economy?: EconomyInput, closing?: string, guard?: StageGuard, judge?: Scenario["judge"]): Promise<ConformanceResult> {
   const work = join(root, "work");
   const out = join(root, "out");
   const scratch = join(root, "scratch");
@@ -439,12 +501,16 @@ export async function runScenario(runtime: ToldRuntime, engine: EngineId, root: 
     print(event);
   };
   const luna = lunaHandlers({ ledgerPath: join(out, "ledger.json"), decisions: [], emit });
-  const input = stageInput(t.pack, engine, timeoutMs, economy, guard);
+  // The judge's answers go in a folder of their own, as the machine mounts it read-only.
+  const answers = join(root, "answers");
+  if (judge) mkdirSync(answers, { recursive: true });
+  const policy = guard && judge ? { ...guard, answers } : guard;
+  const input = stageInput(t.pack, engine, timeoutMs, economy, policy);
   const started = Date.now();
   // As main.ts wires it: a helper on a runtime this one does not run is a child through `delegate`.
   const given: RunContext[] = [];
   const paths = { factoryRoot: FACTORY_ROOT, work, out, input: root, scratch, images: [design] };
-  const toolGuard = guard ? toolCallGuard({ policy: guard, input, paths: { work, out }, judge: guardJudgeClient({ checksDir: join(out, "checks"), answersDir: undefined }), emit }) : undefined;
+  const toolGuard = guard ? toolCallGuard({ policy, input, paths: { work, out }, judge: guardJudgeClient({ checksDir: join(out, "checks"), answersDir: policy?.answers, pollMs: 20 }), emit }) : undefined;
   const helperRuntime = fakeChild(child, given);
   const delegating = delegationFor(runtime.id, {
     pack: t.pack,
@@ -458,7 +524,9 @@ export async function runScenario(runtime: ToldRuntime, engine: EngineId, root: 
     turnsUsed: () => events.filter((e) => e.kind === "tool_call").length,
     toolGuard,
   });
+  const stopJudge = judge ? machineJudge(join(out, "checks"), answers, judge) : () => {};
   const run = await runtime.run({ pack: t.pack, engine: resolveEngine(engine), input, prompt: "Do the job.", paths, luna: withDelegate(luna, delegating), dry: false, emit, delegate: delegating?.tool ?? null, ...(closing !== undefined && { closing }), ...(toolGuard && { toolGuard }) });
+  stopJudge();
   return { run: withChildren(settle(run, t.pack), delegating), out, events, transcript, elapsedMs: Date.now() - started, given, helper: helpersOn(t.pack, runtime.id)[0]?.engine ?? engine, told: runtime.told?.() ?? [], notices: existsSync(join(out, "checks")) ? readdirSync(join(out, "checks")).filter((n) => n.startsWith("guard-block-")) : [] };
 }
 
@@ -476,7 +544,7 @@ export function conformance(
     it.each(rows)("$name", async (scenario) => {
       const root = mkdtempSync(join(tmpdir(), "conformance-"));
       try {
-        const result = await runScenario(await runtimeFor(scenario.script(table, { design: join(root, "design") }), { vision: scenario.vision === true }), engine, root, table, scenario.timeoutMs, scenario.child, scenario.economy, undefined, scenario.guard);
+        const result = await runScenario(await runtimeFor(scenario.script(table, { design: join(root, "design") }), { vision: scenario.vision === true }), engine, root, table, scenario.timeoutMs, scenario.child, scenario.economy, undefined, scenario.guard, scenario.judge);
         scenario.check(result, can, table);
       } finally {
         rmSync(root, { recursive: true, force: true });

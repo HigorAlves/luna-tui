@@ -35,7 +35,7 @@ conformance(
     const roomy: typeof runtime = { ...runtime, run: (ctx) => runtime.run(ctx.input.context.economy ? { ...ctx, input: { ...ctx.input, limits: { ...ctx.input.limits, maxTurns: 100 } } } : ctx) };
     return Object.assign(roomy, { told: () => (existsSync(told) ? readFileSync(told, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as string) : []) });
   },
-  { resetsAt: false, schemaIssue: false, tools: true, text: true, delegate: true, economy: true, imageParts: true },
+  { resetsAt: false, schemaIssue: false, tools: true, text: true, delegate: true, economy: true, imageParts: true, toolGuard: true },
   { timeoutMs: 60_000 },
 );
 
