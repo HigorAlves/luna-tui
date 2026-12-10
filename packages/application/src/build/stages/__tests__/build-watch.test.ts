@@ -10,7 +10,7 @@ import type { CheckContext } from "@hardness/contracts";
 
 import { type Learned, tagged } from "@application/agents/decision-truth.ts";
 import type { HelperAnswer, McpAnswer, PickAnswer, SlotAnswer } from "../build-watch.ts";
-import { type Decide, MAX_CARD_SEARCHES, MAX_HELPER_REQUESTS, MAX_LOOP_REQUESTS, MAX_MAILBOX_BYTES, MAX_MCP_REQUESTS, MAX_PICK_REQUESTS, MAX_REDS_PER_SLICE, MAX_SCOPE_REQUESTS, MAX_SLOT_REQUESTS, NOTE_TAIL, buildChecks, buildWatch, cardSearchAnswers, judgeRedCheck, loopAnswers, readMailbox, writeMailbox, writeMailboxFile } from "../build-watch.ts";
+import { type Decide, MAX_CARD_SEARCHES, MAX_GUARD_REQUESTS, MAX_HELPER_REQUESTS, MAX_LOOP_REQUESTS, MAX_MAILBOX_BYTES, MAX_MCP_REQUESTS, MAX_PICK_REQUESTS, MAX_REDS_PER_SLICE, MAX_SCOPE_REQUESTS, MAX_SLOT_REQUESTS, NOTE_TAIL, buildChecks, buildWatch, cardSearchAnswers, judgeRedCheck, loopAnswers, readMailbox, writeMailbox, writeMailboxFile } from "../build-watch.ts";
 
 const ledger = (slices: Array<{ id: number; status: string; commit?: string | null }>) =>
   JSON.stringify({ schema: 1, slices: slices.map((s) => ({ id: s.id, title: `slice ${s.id}`, status: s.status, commit: s.commit ?? null })) });
@@ -1249,4 +1249,79 @@ describe("the run slot mailbox", () => {
     expect(seen).toHaveLength(MAX_SLOT_REQUESTS);
     expect(refused).toBe(1);
   }, 60_000);
+});
+
+describe("the guard mailbox", () => {
+  const NONCE = "9c8d7e6f";
+  const finding = { id: "luna.env.dump", severity: "medium", title: "dumps the environment" };
+  const file = (dir: string, name: string) => join(dir, name);
+  const put = (out: string, name: string, body: object) => {
+    mkdirSync(join(out, "checks"), { recursive: true });
+    writeFileSync(join(out, "checks", name), JSON.stringify(body));
+  };
+  const ask = (n: number, over: object = {}) => ({ nonce: NONCE, n, tool: "Bash", args: "env", findings: [finding], ...over });
+  const dirs = () => ({ out: mkdtempSync(join(tmpdir(), "guard-watch-")), answers: join(mkdtempSync(join(tmpdir(), "guard-answers-")), "answers") });
+
+  it("answers a guard request in the answer folder, never in checks/, within a second", async () => {
+    const { out, answers } = dirs();
+    const seen: unknown[] = [];
+    const watch = buildWatch({ outDir: out, every: 2_000, onCommitted: async () => {}, guardAnswers: answers, onGuardRequest: async (r) => (seen.push(r), { verdict: "allow", reason: "Allowed by the judge." }) });
+    put(out, `guard-request-${NONCE}-1.json`, ask(1));
+    const started = Date.now();
+    expect(await waitFor(file(answers, `guard-answer-${NONCE}-1.json`))).toEqual({ verdict: "allow", reason: "Allowed by the judge." });
+    expect(Date.now() - started).toBeLessThan(1_000);
+    await watch.stop();
+    expect(seen).toEqual([ask(1)]);
+    expect(existsSync(join(out, "checks", `guard-answer-${NONCE}-1.json`))).toBe(false);
+  });
+
+  it("never answers a request that was there when the watch started, and skips a malformed or mismatched one", async () => {
+    const { out, answers } = dirs();
+    put(out, `guard-request-${NONCE}-1.json`, ask(1));
+    const seen: number[] = [];
+    const watch = buildWatch({ outDir: out, every: 2_000, onCommitted: async () => {}, guardAnswers: answers, onGuardRequest: async (r) => (seen.push(r.n), { verdict: "allow", reason: "ok" }) });
+    put(out, `guard-request-${NONCE}-2.json`, ask(7));
+    put(out, `guard-request-${NONCE}-3.json`, ask(3, { nonce: "00000000" }));
+    put(out, `guard-request-${NONCE}-4.json`, ask(4, { findings: "no" }));
+    put(out, `guard-request-${NONCE}-5.json`, ask(5));
+    await waitFor(file(answers, `guard-answer-${NONCE}-5.json`));
+    await watch.stop();
+    expect(seen).toEqual([5]);
+    expect(existsSync(file(answers, `guard-answer-${NONCE}-1.json`))).toBe(false);
+  });
+
+  it("answers past the cap with a block of its own", async () => {
+    const { out, answers } = dirs();
+    const seen: number[] = [];
+    const watch = buildWatch({ outDir: out, every: 2, onCommitted: async () => {}, guardAnswers: answers, onGuardRequest: async (r) => (seen.push(r.n), { verdict: "allow", reason: "ok" }) });
+    for (let n = 1; n <= MAX_GUARD_REQUESTS + 1; n++) put(out, `guard-request-${NONCE}-${n}.json`, ask(n));
+    const last = file(answers, `guard-answer-${NONCE}-${MAX_GUARD_REQUESTS + 1}.json`);
+    expect(await waitFor(last)).toEqual({ verdict: "block", reason: "the judge declined this call" });
+    await watch.stop();
+    expect(seen).toHaveLength(MAX_GUARD_REQUESTS);
+  }, 20_000);
+
+  it("calls onGuardBlock once for a block notice that is new, and ignores one an earlier container left", async () => {
+    const { out } = dirs();
+    put(out, `guard-block-${NONCE}-1.json`, { n: 1 });
+    const notices: Array<{ nonce: string; n: number }> = [];
+    const watch = buildWatch({ outDir: out, every: 2_000, onCommitted: async () => {}, onGuardBlock: (notice) => void notices.push(notice) });
+    put(out, `guard-block-${NONCE}-2.json`, { n: 2 });
+    for (let i = 0; i < 100 && notices.length === 0; i++) await settle(10);
+    await settle(600);
+    await watch.stop();
+    expect(notices).toEqual([{ nonce: NONCE, n: 2 }]);
+  });
+
+  it("reads the notice on the fast beat, whatever the stage's beat is", async () => {
+    const { out } = dirs();
+    let at = 0;
+    const watch = buildWatch({ outDir: out, every: 5_000, onCommitted: async () => {}, onGuardBlock: () => void (at = Date.now()) });
+    const wrote = Date.now();
+    put(out, `guard-block-${NONCE}-1.json`, {});
+    for (let i = 0; i < 100 && at === 0; i++) await settle(10);
+    await watch.stop();
+    expect(at).toBeGreaterThan(0);
+    expect(at - wrote).toBeLessThan(1_000);
+  });
 });

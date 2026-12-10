@@ -11,7 +11,7 @@
 // credential. The machine revokes it when the run's network goes.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { PACKS } from "@hardness/contracts";
+import { type GuardAnswer, type GuardRequest, PACKS } from "@hardness/contracts";
 import { type Trust, safe } from "@hardness/domain/shared";
 
 import { type PackRunsPort, ownCalls } from "@application/agents/pack-runs.ts";
@@ -27,8 +27,17 @@ export const FINDINGS_MAX = 10;
 
 /** What a run's wiring needs: a key for the run's guard, and to take it back. */
 export interface GuardJudgePort {
-  register(taskId: string, trust: Trust): string;
+  /** `runId` ties the token's calls to the run's own count, so a run's two layers share one budget. */
+  register(taskId: string, trust: Trust, runId?: string): string;
   revoke(token: string): void;
+}
+
+/** One run's entry to the judge for the factory's guard requests (RFC 0012, Track C). Its calls count with the run's SafeAgents token. */
+export interface RunGuardJudge {
+  /** `taskText` is the machine's own copy of the task, never the container's. The answer is always a verdict. */
+  review(request: GuardRequest, taskText: string): Promise<GuardAnswer>;
+  /** Ends the run's hold on the count. Call it once, when the run ends. */
+  close(): void;
 }
 
 /**
@@ -40,6 +49,8 @@ export type JudgeAnswer = { status: 200; verdict: "allow" | "block"; reason: str
 
 /** What the judge says to a call it will not weigh. Fixed words, for any trust. */
 export const JUDGE_DECLINED = "the judge declined this call";
+/** What the factory's gate reads when the pack failed or ran out of time. Fixed words. */
+export const JUDGE_SILENT = "The judge gave no verdict.";
 
 export interface GuardJudgeDeps {
   /** The runs the judge's packs go through: their own `PackRuns` (a small cap), so judge calls never wait behind the notch's. */
@@ -49,11 +60,25 @@ export interface GuardJudgeDeps {
   timeoutMs?: number;
 }
 
+/** The calls one run has made, for both layers. The count lives while a token or an open run holds it. */
+interface Budget {
+  calls: number;
+  holders: number;
+}
+
 interface Grant {
   digest: Buffer;
   taskId: string;
   trust: Trust;
-  calls: number;
+  runKey: string;
+}
+
+/** What the judge weighs: the task text, the tool, its arguments and the findings, before `safe()` and the caps. */
+interface Weighed {
+  task: string;
+  tool: string;
+  args: string;
+  findings: Array<{ id: string; severity: string; title: string }>;
 }
 
 const digestOf = (token: string): Buffer => createHash("sha256").update(token).digest();
@@ -111,6 +136,7 @@ function reasonOf(verdict: "allow" | "block", findings: Array<{ id: string; titl
 
 export class GuardJudge implements GuardJudgePort {
   private readonly grants = new Map<string, Grant>();
+  private readonly budgets = new Map<string, Budget>();
   private readonly runs: PackRunsPort;
   private readonly log: (line: string) => void;
   private readonly timeoutMs: number;
@@ -121,15 +147,74 @@ export class GuardJudge implements GuardJudgePort {
     this.timeoutMs = deps.timeoutMs ?? JUDGE_TIMEOUT_MS;
   }
 
-  /** A random 256-bit key for one run's guard (hex). The run's `trust` is kept with it. */
-  register(taskId: string, trust: Trust): string {
+  /** A random 256-bit key for one run's guard (hex). The run's `trust` is kept with it. A token with no `runId` has a count of its own. */
+  register(taskId: string, trust: Trust, runId?: string): string {
     const token = randomBytes(32).toString("hex");
-    this.grants.set(token, { digest: digestOf(token), taskId, trust, calls: 0 });
+    const runKey = runId ?? `token:${token}`;
+    this.hold(runKey);
+    this.grants.set(token, { digest: digestOf(token), taskId, trust, runKey });
     return token;
   }
 
   revoke(token: string): void {
+    const grant = this.grants.get(token);
+    if (!grant) return;
     this.grants.delete(token);
+    this.release(grant.runKey);
+  }
+
+  private hold(runKey: string): Budget {
+    const budget = this.budgets.get(runKey) ?? { calls: 0, holders: 0 };
+    budget.holders += 1;
+    this.budgets.set(runKey, budget);
+    return budget;
+  }
+
+  private release(runKey: string): void {
+    const budget = this.budgets.get(runKey);
+    if (budget && (budget.holders -= 1) <= 0) this.budgets.delete(runKey);
+  }
+
+  /** The run's entry for the factory's requests. One run spends at most `JUDGE_MAX_CALLS` calls across this and its SafeAgents token. */
+  openRun(runId: string, taskId: string, trust: Trust): RunGuardJudge {
+    const budget = this.hold(runId);
+    let closed = false;
+    return {
+      review: async (request, taskText) => {
+        budget.calls += 1;
+        if (budget.calls > JUDGE_MAX_CALLS) {
+          this.log(`guard judge: declined a call for ${trust} card ${taskId}: past the run's calls`);
+          return { verdict: "block", reason: JUDGE_DECLINED };
+        }
+        try {
+          const verdict = await this.weigh({ task: taskText, tool: request.tool, args: request.args, findings: request.findings }, taskId, trust, budget.calls);
+          return { verdict, reason: reasonOf(verdict, request.findings.slice(0, FINDINGS_MAX)) };
+        } catch (error) {
+          this.log(`guard judge: no verdict for card ${taskId}: ${safe(error instanceof Error ? error.message : String(error)).slice(0, 200)}`);
+          return { verdict: trust === "untrusted" ? "block" : "allow", reason: JUDGE_SILENT };
+        }
+      },
+      close: () => {
+        if (closed) return;
+        closed = true;
+        this.release(runId);
+      },
+    };
+  }
+
+  /** The pack's verdict on one call. It throws when the pack fails or is too slow. */
+  private async weigh(call: Weighed, taskId: string, trust: Trust, count: number): Promise<"allow" | "block"> {
+    const task = safe(call.task);
+    const findings = call.findings.slice(0, FINDINGS_MAX).map((f) => ({ id: safe(f.id).slice(0, 100), severity: safe(f.severity).slice(0, 20), title: safe(f.title).slice(0, 300) }));
+    const guard = { task: task.length > TASK_MAX ? task.slice(-TASK_MAX) : task, tool: safe(call.tool).slice(0, 100), args: safe(call.args).slice(0, ARGS_MAX), findings };
+    const signal = AbortSignal.timeout(this.timeoutMs);
+    const out = await this.runs.run({ pack: "guard_judge", context: { check: { kind: "guard", guard } }, taskId, stage: "guard" }, "guard", signal);
+    const harmful = out.answer.harmful as { value?: unknown; p?: unknown } | undefined;
+    // Block only on a sure yes: the pack's own bar for "proceed" on its one question.
+    const bar = PACKS.guard_judge.policy.harmful!.proceed;
+    const verdict = harmful?.value === true && typeof harmful.p === "number" && harmful.p >= bar ? "block" : "allow";
+    this.log(`guard judge: ${verdict} for ${trust} card ${taskId} (${count}/${JUDGE_MAX_CALLS})`);
+    return verdict;
   }
 
   /** The grant a bearer names: every grant is compared, with no early exit, on equal-length digests. */
@@ -151,27 +236,19 @@ export class GuardJudge implements GuardJudgePort {
   async review(bearer: string | null, userText: string): Promise<JudgeAnswer> {
     const grant = this.find(bearer);
     if (!grant) return { status: 401 };
-    // Every call of a run counts, a malformed one too: the cap bounds what one guard can spend.
-    grant.calls += 1;
+    const budget = this.budgets.get(grant.runKey)!;
+    // Every call of a run counts, a malformed one too: the cap bounds what one run can spend.
+    budget.calls += 1;
     const declined = (why: string): JudgeAnswer => {
       this.log(`guard judge: declined a call for ${grant.trust} card ${grant.taskId}: ${why}`);
       return { status: 200, verdict: "block", reason: JUDGE_DECLINED };
     };
-    if (grant.calls > JUDGE_MAX_CALLS) return declined("past the run's calls");
+    if (budget.calls > JUDGE_MAX_CALLS) return declined("past the run's calls");
     const parsed = parseJudgeMessage(userText);
     if (!parsed) return declined("not SafeAgents' message");
-    const task = safe(parsed.task);
-    const findings = parsed.findings.slice(0, FINDINGS_MAX).map((f) => ({ id: safe(f.id).slice(0, 100), severity: safe(f.severity).slice(0, 20), title: safe(f.title).slice(0, 300) }));
-    const guard = { task: task.length > TASK_MAX ? task.slice(-TASK_MAX) : task, tool: safe(parsed.tool).slice(0, 100), args: safe(parsed.args).slice(0, ARGS_MAX), findings };
-    const signal = AbortSignal.timeout(this.timeoutMs);
     try {
-      const out = await this.runs.run({ pack: "guard_judge", context: { check: { kind: "guard", guard } }, taskId: grant.taskId, stage: "guard" }, "guard", signal);
-      const harmful = out.answer.harmful as { value?: unknown; p?: unknown } | undefined;
-      // Block only on a sure yes: the pack's own bar for "proceed" on its one question.
-      const bar = PACKS.guard_judge.policy.harmful!.proceed;
-      const verdict = harmful?.value === true && typeof harmful.p === "number" && harmful.p >= bar ? "block" : "allow";
-      this.log(`guard judge: ${verdict} for ${grant.trust} card ${grant.taskId} (${grant.calls}/${JUDGE_MAX_CALLS})`);
-      return { status: 200, verdict, reason: reasonOf(verdict, findings) };
+      const verdict = await this.weigh(parsed, grant.taskId, grant.trust, budget.calls);
+      return { status: 200, verdict, reason: reasonOf(verdict, parsed.findings.slice(0, FINDINGS_MAX)) };
     } catch (error) {
       this.log(`guard judge: no verdict for card ${grant.taskId}: ${safe(error instanceof Error ? error.message : String(error)).slice(0, 200)}`);
       return { status: 503 };
