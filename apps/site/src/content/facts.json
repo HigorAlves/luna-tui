@@ -1,7 +1,7 @@
 {
   "states": 26,
   "columns": 8,
-  "packs": 91,
+  "packs": 92,
   "images": 3,
   "decisionDefaults": {
     "already_raised": "jev",

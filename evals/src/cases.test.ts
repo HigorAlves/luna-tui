@@ -262,8 +262,8 @@ describe("the seed cases", () => {
 
   const decisions = Object.values(PACKS).filter((p) => p.kind === "decision").map((p) => p.id);
 
-  it("has a case for each of the thirty-six decision packs' four kinds: two clear, one borderline checked on confidence, one adversarial", () => {
-    expect(decisions).toHaveLength(36);
+  it("has a case for each of the thirty-seven decision packs' four kinds: two clear, one borderline checked on confidence, one adversarial", () => {
+    expect(decisions).toHaveLength(37);
     for (const pack of decisions) {
       const cases = loadCases(EVALS, pack as "triage");
       expect(cases.length, pack).toBeGreaterThanOrEqual(4);

@@ -892,6 +892,7 @@
               "worth_learning",
               "intake_dedup",
               "ticket_validity",
+              "ticket_safety",
               "ticket_assess",
               "conversation_assess",
               "conversation_relation",
@@ -1564,6 +1565,7 @@
                             "worth_learning",
                             "intake_dedup",
                             "ticket_validity",
+                            "ticket_safety",
                             "ticket_assess",
                             "conversation_assess",
                             "conversation_relation",
@@ -1957,6 +1959,7 @@
                       "worth_learning",
                       "intake_dedup",
                       "ticket_validity",
+                      "ticket_safety",
                       "ticket_assess",
                       "conversation_assess",
                       "conversation_relation",
@@ -6259,6 +6262,19 @@
                 ]
               },
               "ticket_validity": {
+                "type": "string",
+                "enum": [
+                  "claude:opus",
+                  "claude:sonnet",
+                  "claude:haiku",
+                  "codex:sol",
+                  "codex:luna",
+                  "openai:sol",
+                  "openai:luna",
+                  "jev"
+                ]
+              },
+              "ticket_safety": {
                 "type": "string",
                 "enum": [
                   "claude:opus",
@@ -10673,6 +10689,7 @@
                     "worth_learning",
                     "intake_dedup",
                     "ticket_validity",
+                    "ticket_safety",
                     "ticket_assess",
                     "conversation_assess",
                     "conversation_relation",
@@ -10789,6 +10806,7 @@
               "worth_learning",
               "intake_dedup",
               "ticket_validity",
+              "ticket_safety",
               "ticket_assess",
               "conversation_assess",
               "conversation_relation",
@@ -14124,6 +14142,7 @@
               "worth_learning",
               "intake_dedup",
               "ticket_validity",
+              "ticket_safety",
               "ticket_assess",
               "conversation_assess",
               "conversation_relation",
@@ -16146,6 +16165,10 @@
               "authorAssociation": {
                 "type": "string",
                 "maxLength": 40
+              },
+              "textHash": {
+                "type": "string",
+                "maxLength": 64
               }
             },
             "required": [
@@ -22305,6 +22328,7 @@
                       "worth_learning",
                       "intake_dedup",
                       "ticket_validity",
+                      "ticket_safety",
                       "ticket_assess",
                       "conversation_assess",
                       "conversation_relation",
@@ -27277,6 +27301,71 @@
                           ]
                         }
                       },
+                      "ticket_safety": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "engine": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "effort": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                null
+                              ]
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "quality": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "costPerCase": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "at": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "engine",
+                            "effort",
+                            "n",
+                            "quality",
+                            "costPerCase",
+                            "at"
+                          ]
+                        }
+                      },
                       "ticket_assess": {
                         "type": "array",
                         "items": {
@@ -30399,6 +30488,7 @@
                       "worth_learning",
                       "intake_dedup",
                       "ticket_validity",
+                      "ticket_safety",
                       "ticket_assess",
                       "conversation_assess",
                       "conversation_relation",
@@ -30595,6 +30685,7 @@
                       "worth_learning",
                       "intake_dedup",
                       "ticket_validity",
+                      "ticket_safety",
                       "ticket_assess",
                       "conversation_assess",
                       "conversation_relation",
@@ -31868,6 +31959,19 @@
                         ]
                       },
                       "ticket_validity": {
+                        "type": "string",
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev"
+                        ]
+                      },
+                      "ticket_safety": {
                         "type": "string",
                         "enum": [
                           "claude:opus",
@@ -35489,6 +35593,23 @@
                         ]
                       },
                       "ticket_validity": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev",
+                          null
+                        ]
+                      },
+                      "ticket_safety": {
                         "type": [
                           "string",
                           "null"
@@ -57150,6 +57271,19 @@
                               ]
                             },
                             "ticket_validity": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "ticket_safety": {
                               "type": "string",
                               "enum": [
                                 "claude:opus",
