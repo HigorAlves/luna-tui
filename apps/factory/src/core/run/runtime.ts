@@ -2,6 +2,7 @@
 // vendor's SDK; reading the input, rendering the prompt and writing the result stay in main.ts.
 import type { Effort, Pack, ResolvedEngine, RuntimeId, StageInput } from "@hardness/contracts";
 
+import type { ToolCallGuard } from "../guards/tool-guard.ts";
 import type { DelegateTool } from "./delegate.ts";
 import type { JudgePort } from "../economy/session.ts";
 import type { Emit } from "../events/events.ts";
@@ -52,6 +53,8 @@ export interface RunContext {
   /** Where the loop guard's question goes and its answer comes from (core/economy/session.ts). Without
    *  one the guard asks nothing and keeps its backstop. */
   judge?: JudgePort | null;
+  /** The tool-call gate every runtime asks after the hard policy (apps/factory/src/core/guards/tool-guard.ts, RFC 0012). One object per stage: a helper's run gets the same one, so a block in a helper ends the parent. Absent in a test that builds the context by hand: no scan runs then. */
+  toolGuard?: ToolCallGuard;
 }
 
 /** What a runtime gives the model besides the prompt, as its fingerprint reads it (apps/factory/src/core/run/fingerprint.ts). */
