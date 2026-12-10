@@ -150,6 +150,8 @@ export function buildSlack(m: Machine): Pick<Machine, "slack" | "slackStore" | "
           return { id: added.id };
         },
         linkedTo: (id) => stores.all.itemsLinkedTo(id),
+        // The same screen as the tap's. It is read at call time, because `tickets.ts` builds it later.
+        screen: { screen: (ticket, repoPath) => m.ticketScreen.screen(ticket, repoPath) },
       }),
     };
   };

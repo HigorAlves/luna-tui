@@ -1596,14 +1596,14 @@ export class SlackInbox implements SlackInboxPort {
       // A ticket in no repository, when one was named, is not what was asked for.
       if (repoPath === null) throw new NoCheckoutError(slug);
     }
-    // The safety screen reads the message, and the thread that the card would carry, before the machine makes a card of it.
-    // Slack has no ticket row to hold. A hold makes no card, and the tap gets fixed words, never model text.
-    // The screen reads the whole text, even where the card would carry none of it (a private conversation). The screen is the stricter reading.
+    // The safety screen reads the title and the text that the card carries, as the card carries them. Slack has no ticket row to hold.
+    // A hold makes no card, and the tap gets fixed words, never model text.
     // By design, this screen does not cover `slack_triage` and the conversation packs. They read Slack text before any tap. RFC 0012 covers what becomes a card, not what the machine reads to rank a message.
-    if (this.options.screen) {
-      const screened = await this.options.screen.screen(ticketOfText({ key: `slack:${row.channel.id}:${row.slackTs}`, title: firstLine(row.text), description: [...row.context.map((m) => m.text), row.text].join("\n") }), null);
+    const screen = async (title: string, description: string): Promise<void> => {
+      if (!this.options.screen) return;
+      const screened = await this.options.screen.screen(ticketOfText({ key: `slack:${row.channel.id}:${row.slackTs}`, title, description }), null);
       if (screened.verdict !== "safe") throw new HeldSafetyError(row.id, "held: the message may carry instructions for the agent");
-    }
+    };
     const where = row.channel.kind === "dm" ? `DM with @${row.channel.name}` : `#${row.channel.name}`;
     // A conversation the machine classified, or a private one, becomes a card from `candidateOf`: the thread masked and capped, and for a private one no text at all.
     // The card is made here and nowhere else: a relation's action never calls `createTask`.
@@ -1614,9 +1614,12 @@ export class SlackInbox implements SlackInboxPort {
       const c = stored ?? emptyConversation(row.channel);
       const priority = c.classification?.priority ?? row.triage?.priority;
       const confidence = c.classification?.confidence;
+      const title = input.title ?? candidate.title;
+      const description = cardText(c.private ? candidate.text : `From Slack: @${row.author.name} in ${where}${row.permalink ? ` · ${row.permalink}` : ""}\n\n${candidate.text}`);
+      await screen(title, description);
       const task = await this.makeTicket(row, {
-        title: input.title ?? candidate.title,
-        description: cardText(c.private ? candidate.text : `From Slack: @${row.author.name} in ${where}${row.permalink ? ` · ${row.permalink}` : ""}\n\n${candidate.text}`),
+        title,
+        description,
         repoPath: repoPath ?? c.repo ?? null,
         source: { kind: "slack", channel: row.channel.id, ts: row.slackTs, permalink: row.permalink, ...(row.workspace ? { workspace: row.workspace } : {}) },
         reporter: { id: row.author.id, name: row.author.name, channel: "slack" },
@@ -1634,9 +1637,12 @@ export class SlackInbox implements SlackInboxPort {
       ...(context.length > 0 ? [...context, ">"] : []),
       `> @${row.author.name}: ${maskPii(row.text).replace(/\n/g, "\n> ")}`,
     ].join("\n");
+    const title = input.title ?? maskPii(row.triage?.summary ?? firstLine(row.text));
+    const text = cardText(description);
+    await screen(title, text);
     const task = await this.makeTicket(row, {
-      title: input.title ?? maskPii(row.triage?.summary ?? firstLine(row.text)),
-      description: cardText(description),
+      title,
+      description: text,
       repoPath,
       source: { kind: "slack", channel: row.channel.id, ts: row.slackTs, permalink: row.permalink, ...(row.workspace ? { workspace: row.workspace } : {}) },
       reporter: { id: row.author.id, name: row.author.name, channel: "slack" },

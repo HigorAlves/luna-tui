@@ -644,6 +644,27 @@ describe("SlackInbox.pollOnce", () => {
         expect(created[0]).toMatchObject({ title: "@higor login fails", originMachine: "conversation", hints: { kind: "bug", urgency: "P1", confidence: 0.85 }, reporter: { id: "U2", channel: "slack" }, source: { kind: "slack", channel: "C1" } });
         expect((created[0] as { description: string }).description).toContain("> marta: ");
       });
+      it("screens exactly the title and the text that the card carries: the classified thread as the card makes it, not the raw message", async () => {
+        const seen: Array<{ title: string; description: string }> = [];
+        const screen = { screen: async (t: { title: string; description: string }) => (seen.push(t), { verdict: "safe" as const, reasons: [], hash: "h" }) };
+        const assessor = { assess: async () => assessed({ classification: { kind: "bug", confidence: 0.85, by: "model", at: iso(0), records: {}, verdict: "ok", priority: "P1" } }) };
+        const { inbox, created } = setup({ assessor, screen, hits: [hit({ ts: ts(10), text: "<@U1> login fails\nsecond line" })], claimed: { C1: "/r" } });
+        await poll(inbox);
+        await inbox.toTask(`C1:${ts(10)}`, { title: "Fix the login" }, TAP);
+        expect(seen).toHaveLength(1);
+        expect(seen[0]).toMatchObject({ title: "Fix the login", description: (created[0] as { description: string }).description });
+        // The card carries no raw message line: what the card holds is what the screen read.
+        expect(seen[0]!.description).toContain("> marta: ");
+      });
+      it("a held classified conversation makes no card, and the tap gets the fixed words", async () => {
+        const screen = { screen: async () => ({ verdict: "unsafe" as const, reasons: ["seeks_secrets" as const], hash: "h" }) };
+        const assessor = { assess: async () => assessed({ classification: { kind: "bug", confidence: 0.85, by: "model", at: iso(0), records: {}, verdict: "ok", priority: "P1" } }) };
+        const { inbox, created } = setup({ assessor, screen, hits: [hit({ ts: ts(10), text: "<@U1> login fails" })], claimed: { C1: "/r" } });
+        await poll(inbox);
+        const error = await inbox.toTask(`C1:${ts(10)}`, {}, TAP).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(HeldSafetyError);
+        expect(created).toEqual([]);
+      });
       it("carries no thread text when the conversation is private", async () => {
         const assessor = { assess: async () => assessed() };
         const { inbox, store, created } = setup({ assessor, hits: [hit({ ts: ts(10), text: "<@U1> the plan is banana", channel: { id: "G1", name: "secret" } })] });

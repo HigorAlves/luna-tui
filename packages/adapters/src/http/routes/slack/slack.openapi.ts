@@ -130,7 +130,7 @@ const ConversationSchema = z
         at: z.string(),
         record: z.string().optional(),
         otherSource: OtherSource.optional(),
-        applied: z.object({ at: z.string(), bumped: z.boolean(), backlog: z.string().optional() }).optional(),
+        applied: z.object({ at: z.string(), bumped: z.boolean(), backlog: z.string().optional(), held: z.boolean().optional() }).optional(),
       })
       .nullable(),
     shortlist: z

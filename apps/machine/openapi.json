@@ -10062,6 +10062,9 @@
                   },
                   "backlog": {
                     "type": "string"
+                  },
+                  "held": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
