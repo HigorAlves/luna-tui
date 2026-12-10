@@ -6,7 +6,8 @@ import { Skeleton } from "@hardness/ui/components/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@hardness/ui/components/tabs"
 import { Maximize2, X } from "lucide-react"
 import Link from "next/link"
-import { useBoard, useTask } from "../hooks/use-board"
+import { useEffect } from "react"
+import { useBoard, useMarkEvidenceSeen, useTask } from "../hooks/use-board"
 import type { Task } from "../types"
 import { TaskActivity } from "./task-activity"
 import { TaskAgentCard } from "./task-agent-card"
@@ -67,6 +68,12 @@ function Message({ id, title, text }: { id: string; title: string; text?: string
 
 function Loaded({ task }: { task: Task }) {
   const { data: board } = useBoard()
+  const { mutate: markSeen } = useMarkEvidenceSeen()
+  const unseen = task.evidence !== undefined && !task.evidence.seen
+  // Opening the packet is what counts as seeing it; then the card offers Looks right.
+  useEffect(() => {
+    if (unseen) markSeen(task.id)
+  }, [unseen, task.id, markSeen])
   const { posted, post } = useLocalComments()
   const project = board?.projects.find((p) => p.id === task.projectId)
   const stageCount = board?.tasks.filter((t) => t.stage === task.stage).length
@@ -138,10 +145,11 @@ function Body({ taskId }: { taskId: string }) {
 /** The right-side panel beside the board (Esc and the close button leave it). Details, Activity, Runs, Changes, Timeline. */
 export function TaskInspector({ taskId, onClose }: { taskId: string | null; onClose: () => void }) {
   return (
-    <Sheet open={Boolean(taskId)} onOpenChange={(open) => !open && onClose()}>
+    <Sheet open={Boolean(taskId)} onOpenChange={(open) => !open && onClose()} modal={false}>
       <SheetContent
         side="right"
         showCloseButton={false}
+        showOverlay={false}
         className="w-full gap-0 bg-background data-[side=right]:sm:max-w-[480px] data-[side=right]:w-full"
       >
         {taskId && <Body taskId={taskId} />}

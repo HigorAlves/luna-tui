@@ -4,7 +4,8 @@ import { cn } from "@hardness/ui/lib/utils"
 import { KanbanProvider } from "@hardness/ui/components/kanban"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
-import { useMoveTask } from "../hooks/use-board"
+import { toast } from "@hardness/ui/components/sonner"
+import { useAnswerAgent, useMoveTask } from "../hooks/use-board"
 import { filterTasks, parseBoardParams } from "../lib/filters"
 import { STAGES, STAGE_GROUPS, tasksInStage } from "../lib/stages"
 import type { Board, StageId } from "../types"
@@ -37,6 +38,16 @@ export function BoardColumns({ board, onOpenTask }: { board: Board; onOpenTask: 
     router.replace(`${pathname}?${next.toString()}`, { scroll: false })
   }
 
+  const answer = useAnswerAgent()
+  const onAnswer = (id: string, choice: "allow" | "deny") =>
+    answer.mutate(
+      { id, answer: choice },
+      {
+        onSuccess: () => toast.success(`${choice === "allow" ? "Allowed" : "Denied"} for ${id}`),
+        onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't answer"),
+      },
+    )
+
   const column = (id: StageId) => {
     const stage = STAGES.find((s) => s.id === id)
     if (!stage) return null
@@ -48,6 +59,7 @@ export function BoardColumns({ board, onOpenTask }: { board: Board; onOpenTask: 
         projects={board.projects}
         onOpenTask={onOpenTask}
         onMove={moveTo}
+        onAnswer={onAnswer}
         onAdd={id === "intake" ? addToIntake : undefined}
         onFold={id === "done" ? () => setDoneOpen(false) : undefined}
       />

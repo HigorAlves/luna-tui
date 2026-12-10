@@ -3,7 +3,9 @@
 import { Skeleton } from "@hardness/ui/components/skeleton"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback } from "react"
+import { cn } from "@hardness/ui/lib/utils"
 import { useBoard } from "../hooks/use-board"
+import { useNewTaskShortcut } from "../hooks/use-new-task-shortcut"
 import { BoardColumns } from "./board-columns"
 import { BoardHeader } from "./board-header"
 import { NewProjectDialog } from "./new-project-dialog"
@@ -33,6 +35,7 @@ export function BoardScreen() {
 
   const taskId = params.get("task")
   const creating = params.get("new")
+  useNewTaskShortcut(() => setParam("new", "task"), { enabled: creating === null })
 
   if (isPending || !board) {
     return (
@@ -48,11 +51,16 @@ export function BoardScreen() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    // While the inspector is open, the board keeps clear of it (480px panel, less the page's own 24px padding).
+    <div className={cn("flex min-h-0 flex-1 flex-col gap-4", taskId && "lg:pr-[456px]")}>
       <BoardHeader board={board} onNewTask={() => setParam("new", "task")} />
       <BoardColumns board={board} onOpenTask={(id) => setParam("task", id)} />
       <TaskInspector taskId={taskId} onClose={() => setParam("task", null)} />
-      <NewTaskDialog open={creating === "task"} onOpenChange={(o) => setParam("new", o ? "task" : null)} />
+      <NewTaskDialog
+        open={creating === "task"}
+        onOpenChange={(o) => setParam("new", o ? "task" : null)}
+        defaultProjectId={params.get("project") ?? board.projects.find((p) => p.folder)?.id ?? null}
+      />
       <NewProjectDialog open={creating === "project"} onOpenChange={(o) => setParam("new", o ? "project" : null)} />
     </div>
   )

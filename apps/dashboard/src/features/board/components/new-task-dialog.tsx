@@ -10,9 +10,19 @@ const FRESH: NewTaskKept = { projectId: null, priority: "none" }
  * Canvas: Task: New task. One sheet in the task page's look; new cards always land in Intake (or Triage, with
  * Create and triage). Create more keeps the sheet for the next one, with project and priority kept.
  */
-export function NewTaskDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function NewTaskDialog({
+  open,
+  onOpenChange,
+  defaultProjectId = null,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** The project it opens on: the one the board is filtered to, else the first with a folder. */
+  defaultProjectId?: string | null
+}) {
+  const fresh: NewTaskKept = { ...FRESH, projectId: defaultProjectId }
   const [createMore, setCreateMore] = useState(false)
-  const [kept, setKept] = useState<NewTaskKept>(FRESH)
+  const [kept, setKept] = useState<NewTaskKept | null>(null)
   const [round, setRound] = useState(0)
 
   return (
@@ -20,7 +30,7 @@ export function NewTaskDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       open={open}
       onOpenChange={(o) => {
         if (!o) {
-          setKept(FRESH)
+          setKept(null)
           setRound(0)
         }
         onOpenChange(o)
@@ -32,7 +42,7 @@ export function NewTaskDialog({ open, onOpenChange }: { open: boolean; onOpenCha
         {open && (
           <NewTaskForm
             key={round}
-            initial={kept}
+            initial={kept ?? fresh}
             createMore={createMore}
             onCreateMoreChange={setCreateMore}
             onCancel={() => onOpenChange(false)}

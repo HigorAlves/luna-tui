@@ -15,14 +15,14 @@ vi.mock("../../../hooks/use-board", async (orig) => ({
   useCreateTask: () => ({ mutateAsync, isPending: false }),
 }))
 
-function setup() {
+function setup(defaultProjectId?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Number.POSITIVE_INFINITY } } })
   client.setQueryData(boardKeys.board, MOCK_BOARD)
   const onOpenChange = vi.fn()
   const user = userEvent.setup()
   render(
     <QueryClientProvider client={client}>
-      <NewTaskDialog open onOpenChange={onOpenChange} />
+      <NewTaskDialog open onOpenChange={onOpenChange} defaultProjectId={defaultProjectId} />
     </QueryClientProvider>,
   )
   const title = screen.getByRole("textbox", { name: "Title" })
@@ -37,6 +37,11 @@ beforeEach(() => {
 })
 
 describe("NewTaskDialog", () => {
+  it("starts on the project it was opened for", () => {
+    setup("pandacode")
+    expect(within(screen.getByRole("navigation", { name: "Breadcrumb", hidden: true })).getByText("pandacode")).toBeInTheDocument()
+  })
+
   it("fills the chips from tokens and sends a clean title", async () => {
     const { user, title } = setup()
     await user.type(title, "Hook never lets go #hooks @luna-notch =3h !1 tomorrow")
