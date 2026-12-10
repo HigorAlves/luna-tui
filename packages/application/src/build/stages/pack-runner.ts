@@ -23,7 +23,7 @@ import { type GitPort, type Workspace } from "@application/shared/ports/git.ts";
 import type { FsPort } from "@application/shared/ports/fs.ts";
 import type { ProcessPort } from "@application/shared/ports/process.ts";
 import { CredentialWaitError, type CredentialMount, type Credentials, NoCredentialError } from "@application/shared/ports/credentials.ts";
-import { type GuardSpec, type SandboxPort, type SandboxResult, type SandboxRun, SecretsMissingError } from "@application/shared/ports/sandbox.ts";
+import { type GuardEntry, type GuardSpec, type SandboxPort, type SandboxResult, type SandboxRun, SecretsMissingError } from "@application/shared/ports/sandbox.ts";
 import { type EgressPolicy, blockedPayloads } from "@application/sandbox/egress-policy.ts";
 import type { InstallInput, InstallOutcome } from "@application/sandbox/install.ts";
 import type { SecretStore } from "@application/projects/secrets.ts";
@@ -67,7 +67,7 @@ import { PolicyStore } from "@application/projects/policy.ts";
 import { withReproduce } from "@application/verify/reproduce-checks.ts";
 import { RepoImageError } from "@application/sandbox/repo-images.ts";
 import { type GraphReadiness, graphEscalation, graphSkipped } from "@application/graph/graph-ready.ts";
-import type { StageContext, StageResult, StageRunner, Watcher } from "@application/shared/ports.ts";
+import type { EmittableKind, StageContext, StageResult, StageRunner, Watcher } from "@application/shared/ports.ts";
 
 export interface AgentDeps {
   /** The id of a local image, for the environment hash; absent, no environment is recorded. */
@@ -106,7 +106,7 @@ export interface AgentDeps {
   /** The host's processes: the locked-test replay's command, when `exec` is not given. */
   process: Pick<ProcessPort, "exec">;
   /** The sandbox's naming: a repo's cache volume. */
-  sandboxPort: Pick<SandboxPort, "cacheVolumeFor">;
+  sandboxPort: Pick<SandboxPort, "cacheVolumeFor" | "readGuardJournal">;
   /** The list of hosts each run may reach; absent (`MACHINE_EGRESS=off`, tests) a run joins an ordinary bridge as before the allow-list. */
   egress?: EgressPolicy;
   /** Installs the card's dependencies from its lockfile before a writable stage (packages/application/src/sandbox/install.ts); absent, nothing is installed by the machine. */
@@ -410,6 +410,22 @@ async function foldRun(deps: AgentDeps, context: StageContext, pack: PackId, res
 /** What the recorder's demo fixture reads (apps/machine/runner-video/tools/fixture.ts): the timeline in the read-only job folder that video.ts
  *  mounts, and the timing file in the output folder the machine reads it from. The recorder's commands cannot set a variable. */
 const RECORDING_ENV = { LUNA_TIMELINE: "/video-job/timeline.json", LUNA_TIMING: "/out/files/video/timing.json" } as const;
+
+/** Most guard events a stage logs. The rest are one `more` row. */
+const GUARD_EVENTS_MAX = 20;
+
+/** Reads the stage guard's journal and logs one card event per entry. An event never carries the call's arguments or the ticket.
+ *  It logs at most 20 events, then one `more`, and one note when lines were skipped or the file was cut. Returns the entries. */
+async function recordGuardJournal(deps: AgentDeps, journalPath: string, context: StageContext): Promise<GuardEntry[]> {
+  const journal = await deps.sandboxPort.readGuardJournal(journalPath);
+  const emit = (kind: EmittableKind, payload: Record<string, unknown>) => Promise.resolve(context.emit?.(kind, payload)).catch(() => {});
+  for (const entry of journal.entries.slice(0, GUARD_EVENTS_MAX)) {
+    await emit(`guard.${entry.verdict}`, { id: entry.id, tool: entry.tool, signals: entry.signals, ...(entry.reason !== null ? { reason: entry.reason } : {}) });
+  }
+  if (journal.entries.length > GUARD_EVENTS_MAX) await emit("guard.more", { more: journal.entries.length - GUARD_EVENTS_MAX });
+  if (journal.skipped > 0 || journal.truncated) await emit("guard.skipped", { skipped: journal.skipped, truncated: journal.truncated });
+  return journal.entries;
+}
 
 /** The guard a run asks for, or null. Pure. With no machine policy loaded, the guard is the policy's own default: `log` for both trusts. */
 export function stageGuardOf(input: { pack: (typeof PACKS)[PackId]; engineRuntime: string; relayed: boolean; image: string | undefined; bounds: SandboxBounds | undefined; trust: Trust; journalDir: string }): (GuardSpec & { image: string }) | null {
@@ -1089,6 +1105,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const hasSecrets = Object.keys(known).length > 0;
   if (hasSecrets) await deps.fs.redactFiles(join(runDir, "out", "files"), redact);
   for (const payload of blockedPayloads(sandbox.blocked, "stage")) await Promise.resolve(context.emit?.("sandbox.egress_blocked", payload)).catch(() => {});
+  // The guard's journal, read now while the run's folder is still there. Each entry is a card event. The outcome is not changed here.
+  if (sandbox.guard) await recordGuardJournal(deps, sandbox.guard.journalPath, context);
 
   const base: StageResult = {
     outcome: "fail",

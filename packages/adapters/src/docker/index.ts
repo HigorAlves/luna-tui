@@ -3,6 +3,7 @@ export * from "./container-logs.ts";
 export * from "./docker.ts";
 export * from "./egress.ts";
 export * from "./guard.ts";
+export * from "./guard-journal.ts";
 export * from "./image-build.ts";
 export * from "./leftover-secrets.ts";
 export * from "./resize.ts";

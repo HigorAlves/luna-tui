@@ -39,6 +39,17 @@ export class GuardStartError extends Error {
   }
 }
 
+/** One call the guard judged, as a card event needs it. Nothing of the call's arguments or the ticket is kept. */
+export type GuardEntry = {
+  id: number;
+  verdict: "blocked" | "flagged" | "suspicious";
+  tool: string;
+  signals: { id: string; severity: "low" | "medium" | "high" | "critical"; title: string }[];
+  reason: string | null;
+};
+/** What a guard journal held: its entries, the lines skipped as malformed, and whether the file was cut at the read cap. */
+export type GuardJournal = { entries: GuardEntry[]; skipped: number; truncated: boolean };
+
 export interface SandboxRun {
   name: string;
   image: string;
@@ -333,6 +344,8 @@ export interface SandboxPort {
   startServices(runName: string, services: Record<string, ServiceSpec>, options?: StartOptions): Promise<ServiceSet>;
   /** Makes a run's card network and, when its list has an entry, the proxy on it. Throws `EgressUnsupportedError` when the daemon cannot make the isolated network. */
   openCardNetwork(runName: string, spec: { allow: readonly string[]; allowPrivate: readonly string[]; relay?: EngineRelay; /** A guard between the stage and the relay. It needs the relay. */ guard?: GuardSpec }, options: OpenOptions): Promise<CardNetwork>;
+  /** The stage guard's journal at a path, read as untrusted input. A bad or missing file is an empty journal. */
+  readGuardJournal(path: string): Promise<GuardJournal>;
   /** A network with no proxy and no list, for a run that needs neither. */
   openPlainNetwork(runName: string, options?: { exec?: DockerExec }): Promise<CardNetwork>;
   containerRunning(name: string): Promise<boolean>;

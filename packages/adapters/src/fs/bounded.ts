@@ -5,6 +5,24 @@ import { copyRegularFile, openRegular, readRegularFile } from "@hardness/applica
 
 export { copyRegularFile, openRegular, readRegularFile };
 
+/** The first `maxBytes` of a regular file, and whether there was more. Throws for a link, a FIFO or anything else. A file over the cap is not an error. */
+export async function readRegularHead(path: string, maxBytes: number): Promise<{ text: string; truncated: boolean }> {
+  const { handle, size } = await openRegular(path);
+  try {
+    const want = Math.min(size, maxBytes);
+    const buffer = Buffer.alloc(want);
+    let read = 0;
+    while (read < want) {
+      const { bytesRead } = await handle.read(buffer, read, want - read, read);
+      if (bytesRead === 0) break;
+      read += bytesRead;
+    }
+    return { text: buffer.subarray(0, read).toString("utf8"), truncated: size > maxBytes };
+  } finally {
+    await handle.close();
+  }
+}
+
 /** The sha256 of a regular file of at most `maxBytes`, streamed from the open file (never read whole); null for a file over the cap. Throws for a link, a FIFO or anything else. */
 export async function hashRegularFile(path: string, maxBytes: number): Promise<string | null> {
   const { handle, size } = await openRegular(path);
