@@ -9,7 +9,7 @@ import { tagged } from "@hardness/application/agents";
 import { ticketTruthWriter } from "@hardness/application/agents";
 import { ownCalls } from "@hardness/application/agents";
 import { TicketEvents } from "@hardness/application/tickets";
-import { TicketMachine, cardOnce, ticketSource } from "@hardness/application/tickets";
+import { TicketMachine, cardOnce, createTicketScreen, ticketSource } from "@hardness/application/tickets";
 import type { Machine } from "./machine.ts";
 
 export function buildTickets(m: Machine): Pick<Machine, "jiraTasks" | "backlog" | "ticketMachine" | "ticketEvents" | "knownRepos"> {
@@ -23,6 +23,14 @@ export function buildTickets(m: Machine): Pick<Machine, "jiraTasks" | "backlog" 
     const { answer, recordId } = await ownCalls(packRuns).run({ pack, context: { ticket: context } }, INTAKE_CLIENT);
     return pack === "ticket_recommend" && recordId ? { ...(answer as object), recordId } : answer;
   };
+  // The safety screen reads every ticket before anything else does. It is a pack through `packRuns`, like the other ticket packs.
+  const ticketScreen = createTicketScreen({
+    decide: async (context, _repoPath) => {
+      if (!packRuns) throw new Error("agents are off: the ticket machine has no model to ask");
+      const { answer, recordId } = await ownCalls(packRuns).run({ pack: "ticket_safety", context: { ticket: context } }, INTAKE_CLIENT);
+      return { answer: tagged({ answer: answer as Record<string, unknown>, ...(recordId ? { recordId } : {}) }), ...(recordId ? { recordId } : {}) };
+    },
+  });
   const ticketMachine = new TicketMachine({
     store: new PgTicketStore(db),
     port: (tool, site) => (tool === "jira" ? m.jira.ticketsPort(site) : new GitHubTickets(github)),
@@ -35,6 +43,7 @@ export function buildTickets(m: Machine): Pick<Machine, "jiraTasks" | "backlog" 
     config: async (repoPath) => (await policies.for(repoPath)).factory,
     locate: async (repoPath, text) => (repoPath ? ((await graph.locate(repoPath, text))?.files ?? []).map((f: { path?: string } | string) => (typeof f === "string" ? f : (f.path ?? ""))).filter(Boolean) : []),
     createCard: (input, key) => cardOnce(m.pipeline, input, key),
+    screen: ticketScreen,
     validity: { decide: async (c) => (await ticketPack("ticket_validity", c)) as never },
     assess: { decide: async (c) => (await ticketPack("ticket_assess", c)) as never },
     recommend: { decide: async (c) => (await ticketPack("ticket_recommend", c)) as never },

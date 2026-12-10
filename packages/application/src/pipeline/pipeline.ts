@@ -17,6 +17,7 @@ import type { HintSource } from "@application/planning/hints.ts";
 import type { RecipeSource } from "./recipes.ts";
 import { recipeStages, recipeText } from "@hardness/domain/pipeline";
 import { Refusal } from "@application/tickets/refusal.ts";
+import { HeldSafetyError } from "@application/tickets/ticket-refusals.ts";
 import type { BatchRow, NewTaskRow, StreamChange, TaskStore, TaskTx } from "@application/tasks/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "@hardness/domain/tasks";
 import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runErrorText, wellFormedText, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "@hardness/domain/tasks";
@@ -123,6 +124,9 @@ export function orderHash(order: NewTask & Record<string, unknown>): string {
 
 /** What a task snapshot says about its last stage run and its gate. */
 export type TaskGlance = Pick<Task, "lastRun" | "gate" | "hold"> & { plan: PlanFields; refs: TaskRefs; card: TaskCardFacts };
+
+/** The ticket key that a source stands for, for the message of a refusal. */
+const heldKeyOf = (source: TaskSource | null | undefined): string => (source?.kind === "github" ? `${source.repo}#${source.number}` : source?.kind === "jira" ? source.key : "the ticket");
 
 /** The card is not waiting at Intake's context gate, so there is nothing to give it. */
 export class NoContextGateError extends Error {
@@ -260,6 +264,8 @@ export interface NewTask extends Omit<CardFieldsInput, "source">, PlanFieldsInpu
 export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings">;
 
 export interface PipelineOptions {
+  /** The second line of the ticket safety screen. It answers true when the safety screen holds the ticket behind a source, so the pipeline makes no card from it. */
+  sourceHeld?: (source: TaskSource | null) => Promise<boolean>;
   /** The task store; main passes the Postgres one (with the stream's change log), a test passes the same over its database. */
   store: TaskStore;
   /** The git port: the workspace's state and removal, the PR head sync, the diff stat and the revert. */
@@ -598,6 +604,7 @@ export class Pipeline {
   private readonly onAlert: (alert: BudgetAlert) => void;
   private readonly jiraSites: () => readonly string[];
   private readonly splitTickets: PipelineOptions["splitTickets"] | null;
+  private readonly sourceHeld: PipelineOptions["sourceHeld"] | null;
   /** The highest threshold already raised per scope key (`task:<id>`, `repo:<path>:<month>`, `day:<date>`). */
   private readonly alerted = new Map<string, number>();
   /** Set by shutdown(): no slot is filled and no loop started from here on. */
@@ -675,6 +682,7 @@ export class Pipeline {
     const oneSite = siteName(options.jiraSite);
     this.jiraSites = options.jiraSites ?? (() => (oneSite ? [oneSite] : []));
     this.splitTickets = options.splitTickets ?? null;
+    this.sourceHeld = options.sourceHeld ?? null;
     this.credentials = options.credentials ?? { check: () => Promise.resolve({ available: true }) };
     this.engineBudgets = options.engineBudgets ?? null;
     this.telemetry = options.telemetry ?? noTelemetry();
@@ -747,6 +755,7 @@ export class Pipeline {
   }
 
   async createTask(input: NewTask): Promise<TaskRow> {
+    await this.refuseHeld(input.source);
     const task = await this.store.createTask(this.newRow(await this.placed(input)));
     await this.log(task.id, "task.created", { title: task.title, ...(input.route && input.route !== "feature" ? { route: input.route } : {}) });
     return this.get(task.id);
@@ -757,6 +766,7 @@ export class Pipeline {
    *  naming the task. "The same body" is the same canonical order (`orderHash`); a key stored before
    *  bodies were canonical keeps its hash of the body as it was sent, which a retry still matches. */
   async createTaskOnce(order: NewTask & Record<string, unknown>, key: string): Promise<{ task: TaskRow; created: boolean }> {
+    await this.refuseHeld(order.source as TaskSource | null | undefined);
     const hash = orderHash(order);
     const { task, created } = await this.store.createTaskOnce(this.newRow(await this.placed(order)), key, hash);
     const legacy = () => createHash("sha256").update(canonicalJson(order)).digest("hex");
@@ -797,6 +807,10 @@ export class Pipeline {
   /** `host/owner/name` of a checkout; null when it has no such remote. */
   private addressOf(repoPath: string): Promise<string | null> {
     return this.repoOf(repoPath).catch(() => null);
+  }
+
+  private async refuseHeld(source: TaskSource | null | undefined): Promise<void> {
+    if (this.sourceHeld && (await this.sourceHeld(source ?? null))) throw new HeldSafetyError(heldKeyOf(source));
   }
 
   private newRow(input: NewTask): NewTaskRow {

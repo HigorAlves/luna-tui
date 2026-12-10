@@ -1,5 +1,5 @@
 // OpenAPI route definitions of the Ticket Machine's taps. The routes exist only when the machine runs the ticket machine.
-import { CanonicalTicket, SplitChild, TicketApproveInput, TicketEditInput, TicketIgnoreInput } from "@hardness/contracts";
+import { CanonicalTicket, SplitChild, TicketApproveInput, TicketEditInput, TicketIgnoreInput, TicketSafety } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
 import type { Draft } from "@hardness/application/tickets";
@@ -34,13 +34,14 @@ export const TicketViewSchema = z
     key: z.string().openapi({ example: "PLAT-123" }),
     site: z.string().nullable().openapi({ description: "The Jira site; null for a GitHub ticket" }),
     canonical: CanonicalTicket,
-    status: z.string().nullable().openapi({ description: "assessed, needs_info, not_ours, duplicate, question, parked, scheduled, carded, handed_over, split_proposed, needs_decision…" }),
+    status: z.string().nullable().openapi({ description: "assessed, needs_info, not_ours, duplicate, question, parked, scheduled, carded, handed_over, split_proposed, needs_decision, held_safety…" }),
     assessments: z.array(z.record(z.string(), z.unknown())),
     drafts: z.array(DraftViewSchema),
     cardId: z.string().nullable(),
     clocks: z.record(z.string(), z.unknown()),
     splitTarget: z.string().nullable().openapi({ description: "The Jira project or GitHub `owner/repo` a split's child tickets are created in; null for any other key" }),
     repo: z.string().nullable().openapi({ description: "The repository checkout the ticket was taken in for (the luna.yaml whose `jira.intake` found it); null until it is linked" }),
+    safety: TicketSafety.nullable().openapi({ description: "Why the safety screen holds the ticket; null unless the status is `held_safety`" }),
   })
   .openapi("TicketView");
 expectSame<Same<z.infer<typeof TicketViewSchema>, TicketView>>();

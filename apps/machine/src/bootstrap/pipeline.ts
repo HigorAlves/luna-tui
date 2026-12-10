@@ -9,6 +9,7 @@ import { parseSince } from "@hardness/adapters/http";
 import { toEvent, toTask } from "@hardness/adapters/http";
 import { streamChangeLog } from "@hardness/adapters/persistence";
 import { registerEntity } from "@hardness/adapters/persistence";
+import { PgTicketStore } from "@hardness/adapters/persistence";
 import { computeMetrics } from "@hardness/adapters/persistence";
 import { exec } from "@hardness/adapters/process";
 import { ChannelClaims } from "@hardness/application/slack";
@@ -25,7 +26,7 @@ import { repoRefs } from "@hardness/application/projects";
 import { inboxValues } from "@hardness/application/inbox";
 import { jiraValues } from "@hardness/application/jira";
 import { moveJiraRepo, moveJiraRepos } from "@hardness/application/jira";
-import { Planner } from "@hardness/application/tickets";
+import { Planner, ticketIdOfSource } from "@hardness/application/tickets";
 import { backfillProjects } from "@hardness/application/projects";
 import { ProjectDirectory } from "@hardness/application/projects";
 import { plannerSettingsOf, plannerValues } from "@hardness/application/tickets";
@@ -138,6 +139,11 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
         await ensurePrClone(task.repoPath!, task.branch!, path);
         return { path, branch: task.branch! };
       },
+    },
+    // The second line of the ticket safety screen: the pipeline makes no card from a source whose ticket the screen holds.
+    sourceHeld: async (source) => {
+      const id = ticketIdOfSource(source);
+      return id !== null && (await new PgTicketStore(db).get(id))?.machineStatus === "held_safety";
     },
     proposer: factProposer,
     // A card that came from a ticket is split into child tickets, created only after a person approves the split gate (never by a clock or a retry).

@@ -15,5 +15,6 @@ export * from "./ticket-drafts.ts";
 export * from "./ticket-enrich.ts";
 export * from "./ticket-events.ts";
 export * from "./ticket-machine.ts";
+export * from "./ticket-screen.ts";
 export * from "./ticket-validity.ts";
 export * from "./tickets.ts";

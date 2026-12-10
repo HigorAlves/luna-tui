@@ -22,6 +22,7 @@ import { freshTestDatabase } from "@hardness/testing/database";
 import { ApprovalEntity } from "@hardness/testing/adapters/persistence";
 import { ProjectSettings } from "@application/projects/project-settings.ts";
 import { ApproverRequiredError, FindingNotFoundError, type BudgetAlert, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, Pipeline, PlanApprovedError, testPathsIn, RejectNotAllowedError, QuestionsCarrySecretError, RecordNotEditableError, SameApproverError, SourceImmutableError, TaskMovedError, TaskNotFoundError, NotWatchingError, WorktreeUnpushedError } from "../pipeline.ts";
+import { HeldSafetyError } from "@application/tickets/ticket-refusals.ts";
 import { NO_PROGRESS } from "@hardness/domain/build";
 import { DEFAULT_POLICY } from "@hardness/domain/projects";
 import { waiverHash } from "@hardness/domain/e2e";
@@ -5507,5 +5508,21 @@ describe("a big plan built a few slices a run", () => {
     expect(builds).toBe(3);
     expect(ended.state).toBe("escalated");
     expect((await pipeline.get(task.id)).retries).toMatchObject({ continued: 2 });
+  });
+});
+
+describe("a held source (the second line of the ticket safety screen)", () => {
+  it("createTask and createTaskOnce refuse a source the held check names, and create nothing", async () => {
+    const source = { kind: "github" as const, repo: "o/r", number: 7, url: "https://github.com/o/r/issues/7" };
+    const asked: Array<unknown> = [];
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, sourceHeld: async (s) => (asked.push(s), s?.kind === "github") });
+    await expect(p.createTask({ title: "Refund", source })).rejects.toBeInstanceOf(HeldSafetyError);
+    await expect(p.createTaskOnce({ title: "Refund", source }, "k-1")).rejects.toBeInstanceOf(HeldSafetyError);
+    expect(await db.query("select count(*)::int as n from tasks")).toEqual([{ n: 0 }]);
+    expect(asked).toEqual([source, source]);
+    // A card with no source, or one that the check lets through, is made as before.
+    expect((await p.createTask({ title: "Plain" })).title).toBe("Plain");
+    expect((await p.createTask({ title: "Jira", source: { kind: "jira", key: "PAY-1", url: "https://x", issueType: null } })).title).toBe("Jira");
+    await p.shutdown();
   });
 });

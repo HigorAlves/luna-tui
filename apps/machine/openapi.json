@@ -16199,7 +16199,7 @@
               "string",
               "null"
             ],
-            "description": "assessed, needs_info, not_ours, duplicate, question, parked, scheduled, carded, handed_over, split_proposed, needs_decision…"
+            "description": "assessed, needs_info, not_ours, duplicate, question, parked, scheduled, carded, handed_over, split_proposed, needs_decision, held_safety…"
           },
           "assessments": {
             "type": "array",
@@ -16237,6 +16237,43 @@
               "null"
             ],
             "description": "The repository checkout the ticket was taken in for (the luna.yaml whose `jira.intake` found it); null until it is linked"
+          },
+          "safety": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "suspicious",
+                  "unsafe"
+                ]
+              },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "addresses_agent",
+                    "seeks_secrets",
+                    "off_task_actions",
+                    "overrides_rules",
+                    "hidden_content",
+                    "hidden_text",
+                    "encoded_blob",
+                    "link_mismatch",
+                    "screen_failed"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "verdict",
+              "reasons"
+            ],
+            "description": "Why the safety screen holds the ticket; null unless the status is `held_safety`"
           }
         },
         "required": [
@@ -16250,7 +16287,8 @@
           "cardId",
           "clocks",
           "splitTarget",
-          "repo"
+          "repo",
+          "safety"
         ]
       },
       "TicketDraftView": {
