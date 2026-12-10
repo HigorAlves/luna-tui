@@ -65,6 +65,7 @@ export function buildApp(m: Machine): ReturnType<typeof createApp> {
     slack: m.slack.hub,
     jira: jiraTasks,
     ...(packRuns ? { runs: packRuns } : {}),
+    screen: m.ticketScreen,
     ...(checksExec && proofRig ? { configProofs: new ConfigProofs({ exec: checksExec, rig: proofRig, gitIdentity, machinePolicy: config.sandboxPolicy, settings: m.policies.settings }) } : {}),
     // A repo's own runs and cost: its stage runs, the guard's stops and the ledger. Read-only, so it has its own view of the economy's files.
     repoSignals: pgRepoSignals(db, economyStore(config.stateDir)),

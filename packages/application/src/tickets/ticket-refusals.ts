@@ -10,8 +10,9 @@ export class TicketRefusal extends Error {
 
 /** The machine does not do this for a ticket that the safety screen holds. A person releases or archives the ticket first. */
 export class HeldSafetyError extends TicketRefusal {
-  constructor(key: string) {
-    super(`${key.slice(0, 80)} is held by the safety screen: release or archive it first`);
+  /** `message` is for a source that has no ticket row to release, such as a Slack message. It is fixed words and never model text. */
+  constructor(key: string, message?: string) {
+    super(message ?? `${key.slice(0, 80)} is held by the safety screen: release or archive it first`);
     this.name = "HeldSafetyError";
   }
 }

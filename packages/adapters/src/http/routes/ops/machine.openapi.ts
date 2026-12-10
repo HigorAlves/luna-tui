@@ -145,7 +145,7 @@ export const runsRoute = createRoute({
   path: "/runs",
   tags: TAGS,
   summary: "Run one context-only pack on data the client sends",
-  description: "The pack's validated answer and what it cost. `X-Luna-Client` names the caller for its record. Packs that have their own route (`ticket_chat`, `design_spec`, `a11y_audit`) are refused with 400.",
+  description: "The pack's validated answer and what it cost. `X-Luna-Client` names the caller for its record. Packs that have their own route (`ticket_chat`, `design_spec`, `a11y_audit`) are refused with 400. A `ticket` in the context is screened first: a ticket that is not safe gets 409 `held_safety` and the pack does not run.",
   request: { ...jsonBody(RunInput), headers: z.object({ "x-luna-client": z.string().optional().openapi({ description: "Who calls (1 to 64 letters, digits, dots, dashes or underscores)" }) }) },
   responses: {
     200: jsonContent(RunResultSchema, "The pack's answer and its usage"),

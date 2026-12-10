@@ -30,7 +30,13 @@ import type { TicketRow, TicketStore, Tickets } from "./tickets.ts";
 /** What the intakes hand a ticket to. */
 export interface TicketIntake {
   /** `pass` is the caller's: once it has ended, nothing more is kept. `released` is set for a ticket that a person read and released. The screen skips it. */
-  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; released?: boolean; pass?: Pass }): Promise<unknown>;
+  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; released?: boolean; screened?: boolean; pass?: Pass }): Promise<unknown>;
+  /**
+   * The safety screen alone, for an intake that reads the text of a ticket before it ingests the ticket. The classifier is one such reader.
+   * The machine holds a ticket that is not safe, with the status `held_safety`, and `held` is true. `failed` means that the screen could not answer, so the intake tries again on its next poll.
+   * When it is absent, or no screen is wired, nothing is screened here.
+   */
+  screenAndHold?(ticket: CanonicalTicket, ctx: { repoPath: string | null; pass?: Pass }): Promise<{ held: boolean; failed?: boolean }>;
 }
 
 export class TicketNotFound extends Error {
@@ -200,13 +206,47 @@ export class TicketMachine implements TicketIntake {
     return work;
   }
 
+  /** Screens a ticket and holds it when it is not safe. Its row gets `held_safety`, the drafts that are not posted go, and nothing is written to the tracker. */
+  private async screenHold(ticket: CanonicalTicket, repoPath: string | null, at: Date, pass: Pass): Promise<{ held: boolean; hash: string; failed: boolean }> {
+    const { store } = this.deps;
+    const id = ticketId(ticket);
+    const screened = await this.deps.screen!.screen(ticket, repoPath);
+    pass.check();
+    if (screened.verdict === "safe") return { held: false, hash: screened.hash, failed: false };
+    await store.read(ticket);
+    await store.appendAssessment(id, { at: at.toISOString(), outcome: "held_safety", verdict: screened.verdict, reasons: screened.reasons, hash: screened.hash, ...(screened.recordId ? { recordId: screened.recordId } : {}) });
+    await store.updateDrafts(id, (current) => (current as unknown as Draft[]).filter((d) => d.status === "posting" || d.status === "posted") as unknown as Record<string, unknown>[]);
+    const kept = ((await store.get(id))?.machineLinks ?? []).filter((l) => l.kind !== "repo");
+    await store.setMachine(id, { status: "held_safety", ...(repoPath ? { links: [...kept, { kind: "repo", target: repoPath }] } : {}) });
+    return { held: true, hash: screened.hash, failed: (screened.reasons as string[]).includes("screen_failed") };
+  }
+
+  /**
+   * The safety screen on its own, before validity. It is for an intake that must keep the text of a ticket from its classifier.
+   * The machine does not screen a ticket again when its text is the one that the screen read last, unless the screen failed on it. The row says what became of the ticket.
+   * Without a screen, the machine holds nothing.
+   */
+  async screenAndHold(ticket: CanonicalTicket, ctx: { repoPath: string | null; pass?: Pass }): Promise<{ held: boolean; failed?: boolean }> {
+    if (!this.deps.screen) return { held: false };
+    const pass = joinedPass([this.fence.pass(), ...(ctx.pass ? [ctx.pass] : [])]);
+    return this.tracked(
+      (async () => {
+        const prev = await this.deps.store.get(ticketId(ticket));
+        pass.check();
+        if (prev?.machineStatus && screenHashOf(prev) === contentHash(rawOf(ticket)) && !screenFailedOn(prev)) return { held: prev.machineStatus === "held_safety" };
+        const out = await this.screenHold(ticket, ctx.repoPath, this.now(), pass);
+        return { held: out.held, ...(out.failed ? { failed: true } : {}) };
+      })(),
+    );
+  }
+
   /** Reads a ticket and holds its drafts. Writes nothing to the tracker and makes no card. Throws a `FencedError` once its pass has ended. */
-  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; released?: boolean; pass?: Pass }): Promise<void> {
+  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; released?: boolean; screened?: boolean; pass?: Pass }): Promise<void> {
     return this.tracked(this.take(ticket, ctx, joinedPass([this.fence.pass(), ...(ctx.pass ? [ctx.pass] : [])])));
   }
 
   /** Each group of writes is begun only under a pass that has not ended, and then made whole: an assessment never stands without its drafts and status. */
-  private async take(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; released?: boolean }, pass: Pass): Promise<void> {
+  private async take(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; released?: boolean; screened?: boolean }, pass: Pass): Promise<void> {
     const { store } = this.deps;
     const id = ticketId(ticket);
     const prev = await store.get(id);
@@ -219,19 +259,12 @@ export class TicketMachine implements TicketIntake {
     // The acknowledge clock starts when the machine first saw the ticket, on the machine's own clock (the row's `createdAt` is the database's).
     if (!prev) await this.mergeClocks(id, { firstSeenAt: at.toISOString() });
     // The safety screen reads the ticket before anything else does. The machine holds a ticket that is not safe: it drafts, posts and cards nothing.
-    // A person read a released ticket. The machine keeps the hash of its text all the same, so the next unchanged ingest does not hold it again.
-    let screenHash: string | null = this.deps.screen && ctx.released ? contentHash(rawOf(ticket)) : null;
-    if (this.deps.screen && !ctx.released) {
-      const screened = await this.deps.screen.screen(ticket, ctx.repoPath);
-      pass.check();
+    // A person read a released ticket, and the intake read a `screened` one a moment ago. The machine keeps the hash of its text all the same, so the next unchanged ingest does not hold it again.
+    let screenHash: string | null = this.deps.screen && (ctx.released || ctx.screened) ? contentHash(rawOf(ticket)) : null;
+    if (this.deps.screen && !ctx.released && !ctx.screened) {
+      const screened = await this.screenHold(ticket, ctx.repoPath, at, pass);
       screenHash = screened.hash;
-      if (screened.verdict !== "safe") {
-        await store.appendAssessment(id, { at: at.toISOString(), outcome: "held_safety", verdict: screened.verdict, reasons: screened.reasons, hash: screened.hash, ...(screened.recordId ? { recordId: screened.recordId } : {}) });
-        await store.updateDrafts(id, (current) => (current as unknown as Draft[]).filter((d) => d.status === "posting" || d.status === "posted") as unknown as Record<string, unknown>[]);
-        const kept = ((await store.get(id))?.machineLinks ?? []).filter((l) => l.kind !== "repo");
-        await store.setMachine(id, { status: "held_safety", ...(ctx.repoPath ? { links: [...kept, { kind: "repo", target: ctx.repoPath }] } : {}) });
-        return;
-      }
+      if (screened.held) return;
     }
     let refused: string | null = null;
     const done = async (status: string, assessment: Record<string, unknown>, drafts: Draft[]) => {

@@ -9,15 +9,16 @@ import { type IssueClassifier, confidentQuestion } from "@application/agents/cla
 import { Fence, type Pass, isFenced } from "@application/ops/fence.ts";
 import type { GhIssue, GitHub } from "@application/shared/github.ts";
 import { onePassOf } from "./routed-github.ts";
-import { canonicalTicketOf } from "@hardness/domain/tickets";
+import { canonicalTicketOf, cardText, contentHash } from "@hardness/domain/tickets";
 import type { Pipeline } from "@application/pipeline/pipeline.ts";
 import type { TicketIntake } from "@application/tickets/ticket-machine.ts";
+import { rawOf } from "@application/tickets/ticket-screen.ts";
 
 /** What an intake remembers of the issues it met. Handed to each intake of a machine, it outlives a stop, a toggle and an instance: an issue is told once. */
 export interface IntakeMemory {
   /** Issues declined as questions, `owner/name#n`: not classified nor told again. */
   readonly declined: Set<string>;
-  /** Issues already held as tickets, by `updated`-less ref: a re-poll does not read them again. */
+  /** Issues already read, by ref and the hash of the text read (title and body). A re-poll does not read them again, and an edited issue is read and screened again. */
   readonly held: Set<string>;
   /** Issues something is being made of right now, by a poll that may have been stopped since: no other poll takes them. */
   readonly taking: Set<string>;
@@ -150,20 +151,32 @@ export class GitHubIntake {
   private async take(repo: string, ref: string, issue: GhIssue, repoPath: string | null, pass: Pass, github: GitHub): Promise<void> {
     const { tickets, ticketsAuto, classifier } = this.options;
     const { declined, held } = this.memory;
-    const body = issue.body ?? "";
+    const ticket = canonicalTicketOf({ tool: "github", slug: repo, issue });
+    // Everything after the screen reads the text of the canonical ticket: the classifier and the card. So they read no more than the screen read.
+    const body = cardText(ticket.description);
+    const seen = `${ref}@${contentHash(rawOf(ticket))}`;
+    if (held.has(seen)) return;
+    // The safety screen reads the issue before anything else does, the classifier included. An issue that is not safe has a held ticket row and goes no further.
+    // A screen that failed is not remembered, so the next poll tries again.
+    const screened = tickets ? ((await pass.guard(tickets).screenAndHold?.(ticket, { repoPath })) ?? null) : null;
+    pass.check();
+    if (screened?.held) {
+      if (!screened.failed) held.add(seen);
+      console.log(`github intake: ${ref} held by the safety screen`);
+      return;
+    }
     const classify = async () => {
-      const read = classifier ? await pass.guard(classifier).classify({ title: issue.title, description: body, labels: issue.labels ?? [], source: issue.url }) : null;
+      const read = classifier ? await pass.guard(classifier).classify({ title: ticket.title, description: body, labels: issue.labels ?? [], source: issue.url }) : null;
       pass.check();
       return read ?? null;
     };
     if (tickets && !(await ticketsAuto?.(repoPath).catch(() => false))) {
-      if (held.has(ref)) return;
       const asked = await classify().catch((error: unknown) => {
         if (isFenced(error)) throw error;
         return null;
       });
-      await pass.guard(tickets).ingest(canonicalTicketOf({ tool: "github", slug: repo, issue }), { repoPath, question: confidentQuestion(asked) });
-      held.add(ref);
+      await pass.guard(tickets).ingest(ticket, { repoPath, question: confidentQuestion(asked), ...(tickets.screenAndHold ? { screened: true } : {}) });
+      held.add(seen);
       return;
     }
     const classification = await classify();
@@ -185,7 +198,7 @@ export class GitHubIntake {
       return;
     }
     const task = await pass.guard(this.options.pipeline).createTask({
-      title: issue.title,
+      title: ticket.title,
       description: body,
       criteria: parseChecklist(body),
       repoPath,

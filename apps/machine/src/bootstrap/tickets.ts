@@ -12,7 +12,7 @@ import { TicketEvents } from "@hardness/application/tickets";
 import { TicketMachine, cardOnce, createTicketScreen, ticketSource } from "@hardness/application/tickets";
 import type { Machine } from "./machine.ts";
 
-export function buildTickets(m: Machine): Pick<Machine, "jiraTasks" | "backlog" | "ticketMachine" | "ticketEvents" | "knownRepos"> {
+export function buildTickets(m: Machine): Pick<Machine, "jiraTasks" | "backlog" | "ticketMachine" | "ticketScreen" | "ticketEvents" | "knownRepos"> {
   const { config, db, policies, decisionTruth, github, graph, repoMap, packRuns } = m;
   const jiraTasks = m.jira.tasks;
   /** The shared backlog; the duplicate check reads and bumps it through the pipeline's `dedup` port. */
@@ -77,5 +77,5 @@ export function buildTickets(m: Machine): Pick<Machine, "jiraTasks" | "backlog" 
     for (const task of await m.pipeline.list()) if (task.repoPath && !isTerminal(task.state)) known.push(task.repoPath);
     return [...new Set(known)];
   };
-  return { jiraTasks, backlog, ticketMachine, ticketEvents, knownRepos };
+  return { jiraTasks, backlog, ticketMachine, ticketScreen, ticketEvents, knownRepos };
 }

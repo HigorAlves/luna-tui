@@ -27,7 +27,7 @@ export async function fullOpenApiDocument({ areas, idempotency }: OpenApiParts):
     // As compose runs it: bound beyond loopback, published on 4318.
     access: { host: "0.0.0.0", port: 4317, publicPort: 4318, token: null },
     repoHealth: async () => [], approveBase: async () => ({ ok: true }), economy: unused, backlog: unused, tickets: unused, compliance: unused,
-    stubs: new StubStages(), pulls: unused, prDesk: unused, prTasks: unused, taskDiff: unused, slack: unused, jira: unused, mcp: unused, runs: unused, configProofs: unused,
+    stubs: new StubStages(), pulls: unused, prDesk: unused, prTasks: unused, taskDiff: unused, slack: unused, jira: unused, mcp: unused, runs: unused, screen: unused, configProofs: unused,
     watcher: unused, reposDir: unused, policies: unused, qaImage: true, sla: unused, shipView: unused, slaAll: unused, credentials: unused, engineBudgets: unused,
     repoSignals: unused, knownRepos: unused, chatRepos: unused, clock: unused, problems: unused, sandboxPolicy: unused, tracing: unused,
     about: unused, notes: unused,

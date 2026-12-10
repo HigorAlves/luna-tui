@@ -67,7 +67,7 @@ import type { ConversationActions } from "./conversation-actions.ts";
 import { type Tap, SlackRefusedError, SlackSender, outcomeUnknown, standingOf } from "./slack-send.ts";
 import { type DraftRow, draftHash, type ConversationDrafts } from "./conversation-drafts.ts";
 import type { ConversationTruth } from "@application/agents/conversation-truth.ts";
-import { settled as threadQuiet } from "@hardness/domain/tickets";
+import { cardText, settled as threadQuiet } from "@hardness/domain/tickets";
 import type { NewTask } from "@application/pipeline/pipeline.ts";
 import { type ChannelInfo, type Conversation, type RawMessage, type Slack, SlackError, type SlackMe, type Usergroup, messageOf } from "./slack.ts";
 import { NoCheckoutError } from "@application/github/pr-tasks.ts";
@@ -76,6 +76,8 @@ import type { SlackWorkspaceStore } from "./slack-workspaces.ts";
 import type { SlackMetricRow, SlackStore } from "./slack-store.ts";
 import { type TriageItem, TriageRunError, type Triager } from "./slack-triage.ts";
 import { Ticker } from "@application/inbox/ticker.ts";
+import { HeldSafetyError } from "@application/tickets/ticket-refusals.ts";
+import { type TicketScreen, ticketOfText } from "@application/tickets/ticket-screen.ts";
 
 /** What the HTTP routes need from the inbox; the real class and a test fake both fit. */
 export interface SlackInboxPort {
@@ -172,6 +174,8 @@ export interface SlackTickets {
 }
 
 export interface SlackInboxOptions {
+  /** The ticket safety screen (RFC 0012). It reads the text of a message before a person's tap makes a card of it. When it is absent, nothing is screened. */
+  screen?: TicketScreen;
   slack: Slack;
   /** null: agents off, or no credential or runner image; items stay `triage: null`. */
   triager: Triager | null;
@@ -1592,6 +1596,14 @@ export class SlackInbox implements SlackInboxPort {
       // A ticket in no repository, when one was named, is not what was asked for.
       if (repoPath === null) throw new NoCheckoutError(slug);
     }
+    // The safety screen reads the message, and the thread that the card would carry, before the machine makes a card of it.
+    // Slack has no ticket row to hold. A hold makes no card, and the tap gets fixed words, never model text.
+    // The screen reads the whole text, even where the card would carry none of it (a private conversation). The screen is the stricter reading.
+    // By design, this screen does not cover `slack_triage` and the conversation packs. They read Slack text before any tap. RFC 0012 covers what becomes a card, not what the machine reads to rank a message.
+    if (this.options.screen) {
+      const screened = await this.options.screen.screen(ticketOfText({ key: `slack:${row.channel.id}:${row.slackTs}`, title: firstLine(row.text), description: [...row.context.map((m) => m.text), row.text].join("\n") }), null);
+      if (screened.verdict !== "safe") throw new HeldSafetyError(row.id, "held: the message may carry instructions for the agent");
+    }
     const where = row.channel.kind === "dm" ? `DM with @${row.channel.name}` : `#${row.channel.name}`;
     // A conversation the machine classified, or a private one, becomes a card from `candidateOf`: the thread masked and capped, and for a private one no text at all.
     // The card is made here and nowhere else: a relation's action never calls `createTask`.
@@ -1604,7 +1616,7 @@ export class SlackInbox implements SlackInboxPort {
       const confidence = c.classification?.confidence;
       const task = await this.makeTicket(row, {
         title: input.title ?? candidate.title,
-        description: c.private ? candidate.text : `From Slack: @${row.author.name} in ${where}${row.permalink ? ` · ${row.permalink}` : ""}\n\n${candidate.text}`,
+        description: cardText(c.private ? candidate.text : `From Slack: @${row.author.name} in ${where}${row.permalink ? ` · ${row.permalink}` : ""}\n\n${candidate.text}`),
         repoPath: repoPath ?? c.repo ?? null,
         source: { kind: "slack", channel: row.channel.id, ts: row.slackTs, permalink: row.permalink, ...(row.workspace ? { workspace: row.workspace } : {}) },
         reporter: { id: row.author.id, name: row.author.name, channel: "slack" },
@@ -1624,7 +1636,7 @@ export class SlackInbox implements SlackInboxPort {
     ].join("\n");
     const task = await this.makeTicket(row, {
       title: input.title ?? maskPii(row.triage?.summary ?? firstLine(row.text)),
-      description,
+      description: cardText(description),
       repoPath,
       source: { kind: "slack", channel: row.channel.id, ts: row.slackTs, permalink: row.permalink, ...(row.workspace ? { workspace: row.workspace } : {}) },
       reporter: { id: row.author.id, name: row.author.name, channel: "slack" },

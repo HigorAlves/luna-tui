@@ -102,6 +102,8 @@ export function buildSlack(m: Machine): Pick<Machine, "slack" | "slackStore" | "
         return null;
       },
       createTask: (input) => m.pipeline.createTask(input),
+      // A person's tap that makes a card of a message is screened first. The screen is built later, in `tickets.ts`, so it is read at call time.
+      screen: { screen: (ticket, repoPath) => m.ticketScreen.screen(ticket, repoPath) },
       resolveRepo: (slug) => repoMap.resolve(slug),
       // Read when a workspace's inbox starts: settings/machine may change it.
       retentionDays: config.retentionDays,

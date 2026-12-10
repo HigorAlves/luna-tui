@@ -7,7 +7,7 @@ import { DEFAULT_POLICY } from "@hardness/domain/projects";
 import type { TaskRow } from "@hardness/domain/tasks";
 import { ACME, BETA, type FakeJiraOptions, WORKFLOW, siteSet } from "@hardness/testing/jira";
 import { JiraAuthError, JiraError, JiraRateLimitError, SiteRequiredError, UnknownSiteError, type JiraField } from "../jira.ts";
-import { FieldsRequiredError, JiraIssues, JiraOutcomeUnknownError, NoTransitionError } from "../jira-issues.ts";
+import { FieldsRequiredError, type JiraIssuesOptions, JiraIssues, JiraOutcomeUnknownError, NoTransitionError } from "../jira-issues.ts";
 import { JiraMapping } from "../jira-mapping.ts";
 import { NoIssueError } from "../jira-tasks.ts";
 import { KeyedLock } from "../keyed-lock.ts";
@@ -15,7 +15,7 @@ import type { NewTask } from "@application/pipeline/pipeline.ts";
 
 const PATHS: Record<string, string> = { "github.com/acme/app": "/r/app", "github.com/acme/ops": "/r/ops" };
 
-function wire(over: { options?: Record<string, FakeJiraOptions>; repos?: Record<string, unknown>; intake?: string; start?: (id: string) => Promise<{ state: TaskState }> } = {}) {
+function wire(over: { options?: Record<string, FakeJiraOptions>; repos?: Record<string, unknown>; intake?: string; start?: (id: string) => Promise<{ state: TaskState }>; tickets?: JiraIssuesOptions["tickets"] } = {}) {
   let now = new Date("2026-12-01T12:00:00Z");
   const set = siteSet(
     over.options ?? {
@@ -57,6 +57,7 @@ function wire(over: { options?: Record<string, FakeJiraOptions>; repos?: Record<
     repoOf,
     locks: new KeyedLock(),
     publishChanged: (site) => void changed.push(site),
+    ...(over.tickets ? { tickets: over.tickets } : {}),
     now: () => now,
   });
   return { ...set, issues, rows, created, events, changed, later: (ms: number) => (now = new Date(now.getTime() + ms)) };
@@ -248,6 +249,25 @@ describe("an import", () => {
     await issues.import(imported({ issues: [{ site: ACME, key: "PLAT-1" }] }));
     expect(created[0]).toMatchObject({ criteria: ["shows an error"] });
     expect(JSON.stringify(events)).not.toContain("secret");
+  });
+});
+
+describe("an import and the safety screen", () => {
+  it("makes no card for a held issue, reports it as held, and starts nothing", async () => {
+    const screened: string[] = [];
+    const { issues, created } = wire({ tickets: { screenAndHold: async (t) => (screened.push(t.key), { held: true }) } });
+    const out = await issues.import(imported({ issues: [{ site: ACME, key: "PLAT-1" }], start: true }));
+    expect(screened).toEqual(["PLAT-1"]);
+    expect(out[0]).toMatchObject({ ok: false, error: "held_safety" });
+    expect(created).toEqual([]);
+  });
+
+  it("gives a safe issue's card only the screened, capped text", async () => {
+    const long = "d".repeat(40000);
+    const { issues, created } = wire({ options: { [ACME]: { issues: [{ key: "PLAT-1", summary: "s", description: long }] } }, tickets: { screenAndHold: async () => ({ held: false }) } });
+    await issues.import(imported({ issues: [{ site: ACME, key: "PLAT-1" }] }));
+    expect(created).toHaveLength(1);
+    expect(created[0]!.description!.length).toBeLessThan(long.length);
   });
 });
 

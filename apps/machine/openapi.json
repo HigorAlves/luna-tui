@@ -22290,7 +22290,7 @@
           "Machine"
         ],
         "summary": "Run one context-only pack on data the client sends",
-        "description": "The pack's validated answer and what it cost. `X-Luna-Client` names the caller for its record. Packs that have their own route (`ticket_chat`, `design_spec`, `a11y_audit`) are refused with 400.",
+        "description": "The pack's validated answer and what it cost. `X-Luna-Client` names the caller for its record. Packs that have their own route (`ticket_chat`, `design_spec`, `a11y_audit`) are refused with 400. A `ticket` in the context is screened first: a ticket that is not safe gets 409 `held_safety` and the pack does not run.",
         "parameters": [
           {
             "schema": {

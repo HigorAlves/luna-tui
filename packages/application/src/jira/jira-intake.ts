@@ -16,7 +16,7 @@ import { type IssueContext, type JiraIntakeAnswer, type TaskClassification, clas
 
 import type { Policy } from "@hardness/domain/projects";
 import { issueId } from "@hardness/domain/shared";
-import { canonicalTicketOf, markMine } from "@hardness/domain/tickets";
+import { canonicalTicketOf, cardText, markMine, screenedIssue } from "@hardness/domain/tickets";
 import { inScope, scopeConfigured, settled } from "@hardness/domain/tickets";
 import type { TaskRow } from "@hardness/domain/tasks";
 import { type IssueClassifier, confidentQuestion } from "@application/agents/classify.ts";
@@ -320,8 +320,10 @@ export class JiraIntake {
   }
 
   /** The ticket machine's path: the issue becomes a ticket object with its drafts. Nothing is written to Jira and no card is made. */
-  private async hold(run: Run, issue: JiraIssue, repoPath: string): Promise<void> {
+  private async hold(run: Run, fetched: JiraIssue, repoPath: string): Promise<void> {
     const { site, pass } = run;
+    if (await this.held(run, fetched, repoPath)) return;
+    const issue = screenedIssue(fetched);
     const id = issueId(site.site, issue.key);
     const classification = (await run.classifier?.classify(issueContext(issue)).catch(() => null)) ?? null;
     pass.check();
@@ -333,13 +335,32 @@ export class JiraIntake {
       return;
     }
     const overrides = (await this.options.mapping.for(repoPath)).decisions.triage_signals ?? {};
-    await run.tickets!.ingest(canonicalTicketOf({ tool: "jira", issue }), { repoPath, question: confidentQuestion(classification, overrides), pass });
+    await run.tickets!.ingest(canonicalTicketOf({ tool: "jira", issue: fetched }), { repoPath, question: confidentQuestion(classification, overrides), ...(run.tickets!.screenAndHold ? { screened: true } : {}), pass });
     pass.check();
     this.answered.set(id, issue.updated);
   }
 
-  private async consider(run: Run, issue: JiraIssue, repoPath: string, comments: "none" | "milestones" | "gates"): Promise<void> {
+  /**
+   * The safety screen, before the classifier or anything else reads the text of the issue.
+   * An issue that is not safe has a held ticket row and goes no further: no brief, no comment and no card.
+   * Without a ticket machine, nothing is screened here, because the ticket machine keeps the row.
+   * The intake remembers a held issue by `updated`, like an answered one, so an edit reads it again.
+   * It does not remember an issue held only because the screen could not answer, so the next poll tries again.
+   */
+  private async held(run: Run, issue: JiraIssue, repoPath: string): Promise<boolean> {
+    const out = await run.tickets?.screenAndHold?.(canonicalTicketOf({ tool: "jira", issue }), { repoPath });
+    run.pass.check();
+    if (!out?.held) return false;
+    if (!out.failed) this.answered.set(issueId(run.site.site, issue.key), issue.updated);
+    this.log(`jira intake: ${issue.key} held by the safety screen`);
+    return true;
+  }
+
+  private async consider(run: Run, fetched: JiraIssue, repoPath: string, comments: "none" | "milestones" | "gates"): Promise<void> {
     const { site, pass } = run;
+    if (await this.held(run, fetched, repoPath)) return;
+    // From here on, the issue is what the screen read of it. The classifier, the triager and the card never see a character past it.
+    const issue = screenedIssue(fetched);
     const id = issueId(site.site, issue.key);
     const classification = (await run.classifier?.classify(issueContext(issue))) ?? null;
     if (await this.requested(run, issue, classification)) {
@@ -365,7 +386,7 @@ export class JiraIntake {
         if (await run.pipeline.findByJiraKey(issue.key, site.site)) return null;
         return run.pipeline.createTask({
           title: answer.title?.trim() || issue.summary,
-          description: answer.description?.trim() || issue.description,
+          description: cardText(answer.description?.trim() || issue.description),
           criteria: answer.criteria?.length ? answer.criteria : parseChecklist(issue.description),
           repoPath,
           source: { kind: "jira", key: issue.key, url: issue.url, issueType: issue.issueType, site: site.site, ...(issue.labels.length > 0 ? { labels: issue.labels.slice(0, 50).map((l) => l.slice(0, 100)) } : {}) },

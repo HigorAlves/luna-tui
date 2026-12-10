@@ -50,7 +50,7 @@ import type { TriageSignalDeps } from "@hardness/application/planning";
 import type { StatusReport } from "@hardness/application/compliance";
 import type { ThreadReplies } from "@hardness/application/slack";
 import type { TicketEvents } from "@hardness/application/tickets";
-import type { TicketMachine } from "@hardness/application/tickets";
+import type { TicketMachine, TicketScreen } from "@hardness/application/tickets";
 import type { Vulns } from "@hardness/application/compliance";
 import type { TaskRow } from "@hardness/domain/tasks";
 import type { Config } from "../config.ts";
@@ -178,6 +178,8 @@ export interface Machine {
   jiraTasks: JiraTasks;
   backlog: Backlog;
   ticketMachine: TicketMachine;
+  /** The ticket safety screen, built with the Ticket Machine. */
+  ticketScreen: TicketScreen;
   ticketEvents: TicketEvents;
   knownRepos: () => Promise<string[]>;
 

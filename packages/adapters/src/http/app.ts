@@ -15,7 +15,7 @@ import type { Questionnaires } from "@hardness/application/compliance";
 import type { Vulns } from "@hardness/application/compliance";
 import type { ReleaseNotes } from "@hardness/application/compliance";
 import { type ComplianceDrafts, type CompliancePublisher, DraftNeedsRepoError, DraftNotFoundError, DraftRefusedError, DraftStatusError, StaleDraftError } from "@hardness/application/compliance";
-import { type TicketMachine, TicketNotFound, TicketRefusal } from "@hardness/application/tickets";
+import { HeldSafetyError, type TicketMachine, type TicketScreen, TicketNotFound, TicketRefusal } from "@hardness/application/tickets";
 import type { DataSource } from "typeorm";
 import { ZodError, z } from "zod";
 import { PgTaskStore } from "@adapters/persistence/tasks/task-store.ts";
@@ -120,6 +120,8 @@ export interface AppDeps {
   access?: ApiAccess;
   /** Packs on demand (`POST /runs`); without it (MACHINE_AGENTS=off) the route answers 503 `agents_off`. */
   runs?: PackRunsPort;
+  /** The ticket safety screen. A `POST /runs` that carries a `ticket`, and does not run the `ticket_safety` pack, is screened first. When it is absent, nothing is screened. */
+  screen?: TicketScreen;
   /** Proofs of a repository's own luna.yaml for the setup skill; without it (no sandbox) `POST /repos/config/prove` answers 503. */
   configProofs?: ConfigProofs;
   /** The repo's own run signals for `POST /repos/proposals`; defaults to none, so no proposal is made until an adapter backs it. */
@@ -148,7 +150,7 @@ export interface AppDeps {
   areas?: readonly Area[];
 }
 
-export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage = false, areas = [], about, notes, idempotency, resolveRepo }: AppDeps): Hono {
+export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, screen, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage = false, areas = [], about, notes, idempotency, resolveRepo }: AppDeps): Hono {
   const app = createOpenApiRouter();
   // In the machine's tests every answer is held to the document (openapi/conformance.ts); first, so it sees the door's answers too.
   if (conformanceOn()) app.use(responseConformance(app, (violation) => violations.push(violation)));
@@ -182,6 +184,8 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     if (error instanceof DraftRefusedError) return fail(c, 422, "secret", error.message);
     if (error instanceof DraftNeedsRepoError) return fail(c, 422, "needs_repository", error.message);
     if (error instanceof TicketNotFound) return fail(c, 404, "not_found", error.message);
+    // A refusal that is a safety hold keeps its own code. It is a subclass of `TicketRefusal`, so the code asks for it first.
+    if (error instanceof HeldSafetyError) return fail(c, 409, "held_safety", error.message);
     if (error instanceof TicketRefusal) return fail(c, 409, "ticket_refused", error.message);
     if (error instanceof BacklogItemNotFoundError) return fail(c, 404, "not_found", error.message);
     if (error instanceof NotSchedulableError) return fail(c, 409, "not_schedulable", error.message, { blockedBy: error.blockedBy });
@@ -269,7 +273,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
   });
 
   const livePr = new LivePr(prDesk ? { facts: (repo, number) => prDesk.light(repo, number), lookup: (repo, branch) => prDesk.lookup(repo, branch) } : undefined);
-  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage, about, notes, idempotency, resolveRepo, serialize, livePr };
+  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage, about, notes, idempotency, resolveRepo, screen, serialize, livePr };
   for (const routes of CORE_ROUTES) app.route("/", routes(deps));
   for (const area of areas) if (area.routes) app.route("/", area.routes);
 
