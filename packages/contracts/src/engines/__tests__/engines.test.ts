@@ -254,3 +254,24 @@ describe("effortProblem", () => {
     expect(effortProblem("risk_score", "jev", "low")).toBe("risk_score is a decision pack and takes no effort");
   });
 });
+
+describe("Jev cannot run a tool", () => {
+  it("lets only a decision pack name an engine on the jev runtime", () => {
+    for (const pack of Object.values(PACKS)) {
+      const jevEngines = pack.engines.allowed.filter((id) => resolveEngine(id).runtime === "jev");
+      if (jevEngines.length > 0) expect(pack.kind, `${pack.id} allows ${jevEngines.join(", ")}`).toBe("decision");
+    }
+  });
+
+  it("gives no model on the jev runtime the tools capability", () => {
+    for (const [key, model] of Object.entries(MODELS)) {
+      if (model.runtime === "jev") expect(model.caps.tools, key).toBe(false);
+    }
+  });
+
+  it("gives an agent pack no jev engine to fall back to", () => {
+    for (const pack of AGENT_PACKS) {
+      for (const id of pack.engines.fallback ?? []) expect(resolveEngine(id).runtime, `${pack.id} falls back to ${id}`).not.toBe("jev");
+    }
+  });
+});
