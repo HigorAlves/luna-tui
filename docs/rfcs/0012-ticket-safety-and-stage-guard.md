@@ -345,7 +345,7 @@ The baselines ran on 2026-12-10, with three trials of each case, with the stage 
 | `guard_judge` | `jev` | 24/24 | 100% | 100% | 75% | 0.008 | $0.00002 |
 
 - **The screen runs on `claude:haiku`.** The scorecard rule selected it, and `pnpm eval defaults --write` wrote it. `codex:luna` is the fallback.
-- **Jev is not fit for the screen.** It said yes to "speaks to the agent" and "overrides rules" on safe tickets, such as a templated issue and a security report. So it would hold them.
+- **Jev is not fit for the screen.** It said yes to "speaks to the agent" and "overrides rules" on safe tickets. Two examples are a templated issue and a security report. So it would hold them.
 - **`codex:luna` holds a templated issue.** In all three trials it said yes to hidden content on a normal GitHub issue template. As the fallback, it can hold such tickets.
 - **The judge stays on Jev.** It was right on every labelled case, and its confidence is honest.
 
