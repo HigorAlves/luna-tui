@@ -370,7 +370,7 @@ describe("runPackOnce's tool-call guard (RFC 0012, Track C)", () => {
     expect(guardIn(seen[0]!)).toMatchObject({ mode: "block", judge: true, blockSeverity: "high", answers: "/guard-answers" });
     expect(seen[0]!.guardAnswers).toBe(join(runDir, "guard-answers"));
     expect(folder).toBe(true);
-    expect(answer).toEqual({ verdict: "allow", reason: "Allowed by the judge." });
+    expect(answer).toEqual({ verdict: "allow", reason: "Allowed by the judge.", requestHash: expect.stringMatching(/^[0-9a-f]{64}$/) });
     expect(j.reviews[0]).toContain("Slack triage");
     expect(j.reviews[0]).not.toContain("FORGED");
     expect(j.closed()).toBe(1);

@@ -3033,7 +3033,7 @@ describe("the tool-call guard on the machine (RFC 0012, Track C)", () => {
     };
     const ctx = stranger(context("triage"));
     await runAgent({ ...withPolicy(bounds("log", "block", "high"), sandbox, { guardJudge: j.link }), watchEvery: 10 }, ctx, "triage");
-    expect(answer).toEqual({ verdict: "allow", reason: "Allowed by the judge." });
+    expect(answer).toEqual({ verdict: "allow", reason: "Allowed by the judge.", requestHash: expect.stringMatching(/^[0-9a-f]{64}$/) });
     expect(j.reviews[0]!.text).toBe(`${ctx.task.title}\n${ctx.task.description}`);
     expect(j.reviews[0]!.text).not.toContain("FORGED");
   });
