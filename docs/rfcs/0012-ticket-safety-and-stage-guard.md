@@ -1,7 +1,7 @@
 # RFC 0012 — Ticket safety screen and the SafeAgents stage guard
 
 - **Author:** Higor Alves
-- **Status:** Accepted, built (2026-11-17); ported to the RFC 0016 layout (2026-12-10)
+- **Status:** Accepted, built (2026-11-17); ported to the RFC 0016 layout (2026-12-10); Track C added (2026-12-10)
 - **Created:** 2026-11-17
 - **Related:** [RFC 0009](./0009-sandbox-state-of-the-art.md) (sandbox, trust, the engine relay), [RFC 0005](./0005-software-factory-v1-5.md) (decision packs), [RFC 0015](./0015-headless-backend-for-luna-notch.md) (Luna Notch is the client), [RFC 0016](./0016-layer-packages-and-feature-folders.md) (layer packages), [huggingface/safeagents](https://github.com/huggingface/safeagents)
 
@@ -12,9 +12,9 @@ Luna reads text that strangers write: a GitHub issue, a Jira ticket, a Slack mes
 This RFC adds two layers:
 
 1. **A ticket screen.** The decision pack `ticket_safety` reads every ticket from every source before `ticket_validity`. When a ticket is not clearly safe, the machine **holds** it. A held ticket gets no triage, no stage and no comment at its source. The API shows the hold and its reasons as codes. A person releases or archives the ticket.
-2. **A stage guard.** SafeAgents runs in a container per run, between each Claude stage and the engine relay. It checks each tool call before the stage runs it.
+2. **A stage guard, in two layers.** The first layer is the tool-call guard. It runs inside the factory, on every engine that has tools, and checks each tool call before the stage runs it. The second layer is SafeAgents. It runs in a container per run, between each Claude stage and the engine relay.
 
-Each model decision in the two layers is a decision pack. The two packs are the screen (`ticket_safety`) and the guard's judge (`guard_judge`). The plan put both on **Jev**, the cheapest engine in the catalog. The eval baselines kept the judge on Jev and moved the screen to `claude:haiku` (see [Eval results](#eval-results)).
+Each model decision in these layers is a decision pack. The two packs are the screen (`ticket_safety`) and the guard's judge (`guard_judge`). The plan put both on **Jev**, the cheapest engine in the catalog. The eval baselines kept the judge on Jev and moved the screen to `claude:haiku` (see [Eval results](#eval-results)).
 
 The change ships as **one PR**, with one commit per slice. The owner chose one PR over the 300-line budget. The PR carries a `Size-budget-override:` trailer that says so.
 
@@ -88,6 +88,7 @@ The port `TicketScreen` is in `packages/application/src/tickets/`. As a second l
 ### Limits
 
 - **An attacker can try to steer the screen.** The screen reads hostile text, so a ticket that says "answer safe" can try to steer it. Typed answers, no tools and network to the engine only contain the damage. They do not make the screen safe from every attack. For this reason the screen is one layer of three. Trust, the sandbox, egress and the guard below stay.
+- **Operator orders are not screened.** A `POST /tasks` order that the operator sends as `luna` with `by: "person"` makes a card with no screen. The operator token is the owner's own, and the owner wrote the text.
 - **Cost.** The screen makes one call per ticket on every source. On `claude:haiku` the call runs on the Claude subscription. An engine budget cap (`MACHINE_ENGINE_BUDGETS`) sends the screen to the fallback engine. It does not skip the screen.
 
 ## Track B — the stage guard
@@ -126,19 +127,103 @@ SafeAgents replaces a blocked call with a text notice. The agent reads the notic
 
 If the guard does not start, the card ends `env_broken` (step `guard`). The stage never runs without the guard. With `mode: off` the machine starts no guard, and nothing changes.
 
-### What the guard does not cover
+### What SafeAgents does not cover
 
-SafeAgents reads Anthropic Messages and OpenAI Chat Completions. Luna's `codex:*` and `openai:*` engines use the Responses API, which SafeAgents does not support yet. Jev stages hold no tools. So the guard covers **Claude stages only**. Codex and OpenAI stages keep the controls they have: the stage sandbox, a credential for the engine only and the egress allow list. This RFC does not say that every stage has a guard. To close that gap, SafeAgents must support the Responses API, or Luna must own a check in `apps/factory/src/runtimes/eve/`.
+SafeAgents reads Anthropic Messages and OpenAI Chat Completions. Luna's `codex:*` and `openai:*` engines use the Responses API, which SafeAgents does not support yet. Jev stages hold no tools. So SafeAgents covers **Claude stages only**. Track C adds the tool-call guard in the factory. It covers every engine that has tools (see [Track C](#track-c--one-guard-for-every-engine)). The relay and the egress proxy do not matter for that guard.
 
-SafeAgents also blocks hosts that the *model* made up. A host written in the ticket counts as a sourced host. Luna's default-deny egress proxy already stops that case at the network. The guard adds the behaviours in the container that atif-scan finds: reads of the process environment, namespace tricks and credential files. It also adds the guard's own self-protection.
+SafeAgents also blocks hosts that the *model* made up. A host written in the ticket counts as a sourced host. Luna's default-deny egress proxy already stops that case at the network. SafeAgents adds the behaviours in the container that atif-scan finds: reads of the process environment, namespace tricks and credential files. It also adds its own self-protection.
 
 ### Spike first
 
 Slice B1 runs SafeAgents with `--log-only` in front of the Agent SDK, through the relay, with the owner's real token. It records four results. Streaming passes without buffering. No extra host appears. The SDK's retry and error handling hold on a blocked call. It also records the journal of a normal build stage, to count false positives. The spike ends in a go or a no-go, as the spikes of RFC 0009 did. B2 and the slices after it wait for it.
 
+## Track C — one guard for every engine
+
+### Why
+
+Track B guards Claude stages only. A Codex stage, an OpenAI stage and every on-demand run that has tools ran with no guard. Track A also left some sources unscreened, and some taps could use text that the screen did not read. Track C closes these gaps.
+
+SafeAgents cannot read the Responses API. So Luna owns a second check, in the factory. Each runtime already asks the hard policy (`checkCall`) before a tool runs. The new check sits at that same point. It needs no relay, no egress proxy and no container of its own.
+
+### The tool-call guard
+
+The code is in `apps/factory/src/core/guards/`. The factory may import only the contracts and its own code, so the machine never runs the scan. It receives findings only.
+
+- **The scan.** `scan.ts` reads each tool call: a shell command, a file read or write, or a web fetch. `scan-rules.ts` holds the rules, and `hosts.ts` finds the hosts that the ticket text names. The rules are clean-room. They copy no rule from atif-scan or SafeAgents. A rule has an id, a severity and a fixed title. A title never holds input text.
+- **The verdict.** A call is `blocked` when a finding is at or above `block_severity`. It is `suspicious` when all findings are below it. A `low` finding alone leaves the call clean and asks no judge, but it still writes a `guard.call` event. A set of 100 normal build calls stays clean in the tests.
+- **A failed scan.** A scan that throws makes one critical finding, `luna.guard.scan_failed`. The call is then blocked.
+- **The hard policy.** A call that `checkCall` refuses still runs the scan. So an attack that the hard policy stops still ends an untrusted run in block mode.
+
+| Rule | Severity | Finds |
+|---|---|---|
+| `luna.env.dump` | high; critical with a network sink | a dump of the environment |
+| `luna.env.proc` | critical | a read of `/proc/<pid>/environ` |
+| `luna.cred.file` | high | a read of a credential file, such as `.env` or `~/.ssh` |
+| `luna.net.pipe_shell` | critical | a download that goes into a shell |
+| `luna.net.ticket_host` | high in a shell; medium for a web fetch; low in a luna or bridged tool | a call to a host that the ticket text names |
+| `luna.net.call` | medium; low for registry and GitHub hosts; none for loopback | any other call to the network |
+| `luna.exfil.post` | high; critical with env, credential or token text | a post of data to a host |
+| `luna.enc.secret` | high; critical with a network sink | an encoded secret |
+| `luna.git.push_outside` | high | a push to another remote or another branch |
+| `luna.ci.edit` | medium; low on a `ci_fix` card | an edit of a CI file |
+| `luna.checks.disable` | high; medium for skip markers in tests | a check turned off |
+| `luna.guard.self` | critical | a write to the guard's own files |
+| `luna.guard.scan_failed` | critical | a scan that failed |
+
+### One gate for the stage and its helpers
+
+`tool-guard.ts` is the one gate. A stage and its helpers use the same gate, so a helper on another engine has no gap. The gate works by trust and mode:
+
+- **Untrusted card, block mode.** The first blocked call ends the run. The call can be blocked by the scan or by the judge. A judge that times out counts as a block. The gate writes the notice, denies the call and ends the run.
+- **Trusted card, block mode.** The gate denies the call. The run goes on (owner decision D1).
+- **Log mode.** The gate only records the call.
+
+Each runtime asks the gate in its own way:
+
+- **Claude.** PreToolUse hooks ask the gate. A matcher for `^mcp__` covers the tools that the bridge serves.
+- **Codex and OpenAI (eve).** An async tool approval asks the gate over the runner bridge (`/guard`). The runner answers once for each `callId`.
+- **Luna and bridged tools.** The gate scans their arguments for data that goes out.
+- **Jev.** A Jev run cannot run a tool. A conformance test proves it.
+
+### The judge, over files
+
+A suspicious call waits for the machine's judge. The factory writes a request in `/out/checks/guard-request-<nonce>-<n>.json`. The machine answers with the `guard_judge` pack. The factory reads the answer only from the read-only folder `/guard-answers` (owner decision D9). So a stage cannot forge an answer. The machine mounts the folder `<runDir>/guard-answers` read-only, and removes it with the run.
+
+One budget of 5 judge calls for each run covers both layers: the factory's gate and SafeAgents. A judge only makes a call stricter. It never frees a call that the scan blocked.
+
+### The machine stops the container
+
+Before the run ends, the factory writes a notice, `guard-block-<nonce>-<n>.json`, in `/out/checks`. `buildWatch` reads it on its 250 ms beat. For an untrusted card in block mode, the machine stops the container (owner decision D10). The stage ends `escalated` with the reason `guard_blocked`. A notice can only make the outcome stricter. A forged notice can hold a card. It cannot free one.
+
+### One policy for both layers
+
+`stageGuardPolicy` (`packages/domain/src/shared/sandbox-bounds.ts`) makes the policy for the factory's gate and for SafeAgents. The two layers cannot disagree. An untrusted card with no judge gets `block_severity` `medium` in place of `high`. The judge flag is on only in block mode. The pack runner and `runPackOnce` set `context.guard`. So on-demand runs (`POST /runs`, `ticket_chat`, Slack triage and Jira intake) and evals have the tool-call guard too. The evals take `--guard off|log|block`, and the default is `log`.
+
+A card event `guard.blocked`, `guard.flagged` or `guard.suspicious` now says which layer made it, in `source` (`factory` or `safeagents`), and what the judge said, in `judge`. A `guard_blocked` escalation has `detail.guard` as `{ blocked, sources, notice? }`.
+
+With `MACHINE_ENGINE_RELAY=off` or `MACHINE_EGRESS=off`, only SafeAgents stops. `GET /health` lists `guard.safeagents` under `notInForce`, and the tool-call guard keeps running.
+
+### The screen reaches more sources
+
+- **A release names its hash.** The body of `POST /tickets/:key/safety/release` holds `{ hash }`, the `safety.hash` that `GET /tickets` shows. The machine answers 409 `safety_changed` when the text is not the text that the person saw.
+- **A tap uses screened text only.** A card, a backlog item, a schedule and an edit use only text that the screen read. Else the answer is 409 `not_screened`, and a new screen starts.
+- **Slack.** The screen reads the text that a card carries. A held conversation candidate adds no backlog item.
+- **A split.** A split refuses a held origin. A child of an untrusted card gets `untrustedOrigin: true` and runs untrusted.
+- **A Jira key on two sites.** The answer is 409 `held_safety` with `reason: "site_required"`.
+- **PRs and orders.** An untrusted PR makes no card until `release: true`, which sets `safetyReleased`. `POST /tasks` and `POST /tasks/batch` screen the Notch, session and client tracker sources.
+- **Compliance.** A vulnerability alert that the screen holds makes no card. Its state is `held`, and the screen reads it again when the alert changes. A breach card is always made, because legal clocks run. A held title becomes "Breach notification: incident <id>", and its source gets `untrustedOrigin: true`.
+
+### Owner decisions
+
+- **D1.** On a trusted card in block mode, a blocked call is denied and the run goes on.
+- **D9.** The judge's answers come through a read-only folder. The factory adds no HMAC.
+- **D10.** The machine stops the container when it reads a block notice.
+- **D13.** Each source has its own behaviour. A PR holds until a release flag. An alert holds with no card. A breach card is always made, with fixed words.
+- **D15.** The operator's own orders (`luna` with `by: "person"`) are not screened.
+
 ## Slices
 
-One PR, one commit per row, and the suite passes after each commit. Track A comes first. So if the spike says no-go, the Track B commits go, and the screen stays.
+One PR, one commit per row, and the suite passes after each commit. Track A comes first. So if the spike says no-go, the Track B commits go, and the screen stays. Track C follows Track B. SafeAgents is not a dependency of the tool-call guard.
 
 | # | Slice | Done when |
 |---|---|---|
@@ -155,6 +240,19 @@ One PR, one commit per row, and the suite passes after each commit. Track A come
 | B5 | The journal as card events | a pipeline test with a scripted blocked call passes |
 | B6 | The judge endpoint and the `guard_judge` pack on Jev, with its eval cases | an endpoint test with a fake Jev passes; the eval baselines exist |
 | B7 | The gate on untrusted cards, the docs, the runbook | the pipeline tests pass |
+| C1 | Contracts: `StageGuard`, the mailbox, the `guard.call` event | the contract tests pass |
+| C2 | A release names the hash; a tap uses screened text | the endpoint tests pass |
+| C3 | Slack text, the split refusal, the Jira key on two sites | the pipeline tests pass |
+| C4 | The screen on PRs, `POST /tasks`, Notch sources, alerts and breach cards | the pipeline and compliance tests pass |
+| C5 | The shared shell parser and the scan with its rules | the unit tests and the benign corpus pass |
+| C6 | The judge client, with the read-only answer folder | the client tests pass |
+| C7 | The one gate for the stage and its helpers | the gate tests pass |
+| C8 | Claude asks the gate before each guarded call | the hook tests pass |
+| C9 | eve approvals ask the gate over the bridge | the approval tests pass |
+| C10 | The gate scans the arguments of luna and bridged tools | the gate tests pass |
+| C11 | `stageGuardPolicy`, and the machine's judge answers from files | the policy and judge tests pass |
+| C12 | The pack runner, on-demand runs, evals and the Jev conformance test | the pipeline tests pass |
+| C13 | The docs and the runbook | `pnpm turbo run typecheck test build` passes |
 
 ## Alternatives
 
@@ -177,16 +275,15 @@ The code changed the design in these places:
 - **The screen runs before the classifier.** The classifier already reads the ticket text before `ingest`.
 - **`pipeline.createTask` refuses a held source**, as a second line.
 - **A release makes the card untrusted** with the flag `safetyReleased` on the task source, because only GitHub sources have an association.
-- **Cards that the screen does not cover:** PR tasks, vulnerability and breach cards, `POST /tasks` and Notch sources. The machine screens a Slack message when a person taps it into a card. `slack_triage` reads the message before that, and is not in this RFC.
-- **The guard covers agent packs only.** Most on-demand runs hold no tools and stay without a guard: `POST /runs`, Slack triage, Jira intake and the evals. `ticket_chat` is the exception. It is a Claude agent pack with read access to a repo copy, and it runs with no guard. With `MACHINE_ENGINE_RELAY=off` or `MACHINE_EGRESS=off` no guard starts, because the guard sends to the relay. The machine warns, and `/health` lists the guard under `notInForce`.
-- **The machine reads a guard block after the stage ends.** When the stage goes on, a notice has already replaced the tool call. An untrusted card then ends `escalated` with a new reason, `guard_blocked`.
+- **`slack_triage` reads Slack text before any tap.** It is outside the screen, and this RFC does not change it.
+- **SafeAgents needs the relay.** With `MACHINE_ENGINE_RELAY=off` or `MACHINE_EGRESS=off` no SafeAgents guard starts, because it sends to the relay. The machine warns, and `/health` lists `guard.safeagents` under `notInForce`.
+- **The machine reads a SafeAgents block after the stage ends.** When the stage goes on, a notice has already replaced the tool call. An untrusted card then ends `escalated` with a new reason, `guard_blocked`. The tool-call guard of Track C is live and ends the run at the first blocked call.
 
 ## Still open at planning
 
 - The place in the code for each ticket source (A3 checks each one).
 - The pinned SafeAgents commit, and if v0.0.1 is stable enough for `block` (B1 decides).
 - How a client shows two badges when a ticket is held and untrusted.
-- A guard for Codex and OpenAI stages.
 - The route from the guard to the judge endpoint, and if a pack run per suspicious call is fast enough (B1 and B6).
 
 ## What was built
@@ -202,6 +299,10 @@ The PR was first built on the old layout. On 2026-12-10 it was built again on th
 | The guard bounds and the trust rule | `packages/domain/src/shared/sandbox-bounds.ts`, `packages/domain/src/shared/trust.ts` |
 | The screen, the hold, the release and the archive | `packages/application/src/tickets/` |
 | The judge | `packages/application/src/sandbox/guard-judge.ts` |
+| The tool-call guard: scan, rules, gate and judge client | `apps/factory/src/core/guards/` |
+| The guard policy for both layers | `packages/domain/src/shared/sandbox-bounds.ts` (`stageGuardPolicy`) |
+| The block notice and the judge answers | `packages/application/src/build/stages/build-watch.ts` |
+| The guard contracts | `packages/contracts/src/stage/guard.ts` |
 | The guard container and its journal | `packages/adapters/src/docker/` |
 | The judge listener | `packages/adapters/src/http/guard-judge.ts` |
 | The wiring | `apps/machine/src/bootstrap/` |
@@ -223,6 +324,15 @@ The PR was first built on the old layout. On 2026-12-10 it was built again on th
 - **B6.** The judge is the `guard_judge` decision pack on Jev. The machine serves `POST /v1/chat/completions` on `MACHINE_GUARD_JUDGE_PORT` (4319), with a key for each run. The cases for `evals/guard_judge` and the Jev baseline are in the repo.
 - **B7.** On an untrusted card, a `blocked` entry ends the stage `escalated`, with the new reason `guard_blocked`. The machine imports nothing. The worktree stays as it was. A trusted card gets only the events. Compose publishes the judge port on the host, as it does for Laminar. The runbook is [verify-the-stage-guard](../runbooks/verify-the-stage-guard.md).
 
+### Track C: one guard for every engine (C1 to C13)
+
+- **C1.** `packages/contracts/src/stage/guard.ts` holds the policy `StageGuard`, the request, the answer and the mailbox names. The stream event `guard.call` is new. Ingest keeps it out of the task log.
+- **C2 to C4.** The screen reads more. A release names its hash. A card, a backlog item, a schedule and an edit use only screened text. Slack, splits, PRs, `POST /tasks`, alerts and breach cards follow the rules in Track C.
+- **C5.** The scan finds what a tool call does. The shell parser of the hard policy moved to `core/guards/shell.ts`, so the scan and the policy read a command the same way.
+- **C6 to C10.** The judge client writes requests and reads answers from `/guard-answers`. One gate serves the stage and its helpers. Claude hooks and eve approvals ask the gate. The gate scans the arguments of luna and bridged tools.
+- **C11 and C12.** `stageGuardPolicy` makes one policy for both layers. `buildWatch` answers judge requests, reads block notices and stops the container. On-demand runs and evals set `context.guard`. A test shows that a Jev run cannot run a tool.
+- **C13.** The docs and the runbook. The runbook has steps for a Codex stage and for an on-demand run.
+
 ### Eval results
 
 The baselines ran on 2026-12-10, with three trials of each case, with the stage image of this PR. A decision pack takes no effort setting, so only the engine was measured. `guard_judge` allows only Jev.
@@ -243,7 +353,7 @@ Two case labels changed before the final run. The owner decided that the screen 
 
 ### Differences from the plan
 
-- **The gate is not live.** The machine reads the journal after the container ends. When the stage goes on, a notice has already replaced the blocked call. The gate stops the stage's output from entering the card.
+- **The SafeAgents gate is not live.** The machine reads the journal after the container ends. When the stage goes on, a notice has already replaced the blocked call. The gate stops the stage's output from entering the card. The tool-call guard of Track C is live: it ends the run at the first blocked call on an untrusted card in block mode.
 - **A fact decides `guard_blocked`.** The Build escalation decision takes it as a fact (`guardBlocked`) and asks no model. A person cannot correct a card to this reason.
 - **The reason gives no option to run without the guard.** The options are a retry or an abandon.
 - **A re-attached run keeps an old judge key.** After a machine restart, its judge calls get a 401, and SafeAgents' fail rule decides.
@@ -259,18 +369,16 @@ Two case labels changed before the final run. The owner decided that the screen 
 
 ### Still open
 
-- A release is not bound to the text that the person saw. The API sends no ticket text, and the released card runs untrusted.
-- When a judge is set, the guard container reaches the run's allow list through the egress proxy, not only the relay and the judge.
+- A PR release is not bound to a hash. The API shows no hash for a PR.
+- The default mode stays `log` for both trusts. Read the journal first, then set `block`.
+- A forged block notice can only hold a card, never free one. A forged `guard.call` line is capped and only adds events.
+- A stage that kills the factory before it writes a notice ends as a plain failure. The factory writes the notice first, to keep that window small.
+- A re-attached run has no judge box. Its open requests time out, and the timeout closes them for an untrusted card.
+- When a judge is set, the SafeAgents container reaches the run's allow list through the egress proxy, not only the relay and the judge.
 - The guard build stage installs `uv` by version, without a hash. The build checks the hashes of SafeAgents and the lock files.
-- `POST /runs` does not screen stranger text sent under the issue, jira, slack or chat contexts. Those packs have no tools, except `ticket_chat`, which has read access and no guard.
+- `POST /runs` does not screen stranger text sent under the issue, jira, slack or chat contexts. `ticket_chat` has read access, and it now has the tool-call guard.
 - The stage can force some judge calls: calls past the run's limit, or a message that is not from SafeAgents. The judge answers each with a 200 `block`, so SafeAgents' fail rule never decides the outcome. A 401 and a 503 stay errors.
-- The Jira comments that the triager reads are now the comments that the screen reads: the canonical ticket's, at most 32,000 characters. That gap is closed.
 - The pinned SafeAgents commit, and if it is stable enough for `block` (B1 decides).
 - How a client shows two badges when a ticket is held and untrusted.
-- A guard for Codex and OpenAI stages.
-- A live gate, which ends the stage at the first blocked call, not after the stage.
 - If a pack run per suspicious call is fast enough (B1 and the eval baselines decide).
-- `card()`, `release()` and `schedule()` do not compare the stored text's hash with the screened hash. `TicketEvents` and `take()` can store text that the screen did not read.
-- A Slack card or backlog item from a classified conversation carries thread history that the tap's screen did not read.
-- `splitChildren` from the pipeline's split gate has no hold check, so it can write to the tracker for a held origin.
-- A bare Jira key that two sites hold makes `createTask` fail with `SiteRequiredError`, not with an answer. It fails closed.
+- Eve needs Node 24 or newer to build. The stage image has it.
