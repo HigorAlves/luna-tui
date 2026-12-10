@@ -388,6 +388,15 @@ describe("agent stages through packs", () => {
       expect(note.mock.calls.filter(([text]) => String(text).includes("runs untrusted"))).toEqual([["This card runs untrusted (its GitHub author is not an owner, member or collaborator): its own cache volume and the runsc container runtime."]]);
     });
 
+    it("names the untrusted origin of a split child in its note", async () => {
+      const note = vi.fn(async (_text: string) => {});
+      const runner = agentRunners(withBounds());
+      const base = context("triage");
+      const ctx = { ...base, task: { ...base.task, id: `child-${Math.random()}`, source: { kind: "luna", by: "person", untrustedOrigin: true } } as unknown as TaskRow, note };
+      await runner.triage!(ctx);
+      expect(note.mock.calls.filter(([text]) => String(text).includes("runs untrusted"))).toEqual([["This card runs untrusted (it was made from a card that runs untrusted): its own cache volume and the runsc container runtime."]]);
+    });
+
     it("keeps the shared cache when the policy does not split, and a trusted card keeps runc", async () => {
       await agentRunners(withBounds({ splitCache: false })).triage!(stranger(context("triage")));
       expect(seen!.cacheVolume).toBe("hardness-cache-repo");
