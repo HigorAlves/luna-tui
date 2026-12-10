@@ -1,13 +1,59 @@
-import { Card, CardDescription, CardHeader, CardTitle } from "@hardness/ui/components/card"
+"use client"
 
-/** Placeholder until the Board phase builds it from the Luna UI Study canvas. */
+import { Skeleton } from "@hardness/ui/components/skeleton"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useCallback } from "react"
+import { useBoard } from "../hooks/use-board"
+import { BoardColumns } from "./board-columns"
+import { BoardHeader } from "./board-header"
+import { NewProjectDialog } from "./new-project-dialog"
+import { NewTaskDialog } from "./new-task-dialog"
+import { TaskInspector } from "./task-inspector"
+
+/**
+ * The board: header, the eight stage columns, the inspector beside it and the creation sheets.
+ * What is open lives in the URL (`?task=LUNA-45`, `?new=task`, `?new=project`) so it survives a reload and can be linked.
+ */
 export function BoardScreen() {
+  const { data: board, isPending } = useBoard()
+  const params = useSearchParams()
+  const router = useRouter()
+  const pathname = usePathname()
+
+  const setParam = useCallback(
+    (key: string, value: string | null) => {
+      const next = new URLSearchParams(params.toString())
+      if (value === null) next.delete(key)
+      else next.set(key, value)
+      const qs = next.toString()
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+    },
+    [params, pathname, router],
+  )
+
+  const taskId = params.get("task")
+  const creating = params.get("new")
+
+  if (isPending || !board) {
+    return (
+      <div className="flex flex-col gap-4" aria-busy="true">
+        <Skeleton className="h-10 w-80" />
+        <div className="flex gap-3">
+          {Array.from({ length: 7 }, (_, i) => (
+            <Skeleton key={i} className="h-96 w-[150px]" />
+          ))}
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Board</CardTitle>
-        <CardDescription>The board: eight fixed stages from Intake to Ship.</CardDescription>
-      </CardHeader>
-    </Card>
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <BoardHeader board={board} onNewTask={() => setParam("new", "task")} />
+      <BoardColumns board={board} onOpenTask={(id) => setParam("task", id)} />
+      <TaskInspector taskId={taskId} onClose={() => setParam("task", null)} />
+      <NewTaskDialog open={creating === "task"} onOpenChange={(o) => setParam("new", o ? "task" : null)} />
+      <NewProjectDialog open={creating === "project"} onOpenChange={(o) => setParam("new", o ? "project" : null)} />
+    </div>
   )
 }

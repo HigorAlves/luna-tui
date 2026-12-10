@@ -13,6 +13,7 @@ import {
   SidebarRail,
 } from "@hardness/ui/components/sidebar"
 import Link from "next/link"
+import { BoardSidebarSections } from "@/features/board"
 import { usePathname } from "next/navigation"
 import { AppBrand } from "./app-brand"
 import { NAV_SECTIONS, navItemFor } from "./nav.const"
@@ -50,6 +51,7 @@ export function AppSidebar() {
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
+        {current?.href === "/dashboard/board" && <BoardSidebarSections />}
       </SidebarContent>
       <SidebarRail />
     </Sidebar>
