@@ -35,3 +35,4 @@ Design proposals. The numbers follow the order in which the authors wrote them. 
 | [0011](./rfcs/0011-small-agent-teams.md) | Small agent teams: effort per run, config proposals, a plan council, a question council and a foreman |
 | [0014](./rfcs/0014-parallel-build.md) | Parallel writers, run slots and progress-based stops: caps that grow with the work, one ceiling in money for a card, and two writers for a big plan |
 | [0015](./rfcs/0015-headless-backend-for-luna-notch.md) | luna-tui as the headless backend for Luna Notch: the machine owns tickets, the planner, GitHub, Jira and Slack; the notch is its client ([contract](./rfcs/0015-contract.md)) |
+| [0017](./rfcs/0017-atlas-repository-documentation-and-migration.md) | Atlas: six agents document a set of repositories and plan their migration to the company standard; code links the repositories and orders the waves; pull requests and Jira tickets wait for a yes |
