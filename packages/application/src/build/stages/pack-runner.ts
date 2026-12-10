@@ -1,7 +1,7 @@
 // The stages that run as packs in a sandbox: the machine writes a StageInput, the container
 // runs the factory runner, and the machine ingests what the pack left in /out.
 import { createHash } from "node:crypto";
-import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, credentialOwner, helpersOn, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer, BUNDLES_DIR, STAGE_FILE } from "@hardness/contracts";
+import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, credentialOwner, helpersOn, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer, BUNDLES_DIR, GUARD_RUN_ENDED, STAGE_FILE } from "@hardness/contracts";
 import { existsSync, statSync } from "node:fs";
 import { z } from "zod";
 import { mkdir, readFile, rm } from "node:fs/promises";
@@ -1205,8 +1205,13 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // A block notice (`guardNoticed`) held the run already: it can only add to the hold, never lift one.
   const blockedEntries = guardEntries.filter((entry) => entry.verdict === "blocked");
   const blockedCalls = blockedEntries.length;
-  const guardHeld = trust === "untrusted" && (blockedCalls > 0 || guardNoticed);
-  const guardSources = (["safeagents", "factory", "machine"] as const).filter((source) => blockedEntries.some((entry) => entry.source === source) || (source === "factory" && guardNoticed));
+  // The agent's code can delete the notice and write to the factory's files, so an untrusted card in block mode is also held when
+  // the factory's journal was cut or has a line the machine could not read, or when the factory's own result says its gate ended the run.
+  const strict = trust === "untrusted" && guardPolicy?.mode === "block";
+  const journalUnsure = strict && factoryJournal !== null && (factoryJournal.truncated || factoryJournal.skipped > 0);
+  const resultEnded = strict && (await deps.fs.readRegularFile(join(runDir, "out", STAGE_FILE.result), 4 * 1024 * 1024).then((text) => text.includes(GUARD_RUN_ENDED), () => false));
+  const guardHeld = trust === "untrusted" && (blockedCalls > 0 || guardNoticed || journalUnsure || resultEnded);
+  const guardSources = (["safeagents", "factory", "machine"] as const).filter((source) => blockedEntries.some((entry) => entry.source === source) || (source === "factory" && (guardNoticed || journalUnsure || resultEnded)));
   // The helper's end (RFC 0013, D7, D8). After a pass, the machine picks the helper's commits onto the branch and puts them in the folder.
   // This happens before the machine takes in the run's own commits below. After any other end, the machine cancels the helper.
   // A run that the guard holds is a failed run here: no helper commit lands on a card that waits for a person.
@@ -1220,8 +1225,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       outcome: "escalated",
       detail: {
         escalation: "guard_blocked",
-        reason: blockedCalls > 0 ? `The stage guard blocked ${blockedCalls} tool call(s).` : "The stage guard ended this run after a blocked tool call.",
-        guard: { blocked: blockedCalls, sources: guardSources, ...(guardNoticed ? { notice: true } : {}) },
+        reason: blockedCalls > 0 ? `The stage guard blocked ${blockedCalls} tool call(s).` : journalUnsure && !guardNoticed && !resultEnded ? "The stage guard's record of this run is not complete." : "The stage guard ended this run after a blocked tool call.",
+        guard: { blocked: blockedCalls, sources: guardSources, ...(guardNoticed ? { notice: true } : {}), ...(journalUnsure ? { incomplete: true } : {}) },
         options: ["read the guard events on the ticket, then retry the stage", "abandon the ticket"],
       },
     };

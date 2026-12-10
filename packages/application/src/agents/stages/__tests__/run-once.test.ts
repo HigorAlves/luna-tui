@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { MachinePolicySchema, type StageInput } from "@hardness/contracts";
+import { GUARD_RUN_ENDED, MachinePolicySchema, type StageInput } from "@hardness/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import { CredentialWaitError, NoCredentialError, type PrepareWait } from "@application/shared/ports/credentials.ts";
@@ -405,6 +405,23 @@ describe("runPackOnce's tool-call guard (RFC 0012, Track C)", () => {
     expect(trusted).not.toHaveProperty("guardBlocked");
     const logged = await runPackOnce(run, { credentials, sandbox: bareSandbox([]), readGuardCalls: async () => ({ entries: [entry("flagged")], skipped: 0, truncated: false }) });
     expect(logged.error).toBeNull();
+  });
+
+  it("holds an untrusted run in block mode when the factory's journal was cut or has an unreadable line, or its result says the guard ended it", async () => {
+    const { run } = base();
+    for (const journal of [{ entries: [], skipped: 0, truncated: true }, { entries: [], skipped: 2, truncated: false }]) {
+      const held = await runPackOnce(run, { credentials, sandbox: bareSandbox([]), policies: blockPolicy(), readGuardCalls: async () => journal });
+      expect(held).toMatchObject({ output: null, guardBlocked: true });
+    }
+    const ended = async (r: SandboxRun): Promise<SandboxResult> => {
+      mkdirSync(join(r.runDir, "out"), { recursive: true });
+      writeFileSync(join(r.runDir, "out", "result.json"), JSON.stringify({ ...result, ok: false, outcome: "fail", error: GUARD_RUN_ENDED }));
+      return { exitCode: 1, timedOut: false, aborted: false, transcriptPath: "" };
+    };
+    expect(await runPackOnce(run, { credentials, sandbox: ended, policies: blockPolicy(), readGuardCalls: async () => ({ entries: [], skipped: 0, truncated: false }) })).toMatchObject({ output: null, guardBlocked: true });
+    // A trusted run is never held for these.
+    const cut = { entries: [], skipped: 2, truncated: true };
+    expect(await runPackOnce({ ...run, trust: "trusted" }, { credentials, sandbox: bareSandbox([]), policies: blockPolicy(), readGuardCalls: async () => cut })).not.toHaveProperty("guardBlocked");
   });
 
   it("stops the container on a block notice, for an untrusted run in block mode only", async () => {

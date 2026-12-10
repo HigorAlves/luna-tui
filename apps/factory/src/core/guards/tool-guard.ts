@@ -10,7 +10,7 @@
 //   suspicious, anything else             -> allow; event `suspicious`
 //
 // A call that `checkCall` refused is scanned too, so an attack the hard policy stops still ends an untrusted run (D8).
-import { type GuardFinding, type ScanCall, type ScanContext, type StageGuard, type StageInput, scanCall, ticketHostsOf } from "@hardness/contracts";
+import { GUARD_RUN_ENDED, type GuardFinding, type ScanCall, type ScanContext, type StageGuard, type StageInput, scanCall, ticketHostsOf } from "@hardness/contracts";
 
 import type { Emit } from "../events/events.ts";
 import { type GuardDecision, branchPrefixFor } from "./guards.ts";
@@ -21,7 +21,6 @@ export const DEFAULT_GUARD_POLICY: StageGuard = { trust: "untrusted", mode: "log
 
 /** What a call gets once the guard ended the run. */
 export const ENDED_REASON = "The stage guard ended this run. Do not call more tools.";
-const RUN_ENDED = "The stage guard blocked a call on a ticket from outside the team.";
 const STOP = "Do not try another way to do it.";
 const JUDGE_BLOCKED = "The judge found this call unsafe.";
 const JUDGE_SILENT = "The stage guard could not check this call in time. It stays blocked.";
@@ -115,7 +114,7 @@ export function toolCallGuard(o: ToolCallGuardOptions): ToolCallGuard {
       } catch {
         // A notice that fails leaves the post-run journal as the check.
       }
-      end(RUN_ENDED);
+      end(GUARD_RUN_ENDED);
       return { allow: false, reason: denial };
     }
     // A trusted ticket keeps its own refusal reason when the hard policy already gave one.

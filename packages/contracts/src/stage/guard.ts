@@ -47,3 +47,6 @@ export type GuardAnswer = z.infer<typeof GuardAnswer>;
 
 /** The file name prefixes in the mailbox: `<name>-<nonce>-<n>.json`. `block` is the notice the factory writes before it ends an untrusted run, so the machine stops the container. */
 export const GUARD_MAILBOX = { request: "guard-request", answer: "guard-answer", block: "guard-block" } as const;
+
+/** What the factory writes as the run's error when its gate ended an untrusted run. The machine reads `result.json` for it as a second check, and holds the run when it finds it. */
+export const GUARD_RUN_ENDED = "The stage guard blocked a call on a ticket from outside the team.";

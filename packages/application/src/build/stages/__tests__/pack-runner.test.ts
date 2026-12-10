@@ -8,7 +8,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-import { FACTORY_DEFAULTS, PACKS, StageInput, type StageOutput } from "@hardness/contracts";
+import { FACTORY_DEFAULTS, GUARD_RUN_ENDED, PACKS, StageInput, type StageOutput } from "@hardness/contracts";
 import { NO_PROGRESS_SUGGESTION } from "@hardness/domain/build";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -3048,6 +3048,43 @@ describe("the tool-call guard on the machine (RFC 0012, Track C)", () => {
       ["guard.blocked", { id: 1, tool: "Bash", source: "factory", signals: [{ id: "luna.env.dump", severity: "high", title: "dumps the environment" }], reason: "The stage guard blocked this call.", judge: "none" }],
       ["guard.suspicious", expect.objectContaining({ id: 2, source: "factory", judge: "allow" })],
     ]);
+  });
+
+  describe("a post-run check that fails closed", () => {
+    const withJournal = (journal: { entries: unknown[]; skipped: number; truncated: boolean }) => (sandboxDeps: AgentDeps): AgentDeps => ({ ...sandboxDeps, sandboxPort: { ...sandboxDeps.sandboxPort, readGuardCalls: async () => journal } as never });
+    const resultWith = (error: string) => async (run: SandboxRun): Promise<SandboxResult> => {
+      mkdirSync(join(run.runDir, "out"), { recursive: true });
+      writeFileSync(join(run.runDir, "out", "result.json"), JSON.stringify({ ok: false, outcome: "fail", error }));
+      return { exitCode: 1, timedOut: false, aborted: false, transcriptPath: join(run.runDir, "t.log") };
+    };
+
+    it("holds an untrusted card in block mode when the factory's journal was cut", async () => {
+      const d = withJournal({ entries: [], skipped: 0, truncated: true })(withPolicy(bounds("log", "block", "high"), fakeSandbox(output())));
+      const result = await runAgent(d, stranger(context("implementing")), "implementing");
+      expect(result.detail).toMatchObject({ escalation: "guard_blocked", guard: { sources: ["factory"] } });
+    });
+
+    it("holds an untrusted card in block mode when the factory's journal has a line it could not read", async () => {
+      const d = withJournal({ entries: [], skipped: 1, truncated: false })(withPolicy(bounds("log", "block", "high"), fakeSandbox(output())));
+      const result = await runAgent(d, stranger(context("implementing")), "implementing");
+      expect(result.detail).toMatchObject({ escalation: "guard_blocked" });
+    });
+
+    it("holds when the factory's own result says the guard ended the run, even with no notice and an empty journal", async () => {
+      const d = withPolicy(bounds("log", "block", "high"), resultWith(GUARD_RUN_ENDED));
+      const result = await runAgent(d, stranger(context("implementing")), "implementing");
+      expect(result.detail).toMatchObject({ escalation: "guard_blocked", guard: { sources: ["factory"] } });
+    });
+
+    it("never holds a trusted card or a log-mode run for these, and never holds for an ordinary error", async () => {
+      const cut = { entries: [], skipped: 1, truncated: true };
+      const trusted = await runAgent(withJournal(cut)(withPolicy(bounds("block", "block", "high"), resultWith(GUARD_RUN_ENDED))), context("triage"), "triage");
+      expect(trusted.detail).not.toMatchObject({ escalation: "guard_blocked" });
+      const logged = await runAgent(withJournal(cut)(withPolicy(bounds("log", "log", "high"), resultWith(GUARD_RUN_ENDED))), stranger(context("triage")), "triage");
+      expect(logged.detail).not.toMatchObject({ escalation: "guard_blocked" });
+      const plain = await runAgent(withPolicy(bounds("log", "block", "high"), resultWith("the model gave up")), stranger(context("triage")), "triage");
+      expect(plain.detail).not.toMatchObject({ escalation: "guard_blocked" });
+    });
   });
 
   it("only records a blocked call of a trusted card, and a flagged call in log mode holds nobody", async () => {

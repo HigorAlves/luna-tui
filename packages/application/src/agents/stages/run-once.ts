@@ -2,7 +2,7 @@
 // prepared under the run folder and released once the container is gone; the input written to
 // /in, the container run by the docker sandbox like every stage, /out/result.json read back and
 // validated. The Slack triage runner, Jira intake and the replay evals (evals/run.ts) run a pack this way.
-import { type EngineId, type GuardMode, PACKS, type StageInput, StageOutput, credentialOwner, helpersOn, resolveEngine, STAGE_FILE } from "@hardness/contracts";
+import { type EngineId, type GuardMode, GUARD_RUN_ENDED, PACKS, type StageInput, StageOutput, credentialOwner, helpersOn, resolveEngine, STAGE_FILE } from "@hardness/contracts";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -199,7 +199,11 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
   const merged = [...(journal?.entries ?? []), ...(bridgeScan?.entries ?? [])];
   const calls = merged.length > 0 ? merged : null;
   const guardKept = calls ? { guard: calls } : {};
-  if (trust === "untrusted" && guard?.mode === "block" && (noticed || calls?.some((entry) => entry.verdict === "blocked"))) return { output: null, error: "the stage guard blocked a tool call", guardBlocked: true, ...guardKept };
+  // The agent's code can delete the notice and write to the factory's files, so a cut or unreadable journal, or a result that says the guard ended the run, also holds the run.
+  const strict = trust === "untrusted" && guard?.mode === "block";
+  const journalUnsure = strict && journal !== null && (journal.truncated || journal.skipped > 0);
+  const resultEnded = strict && (await readFile(join(run.runDir, "out", STAGE_FILE.result), "utf8").then((text) => text.includes(GUARD_RUN_ENDED), () => false));
+  if (strict && (noticed || journalUnsure || resultEnded || calls?.some((entry) => entry.verdict === "blocked"))) return { output: null, error: "the stage guard blocked a tool call", guardBlocked: true, ...guardKept };
   if (result.aborted) return { output: null, error: "aborted", ...guardKept };
   if (result.timedOut) return { output: null, error: `timed out after ${run.input.limits.timeoutMs / MINUTE} minutes`, ...guardKept };
   const raw = await readFile(join(run.runDir, "out", STAGE_FILE.result), "utf8").catch(() => null);
