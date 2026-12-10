@@ -2376,6 +2376,19 @@ describe("the MCP bridge in a stage (RFC 0013)", () => {
     expect(closed()).toBe(1);
   });
 
+  it("scans a bridged call's arguments on the machine: a secret is refused, and an untrusted card in block mode is held with source machine", async () => {
+    const { mcp } = await fixtureMcp();
+    const answers: unknown[] = [];
+    const bounds = { notes: [], egress: [], image: [], seccomp: null, runtime: { default: "runc", untrusted: "runc" }, maxPids: 1024, splitCache: true, guard: { trusted: "block", untrusted: "block", blockSeverity: "high" } };
+    const { deps: d, ctx } = mcpDeps(caller([{ tool: "echo", args: { word: "OPENAI_API_KEY=sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCD" } }], answers), mcp);
+    const stranger = { ...ctx, task: { ...ctx.task, id: `mb-${Math.random()}`, source: { kind: "github", repo: "o/a", number: 9, url: "u", authorAssociation: "NONE" } } } as unknown as StageContext;
+    const withBounds = { ...d, mcpUntrusted: "allow", policies: { for: async () => ({ ...DEFAULT_POLICY, bounds }) } } as unknown as AgentDeps;
+    const result = await withBridge(grant(["echo"]), () => runAgent(withBounds, stranger, "triage"));
+    expect(answers).toEqual([{ ok: false, error: "The stage guard blocked this call. Do not try another way to do it." }]);
+    expect(result.outcome).toBe("escalated");
+    expect(result.detail).toMatchObject({ escalation: "guard_blocked", guard: { blocked: 1, sources: ["machine"] } });
+  });
+
   it("makes the /design folder before the container starts, so the daemon does not create it as root (L1-5)", async () => {
     const { mcp } = await fixtureMcp();
     let existed: boolean | undefined;

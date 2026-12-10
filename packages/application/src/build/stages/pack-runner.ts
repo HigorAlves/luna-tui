@@ -50,6 +50,7 @@ import { checkpointPush } from "@application/pipeline/stages/checkpoint.ts";
 import { readScenarioReds } from "./scenario-reds.ts";
 
 import type { TruthSink } from "@application/agents/decision-truth.ts";
+import { bridgeGuard } from "@application/sandbox/bridge-guard.ts";
 import { type McpCallRow, bridgeFor, cappedRow, DESIGN_MOUNT, mcpAnswers } from "@application/e2e/stages/design-bridge.ts";
 import type { Mcp } from "@application/agents/mcp.ts";
 import { type HelperRuns, type HelperRunsDeps, type HelperEscalation, helperRuns } from "./helper-runs.ts";
@@ -1032,6 +1033,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     : undefined;
   // The bridged design tools (RFC 0013): only for a pack that names some, in a repo that has not turned them off, with a client of this run's own.
   const designDir = join(runDir, "design");
+  // The machine's own scan of bridged calls: agent code can write the mailbox, so the arguments are checked here too (RFC 0012, Track C).
+  const bridgeScan = bridgeGuard(guardPolicy, input);
   const grants = (found.kind === "decision" ? [] : found.access.bridge);
   if (grants.length > 0 && deps.mcpFor && policy.design !== "off" && !resume) {
     const mcp = deps.mcpFor();
@@ -1050,7 +1053,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         await mcp.close().catch(() => {});
         throw error;
       });
-      design = { mcp, answer: mcpAnswers({ mcp, bridge: input.bridge, designDir, log }), log };
+      design = { mcp, answer: mcpAnswers({ mcp, bridge: input.bridge, designDir, log, ...(bridgeScan ? { screen: (request) => { const refusal = bridgeScan.screen(request); if (refusal !== null && holdsOnNotice) stall.abort(); return refusal; } } : {}) }), log };
     } else {
       await mcp.close().catch(() => {});
     }
@@ -1165,7 +1168,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // Both layers write one: SafeAgents' file and the factory's `guard.call` events. The factory's lines are read for every run that has a gate.
   const safeagentsJournal = sandbox.guard ? await deps.sandboxPort.readGuardJournal(sandbox.guard.journalPath) : null;
   const factoryJournal = guardPolicy && guardPolicy.mode !== "off" ? await deps.sandboxPort.readGuardCalls(join(runDir, "out")) : null;
-  const guardEntries: GuardEntry[] = await recordGuardEntries(context, [safeagentsJournal, factoryJournal].filter((j): j is GuardJournal => j !== null));
+  const guardEntries: GuardEntry[] = await recordGuardEntries(context, [safeagentsJournal, factoryJournal, bridgeScan && bridgeScan.entries.length > 0 ? { entries: bridgeScan.entries, skipped: 0, truncated: false } : null].filter((j): j is GuardJournal => j !== null));
 
   const base: StageResult = {
     outcome: "fail",
@@ -1201,7 +1204,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const blockedEntries = guardEntries.filter((entry) => entry.verdict === "blocked");
   const blockedCalls = blockedEntries.length;
   const guardHeld = trust === "untrusted" && (blockedCalls > 0 || guardNoticed);
-  const guardSources = (["safeagents", "factory"] as const).filter((source) => blockedEntries.some((entry) => entry.source === source) || (source === "factory" && guardNoticed));
+  const guardSources = (["safeagents", "factory", "machine"] as const).filter((source) => blockedEntries.some((entry) => entry.source === source) || (source === "factory" && guardNoticed));
   // The helper's end (RFC 0013, D7, D8). After a pass, the machine picks the helper's commits onto the branch and puts them in the folder.
   // This happens before the machine takes in the run's own commits below. After any other end, the machine cancels the helper.
   // A run that the guard holds is a failed run here: no helper commit lands on a card that waits for a person.

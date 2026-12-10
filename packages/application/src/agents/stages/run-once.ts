@@ -16,6 +16,7 @@ import type { Mcp } from "../mcp.ts";
 import type { PolicyStore } from "@application/projects/policy.ts";
 import { buildWatch } from "@application/build/stages/build-watch.ts";
 import { prepareStageCredentials } from "@application/build/stages/stage-credentials.ts";
+import { bridgeGuard } from "@application/sandbox/bridge-guard.ts";
 import { DESIGN_MOUNT, type McpCallRow, cappedRow, mcpAnswers } from "@application/e2e/stages/design-bridge.ts";
 
 const MINUTE = 60_000;
@@ -139,6 +140,8 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
   const holdsOnNotice = guard !== null && guard.mode === "block" && trust === "untrusted";
   let noticed = false;
   const stop = new AbortController();
+  // The machine's own scan of bridged calls: agent code can write the mailbox without the factory's gate.
+  const bridgeScan = bridgeGuard(guard, run.input);
   const stageInput: StageInput = guard ? { ...run.input, context: { ...run.input.context, guard: guard.judge ? { ...guard, answers: GUARD_ANSWERS_MOUNT } : guard } } : run.input;
   const spec: SandboxRun = {
     ...(egress ? { egress } : {}),
@@ -176,7 +179,7 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
           every: 500,
           log: () => {},
           onCommitted: async () => {},
-          ...(bridge ? { onMcpRequest: mcpAnswers({ mcp: bridge.mcp, bridge: bridge.tools, designDir: bridge.designDir, log: bridge.log }), onMcpCapped: (request: Parameters<typeof cappedRow>[0]) => void Promise.resolve(bridge.log(cappedRow(request))).catch(() => {}) } : {}),
+          ...(bridge ? { onMcpRequest: mcpAnswers({ mcp: bridge.mcp, bridge: bridge.tools, designDir: bridge.designDir, log: bridge.log, ...(bridgeScan ? { screen: (request) => { const refusal = bridgeScan.screen(request); if (refusal !== null && holdsOnNotice) stop.abort(); return refusal; } } : {}) }), onMcpCapped: (request: Parameters<typeof cappedRow>[0]) => void Promise.resolve(bridge.log(cappedRow(request))).catch(() => {}) } : {}),
           ...(guardBox ? { onGuardRequest: (request: Parameters<RunGuardJudge["review"]>[0]) => guardBox.review(request, taskTextOf(run.input)), guardAnswers } : {}),
           ...(holdsOnNotice ? { onGuardBlock: () => { noticed = true; stop.abort(); } } : {}),
         });
@@ -193,7 +196,8 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
     });
   // The factory's own gate wrote its calls to events.jsonl. An untrusted run in block mode that has a blocked call, or a notice, is held: its output is not used.
   const journal = guard && guard.mode !== "off" && deps.readGuardCalls ? await deps.readGuardCalls(join(run.runDir, "out")).catch(() => null) : null;
-  const calls = journal && journal.entries.length > 0 ? journal.entries : null;
+  const merged = [...(journal?.entries ?? []), ...(bridgeScan?.entries ?? [])];
+  const calls = merged.length > 0 ? merged : null;
   const guardKept = calls ? { guard: calls } : {};
   if (trust === "untrusted" && guard?.mode === "block" && (noticed || calls?.some((entry) => entry.verdict === "blocked"))) return { output: null, error: "the stage guard blocked a tool call", guardBlocked: true, ...guardKept };
   if (result.aborted) return { output: null, error: "aborted", ...guardKept };

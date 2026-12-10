@@ -53,14 +53,14 @@ export interface RunGuardJudge {
 export const GUARD_ANSWERS_MOUNT = "/guard-answers";
 
 /** One call the guard judged, as a card event needs it. Nothing of the call's arguments or the ticket is kept.
- *  `source` says which layer judged it: SafeAgents' guard or the factory's own tool-call guard. `judge` is the machine's judge verdict, for the factory's entries. */
+ *  `source` says which layer judged it: SafeAgents' guard, the factory's own tool-call guard, or the machine's scan of a bridged tool call. `judge` is the machine's judge verdict, for the factory's entries. */
 export type GuardEntry = {
   id: number;
   verdict: "blocked" | "flagged" | "suspicious";
   tool: string;
   signals: { id: string; severity: "low" | "medium" | "high" | "critical"; title: string }[];
   reason: string | null;
-  source: "safeagents" | "factory";
+  source: "safeagents" | "factory" | "machine";
   judge?: "allow" | "block" | "timeout" | "declined" | "none";
 };
 /** What a guard journal held: its entries, the lines skipped as malformed, and whether the file was cut at the read cap. */
