@@ -748,7 +748,8 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
       }
     }
     checkStalled();
-    tick = tick.then(() => (stopped ? undefined : poll().then(requests).then(searches).then(loops).then(mcps).then(helpers).then(picks).then(acks)));
+    // Notices first: a commit on the same tick as a notice then finds the run already held.
+    tick = tick.then(() => (stopped ? undefined : guardNotices().then(poll).then(requests).then(searches).then(loops).then(mcps).then(helpers).then(picks).then(acks)));
   }, options.every);
 
   return {
@@ -760,7 +761,8 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
       if (slotTimer) clearInterval(slotTimer);
       await tick;
       await slotChain;
-      // One last look: a slice committed just before the container exited is still pushed.
+      // One last look: a slice committed just before the container exited is still pushed. A notice is read first.
+      await guardNotices();
       await poll();
       await requests();
       await searches();
