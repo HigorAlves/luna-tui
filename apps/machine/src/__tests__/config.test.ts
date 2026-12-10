@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_DATABASE_URL,
+  DEFAULT_GUARD_JUDGE_PORT,
   DEFAULT_MAX_CONCURRENT_TASKS,
   DEFAULT_PORT,
   DEFAULT_RETENTION_DAYS,
@@ -31,6 +32,7 @@ describe("loadConfig", () => {
       runnerQaImage: "hardness-runner-qa:dev",
       runnerVideoImage: "hardness-runner-video:dev",
       runnerGuardImage: "hardness-runner-guard:dev",
+      guardJudgePort: DEFAULT_GUARD_JUDGE_PORT,
       worktreesDir: "/home/me/Developer/worktrees",
       stateDir: "/home/me/.local/state/hardness",
       credentialsDir: "/home/me/.local/state/hardness/credentials",
@@ -91,6 +93,13 @@ describe("loadConfig", () => {
 
   it("takes an empty variable as an unset one: compose passes each that way", () => {
     expect(loadConfig({ HOME: "/h", MACHINE_RETENTION_DAYS: "", MACHINE_GITHUB_PRS_INTERVAL: " ", MACHINE_SHIP_POLL_INTERVAL: "" })).toEqual(loadConfig({ HOME: "/h" }));
+  });
+
+  it("reads the guard judge's port: 4319 by default, a custom one, and refuses one that is not a port", () => {
+    expect(DEFAULT_GUARD_JUDGE_PORT).toBe(4319);
+    expect(loadConfig({ HOME: "/h", MACHINE_GUARD_JUDGE_PORT: "4400" }).guardJudgePort).toBe(4400);
+    expect(() => loadConfig({ HOME: "/h", MACHINE_GUARD_JUDGE_PORT: "abc" })).toThrow(/MACHINE_GUARD_JUDGE_PORT/);
+    expect(() => loadConfig({ HOME: "/h", MACHINE_GUARD_JUDGE_PORT: "70000" })).toThrow(/MACHINE_GUARD_JUDGE_PORT/);
   });
 
   it("reads the guard image from RUNNER_GUARD_IMAGE", () => {

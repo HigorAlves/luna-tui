@@ -84,6 +84,8 @@ export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReaso
     },
     designDecisions,
     githubWatchOf(m),
+    // The stage guards' judge: the listener binds it once PackRuns exists. Until then, and with no Jev credential, a guard has none.
+    m.guardJudge.facade,
   );
   /** The retro's facts for a task, from the machine's own records. */
   async function retroFactsFor(taskId: string) {

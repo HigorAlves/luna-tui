@@ -166,8 +166,10 @@ describe("the engines each pack may run on", () => {
     expect(new Set(fallback).size).toBe(fallback.length);
   });
 
-  it("gives every decision pack an engine besides Jev to fall back to", () => {
-    for (const pack of Object.values(PACKS).filter((p) => p.kind === "decision")) {
+  // guard_judge is the one exception. It holds a tool call, so a Claude run for each call is slow and spends the subscription (RFC 0012).
+  const JEV_ONLY = ["guard_judge"];
+  it("gives every decision pack an engine besides Jev to fall back to, except the judge that holds a tool call", () => {
+    for (const pack of Object.values(PACKS).filter((p) => p.kind === "decision" && !JEV_ONLY.includes(p.id))) {
       expect(pack.engines.allowed.filter((e) => e !== "jev").length, pack.id).toBeGreaterThan(0);
       expect(pack.engines.fallback?.some((e) => e !== "jev"), pack.id).toBe(true);
     }

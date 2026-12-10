@@ -1,8 +1,9 @@
 // The stage guard: one container per run, between a Claude stage and the engine relay (RFC 0012, Track B). The stage holds the relay's
-// placeholder and sends its model calls here; SafeAgents checks them and forwards to the relay, which swaps in the real token. The guard
-// holds no secret, sits on the card network only (no route out: it reaches the relay and nothing else) and is removed with the run.
+// placeholder and sends its model calls here. SafeAgents checks the calls and forwards them to the relay. The relay swaps in the real token.
+// The guard holds no secret and sits on the card network only (no route out: it reaches the relay and nothing else).
+// The machine removes the guard with the run.
 import { chmod, mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import type { Severity } from "@hardness/contracts";
 
@@ -28,6 +29,9 @@ type DockerExec = (command: string, args: string[]) => Promise<ExecResult>;
 export async function guardImageProblem(image: string, label: (image: string, name: string) => Promise<string | null>): Promise<string | null> {
   return (await label(image, "dev.hardness.guard")) === null ? `image ${image} is not the stage guard (label dev.hardness.guard): build it with pnpm images` : null;
 }
+
+/** Where a run's guard finds its secret files: beside its journal folder, in the run's private folder. */
+export const guardSecretsDir = (journalDir: string): string => join(dirname(journalDir), "guard-secrets");
 
 export const guardName = (run: string): string => `hardness-guard-${run}`;
 

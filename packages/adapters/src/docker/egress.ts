@@ -2,8 +2,6 @@
 // mode: no route out and no gateway address on the host. The proxy is a second container of the machine's own image,
 // on that network and on one ordinary bridge the machine owns, started with the run's list on its command line, so
 // nothing in a stage container can change it. See docs/architecture.md "A sandbox's network".
-import { dirname, join } from "node:path";
-
 import { z } from "zod";
 
 import type { EngineRelay, GuardSpec } from "@hardness/application/shared";
@@ -11,7 +9,7 @@ import { safe } from "@hardness/domain/shared";
 import { exec as hostExec } from "@adapters/process/exec.ts";
 import { type ExecResult } from "@hardness/application/shared";
 import { type BlockedRow, type CardNetwork, type DockerExec, EgressUnsupportedError, GuardStartError, type OpenOptions } from "@hardness/application/shared";
-import { guardName, startGuard } from "./guard.ts";
+import { guardName, guardSecretsDir, startGuard } from "./guard.ts";
 
 /** Label on the card network and the proxy, the same as a stage container's, so leftovers are swept together. */
 const STAGE_LABEL = "dev.hardness.stage=1";
@@ -165,7 +163,7 @@ export async function openCardNetwork(runName: string, spec: { allow: readonly s
     let guard: NonNullable<CardNetwork["guard"]> | undefined;
     if (spec.relay && spec.guard) {
       if (!options.guardImage) throw new GuardStartError("no guard image is configured (RUNNER_GUARD_IMAGE)");
-      const started = await startGuard({ run: runName, image: options.guardImage, network, dns: address, journalDir: spec.guard.journalDir, secretsDir: join(dirname(spec.guard.journalDir), "guard-secrets"), upstream: `http://${address}:${RELAY_PORT}`, mode: spec.guard.mode, blockSeverity: spec.guard.blockSeverity, user: options.guardUser, exec, ...(options.pollMs !== undefined ? { pollMs: options.pollMs } : {}), ...(options.readyTimeoutMs !== undefined ? { readyTimeoutMs: options.readyTimeoutMs } : {}) });
+      const started = await startGuard({ run: runName, image: options.guardImage, network, dns: address, journalDir: spec.guard.journalDir, secretsDir: guardSecretsDir(spec.guard.journalDir), upstream: `http://${address}:${RELAY_PORT}`, mode: spec.guard.mode, blockSeverity: spec.guard.blockSeverity, ...(spec.guard.judge ? { judge: spec.guard.judge, proxy: `http://${address}:${PROXY_PORT}` } : {}), user: options.guardUser, exec, ...(options.pollMs !== undefined ? { pollMs: options.pollMs } : {}), ...(options.readyTimeoutMs !== undefined ? { readyTimeoutMs: options.readyTimeoutMs } : {}) });
       guard = { address: started.address, port: started.port, journalPath: started.journalPath };
     }
 

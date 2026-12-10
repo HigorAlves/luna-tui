@@ -217,6 +217,8 @@ export async function buildRealStages(
   designDecisions?: DesignDecisions,
   /** What ends a pass of the ship watch and of the CI watch. */
   githubWatch?: Pick<ShipMonitorDeps, "fence">,
+  /** The stage guards' judge: bound late by the machine, once its listener is up. Absent, no guard has a judge. */
+  guardJudge?: AgentDeps["guardJudge"],
 ): Promise<RealStagesResult> {
   if (!config.agents) {
     console.log("agents off (MACHINE_AGENTS=off): every stage is a stub");
@@ -394,6 +396,7 @@ export async function buildRealStages(
     image: config.runnerImage,
     // The stage guard runs only with the relay on, because it forwards to the relay. A run asks for it from the policy, and `runSandbox` checks the image.
     ...(config.egress.relay ? { guardImage: config.runnerGuardImage } : {}),
+    ...(config.egress.relay && guardJudge ? { guardJudge } : {}),
     ...(egress ? { egress } : {}),
     install,
     hostCapacity,

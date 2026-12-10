@@ -27,7 +27,7 @@ import { sandboxSizeOf } from "@hardness/domain/shared";
 import type { DesignDecisions } from "./stages.ts";
 import type { Pipeline } from "@hardness/application/pipeline";
 import type { TaskRow } from "@hardness/domain/tasks";
-import type { Machine } from "./machine.ts";
+import type { GuardJudgeLink, Machine } from "./machine.ts";
 
 /** A stacked card's parent: what a workspace is cut from, the base it drops and the parent's facts now. */
 export interface StackDeps {
@@ -38,7 +38,7 @@ export interface StackDeps {
   defaultBranch: (repoPath: string, slug?: string) => Promise<string | null>;
 }
 
-export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stubs" | "watcher" | "factProposer" | "economy" | "graph" | "engineSpend" | "raiseAlert" | "engineBudgets" | "credentials" | "triageSignals" | "planDecisions" | "designDecisions" | "buildDecisions" | "verifyDecisions" | "evidenceDecisions" | "shipDecisions" | "stackDeps" | "repoMap"> {
+export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stubs" | "watcher" | "factProposer" | "economy" | "graph" | "engineSpend" | "raiseAlert" | "engineBudgets" | "credentials" | "triageSignals" | "planDecisions" | "designDecisions" | "buildDecisions" | "verifyDecisions" | "evidenceDecisions" | "shipDecisions" | "guardJudge" | "stackDeps" | "repoMap"> {
   const { config, db, policies } = m;
   /** One port per service for every call the machine makes; without a credential each call says so (`live.ts`). */
   const { github } = m.live;
@@ -111,7 +111,18 @@ export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stu
   };
   /** Ship's review-loop decisions run through PackRuns as the `ship` client: bound once it exists. */
   const shipDecisions: { decide: ShipDecide | null } = { decide: null };
+  /** The stage guards' judge (RFC 0012). A run asks for a key. The judge gives a key only when its listener is up and a Jev credential can run the pack. The listener binds it in packs.ts, once PackRuns exists. */
+  const guardJudge: GuardJudgeLink = {
+    current: null,
+    server: null,
+    facade: {
+      port: config.guardJudgePort,
+      available: async () => guardJudge.current !== null && (await credentials.check("jev")).available,
+      register: (taskId, trust) => guardJudge.current!.register(taskId, trust),
+      revoke: (token) => guardJudge.current?.revoke(token),
+    },
+  };
   /** Where each `owner/name` lives on this machine, for GitHub intake and the PR inbox alike. */
   const repoMap = new RepoMap({ exec: Container.get(PROCESS).exec, map: config.repoMap, reposDir: config.reposDir, file: join(config.stateDir, "repo-links.json") });
-  return { github, bus, stubs, watcher, factProposer, economy, graph, engineSpend, raiseAlert, engineBudgets, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, stackDeps, repoMap };
+  return { github, bus, stubs, watcher, factProposer, economy, graph, engineSpend, raiseAlert, engineBudgets, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, guardJudge, stackDeps, repoMap };
 }

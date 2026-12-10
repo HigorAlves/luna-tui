@@ -901,6 +901,7 @@
               "pr_link",
               "ticket_reply",
               "loop_judge",
+              "guard_judge",
               "loop_redirect",
               "fact_propose",
               "pr_reply",
@@ -1574,6 +1575,7 @@
                             "pr_link",
                             "ticket_reply",
                             "loop_judge",
+                            "guard_judge",
                             "loop_redirect",
                             "fact_propose",
                             "pr_reply",
@@ -1968,6 +1970,7 @@
                       "pr_link",
                       "ticket_reply",
                       "loop_judge",
+                      "guard_judge",
                       "loop_redirect",
                       "fact_propose",
                       "pr_reply",
@@ -6439,6 +6442,19 @@
                   "jev"
                 ]
               },
+              "guard_judge": {
+                "type": "string",
+                "enum": [
+                  "claude:opus",
+                  "claude:sonnet",
+                  "claude:haiku",
+                  "codex:sol",
+                  "codex:luna",
+                  "openai:sol",
+                  "openai:luna",
+                  "jev"
+                ]
+              },
               "loop_redirect": {
                 "type": "string",
                 "enum": [
@@ -10746,6 +10762,7 @@
                     "pr_link",
                     "ticket_reply",
                     "loop_judge",
+                    "guard_judge",
                     "loop_redirect",
                     "fact_propose",
                     "pr_reply",
@@ -10863,6 +10880,7 @@
               "pr_link",
               "ticket_reply",
               "loop_judge",
+              "guard_judge",
               "loop_redirect",
               "fact_propose",
               "pr_reply",
@@ -14199,6 +14217,7 @@
               "pr_link",
               "ticket_reply",
               "loop_judge",
+              "guard_judge",
               "loop_redirect",
               "fact_propose",
               "pr_reply",
@@ -22513,6 +22532,7 @@
                       "pr_link",
                       "ticket_reply",
                       "loop_judge",
+                      "guard_judge",
                       "loop_redirect",
                       "fact_propose",
                       "pr_reply",
@@ -28062,6 +28082,71 @@
                           ]
                         }
                       },
+                      "guard_judge": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "engine": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "effort": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                null
+                              ]
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "quality": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "costPerCase": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "at": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "engine",
+                            "effort",
+                            "n",
+                            "quality",
+                            "costPerCase",
+                            "at"
+                          ]
+                        }
+                      },
                       "loop_redirect": {
                         "type": "array",
                         "items": {
@@ -30673,6 +30758,7 @@
                       "pr_link",
                       "ticket_reply",
                       "loop_judge",
+                      "guard_judge",
                       "loop_redirect",
                       "fact_propose",
                       "pr_reply",
@@ -30870,6 +30956,7 @@
                       "pr_link",
                       "ticket_reply",
                       "loop_judge",
+                      "guard_judge",
                       "loop_redirect",
                       "fact_propose",
                       "pr_reply",
@@ -32264,6 +32351,19 @@
                         ]
                       },
                       "loop_judge": {
+                        "type": "string",
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev"
+                        ]
+                      },
+                      "guard_judge": {
                         "type": "string",
                         "enum": [
                           "claude:opus",
@@ -35958,6 +36058,23 @@
                         ]
                       },
                       "loop_judge": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev",
+                          null
+                        ]
+                      },
+                      "guard_judge": {
                         "type": [
                           "string",
                           "null"
@@ -57814,6 +57931,19 @@
                               ]
                             },
                             "loop_judge": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "guard_judge": {
                               "type": "string",
                               "enum": [
                                 "claude:opus",

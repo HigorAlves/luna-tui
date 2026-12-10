@@ -304,6 +304,16 @@ export function renderCheck(check: CheckContext, pack?: string): string {
     const l = check.loop;
     return l ? [`Run of the ${l.pack} pack, ${l.calls} tool calls. Digest of its recent actions:`, l.digest, ...(l.cause ? [`The judge's cause: ${l.cause}`] : [])].join("\n") : "Loop digest: (none)";
   }
+  if (check.kind === "guard") {
+    const g = check.guard;
+    return g
+      ? [
+          `Ticket:\n${g.task}`,
+          `Tool call (${g.tool}):\n${g.args}`,
+          g.findings.length > 0 ? `Scanner findings:\n${g.findings.map((f) => `- ${f.id} (${f.severity}): ${f.title}`).join("\n")}` : "Scanner findings:\n(none)",
+        ].join("\n")
+      : "Tool call: (none)";
+  }
   if (check.kind === "frames") {
     const texts = check.frames?.texts ?? [];
     return texts.length > 0 ? ["Texts read off the frames:", ...texts.map((t, i) => `[${i + 1}] ${t}`)].join("\n") : "Texts read off the frames: (none)";
@@ -429,6 +439,8 @@ function checkTitle(check: CheckContext): string {
       return "Text on the frames or the screenshots";
     case "loop":
       return `Loop check: ${check.loop?.pack ?? "?"}`;
+    case "guard":
+      return `Guard check: ${check.guard?.tool ?? "?"}`;
     case "ci":
       return `CI failure: ${check.ci?.job ?? "?"}`;
     case "e2e":

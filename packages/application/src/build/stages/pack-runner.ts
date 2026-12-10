@@ -74,6 +74,8 @@ export interface AgentDeps {
   imageId?: (image: string) => Promise<string>;
   /** The base stage image. */
   image: string;
+  /** The machine's judge for stage guards (RFC 0012), when its listener is up: its port, whether a Jev credential can run its pack, and the per-run keys. Absent, no guard has a judge. */
+  guardJudge?: { port: number; available(): Promise<boolean>; register(taskId: string, trust: Trust): string; revoke(token: string): void };
   /** The machine's own stage guard image (`RUNNER_GUARD_IMAGE`). Absent, no run is guarded (tests). */
   guardImage?: string;
   /** Resolves the image a repository's stages run in (its own, built from its base, or `image`); absent, every repository runs in `image`. */
@@ -427,14 +429,16 @@ async function recordGuardJournal(deps: AgentDeps, journalPath: string, context:
   return journal.entries;
 }
 
+/** The guard's bounds when no machine policy was loaded: the policy's own defaults. */
+const DEFAULT_GUARD_BOUNDS = { guard: { trusted: DEFAULT_MACHINE_POLICY.guard.trusted, untrusted: DEFAULT_MACHINE_POLICY.guard.untrusted, blockSeverity: DEFAULT_MACHINE_POLICY.guard.block_severity } };
+
 /** The guard a run asks for, or null. Pure. With no machine policy loaded, the guard is the policy's own default: `log` for both trusts. */
-export function stageGuardOf(input: { pack: (typeof PACKS)[PackId]; engineRuntime: string; relayed: boolean; image: string | undefined; bounds: SandboxBounds | undefined; trust: Trust; journalDir: string }): (GuardSpec & { image: string }) | null {
+export function stageGuardOf(input: { pack: (typeof PACKS)[PackId]; engineRuntime: string; relayed: boolean; image: string | undefined; bounds: SandboxBounds | undefined; trust: Trust; journalDir: string }): (Omit<GuardSpec, "judge"> & { image: string }) | null {
   const { pack, bounds } = input;
   if (!input.image || !input.relayed || input.engineRuntime !== "claude" || pack.kind !== "agent") return null;
   const a = pack.access;
   if (!(a.read || a.write || a.web || a.agent || a.skills || a.commands.length > 0 || a.luna.length > 0)) return null;
-  const fallback = { guard: { trusted: DEFAULT_MACHINE_POLICY.guard.trusted, untrusted: DEFAULT_MACHINE_POLICY.guard.untrusted, blockSeverity: DEFAULT_MACHINE_POLICY.guard.block_severity } };
-  const { mode, blockSeverity } = guardOf(bounds ?? fallback, input.trust);
+  const { mode, blockSeverity } = guardOf(bounds ?? DEFAULT_GUARD_BOUNDS, input.trust);
   return mode === "off" ? null : { mode, blockSeverity, journalDir: input.journalDir, image: input.image };
 }
 
@@ -992,9 +996,13 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const owners = [credentialOwner(choice.engine), ...(found.kind === "decision" ? [] : helpersOn(found, resolveEngine(choice.engine).runtime).map((h) => credentialOwner(h.engine)))];
   // The stage guard (RFC 0012). An agent pack that has tools gets one, on a Claude engine whose credential the relay serves, because the guard forwards to the relay.
   // The mode is the policy's for the card's trust. Mode `off` or a missing image gives none. A resumed run re-attaches to the guard it started with.
-  const askedGuard = stageGuardOf({ pack: found, engineRuntime: resolveEngine(choice.engine).runtime, relayed: credential.relay !== undefined, image: deps.guardImage, bounds: policy.bounds, trust, journalDir: join(runDir, "guard") });
+  const askedGuardBase = stageGuardOf({ pack: found, engineRuntime: resolveEngine(choice.engine).runtime, relayed: credential.relay !== undefined, image: deps.guardImage, bounds: policy.bounds, trust, journalDir: join(runDir, "guard") });
+  // The guard's judge. A new guard gets one when the machine serves a judge and a Jev credential can run its pack.
+  // Without one, the guard has no judge. An untrusted ticket's block severity then drops one step, from high to medium, so the scan alone blocks the findings that the judge would have weighed.
+  const judged = askedGuardBase !== null && !resume && deps.guardJudge !== undefined && (await deps.guardJudge.available().catch(() => false));
+  const askedGuard = askedGuardBase && !judged && !resume && trust === "untrusted" && askedGuardBase.blockSeverity === "high" ? { ...askedGuardBase, blockSeverity: "medium" as const } : askedGuardBase;
   const egress = deps.egress
-    ? await guard(() => deps.egress!.for({ repoPath: task.repoPath, kind: egressKindOf(found), owners: [...new Set(owners)], ...(credential.relay ? { relayed: ["claude" as const] } : {}), targets: found.kind !== "decision" && found.network === "full" && (BROWSER_PACKS.has(pack) || pack === "recording") ? targetHosts(input.context.qaTargets ?? []) : [] }))
+    ? await guard(() => deps.egress!.for({ repoPath: task.repoPath, kind: egressKindOf(found), owners: [...new Set(owners)], ...(judged && deps.guardJudge ? { judgePort: deps.guardJudge.port } : {}), ...(credential.relay ? { relayed: ["claude" as const] } : {}), targets: found.kind !== "decision" && found.network === "full" && (BROWSER_PACKS.has(pack) || pack === "recording") ? targetHosts(input.context.qaTargets ?? []) : [] }))
     : undefined;
   // The bridged design tools (RFC 0013): only for a pack that names some, in a repo that has not turned them off, with a client of this run's own.
   const designDir = join(runDir, "design");
@@ -1022,10 +1030,21 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     }
   }
   let sandbox: SandboxResult;
+  // The judge's key is made as the run starts, so a failure before that leaves none behind. The sandbox revokes it when the run's network goes.
+  let judge: NonNullable<NonNullable<SandboxRun["guard"]>["judge"]> | null = null;
+  const guardWithJudge = (): SandboxRun["guard"] | undefined => {
+    const registry = deps.guardJudge;
+    if (!judged || !registry || !askedGuardBase) return askedGuard ?? undefined;
+    const token = registry.register(task.id, trust);
+    let taken = false;
+    judge = { url: `http://host.docker.internal:${registry.port}/v1`, failClosed: guardOf(policy.bounds ?? DEFAULT_GUARD_BOUNDS, trust).failClosed, token, revoke: () => { if (!taken) { taken = true; registry.revoke(token); } } };
+    return { ...askedGuardBase, judge };
+  };
   try {
+  const guardSpec = guardWithJudge();
   sandbox = await deps.sandbox({
     ...(egress ? { egress } : {}),
-    ...(askedGuard ? { guard: askedGuard } : {}),
+    ...(guardSpec ? { guard: guardSpec } : {}),
     ...(secretValues ? { secrets: secretValues } : {}),
     ...(extra.redactValues ? { redactValues: extra.redactValues } : {}),
     ...(extra.alsoJoin?.length ? { alsoJoin: extra.alsoJoin } : {}),
@@ -1089,6 +1108,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   });
     ran.container = true;
   } catch (error) {
+    // The run's network went with the sandbox, or was never made. The judge's key goes too.
+    (judge as { revoke(): void } | null)?.revoke();
     const broken = envBrokenDetail(error);
     if (!broken) throw error;
     return { outcome: "escalated", detail: broken };

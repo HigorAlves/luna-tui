@@ -18,7 +18,7 @@ import { CACHE_DIR } from "@hardness/domain/sandbox";
 import type { SecretStore } from "@hardness/application/projects";
 import { type HostCapacity, fitToHost } from "@hardness/domain/shared";
 import { findCardNetwork, openCardNetwork } from "./egress.ts";
-import { guardImageProblem } from "./guard.ts";
+import { guardImageProblem, guardSecretsDir } from "./guard.ts";
 import { type BlockedRow, type CardNetwork } from "@hardness/application/shared";
 import { runtimeChecker } from "./runtimes.ts";
 import { hostArgs, serviceName, startServices } from "./services.ts";
@@ -321,10 +321,26 @@ export async function runSandbox(run: SandboxRun, given: Partial<RunDeps> = {}):
   // The run's own card network, when it has a list: opened here and removed in `finally`, whatever the outcome. A card network
   // it is handed (the browser run's, the app's) is joined and left alone; a re-attached run's is found by name and removed at its end.
   let own: CardNetwork | null = null;
+  // The judge's key goes with the run. It is revoked, and its file removed, however the run ends.
+  const dropJudge = async (): Promise<void> => {
+    if (!guard?.judge) return;
+    guard.judge.revoke();
+    await rm(guardSecretsDir(guard.journalDir), { recursive: true, force: true });
+  };
   if (run.attach) own = run.cardNetwork ? null : run.egress ? await deps.findCardNetwork(run.name) : null;
   else if (!run.cardNetwork && run.egress) {
-    const spec = run.credential.relay ? { ...run.egress, relay: run.credential.relay, ...(guard ? { guard: { mode: guard.mode, blockSeverity: guard.blockSeverity, journalDir: guard.journalDir } } : {}) } : run.egress;
-    own = await deps.openCardNetwork(run.name, spec, { proxyImage: run.egress.proxyImage, ...(guard ? { guardImage: guard.image, guardUser: hostUser() } : {}) });
+    const spec = run.credential.relay ? { ...run.egress, relay: run.credential.relay, ...(guard ? { guard: { mode: guard.mode, blockSeverity: guard.blockSeverity, journalDir: guard.journalDir, ...(guard.judge ? { judge: { url: guard.judge.url, failClosed: guard.judge.failClosed } } : {}) } } : {}) } : run.egress;
+    try {
+      // The judge's key is a read-only file of the guard's secrets folder. The machine writes it before the guard starts, and never passes it as an argument.
+      if (guard?.judge) {
+        await writeSecretFiles(guardSecretsDir(guard.journalDir), { SAFEAGENTS_JUDGE_API_KEY: guard.judge.token });
+        await chmod(join(guardSecretsDir(guard.journalDir), "SAFEAGENTS_JUDGE_API_KEY"), 0o444);
+      }
+      own = await deps.openCardNetwork(run.name, spec, { proxyImage: run.egress.proxyImage, ...(guard ? { guardImage: guard.image, guardUser: hostUser() } : {}) });
+    } catch (error) {
+      await dropJudge();
+      throw error;
+    }
   }
   const card = run.cardNetwork ?? own;
   const secretsPath = join(run.runDir, "secrets");
@@ -360,6 +376,7 @@ export async function runSandbox(run: SandboxRun, given: Partial<RunDeps> = {}):
   } finally {
     forgetContainer(run.name);
     await own?.teardown();
+    await dropJudge();
   }
 }
 

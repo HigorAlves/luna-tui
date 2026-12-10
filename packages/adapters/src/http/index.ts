@@ -5,6 +5,7 @@ export * from "./bus.ts";
 export * from "./change-feed.ts";
 export * from "./design.ts";
 export * from "./edited-by.ts";
+export * from "./guard-judge.ts";
 export * from "./idempotency.ts";
 export * from "./if-match.ts";
 export * from "./job-runners.ts";

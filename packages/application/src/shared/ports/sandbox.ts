@@ -27,6 +27,8 @@ export interface GuardSpec {
   mode: Exclude<GuardMode, "off">;
   blockSeverity: Severity;
   journalDir: string;
+  /** The judge this run's guard asks (RFC 0012): the machine's endpoint as the guard reaches it, and whether an error from it blocks. Absent, the guard has no judge. The run's key is a file in the guard's secrets folder. The caller writes it before the guard starts. */
+  judge?: { url: string; failClosed: boolean };
 }
 
 /** The guard would not start or never listened. The stage must not run unguarded, so the card escalates as env_broken. */
@@ -98,7 +100,7 @@ export interface SandboxRun {
   /** The list this run may reach (`egressFor`), and the machine's own image the proxy runs from (never a repository's). `runSandbox` opens a card network with a proxy for it, and removes both when the run ends. */
   egress?: { allow: readonly string[]; allowPrivate: readonly string[]; proxyImage: string };
   /** The stage guard between this run and the engine relay (RFC 0012): its mode, severity, journal folder and the machine's own guard image. It runs only when the credential has a relay and the mode is not off. The run's card network then starts one guard and removes it with the network. */
-  guard?: Omit<GuardSpec, "mode"> & { mode: GuardMode; image: string };
+  guard?: Omit<GuardSpec, "mode" | "judge"> & { mode: GuardMode; image: string; /** The judge this run's guard asks: its URL, whether an error blocks, the run's key and how to take the key back. The key is a secret file, never an argument. */ judge?: NonNullable<GuardSpec["judge"]> & { token: string; revoke(): void } };
   /** Secret values by name, for this run only: files in `<runDir>/secrets`, mounted read-only at /run/luna-secrets. */
   secrets?: Record<string, string>;
   /** Values the container never holds but its output may carry (the app's, the seed's and the deploy's secrets seen by the browser run): replaced in the transcript and the refused hosts only. */

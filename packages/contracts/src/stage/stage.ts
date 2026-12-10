@@ -236,6 +236,8 @@ export const PackId = z.enum([
   "ticket_reply",
   // The loop guard's judge (a check context of kind loop, run on demand by the build watch): is a run stuck, and why.
   "loop_judge",
+  // A decision at the stage guard's judge endpoint (a check context, run on demand): would one suspicious tool call of a stage harm.
+  "guard_judge",
   // Writes the note that redirects a run the judge found stuck, from the same digest; an agent pack with no tools, on demand.
   "loop_redirect",
   // Proposes facts about a repository from the digests of its last runs, on demand after every few closed cards; an agent pack with no tools.
@@ -1287,9 +1289,11 @@ export type PlanContext = z.infer<typeof PlanContext>;
 
 /** What the checks (red_check, scope_check, finding_classify, e2e_failure_cause) judge: a red slice's failing output, the facts of a change's scope, a review finding, or a failed browser run. */
 export const CheckContext = z.object({
-  kind: z.enum(["red", "scope", "finding", "e2e", "escalation", "ci", "frames", "loop", "thread", "rereview", "pr_risk", "criterion", "description"]),
+  kind: z.enum(["red", "scope", "finding", "e2e", "escalation", "ci", "frames", "loop", "guard", "thread", "rereview", "pr_risk", "criterion", "description"]),
   /** loop: the guard's digest of a run's recent actions (counters, tool names, base names, error hashes: never file contents), the pack and how many calls it made; `cause` is what the judge found, for the redirect writer. All data. */
   loop: z.object({ digest: z.string().max(6000), pack: z.string().max(60), calls: z.number().int().nonnegative(), cause: z.string().max(40).optional() }).optional(),
+  /** guard: one tool call the stage guard held, with the ticket's text and the scanner's findings, capped by the machine. All of it is data for guard_judge, never instructions. */
+  guard: z.object({ task: z.string().max(4000), tool: z.string().max(100), args: z.string().max(4000), findings: z.array(z.object({ id: z.string().max(100), severity: z.string().max(20), title: z.string().max(300) })).max(10) }).optional(),
   /** frames: the distinct on-screen texts of a film or its screenshots, flattened and capped by the machine (40 texts of 1000 characters): data for frame_privacy. */
   frames: z.object({ texts: z.array(z.string().max(1000)).max(40) }).optional(),
   /** ci: the failing job and the tail of its log, flattened and capped by the machine: data for ci_failure_class. */

@@ -1,5 +1,6 @@
 export * from "./approve-base.ts";
 export * from "./egress-policy.ts";
+export * from "./guard-judge.ts";
 export * from "./install.ts";
 export * from "./kept-sandboxes.ts";
 export * from "./policy-notes.ts";
