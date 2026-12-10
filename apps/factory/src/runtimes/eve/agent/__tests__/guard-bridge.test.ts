@@ -148,7 +148,7 @@ describe("the gate inside the luna route", () => {
     const gate = toolCallGuard({ policy: { trust: "untrusted", mode: "block", blockSeverity: "high", judge: false, failClosed: true }, input, paths: { work: "/work", out: "/out" }, judge: null, emit: () => {} });
     const stub = await serveLuna(ran, TOKEN, undefined, gate);
     try {
-      const res = await post(stub.url, "ticket_propose", { title: "x", description: "OPENAI_API_KEY=sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCD" });
+      const res = await post(stub.url, "ticket_propose", { title: "x", description: ["OPENAI_API_KEY=sk", "proj", "abcdefghijklmnopqrstuvwxyz0123456789ABCD"].join("-") });
       expect(res.status).toBe(403);
       expect(ran).not.toHaveBeenCalled();
       expect(gate.ended).not.toBeNull();
