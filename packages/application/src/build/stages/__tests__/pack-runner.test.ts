@@ -3103,6 +3103,26 @@ describe("the tool-call guard on the machine (RFC 0012, Track C)", () => {
       expect(logged.detail).not.toMatchObject({ escalation: "guard_blocked" });
     }, 15_000);
 
+    it("imports no slice and pushes nothing for a commit that lands next to a notice", async () => {
+      const container = async (run: SandboxRun): Promise<SandboxResult> => {
+        seen = run;
+        run.onStarted?.("c1");
+        mkdirSync(join(run.runDir, "out", "checks"), { recursive: true });
+        // The ledger and the notice appear before the watch's next look: one tick holds both.
+        writeFileSync(join(run.runDir, "out", "ledger.json"), JSON.stringify({ schema: 1, slices: [{ id: 1, title: "one", status: "committed", commit: "abc" }] }));
+        writeFileSync(join(run.runDir, "out", "checks", notice()), "{}");
+        await new Promise<void>((resolve) => (run.signal?.aborted ? resolve() : (run.signal?.addEventListener("abort", () => resolve(), { once: true }), void setTimeout(resolve, 3_000))));
+        return { exitCode: 137, timedOut: false, aborted: true, transcriptPath: join(run.runDir, "t.log") };
+      };
+      let syncs = 0;
+      const git = { ...gitPort, bundleImporter: (o: Parameters<typeof gitPort.bundleImporter>[0]) => { const real = gitPort.bundleImporter(o)!; return { ...real, sync: async () => (syncs += 1, real.sync()) }; } };
+      const hostExec = vi.fn(async () => ({ code: 0, stdout: "", stderr: "" }));
+      const result = await runAgent({ ...withPolicy(bounds("log", "block", "high"), container), git, hostExec, watchEvery: 10 } as unknown as AgentDeps, stranger(context("implementing")), "implementing");
+      expect(result.detail).toMatchObject({ escalation: "guard_blocked", guard: { notice: true } });
+      expect(syncs).toBe(0);
+      expect(hostExec).not.toHaveBeenCalled();
+    });
+
     it("ignores a notice that an earlier container left", async () => {
       const old = async (run: SandboxRun) => {
         mkdirSync(join(run.runDir, "out", "checks"), { recursive: true });

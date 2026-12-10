@@ -932,7 +932,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       ...(holdsOnNotice ? { onGuardBlock: () => { guardNoticed = true; stall.abort(); } } : {}),
       ...(design ? { onMcpRequest: design.answer, onMcpCapped: (request: Parameters<typeof cappedRow>[0]) => void design!.log(cappedRow(request)) } : {}),
       onCommitted: async (slice) => {
-        if (!checks) return;
+        // A block notice ends this run: no slice comes in and nothing is pushed for a card that waits for a person.
+        if (guardNoticed || !checks) return;
         // A slice the ui-designer built and the machine already picked onto the branch: its tip is the machine's, so there is no bundle to take in and no red truth on the implementer.
         const handed = slice.owner === "ui-designer" && slice.commit != null && helperCoordinator?.picked().has(slice.commit) === true;
         if (!handed) await importer?.sync();
@@ -941,6 +942,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         if (!handed) await checks.onGreen(slice).catch((error: Error) => void context.note?.(`red_check truth: ${error.message}`).catch(() => {}));
         if (!hostExec) return;
         pushing = pushing.then(async () => {
+          if (guardNoticed) return;
           // One push per tip: two slices committed on the same HEAD need one checkpoint, and a tip
           // already on the remote is not pushed again.
           await importer?.sync();
