@@ -1989,6 +1989,15 @@ describe("the stage guard's journal", () => {
     expect(emitted.filter(([k]) => k === "guard.skipped")).toEqual([["guard.skipped", { skipped: 1, truncated: false }]]);
   });
 
+  it("past the cap, keeps the blocked entries, then the flagged, then the suspicious, and logs them in the order they came", async () => {
+    const lines = [...Array.from({ length: 22 }, (_, i) => line(i + 1, "suspicious", "Bash")), line(23, "flagged", "Read"), line(24, "blocked", "Write")];
+    const emitted = await emittedOf(lines);
+    const kinds = emitted.map(([k]) => k);
+    expect(kinds.filter((k) => k !== "guard.more")).toHaveLength(20);
+    expect(kinds.filter((k) => k === "guard.blocked" || k === "guard.flagged")).toEqual(["guard.flagged", "guard.blocked"]);
+    expect(emitted.filter(([k]) => k === "guard.more")).toEqual([["guard.more", { more: 4 }]]);
+  });
+
   it("an untrusted card whose guard journal holds a blocked entry ends escalated with guard_blocked and imports no commits; a trusted card only emits", async () => {
     const stranger = (ctx: StageContext): StageContext => ({ ...ctx, task: { ...ctx.task, id: `gb-${Math.random()}`, source: { kind: "github", repo: "o/a", number: 9, url: "u", authorAssociation: "NONE" } } as unknown as TaskRow });
     const emitted: string[] = [];

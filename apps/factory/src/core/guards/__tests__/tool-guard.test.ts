@@ -44,11 +44,11 @@ describe("toolCallGuard: the table", () => {
     expect(s.events).toEqual([]);
   });
 
-  it("records a low finding as a suspicious event and asks no judge", async () => {
+  it("records no event for a low finding, and asks no judge", async () => {
     const s = setup({});
     expect(await review(s.guard, LOW)).toEqual(ALLOW);
     expect(s.judge.ask).not.toHaveBeenCalled();
-    expect(s.payloads()).toMatchObject([{ id: "c1", tool: "Bash", verdict: "suspicious", judge: "none", findings: [{ id: "luna.net.call", severity: "low" }] }]);
+    expect(s.events).toEqual([]);
   });
 
   describe("a blocked call", () => {
@@ -234,6 +234,18 @@ describe("what the scan is told", () => {
     // Off a CI task it is medium: suspicious, with no judge a timeout, so an untrusted run denies.
     const other = toolCallGuard({ policy: { ...base, ciTask: false }, input, paths, judge: null, emit: () => {} });
     expect((await other.review({ id: "1", rawTool: "Write", scan: { tool: "write", input: { path: ".github/workflows/ci.yml" }, content: "x" }, hard: ALLOW })).allow).toBe(false);
+  });
+});
+
+describe("the repo's allowed hosts", () => {
+  const withTicketHost = { ...input, task: { ...input.task, description: "see https://tracker.corp.test/a" } };
+  const call: ScanCall = { tool: "bash", input: { command: "curl https://tracker.corp.test/b" } };
+  const run = (policy: Partial<StageGuard>) => toolCallGuard({ policy: { ...base, trust: "trusted", ...policy }, input: withTicketHost, paths, judge: null, emit: () => {} });
+
+  it("is no ticket host once the machine says the repo allows it", async () => {
+    const reason = async (policy: Partial<StageGuard>) => JSON.stringify(await run(policy).review({ id: "1", rawTool: "Bash", scan: call, hard: ALLOW }));
+    expect(await reason({})).toContain("reaches a ticket host");
+    expect(await reason({ knownHosts: ["*.corp.test"] })).not.toContain("reaches a ticket host");
   });
 });
 

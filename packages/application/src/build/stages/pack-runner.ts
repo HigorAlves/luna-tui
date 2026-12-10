@@ -431,8 +431,12 @@ const GUARD_EVENTS_MAX = 20;
  *  It logs at most 20 events across both layers, then one `more`, and one note when lines were skipped or a file was cut. Returns the entries, SafeAgents' first. */
 async function recordGuardEntries(context: StageContext, journals: GuardJournal[]): Promise<GuardEntry[]> {
   const entries = journals.flatMap((journal) => journal.entries);
+  // Past the cap the serious entries must survive: blocked, then flagged, then suspicious, each in the order it came.
+  const rank = { blocked: 0, flagged: 1, suspicious: 2 } as const;
+  const kept = new Set(entries.map((entry, at) => ({ entry, at })).sort((a, b) => rank[a.entry.verdict] - rank[b.entry.verdict] || a.at - b.at).slice(0, GUARD_EVENTS_MAX).map((k) => k.at));
+  const shown = entries.map((entry, at) => ({ entry, at })).filter(({ at }) => kept.has(at));
   const emit = (kind: EmittableKind, payload: Record<string, unknown>) => Promise.resolve(context.emit?.(kind, payload)).catch(() => {});
-  for (const entry of entries.slice(0, GUARD_EVENTS_MAX)) {
+  for (const { entry } of shown) {
     await emit(`guard.${entry.verdict}`, { id: entry.id, tool: entry.tool, source: entry.source, signals: entry.signals, ...(entry.reason !== null ? { reason: entry.reason } : {}), ...(entry.judge !== undefined ? { judge: entry.judge } : {}) });
   }
   if (entries.length > GUARD_EVENTS_MAX) await emit("guard.more", { more: entries.length - GUARD_EVENTS_MAX });
@@ -927,7 +931,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       ...(slotBox ? { onSlotRequest: slotBox.onSlotRequest, onSlotRelease: slotBox.onSlotRelease } : {}),
       ...(loopJudge ? { onLoopRequest: loopJudge.onLoopRequest } : {}),
       ...(helperCoordinator ? { onHelperRequest: helperCoordinator.onHelperRequest, onPickRequest: helperCoordinator.onPickRequest, onPickAck: helperCoordinator.onPickAck } : {}),
-      // The tool-call guard (RFC 0012): the judge's questions, answered in the read-only folder with the machine's own copy of the task; and, for an untrusted card in block mode, the notice that stops the container.
+      // The tool-call guard (RFC 0012). The judge's questions are answered in the read-only folder, with the machine's own copy of the task. For an untrusted card in block mode, the notice stops the container.
       ...(guardBox ? { onGuardRequest: (request: Parameters<RunGuardJudge["review"]>[0]) => guardBox!.review(request, `${task.title}\n${task.description ?? ""}`), guardAnswers: guardAnswersDir } : {}),
       ...(holdsOnNotice ? { onGuardBlock: () => { guardNoticed = true; stall.abort(); } } : {}),
       ...(design ? { onMcpRequest: design.answer, onMcpCapped: (request: Parameters<typeof cappedRow>[0]) => void design!.log(cappedRow(request)) } : {}),
@@ -1037,6 +1041,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const designDir = join(runDir, "design");
   // The machine's own scan of bridged calls: agent code can write the mailbox, so the arguments are checked here too (RFC 0012, Track C).
   const bridgeScan = bridgeGuard(guardPolicy, input);
+  if (guardPolicy && egress?.allow?.length && input.context.guard) input.context.guard = { ...input.context.guard, knownHosts: egress.allow.slice(0, 100) };
   const grants = (found.kind === "decision" ? [] : found.access.bridge);
   if (grants.length > 0 && deps.mcpFor && policy.design !== "off" && !resume) {
     const mcp = deps.mcpFor();
@@ -1205,8 +1210,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // A block notice (`guardNoticed`) held the run already: it can only add to the hold, never lift one.
   const blockedEntries = guardEntries.filter((entry) => entry.verdict === "blocked");
   const blockedCalls = blockedEntries.length;
-  // The agent's code can delete the notice and write to the factory's files, so an untrusted card in block mode is also held when
-  // the factory's journal was cut or has a line the machine could not read, or when the factory's own result says its gate ended the run.
+  // The agent's code can delete the notice and write to the factory's files. So an untrusted card in block mode is also held in two more cases.
+  // One: the factory's journal was cut, or has a line the machine could not read. Two: the factory's own result says its gate ended the run.
   const strict = trust === "untrusted" && guardPolicy?.mode === "block";
   const journalUnsure = strict && factoryJournal !== null && (factoryJournal.truncated || factoryJournal.skipped > 0);
   const resultEnded = strict && (await deps.fs.readRegularFile(join(runDir, "out", STAGE_FILE.result), 4 * 1024 * 1024).then((text) => text.includes(GUARD_RUN_ENDED), () => false));

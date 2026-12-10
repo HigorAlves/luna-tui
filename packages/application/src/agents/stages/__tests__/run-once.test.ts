@@ -342,6 +342,13 @@ describe("runPackOnce's tool-call guard (RFC 0012, Track C)", () => {
     expect(guardIn(seen[2]!)).toMatchObject({ mode: "block", trust: "trusted" });
   });
 
+  it("tells the factory which hosts the repo's sandbox allows, so a ticket that names one is no lure", async () => {
+    const seen: SandboxRun[] = [];
+    const { run } = base();
+    await runPackOnce(run, { credentials, sandbox: bareSandbox(seen), egress: { for: async () => ({ allow: ["*.corp.test", "api.partner.test"], allowPrivate: [], proxyImage: "img" }) } });
+    expect(guardIn(seen[0]!)).toMatchObject({ knownHosts: ["*.corp.test", "api.partner.test"] });
+  });
+
   it("gives a decision pack no guard", async () => {
     const seen: SandboxRun[] = [];
     const { run } = base();

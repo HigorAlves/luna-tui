@@ -1,5 +1,5 @@
-// The tool-call guard's contract (RFC 0012): the policy the machine hands a stage, and the requests
-// and answers the factory and the machine pass through the run's mailboxes.
+// The tool-call guard's contract (RFC 0012). It holds the policy the machine hands a stage.
+// It also holds the requests and answers that the factory and the machine pass through the run's mailboxes.
 import { z } from "zod";
 
 import { GuardMode, Severity } from "../egress/machine-policy.ts";
@@ -20,6 +20,8 @@ export const StageGuard = z.object({
   failClosed: z.boolean(),
   /** This run fixes CI, so edits to CI files score low. */
   ciTask: z.boolean().optional(),
+  /** The hosts the repo's sandbox already allows (`sandbox.egress.allow` patterns): a ticket that names one makes it no lure. */
+  knownHosts: z.array(z.string().max(255)).max(100).optional(),
   /** The read-only folder in the container where the machine writes judge answers. The factory reads answers only from here. */
   answers: z.string().max(200).optional(),
 });

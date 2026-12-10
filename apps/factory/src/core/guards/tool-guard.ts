@@ -1,13 +1,14 @@
-// The live tool-call gate (RFC 0012): one object per run that every runtime asks after the hard policy (`checkCall`). It scans the call,
-// asks the machine's judge about a suspicious one, records what it found as one `guard.call` event, and, on an untrusted ticket in block
-// mode, ends the run. Claude's PreToolUse hooks and eve's approvals both call `review`, so the engines cannot differ.
+// The live tool-call gate (RFC 0012): one object per run that every runtime asks after the hard policy (`checkCall`).
+// It scans the call and asks the machine's judge about a suspicious one. It records what it found as one `guard.call` event.
+// On an untrusted ticket in block mode, it ends the run. Claude's PreToolUse hooks and eve's approvals both call `review`, so the engines cannot differ.
 //
-//   hard policy refused and nothing found  -> the refusal, no event
-//   blocked, block mode, untrusted        -> block notice first (D10), then deny and end the run
-//   blocked, block mode, trusted          -> deny the call; the run goes on (D1)
-//   blocked, log mode                     -> allow; event `flagged`
-//   suspicious, block mode, with a judge  -> ask the judge; a timeout is closed for untrusted, open for trusted (D9)
-//   suspicious, anything else             -> allow; event `suspicious`
+//   Hard policy refused and nothing found  -> the refusal, no event.
+//   Only low findings                      -> as if nothing was found, no event.
+//   Blocked, block mode, untrusted         -> block notice first (D10), then deny and end the run.
+//   Blocked, block mode, trusted           -> deny the call; the run goes on (D1).
+//   Blocked, log mode                      -> allow; event `flagged`.
+//   Suspicious, block mode, with a judge   -> ask the judge. A timeout is closed for untrusted, open for trusted (D9).
+//   Suspicious, anything else              -> allow; event `suspicious`.
 //
 // A call that `checkCall` refused is scanned too, so an attack the hard policy stops still ends an untrusted run (D8).
 import { GUARD_RUN_ENDED, type GuardFinding, type ScanCall, type ScanContext, type StageGuard, type StageInput, scanCall, ticketHostsOf } from "@hardness/contracts";
@@ -74,7 +75,7 @@ export function toolCallGuard(o: ToolCallGuardOptions): ToolCallGuard {
     const task = o.input.task;
     return {
       blockSeverity: policy.blockSeverity,
-      ticketHosts: ticketHostsOf(o.input),
+      ticketHosts: ticketHostsOf(o.input, policy.knownHosts),
       taskBranch: typeof task.branch === "string" && task.branch !== "" ? task.branch : null,
       branchPrefix: branchPrefixFor(task),
       workRoot: o.paths.work,
@@ -125,7 +126,8 @@ export function toolCallGuard(o: ToolCallGuardOptions): ToolCallGuard {
     if (ended !== null) return { allow: false, reason: ENDED_REASON };
     if (policy.mode === "off") return call.hard;
     const scan = scanCall(call.scan, scanContext);
-    if (scan.findings.length === 0) return call.hard;
+    // A call with only low findings is clean: it leaves no card event, so a real alert is not lost among them.
+    if (scan.verdict === "clean") return call.hard;
     const { findings } = scan;
     const blocking = policy.mode === "block";
 

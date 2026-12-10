@@ -17,6 +17,10 @@ const ledger = (slices: Array<{ id: number; status: string; commit?: string | nu
   JSON.stringify({ schema: 1, slices: slices.map((s) => ({ id: s.id, title: `slice ${s.id}`, status: s.status, commit: s.commit ?? null })) });
 
 const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Waits until the check holds, for at most `ms`: a busy machine makes a fixed wait too short. */
+const until = async (check: () => boolean, ms = 3000): Promise<void> => {
+  for (const start = Date.now(); !check() && Date.now() - start < ms; ) await settle(5);
+};
 
 describe("buildWatch", () => {
   it("calls onCommitted once per slice that became committed, and never again for the same slice", async () => {
@@ -25,10 +29,10 @@ describe("buildWatch", () => {
     const committed: number[] = [];
     const watch = buildWatch({ outDir: out, every: 5, onCommitted: async (slice) => void committed.push(slice.id) });
     writeFileSync(join(out, "ledger.json"), ledger([{ id: 1, status: "committed", commit: "abc" }]));
-    await settle(60);
+    await until(() => committed.length >= 1);
     expect(committed).toEqual([1]);
     writeFileSync(join(out, "ledger.json"), ledger([{ id: 1, status: "committed", commit: "abc" }, { id: 2, status: "committed", commit: "def" }]));
-    await settle(60);
+    await until(() => committed.length >= 2);
     expect(committed).toEqual([1, 2]);
     writeFileSync(join(out, "ledger.json"), "{ not json");
     await settle(30);

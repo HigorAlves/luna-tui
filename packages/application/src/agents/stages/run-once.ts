@@ -133,7 +133,9 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
   const machine = deps.policies ? (await deps.policies.for(null).catch((error) => credential.release().then(() => Promise.reject(error)))).bounds ?? DEFAULT_GUARD_BOUNDS : DEFAULT_GUARD_BOUNDS;
   const bounds = run.guard ? { guard: { trusted: run.guard, untrusted: run.guard, blockSeverity: machine.guard.blockSeverity } } : machine;
   const judged = PACKS[run.input.pack].kind === "agent" && deps.guardJudge !== undefined && (await deps.guardJudge.availableFor("factory").catch(() => false));
-  const guard = PACKS[run.input.pack].kind === "agent" ? stageGuardPolicy(bounds, trust, judged) : null;
+  const policy = PACKS[run.input.pack].kind === "agent" ? stageGuardPolicy(bounds, trust, judged) : null;
+  // The hosts the repo's sandbox allows are no lure when a ticket names them.
+  const guard = policy && egress?.allow?.length ? { ...policy, knownHosts: egress.allow.slice(0, 100) } : policy;
   const guardAnswers = join(run.runDir, "guard-answers");
   const guardBox = guard?.judge && deps.guardJudge ? deps.guardJudge.openRun(run.name, run.input.task.id, trust) : null;
   // A block notice stops an untrusted run in block mode, and nothing else: it can only make the outcome stricter.
@@ -199,7 +201,7 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
   const merged = [...(journal?.entries ?? []), ...(bridgeScan?.entries ?? [])];
   const calls = merged.length > 0 ? merged : null;
   const guardKept = calls ? { guard: calls } : {};
-  // The agent's code can delete the notice and write to the factory's files, so a cut or unreadable journal, or a result that says the guard ended the run, also holds the run.
+  // The agent's code can delete the notice and write to the factory's files. So a cut or unreadable journal also holds the run, and so does a result that says the guard ended it.
   const strict = trust === "untrusted" && guard?.mode === "block";
   const journalUnsure = strict && journal !== null && (journal.truncated || journal.skipped > 0);
   const resultEnded = strict && (await readFile(join(run.runDir, "out", STAGE_FILE.result), "utf8").then((text) => text.includes(GUARD_RUN_ENDED), () => false));
