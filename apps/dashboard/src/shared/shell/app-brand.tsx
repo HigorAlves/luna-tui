@@ -1,13 +1,10 @@
+import { LunaMark } from "@hardness/ui/components/luna-mark"
+
 export function AppBrand() {
   return (
-    <div className="flex items-center gap-2 px-2 py-1.5">
-      <span
-        aria-hidden="true"
-        className="grid size-7 place-items-center rounded-md bg-primary text-xs font-bold text-primary-foreground"
-      >
-        L
-      </span>
-      <span className="text-base font-semibold group-data-[collapsible=icon]:hidden">Luna</span>
+    <div className="flex items-center gap-2.5 px-1 py-1.5">
+      <LunaMark size={28} className="shrink-0 rounded-md" />
+      <span className="text-base font-semibold tracking-tight group-data-[collapsible=icon]:hidden">Luna</span>
     </div>
   )
 }

@@ -7,6 +7,7 @@
     "**/*.css"
   ],
   "exports": {
+    "./components/brand.generated": "./src/components/brand.generated.ts",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/hooks/*.tsx",
     "./lib/utils": "./src/lib/utils.ts",
