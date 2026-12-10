@@ -17,7 +17,7 @@ export function ticketsRoutes(deps: RouteDeps) {
     app.openapi(editTicketRoute, async (c) => (await tickets.edit(key(c), c.req.valid("json")), c.json(await tickets.view(key(c)), 200)));
     app.openapi(ignoreTicketRoute, async (c) => (await tickets.ignore(key(c), c.req.valid("json")), c.json(await tickets.view(key(c)), 200)));
     app.openapi(scheduleTicketRoute, async (c) => c.json(await tickets.schedule(key(c)), 201));
-    app.openapi(releaseTicketRoute, async (c) => c.json(await tickets.release(key(c)), 200));
+    app.openapi(releaseTicketRoute, async (c) => c.json(await tickets.release(key(c), c.req.valid("json").hash), 200));
     app.openapi(archiveTicketRoute, async (c) => c.json(await tickets.archive(key(c)), 200));
     app.openapi(cardTicketRoute, async (c) => c.json(await tickets.card(key(c)), 201));
   }

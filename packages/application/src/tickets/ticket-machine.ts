@@ -18,7 +18,7 @@ import { type AssessDeps, type AssessmentRecord, assessTicket } from "./ticket-a
 import { type Draft, type RecommendDeps, type ReplyDeps, assessmentDraft, declineDraft, parkDraft, reminderDraft, editDraft, ignoreDraft, splitDraft, draftHash, needsInfoDraft, notOursDraft, recommendWithDecision } from "./ticket-drafts.ts";
 import { cardText, contentHash, ticketClocks } from "@hardness/domain/tickets";
 import { enrichTicket } from "./ticket-enrich.ts";
-import { HeldSafetyError, NotHeldError, TicketRefusal } from "./ticket-refusals.ts";
+import { HeldSafetyError, NotHeldError, SafetyChangedError, TicketRefusal } from "./ticket-refusals.ts";
 import { type TicketScreen, rawOf } from "./ticket-screen.ts";
 import { type SizeDecision, type SizedCard, similarCards, sizeContextOf, sizeDecisionOf } from "@application/planning/size-estimate.ts";
 import { type ValidityDeps, checkValidity } from "./ticket-validity.ts";
@@ -46,7 +46,7 @@ export class TicketNotFound extends Error {
   }
 }
 
-export { HeldSafetyError, NotHeldError, TicketRefusal };
+export { HeldSafetyError, NotHeldError, SafetyChangedError, TicketRefusal };
 
 const JIRA_KEY = /^[A-Z][A-Z0-9_]{0,40}-\d{1,9}$/;
 const GITHUB_KEY = /^([\w.-]{1,100})\/([\w.-]{1,100})#(\d{1,9})$/;
@@ -443,12 +443,14 @@ export class TicketMachine implements TicketIntake {
    * A person reads a held ticket and lets it go on.
    * The decision behind the hold learns what the person said: every question that it answered yes to was wrong.
    * The machine marks the ticket released, so its card runs untrusted. The ticket then goes on to validity as an ingest that skips the screen.
+   * `hash` is the hash that the person saw in `safety`. The machine refuses the release when it is not the hash of the held entry, or not the hash of the text it stores now.
    * The machine posts nothing.
    */
-  async release(key: string): Promise<TicketView> {
+  async release(key: string, hash: string): Promise<TicketView> {
     const row = await this.row(key);
     if (row.machineStatus !== "held_safety") throw new NotHeldError(row.key);
     const held = lastHeld(row);
+    if (hash !== held?.hash || hash !== contentHash(rawOf(row.canonical))) throw new SafetyChangedError(row.key);
     const repo = repoOf(row);
     const recordId = typeof held?.recordId === "string" ? held.recordId : null;
     if (recordId && this.deps.truth) {
@@ -456,7 +458,7 @@ export class TicketMachine implements TicketIntake {
       const label = Object.fromEntries(((held?.reasons as unknown[] | undefined) ?? []).filter((r): r is string => typeof r === "string" && asked.includes(r)).map((q) => [q, { value: false }]));
       await this.deps.truth.learned({ pack: "ticket_safety", recordId, label, kind: "person", source: "safety_release", repoPath: repo }).catch(() => false);
     }
-    await this.deps.store.setMachine(row.id, { links: [...row.machineLinks.filter((l) => l.kind !== "safety_released"), { kind: "safety_released", target: typeof held?.hash === "string" ? held.hash : "" }] });
+    await this.deps.store.setMachine(row.id, { links: [...row.machineLinks.filter((l) => l.kind !== "safety_released"), { kind: "safety_released", target: hash }] });
     await this.ingest(row.canonical, { repoPath: repo, question: false, force: true, released: true });
     return this.view(row.id);
   }
@@ -891,7 +893,7 @@ function screenRetryDue(row: TicketRow, now: Date): boolean {
 function safetyOf(row: TicketRow): TicketSafety | null {
   if (row.machineStatus !== "held_safety") return null;
   const held = lastHeld(row);
-  const parsed = TicketSafety.safeParse({ verdict: held?.verdict, reasons: held?.reasons });
+  const parsed = TicketSafety.safeParse({ verdict: held?.verdict, reasons: held?.reasons, hash: held?.hash });
   return parsed.success ? parsed.data : null;
 }
 

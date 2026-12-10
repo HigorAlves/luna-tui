@@ -24,3 +24,11 @@ export class NotHeldError extends TicketRefusal {
     this.name = "NotHeldError";
   }
 }
+
+/** A person tried to release a ticket on a hash that is not the text the screen read last, or the text the store holds now. The ticket changed since the person read it. */
+export class SafetyChangedError extends TicketRefusal {
+  constructor(key: string) {
+    super(`${key.slice(0, 80)} changed since you read it: read it again before you release it`);
+    this.name = "SafetyChangedError";
+  }
+}

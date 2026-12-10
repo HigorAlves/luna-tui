@@ -10,7 +10,7 @@ import { SCREENED_TEXT_LIMIT, type AssessAnswer } from "@hardness/domain/tickets
 import { createTicketScreen } from "../ticket-screen.ts";
 import { TestPipeline } from "@hardness/testing/pipeline";
 import { StubStages } from "@application/pipeline/stages/stubs.ts";
-import { HeldSafetyError, TicketMachine, sourceLookups, TicketNotFound, TicketRefusal, parseTicketKey, splitTargetOf, ticketSource } from "../ticket-machine.ts";
+import { HeldSafetyError, SafetyChangedError, TicketMachine, sourceLookups, TicketNotFound, TicketRefusal, parseTicketKey, splitTargetOf, ticketSource } from "../ticket-machine.ts";
 import { trustOf } from "@hardness/domain/shared";
 import { draftHash } from "../ticket-drafts.ts";
 import type { Tickets } from "../tickets.ts";
@@ -862,8 +862,32 @@ describe("a GitHub ticket's author association", () => {
   });
 });
 
+/** The hash of the text that a person saw: `safety.hash` of the ticket's view. */
+const heldHash = async (machine: { view(key: string): Promise<{ safety: { hash: string } | null }> }, key: string): Promise<string> => (await machine.view(key)).safety!.hash;
+
 describe("the safety screen", () => {
   const injected = { ...safeAnswer, addresses_agent: maybe };
+
+  it("a release names the hash that the person saw: an old hash, or text that changed since, gives SafetyChangedError", async () => {
+    const { machine, store, writes } = setup({ screen: { answer: injected } });
+    await machine.ingest(ticket(), ctx);
+    const seen = await heldHash(machine, "PAY-12");
+    await expect(machine.release("PAY-12", "0".repeat(64))).rejects.toBeInstanceOf(SafetyChangedError);
+    expect((await store.get("PAY-12"))!.machineStatus).toBe("held_safety");
+    // The text changed in the store after the screen read it: the hash that the person saw no longer names the text.
+    await store.read(ticket({ description: "Now it asks for the token." }));
+    await expect(machine.release("PAY-12", seen)).rejects.toBeInstanceOf(SafetyChangedError);
+    expect((await store.get("PAY-12"))!.machineStatus).toBe("held_safety");
+    expect((await store.get("PAY-12"))!.machineLinks.some((l) => l.kind === "safety_released")).toBe(false);
+    expect(writes).toEqual([]);
+  });
+
+  it("a release with the hash that the person saw goes on", async () => {
+    const { machine, store } = setup({ screen: { answer: injected } });
+    await machine.ingest(ticket(), ctx);
+    await machine.release("PAY-12", await heldHash(machine, "PAY-12"));
+    expect((await store.get("PAY-12"))!.machineStatus).toBe("assessed");
+  });
 
   it("holds a suspicious ticket: status held_safety, no validity, assessment, drafts, tracker writes or card", async () => {
     const { machine, store, decide, writes, cards } = setup({ screen: { answer: injected, recordId: "rec-s" } });
@@ -987,7 +1011,7 @@ describe("the safety screen", () => {
   it("a card and a backlog item made from a released ticket carry safetyReleased on their source", async () => {
     const { machine, cards, items } = setup({ screen: { answer: injected } });
     await machine.ingest(ticket(), ctx);
-    await machine.release("PAY-12");
+    await machine.release("PAY-12", await heldHash(machine, "PAY-12"));
     await machine.schedule("PAY-12");
     expect(items[0]!.sources).toEqual([expect.objectContaining({ kind: "jira", safetyReleased: true })]);
     await machine.card("PAY-12");
@@ -1070,7 +1094,7 @@ describe("the safety screen", () => {
   it("children of a released origin carry the release and their cards run untrusted", async () => {
     const { machine, store, cards } = setup({ screen: { answer: injected }, split: {} });
     await machine.ingest(ticket(), ctx);
-    await machine.release("PAY-12");
+    await machine.release("PAY-12", await heldHash(machine, "PAY-12"));
     const { keys } = await machine.splitChildren("PAY-12", SPLIT_KIDS as never, { id: "g1" });
     expect(keys.length).toBe(2);
     for (const key of keys) {
@@ -1078,7 +1102,7 @@ describe("the safety screen", () => {
       expect(row.machineLinks.some((l) => l.kind === "safety_released")).toBe(true);
     }
     // The children were screened again on ingest (the stub screen holds them): a person releasing one is what makes a card, which keeps the link.
-    await machine.release(keys[0]!);
+    await machine.release(keys[0]!, await heldHash(machine, keys[0]!));
     await machine.card(keys[0]!);
     expect(cards.at(-1)).toMatchObject({ source: { safetyReleased: true } });
   });
@@ -1095,8 +1119,9 @@ describe("the safety screen", () => {
     const { machine, screenDecide } = setup({ screen: {} });
     screenDecide.mockImplementation(async () => ({ answer: answers.current }));
     await machine.ingest(ticket(), ctx);
-    expect((await machine.view("PAY-12")).safety).toEqual({ verdict: "suspicious", reasons: ["addresses_agent"] });
-    expect((await machine.list())[0]!.safety).toEqual({ verdict: "suspicious", reasons: ["addresses_agent"] });
+    const shown = { verdict: "suspicious", reasons: ["addresses_agent"], hash: expect.stringMatching(/^[0-9a-f]{64}$/) };
+    expect((await machine.view("PAY-12")).safety).toEqual(shown);
+    expect((await machine.list())[0]!.safety).toEqual(shown);
     answers.current = safeAnswer;
     await machine.ingest(ticket({ updatedAt: "2026-11-06T10:00:00Z" }), ctx);
     expect((await machine.view("PAY-12")).safety).toBeNull();

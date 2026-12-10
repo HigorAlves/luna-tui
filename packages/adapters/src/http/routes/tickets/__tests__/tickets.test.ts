@@ -106,7 +106,24 @@ describe("the ticket routes", () => {
 
   describe("a held ticket", () => {
     const injected = { ...safe, addresses_agent: y, hidden_content: y };
-    const post = (app: ReturnType<typeof mk>["app"], key: string, path: string) => app.request(`/tickets/${encodeURIComponent(key)}/safety/${path}`, { method: "POST", headers: auth });
+    const post = async (app: ReturnType<typeof mk>["app"], key: string, path: string, hash?: string) => {
+      // A release names the hash that `GET /tickets` showed. A test that wants another hash passes it.
+      const seen = path === "release" ? (hash ?? ((await (await app.request("/tickets", { headers: auth })).json()) as Array<{ key: string; safety: { hash: string } | null }>).find((t) => t.key === key)?.safety?.hash ?? "none") : null;
+      return app.request(`/tickets/${encodeURIComponent(key)}/safety/${path}`, { method: "POST", headers: auth, ...(seen === null ? {} : { body: JSON.stringify({ hash: seen }) }) });
+    };
+
+    it("release answers 409 safety_changed on an old hash, and GET /tickets shows the hash", async () => {
+      const { app, machine } = mk({ screen: injected });
+      await machine.ingest(ticket("PAY-12", "jira") as never, { repoPath: null, question: false });
+      const list = (await (await app.request("/tickets", { headers: auth })).json()) as Array<{ safety: { hash: string } }>;
+      expect(list[0]!.safety.hash).toMatch(/^[0-9a-f]{64}$/);
+      const stale = await post(app, "PAY-12", "release", "0".repeat(64));
+      expect(stale.status).toBe(409);
+      expect(((await stale.json()) as { error: string }).error).toBe("safety_changed");
+      expect((await machine.view("PAY-12")).status).toBe("held_safety");
+      expect((await app.request("/tickets/PAY-12/safety/release", { method: "POST", headers: auth, body: "{}" })).status).toBe(400);
+      expect((await post(app, "PAY-12", "release", list[0]!.safety.hash)).status).toBe(200);
+    });
 
     it("release answers the view, labels the record, and a later card is untrusted", async () => {
       const { app, machine } = mk({ screen: injected, recordId: "rec-1" });

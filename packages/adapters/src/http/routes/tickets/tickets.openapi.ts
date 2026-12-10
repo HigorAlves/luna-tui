@@ -1,5 +1,5 @@
 // OpenAPI route definitions of the Ticket Machine's taps. The routes exist only when the machine runs the ticket machine.
-import { CanonicalTicket, SplitChild, TicketApproveInput, TicketEditInput, TicketIgnoreInput, TicketSafety } from "@hardness/contracts";
+import { CanonicalTicket, SplitChild, TicketApproveInput, TicketEditInput, TicketIgnoreInput, TicketReleaseInput, TicketSafety } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
 import type { Draft } from "@hardness/application/tickets";
@@ -113,9 +113,9 @@ export const releaseTicketRoute = createRoute({
   path: "/tickets/{key}/safety/release",
   tags: TAGS,
   summary: "Release a ticket that the safety screen holds",
-  description: "A person has read the held ticket and lets it go on. The ticket is read again without the screen, and its card runs untrusted. 409 `not_held` when the screen does not hold the ticket.",
-  request: { params: KeyParams },
-  responses: { 200: jsonContent(TicketViewSchema, "The ticket after the release"), ...errorResponses(404, 409) },
+  description: "A person has read the held ticket and lets it go on. The body names the hash that `safety` showed, so the release covers the text that the person read. The ticket is read again without the screen, and its card runs untrusted. 409 `not_held` when the screen does not hold the ticket. 409 `safety_changed` when the hash is not the hash of the text that the screen read last, or of the text that the machine stores now.",
+  request: { params: KeyParams, ...jsonBody(TicketReleaseInput) },
+  responses: { 200: jsonContent(TicketViewSchema, "The ticket after the release"), ...errorResponses(400, 404, 409) },
 });
 
 export const archiveTicketRoute = createRoute({

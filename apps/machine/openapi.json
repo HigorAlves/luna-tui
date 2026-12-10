@@ -16346,11 +16346,17 @@
                     "screen_failed"
                   ]
                 }
+              },
+              "hash": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
               }
             },
             "required": [
               "verdict",
-              "reasons"
+              "reasons",
+              "hash"
             ],
             "description": "Why the safety screen holds the ticket; null unless the status is `held_safety`"
           }
@@ -42132,7 +42138,7 @@
           "Tickets"
         ],
         "summary": "Release a ticket that the safety screen holds",
-        "description": "A person has read the held ticket and lets it go on. The ticket is read again without the screen, and its card runs untrusted. 409 `not_held` when the screen does not hold the ticket.",
+        "description": "A person has read the held ticket and lets it go on. The body names the hash that `safety` showed, so the release covers the text that the person read. The ticket is read again without the screen, and its card runs untrusted. 409 `not_held` when the screen does not hold the ticket. 409 `safety_changed` when the hash is not the hash of the text that the screen read last, or of the text that the machine stores now.",
         "parameters": [
           {
             "schema": {
@@ -42146,6 +42152,27 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "hash": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "hash"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The ticket after the release",
@@ -42153,6 +42180,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
