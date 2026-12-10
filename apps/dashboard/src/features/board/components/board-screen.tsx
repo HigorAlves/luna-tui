@@ -2,10 +2,12 @@
 
 import { Skeleton } from "@hardness/ui/components/skeleton"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useCallback } from "react"
+import { useCallback, useMemo } from "react"
 import { cn } from "@hardness/ui/lib/utils"
 import { useBoard } from "../hooks/use-board"
 import { useNewTaskShortcut } from "../hooks/use-new-task-shortcut"
+import { inDoneWindow, orderTasks, parseDisplay } from "../lib/display"
+import { applyBoardFilters } from "../lib/filters"
 import { BoardColumns } from "./board-columns"
 import { BoardHeader } from "./board-header"
 import { NewProjectDialog } from "./new-project-dialog"
@@ -33,6 +35,19 @@ export function BoardScreen() {
     [params, pathname, router],
   )
 
+  const display = parseDisplay(params)
+  const query = params.toString()
+  // Filter, then the Done window, then the order: every part of the board shows this one list.
+  const tasks = useMemo(
+    () =>
+      board
+        ? orderTasks(
+            applyBoardFilters(board, params).filter((t) => inDoneWindow(t, display.doneShown)),
+            display.order,
+          )
+        : [],
+    [board, query], // eslint-disable-line react-hooks/exhaustive-deps
+  )
   const taskId = params.get("task")
   const creating = params.get("new")
   useNewTaskShortcut(() => setParam("new", "task"), { enabled: creating === null })
@@ -53,8 +68,14 @@ export function BoardScreen() {
   return (
     // While the inspector is open, the board keeps clear of it (480px panel, less the page's own 24px padding).
     <div className={cn("flex min-h-0 flex-1 flex-col gap-4", taskId && "lg:pr-[456px]")}>
-      <BoardHeader board={board} onNewTask={() => setParam("new", "task")} />
-      <BoardColumns board={board} onOpenTask={(id) => setParam("task", id)} />
+      <BoardHeader board={board} tasks={tasks} onNewTask={() => setParam("new", "task")} />
+      <BoardColumns
+        board={board}
+        tasks={tasks}
+        display={display}
+        openTaskId={taskId}
+        onOpenTask={(id) => setParam("task", id === taskId ? null : id)}
+      />
       <TaskInspector taskId={taskId} onClose={() => setParam("task", null)} />
       <NewTaskDialog
         open={creating === "task"}

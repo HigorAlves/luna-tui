@@ -9,9 +9,9 @@ import { cn } from "@hardness/ui/lib/utils"
 import { ListFilter, Plus, SlidersHorizontal } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import type { ReactNode } from "react"
-import { activeFilterCount, filterTasks, parseBoardParams, toggleFilterValue, writeFilters, type TaskFilters } from "../lib/filters"
+import { activeFilterCount, parseBoardParams, toggleFilterValue, writeFilters, type TaskFilters } from "../lib/filters"
 import { boardSummary } from "../lib/stages"
-import type { Board, Priority, TaskType } from "../types"
+import type { Board, Priority, Task, TaskType } from "../types"
 import { PRIORITY_LABEL } from "./priority-icon"
 import { ProjectDot } from "./project-dot"
 
@@ -43,13 +43,13 @@ function Choice({ checked, onChange, children }: { checked: boolean; onChange: (
 }
 
 /** The view's name, its summary, Board | Today, Filter, Display and New task (canvas: the board header). */
-export function BoardHeader({ board, onNewTask }: { board: Board; onNewTask: () => void }) {
+export function BoardHeader({ board, tasks, onNewTask }: { board: Board; tasks: Task[]; onNewTask: () => void }) {
   const params = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()
   const { view, filters } = parseBoardParams(params)
   const viewName = board.views.find((v) => v.id === view)?.name ?? "Everything"
-  const shown = filterTasks(board.tasks, view, filters)
+  const shown = tasks
   const count = activeFilterCount(filters)
   const doneOpen = params.get("done") === "1"
 

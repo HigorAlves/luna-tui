@@ -3,12 +3,12 @@
 import { cn } from "@hardness/ui/lib/utils"
 import { KanbanProvider } from "@hardness/ui/components/kanban"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { useState } from "react"
 import { toast } from "@hardness/ui/components/sonner"
 import { useAnswerAgent, useMoveTask } from "../hooks/use-board"
-import { filterTasks, parseBoardParams } from "../lib/filters"
+import type { DisplaySettings } from "../lib/display"
 import { STAGES, STAGE_GROUPS, tasksInStage } from "../lib/stages"
-import type { Board, StageId } from "../types"
+import type { Board, StageId, Task } from "../types"
 import { DoneRail } from "./done-rail"
 import { StageColumn } from "./stage-column"
 
@@ -16,17 +16,21 @@ import { StageColumn } from "./stage-column"
 /** Groups share the board's width by how many stages they hold, so every column ends up the same width. */
 const GROW: Record<number, string> = { 1: "grow", 2: "grow-[2]", 3: "grow-[3]" }
 
-export function BoardColumns({ board, onOpenTask }: { board: Board; onOpenTask: (id: string) => void }) {
+export interface BoardColumnsProps {
+  board: Board
+  /** Already filtered, inside the Done window and ordered by the board screen. */
+  tasks: Task[]
+  display: DisplaySettings
+  openTaskId: string | null
+  onOpenTask: (id: string) => void
+}
+
+export function BoardColumns({ board, tasks, onOpenTask }: BoardColumnsProps) {
   const params = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()
   const move = useMoveTask()
-  const { view, filters } = parseBoardParams(params)
-  const doneParam = params.get("done") === "1"
-  const [doneOpen, setDoneOpen] = useState(doneParam)
-  useEffect(() => setDoneOpen(doneParam), [doneParam])
-
-  const tasks = useMemo(() => filterTasks(board.tasks, view, filters), [board.tasks, view, params.toString()]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [doneOpen, setDoneOpen] = useState(false)
   const shown = doneOpen ? tasks : tasks.filter((t) => t.stage !== "done")
   const columns = STAGES.filter((s) => doneOpen || s.id !== "done").map((s) => ({ id: s.id, name: s.name }))
   const items = shown.map((t) => ({ id: t.id, name: t.title, column: t.stage }))

@@ -1,5 +1,5 @@
 import { waitsOnYou } from "./stages"
-import type { BoardView, Priority, Task, TaskType } from "../types"
+import type { Board, BoardView, Priority, Task, TaskType } from "../types"
 
 export type ViewId = BoardView["id"]
 
@@ -70,4 +70,13 @@ export function toggleFilterValue<T extends string>(values: T[], value: T): T[] 
 
 export function activeFilterCount(filters: TaskFilters): number {
   return filters.projects.length + filters.priorities.length + filters.types.length
+}
+
+/**
+ * The board screen's one entry point: the tasks the URL's view and filters leave. The header, the columns and the
+ * list all receive this result; none of them filters on its own.
+ */
+export function applyBoardFilters(board: Board, params: { get(key: string): string | null }): Task[] {
+  const { view, filters } = parseBoardParams(params)
+  return filterTasks(board.tasks, view, filters)
 }
