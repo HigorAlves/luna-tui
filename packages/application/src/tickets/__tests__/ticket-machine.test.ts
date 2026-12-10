@@ -1163,6 +1163,39 @@ describe("the safety screen", () => {
     expect(cards.at(-1)).toMatchObject({ source: { safetyReleased: true } });
   });
 
+  it("a split of a held origin creates nothing in the tracker", async () => {
+    const { machine, creates } = setup({ screen: { answer: injected }, split: {} });
+    await machine.ingest(ticket(), ctx);
+    await expect(machine.splitChildren("PAY-12", SPLIT_KIDS as never, { id: "g1" })).rejects.toBeInstanceOf(HeldSafetyError);
+    expect(creates).toEqual([]);
+  });
+
+  it("the children of an untrusted origin that nobody released carry untrusted_origin, and their cards and backlog items run untrusted", async () => {
+    // A GitHub ticket with no recorded association reads as untrusted.
+    const { machine, store, cards, items } = setup({ split: {} });
+    await machine.ingest(ticket({ tool: "github", id: "o/r#12", key: "o/r#12", permalink: "https://github.com/o/r/issues/12" }), ctx);
+    const { keys } = await machine.splitChildren("o/r#12", SPLIT_KIDS as never, { id: "g1" });
+    for (const key of keys) {
+      const row = (await store.get(key))!;
+      expect(row.machineLinks.some((l) => l.kind === "untrusted_origin")).toBe(true);
+      expect(row.machineLinks.some((l) => l.kind === "safety_released")).toBe(false);
+    }
+    await machine.card(keys[0]!);
+    expect(trustOf({ source: (cards.at(-1) as { source: never }).source })).toBe("untrusted");
+    expect(cards.at(-1)).toMatchObject({ source: { untrustedOrigin: true } });
+    await machine.schedule(keys[1]!).catch(() => {});
+    for (const item of items) expect(trustOf({ source: item.sources[0] })).toBe("untrusted");
+  });
+
+  it("the children of a trusted origin carry no untrusted_origin", async () => {
+    const { machine, store, cards } = setup({ split: {} });
+    await machine.ingest(ticket({ tool: "github", id: "o/r#12", key: "o/r#12", authorAssociation: "OWNER", permalink: "https://github.com/o/r/issues/12" }), ctx);
+    const { keys } = await machine.splitChildren("o/r#12", SPLIT_KIDS as never, { id: "g1" });
+    for (const key of keys) expect((await store.get(key))!.machineLinks.some((l) => l.kind === "untrusted_origin")).toBe(false);
+    await machine.card(keys[0]!);
+    expect((cards.at(-1) as { source: { untrustedOrigin?: boolean } }).source.untrustedOrigin).toBeUndefined();
+  });
+
   it("an unreleased origin's children carry no release", async () => {
     const { machine, store } = setup({ split: {} });
     await machine.ingest(ticket(), ctx);

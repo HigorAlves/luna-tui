@@ -4,7 +4,7 @@
 // return as soon as the transition is stored.
 import { foldLanded, landedOutOfMap } from "@hardness/domain/build";
 import { looksLikeTestPath } from "@hardness/domain/shared";
-import { safetyReleasedOf, trustOf } from "@hardness/domain/shared";
+import { trustOf } from "@hardness/domain/shared";
 import { cardFactsOf } from "@hardness/domain/tasks";
 import { z } from "zod";
 
@@ -2503,6 +2503,8 @@ export class Pipeline {
    *  Checked first against the repository's limits as they are now and against the way of splitting the gate was opened for. A failure midway archives nothing; the next approval goes on from the keys. */
   private async approveSplit(id: string, open: ApprovalRow, how: { reason?: string; approver?: string; approvers?: string[]; named?: string; gate: ApprovalRow | undefined }): Promise<TaskRow> {
     const task = await this.get(id);
+    // A source that the safety screen holds now makes no child: neither a card nor a ticket in the tracker.
+    await this.refuseHeld(task.source);
     const proposed = (open.requested.split ?? {}) as { children?: unknown; via?: unknown };
     const parsed = z.array(SplitChild).safeParse(proposed.children);
     if (!parsed.success) throw new SplitNotValidError(id);
@@ -2537,8 +2539,8 @@ export class Pipeline {
           repoPath: task.repoPath,
           stages: task.stages,
           noJiraDetection: true,
-          // A child of a released ticket's card has text that the release covered: it runs untrusted too, though it has no ticket of its own.
-          ...(safetyReleasedOf(task.source) ? { source: { kind: "luna" as const, by: "person" as const, safetyReleased: true } } : {}),
+          // A child of a card that runs untrusted (a stranger's, or a released one) carries text that came from it: it runs untrusted too, though it has no ticket of its own.
+          ...(trustOf(task) === "untrusted" ? { source: { kind: "luna" as const, by: "person" as const, untrustedOrigin: true } } : {}),
           originMachine: "automation",
           hints: { size: sizeBucketOf(kid.est_loc) },
           stack: { audience: cardOf(task).audience ?? cardOf(task).sources, splitFrom: id, splitPart: { n, of: kids.length }, dependsOn: kid.depends_on.map((p) => made.get(p - 1)).filter((x): x is string => x !== undefined), startWhenReady: true, riskFloor: floor },

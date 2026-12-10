@@ -74,7 +74,7 @@ describe("approving a split", () => {
     stubs.plan("test_design", gate([part(1), part(2, { depends_on: [1] })]));
     const p = make({ jiraSite: "https://acme.atlassian.net" });
     pipeline = p;
-    const source = { kind: "github", repo: "o/a", number: 7, url: "https://github.com/o/a/issues/7" } as const;
+    const source = { kind: "github", repo: "o/a", number: 7, url: "https://github.com/o/a/issues/7", authorAssociation: "OWNER" } as const;
     const jira = { key: "PLAT-9", url: "https://acme.atlassian.net/browse/PLAT-9", issueType: null, status: null, priority: null, dueAt: null, syncedAt: null };
     const id = await origin(p, { source, jira, reporter: { id: "marta" }, followers: ["ana"], links: { doc: "https://example.com/d" }, attachments: [{ name: "a", url: "https://example.com/a" }] });
     await approve(p, id);
@@ -90,6 +90,37 @@ describe("approving a split", () => {
     expect(ca.dependsOn).toBeUndefined();
     expect(cardOf(b)).toMatchObject({ dependsOn: [first], splitPart: { n: 2, of: 2 } });
     expect(await p.approvals(first!)).toEqual([expect.objectContaining({ decision: null })]);
+  });
+
+  it("makes the child cards of an untrusted card that nobody released untrusted too, with no ticket of their own", async () => {
+    stubs.plan("test_design", gate([part(1), part(2, { depends_on: [1] })]));
+    const source = { kind: "github", repo: "o/a", number: 7, url: "https://github.com/o/a/issues/7", authorAssociation: "NONE" } as const;
+    const id = await origin(pipeline, { source });
+    expect(trustOf(await pipeline.get(id))).toBe("untrusted");
+    await approve(pipeline, id);
+    const kids = await children(id);
+    expect(kids).toHaveLength(2);
+    for (const kid of kids) {
+      const child = await pipeline.get(kid);
+      expect(child.source).toEqual({ kind: "luna", by: "person", untrustedOrigin: true });
+      expect(trustOf(child)).toBe("untrusted");
+    }
+  });
+
+  it("refuses to approve the split of a card whose source is held now, and makes no child", async () => {
+    const state = { held: false };
+    const p = make({ sourceHeld: async () => state.held });
+    pipeline = p;
+    stubs.plan("test_design", gate([part(1), part(2)]));
+    const source = { kind: "jira", key: "PAY-1", url: "https://x/PAY-1", issueType: null } as const;
+    const id = await origin(p, { source });
+    state.held = true;
+    await expect(approve(p, id)).rejects.toMatchObject({ name: "HeldSafetyError" });
+    expect(await count()).toBe(1);
+    expect((await p.get(id)).state).toBe("awaiting_approval");
+    state.held = false;
+    // The first name is kept from the first try: the second name is what is left to give.
+    expect(await p.decide(id, "approved", undefined, undefined, { approver: "bo" })).toMatchObject({ archiveReason: "split" });
   });
 
   it("makes the child cards of a released ticket's card run untrusted, and those of an ordinary card trusted", async () => {

@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { IdempotencyConflictError } from "@hardness/domain/tasks";
 import { issueId, parseIssueId, siteName, siteOfTicket, ticketId } from "@hardness/domain/shared";
-import { carriesSecret, postable } from "@hardness/domain/shared";
+import { carriesSecret, postable, trustOf } from "@hardness/domain/shared";
 import { decompositionLoop } from "@application/planning/stages/decompose.ts";
 import type { Candidate } from "@hardness/domain/shared";
 import { buildValidityContext } from "./ticket-validity.ts";
@@ -153,14 +153,25 @@ export const ticketSource = (t: CanonicalTicket): TaskSource => {
 };
 const sourceOf = ticketSource;
 
-/** The source that a card or backlog item of this row carries. It is the source of the ticket, marked `safetyReleased` when a person released the ticket from the safety hold. */
+/**
+ * The source that a card or backlog item of this row carries. It is the source of the ticket.
+ * It is marked `safetyReleased` when a person released the ticket from the safety hold.
+ * It is marked `untrustedOrigin` when the ticket is a split child of a ticket that runs untrusted.
+ */
 const sourceOfRow = (row: Pick<TicketRow, "machineLinks">, t: CanonicalTicket): TaskSource => {
   const source = ticketSource(t);
-  return row.machineLinks.some((l) => l.kind === "safety_released") && (source.kind === "github" || source.kind === "jira") ? { ...source, safetyReleased: true } : source;
+  if (source.kind !== "github" && source.kind !== "jira") return source;
+  return { ...source, ...(row.machineLinks.some((l) => l.kind === "safety_released") ? { safetyReleased: true } : {}), ...(row.machineLinks.some((l) => l.kind === "untrusted_origin") ? { untrustedOrigin: true } : {}) };
 };
 
 /** The machine screens a ticket held as `screen_failed` again at most this often. A model outage then costs one call per ticket per window, not one call per poll. */
 const SCREEN_RETRY_MS = 10 * 60_000;
+
+/** What a split child takes from its origin: the hash of a release, and whether the origin runs untrusted. */
+interface Inherit {
+  released: string | null;
+  untrusted: boolean;
+}
 
 /** The id of another ticket a ticket's links name: a split's parts and siblings are on its own site, so a link holds their key alone. */
 const beside = (row: Pick<TicketRow, "site">, key: string): string => (row.site && JIRA_KEY.test(key) ? issueId(row.site, key) : key);
@@ -621,9 +632,13 @@ export class TicketMachine implements TicketIntake {
    */
   async splitChildren(originKey: string, children: SplitChild[], split: { id: string; draft?: string; floor?: "low" | "medium" | "high" }): Promise<{ keys: string[] }> {
     const row = await this.row(originKey);
+    // A held or archived origin makes no child in the tracker.
+    heldGuard(row);
     const origin = row.canonical;
     const port = this.deps.port(origin.tool, row.site);
     const prefix = `${split.id}:`;
+    // A child of an origin that runs untrusted (a stranger's ticket, or a released one) carries text that came from it, so it runs untrusted too. An unread association counts as untrusted.
+    const inherit: Inherit = { released: row.machineLinks.find((l) => l.kind === "safety_released")?.target ?? null, untrusted: trustOf({ source: sourceOfRow(row, (await this.withAssociation(origin)).ticket) }) === "untrusted" };
     // A card-less split: the floor is the origin's assessed blast radius, never below medium (a card's split passes its own).
     const lastBlast = (row.assessments.at(-1) as { blastRadius?: unknown } | undefined)?.blastRadius;
     const floor: "low" | "medium" | "high" = split.floor ?? (lastBlast === "high" ? "high" : "medium");
@@ -643,7 +658,7 @@ export class TicketMachine implements TicketIntake {
       links = [...links, { kind: "split_part", target: `${prefix}${n}:${created.key}` }, { kind: "child", target: created.key }];
       await this.deps.store.setMachine(row.id, { links });
       // Linked now, from what `create` returned: a tracker that cannot read a child back by key must not leave it unlinked.
-      await this.linkChild(row, created, text, n, children, made, floor, links.find((l) => l.kind === "repo")?.target ?? null, links.find((l) => l.kind === "safety_released")?.target ?? null);
+      await this.linkChild(row, created, text, n, children, made, floor, links.find((l) => l.kind === "repo")?.target ?? null, inherit);
       if (split.draft) {
         const list = [...made].map(([m, key]) => ({ n: m, key })).sort((a, b) => a.n - b.n);
         await this.deps.store.updateDrafts(row.id, (current) => (current as unknown as Draft[]).map((d) => (d.id === split.draft ? { ...d, created: list } : d)) as unknown as Record<string, unknown>[]);
@@ -654,7 +669,7 @@ export class TicketMachine implements TicketIntake {
       const repo = links.find((l) => l.kind === "repo")?.target ?? null;
       const texts = this.childTexts(origin, children, made);
       // Every child is linked (all its dependencies now known) before the split counts as done; a failure here leaves it undone and a retry links the rest.
-      for (const [i, c] of children.entries()) await this.linkChild(row, { key: keys[i]!, permalink: "" }, texts[i]!, i + 1, children, made, floor, repo, links.find((l) => l.kind === "safety_released")?.target ?? null);
+      for (const [i, c] of children.entries()) await this.linkChild(row, { key: keys[i]!, permalink: "" }, texts[i]!, i + 1, children, made, floor, repo, inherit);
       for (const [i] of children.entries()) {
         const child = await this.deps.store.get(beside(row, keys[i]!));
         if (!child || !child.machineLinks.some((l) => l.kind === "origin" && l.target === row.key)) throw new Error(`child ${keys[i]} is not linked to its origin`);
@@ -670,7 +685,7 @@ export class TicketMachine implements TicketIntake {
   }
 
   /** Stores a created child (a row built from what `create` returned, never read back) and writes its links: origin, the siblings it waits for, the floor and the repository. */
-  private async linkChild(originRow: TicketRow, created: { key: string; permalink: string }, text: { title: string; body: string }, n: number, children: SplitChild[], made: Map<number, string>, floor: "low" | "medium" | "high", repo: string | null, released: string | null): Promise<void> {
+  private async linkChild(originRow: TicketRow, created: { key: string; permalink: string }, text: { title: string; body: string }, n: number, children: SplitChild[], made: Map<number, string>, floor: "low" | "medium" | "high", repo: string | null, inherit: Inherit): Promise<void> {
     const at = this.now().toISOString();
     const origin = originRow.canonical;
     const existing = await this.deps.store.get(beside(originRow, created.key));
@@ -684,7 +699,9 @@ export class TicketMachine implements TicketIntake {
     const c = children[n - 1]!;
     await this.deps.store.setMachine(beside(originRow, created.key), { links: [{ kind: "origin", target: originRow.key }, ...c.depends_on.flatMap((p) => (made.get(p) ? [{ kind: "depends_on", target: made.get(p)! }] : [])), { kind: "risk_floor", target: floor }, ...(repo ? [{ kind: "repo", target: repo }] : []),
       // A child of a ticket that a person released has text that the release covered. It carries the release, with the target of the origin, so its card runs untrusted like the card of the origin.
-      ...(released !== null ? [{ kind: "safety_released", target: released }] : [])] });
+      ...(inherit.released !== null ? [{ kind: "safety_released", target: inherit.released }] : []),
+      // A child of an origin that runs untrusted has text that came from it. Its card runs untrusted too, released or not.
+      ...(inherit.untrusted ? [{ kind: "untrusted_origin", target: originRow.key }] : [])] });
   }
 
   /** The ticket a card came from, when the store holds that ticket with this card as its own: what lets a card's split create tickets. Null for every other card. */

@@ -3619,6 +3619,9 @@
                     },
                     "safetyReleased": {
                       "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -3752,6 +3755,9 @@
                     },
                     "safetyReleased": {
                       "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -3792,6 +3798,9 @@
                       "type": "string"
                     },
                     "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
                       "type": "boolean"
                     }
                   },
@@ -3849,6 +3858,9 @@
                       ]
                     },
                     "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
                       "type": "boolean"
                     }
                   },
@@ -4075,6 +4087,9 @@
                           },
                           "safetyReleased": {
                             "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4208,6 +4223,9 @@
                           },
                           "safetyReleased": {
                             "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4248,6 +4266,9 @@
                             "type": "string"
                           },
                           "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
                             "type": "boolean"
                           }
                         },
@@ -4305,6 +4326,9 @@
                             ]
                           },
                           "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
                             "type": "boolean"
                           }
                         },
@@ -4479,6 +4503,9 @@
                     },
                     "safetyReleased": {
                       "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4612,6 +4639,9 @@
                     },
                     "safetyReleased": {
                       "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4652,6 +4682,9 @@
                       "type": "string"
                     },
                     "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
                       "type": "boolean"
                     }
                   },
@@ -4709,6 +4742,9 @@
                       ]
                     },
                     "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
                       "type": "boolean"
                     }
                   },
@@ -5147,6 +5183,9 @@
                   },
                   "safetyReleased": {
                     "type": "boolean"
+                  },
+                  "untrustedOrigin": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5280,6 +5319,9 @@
                   },
                   "safetyReleased": {
                     "type": "boolean"
+                  },
+                  "untrustedOrigin": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5320,6 +5362,9 @@
                     "type": "string"
                   },
                   "safetyReleased": {
+                    "type": "boolean"
+                  },
+                  "untrustedOrigin": {
                     "type": "boolean"
                   }
                 },
@@ -5377,6 +5422,9 @@
                     ]
                   },
                   "safetyReleased": {
+                    "type": "boolean"
+                  },
+                  "untrustedOrigin": {
                     "type": "boolean"
                   }
                 },
@@ -14907,6 +14955,9 @@
                     },
                     "safetyReleased": {
                       "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -15040,6 +15091,9 @@
                     },
                     "safetyReleased": {
                       "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -15080,6 +15134,9 @@
                       "type": "string"
                     },
                     "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
                       "type": "boolean"
                     }
                   },
@@ -15137,6 +15194,9 @@
                       ]
                     },
                     "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
                       "type": "boolean"
                     }
                   },
@@ -31317,6 +31377,9 @@
                           },
                           "safetyReleased": {
                             "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31450,6 +31513,9 @@
                           },
                           "safetyReleased": {
                             "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31490,6 +31556,9 @@
                             "type": "string"
                           },
                           "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
                             "type": "boolean"
                           }
                         },
@@ -31547,6 +31616,9 @@
                             ]
                           },
                           "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
                             "type": "boolean"
                           }
                         },
@@ -32917,6 +32989,9 @@
                             },
                             "safetyReleased": {
                               "type": "boolean"
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -33050,6 +33125,9 @@
                             },
                             "safetyReleased": {
                               "type": "boolean"
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -33090,6 +33168,9 @@
                               "type": "string"
                             },
                             "safetyReleased": {
+                              "type": "boolean"
+                            },
+                            "untrustedOrigin": {
                               "type": "boolean"
                             }
                           },
@@ -33147,6 +33228,9 @@
                               ]
                             },
                             "safetyReleased": {
+                              "type": "boolean"
+                            },
+                            "untrustedOrigin": {
                               "type": "boolean"
                             }
                           },
@@ -33569,6 +33653,9 @@
                           },
                           "safetyReleased": {
                             "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -33702,6 +33789,9 @@
                           },
                           "safetyReleased": {
                             "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -33742,6 +33832,9 @@
                             "type": "string"
                           },
                           "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
                             "type": "boolean"
                           }
                         },
@@ -33799,6 +33892,9 @@
                             ]
                           },
                           "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
                             "type": "boolean"
                           }
                         },
@@ -39436,6 +39532,9 @@
                             },
                             "safetyReleased": {
                               "type": "boolean"
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -39569,6 +39668,9 @@
                             },
                             "safetyReleased": {
                               "type": "boolean"
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -39609,6 +39711,9 @@
                               "type": "string"
                             },
                             "safetyReleased": {
+                              "type": "boolean"
+                            },
+                            "untrustedOrigin": {
                               "type": "boolean"
                             }
                           },
@@ -39666,6 +39771,9 @@
                               ]
                             },
                             "safetyReleased": {
+                              "type": "boolean"
+                            },
+                            "untrustedOrigin": {
                               "type": "boolean"
                             }
                           },
@@ -56928,6 +57036,9 @@
                                 },
                                 "safetyReleased": {
                                   "type": "boolean"
+                                },
+                                "untrustedOrigin": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -57061,6 +57172,9 @@
                                 },
                                 "safetyReleased": {
                                   "type": "boolean"
+                                },
+                                "untrustedOrigin": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -57101,6 +57215,9 @@
                                   "type": "string"
                                 },
                                 "safetyReleased": {
+                                  "type": "boolean"
+                                },
+                                "untrustedOrigin": {
                                   "type": "boolean"
                                 }
                               },
@@ -57158,6 +57275,9 @@
                                   ]
                                 },
                                 "safetyReleased": {
+                                  "type": "boolean"
+                                },
+                                "untrustedOrigin": {
                                   "type": "boolean"
                                 }
                               },
@@ -58528,6 +58648,9 @@
                                   },
                                   "safetyReleased": {
                                     "type": "boolean"
+                                  },
+                                  "untrustedOrigin": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -58661,6 +58784,9 @@
                                   },
                                   "safetyReleased": {
                                     "type": "boolean"
+                                  },
+                                  "untrustedOrigin": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -58701,6 +58827,9 @@
                                     "type": "string"
                                   },
                                   "safetyReleased": {
+                                    "type": "boolean"
+                                  },
+                                  "untrustedOrigin": {
                                     "type": "boolean"
                                   }
                                 },
@@ -58758,6 +58887,9 @@
                                     ]
                                   },
                                   "safetyReleased": {
+                                    "type": "boolean"
+                                  },
+                                  "untrustedOrigin": {
                                     "type": "boolean"
                                   }
                                 },

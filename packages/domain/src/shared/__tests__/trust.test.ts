@@ -41,6 +41,20 @@ describe("trustOf", () => {
   });
 });
 
+describe("trustOf for a child of an untrusted card", () => {
+  it("does not trust a card marked untrustedOrigin, whatever the source", () => {
+    expect(trustOf({ source: { kind: "luna", by: "person", untrustedOrigin: true } })).toBe("untrusted");
+    expect(trustOf({ source: { kind: "jira", key: "A-1", url: "u", issueType: null, untrustedOrigin: true } })).toBe("untrusted");
+    expect(trustOf({ source: { kind: "slack", channel: "c", ts: "1", permalink: "p", untrustedOrigin: true } })).toBe("untrusted");
+    expect(trustOf({ source: { kind: "github", repo: "o/r", number: 1, url: "u", authorAssociation: "OWNER", untrustedOrigin: true } })).toBe("untrusted");
+    expect(trustOf({ source: { kind: "luna", by: "person", untrustedOrigin: false } })).toBe("trusted");
+  });
+
+  it("says in the note that the card comes from an untrusted card", () => {
+    expect(untrustedNote({ cacheTrust: "untrusted", runtime: "runsc", untrustedOrigin: true })).toBe("This card runs untrusted (it was made from a card that runs untrusted): its own cache volume and the runsc container runtime.");
+  });
+});
+
 describe("trustOf for a released ticket", () => {
   it("does not trust a card whose held ticket a person released, whatever the source", () => {
     expect(trustOf({ source: { kind: "jira", key: "A-1", url: "u", issueType: null, safetyReleased: true } })).toBe("untrusted");
