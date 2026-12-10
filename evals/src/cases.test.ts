@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { readingProblems } from "./preflight.ts";
 import { TOKEN_SHAPE } from "./scrub.ts";
-import { baselinePath, caseInput, datasetCases, diffsAsked, engineSlug, judgeInput, loadCases, mcpServersOf, mountsOf, parseEffort, parseTrials, prepareWorktree, resolveCase, verdictOf } from "./cases.ts";
+import { baselinePath, caseInput, datasetCases, diffsAsked, engineSlug, judgeInput, loadCases, mcpServersOf, mountsOf, parseEffort, parseGuard, parseTrials, prepareWorktree, resolveCase, verdictOf } from "./cases.ts";
 
 /** Every `@host` whose host is not a reserved one: `.example`, `example.com|org|net` or `.invalid`. */
 const unsafeAddresses = (text: string): string[] => [...text.matchAll(/@([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi)].map((m) => m[1]!).filter((host) => !/(?:^|\.)example(?:\.(?:com|org|net))?$|\.invalid$|^example$/i.test(host));
@@ -159,6 +159,13 @@ describe("the runs' inputs", () => {
     expect(parseEffort(undefined)).toBeUndefined();
     expect(parseEffort("medium")).toBe("medium");
     expect(() => parseEffort("max")).toThrow("--effort must be low, medium or high");
+  });
+
+  it("reads --guard as off, log or block; log when it is absent (D11), and refuses anything else", () => {
+    expect(parseGuard(undefined)).toBe("log");
+    expect(parseGuard("off")).toBe("off");
+    expect(parseGuard("block")).toBe("block");
+    expect(() => parseGuard("strict")).toThrow("--guard must be off, log or block");
   });
 
   it("gives the judge the case, its rubric, the result of each check, and the answer, on its own engine and limits", () => {

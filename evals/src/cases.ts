@@ -2,7 +2,7 @@
 // `evals/<pack>/cases/<id>/stage.json` (a StageInput) and `expect.json`; a case that needs a
 // repo names a fixture as its `task.repoPath` (`fixtures/golden-task`), copied fresh per run
 // without `.golden/`, which holds the reference fixes and hidden tests no model may see.
-import { type Effort, EffortId, type BridgeGrant, type McpServerConfig, type EngineId, EvalJudgeAnswer, PACKS, PACK_LIMITS, type PackId, StageInput } from "@hardness/contracts";
+import { type Effort, EffortId, GuardMode, type BridgeGrant, type McpServerConfig, type EngineId, EvalJudgeAnswer, PACKS, PACK_LIMITS, type PackId, StageInput } from "@hardness/contracts";
 import { limitsFor } from "@hardness/domain/pipeline";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync } from "node:fs";
@@ -218,6 +218,14 @@ export function parseEffort(raw: string | undefined): Effort | undefined {
   if (raw === undefined) return undefined;
   const parsed = EffortId.safeParse(raw);
   if (!parsed.success) throw new Error("--effort must be low, medium or high");
+  return parsed.data;
+}
+
+/** `--guard`: the tool-call guard's mode for the run: off, log or block. Absent means log, so an eval records what the guard would block and never holds a run. */
+export function parseGuard(raw: string | undefined): GuardMode {
+  if (raw === undefined) return "log";
+  const parsed = GuardMode.safeParse(raw);
+  if (!parsed.success) throw new Error("--guard must be off, log or block");
   return parsed.data;
 }
 

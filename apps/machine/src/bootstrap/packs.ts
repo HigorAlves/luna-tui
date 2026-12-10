@@ -37,6 +37,9 @@ export async function buildPacks(m: Machine): Promise<Pick<Machine, "packRuns" |
     ...(config.egress.enabled && agentDeps?.egress ? { egress: agentDeps.egress } : {}),
     credentials,
     sandbox: (run) => Container.get(SANDBOX).runSandbox(run),
+    // The tool-call guard's judge and journal (RFC 0012): the facade is bound late, once the judge below exists. The judge's own runs get neither: they are decision packs.
+    guardJudge: m.guardJudge.facade,
+    readGuardCalls: (outDir) => Container.get(SANDBOX).readGuardCalls(outDir),
     // A run that reads a repo (ticket_chat) gets a throwaway copy of its tracked files, never the checkout.
     copyRepo: readCopy,
     store: new PgPackRunStore(db),

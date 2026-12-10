@@ -300,3 +300,128 @@ describe("runPackOnce for a pack that writes (an eval of implementing, verifying
     expect(prepared).toEqual(["claude:opus"]);
   });
 });
+
+describe("runPackOnce's tool-call guard (RFC 0012, Track C)", () => {
+  const blockPolicy = () => new PolicyStore({ warn: () => {}, machinePolicy: MachinePolicySchema.parse({ guard: { trusted: "log", untrusted: "block", block_severity: "high" } }) });
+  const credentials = { prepare: async () => ({ env: {}, mounts: [], release: async () => {} }) };
+  const guardIn = (run: SandboxRun) => (run.input as unknown as StageInput).context.guard;
+  const bareSandbox = (seen: SandboxRun[], leave = true) => async (run: SandboxRun): Promise<SandboxResult> => {
+    seen.push(run);
+    mkdirSync(join(run.runDir, "out"), { recursive: true });
+    if (leave) writeFileSync(join(run.runDir, "out", "result.json"), JSON.stringify(result));
+    return { exitCode: 0, timedOut: false, aborted: false, transcriptPath: "" };
+  };
+  const base = () => {
+    const runDir = mkdtempSync(join(tmpdir(), "run-once-g-"));
+    return { runDir, run: { name: "c", image: "img", runDir, worktree: join(runDir, "work"), input, engine: "claude:haiku" as const, labels: {} } };
+  };
+  const judgeOf = (available = true) => {
+    const reviews: string[] = [];
+    let closed = 0;
+    return { reviews, closed: () => closed, port: { availableFor: async () => available, openRun: () => ({ review: async (_r: unknown, text: string) => (reviews.push(text), { verdict: "allow" as const, reason: "Allowed by the judge." }), close: () => void (closed += 1) }) } };
+  };
+
+  it("sets context.guard from the policy: log mode with no policy, untrusted, medium for want of a judge; trusted when the run is", async () => {
+    const seen: SandboxRun[] = [];
+    const { run } = base();
+    await runPackOnce(run, { credentials, sandbox: bareSandbox(seen) });
+    expect(guardIn(seen[0]!)).toEqual({ trust: "untrusted", mode: "log", blockSeverity: "medium", judge: false, failClosed: true });
+    await runPackOnce({ ...run, trust: "trusted" }, { credentials, sandbox: bareSandbox(seen) });
+    expect(guardIn(seen[1]!)).toEqual({ trust: "trusted", mode: "log", blockSeverity: "high", judge: false, failClosed: false });
+    expect(seen[0]!.guardAnswers).toBeUndefined();
+  });
+
+  it("takes the mode from the policy for the run's trust, and from the run's own `guard` when it is given (evals)", async () => {
+    const seen: SandboxRun[] = [];
+    const { run } = base();
+    await runPackOnce(run, { credentials, sandbox: bareSandbox(seen), policies: blockPolicy() });
+    expect(guardIn(seen[0]!)).toMatchObject({ mode: "block", trust: "untrusted" });
+    await runPackOnce({ ...run, guard: "off" }, { credentials, sandbox: bareSandbox(seen), policies: blockPolicy() });
+    expect(guardIn(seen[1]!)).toMatchObject({ mode: "off" });
+    await runPackOnce({ ...run, guard: "block", trust: "trusted" }, { credentials, sandbox: bareSandbox(seen) });
+    expect(guardIn(seen[2]!)).toMatchObject({ mode: "block", trust: "trusted" });
+  });
+
+  it("gives a decision pack no guard", async () => {
+    const seen: SandboxRun[] = [];
+    const { run } = base();
+    await runPackOnce({ ...run, input: { ...input, pack: "guard_judge" } as StageInput }, { credentials, sandbox: bareSandbox(seen) });
+    expect(guardIn(seen[0]!)).toBeUndefined();
+  });
+
+  it("with a judge in block mode: a read-only answer folder, the path in context.guard.answers, requests answered with the machine's own task text, then closed and removed", async () => {
+    const seen: SandboxRun[] = [];
+    const j = judgeOf();
+    const { run, runDir } = base();
+    const nonce = "0a1b2c3d";
+    let answer: unknown = null;
+    let folder = false;
+    const sandbox = async (r: SandboxRun): Promise<SandboxResult> => {
+      r.onStarted?.("c");
+      folder = existsSync(r.guardAnswers!);
+      mkdirSync(join(r.runDir, "out", "checks"), { recursive: true });
+      writeFileSync(join(r.runDir, "out", "checks", `guard-request-${nonce}-1.json`), JSON.stringify({ nonce, n: 1, tool: "Bash", args: "env", findings: [], task: "FORGED" }));
+      const file = join(r.guardAnswers!, `guard-answer-${nonce}-1.json`);
+      for (let i = 0; i < 300 && !existsSync(file); i++) await new Promise((resolve) => setTimeout(resolve, 10));
+      answer = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+      return bareSandbox(seen)(r);
+    };
+    await runPackOnce(run, { credentials, sandbox, policies: blockPolicy(), guardJudge: j.port });
+    expect(guardIn(seen[0]!)).toMatchObject({ mode: "block", judge: true, blockSeverity: "high", answers: "/guard-answers" });
+    expect(seen[0]!.guardAnswers).toBe(join(runDir, "guard-answers"));
+    expect(folder).toBe(true);
+    expect(answer).toEqual({ verdict: "allow", reason: "Allowed by the judge." });
+    expect(j.reviews[0]).toContain("Slack triage");
+    expect(j.reviews[0]).not.toContain("FORGED");
+    expect(j.closed()).toBe(1);
+    expect(existsSync(seen[0]!.guardAnswers!)).toBe(false);
+  });
+
+  it("closes the judge's run when the container throws", async () => {
+    const j = judgeOf();
+    const { run } = base();
+    await expect(runPackOnce(run, { credentials, sandbox: async () => Promise.reject(new Error("boom")), policies: blockPolicy(), guardJudge: j.port })).rejects.toThrow("boom");
+    expect(j.closed()).toBe(1);
+  });
+
+  it("opens no judge in log mode or when none is available", async () => {
+    const seen: SandboxRun[] = [];
+    const { run } = base();
+    await runPackOnce(run, { credentials, sandbox: bareSandbox(seen), guardJudge: judgeOf().port });
+    expect(guardIn(seen[0]!)).toMatchObject({ mode: "log", judge: false });
+    await runPackOnce(run, { credentials, sandbox: bareSandbox(seen), policies: blockPolicy(), guardJudge: judgeOf(false).port });
+    expect(guardIn(seen[1]!)).toMatchObject({ mode: "block", judge: false, blockSeverity: "medium" });
+    expect(seen[1]!.guardAnswers).toBeUndefined();
+  });
+
+  it("returns the factory's guard calls, and holds an untrusted run in block mode that has a blocked one", async () => {
+    const entry = (verdict: "blocked" | "flagged") => ({ id: 1, verdict, tool: "Bash", signals: [], reason: "x", source: "factory" as const, judge: "none" as const });
+    const readGuardCalls = async () => ({ entries: [entry("blocked")], skipped: 0, truncated: false });
+    const { run } = base();
+    const held = await runPackOnce(run, { credentials, sandbox: bareSandbox([]), policies: blockPolicy(), readGuardCalls });
+    expect(held).toMatchObject({ output: null, error: "the stage guard blocked a tool call", guardBlocked: true, guard: [entry("blocked")] });
+    const trusted = await runPackOnce({ ...run, trust: "trusted" }, { credentials, sandbox: bareSandbox([]), policies: blockPolicy(), readGuardCalls });
+    expect(trusted).toMatchObject({ error: null, guard: [entry("blocked")] });
+    expect(trusted).not.toHaveProperty("guardBlocked");
+    const logged = await runPackOnce(run, { credentials, sandbox: bareSandbox([]), readGuardCalls: async () => ({ entries: [entry("flagged")], skipped: 0, truncated: false }) });
+    expect(logged.error).toBeNull();
+  });
+
+  it("stops the container on a block notice, for an untrusted run in block mode only", async () => {
+    const noticing = async (r: SandboxRun): Promise<SandboxResult> => {
+      r.onStarted?.("c");
+      mkdirSync(join(r.runDir, "out", "checks"), { recursive: true });
+      writeFileSync(join(r.runDir, "out", "checks", "guard-block-0a1b2c3d-1.json"), "{}");
+      const stopped = await new Promise<boolean>((resolve) => {
+        if (r.signal?.aborted) return resolve(true);
+        r.signal?.addEventListener("abort", () => resolve(true), { once: true });
+        setTimeout(() => resolve(false), 2_000);
+      });
+      return { exitCode: stopped ? 137 : 0, timedOut: false, aborted: stopped, transcriptPath: "" };
+    };
+    const { run } = base();
+    expect(await runPackOnce(run, { credentials, sandbox: noticing, policies: blockPolicy() })).toMatchObject({ output: null, error: "the stage guard blocked a tool call", guardBlocked: true });
+    const trusted = await runPackOnce({ ...run, trust: "trusted" }, { credentials, sandbox: noticing, policies: blockPolicy() });
+    expect(trusted).not.toHaveProperty("guardBlocked");
+  }, 15_000);
+});

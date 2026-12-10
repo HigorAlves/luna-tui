@@ -2,15 +2,15 @@
 // prepared under the run folder and released once the container is gone; the input written to
 // /in, the container run by the docker sandbox like every stage, /out/result.json read back and
 // validated. The Slack triage runner, Jira intake and the replay evals (evals/run.ts) run a pack this way.
-import { type EngineId, PACKS, type StageInput, StageOutput, credentialOwner, helpersOn, resolveEngine, STAGE_FILE } from "@hardness/contracts";
-import { mkdir, readFile } from "node:fs/promises";
+import { type EngineId, type GuardMode, PACKS, type StageInput, StageOutput, credentialOwner, helpersOn, resolveEngine, STAGE_FILE } from "@hardness/contracts";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { CredentialWaitError, type Credentials } from "@application/shared/ports/credentials.ts";
-import { type SandboxResult, type SandboxRun } from "@application/shared/ports/sandbox.ts";
+import { GUARD_ANSWERS_MOUNT, type GuardEntry, type GuardJournal, type RunGuardJudge, type SandboxResult, type SandboxRun } from "@application/shared/ports/sandbox.ts";
 import type { BridgedTool } from "@hardness/contracts";
 import type { Trust } from "@hardness/domain/shared";
-import { sandboxSizeOf } from "@hardness/domain/shared";
+import { DEFAULT_GUARD_BOUNDS, sandboxSizeOf, stageGuardPolicy } from "@hardness/domain/shared";
 import type { EgressPolicy } from "@application/sandbox/egress-policy.ts";
 import type { Mcp } from "../mcp.ts";
 import type { PolicyStore } from "@application/projects/policy.ts";
@@ -48,6 +48,8 @@ export interface OneRun {
   credentialWaitMs?: number;
   /** Whose input the pack reads: `untrusted` (the default) for text from Slack, Jira, a client or a GitHub source with no trusted association; it picks the runtime and the cache. */
   trust?: Trust;
+  /** The tool-call guard's mode for this run, in place of the machine policy's for its trust. Evals pass it (`--guard`). */
+  guard?: GuardMode;
   signal?: AbortSignal;
   /** Host folders mounted read-only in the container (the parity reviewer's captures at /evidence/parity; an eval case's `mounts/`). Absent or empty adds nothing. */
   mounts?: Array<{ host: string; container: string; readOnly: true }>;
@@ -70,10 +72,22 @@ export interface OneRunDeps {
   egress?: EgressPolicy;
   /** The machine's sandbox policy, as the policy store bounds it: the run's container size comes from it. Absent (tests), docker's defaults. */
   policies?: Pick<PolicyStore, "for">;
+  /** The machine's judge for the factory's tool-call guard (RFC 0012, Track C). Absent (evals), the guard has no judge. */
+  guardJudge?: { availableFor(layer: "factory"): Promise<boolean>; openRun(runId: string, taskId: string, trust: Trust): RunGuardJudge };
+  /** Reads the factory's guard calls from a run's out folder (`SandboxPort.readGuardCalls`). Absent, the run reports none. */
+  readGuardCalls?: (outDir: string) => Promise<GuardJournal>;
 }
 
 /** The run's result when the container left a readable one; `error` says why when it did not. */
-export type OneRunResult = { output: StageOutput; error: null } | { output: null; error: string; /** The login was held by another run for the whole wait: nothing ran. */ credentialBusy?: true };
+export type OneRunResult =
+  | { output: StageOutput; error: null; /** The factory's guard calls, when the run had a guard that logged some. */ guard?: GuardEntry[] }
+  | { output: null; error: string; /** The login was held by another run for the whole wait: nothing ran. */ credentialBusy?: true; /** The stage guard blocked a call of an untrusted run in block mode: its output is not used. */ guardBlocked?: true; guard?: GuardEntry[] };
+
+/** What the judge may read of a run: the input's own task and context, never the container's copy. The judge keeps the last 4000 characters. */
+function taskTextOf(input: StageInput): string {
+  const { guard: _guard, ...context } = input.context;
+  return `${input.task.title}\n${input.task.description}\n${JSON.stringify(context)}`;
+}
 
 /** Runs `run.input` once. A missing credential rejects (NoCredentialError); every other failure,
  *  a credential another run held past the timeout included, is in `error`. */
@@ -113,6 +127,19 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
   // The container is sized by the machine's sandbox policy (cpu, memory, process limit, seccomp, runtime, which also run the daemon's start checks); the input is text a stranger may have written.
   const size = deps.policies ? sandboxSizeOf(await deps.policies.for(null).catch((error) => credential.release().then(() => Promise.reject(error))), run.trust ?? "untrusted") : undefined;
   const bridge = run.bridge;
+  // The tool-call guard (RFC 0012, Track C): an agent pack gets the policy for the run's trust. The run's own mode wins (evals).
+  const trust = run.trust ?? "untrusted";
+  const machine = deps.policies ? (await deps.policies.for(null).catch((error) => credential.release().then(() => Promise.reject(error)))).bounds ?? DEFAULT_GUARD_BOUNDS : DEFAULT_GUARD_BOUNDS;
+  const bounds = run.guard ? { guard: { trusted: run.guard, untrusted: run.guard, blockSeverity: machine.guard.blockSeverity } } : machine;
+  const judged = PACKS[run.input.pack].kind === "agent" && deps.guardJudge !== undefined && (await deps.guardJudge.availableFor("factory").catch(() => false));
+  const guard = PACKS[run.input.pack].kind === "agent" ? stageGuardPolicy(bounds, trust, judged) : null;
+  const guardAnswers = join(run.runDir, "guard-answers");
+  const guardBox = guard?.judge && deps.guardJudge ? deps.guardJudge.openRun(run.name, run.input.task.id, trust) : null;
+  // A block notice stops an untrusted run in block mode, and nothing else: it can only make the outcome stricter.
+  const holdsOnNotice = guard !== null && guard.mode === "block" && trust === "untrusted";
+  let noticed = false;
+  const stop = new AbortController();
+  const stageInput: StageInput = guard ? { ...run.input, context: { ...run.input.context, guard: guard.judge ? { ...guard, answers: GUARD_ANSWERS_MOUNT } : guard } } : run.input;
   const spec: SandboxRun = {
     ...(egress ? { egress } : {}),
     ...(size ? { limits: size } : {}),
@@ -123,12 +150,13 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
     writable: run.writable === true,
     gitDir: null,
     ...(run.gitIdentity ? { gitIdentity: run.gitIdentity } : {}),
-    input: (bridge ? { ...run.input, bridge: bridge.tools } : run.input) as unknown as Record<string, unknown>,
+    input: (bridge ? { ...stageInput, bridge: bridge.tools } : stageInput) as unknown as Record<string, unknown>,
+    ...(guardBox ? { guardAnswers } : {}),
     timeoutMs: run.input.limits.timeoutMs,
     credential: { env: credential.env, mounts: credential.mounts, ...(credential.relay ? { relay: credential.relay } : {}) },
     labels: run.labels,
     extraEnv: run.extraEnv ?? {},
-    signal: run.signal,
+    signal: holdsOnNotice ? (run.signal ? AbortSignal.any([run.signal, stop.signal]) : stop.signal) : run.signal,
     ...(bridge || run.mounts?.length ? { mounts: [...(bridge ? [{ host: bridge.designDir, container: DESIGN_MOUNT, readOnly: true as const }] : []), ...(run.mounts ?? [])] } : {}),
     ...(run.secrets ? { secrets: run.secrets } : {}),
     ...(run.redactValues ? { redactValues: run.redactValues } : {}),
@@ -137,29 +165,41 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
   };
   // The bridged tools are answered while the container runs, from its own mailbox; nothing else is watched.
   let watch: ReturnType<typeof buildWatch> | null = null;
+  let boxClosed = false;
   const result = await Promise.resolve()
     .then(async () => {
-      if (bridge) {
-        await mkdir(bridge.designDir, { recursive: true });
+      if (guardBox) await mkdir(guardAnswers, { recursive: true });
+      if (bridge) await mkdir(bridge.designDir, { recursive: true });
+      if (bridge || guardBox || holdsOnNotice) {
         watch = buildWatch({
           outDir: join(run.runDir, "out"),
           every: 500,
           log: () => {},
           onCommitted: async () => {},
-          onMcpRequest: mcpAnswers({ mcp: bridge.mcp, bridge: bridge.tools, designDir: bridge.designDir, log: bridge.log }),
-          onMcpCapped: (request) => void Promise.resolve(bridge.log(cappedRow(request))).catch(() => {}),
+          ...(bridge ? { onMcpRequest: mcpAnswers({ mcp: bridge.mcp, bridge: bridge.tools, designDir: bridge.designDir, log: bridge.log }), onMcpCapped: (request: Parameters<typeof cappedRow>[0]) => void Promise.resolve(bridge.log(cappedRow(request))).catch(() => {}) } : {}),
+          ...(guardBox ? { onGuardRequest: (request: Parameters<RunGuardJudge["review"]>[0]) => guardBox.review(request, taskTextOf(run.input)), guardAnswers } : {}),
+          ...(holdsOnNotice ? { onGuardBlock: () => { noticed = true; stop.abort(); } } : {}),
         });
       }
       return deps.sandbox(spec);
     })
     .finally(async () => {
       await (watch as ReturnType<typeof buildWatch> | null)?.stop();
+      // The judge's folder goes with the run, after the container and the watch.
+      if (!boxClosed) guardBox?.close();
+      boxClosed = true;
+      if (guardBox) await rm(guardAnswers, { recursive: true, force: true }).catch(() => {});
       await credential.release();
     });
-  if (result.aborted) return { output: null, error: "aborted" };
-  if (result.timedOut) return { output: null, error: `timed out after ${run.input.limits.timeoutMs / MINUTE} minutes` };
+  // The factory's own gate wrote its calls to events.jsonl. An untrusted run in block mode that has a blocked call, or a notice, is held: its output is not used.
+  const journal = guard && guard.mode !== "off" && deps.readGuardCalls ? await deps.readGuardCalls(join(run.runDir, "out")).catch(() => null) : null;
+  const calls = journal && journal.entries.length > 0 ? journal.entries : null;
+  const guardKept = calls ? { guard: calls } : {};
+  if (trust === "untrusted" && guard?.mode === "block" && (noticed || calls?.some((entry) => entry.verdict === "blocked"))) return { output: null, error: "the stage guard blocked a tool call", guardBlocked: true, ...guardKept };
+  if (result.aborted) return { output: null, error: "aborted", ...guardKept };
+  if (result.timedOut) return { output: null, error: `timed out after ${run.input.limits.timeoutMs / MINUTE} minutes`, ...guardKept };
   const raw = await readFile(join(run.runDir, "out", STAGE_FILE.result), "utf8").catch(() => null);
-  if (raw === null) return { output: null, error: `the container left no result (exit code ${result.exitCode})` };
+  if (raw === null) return { output: null, error: `the container left no result (exit code ${result.exitCode})`, ...guardKept };
   let json: unknown;
   try {
     json = JSON.parse(raw);
@@ -168,7 +208,7 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
   }
   const output = StageOutput.safeParse(json);
   if (!output.success) return { output: null, error: `unreadable result: ${output.error.issues.map((i) => i.message).join("; ")}` };
-  return { output: output.data, error: null };
+  return { output: output.data, error: null, ...guardKept };
 }
 
 /** Why a run over someone's messages failed: never its summary, which may quote them, since the line is logged and kept. */

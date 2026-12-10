@@ -1,6 +1,6 @@
 // A repo's `sandbox` section, held within the owner's machine policy (`sandbox.yaml`). Pure: it returns the bounded section and, for each
 // thing it dropped or lowered, a reason in the repo's own vocabulary, so the person who wrote the luna.yaml can see why it did not take effect.
-import type { FactoryConfig, GuardMode, MachinePolicy, Severity, StageGuard, TaskRoute } from "@hardness/contracts";
+import { DEFAULT_MACHINE_POLICY, type FactoryConfig, type GuardMode, type MachinePolicy, type Severity, type StageGuard, type TaskRoute } from "@hardness/contracts";
 
 import type { Trust } from "./trust.ts";
 
@@ -108,6 +108,9 @@ export const guardOf = (bounds: Pick<SandboxBounds, "guard">, trust: Trust): { m
   blockSeverity: bounds.guard.blockSeverity,
   failClosed: trust === "untrusted",
 });
+
+/** The guard's bounds when no machine policy was loaded: the policy's own defaults. */
+export const DEFAULT_GUARD_BOUNDS: Pick<SandboxBounds, "guard"> = { guard: { trusted: DEFAULT_MACHINE_POLICY.guard.trusted, untrusted: DEFAULT_MACHINE_POLICY.guard.untrusted, blockSeverity: DEFAULT_MACHINE_POLICY.guard.block_severity } };
 
 /** The policy one stage run gets in `context.guard`. The same function sets it for the factory's gate and for SafeAgents, so the two layers never disagree.
  *  An untrusted card with no judge blocks from medium, not high. The judge runs only in block mode. A `ci_fix` run may edit CI files. */

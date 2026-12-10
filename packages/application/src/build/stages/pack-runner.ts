@@ -1,7 +1,7 @@
 // The stages that run as packs in a sandbox: the machine writes a StageInput, the container
 // runs the factory runner, and the machine ingests what the pack left in /out.
 import { createHash } from "node:crypto";
-import { DEFAULT_MACHINE_POLICY, designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, credentialOwner, helpersOn, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer, BUNDLES_DIR, STAGE_FILE } from "@hardness/contracts";
+import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, credentialOwner, helpersOn, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer, BUNDLES_DIR, STAGE_FILE } from "@hardness/contracts";
 import { existsSync, statSync } from "node:fs";
 import { z } from "zod";
 import { mkdir, readFile, rm } from "node:fs/promises";
@@ -32,7 +32,7 @@ import { egressKindOf } from "@hardness/domain/build";
 import { saveKept } from "@application/sandbox/kept-sandboxes.ts";
 import { LOCKFILES, envOf } from "@hardness/domain/shared";
 import { safe } from "@hardness/domain/shared";
-import { type HostCapacity, type SandboxBounds, fitToHost, guardOf, sandboxSizeOf, stageGuardPolicy } from "@hardness/domain/shared";
+import { type HostCapacity, type SandboxBounds, DEFAULT_GUARD_BOUNDS, fitToHost, guardOf, sandboxSizeOf, stageGuardPolicy } from "@hardness/domain/shared";
 import { writingSizeOf } from "@hardness/domain/build";
 import type { RunSlots } from "../run-slots.ts";
 import { SLOT_LEASE_MS, slotMailbox } from "./run-slot-mailbox.ts";
@@ -441,8 +441,6 @@ async function recordGuardEntries(context: StageContext, journals: GuardJournal[
   return entries;
 }
 
-/** The guard's bounds when no machine policy was loaded: the policy's own defaults. */
-const DEFAULT_GUARD_BOUNDS = { guard: { trusted: DEFAULT_MACHINE_POLICY.guard.trusted, untrusted: DEFAULT_MACHINE_POLICY.guard.untrusted, blockSeverity: DEFAULT_MACHINE_POLICY.guard.block_severity } };
 
 /** The guard a run asks for, or null. Pure. With no machine policy loaded, the guard is the policy's own default: `log` for both trusts. */
 export function stageGuardOf(input: { pack: (typeof PACKS)[PackId]; engineRuntime: string; relayed: boolean; image: string | undefined; bounds: SandboxBounds | undefined; trust: Trust; journalDir: string }): (Omit<GuardSpec, "judge"> & { image: string }) | null {

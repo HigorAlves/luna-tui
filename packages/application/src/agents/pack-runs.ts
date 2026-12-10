@@ -55,7 +55,7 @@ import type { Mcp } from "./mcp.ts";
 import type { SecretStore } from "@application/projects/secrets.ts";
 import { type McpCallRow, bridgeFor } from "@application/e2e/stages/design-bridge.ts";
 import { targetHosts } from "@application/build/stages/pack-runner.ts";
-import { messageRunError, outputError, runPackOnce, type OneRun } from "./stages/run-once.ts";
+import { messageRunError, outputError, runPackOnce, type OneRun, type OneRunDeps } from "./stages/run-once.ts";
 import { currentTask, readsSlackText } from "@application/pipeline/task-scope.ts";
 import { type Telemetry, noTelemetry } from "./telemetry.ts";
 
@@ -165,6 +165,10 @@ export interface PackRunsDeps {
   egress?: EgressPolicy;
   /** The machine's sandbox policy: each call's container is sized by it, as an untrusted input. */
   policies?: Pick<PolicyStore, "for">;
+  /** The machine's judge for the factory's tool-call guard (RFC 0012, Track C), bound late. Absent, runs have no judge. */
+  guardJudge?: OneRunDeps["guardJudge"];
+  /** Reads the factory's guard calls from a run's out folder (`SandboxPort.readGuardCalls`). */
+  readGuardCalls?: OneRunDeps["readGuardCalls"];
   now?: () => Date;
   /** Makes `dest` a copy of the tracked files of the repository `repo`, for a run's `readRepo`; absent, such a run fails (the live folder is never mounted). */
   copyRepo?: (repo: string, dest: string) => Promise<void>;
@@ -396,8 +400,10 @@ export class PackRuns implements PackRunsPort {
       const extras = await this.designExtras(pack, origin, runDir);
       const run = await runPackOnce(
         { ...extras, name: `hardness-run-${pack.replace(/_/g, "-")}-${runDir.slice(-12)}`, image: extras.image ?? this.deps.image, runDir, worktree: work, input, engine, labels: { luna: "run" }, extraEnv: mode === "full" ? span.childEnv() : {}, ...(origin.credentialWaitMs !== undefined ? { credentialWaitMs: origin.credentialWaitMs } : {}), signal },
-        { credentials: this.deps.credentials, sandbox: this.deps.sandbox, ...(this.deps.policies ? { policies: this.deps.policies } : {}), ...(this.deps.egress ? { egress: this.deps.egress } : {}) },
+        { credentials: this.deps.credentials, sandbox: this.deps.sandbox, ...(this.deps.policies ? { policies: this.deps.policies } : {}), ...(this.deps.egress ? { egress: this.deps.egress } : {}), ...(this.deps.guardJudge ? { guardJudge: this.deps.guardJudge } : {}), ...(this.deps.readGuardCalls ? { readGuardCalls: this.deps.readGuardCalls } : {}) },
       );
+      // The factory's guard calls: one line in fixed words, never a call's text.
+      if (run.guard?.length) this.log(`run: ${pack} guard: ${run.guard.length} call(s) logged, ${run.guard.filter((entry) => entry.verdict === "blocked").length} blocked`);
       if (run.error !== null) failure = signal?.aborted ? new RunAbortedError("the client left: the run was stopped") : run.credentialBusy ? new RunCredentialBusyError(run.error) : new RunFailedError(run.error);
       else {
         const out = run.output;

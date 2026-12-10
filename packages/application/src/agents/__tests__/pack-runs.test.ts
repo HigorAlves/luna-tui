@@ -9,6 +9,8 @@ import { ZodError } from "zod";
 import { type Credentials, CredentialWaitError, NoCredentialError } from "@application/shared/ports/credentials.ts";
 import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { holdSlackText, withSlackText, withTask } from "@application/pipeline/task-scope.ts";
+import { MachinePolicySchema } from "@hardness/contracts";
+import { PolicyStore } from "@application/projects/policy.ts";
 import { type RunEnd, type RunStart, type Telemetry, noTelemetry } from "../telemetry.ts";
 import { EngineNotAllowedError, LOGIN_BUSY_WAIT_MS, NotOnDemandError, PACK_RUNS_DIR, type PackRunRecord, PackRuns, QueueFullError, ownCalls, RunAbortedError, RunCredentialBusyError, RunFailedError, RunNoCredentialError, RunOverBudgetError, RunRateLimitedError } from "../pack-runs.ts";
 
@@ -143,6 +145,19 @@ describe("PackRuns", () => {
     expect(run.runDir.startsWith(join(stateDir, "pack-runs") + "/")).toBe(true);
     expect(readdirSync(join(stateDir, PACK_RUNS_DIR))).toEqual([]);
     expect(existsSync(join(stateDir, "runs"))).toBe(false);
+  });
+
+  it("gives an agent pack the tool-call guard: the policy in context.guard, the machine's judge and the factory's calls logged in fixed words", async () => {
+    const lines: string[] = [];
+    const opened: string[] = [];
+    const guardJudge = { availableFor: async () => true, openRun: (runId: string) => (opened.push(runId), { review: async () => ({ verdict: "allow" as const, reason: "ok" }), close: () => {} }) };
+    const entry = { id: 1, verdict: "flagged" as const, tool: "Bash", signals: [], reason: "secret sk-123", source: "factory" as const, judge: "none" as const };
+    const policies = new PolicyStore({ warn: () => {}, machinePolicy: MachinePolicySchema.parse({ guard: { trusted: "log", untrusted: "block", block_severity: "high" } }) });
+    await runs(fakeSandbox(output()), { guardJudge, policies, readGuardCalls: async () => ({ entries: [entry], skipped: 0, truncated: false }), log: (line) => void lines.push(line) }).run({ pack: "chat_triage", context: { chat } }, "notch");
+    expect(StageInput.parse(seen[0]!.input).context.guard).toMatchObject({ trust: "untrusted", mode: "block", judge: true, answers: "/guard-answers" });
+    expect(seen[0]!.guardAnswers).toBeDefined();
+    expect(opened).toHaveLength(1);
+    expect(lines.filter((l) => l.includes("guard"))).toEqual(["run: chat_triage guard: 1 call(s) logged, 0 blocked"]);
   });
 
   const ticketChat = { repo: { name: "luna-tui", path: "/work/luna-tui" }, message: "plan it", history: [], notes: "", draft: null };
