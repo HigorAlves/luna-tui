@@ -10,6 +10,8 @@ import { inDoneWindow, orderTasks, parseDisplay } from "../lib/display"
 import { applyBoardFilters } from "../lib/filters"
 import { BoardColumns } from "./board-columns"
 import { BoardHeader } from "./board-header"
+import { BoardList } from "./board-list"
+import { FilterBar } from "./filter-bar"
 import { NewProjectDialog } from "./new-project-dialog"
 import { NewTaskDialog } from "./new-task-dialog"
 import { TaskInspector } from "./task-inspector"
@@ -49,6 +51,8 @@ export function BoardScreen() {
     [board, query], // eslint-disable-line react-hooks/exhaustive-deps
   )
   const taskId = params.get("task")
+  // Clicking the open card again closes it.
+  const openTask = (id: string) => setParam("task", id === taskId ? null : id)
   const creating = params.get("new")
   useNewTaskShortcut(() => setParam("new", "task"), { enabled: creating === null })
 
@@ -69,13 +73,12 @@ export function BoardScreen() {
     // While the inspector is open, the board keeps clear of it (480px panel, less the page's own 24px padding).
     <div className={cn("flex min-h-0 flex-1 flex-col gap-4", taskId && "lg:pr-[456px]")}>
       <BoardHeader board={board} tasks={tasks} onNewTask={() => setParam("new", "task")} />
-      <BoardColumns
-        board={board}
-        tasks={tasks}
-        display={display}
-        openTaskId={taskId}
-        onOpenTask={(id) => setParam("task", id === taskId ? null : id)}
-      />
+      <FilterBar board={board} />
+      {display.layout === "list" ? (
+        <BoardList board={board} tasks={tasks} display={display} openTaskId={taskId} onOpenTask={openTask} />
+      ) : (
+        <BoardColumns board={board} tasks={tasks} display={display} openTaskId={taskId} onOpenTask={openTask} />
+      )}
       <TaskInspector taskId={taskId} onClose={() => setParam("task", null)} />
       <NewTaskDialog
         open={creating === "task"}

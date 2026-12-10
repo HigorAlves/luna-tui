@@ -1,7 +1,7 @@
 import type { Change } from "../types"
 
 export function TaskChanges({ changes }: { changes: Change[] }) {
-  if (changes.length === 0) return <p className="text-xs text-muted-foreground">No changes yet</p>
+  if (changes.length === 0) return <p className="text-xs text-muted-foreground">No files changed by its runs yet.</p>
   const added = changes.reduce((n, c) => n + c.added, 0)
   const removed = changes.reduce((n, c) => n + c.removed, 0)
   return (
