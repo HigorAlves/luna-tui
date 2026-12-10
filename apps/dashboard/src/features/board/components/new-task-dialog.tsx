@@ -1,11 +1,50 @@
 "use client"
 
-/** STUB — Creation implementer replaces this. Canvas: Task — New task. */
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@hardness/ui/components/dialog"
+import { useState } from "react"
+import { NewTaskForm, type NewTaskKept } from "./new-task-form"
+
+const FRESH: NewTaskKept = { projectId: null, priority: "none" }
+
+/**
+ * Canvas: Task: New task. One sheet in the task page's look; new cards always land in Intake (or Triage, with
+ * Create and triage). Create more keeps the sheet for the next one, with project and priority kept.
+ */
 export function NewTaskDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  if (!open) return null
+  const [createMore, setCreateMore] = useState(false)
+  const [kept, setKept] = useState<NewTaskKept>(FRESH)
+  const [round, setRound] = useState(0)
+
   return (
-    <div role="dialog" aria-label="New task">
-      <button type="button" onClick={() => onOpenChange(false)}>Cancel</button>
-    </div>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) {
+          setKept(FRESH)
+          setRound(0)
+        }
+        onOpenChange(o)
+      }}
+    >
+      <DialogContent size="xl" showCloseButton={false} className="flex max-h-[min(90dvh,860px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[640px]">
+        <DialogTitle className="sr-only">New task</DialogTitle>
+        <DialogDescription className="sr-only">Lands in Intake. Type a title; tokens fill the chips.</DialogDescription>
+        {open && (
+          <NewTaskForm
+            key={round}
+            initial={kept}
+            createMore={createMore}
+            onCreateMoreChange={setCreateMore}
+            onCancel={() => onOpenChange(false)}
+            onCreated={(next) => {
+              if (createMore) {
+                setKept(next)
+                setRound((r) => r + 1)
+              } else onOpenChange(false)
+            }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }
