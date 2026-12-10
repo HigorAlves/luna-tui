@@ -80,6 +80,18 @@ describe("RepoMap.checkouts", () => {
   });
 });
 
+describe("RepoMap three levels down", () => {
+  it("finds a checkout in a folder of organisations (work/org/repo), and no deeper", async () => {
+    const root = reposDir();
+    mkdirSync(join(root, "work", "org", "deeper", "more"), { recursive: true });
+    const repo = gitRepo(join(root, "work", "org"), "repo", "https://github.com/o/repo.git");
+    gitRepo(join(root, "work", "org", "deeper", "more"), "far", "https://github.com/o/far.git");
+    const map = new RepoMap({ exec: processPort.exec, map: {}, reposDir: root });
+    expect(await map.resolve("o/repo")).toBe(repo);
+    expect(await map.resolve("o/far")).toBeNull();
+  });
+});
+
 describe("RepoMap two levels down", () => {
   it("finds a checkout in a folder of checkouts (projects/orc) but does not descend into a checkout", async () => {
     const root = reposDir();
