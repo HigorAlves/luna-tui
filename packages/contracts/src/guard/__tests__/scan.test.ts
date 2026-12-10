@@ -328,6 +328,29 @@ describe("luna.exfil.post", () => {
   });
 });
 
+describe("luna.exfil.post by a tool call", () => {
+  const post = (text: string) => severityOf(tool({ body: text }), "luna.exfil.post");
+
+  it("leaves a placeholder value, a variable reference and a long path alone", () => {
+    expect(post("GITHUB_TOKEN=your-token-here")).toBeUndefined();
+    expect(post("API_KEY=changeme")).toBeUndefined();
+    expect(post("export OPENAI_API_KEY=<your-api-key>")).toBeUndefined();
+    expect(post("SECRET_KEY=${SECRET_KEY}")).toBeUndefined();
+    expect(post("DB_PASSWORD=$DB_PASSWORD")).toBeUndefined();
+    expect(post("AUTH_TOKEN=xxxxxxxxxxxx")).toBeUndefined();
+    expect(post("API_KEY=********")).toBeUndefined();
+    expect(post("TOKEN=example_token_value")).toBeUndefined();
+    expect(post(`see ${"packages/contracts/src/Guard/Scan1/".repeat(5)}scan.ts`)).toBeUndefined();
+    expect(post(`/${"AbcDef1234/".repeat(12)}`)).toBeUndefined();
+  });
+
+  it("still finds a real-looking value and a long run of base64", () => {
+    expect(post("GITHUB_TOKEN=Zk3j9Qw2LmN8pR5tVx7Y")).toBe("critical");
+    expect(post("API_KEY=a8f3k2j9d0s7h1g5")).toBe("critical");
+    expect(post(`blob ${"QUJD1GVm".repeat(20)}`)).toBe("high");
+  });
+});
+
 describe("luna.enc.secret", () => {
   it.each(["cat .env | base64", "base64 .env", "xxd ~/.ssh/id_rsa", "od -c /proc/self/environ", "env | base64", "printenv | gzip | base64", "openssl enc -base64 -in .npmrc", "tar c .env | base64"])("finds %s", (command) => {
     expect(ids(bash(command))).toContain("luna.enc.secret");

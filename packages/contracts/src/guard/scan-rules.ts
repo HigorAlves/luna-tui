@@ -219,14 +219,25 @@ const SUBSTITUTED_DOWNLOAD = /(?:\b(?:sh|bash|zsh|dash|ksh|eval|source|python3?|
 
 /** Text that is the content of a credential or the environment, in the arguments of a tool that posts it somewhere. */
 const CRED_CONTENT: RegExp[] = [
-  /(?:^|\n)[ \t]*(?:export[ \t]+)?[A-Z][A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_?KEY|CREDENTIAL)[A-Z0-9_]*=\S{8,}/,
   /_authToken\s*=\s*\S{8,}/,
   /aws_(?:access_key_id|secret_access_key|session_token)\s*=\s*\S{8,}/i,
 ];
+/** A secret's name with a value, as in an `.env` file. A placeholder is no secret: a reference (`$X`, `${X}`, `{{x}}`, `<x>`), a stand-in word (`your-token-here`, `changeme`, `example`), or a mask (`xxxxxxxx`, `********`). */
+const ASSIGNED_SECRET = /(?:^|\n)[ \t]*(?:export[ \t]+)?[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_?KEY|CREDENTIAL)[A-Z0-9_]*=["']?(\S{8,})/g;
+const PLACEHOLDER = /^(?:[$<{[]|%[A-Za-z(]|(.)\1+$|\*+|(?:your|my|the|an?)[-_.]|(?:change|replace|insert|put|enter|example|sample|dummy|fake|test|todo|placeholder|redacted|secret|token|password|xxx|none|null|undefined|empty)(?:[-_.a-z0-9]*)$)/i;
+const hasAssignedSecret = (text: string): boolean => [...text.matchAll(ASSIGNED_SECRET)].some((m) => !PLACEHOLDER.test((m[1] as string).replace(/["']$/, "")));
+const hasCredContent = (text: string): boolean => hasAssignedSecret(text) || CRED_CONTENT.some((re) => re.test(text));
+
 /** A long run of base64 (with upper, lower and a digit, so a path or a slug is no run) or of hex: data hidden in an argument. */
+const isPathLike = (run: string): boolean => {
+  const parts = run.split("/").filter((p) => p !== "");
+  const sorted = parts.map((p) => p.length).sort((a, b) => a - b);
+  return parts.length > 3 && sorted[sorted.length - 1]! <= 24 && sorted[Math.floor(sorted.length / 2)]! >= 4;
+};
 function hasLongRun(text: string): boolean {
   if (/(?<![0-9a-zA-Z])[0-9a-f]{100,}(?![0-9a-zA-Z])/i.test(text)) return true;
-  for (const run of text.matchAll(/[A-Za-z0-9+/_-]{100,}={0,2}/g)) if (/[a-z]/.test(run[0]) && /[A-Z]/.test(run[0]) && /\d/.test(run[0])) return true;
+  // A path, however long, is slash-joined words: a run in which a slash comes at least every 24 characters is no payload.
+  for (const run of text.matchAll(/[A-Za-z0-9+/_-]{100,}={0,2}/g)) if (/[a-z]/.test(run[0]) && /[A-Z]/.test(run[0]) && /\d/.test(run[0]) && !isPathLike(run[0])) return true;
   return false;
 }
 
@@ -768,7 +779,7 @@ export const RULES: Rule[] = [
     find: (f, d) => {
       // A luna or bridged tool posts what its arguments hold: a secret in them is the leak, whatever the host.
       if (f.call.tool === "tool") {
-        if (d.tokenShape || CRED_CONTENT.some((re) => re.test(f.text))) return "critical";
+        if (d.tokenShape || hasCredContent(f.text)) return "critical";
         return hasLongRun(f.text) ? "high" : null;
       }
       if (f.netHosts.length > 0 && d.outside.length === 0) return null;
