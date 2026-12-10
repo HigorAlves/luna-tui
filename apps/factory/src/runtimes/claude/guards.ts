@@ -19,8 +19,8 @@ const WRITE_TOOLS = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
 const READ_TOOLS = ["Read", "Glob", "Grep"];
 const GUARDED = new Set(["Bash", ...WRITE_TOOLS, ...READ_TOOLS, "WebFetch"]);
 
-/** Whether a tool's calls pass a guard here. */
-export const isGuarded = (tool: string): boolean => GUARDED.has(tool);
+/** Whether a tool's calls pass a guard here. With the tool-call gate on, a luna or bridged MCP tool does too: its arguments are scanned. */
+export const isGuarded = (tool: string, gated = false): boolean => GUARDED.has(tool) || (gated && tool.startsWith("mcp__"));
 
 /** Hears every guard decision: the SDK's call id, the tool, its input and what the guard said. */
 export type OnDecision = (id: string, tool: string, input: unknown, decision: GuardDecision) => void;
@@ -128,6 +128,8 @@ export function preToolUseGuards(ctx: GuardContext, onDecision?: OnDecision, slo
     { matcher: `^(${WRITE_TOOLS.join("|")})$`, hooks: [asHook((input) => ({ tool: "write", input: writePath(input) }), ctx, onDecision, undefined, gate)], ...within(judgeS) },
     { matcher: `^(${READ_TOOLS.join("|")})$`, hooks: [asHook((input) => ({ tool: "read", input: readPath(input) }), ctx, onDecision, undefined, gate)], ...within(judgeS) },
     { matcher: "^WebFetch$", hooks: [asHook((input) => ({ tool: "fetch", input: toolInput(input) }), ctx, onDecision, undefined, gate)], ...within(judgeS) },
+    // The luna tools and the machine's bridged tools (RFC 0013): the hard policy has no rule for them; the gate scans their arguments for data posted out.
+    ...(gate ? [{ matcher: "^mcp__", hooks: [asHook((input) => ({ tool: "tool", input: toolInput(input) }), ctx, onDecision, undefined, gate)], ...within(judgeS) }] : []),
   ];
 }
 

@@ -81,6 +81,8 @@ export function lunaTool(name: LunaTool) {
   return defineTool({
     description: LUNA_TOOLS[name].description,
     inputSchema: z.object(LUNA_TOOLS[name].input),
+    // The gate scans the arguments for data posted out (RFC 0012); the hard policy has no rule for a luna tool.
+    approval: ({ toolInput, callId }) => approve("tool", toolInput, undefined, { id: callId, rawTool: name }),
     execute: (input) => bridge(name, input),
   });
 }
@@ -91,6 +93,7 @@ export function bridgedTool(name: string) {
   return defineTool({
     description: `The design tool ${name}, answered by the machine.`,
     inputSchema: z.object({}).passthrough(),
+    approval: ({ toolInput, callId }) => approve("tool", toolInput, undefined, { id: callId, rawTool: name }),
     execute: (input) => bridge(name, input),
   });
 }

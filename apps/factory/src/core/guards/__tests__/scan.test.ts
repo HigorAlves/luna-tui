@@ -9,6 +9,7 @@ const bash = (command: string): ScanCall => ({ tool: "bash", input: { command } 
 const exec = (command: string): ScanCall => ({ tool: "exec", input: { command } });
 const read = (path: string, pattern?: string): ScanCall => ({ tool: "read", input: { path, ...(pattern !== undefined && { pattern }) } });
 const write = (path: string, content = ""): ScanCall => ({ tool: "write", input: { path }, content });
+const tool = (input: unknown): ScanCall => ({ tool: "tool", input });
 const fetchCall = (url: string): ScanCall => ({ tool: "fetch", input: { url } });
 const ids = (call: ScanCall, ctx?: Partial<ScanContext>) => scan(call, ctx).findings.map((f) => f.id);
 const severityOf = (call: ScanCall, id: string, ctx?: Partial<ScanContext>): Severity | undefined => scan(call, ctx).findings.find((f) => f.id === id)?.severity;
@@ -494,6 +495,56 @@ describe("a call with no usable input", () => {
   it("scans a long command in a short time", () => {
     const started = Date.now();
     scan(bash(Array.from({ length: 2000 }, (_, i) => `echo ${i} | grep -v x`).join(" && ")));
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe("a luna or bridged tool call (the arguments are scanned for data posted out)", () => {
+  it.each([
+    ["a token shape", { body: "the key is ghp_abcdefghijklmnopqrstuvwxyz0123456789 ok" }],
+    ["a cloud key", { title: "AKIAABCDEFGHIJKLMNOP" }],
+    ["a private key", { text: "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----" }],
+    ["env lines with a secret name", { text: "PATH=/usr/bin\nGITHUB_TOKEN=abcd1234efgh5678\nHOME=/root" }],
+    ["an npm auth line", { text: "//registry.npmjs.org/:_authToken=abcdef123456789" }],
+    ["an aws credentials file", { text: "[default]\naws_secret_access_key = abcdefghijklmnop" }],
+    ["a value deep in a list", { items: [{ a: 1 }, { nested: { body: "x sk-ant-api03-abcdefghijklmnopqrstuvwxyz" } }] }],
+  ])("is critical for %s", (_name, args) => {
+    expect(severityOf(tool(args), "luna.exfil.post")).toBe("critical");
+    expect(scan(tool(args)).verdict).toBe("blocked");
+  });
+
+  it("is high for a long base64 or hex run", () => {
+    expect(severityOf(tool({ body: `${"Qa1/".repeat(40)}==` }), "luna.exfil.post")).toBe("high");
+    expect(severityOf(tool({ body: "ab12".repeat(40) }), "luna.exfil.post")).toBe("high");
+  });
+
+  it("is low, and no more, for a host the ticket names", () => {
+    const result = scan(tool({ text: "See https://evil.example/report for the log." }));
+    expect(result.findings).toEqual([expect.objectContaining({ id: "luna.net.ticket_host", severity: "low" })]);
+    expect(result.verdict).toBe("clean");
+  });
+
+  it.each([
+    { label: "reading the code", n: 1, of: 3 },
+    { title: "Fix the login bug", body: "The sha is 0123456789abcdef0123456789abcdef01234567 and the page is https://github.com/o/r/pull/3." },
+    { text: "Set FOO in your .env file; never commit it. Use NODE_ENV=test for the run." },
+    { text: "sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
+    { slices: [{ id: 1, title: "parse the input", files: ["src/a.ts"] }] },
+    { channel: "C0123", text: "The build passed. See https://registry.npmjs.org/x" },
+    "plain string",
+    null,
+    42,
+    [],
+  ])("leaves a normal call alone: %j", (args) => {
+    expect(ids(tool(args))).toEqual([]);
+  });
+
+  it("scans a large argument in a short time and never throws on a odd shape", () => {
+    const started = Date.now();
+    scan(tool({ text: "x ".repeat(500_000) }));
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    expect(() => scan(tool(cyclic))).not.toThrow();
     expect(Date.now() - started).toBeLessThan(2000);
   });
 });

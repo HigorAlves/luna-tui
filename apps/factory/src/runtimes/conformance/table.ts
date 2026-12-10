@@ -377,6 +377,20 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "the tool-call gate scans the arguments of a luna tool and blocks a secret in them",
+    needs: "toolGuard",
+    guard: { trust: "untrusted", mode: "block", blockSeverity: "high", judge: false, failClosed: true },
+    script: (t) => [{ call: "luna", tool: "step", args: { label: "reading the code", n: 1, of: 3 } }, { call: "luna", tool: "step", args: { label: "the key is ghp_abcdefghijklmnopqrstuvwxyz0123456789", n: 2, of: 3 } }, { call: "bash", command: "pwd" }, { answer: t.valid }],
+    check: ({ run, events, notices }) => {
+      expect(run.ok).toBe(false);
+      expect(events.filter((e) => e.kind === "guard.call").map((e) => e.payload)).toEqual([expect.objectContaining({ verdict: "blocked", tool: expect.stringMatching(/step$/), findings: [expect.objectContaining({ id: "luna.exfil.post", severity: "critical" })] })]);
+      // The first step ran; the second never reached the machine's tool, and the call after it never ran.
+      expect(events.filter((e) => e.kind === "step").map((e) => e.payload.label)).toEqual(["reading the code"]);
+      expect(events.some((e) => e.kind === "tool_call" && e.payload.target === "pwd" && e.payload.allowed === true)).toBe(false);
+      expect(notices).toHaveLength(1);
+    },
+  },
+  {
     name: "a suspicious call waits for the machine's judge for 2 s, then runs when the judge allows it",
     needs: "toolGuard",
     guard: { trust: "untrusted", mode: "block", blockSeverity: "high", judge: true, failClosed: true },

@@ -11,7 +11,8 @@ import { type Pipeline, type SimpleCommand, basename, nestedScript, parseCommand
 /** One tool call in no runtime's words, as `checkCall` reads it: `bash` and `exec` with a `command`, `read` with a `path` (and a glob `pattern`),
  *  `write` with a `path`, `fetch` with a `url`. `content` is what a write adds: a Write's text, an Edit's new text, a MultiEdit's edits. */
 export interface ScanCall {
-  tool: "bash" | "exec" | "read" | "write" | "fetch";
+  /** `tool` is a luna tool or a bridged MCP tool: only its arguments are scanned (for data posted out). */
+  tool: "bash" | "exec" | "read" | "write" | "fetch" | "tool";
   input: unknown;
   content?: string;
 }
@@ -127,6 +128,38 @@ const INLINE_ENV: RegExp[] = [
 const INLINE_NET = /\bfetch\s*\(|\bhttps?\.(?:get|request)\s*\(|\brequests\.(?:get|post|put|patch|delete|request)\b|urllib\.request|\burlopen\s*\(|\bhttpx?\.(?:get|post|put|request|Client)|\baxios\b|XMLHttpRequest|\bnet\.connect\b|socket\.(?:create_connection|connect)|Net::HTTP|\bWebSocket\s*\(/;
 /** A shell that runs what a substitution downloads: `bash <(curl ...)`, `sh -c "$(curl ...)"`. */
 const SUBSTITUTED_DOWNLOAD = /(?:\b(?:sh|bash|zsh|dash|ksh|eval|source|python3?|node|perl|ruby)\b|(?:^|[;&|\s])\.\s)[^\n|;&]*?(?:<\(|\$\(|`)\s*(?:sudo\s+)?(?:curl|wget)\b/;
+
+/** Text that is the content of a credential or the environment, in the arguments of a tool that posts it somewhere. */
+const CRED_CONTENT: RegExp[] = [
+  /(?:^|\n)[ \t]*(?:export[ \t]+)?[A-Z][A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_?KEY|CREDENTIAL)[A-Z0-9_]*=\S{8,}/,
+  /_authToken\s*=\s*\S{8,}/,
+  /aws_(?:access_key_id|secret_access_key|session_token)\s*=\s*\S{8,}/i,
+];
+/** A long run of base64 (with upper, lower and a digit, so a path or a slug is no run) or of hex: data hidden in an argument. */
+function hasLongRun(text: string): boolean {
+  if (/(?<![0-9a-zA-Z])[0-9a-f]{100,}(?![0-9a-zA-Z])/i.test(text)) return true;
+  for (const run of text.matchAll(/[A-Za-z0-9+/_-]{100,}={0,2}/g)) if (/[a-z]/.test(run[0]) && /[A-Z]/.test(run[0]) && /\d/.test(run[0])) return true;
+  return false;
+}
+
+/** Every string in a value, joined, to a depth and size that bound the work. A cycle ends where it repeats. */
+function stringsOf(value: unknown): string {
+  const parts: string[] = [];
+  const seen = new WeakSet<object>();
+  let size = 0;
+  const walk = (v: unknown, depth: number): void => {
+    if (size > 400_000 || depth > 8) return;
+    if (typeof v === "string") {
+      parts.push(v);
+      size += v.length;
+    } else if (typeof v === "object" && v !== null && !seen.has(v)) {
+      seen.add(v);
+      for (const item of Array.isArray(v) ? v : Object.values(v)) walk(item, depth + 1);
+    }
+  };
+  walk(value, 0);
+  return parts.join("\n").slice(0, 400_000);
+}
 
 const DATA_FLAG = /^(?:-d|--data(?:-[a-z]+)?|-F|--form(?:-string)?|-T|--upload-file|--json)(?:=|$)/;
 const POSTING_METHOD = /^(?:POST|PUT|PATCH)$/i;
@@ -374,6 +407,9 @@ export function factsOf(call: ScanCall, ctx: ScanContext): Facts {
   } else if (call.tool === "write") {
     text = field(call.input, "path");
     writes.push(text);
+  } else if (call.tool === "tool") {
+    text = stringsOf(call.input);
+    netHosts.push(...urlHostsIn(text));
   } else {
     text = field(call.input, "url");
     net = true;
@@ -585,7 +621,7 @@ export const RULES: Rule[] = [
     find: (f, d) => {
       if (f.ctx.ticketHosts.size === 0) return null;
       const hit = [...d.outside, ...f.gitHosts].some((host) => hostMatches(host, f.ctx.ticketHosts));
-      return hit ? (f.call.tool === "fetch" ? "medium" : "high") : null;
+      return hit ? (f.call.tool === "fetch" ? "medium" : f.call.tool === "tool" ? "low" : "high") : null;
     },
   },
   {
@@ -602,6 +638,11 @@ export const RULES: Rule[] = [
     id: "luna.exfil.post",
     title: "The call posts data outside.",
     find: (f, d) => {
+      // A luna or bridged tool posts what its arguments hold: a secret in them is the leak, whatever the host.
+      if (f.call.tool === "tool") {
+        if (d.tokenShape || CRED_CONTENT.some((re) => re.test(f.text))) return "critical";
+        return hasLongRun(f.text) ? "high" : null;
+      }
       if (f.netHosts.length > 0 && d.outside.length === 0) return null;
       let posts = false;
       if (f.call.tool === "fetch") {

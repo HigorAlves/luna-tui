@@ -345,7 +345,7 @@ const carries = (req: IncomingMessage, token: string): boolean => timingSafeEqua
 const GuardCall = z.object({
   id: z.string().min(1).max(200),
   rawTool: z.string().min(1).max(64),
-  tool: z.enum(["bash", "exec", "read", "write", "fetch"]),
+  tool: z.enum(["bash", "exec", "read", "write", "fetch", "tool"]),
   input: z.unknown(),
   content: z.string().max(400_000).optional(),
   hard: z.union([z.object({ allow: z.literal(true) }), z.object({ allow: z.literal(false), reason: z.string().max(2000) })]),

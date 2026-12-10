@@ -93,7 +93,7 @@ async function run(ctx: RunContext, transport?: Transport): Promise<RunOutcome> 
   const pack = maskedPack(ctx.pack, mask);
   if (pack.kind !== "agent" || pack.agent === null) return { ...EMPTY_RUN, error: `pack ${pack.id} has no agent to run` };
   // A call's event joins the stream's tool_use and the hook's decision, whichever comes first.
-  const calls = new CallJoin(emit, isGuarded);
+  const calls = new CallJoin(emit, (tool) => isGuarded(tool, ctx.toolGuard !== undefined));
   // The token economy (RFC 0007), when the machine sent its input: each finished call is read and folded
   // into the loop guard, which may redirect the run once through the hook or, on a stop, end it here.
   const session = economySession({ economy: input.context.economy, work: paths.work, emit, judge: ctx.judge });
@@ -211,7 +211,7 @@ async function decide(ctx: RunContext, transport?: Transport): Promise<RunOutcom
   };
   if (dry) return dryRun(ctx, JSON.stringify({ ...options, env: undefined }, null, 2));
   const prompt = renderDecision(pack.questions, stateOf(input));
-  const run = await drive(ctx, transport, prompt, options, new CallJoin(emit, isGuarded));
+  const run = await drive(ctx, transport, prompt, options, new CallJoin(emit, (tool) => isGuarded(tool, ctx.toolGuard !== undefined)));
   if (run.structured) emit({ kind: "text", payload: { text: decisionSummary(pack.questions, run.structured, lowestBar(pack.policy)) } });
   return run;
 }

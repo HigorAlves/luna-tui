@@ -12,7 +12,7 @@ import { toolCallGuard } from "../../../core/guards/tool-guard.ts";
 import { stageInput } from "../../conformance/table.ts";
 import type { GuardStep } from "../../../core/economy/guard.ts";
 import type { EconomySession } from "../../../core/economy/session.ts";
-import { branchPrefixFor, guardBash, guardWrite, postToolUseEconomy, postToolUseSlots, preToolUseGuards } from "../guards.ts";
+import { branchPrefixFor, guardBash, guardWrite, isGuarded, postToolUseEconomy, postToolUseSlots, preToolUseGuards } from "../guards.ts";
 import type { GuardContext } from "../guards.ts";
 
 const WRITABLE: GuardContext = { writable: true, branch: "task/abc" };
@@ -716,6 +716,7 @@ describe("preToolUseGuards with the tool-call gate", () => {
     const events: RunEvent[] = [];
     return { guard: toolCallGuard({ policy: policy(over), input, paths: { work: "/work", out: "/out" }, judge, emit: (e) => events.push(e) }), events };
   };
+  const gateOn = () => gateOf();
   const call = async (matchers: ReturnType<typeof preToolUseGuards>, tool: string, toolInput: unknown, extra: object = {}): Promise<HookJSONOutput> => {
     const matcher = matchers.find((m) => new RegExp(m.matcher ?? "").test(tool));
     return matcher!.hooks[0]!(hookInput(tool, toolInput, extra), "toolu_1", options);
@@ -795,6 +796,7 @@ describe("preToolUseGuards with the tool-call gate", () => {
     const { guard } = gateOf();
     const none = preToolUseGuards(WRITABLE, undefined, null, { guard, judge: false });
     expect(none.every((m) => m.timeout === undefined)).toBe(true);
+    expect(none).toHaveLength(5);
     const judged = preToolUseGuards(WRITABLE, undefined, null, { guard, judge: true });
     expect(judged.every((m) => m.timeout === Math.ceil(GUARD_JUDGE_WAIT_MS / 1000) + 30)).toBe(true);
     // A Bash call that may also wait for a slot keeps the longer of the two.
@@ -802,6 +804,27 @@ describe("preToolUseGuards with the tool-call gate", () => {
     const both = preToolUseGuards(WRITABLE, undefined, slots, { guard, judge: true });
     expect(both[0]!.timeout).toBe(Math.ceil(SLOT_WAIT_MS / 1000) + 60);
     expect(both[1]!.timeout).toBe(Math.ceil(GUARD_JUDGE_WAIT_MS / 1000) + 30);
+    expect(both[4]!.timeout).toBe(Math.ceil(GUARD_JUDGE_WAIT_MS / 1000) + 30);
+  });
+
+  it("scans the arguments of a luna or bridged tool, and ends an untrusted run on a secret in them", async () => {
+    const { guard, events } = gateOn();
+    const matchers = preToolUseGuards(WRITABLE, undefined, null, { guard, judge: false });
+    expect(await call(matchers, "mcp__luna__step", { label: "reading the code", n: 1, of: 3 })).toEqual({});
+    expect(await call(matchers, "mcp__luna__figma_get_node", { id: "1:2" })).toEqual({});
+    expect(events).toEqual([]);
+    const out = decision(await call(matchers, "mcp__luna__slack_propose", { text: "token ghp_abcdefghijklmnopqrstuvwxyz0123456789" }));
+    expect(out.permissionDecision).toBe("deny");
+    expect(out.permissionDecisionReason).not.toMatch(/ghp_/);
+    expect(guard.ended).not.toBeNull();
+    expect(events.map((e) => e.payload)).toMatchObject([{ tool: "mcp__luna__slack_propose", verdict: "blocked" }]);
+  });
+
+  it("does not guard a tool of another kind, and says which tools are guarded", () => {
+    expect(isGuarded("mcp__luna__step", true)).toBe(true);
+    expect(isGuarded("mcp__luna__step")).toBe(false);
+    expect(isGuarded("Skill", true)).toBe(false);
+    expect(isGuarded("Bash")).toBe(true);
   });
 
   it("keeps the old behaviour with no gate", async () => {
