@@ -12,6 +12,7 @@ import { posix } from "node:path";
 
 import { splitArgv } from "./argv.ts";
 import { inRoots, pathsIn, resolvePath } from "./roots.ts";
+import { DOWNLOADERS, INTERPRETERS, type Pipeline, SHELLS, type SimpleCommand, basename, parseCommand, simpleCommands, unwrap } from "./shell.ts";
 
 export interface GuardContext {
   /** Whether this stage may edit the worktree and commit. */
@@ -55,121 +56,6 @@ export function branchPrefixFor(task: Pick<StageInput["task"], "branch" | "sourc
   return DEFAULT_BRANCH_PREFIX;
 }
 
-// ---------------------------------------------------------------------------------------
-// Command parsing. A quote-aware scanner rather than a regex split: the attribution check
-// reads the commit message, and a message split on an inner `;` would hide its tail.
-// ---------------------------------------------------------------------------------------
-
-/** One simple command, as whitespace-split tokens with the shell quoting removed. */
-type SimpleCommand = string[];
-/** The simple commands joined by `|` in one pipeline. */
-type Pipeline = SimpleCommand[];
-
-/** Splits a command string into pipelines (`&&`, `||`, `;`, `&`, newline) and each pipeline
- *  into its simple commands (`|`, `|&`), honouring quotes and backslashes. Subshell and group
- *  punctuation (`(`, `)`, `$(`, backticks, `{`, `}`) is treated as whitespace so a guarded
- *  command wrapped in one is still seen. */
-function parseCommand(command: string): Pipeline[] {
-  const pipelines: Pipeline[] = [];
-  let pipeline: Pipeline = [];
-  let tokens: string[] = [];
-  let token = "";
-  let inToken = false;
-  let quote: '"' | "'" | null = null;
-
-  const endToken = (): void => {
-    if (inToken) tokens.push(token);
-    token = "";
-    inToken = false;
-  };
-  const endCommand = (): void => {
-    endToken();
-    if (tokens.length > 0) pipeline.push(tokens);
-    tokens = [];
-  };
-  const endPipeline = (): void => {
-    endCommand();
-    if (pipeline.length > 0) pipelines.push(pipeline);
-    pipeline = [];
-  };
-
-  for (let i = 0; i < command.length; i++) {
-    const c = command[i] as string;
-    const next = command[i + 1];
-    const prev = command[i - 1];
-    if (quote !== null) {
-      if (c === quote) {
-        quote = null;
-      } else if (c === "\\" && quote === '"' && next !== undefined) {
-        token += next;
-        i++;
-      } else {
-        token += c;
-      }
-      continue;
-    }
-    if (c === "'" || c === '"') {
-      quote = c;
-      inToken = true;
-    } else if (c === "\\" && next !== undefined) {
-      token += next;
-      inToken = true;
-      i++;
-    } else if ((c === "&" && next === "&") || (c === "|" && next === "|")) {
-      i++;
-      endPipeline();
-    } else if (c === "|") {
-      if (next === "&") i++;
-      endCommand();
-    } else if (c === "&" && (prev === ">" || prev === "<" || next === ">")) {
-      // `2>&1`, `&>file`: part of a redirection, not a background separator.
-      token += c;
-      inToken = true;
-    } else if (c === ";" || c === "\n" || c === "&") {
-      endPipeline();
-    } else if (c === "$" && next === "(") {
-      i++;
-      endToken();
-    } else if (c === "(" || c === ")" || c === "`" || c === "{" || c === "}") {
-      endToken();
-    } else if (/\s/.test(c)) {
-      endToken();
-    } else {
-      token += c;
-      inToken = true;
-    }
-  }
-  endPipeline();
-  return pipelines;
-}
-
-const WRAPPERS = new Set(["sudo", "doas", "env", "command", "exec", "nohup", "time", "builtin"]);
-const WRAPPER_FLAGS_WITH_ARG = new Set(["-u", "-g"]);
-
-/** Drops leading env assignments (`FOO=1`) and wrappers (`sudo`, `env`, `exec`, ...) so
- *  the real command is the first token. */
-function unwrap(tokens: SimpleCommand): SimpleCommand {
-  let i = 0;
-  while (i < tokens.length) {
-    const t = tokens[i] as string;
-    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(t)) {
-      i++;
-    } else if (WRAPPERS.has(t)) {
-      i++;
-      while (i < tokens.length && (tokens[i] as string).startsWith("-")) {
-        i += WRAPPER_FLAGS_WITH_ARG.has(tokens[i] as string) ? 2 : 1;
-      }
-    } else {
-      break;
-    }
-  }
-  return tokens.slice(i);
-}
-
-function basename(token: string | undefined): string {
-  return (token ?? "").replace(/^.*\//, "");
-}
-
 function stripTrailingSlash(path: string): string {
   return path.length > 1 ? path.replace(/\/+$/, "") : path;
 }
@@ -183,9 +69,6 @@ function isUnder(path: string, root: string): boolean {
 // ---------------------------------------------------------------------------------------
 
 const NETWORK_TOOLS = new Set(["docker", "ssh", "scp", "nc", "netcat", "ncat"]);
-const DOWNLOADERS = new Set(["curl", "wget"]);
-const INTERPRETERS = new Set(["sh", "bash", "zsh", "dash", "ksh", "fish", "node", "python", "python3", "perl", "ruby"]);
-const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 /** Paths a stage must never write through a redirection or `tee`: the orchestrator's own
  *  code, the system, and the repository's `.git`. */
 const PROTECTED_WRITE_ROOTS = ["/factory-src", "/opt/luna", "/factory", "/etc", "/usr", "/root", `${WORK}/.git`];
@@ -511,9 +394,6 @@ function field(input: unknown, key: string): string | undefined {
   const value: unknown = (input as Record<string, unknown>)[key];
   return typeof value === "string" ? value : undefined;
 }
-
-/** Every simple command's tokens, quotes removed. */
-const simpleCommands = (command: string): SimpleCommand[] => parseCommand(command).flat();
 
 const outsideReason = (path: string, policy: GuardContext, roots: StageRoots): string =>
   `${path} is outside this stage's roots: a tool may only name paths under ${[policy.workRoot ?? WORK, policy.outRoot ?? OUT, roots.scratch, ...(roots.read ?? [])].join(", ")} (scratch space is ${roots.scratch})`;
