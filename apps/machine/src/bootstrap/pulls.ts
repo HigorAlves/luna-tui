@@ -74,7 +74,9 @@ export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWa
     policy: async (repoPath) => (repoPath ? (await policies.for(repoPath)).factory.review : FACTORY_DEFAULTS.review),
   });
   const prTasks = {
-    dispatch: (pr: PullRequest, action: PrAction) => createPrTask({ worktreesDir: config.worktreesDir, git: Container.get(GIT), pipeline: m.pipeline, requireAccount: (repo) => m.live.routed.require(repo) }, pr, action),
+    // The screen is built later, in `tickets.ts`, so it is read at call time.
+    dispatch: (pr: PullRequest, action: PrAction, options?: { release?: boolean }) =>
+      createPrTask({ worktreesDir: config.worktreesDir, git: Container.get(GIT), pipeline: m.pipeline, requireAccount: (repo) => m.live.routed.require(repo), github, screen: { screen: (ticket, repoPath) => m.ticketScreen.screen(ticket, repoPath) } }, pr, action, options),
   };
   return { pulls, prDesk, prWatch, prTasks };
 }

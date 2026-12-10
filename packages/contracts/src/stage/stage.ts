@@ -45,6 +45,8 @@ export const TaskSource = z.discriminatedUnion("kind", [
     baseRef: z.string(),
     /** GitHub's `author_association` of whoever opened it, at intake (optional: a row from before it parses; none counts as untrusted, `trustOf`). */
     authorAssociation: z.string().optional(),
+    /** A person released a PR that the safety screen held: the card runs untrusted (`trustOf`). */
+    safetyReleased: z.boolean().optional(),
   }),
   /** A ticket made from a Slack message (`t` in the board's Slack inbox). */
   z.object({ kind: z.literal("slack"), channel: z.string(), ts: z.string(), permalink: z.string(), /** The team id; absent on a card from before several workspaces. */ workspace: z.string().optional(), safetyReleased: z.boolean().optional(), untrustedOrigin: z.boolean().optional() }),

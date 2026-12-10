@@ -126,6 +126,11 @@ export function orderHash(order: NewTask & Record<string, unknown>): string {
 export type TaskGlance = Pick<Task, "lastRun" | "gate" | "hold"> & { plan: PlanFields; refs: TaskRefs; card: TaskCardFacts };
 
 /** The ticket key that a source stands for, for the message of a refusal. */
+/** Set by the routes that take a work order from a client: a tracker source in it is then screened here. An intake screened its own tickets before it called. */
+export interface FromClient {
+  client?: boolean;
+}
+
 const heldKeyOf = (source: TaskSource | null | undefined): string => (source?.kind === "github" ? `${source.repo}#${source.number}` : source?.kind === "jira" ? source.key : "the ticket");
 
 /** The card is not waiting at Intake's context gate, so there is nothing to give it. */
@@ -268,6 +273,12 @@ export interface PipelineOptions {
   sourceHeld?: (source: TaskSource | null) => Promise<boolean | "site_required">;
   /** True when a person released the ticket behind a source from the safety hold. The pipeline stores every card made from it with `safetyReleased` on its source, so the card runs untrusted, whatever made it. */
   sourceReleased?: (source: TaskSource | null) => Promise<boolean>;
+  /**
+   * The safety screen on the text of a work order. The pipeline imports nothing of the tickets feature, so the wiring hands it this function.
+   * The pipeline asks it for a Luna Notch ticket, for a session's ticket, and for a tracker source that a client sent. It does not ask for an operator's own ticket.
+   * Without it, the pipeline screens nothing.
+   */
+  screenText?: (text: { key: string; title: string; description: string }) => Promise<{ verdict: "safe" | "suspicious" | "unsafe" }>;
   /** The task store; main passes the Postgres one (with the stream's change log), a test passes the same over its database. */
   store: TaskStore;
   /** The git port: the workspace's state and removal, the PR head sync, the diff stat and the revert. */
@@ -608,6 +619,7 @@ export class Pipeline {
   private readonly splitTickets: PipelineOptions["splitTickets"] | null;
   private readonly sourceHeld: PipelineOptions["sourceHeld"] | null;
   private readonly sourceReleased: PipelineOptions["sourceReleased"] | null;
+  private readonly screenText: PipelineOptions["screenText"] | null;
   /** The highest threshold already raised per scope key (`task:<id>`, `repo:<path>:<month>`, `day:<date>`). */
   private readonly alerted = new Map<string, number>();
   /** Set by shutdown(): no slot is filled and no loop started from here on. */
@@ -687,6 +699,7 @@ export class Pipeline {
     this.splitTickets = options.splitTickets ?? null;
     this.sourceHeld = options.sourceHeld ?? null;
     this.sourceReleased = options.sourceReleased ?? null;
+    this.screenText = options.screenText ?? null;
     this.credentials = options.credentials ?? { check: () => Promise.resolve({ available: true }) };
     this.engineBudgets = options.engineBudgets ?? null;
     this.telemetry = options.telemetry ?? noTelemetry();
@@ -758,8 +771,9 @@ export class Pipeline {
     return held;
   }
 
-  async createTask(input: NewTask): Promise<TaskRow> {
+  async createTask(input: NewTask, from?: FromClient): Promise<TaskRow> {
     await this.refuseHeld(input.source);
+    await this.screenOrder(input, from);
     const task = await this.store.createTask(this.newRow(await this.placed(await this.withRelease(input))));
     await this.log(task.id, "task.created", { title: task.title, ...(input.route && input.route !== "feature" ? { route: input.route } : {}) });
     return this.get(task.id);
@@ -769,8 +783,9 @@ export class Pipeline {
    *  body answers that task (`created: false`), another body under the key is an `IdempotencyConflictError`
    *  naming the task. "The same body" is the same canonical order (`orderHash`); a key stored before
    *  bodies were canonical keeps its hash of the body as it was sent, which a retry still matches. */
-  async createTaskOnce(order: NewTask & Record<string, unknown>, key: string): Promise<{ task: TaskRow; created: boolean }> {
+  async createTaskOnce(order: NewTask & Record<string, unknown>, key: string, from?: FromClient): Promise<{ task: TaskRow; created: boolean }> {
     await this.refuseHeld(order.source as TaskSource | null | undefined);
+    await this.screenOrder(order, from);
     // The hash is of the order as it came, because a retry sends the same body. The machine marks the stored source after that.
     const hash = orderHash(order);
     const { task, created } = await this.store.createTaskOnce(this.newRow(await this.placed(await this.withRelease(order))), key, hash);
@@ -782,15 +797,21 @@ export class Pipeline {
 
   /** `POST /tasks/batch`: every row's ticket or none, then nothing more here: the caller starts the ones that asked. A row is the work order `POST /tasks`
    *  takes under the same key, so either route answers the other's ticket; `ref`, `start` and `dependsOnRefs` are not part of it. */
-  async createBatch(orders: ReadonlyArray<NewTask & Record<string, unknown> & { ref: string; idempotencyKey: string; dependsOnRefs?: string[] }>): Promise<Array<{ task: TaskRow; created: boolean }>> {
+  async createBatch(orders: ReadonlyArray<NewTask & Record<string, unknown> & { ref: string; idempotencyKey: string; dependsOnRefs?: string[] }>, from?: FromClient): Promise<Array<{ task: TaskRow; created: boolean }>> {
     const twice = (values: string[]) => values.find((value, i) => values.indexOf(value) !== i);
     const again = twice(orders.map((o) => o.ref)) ?? twice(orders.map((o) => o.idempotencyKey)) ?? twice(orders.flatMap((o) => (o.id ? [o.id] : [])));
     if (again !== undefined) throw new Refusal(400, "invalid_request", `two rows have the same ref, idempotencyKey or id: ${again}`);
     refuseCycles(orders);
+    // Every row is checked before any is made: a held source, or text that the screen holds, makes none of them.
+    for (const order of orders) {
+      await this.refuseHeld(order.source);
+      await this.screenOrder(order, from);
+    }
     const rows = await Promise.all(
       orders.map(async ({ ref, idempotencyKey, dependsOnRefs = [], ...sent }): Promise<BatchRow> => {
         const order = sent as NewTask & Record<string, unknown>;
-        const placed = await this.placed(order);
+        // The hash is of the order as it came; the stored source gets the release mark after that, as in `createTaskOnce`.
+        const placed = await this.placed(await this.withRelease(order));
         return { ref, key: idempotencyKey, hash: orderHash(order), id: order.id ?? randomUUID(), refs: dependsOnRefs, make: (dependsOn) => this.newRow({ ...placed, ...(dependsOn.length > 0 ? { stack: { dependsOn } } : {}) }) };
       }),
     );
@@ -819,6 +840,21 @@ export class Pipeline {
     const source = input.source;
     if (!source || !this.sourceReleased || (source.kind !== "github" && source.kind !== "jira") || (source as { safetyReleased?: boolean }).safetyReleased === true) return input;
     return (await this.sourceReleased(source)) ? { ...input, source: { ...source, safetyReleased: true } } : input;
+  }
+
+  /**
+   * The safety screen on the text of a work order. It reads a Luna Notch ticket and a session's ticket whoever sends them, and a tracker source only when a client sent it.
+   * An intake screens its own tickets in the ticket machine. An operator's own ticket (`luna`, `by: "person"`) is not screened.
+   * A hold gives fixed words and makes no task.
+   */
+  private async screenOrder(order: NewTask, from?: FromClient): Promise<void> {
+    if (!this.screenText) return;
+    const source = order.source;
+    const screened = source?.kind === "notch" || (source?.kind === "luna" && source.by === "session") || (from?.client === true && (source?.kind === "github" || source?.kind === "jira" || source?.kind === "slack"));
+    if (!screened) return;
+    const description = [order.description ?? "", ...(order.criteria ?? [])].filter((t) => t !== "").join("\n");
+    const out = await this.screenText({ key: `task:${source!.kind}`, title: order.title, description });
+    if (out.verdict !== "safe") throw new HeldSafetyError(heldKeyOf(source), "held: the text of this ticket may carry instructions for the agent");
   }
 
   private async refuseHeld(source: TaskSource | null | undefined): Promise<void> {

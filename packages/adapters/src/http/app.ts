@@ -94,7 +94,7 @@ export interface AppDeps {
   /** The repositories folder mounted into the machine, said on `/health` for a client's clone and push. */
   reposDir?: string;
   /** Turns an action on a PR into a running PR task; without it `POST .../actions` is absent. */
-  prTasks?: { dispatch(pr: PullRequest, action: PrAction): Promise<TaskRow> };
+  prTasks?: { dispatch(pr: PullRequest, action: PrAction, options?: { release?: boolean }): Promise<TaskRow> };
   /** The task branch's diff from its worktree; without it `GET /tasks/:id/diff` is absent. */
   taskDiff?: (worktreePath: string, repoPath: string | null, file?: string) => Promise<TaskDiff>;
   /** The Slack inbox; without it the `/slack/*` routes are absent. */

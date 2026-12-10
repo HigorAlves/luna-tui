@@ -3721,6 +3721,9 @@
                     },
                     "authorAssociation": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4189,6 +4192,9 @@
                           },
                           "authorAssociation": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4605,6 +4611,9 @@
                     },
                     "authorAssociation": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -5285,6 +5294,9 @@
                   },
                   "authorAssociation": {
                     "type": "string"
+                  },
+                  "safetyReleased": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -15057,6 +15069,9 @@
                     },
                     "authorAssociation": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -31306,7 +31321,7 @@
           "Tasks"
         ],
         "summary": "Create a work order",
-        "description": "With an `Idempotency-Key`, a retry answers the task already made (200); `start` starts it too. The same key with another body is 409 `idempotency_conflict`; a client `id` that is in use, or was, is 409 `id_taken` (the key is looked at first). 409 `no_checkout` for a `start` of a `repo` the machine has no checkout of: the ticket is made, and `taskId` names it.",
+        "description": "With an `Idempotency-Key`, a retry answers the task already made (200); `start` starts it too. The same key with another body is 409 `idempotency_conflict`; a client `id` that is in use, or was, is 409 `id_taken` (the key is looked at first). 409 `no_checkout` for a `start` of a `repo` the machine has no checkout of: the ticket is made, and `taskId` names it. 409 `held_safety` when the safety screen holds the text of a Luna Notch ticket, of a session ticket or of a tracker source, or holds the ticket behind a source. No task is made. A ticket that an operator makes (`luna`, `by: person`) is not screened.",
         "parameters": [
           {
             "schema": {
@@ -31479,6 +31494,9 @@
                           },
                           "authorAssociation": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -33091,6 +33109,9 @@
                             },
                             "authorAssociation": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -33755,6 +33776,9 @@
                           },
                           "authorAssociation": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -39634,6 +39658,9 @@
                             },
                             "authorAssociation": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -43162,7 +43189,7 @@
           "GitHub"
         ],
         "summary": "Run a PR task on a PR",
-        "description": "Creates and starts a PR task (`ci_fix`, `review`, `address`) on the PR's own head branch. 409 `pr_busy` while a task runs for the PR, `no_checkout` without a clone, `fork` for a fix or an address on a fork head, `own_pr` for a review of your own PR.",
+        "description": "Creates and starts a PR task (`ci_fix`, `review`, `address`) on the PR's own head branch. 409 `pr_busy` while a task runs for the PR, `no_checkout` without a clone, `fork` for a fix or an address on a fork head, `own_pr` for a review of your own PR. 409 `held_safety` when the author is not an owner, member or collaborator and the safety screen holds the PR title or body: no card is made. Send `release: true` to make the card anyway. It then runs untrusted.",
         "parameters": [
           {
             "schema": {
@@ -43229,6 +43256,9 @@
                       "review",
                       "address"
                     ]
+                  },
+                  "release": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -56972,7 +57002,7 @@
           "Tasks"
         ],
         "summary": "Create up to 50 tickets, all or none",
-        "description": "Each row has its own `idempotencyKey`, the one `POST /tasks` would take for it: a retry of the batch, or of part of it, answers the tickets already made (`created: false`). `dependsOnRefs` name a `ref` of the body, else the key of a ticket made before (400 `unknown_ref`). Starts run after the create, one outcome a row: a row with no checkout answers `no_checkout`. A conflict in one row (409 `idempotency_conflict`, `id_taken`) refuses the batch and names its `ref`.",
+        "description": "Each row has its own `idempotencyKey`, the one `POST /tasks` would take for it: a retry of the batch, or of part of it, answers the tickets already made (`created: false`). `dependsOnRefs` name a `ref` of the body, else the key of a ticket made before (400 `unknown_ref`). Starts run after the create, one outcome a row: a row with no checkout answers `no_checkout`. A conflict in one row (409 `idempotency_conflict`, `id_taken`) refuses the batch and names its `ref`. 409 `held_safety` when the safety screen holds the text or the source of any row: no row is made.",
         "requestBody": {
           "required": true,
           "content": {
@@ -57138,6 +57168,9 @@
                                 },
                                 "authorAssociation": {
                                   "type": "string"
+                                },
+                                "safetyReleased": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -58750,6 +58783,9 @@
                                   },
                                   "authorAssociation": {
                                     "type": "string"
+                                  },
+                                  "safetyReleased": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [

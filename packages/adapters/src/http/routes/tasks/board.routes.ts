@@ -59,7 +59,7 @@ export function boardRoutes({ pipeline, sessions, budgets, news, serialize, idem
   app.openapi(r.batchRoute, async (c) => {
     const { tickets } = c.req.valid("json");
     for (const row of tickets) checkStages(row.stages ?? {});
-    const made = await pipeline.createBatch(tickets.map(({ start: _start, ...order }) => order));
+    const made = await pipeline.createBatch(tickets.map(({ start: _start, ...order }) => order), { client: true });
     const out: BatchResult["tickets"] = [];
     for (const [i, { task, created }] of made.entries()) {
       const { ref, start } = tickets[i]!;

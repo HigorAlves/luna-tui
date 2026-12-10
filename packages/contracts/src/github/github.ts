@@ -237,7 +237,8 @@ export type OpenBranchInput = z.infer<typeof OpenBranchInput>;
 export const CloneByNameInput = z.object({ repo: WireRepo }).strict();
 export type CloneByNameInput = z.infer<typeof CloneByNameInput>;
 
-export const PrActionInput = z.object({ action: PrAction });
+/** `release: true` answers a hold of the safety screen: the PR is not screened again, and its card runs untrusted. */
+export const PrActionInput = z.object({ action: PrAction, release: z.boolean().optional() });
 export type PrActionInput = z.infer<typeof PrActionInput>;
 
 export const MergeInput = z.object({ method: z.enum(["squash"]).default("squash") });

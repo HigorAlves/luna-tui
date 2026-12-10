@@ -174,7 +174,7 @@ export const prActionRoute = createRoute({
   path: "/github/prs/{owner}/{name}/{number}/actions",
   tags: TAGS,
   summary: "Run a PR task on a PR",
-  description: "Creates and starts a PR task (`ci_fix`, `review`, `address`) on the PR's own head branch. 409 `pr_busy` while a task runs for the PR, `no_checkout` without a clone, `fork` for a fix or an address on a fork head, `own_pr` for a review of your own PR.",
+  description: "Creates and starts a PR task (`ci_fix`, `review`, `address`) on the PR's own head branch. 409 `pr_busy` while a task runs for the PR, `no_checkout` without a clone, `fork` for a fix or an address on a fork head, `own_pr` for a review of your own PR. 409 `held_safety` when the author is not an owner, member or collaborator and the safety screen holds the PR title or body: no card is made. Send `release: true` to make the card anyway. It then runs untrusted.",
   request: { params: PrParams, query: HostQuery, headers: IdempotencyKeyHeader, ...jsonBody(PrActionInput) },
   responses: { 201: jsonContent(TaskSchema, "The PR task"), ...errorResponses(400, 404, 409, 422, 429, 502, 503) },
 });
