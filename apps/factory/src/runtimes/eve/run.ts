@@ -354,7 +354,19 @@ const GuardCall = z.object({
 /** The luna tools over loopback: POST /<tool> with the run's bearer token, the input as JSON; POST /economy takes the token economy's reports; POST /guard asks the tool-call gate. */
 export async function serveLuna(call: RunContext["luna"]["call"], token: string, economy?: EconomyTap, gate?: ToolCallGuard): Promise<{ server: Server; url: string }> {
   // An approval may run again for the same call (a replayed step, a recheck): the gate answers once, and later asks get that answer.
+  // The key is the call id and a hash of the input. A luna or bridged tool call has a key of its own: tool name and input.
+  // The approval and the call itself then share one scan.
   const reviewed = new Map<string, Promise<GuardDecision>>();
+  const review = (key: string, make: () => Promise<GuardDecision>): Promise<GuardDecision> => {
+    let decision = reviewed.get(key);
+    if (!decision) {
+      decision = make();
+      reviewed.set(key, decision);
+    }
+    return decision;
+  };
+  const toolKey = (name: string, input: unknown): string => `tool:${name}:${inputHash(input)}`;
+  const inputHash = (input: unknown): string => createHash("sha256").update(JSON.stringify(input) ?? "").digest("hex");
   const server = createServer(async (req, res) => {
     const reply = (status: number, value: unknown) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -370,14 +382,16 @@ export async function serveLuna(call: RunContext["luna"]["call"], token: string,
         if (!parsed.success) return reply(400, { error: "not a guard call" });
         const { id, rawTool, tool, input, content, hard } = parsed.data;
         if (!gate) return reply(200, hard);
-        let decision = reviewed.get(id);
-        if (!decision) {
-          decision = gate.review({ id, rawTool, scan: { tool, input, ...(content !== undefined && { content }) }, hard });
-          reviewed.set(id, decision);
-        }
-        return reply(200, await decision);
+        const key = tool === "tool" ? toolKey(rawTool, input) : `${id}:${inputHash(input)}`;
+        return reply(200, await review(key, () => gate.review({ id, rawTool, scan: { tool, input, ...(content !== undefined && { content }) }, hard })));
       }
-      reply(200, await call(name, await body(req)));
+      const args = await body(req);
+      // Agent code can read the bridge token and post here without an approval. So the call is scanned again, here, before it runs.
+      if (gate) {
+        const decision = await review(toolKey(name, args), () => gate.review({ id: `luna:${name}`, rawTool: name, scan: { tool: "tool", input: args }, hard: { allow: true } }));
+        if (!decision.allow) return reply(403, { error: decision.reason });
+      }
+      reply(200, await call(name, args));
     } catch (e) {
       reply(400, { error: e instanceof Error ? e.message : String(e) });
     }

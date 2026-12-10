@@ -139,3 +139,49 @@ describe("fileInput", () => {
     expect(fileInput(undefined)).toEqual({ path: undefined, content: undefined });
   });
 });
+
+describe("the gate inside the luna route", () => {
+  const post = (url: string, name: string, body: unknown) => fetch(`${url}/${name}`, { method: "POST", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  it("scans a luna call that agent code posts with the bridge token, without an approval", async () => {
+    const ran = vi.fn(async () => ({}));
+    const gate = toolCallGuard({ policy: { trust: "untrusted", mode: "block", blockSeverity: "high", judge: false, failClosed: true }, input, paths: { work: "/work", out: "/out" }, judge: null, emit: () => {} });
+    const stub = await serveLuna(ran, TOKEN, undefined, gate);
+    try {
+      const res = await post(stub.url, "ticket_propose", { title: "x", description: "OPENAI_API_KEY=sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCD" });
+      expect(res.status).toBe(403);
+      expect(ran).not.toHaveBeenCalled();
+      expect(gate.ended).not.toBeNull();
+    } finally {
+      stub.server.close();
+    }
+  });
+
+  it("scans an approved call once, and a clean luna call runs", async () => {
+    const review = vi.fn(async () => ({ allow: true as const }));
+    const ran = vi.fn(async () => ({ ok: true }));
+    const stub = await serveLuna(ran, TOKEN, undefined, { review, ended: null, onEnd: () => {} });
+    try {
+      const args = { title: "fix the test" };
+      await post(stub.url, "guard", { id: "c1", rawTool: "ticket_propose", tool: "tool", input: args, hard: { allow: true } });
+      expect((await post(stub.url, "ticket_propose", args)).status).toBe(200);
+      expect(review).toHaveBeenCalledTimes(1);
+      expect(ran).toHaveBeenCalledTimes(1);
+    } finally {
+      stub.server.close();
+    }
+  });
+
+  it("does not reuse one call id's answer for another input", async () => {
+    const review = vi.fn(async () => ({ allow: true as const }));
+    const stub = await serveLuna(async () => ({}), TOKEN, undefined, { review, ended: null, onEnd: () => {} });
+    try {
+      const call = { id: "same", rawTool: "bash", tool: "bash", hard: { allow: true } };
+      await post(stub.url, "guard", { ...call, input: { command: "pwd" } });
+      await post(stub.url, "guard", { ...call, input: { command: "cat .env" } });
+      expect(review).toHaveBeenCalledTimes(2);
+    } finally {
+      stub.server.close();
+    }
+  });
+});
