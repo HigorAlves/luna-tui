@@ -1,0 +1,200 @@
+/*
+ * Luna design tokens (Luna UI Study canvas, Components → Foundations) mapped onto shadcn's variables.
+ * Theme colours follow the buddy (default violet); state colours never change with the theme.
+ * An app imports this file, then adds `@source` for its own folder.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./ui-sdk.css";
+
+@source "../";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.5rem; /* 8, card */
+
+  --background: #f7f6fb; /* page */
+  --foreground: #1d1d22;
+  --card: #ffffff;
+  --card-foreground: #1d1d22;
+  --popover: #ffffff;
+  --popover-foreground: #1d1d22;
+  --primary: #6650c8; /* accent */
+  --primary-foreground: #ffffff;
+  --secondary: rgb(0 0 0 / 0.045); /* tile */
+  --secondary-foreground: #1d1d22;
+  --muted: rgb(0 0 0 / 0.045);
+  --muted-foreground: #62626c;
+  --accent: rgb(102 80 200 / 0.13); /* accentWash */
+  --accent-foreground: #3f2f99;
+  --destructive: #e5484d;
+  --border: rgb(0 0 0 / 0.07); /* cardStroke */
+  --input: rgb(0 0 0 / 0.12);
+  --ring: rgb(102 80 200 / 0.55);
+
+  --body-2: #4a4a55;
+  --link: #5a45bd;
+
+  --sidebar: #f1eefa;
+  --sidebar-to: #e8e3f6;
+  --sidebar-foreground: #1d1d22;
+  --sidebar-primary: #6650c8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(102 80 200 / 0.13);
+  --sidebar-accent-foreground: #3f2f99;
+  --sidebar-border: rgb(0 0 0 / 0.07);
+  --sidebar-ring: rgb(102 80 200 / 0.55);
+
+  /* State (BotState): fills use the colour at 13–18%, text on a fill the -text shade. */
+  --state-working: #50abfb;
+  --state-working-text: #1f6fb8;
+  --state-approval: #d69715;
+  --state-approval-text: #8a5d00;
+  --state-question: #15b9cc;
+  --state-question-text: #0b7884;
+  --state-error: #fb7570;
+  --state-error-text: #a8322e;
+  --state-finished: #14c37c;
+  --state-finished-text: #0e7a4e;
+  --state-idle: #a0a5ac;
+  --state-idle-text: #5b6067;
+  --state-p0: #e5484d;
+  --destructive-foreground: var(--state-error-text);
+  --info: var(--state-working);
+  --info-foreground: var(--state-working-text);
+  --success: var(--state-finished);
+  --success-foreground: var(--state-finished-text);
+  --warning: var(--state-approval);
+  --warning-foreground: var(--state-approval-text);
+}
+
+.dark {
+  --background: #141218;
+  --foreground: #eeedf3;
+  --card: #1c1a22;
+  --card-foreground: #eeedf3;
+  --popover: #221f29;
+  --popover-foreground: #eeedf3;
+  --primary: #8b78e6;
+  --primary-foreground: #ffffff;
+  --secondary: rgb(255 255 255 / 0.06);
+  --secondary-foreground: #eeedf3;
+  --muted: rgb(255 255 255 / 0.06);
+  --muted-foreground: #a3a2ad;
+  --accent: rgb(139 120 230 / 0.2);
+  --accent-foreground: #d4ccff;
+  --destructive: #f2555a;
+  --border: rgb(255 255 255 / 0.09);
+  --input: rgb(255 255 255 / 0.14);
+  --ring: rgb(139 120 230 / 0.6);
+
+  --body-2: #c4c3cc;
+  --link: #a99bf0;
+
+  --sidebar: #1a1720;
+  --sidebar-to: #141218;
+  --sidebar-foreground: #eeedf3;
+  --sidebar-primary: #8b78e6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(139 120 230 / 0.2);
+  --sidebar-accent-foreground: #d4ccff;
+  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-ring: rgb(139 120 230 / 0.6);
+
+  --state-working-text: #8cc8ff;
+  --state-approval-text: #f0c060;
+  --state-question-text: #6fdbe8;
+  --state-error-text: #ff9e9a;
+  --state-finished-text: #5fe0a8;
+  --state-idle-text: #b9bdc3;
+  --destructive-foreground: var(--state-error-text);
+  --info: var(--state-working);
+  --info-foreground: var(--state-working-text);
+  --success: var(--state-finished);
+  --success-foreground: var(--state-finished-text);
+  --warning: var(--state-approval);
+  --warning-foreground: var(--state-approval-text);
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-xs: 0.6875rem; /* 11 small / label */
+  --text-sm: 0.8125rem; /* 13 body */
+  --text-base: 0.9375rem; /* 15 heading */
+  --text-xl: 1.375rem; /* 22 title */
+
+  --radius-xs: 4px; /* tag */
+  --radius-sm: 7px; /* chip */
+  --radius-md: 8px; /* card */
+  --radius-lg: 10px; /* panel */
+  --radius-xl: 12px; /* popover */
+  --radius-2xl: 14px; /* composer */
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-body-2: var(--body-2);
+  --color-link: var(--link);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-to: var(--sidebar-to);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-state-working: var(--state-working);
+  --color-state-working-text: var(--state-working-text);
+  --color-state-approval: var(--state-approval);
+  --color-state-approval-text: var(--state-approval-text);
+  --color-state-question: var(--state-question);
+  --color-state-question-text: var(--state-question-text);
+  --color-state-error: var(--state-error);
+  --color-state-error-text: var(--state-error-text);
+  --color-state-finished: var(--state-finished);
+  --color-state-finished-text: var(--state-finished-text);
+  --color-state-idle: var(--state-idle);
+  --color-state-idle-text: var(--state-idle-text);
+  --color-state-p0: var(--state-p0);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning: var(--warning);
+  --color-success-foreground: var(--success-foreground);
+  --color-success: var(--success);
+  --color-info-foreground: var(--info-foreground);
+  --color-info: var(--info);
+  --color-destructive-foreground: var(--destructive-foreground);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    font-size: 16px;
+  }
+  body {
+    @apply bg-background text-sm text-foreground antialiased;
+    line-height: 1.4;
+  }
+}
