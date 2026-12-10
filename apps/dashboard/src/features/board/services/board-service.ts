@@ -23,6 +23,10 @@ export interface BoardService {
   moveTask(id: string, stage: StageId): Promise<Task>
   createTask(input: NewTaskInput): Promise<Task>
   findRepos(): Promise<FoundRepo[]>
+  /** Answers what an agent waits on you for (state `waiting`). */
+  answerAgent(id: string, answer: "allow" | "deny"): Promise<Task>
+  /** Opening the evidence packet marks it seen; then Looks right shows. */
+  markEvidenceSeen(id: string): Promise<Task>
 }
 
 const PREFIX: Record<string, string> = { "luna-notch": "LUNA", pandacode: "PAN", site: "LUNA" }
@@ -41,12 +45,17 @@ export function createBoardService({ latencyMs = 120 }: { latencyMs?: number } =
     return `${prefix}-${max + 1}`
   }
 
+  const find = (id: string) => {
+    const found = board.tasks.find((t) => t.id === id)
+    if (!found) throw new Error(`No task ${id}`)
+    return found
+  }
+
   return {
     getBoard: () => wait(board),
     getTask: (id) => wait(board.tasks.find((t) => t.id === id) ?? null),
     async moveTask(id, stage) {
-      const found = board.tasks.find((t) => t.id === id)
-      if (!found) throw new Error(`No task ${id}`)
+      const found = find(id)
       found.stage = stage
       return wait(found)
     },
@@ -77,6 +86,25 @@ export function createBoardService({ latencyMs = 120 }: { latencyMs?: number } =
       return wait(t)
     },
     findRepos: () => wait(MOCK_FOUND_REPOS),
+    async answerAgent(id, answer) {
+      const found = find(id)
+      if (found.state !== "waiting" || !found.ask) throw new Error(`${id} asks nothing`)
+      const what = found.ask.replace(/^Wants to /, "")
+      found.line = `${answer === "allow" ? "Allowed" : "Denied"}: ${what}`
+      found.state = "working"
+      found.ask = undefined
+      if (found.agent) found.agent = { ...found.agent, label: "Working" }
+      return wait(found)
+    },
+    async markEvidenceSeen(id) {
+      const found = find(id)
+      if (found.evidence) {
+        found.evidence = { ...found.evidence, seen: true }
+        const done = found.criteria.filter((c) => c.done).length
+        found.line = `${done}/${found.criteria.length} criteria · seen by you: yes`
+      }
+      return wait(found)
+    },
   }
 }
 

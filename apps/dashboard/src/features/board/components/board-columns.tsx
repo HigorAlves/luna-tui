@@ -1,5 +1,6 @@
 "use client"
 
+import { cn } from "@hardness/ui/lib/utils"
 import { KanbanProvider } from "@hardness/ui/components/kanban"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
@@ -11,6 +12,9 @@ import { DoneRail } from "./done-rail"
 import { StageColumn } from "./stage-column"
 
 /** The stage columns under their Plan, Make and Ship labels, Done folded to a rail. Cards drag (or move by keyboard) between columns. */
+/** Groups share the board's width by how many stages they hold, so every column ends up the same width. */
+const GROW: Record<number, string> = { 1: "grow", 2: "grow-[2]", 3: "grow-[3]" }
+
 export function BoardColumns({ board, onOpenTask }: { board: Board; onOpenTask: (id: string) => void }) {
   const params = useSearchParams()
   const router = useRouter()
@@ -61,7 +65,7 @@ export function BoardColumns({ board, onOpenTask }: { board: Board; onOpenTask: 
       className="flex min-h-0 flex-1 items-stretch gap-4 overflow-x-auto overflow-y-hidden pb-2"
     >
       {STAGE_GROUPS.map((group) => (
-        <section key={group.name} aria-label={group.name} className="flex shrink-0 flex-col gap-2">
+        <section key={group.name} aria-label={group.name} className={cn("flex min-w-fit basis-0 flex-col gap-2", GROW[group.stages.length])}>
           <h3 className="border-b px-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{group.name}</h3>
           <div className="flex min-h-0 flex-1 gap-2 overflow-y-auto">
             {group.stages.map(column)}
@@ -70,7 +74,7 @@ export function BoardColumns({ board, onOpenTask }: { board: Board; onOpenTask: 
         </section>
       ))}
       {doneOpen && (
-        <section aria-label="Done" className="flex shrink-0 flex-col gap-2">
+        <section aria-label="Done" className="flex min-w-fit basis-0 grow flex-col gap-2">
           <h3 className="border-b px-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-transparent" aria-hidden="true">
             Done
           </h3>

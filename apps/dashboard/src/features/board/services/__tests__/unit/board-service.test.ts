@@ -33,4 +33,19 @@ describe("board service (in memory)", () => {
     expect(created).toMatchObject({ id: "PAN-9", stage: "intake", title: "New one", labels: ["x"] })
     expect((await service.getBoard()).tasks.some((t) => t.id === "PAN-9")).toBe(true)
   })
+
+  it("answers an agent's ask: Allow lets it go on, Deny tells it no; either way the ask is gone", async () => {
+    const allowed = await service.answerAgent("LUNA-44", "allow")
+    expect(allowed).toMatchObject({ state: "working", ask: undefined, line: "Allowed: run xcodebuild test" })
+    const other = createBoardService({ latencyMs: 0 })
+    expect(await other.answerAgent("LUNA-44", "deny")).toMatchObject({ state: "working", ask: undefined, line: "Denied: run xcodebuild test" })
+  })
+
+  it("refuses to answer a task that asks nothing", async () => {
+    await expect(service.answerAgent("LUNA-45", "allow")).rejects.toThrow("LUNA-45 asks nothing")
+  })
+
+  it("marks a task's evidence seen", async () => {
+    expect((await service.markEvidenceSeen("LUNA-42")).evidence).toEqual({ shots: 4, seen: true })
+  })
 })

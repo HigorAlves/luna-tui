@@ -1,6 +1,6 @@
 import { KanbanProvider } from "@hardness/ui/components/kanban"
 import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { MOCK_BOARD } from "../../../services/mock-data"
 import type { Project, Task } from "../../../types"
 import { TaskCard } from "../../task-card"
@@ -21,7 +21,30 @@ function setup(over: Partial<Task>, p: Project = project) {
   return { task, onOpen, onMove, onAnswer }
 }
 
+const reduced = vi.hoisted(() => ({ value: false }))
+vi.mock("@/shared/hooks/use-reduced-motion", () => ({ useReducedMotion: () => reduced.value }))
+
 describe("TaskCard", () => {
+  afterEach(() => {
+    reduced.value = false
+  })
+
+  it("working: a beam runs around the card", () => {
+    setup({ state: "working", stage: "build" })
+    expect(document.querySelector("[data-slot=working-beam]")).not.toBeNull()
+  })
+
+  it("working under Reduce Motion: no beam, the frame alone says it", () => {
+    reduced.value = true
+    setup({ state: "working", stage: "build" })
+    expect(document.querySelector("[data-slot=working-beam]")).toBeNull()
+  })
+
+  it("only a working card has the beam", () => {
+    setup({ state: "ready", stage: "approved" })
+    expect(document.querySelector("[data-slot=working-beam]")).toBeNull()
+  })
+
   it("shows the id and title, and opens on click", () => {
     const { onOpen } = setup({})
     expect(screen.getByText("LUNA-1")).toBeInTheDocument()
@@ -71,6 +94,12 @@ describe("TaskCard", () => {
   it("checks-failing: a red chip with the count", () => {
     setup({ state: "checks-failing", stage: "verify", checksFailing: 2 })
     expect(screen.getByText("2 checks failing")).toBeInTheDocument()
+  })
+
+  it("evidence not yet seen: no Looks right, the card says so", () => {
+    setup({ state: "evidence", stage: "evidence", evidence: { shots: 4, seen: false } })
+    expect(screen.queryByRole("button", { name: "Looks right" })).toBeNull()
+    expect(screen.getByText(/seen by you: no/)).toBeInTheDocument()
   })
 
   it("evidence: Looks right moves to ship", () => {

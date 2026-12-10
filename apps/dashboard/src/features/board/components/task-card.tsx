@@ -1,8 +1,10 @@
 "use client"
 
+import { BorderBeam } from "@hardness/ui/components/border-beam"
 import { KanbanCard } from "@hardness/ui/components/kanban"
 import { cn } from "@hardness/ui/lib/utils"
 import type { MouseEvent, ReactNode } from "react"
+import { useReducedMotion } from "@/shared/hooks/use-reduced-motion"
 import type { Project, StageId, Task } from "../types"
 import { PriorityIcon } from "./priority-icon"
 import { ProjectDot } from "./project-dot"
@@ -60,6 +62,7 @@ function lineOf(task: Task): string | undefined {
 
 /** One card, three lines at most: id, title, one line about now. Chips only when they say something (canvas: the card in each state). */
 export function TaskCard({ task, project, onOpen, onMove, onAnswer }: TaskCardProps) {
+  const reducedMotion = useReducedMotion()
   const { state } = task
   const planning = task.stage === "triage" || task.stage === "approved"
   const line = lineOf(task)
@@ -73,8 +76,8 @@ export function TaskCard({ task, project, onOpen, onMove, onAnswer }: TaskCardPr
       name={task.title}
       onClick={() => onOpen(task.id)}
       className={cn(
-        "flex flex-col gap-1.5 rounded-md p-2 text-left",
-        state === "working" && "ring-2 ring-state-working",
+        "relative flex flex-col gap-1.5 rounded-md p-2 text-left",
+        state === "working" && (reducedMotion ? "ring-2 ring-state-working" : "ring-1 ring-state-working/35"),
         state === "waiting" && "mt-2 ring-2 ring-state-approval",
         state === "approval" && "ring-1 ring-primary/45",
       )}
@@ -156,12 +159,18 @@ export function TaskCard({ task, project, onOpen, onMove, onAnswer }: TaskCardPr
           </button>
         </div>
       )}
-      {state === "evidence" && (
+      {state === "evidence" && task.evidence?.seen && (
         <div>
           <button type="button" className={PRIMARY} onClick={alone(() => onMove("ship"))}>
             Looks right
           </button>
         </div>
+      )}
+      {state === "working" && !reducedMotion && (
+        // Magic UI Border Beam: an agent is working. The static frame stands in for it under Reduce Motion.
+        <span data-slot="working-beam" aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit]">
+          <BorderBeam size={60} duration={5} borderWidth={1.5} colorFrom="var(--state-working)" colorTo="var(--primary)" />
+        </span>
       )}
     </KanbanCard>
   )

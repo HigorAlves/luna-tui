@@ -25,7 +25,7 @@ interface StageColumnProps {
 export function StageColumn({ stage, tasks, projects, onOpenTask, onMove, onAnswer, onAdd, onFold }: StageColumnProps) {
   const over = isOverLimit(tasks.length, stage.limit)
   return (
-    <KanbanBoard id={stage.id} className="w-[150px] shrink-0 gap-1.5 overflow-visible rounded-md border-0 bg-transparent">
+    <KanbanBoard id={stage.id} className="min-w-[150px] flex-1 gap-1.5 overflow-visible rounded-md border-0 bg-transparent">
       <KanbanHeader className="h-6 gap-1.5 border-b-0 px-1 py-0 text-xs font-semibold">
         <StageIcon stage={stage.id} />
         <span>{stage.name}</span>

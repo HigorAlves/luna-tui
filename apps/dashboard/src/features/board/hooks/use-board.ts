@@ -57,3 +57,26 @@ export function useCreateTask() {
 export function useFoundRepos(enabled: boolean) {
   return useQuery({ queryKey: boardKeys.repos, queryFn: () => boardService.findRepos(), enabled })
 }
+
+/** Allow or Deny what an agent asks. */
+export function useAnswerAgent() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, answer }: { id: string; answer: "allow" | "deny" }) => boardService.answerAgent(id, answer),
+    onSettled: (_d, _e, { id }) => {
+      qc.invalidateQueries({ queryKey: boardKeys.board })
+      qc.invalidateQueries({ queryKey: boardKeys.task(id) })
+    },
+  })
+}
+
+export function useMarkEvidenceSeen() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => boardService.markEvidenceSeen(id),
+    onSuccess: (_d, id) => {
+      qc.invalidateQueries({ queryKey: boardKeys.board })
+      qc.invalidateQueries({ queryKey: boardKeys.task(id) })
+    },
+  })
+}
