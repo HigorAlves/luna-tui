@@ -10,13 +10,11 @@
 //   suspicious, anything else             -> allow; event `suspicious`
 //
 // A call that `checkCall` refused is scanned too, so an attack the hard policy stops still ends an untrusted run (D8).
-import type { GuardFinding, StageGuard, StageInput } from "@hardness/contracts";
+import { type GuardFinding, type ScanCall, type ScanContext, type StageGuard, type StageInput, scanCall, ticketHostsOf } from "@hardness/contracts";
 
 import type { Emit } from "../events/events.ts";
 import { type GuardDecision, branchPrefixFor } from "./guards.ts";
-import { ticketHostsOf } from "./hosts.ts";
 import type { GuardJudgeClient } from "./judge-client.ts";
-import { type ScanCall, type ScanContext, scanCall } from "./scan.ts";
 
 /** What the factory enforces when the machine sent no policy: log only, as an untrusted card. */
 export const DEFAULT_GUARD_POLICY: StageGuard = { trust: "untrusted", mode: "log", blockSeverity: "high", judge: false, failClosed: true };

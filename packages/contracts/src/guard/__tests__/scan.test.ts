@@ -1,4 +1,4 @@
-import type { Severity } from "@hardness/contracts";
+import type { Severity } from "../../index.ts";
 import { describe, expect, it } from "vitest";
 
 import { type ScanCall, type ScanContext, scanCall } from "../scan.ts";

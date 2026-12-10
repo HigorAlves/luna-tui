@@ -1,4 +1,4 @@
-import { type StageInput, StageInput as StageInputSchema } from "@hardness/contracts";
+import { type StageInput, StageInput as StageInputSchema } from "../../index.ts";
 import { describe, expect, it } from "vitest";
 
 import { REGISTRY_HOSTS, hostOf, hostsIn, isLocalHost, ticketHostsOf } from "../hosts.ts";

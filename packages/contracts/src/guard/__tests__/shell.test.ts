@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DOWNLOADERS, INTERPRETERS, SHELLS, basename, nestedScript, parseCommand, simpleCommands, unwrap } from "../shell.ts";
+import { DOWNLOADERS, GUARD_INTERPRETERS, SHELLS, basename, nestedScript, parseCommand, simpleCommands, unwrap } from "../shell.ts";
 
 describe("parseCommand", () => {
   it("splits on && || ; & and a newline, and a pipe makes one pipeline of two commands", () => {
@@ -47,7 +47,7 @@ describe("basename and the command sets", () => {
     expect(basename("/usr/bin/curl")).toBe("curl");
     expect(basename(undefined)).toBe("");
     expect(DOWNLOADERS.has("wget")).toBe(true);
-    expect(INTERPRETERS.has("python3")).toBe(true);
+    expect(GUARD_INTERPRETERS.has("python3")).toBe(true);
     expect(SHELLS.has("bash")).toBe(true);
     expect(SHELLS.has("node")).toBe(false);
   });

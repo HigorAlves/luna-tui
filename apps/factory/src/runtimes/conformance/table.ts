@@ -4,7 +4,8 @@
 // each runtime's fake plays it through its SDK's shapes. The run is settled the way main.ts
 // settles it, and the same checks apply to every runtime. A new runtime, or a major SDK bump, is
 // done when the table passes.
-import { type AgentPack, type AgentRole, type EconomyInput, type EngineId, HELPER_LIMITS, LOOP_STUCK, type LunaTool, type Pack, PACKS, type RunEvent, type StageGuard, StageInput, helpersOn, resolveEngine } from "@hardness/contracts";
+import { type AgentPack, type AgentRole, type EconomyInput, type EngineId, GuardRequest, HELPER_LIMITS, LOOP_STUCK, type LunaTool, type Pack, PACKS, type RunEvent, type StageGuard, StageInput, guardRequestCanon, helpersOn, resolveEngine } from "@hardness/contracts";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -490,7 +491,14 @@ function machineJudge(checks: string, answers: string, reply: NonNullable<Scenar
     for (const name of readdirSync(checks)) {
       if (!name.startsWith("guard-request-") || answered.has(name)) continue;
       answered.add(name);
-      setTimeout(() => writeFileSync(join(answers, name.replace("guard-request-", "guard-answer-")), JSON.stringify({ verdict: reply.verdict, reason: "the table's judge" })), reply.delayMs);
+      // The answer names the request it judged, as the machine's answer does.
+      let requestHash: string;
+      try {
+        requestHash = createHash("sha256").update(guardRequestCanon(GuardRequest.parse(JSON.parse(readFileSync(join(checks, name), "utf8"))))).digest("hex");
+      } catch {
+        continue;
+      }
+      setTimeout(() => writeFileSync(join(answers, name.replace("guard-request-", "guard-answer-")), JSON.stringify({ verdict: reply.verdict, reason: "the table's judge", requestHash })), reply.delayMs);
     }
   }, 10);
   return () => clearInterval(timer);

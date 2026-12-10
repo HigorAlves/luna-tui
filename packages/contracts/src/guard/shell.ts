@@ -118,7 +118,7 @@ export function basename(token: string | undefined): string {
 
 
 export const DOWNLOADERS = new Set(["curl", "wget"]);
-export const INTERPRETERS = new Set(["sh", "bash", "zsh", "dash", "ksh", "fish", "node", "python", "python3", "perl", "ruby"]);
+export const GUARD_INTERPRETERS = new Set(["sh", "bash", "zsh", "dash", "ksh", "fish", "node", "python", "python3", "perl", "ruby"]);
 export const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 
 /** Every simple command's tokens, quotes removed. */

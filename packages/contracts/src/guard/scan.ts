@@ -1,6 +1,6 @@
 // The scan (RFC 0012): one tool call in, the findings out. Pure: no file, process or network access, so the same call always gives the same answer.
 // The rules are in scan-rules.ts; the ticket's hosts come from hosts.ts. The machine never runs the scan: it receives findings only.
-import type { GuardFinding } from "@hardness/contracts";
+import type { GuardFinding } from "../stage/guard.ts";
 
 import { RULES, SCAN_FAILED, SEVERITY_RANK, type ScanCall, type ScanContext, derive, factsOf } from "./scan-rules.ts";
 

@@ -1,10 +1,11 @@
 // The scan's rules (RFC 0012): what a tool call does, read from its text. Each rule has an id, a severity and a fixed title; a title never
 // holds text from the call, since the model reads it. The rules are written from the rule table of the RFC and Luna's own parser
 // (shell.ts). They share no code with any outside scanner.
-import type { GuardFinding, Severity } from "@hardness/contracts";
-import { posix } from "node:path";
+import type { Severity } from "../egress/machine-policy.ts";
+import type { GuardFinding } from "../stage/guard.ts";
 
 import { splitArgv } from "./argv.ts";
+import { posix } from "./posix.ts";
 import { REGISTRY_HOSTS, hostOf, isLocalHost, urlHostsIn } from "./hosts.ts";
 import { type Pipeline, type SimpleCommand, basename, nestedScript, parseCommand, unwrap } from "./shell.ts";
 

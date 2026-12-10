@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { stageInput } from "../../../runtimes/conformance/table.ts";
 import type { GuardDecision } from "../guards.ts";
 import type { GuardJudgeClient, JudgeReply } from "../judge-client.ts";
-import type { ScanCall } from "../scan.ts";
+import type { ScanCall } from "@hardness/contracts";
 import { DEFAULT_GUARD_POLICY, ENDED_REASON, toolCallGuard } from "../tool-guard.ts";
 
 const base: StageGuard = { trust: "untrusted", mode: "block", blockSeverity: "high", judge: true, failClosed: true };

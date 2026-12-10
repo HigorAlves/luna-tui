@@ -1,6 +1,6 @@
 // The hosts a ticket names, and how the scan reads a host out of a word of a command. A ticket is text from outside the team: a host in it is
 // what a hostile ticket would send the agent to (RFC 0012), so a call to one raises the scan's severity. Plain functions, no I/O.
-import type { StageInput } from "@hardness/contracts";
+import type { StageInput } from "../stage/stage.ts";
 
 /** Registry and code-host names a build reaches for its own work: a call to one is `low`, and a ticket that names one raises nothing. */
 export const REGISTRY_HOSTS: ReadonlySet<string> = new Set([

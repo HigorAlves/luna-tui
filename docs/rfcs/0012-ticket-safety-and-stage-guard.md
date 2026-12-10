@@ -328,7 +328,7 @@ The PR was first built on the old layout. On 2026-12-10 it was built again on th
 
 - **C1.** `packages/contracts/src/stage/guard.ts` holds the policy `StageGuard`, the request, the answer and the mailbox names. The stream event `guard.call` is new. Ingest keeps it out of the task log.
 - **C2 to C4.** The screen reads more. A release names its hash. A card, a backlog item, a schedule and an edit use only screened text. Slack, splits, PRs, `POST /tasks`, alerts and breach cards follow the rules in Track C.
-- **C5.** The scan finds what a tool call does. The shell parser of the hard policy moved to `core/guards/shell.ts`, so the scan and the policy read a command the same way.
+- **C5.** The scan finds what a tool call does. The shell parser of the hard policy moved to `packages/contracts/src/guard/shell.ts`, so the scan and the policy read a command the same way.
 - **C6 to C10.** The judge client writes requests and reads answers from `/guard-answers`. One gate serves the stage and its helpers. Claude hooks and eve approvals ask the gate. The gate scans the arguments of luna and bridged tools.
 - **C11 and C12.** `stageGuardPolicy` makes one policy for both layers. `buildWatch` answers judge requests, reads block notices and stops the container. On-demand runs and evals set `context.guard`. A test shows that a Jev run cannot run a tool.
 - **C13.** The docs and the runbook. The runbook has steps for a Codex stage and for an on-demand run.

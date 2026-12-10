@@ -12,7 +12,7 @@ import { webFetch } from "eve/tools/web_fetch";
 import { writeFile } from "eve/tools/write_file";
 import { z } from "zod";
 
-import { splitArgv } from "../../../core/guards/argv.ts";
+import { splitArgv } from "@hardness/contracts";
 import { LUNA_TOOLS } from "../../../core/tools/luna-tools.ts";
 import { type ExecResult, commandEnv, runArgv } from "../exec.ts";
 import { bridge } from "./bridge.ts";

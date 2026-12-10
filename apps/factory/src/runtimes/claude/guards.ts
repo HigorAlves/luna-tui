@@ -10,7 +10,7 @@ import type { EconomySession } from "../../core/economy/session.ts";
 import { SLOT_WAIT_MS, type SlotClient } from "../../core/economy/slot-mailbox.ts";
 import { type GuardContext, type GuardDecision, type GuardedCall, checkCall } from "../../core/guards/guards.ts";
 import { GUARD_JUDGE_WAIT_MS } from "../../core/guards/judge-client.ts";
-import type { ScanCall } from "../../core/guards/scan.ts";
+import type { ScanCall } from "@hardness/contracts";
 import type { ToolCallGuard } from "../../core/guards/tool-guard.ts";
 
 export { branchPrefixFor, guardBash, guardWrite, type GuardContext } from "../../core/guards/guards.ts";

@@ -6,13 +6,11 @@
 // token the stage legitimately holds for reading) are refused before they happen. There is
 // no human to ask, so a guard either denies with a reason phrased for the model or stays
 // silent; it never asks.
-import type { StageInput } from "@hardness/contracts";
+import { DOWNLOADERS, GUARD_INTERPRETERS, type Pipeline, SHELLS, type SimpleCommand, type StageInput, basename, parseCommand, simpleCommands, splitArgv, unwrap } from "@hardness/contracts";
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 
-import { splitArgv } from "./argv.ts";
 import { inRoots, pathsIn, resolvePath } from "./roots.ts";
-import { DOWNLOADERS, INTERPRETERS, type Pipeline, SHELLS, type SimpleCommand, basename, parseCommand, simpleCommands, unwrap } from "./shell.ts";
 
 export interface GuardContext {
   /** Whether this stage may edit the worktree and commit. */
@@ -104,7 +102,7 @@ function guardPipeline(pipeline: Pipeline, ctx: GuardContext): string | null {
   const commands = pipeline.map(unwrap).filter((tokens) => tokens.length > 0);
   // `curl ... | sh`: a downloader anywhere upstream of a shell or interpreter in one pipeline.
   const downloaderAt = commands.findIndex((tokens) => DOWNLOADERS.has(basename(tokens[0])));
-  if (downloaderAt !== -1 && commands.slice(downloaderAt + 1).some((tokens) => INTERPRETERS.has(basename(tokens[0])))) {
+  if (downloaderAt !== -1 && commands.slice(downloaderAt + 1).some((tokens) => GUARD_INTERPRETERS.has(basename(tokens[0])))) {
     return "piping a download into a shell is not allowed in a stage: save it to a file in the scratch folder (TMPDIR), read it, then run it";
   }
   for (const tokens of pipeline) {
@@ -379,7 +377,7 @@ export function guardWrite(filePath: string, ctx: GuardContext): string | null {
 // ---------------------------------------------------------------------------------------
 
 /** A tool call in no runtime's words: `bash` with a `command` a shell runs, `exec` with a
- *  `command` run as one process without a shell (apps/factory/src/core/guards/argv.ts), `write` or `read` with a `path`
+ *  `command` run as one process without a shell (packages/contracts/src/guard/argv.ts), `write` or `read` with a `path`
  *  (and a search's `pattern`), `fetch` with a `url`;
  *  any other tool is not guarded here. */
 export interface GuardedCall {
