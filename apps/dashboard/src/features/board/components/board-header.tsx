@@ -2,148 +2,106 @@
 
 import { Popover, PopoverContent, PopoverTrigger } from "@hardness/ui/components/popover"
 import { SegmentGroup, SegmentGroupItem, SegmentGroupItemText } from "@hardness/ui/components/segment-group"
-import { Switch } from "@hardness/ui/components/switch"
-import { Checkbox } from "@hardness/ui/components/checkbox"
+import { Kbd } from "@hardness/ui/components/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@hardness/ui/components/tooltip"
 import { cn } from "@hardness/ui/lib/utils"
 import { ListFilter, Plus, SlidersHorizontal } from "lucide-react"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import type { ReactNode } from "react"
-import { activeFilterCount, parseBoardParams, toggleFilterValue, writeFilters, type TaskFilters } from "../lib/filters"
-import { boardSummary } from "../lib/stages"
-import type { Board, Priority, Task, TaskType } from "../types"
-import { PRIORITY_LABEL } from "./priority-icon"
-import { ProjectDot } from "./project-dot"
+import { useSearchParams } from "next/navigation"
+import { activeCategories, parseFilterState, summaryFor, titleFor, waitingOnYou } from "../lib/filters"
+import type { Board, Task } from "../types"
+import { DisplayMenu } from "./display-menu"
+import { FilterMenu } from "./filter-menu"
 
-const TOOL = "inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted"
-const PRIORITIES: Priority[] = ["urgent", "high", "medium", "low", "none"]
-const TYPES: { id: TaskType; label: string }[] = [
-  { id: "bug", label: "Bug" },
-  { id: "feature", label: "Feature" },
-  { id: "task", label: "Task" },
-  { id: "chore", label: "Chore" },
-]
+const TOOL =
+  "inline-flex h-[26px] items-center gap-1.5 rounded-md border bg-card px-2.5 text-[12.5px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted"
 
-function Category({ label, children }: { label: string; children: ReactNode }) {
+/** A segment that is not on the web yet: dimmed, with a tooltip. The wrapper takes the hover and the focus. */
+function LaterSegment({ value, children }: { value: string; children: React.ReactNode }) {
   return (
-    <fieldset className="flex min-w-0 flex-col gap-1">
-      <legend className="px-0 pb-1 text-xs font-semibold text-muted-foreground">{label}</legend>
-      {children}
-    </fieldset>
+    <Tooltip>
+      <TooltipTrigger render={<span tabIndex={0} className="inline-flex rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />}>
+        <SegmentGroupItem value={value} disabled className="h-[22px] rounded-sm px-2.5">
+          {children}
+        </SegmentGroupItem>
+      </TooltipTrigger>
+      <TooltipContent>Coming later</TooltipContent>
+    </Tooltip>
   )
 }
 
-function Choice({ checked, onChange, children }: { checked: boolean; onChange: () => void; children: ReactNode }) {
-  return (
-    <label className="flex cursor-pointer items-center gap-2 rounded-xs px-1 py-0.5 text-sm hover:bg-muted">
-      <Checkbox checked={checked} onCheckedChange={onChange} />
-      {children}
-    </label>
-  )
-}
-
-/** The view's name, its summary, Board | Today, Filter, Display and New task (canvas: the board header). */
+/**
+ * The board's header band (BoardView.swift header): the view's name and its summary, Board | Today | Inbox, Filter
+ * with the count of active categories, Display and New task. Today and Inbox wait for the web; the Inbox badge
+ * already counts what waits on you.
+ */
 export function BoardHeader({ board, tasks, onNewTask }: { board: Board; tasks: Task[]; onNewTask: () => void }) {
   const params = useSearchParams()
-  const router = useRouter()
-  const pathname = usePathname()
-  const { view, filters } = parseBoardParams(params)
-  const viewName = board.views.find((v) => v.id === view)?.name ?? "Everything"
-  const shown = tasks
-  const count = activeFilterCount(filters)
-  const doneOpen = params.get("done") === "1"
-
-  const replace = (next: URLSearchParams) => {
-    const qs = next.toString()
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
-  }
-  const setFilters = (next: TaskFilters) => replace(writeFilters(new URLSearchParams(params.toString()), next))
-  const setDone = (open: boolean) => {
-    const next = new URLSearchParams(params.toString())
-    if (open) next.set("done", "1")
-    else next.delete("done")
-    replace(next)
-  }
+  const state = parseFilterState(params, board)
+  const count = activeCategories(state.filters).length
+  const inbox = waitingOnYou(board)
 
   return (
-    <header className="flex min-h-12 flex-wrap items-center gap-3">
+    <header className="flex min-h-14 flex-wrap items-center gap-2 border-b pb-2">
       <div className="min-w-0">
-        <h2 className="truncate text-base font-semibold leading-tight">{viewName}</h2>
-        <p className="text-xs text-muted-foreground">{boardSummary(shown)}</p>
+        <h2 className="truncate text-[13px] font-semibold leading-tight">{titleFor(state, board)}</h2>
+        <p className="text-[11px] text-muted-foreground">{summaryFor(state, board, tasks)}</p>
       </div>
       <div className="flex-1" />
 
-      <SegmentGroup defaultValue="board" aria-label="Layout" className="gap-0 rounded-md bg-muted p-0.5 text-sm">
+      <SegmentGroup value="board" aria-label="Band" className="gap-0 rounded-md bg-muted p-0.5 text-[12.5px]">
         <SegmentGroupItem value="board" className="h-[22px] rounded-sm px-2.5 font-semibold">
           <SegmentGroupItemText>Board</SegmentGroupItemText>
         </SegmentGroupItem>
-        <Tooltip>
-          <TooltipTrigger render={<span tabIndex={0} className="inline-flex rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />}>
-            <SegmentGroupItem value="today" disabled className="h-[22px] rounded-sm px-2.5">
-              <SegmentGroupItemText>Today</SegmentGroupItemText>
-            </SegmentGroupItem>
-          </TooltipTrigger>
-          <TooltipContent>Coming later</TooltipContent>
-        </Tooltip>
+        <LaterSegment value="today">
+          <SegmentGroupItemText>Today</SegmentGroupItemText>
+        </LaterSegment>
+        <LaterSegment value="inbox">
+          <SegmentGroupItemText className="flex items-center gap-1.5">
+            Inbox
+            {inbox > 0 && <span className="rounded-full bg-state-approval/15 px-1.5 text-[10.5px] font-bold tabular-nums text-state-approval-text">{inbox}</span>}
+          </SegmentGroupItemText>
+        </LaterSegment>
       </SegmentGroup>
 
       <Popover>
-        <PopoverTrigger render={<button type="button" />} className={cn(TOOL, count > 0 && "text-primary")}>
+        <PopoverTrigger render={<button type="button" title="Project, stage, type, priority, label, agent, runs, due" aria-label={count > 0 ? `Filter, ${count} active` : "Filter"} />} className={cn(TOOL, count > 0 && "text-primary")}>
           <ListFilter aria-hidden="true" className="size-3.5" />
-          Filter{count > 0 && <span className="rounded-xs bg-accent px-1 text-xs font-semibold">{count}</span>}
+          Filter
+          {count > 0 && <span className="h-4 rounded-full bg-primary px-1.5 text-[10.5px] font-bold leading-4 tabular-nums text-primary-foreground">{count}</span>}
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-64 gap-3 rounded-lg p-3">
-          <Category label="Project">
-            {board.projects.map((p) => (
-              <Choice key={p.id} checked={filters.projects.includes(p.id)} onChange={() => setFilters({ ...filters, projects: toggleFilterValue(filters.projects, p.id) })}>
-                <ProjectDot color={p.color} />
-                {p.name}
-              </Choice>
-            ))}
-          </Category>
-          <Category label="Priority">
-            {PRIORITIES.map((p) => (
-              <Choice key={p} checked={filters.priorities.includes(p)} onChange={() => setFilters({ ...filters, priorities: toggleFilterValue(filters.priorities, p) })}>
-                {PRIORITY_LABEL[p]}
-              </Choice>
-            ))}
-          </Category>
-          <Category label="Type">
-            {TYPES.map((t) => (
-              <Choice key={t.id} checked={filters.types.includes(t.id)} onChange={() => setFilters({ ...filters, types: toggleFilterValue(filters.types, t.id) })}>
-                {t.label}
-              </Choice>
-            ))}
-          </Category>
-          {count > 0 && (
-            <button type="button" className="self-start text-xs text-link outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setFilters({ projects: [], priorities: [], types: [] })}>
-              Clear filters
-            </button>
-          )}
+        <PopoverContent align="end" className="w-auto p-0">
+          <FilterMenu board={board} start={activeCategories(state.filters)[0]} />
         </PopoverContent>
       </Popover>
 
       <Popover>
-        <PopoverTrigger render={<button type="button" />} className={TOOL}>
+        <PopoverTrigger render={<button type="button" title="Layout, grouping, order, what cards show" />} className={TOOL}>
           <SlidersHorizontal aria-hidden="true" className="size-3.5" />
           Display
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-60 p-3">
-          <label className="flex items-center justify-between gap-3 text-sm">
-            Show Done expanded
-            <Switch size="sm" checked={doneOpen} onCheckedChange={(v: boolean) => setDone(v)} />
-          </label>
+        <PopoverContent align="end" className="w-auto p-0">
+          <DisplayMenu />
         </PopoverContent>
       </Popover>
 
-      <button
-        type="button"
-        onClick={onNewTask}
-        className="inline-flex h-[26px] items-center gap-1.5 rounded-sm bg-primary px-2.5 text-sm font-semibold text-primary-foreground outline-none hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-      >
-        <Plus aria-hidden="true" className="size-3.5" />
-        New task
-      </button>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              onClick={onNewTask}
+              className="inline-flex h-[26px] items-center gap-1.5 rounded-md bg-primary px-2.5 text-[12.5px] font-semibold text-primary-foreground outline-none hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+            />
+          }
+        >
+          <Plus aria-hidden="true" className="size-3.5" />
+          New task
+        </TooltipTrigger>
+        <TooltipContent className="flex items-center gap-2">
+          New task, into Intake
+          <Kbd>⌘N</Kbd>
+        </TooltipContent>
+      </Tooltip>
     </header>
   )
 }
