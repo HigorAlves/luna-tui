@@ -300,6 +300,15 @@ describe("helperRuns: following the helper", () => {
     expect(t.rows.map((r) => r.kind)).toEqual(["build.helper_started", "build.helper_ended"]);
   });
 
+  it("carries a guard_blocked helper run as an escalation of the run's end, and lands none of its commits", async () => {
+    const t = setup();
+    await ask(t.coordinator);
+    t.c.settle({ outcome: "escalated", detail: { escalation: "guard_blocked", reason: "The stage guard blocked 1 tool call(s)." } });
+    await tick();
+    expect(await stateOf(2)).toMatchObject({ state: "failed" });
+    expect(await t.coordinator.afterRun("pass")).toEqual({ escalate: "guard_blocked", reason: expect.stringContaining("stage guard") });
+  });
+
   it("is told the design budget is spent when the helper's own run spent it, and the run's end carries that as an escalation", async () => {
     const t = setup();
     await ask(t.coordinator);

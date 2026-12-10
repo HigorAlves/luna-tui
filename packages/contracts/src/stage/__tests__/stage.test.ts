@@ -706,6 +706,11 @@ describe("EvidenceContext and head_moved", () => {
     expect(EvidenceContext.safeParse({ ...context, e2e: { ...e2e, scenarios: 1.5 } }).success).toBe(false);
     expect(StageInput.parse({ ...stageInputExample, schema: 3, context: { projectContext: null, evidence: context } }).context.evidence).toEqual(context);
   });
+  it("guard_blocked is an escalation reason, and a made-up one is not", () => {
+    expect(EscalationReason.safeParse("guard_blocked").success).toBe(true);
+    expect(EscalationReason.safeParse("guard_unblocked").success).toBe(false);
+  });
+
   it("head_moved is an escalation reason", () => {
     expect(EscalationReason.options).toContain("head_moved");
   });

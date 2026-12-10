@@ -67,6 +67,7 @@ import { groupsOf, groupsView } from "@hardness/domain/planning";
 import { triageVerdicts } from "@hardness/domain/planning";
 import { recordIdOf } from "@application/agents/decision-truth.ts";
 import type { StageContext, StageResult, StageRunner } from "@application/shared/ports.ts";
+import { isGuardBlocked } from "@application/shared/guard-blocked.ts";
 
 /** Test designer runs per plan: the first, and two more with the criteria it missed. */
 export const COVERAGE_ROUNDS = 3;
@@ -505,7 +506,7 @@ export function planStage(deps: PlanDeps): StageRunner {
       const due = designSpecDue({ off, cardOff, typeOfWork: task.record?.typeOfWork, ref, lane });
       if (due.due) {
         const { result } = await designRun({ ...(deps.design.budget ? { budget: deps.design.budget } : {}) }, context, "design_spec", () => deps.runPack("design_spec", sub("design"), { ...(ref ? { design: ref } : {}) }));
-        if (result.outcome === "escalated" && result.detail?.escalation === "design_budget") return ended(result);
+        if ((result.outcome === "escalated" && result.detail?.escalation === "design_budget") || isGuardBlocked(result)) return ended(result);
         results.push(result);
         const parsed = DesignSpec.safeParse(result.detail?.answer);
         designSpec = result.outcome === "pass" && parsed.success ? parsed.data : null;

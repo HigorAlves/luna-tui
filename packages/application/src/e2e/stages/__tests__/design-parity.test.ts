@@ -82,6 +82,11 @@ describe("runDesignParity", () => {
     expect(out).toMatchObject({ report: { ran: false, runId: null, frames: [{ frame: "F9", status: "not_compared", reason: "the spec gives this frame no viewport" }] }, gate: { fires: true, why: expect.arrayContaining(["not_compared"]) } });
   });
 
+  it("passes a guard_blocked sub-run up as an escalation of the stage", async () => {
+    const run = async () => ({ outcome: "escalated", detail: { escalation: "guard_blocked", reason: "The stage guard blocked 1 tool call(s).", guard: { blocked: 1 }, options: [] } }) as const;
+    expect(await runDesignParity(deps({ run }), ctx, parity)).toMatchObject({ escalate: { outcome: "escalated", detail: { escalation: "guard_blocked", step: "e2e" } } });
+  });
+
   it("escalates design_budget without a run when the budget is spent", async () => {
     const spent = { tokens: 9, tokensCounted: true, minutes: 1, spent: "tokens" as const, limits: { max_tokens: 5, max_minutes: 60 } };
     const out = await runDesignParity(deps({ budget: async () => spent, run: async () => { throw new Error("ran"); } }), ctx, parity);

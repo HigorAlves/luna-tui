@@ -17,6 +17,7 @@ import { type EngineId, Ledger, type StageInput, oneLine } from "@hardness/contr
 
 import type { GitPort, ImportResult } from "@application/shared/ports/git.ts";
 import type { FsPort } from "@application/shared/ports/fs.ts";
+import { isGuardBlocked } from "@application/shared/guard-blocked.ts";
 import { type DelegationFacts, type Locks, MIN_HELPER_MINUTES, delegable, helperMinutes } from "@hardness/domain/build";
 import { safe } from "@hardness/domain/shared";
 import { type HelperEventKind, type HelperPayloads, helperEnded } from "@hardness/domain/build";
@@ -101,7 +102,7 @@ export interface HelperRunsDeps {
 
 /** What the end of the run decides over whatever the agent answered (D8, slice 81): the pack runner turns it into an escalation with this reason. */
 export interface HelperEscalation {
-  escalate: "merge_conflict" | "design_budget";
+  escalate: "merge_conflict" | "design_budget" | "guard_blocked";
   reason: string;
 }
 
@@ -240,6 +241,8 @@ export function helperRuns(deps: HelperRunsDeps): HelperRuns {
   async function settle(h: Helper, result: StageResult, minutes: number): Promise<void> {
     // A helper its own controller stopped (`cancel`, the implementer's abort) ends as cancelled, whatever the aborted run reported.
     await row("build.helper_ended", helperEnded(h.slice, h.attempt, h.controller.signal.aborted ? { ...result, outcome: "cancelled" } : result, minutes));
+    // The stage guard blocked the helper's call on an untrusted ticket: the run ends held, whatever the agent answers.
+    if (isGuardBlocked(result) && !escalation) escalation = { escalate: "guard_blocked", reason: `The stage guard blocked a tool call in the ui-designer's run on slice ${h.slice}.` };
     // The helper's own spending can spend the design budget: the run ends in `design_budget`, whatever the agent answers.
     const budget = await deps.facts().then((f) => f.designBudget.spent).catch(() => false);
     if (budget && !escalation) escalation = { escalate: "design_budget", reason: `the design budget is spent: the ui-designer's run on slice ${h.slice} used the last of it; a person decides` };

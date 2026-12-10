@@ -1055,11 +1055,16 @@ export const THREAD_ROLES = {
   shipped: { ours: "PR author", theirs: "reviewer or another person" },
 } as const;
 
-/** Why a stage stopped on purpose: `plan_wrong` the plan cannot be built as written (the planner runs again with the evidence),
- *  `env_broken` the sandbox or toolchain is, `flaky_tests` the tests do not hold still, `too_complex`
- *  the work is bigger than one stage, `undeclared_scope` it needs files or packages the plan did not name, `head_moved` the PR head moved after
- *  the evidence pack was made (Evidence runs again), `design_budget` the card's design budget is spent, `budget` Build's minutes, iterations or tokens are spent (a fact the machine decides, never the agent), `merge_conflict` the ui-designer's commits conflicted with the implementer's twice. */
-export const EscalationReason = z.enum(["plan_wrong", "env_broken", "flaky_tests", "too_complex", "undeclared_scope", "head_moved", "design_budget", "budget", "merge_conflict", "other"]);
+/** Why a stage stopped on purpose.
+ *  `plan_wrong` means the plan cannot be built as written (the planner runs again with the evidence).
+ *  `env_broken` means the sandbox or toolchain is broken. `flaky_tests` means the tests do not hold still.
+ *  `too_complex` means the work is bigger than one stage. `undeclared_scope` means the work needs files or packages the plan did not name.
+ *  `head_moved` means the PR head moved after the evidence pack was made (Evidence runs again).
+ *  `design_budget` means the card used its design budget.
+ *  `budget` means Build used its minutes, iterations or tokens. The machine decides this fact, never the agent.
+ *  `merge_conflict` means the ui-designer's commits conflicted with the implementer's twice.
+ *  `guard_blocked` means the stage guard blocked a tool call on a ticket from outside the team. The gate runs after the stage ends. */
+export const EscalationReason = z.enum(["plan_wrong", "env_broken", "flaky_tests", "too_complex", "undeclared_scope", "head_moved", "design_budget", "budget", "merge_conflict", "guard_blocked", "other"]);
 export type EscalationReason = z.infer<typeof EscalationReason>;
 
 /** The escalation reasons an agent may give, each with what it means, in the words the agent reads.

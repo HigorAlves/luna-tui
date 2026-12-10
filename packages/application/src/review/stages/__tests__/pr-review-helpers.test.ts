@@ -56,6 +56,14 @@ describe("what the gate keeps of the finding_confirm records", () => {
 });
 
 describe("reviewing with the review passes", () => {
+  it("ends held, escalated with guard_blocked, when a pass's guard blocked a call, and posts nothing", async () => {
+    const { run } = setup({ helperRun: async (pack) => (pack === "review_iac" ? { outcome: "escalated", detail: { escalation: "guard_blocked", reason: "The stage guard blocked 1 tool call(s).", guard: { blocked: 1 }, options: [] } } : { outcome: "pass", usage, detail: { answer: { summary: "ok", findings: [] } } }) });
+    const result = await run(context);
+    expect(result.outcome).toBe("escalated");
+    expect(result.detail).toMatchObject({ escalation: "guard_blocked" });
+    expect(result.requested).toBeUndefined();
+  });
+
   it("runs every pass on every PR, and a clean review stays an approve", async () => {
     const { run, ran } = setup();
     const result = await run(context);

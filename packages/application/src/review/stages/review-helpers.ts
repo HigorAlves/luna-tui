@@ -5,6 +5,7 @@
 import { type DecisionOverrides, type EngineId, type Finding, type StageEfforts, type StageEngines, type ReviewContext, type Verdict, REVIEW_HELPER_PACKS, type ReviewHelperPack, ReviewHelperAnswer, mergeDuplicateFindings } from "@hardness/contracts";
 
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
+import { isGuardBlocked } from "@application/shared/guard-blocked.ts";
 import { type Decide, judgeCheck } from "@application/verify/stages/check-decide.ts";
 import { addUsage } from "@application/build/stages/usage.ts";
 
@@ -48,6 +49,8 @@ export interface HelpersOutcome {
   notes: string[];
   /** What the passes cost together: absent when none reported any. */
   usage?: StageResult["usage"];
+  /** The first pass whose guard held the card. The review ends held with this result. */
+  guardBlocked?: StageResult;
 }
 
 /** Passes that run at once when the caller names no number. */
@@ -79,6 +82,7 @@ export async function runHelpers(deps: HelperDeps, context: StageContext, review
 
   const notes: string[] = [];
   let usage: StageResult["usage"];
+  let guardBlocked: StageResult | undefined;
   const helpers = REVIEW_HELPER_PACKS.map((pack, i): HelperRun => {
     const settled = results[i]!;
     if (settled.status === "rejected") {
@@ -87,6 +91,7 @@ export async function runHelpers(deps: HelperDeps, context: StageContext, review
     }
     const result = settled.value;
     usage = addUsage(usage, result.usage);
+    if (isGuardBlocked(result)) guardBlocked ??= result;
     const engine = result.run?.info?.engine;
     if (result.outcome !== "pass") {
       notes.push(`${pack} ${result.outcome === "fail" ? "failed" : result.outcome}: the review went on without it`);
@@ -99,7 +104,7 @@ export async function runHelpers(deps: HelperDeps, context: StageContext, review
     }
     return { pack, ...(engine ? { engine } : {}), outcome: "ok", findings: parsed.data.findings, summary: parsed.data.summary };
   });
-  return { helpers, notes, ...(usage ? { usage } : {}) };
+  return { helpers, notes, ...(usage ? { usage } : {}), ...(guardBlocked ? { guardBlocked } : {}) };
 }
 
 export interface ConfirmDeps {

@@ -11,6 +11,7 @@ import type { PairResult } from "@application/shared/ports/image.ts";
 import type { DesignBudget } from "@hardness/domain/e2e";
 import { type SettledParity, type Unplaced, type Waiver, isWaived, settleParity } from "@hardness/domain/e2e";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
+import { isGuardBlocked } from "@application/shared/guard-blocked.ts";
 import { designRun } from "./design-run.ts";
 import type { ParityRun } from "./e2e.ts";
 
@@ -82,7 +83,7 @@ export async function runDesignParity(deps: DesignParityDeps, context: StageCont
         }
       },
     );
-    if (result.outcome === "escalated" && result.detail?.escalation === "design_budget") return { escalate: { ...result, detail: { ...result.detail, step: "e2e" } } };
+    if ((result.outcome === "escalated" && result.detail?.escalation === "design_budget") || isGuardBlocked(result)) return { escalate: { ...result, detail: { ...result.detail, step: "e2e" } } };
     ran = true;
     spentAfter = after;
     usage = result.usage;

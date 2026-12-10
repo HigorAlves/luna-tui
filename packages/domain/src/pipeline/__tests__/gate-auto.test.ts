@@ -158,10 +158,15 @@ describe("the one table of stops", () => {
   });
 
   it("keeps for people everything an approve grants: a budget, a plan, a design, more Build runs, a fresh loop, a merge, someone else's PR", () => {
-    for (const kind of ["budget", "design_budget", "plan_wrong", "run_cap", "loop_cap", "too_complex", "head_moved", "ship", "pr_route", "aborted", "stopped"] as const) {
+    for (const kind of ["budget", "design_budget", "guard_blocked", "plan_wrong", "run_cap", "loop_cap", "too_complex", "head_moved", "ship", "pr_route", "aborted", "stopped"] as const) {
       expect(STOPS[kind].auto, kind).toBeNull();
       expect(STOPS[kind].person, kind).toMatch(/\S/);
     }
+  });
+
+  it("names a guard_blocked stop as its own kind, and never answers it by itself", () => {
+    expect(stopKindOf(facts({ escalation: "guard_blocked", reason: "The stage guard blocked 1 tool call(s)." }))).toBe("guard_blocked");
+    expect(plan({ facts: facts({ escalation: "guard_blocked", reason: "The stage guard blocked 1 tool call(s)." }) })).toEqual({ autoOff: expect.stringContaining("guard") });
   });
 
   it("gives every machine-answerable stop an instruction the next run can act on", () => {

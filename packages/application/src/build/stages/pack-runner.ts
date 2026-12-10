@@ -74,7 +74,7 @@ export interface AgentDeps {
   imageId?: (image: string) => Promise<string>;
   /** The base stage image. */
   image: string;
-  /** The machine's judge for stage guards (RFC 0012), when its listener is up: its port, whether a Jev credential can run its pack, and the per-run keys. Absent, no guard has a judge. */
+  /** The machine's judge for stage guards (RFC 0012), when its listener is up. It gives its port, whether a Jev credential can run its pack, and the per-run keys. When absent, no guard has a judge. */
   guardJudge?: { port: number; available(): Promise<boolean>; register(taskId: string, trust: Trust): string; revoke(token: string): void };
   /** The machine's own stage guard image (`RUNNER_GUARD_IMAGE`). Absent, no run is guarded (tests). */
   guardImage?: string;
@@ -363,13 +363,13 @@ interface HelperHold {
   escalation?: HelperEscalation | null;
 }
 
-/** The run's result with the helper's part: its state in `detail.helper`, and the escalation the machine's facts decide over whatever the agent answered (D8): `merge_conflict` always, `design_budget` only after a pass. Without a helper the result is returned as it is. */
+/** The run's result with the helper's part. The helper's state goes in `detail.helper`. The machine's facts decide the escalation, whatever the agent answered (D8). `merge_conflict` and `guard_blocked` always apply; `design_budget` applies only after a pass. Without a helper, the function returns the result as it is. */
 function withHelper(result: StageResult, hold: HelperHold): StageResult {
   const status = hold.runs?.status();
   const e = hold.escalation;
   if (!status && !e) return result;
   const detail = { ...result.detail, ...(status ? { helper: status } : {}) };
-  if (e && (e.escalate === "merge_conflict" || result.outcome === "pass")) {
+  if (e && (e.escalate === "merge_conflict" || e.escalate === "guard_blocked" || result.outcome === "pass")) {
     // `escalation` alone is rewritten to `other` by Build; the fact keeps the reason (decideBuildEscalation).
     return { ...result, outcome: "escalated", detail: { ...detail, escalation: e.escalate, escalationFact: e.escalate, reason: e.reason, options: [] } };
   }
@@ -998,7 +998,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // The mode is the policy's for the card's trust. Mode `off` or a missing image gives none. A resumed run re-attaches to the guard it started with.
   const askedGuardBase = stageGuardOf({ pack: found, engineRuntime: resolveEngine(choice.engine).runtime, relayed: credential.relay !== undefined, image: deps.guardImage, bounds: policy.bounds, trust, journalDir: join(runDir, "guard") });
   // The guard's judge. A new guard gets one when the machine serves a judge and a Jev credential can run its pack.
-  // Without one, the guard has no judge. An untrusted ticket's block severity then drops one step, from high to medium, so the scan alone blocks the findings that the judge would have weighed.
+  // Without one, the guard has no judge. Then the block severity of an untrusted ticket drops one step, from high to medium.
+  // So the scan alone blocks the findings that the judge would have weighed.
   const judged = askedGuardBase !== null && !resume && deps.guardJudge !== undefined && (await deps.guardJudge.available().catch(() => false));
   const askedGuard = askedGuardBase && !judged && !resume && trust === "untrusted" && askedGuardBase.blockSeverity === "high" ? { ...askedGuardBase, blockSeverity: "medium" as const } : askedGuardBase;
   const egress = deps.egress
@@ -1114,11 +1115,6 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     if (!broken) throw error;
     return { outcome: "escalated", detail: broken };
   }
-  // The helper's end (RFC 0013, D7, D8): after a pass its commits are picked onto the branch and put in the folder, before the run's own commits are taken in below; after anything else it is cancelled.
-  if (helperCoordinator) {
-    const ended = sandbox.aborted || sandbox.timedOut || sandbox.stuck ? "fail" : await peekOutcome(deps.fs, join(runDir, "out", STAGE_FILE.result));
-    helperHold.escalation = await helperCoordinator.afterRun(ended).catch((error: Error) => (void context.note?.(`the helper's end failed: ${safe(error.message).slice(0, 200)}`).catch(() => {}), null));
-  }
   // A run that had secrets: what its tools wrote into the files it left is cleaned before anything reads the packet, and every string of
   // what is ingested below is cleaned where it is made.
   const known = { ...(extra.redactValues ?? {}), ...(secretValues ?? {}) };
@@ -1127,7 +1123,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   if (hasSecrets) await deps.fs.redactFiles(join(runDir, "out", "files"), redact);
   for (const payload of blockedPayloads(sandbox.blocked, "stage")) await Promise.resolve(context.emit?.("sandbox.egress_blocked", payload)).catch(() => {});
   // The guard's journal, read now while the run's folder is still there. Each entry is a card event. The outcome is not changed here.
-  if (sandbox.guard) await recordGuardJournal(deps, sandbox.guard.journalPath, context);
+  const guardEntries: GuardEntry[] = sandbox.guard ? await recordGuardJournal(deps, sandbox.guard.journalPath, context) : [];
 
   const base: StageResult = {
     outcome: "fail",
@@ -1156,6 +1152,30 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     const detail = { error, ...extraDetail, ...(ledger ? { ledger } : {}), ...(pushes.attempted ? { pushes } : {}) };
     return dirty({ ...base, detail: hasSecrets ? (redactDeep(detail, redact) as Record<string, unknown>) : detail });
   };
+
+  // The gate. A ticket from outside the team whose guard blocked a call is held for a person. Nothing is imported or ingested.
+  // The machine reads the journal after the container ended, so the gate is not live. A trusted ticket only had the events above.
+  const blockedCalls = guardEntries.filter((entry) => entry.verdict === "blocked").length;
+  const guardHeld = trust === "untrusted" && blockedCalls > 0;
+  // The helper's end (RFC 0013, D7, D8). After a pass, the machine picks the helper's commits onto the branch and puts them in the folder.
+  // This happens before the machine takes in the run's own commits below. After any other end, the machine cancels the helper.
+  // A run that the guard holds is a failed run here: no helper commit lands on a card that waits for a person.
+  if (helperCoordinator) {
+    const ended = guardHeld || sandbox.aborted || sandbox.timedOut || sandbox.stuck ? "fail" : await peekOutcome(deps.fs, join(runDir, "out", STAGE_FILE.result));
+    helperHold.escalation = await helperCoordinator.afterRun(ended).catch((error: Error) => (void context.note?.(`the helper's end failed: ${safe(error.message).slice(0, 200)}`).catch(() => {}), null));
+  }
+  if (guardHeld) {
+    return {
+      ...base,
+      outcome: "escalated",
+      detail: {
+        escalation: "guard_blocked",
+        reason: `The stage guard blocked ${blockedCalls} tool call(s).`,
+        guard: { blocked: blockedCalls },
+        options: ["read the guard events on the ticket, then retry the stage", "abandon the ticket"],
+      },
+    };
+  }
 
   // A nested repository (a `.git` below the folder's top level) is data no host git may read: with a gitlink for it git would start a
   // child in it and read its own configuration. The walk follows no link; what it finds is removed by plain file removal, and the run fails.

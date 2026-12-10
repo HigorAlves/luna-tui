@@ -25,6 +25,7 @@ export type StopKind =
   | "plan_wrong"
   | "head_moved"
   | "design_budget"
+  | "guard_blocked"
   | "budget"
   | "run_cap"
   | "loop_cap"
@@ -61,6 +62,8 @@ export const STOPS: Record<StopKind, Stop> = {
   plan_wrong: { auto: null, suggest: "", fault: "change", person: "a plan found wrong: only a person approves a plan" },
   head_moved: { auto: null, suggest: "", fault: "change", person: "the branch moved after the evidence was made: a person looks first" },
   design_budget: { auto: null, suggest: "", fault: "change", person: "a spent design budget: only a person grants more" },
+  // The stage guard blocked a tool call on a ticket from outside the team: only a person reads the guard events and decides.
+  guard_blocked: { auto: null, suggest: "", fault: "change", person: "the stage guard blocked a tool call on an untrusted ticket: a person reads the guard events first" },
   budget: { auto: null, suggest: "", fault: "unknown", person: "a spent budget: only a person raises a ceiling" },
   run_cap: { auto: null, suggest: "", fault: "change", person: "the card used all its Build runs: more runs are a person's call" },
   loop_cap: { auto: null, suggest: "", fault: "change", person: "the same loop failed several times: a person looks at why" },
