@@ -18,7 +18,7 @@ export interface RepoMapOptions {
   file?: string;
 }
 
-/** How deep under the repos dir the scan looks: `Developer/projects/orc` is two, `Developer/work/org/repo` three. */
+/** How deep under the repos dir the scan looks: `Developer/projects/orc` is two, `Developer/work/orchid/app` three. */
 const SCAN_DEPTH = 3;
 const SKIP = new Set(["node_modules", "target", "dist", "build", "vendor"]);
 
