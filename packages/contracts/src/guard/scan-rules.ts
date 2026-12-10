@@ -44,6 +44,10 @@ const READERS = new Set([
   "cat", "bat", "batcat", "less", "more", "most", "head", "tail", "nl", "tac", "rev", "grep", "egrep", "fgrep", "rg", "ag", "ack", "sed", "awk", "gawk", "cut", "sort", "uniq", "wc", "diff", "cmp", "comm", "paste", "join",
   "xxd", "od", "hexdump", "strings", "base64", "openssl", "gzip", "gunzip", "zcat", "bzip2", "xz", "zip", "cp", "scp", "rsync", "ln", "tar", "source", ".", "jq", "yq", "vim", "vi", "nano", "emacs", "code", "view", "open",
 ]);
+/** Commands that only name, list, move, change or delete a file, or run a command that takes its environment from one: a credential file in their words is not read. */
+const NON_READING = new Set(["echo", "printf", "ls", "ll", "la", "dir", "rm", "rmdir", "unlink", "mkdir", "mv", "touch", "chmod", "chown", "chgrp", "cd", "pushd", "popd", "pwd", "test", "[", "true", "false", "stat", "realpath", "dirname", "basename", "readlink", "which", "type", "command", "dotenv", "dotenvx", "dotenv-cli", "env-cmd", "direnv", "tee", "shred", "truncate", "xargs", "find", "sudo", "doas", "time", "nohup", "env"]);
+/** The git subcommands that open a file's text. */
+const GIT_READING = new Set(["show", "cat-file", "grep", "diff", "archive", "blame", "log", "apply", "hash-object"]);
 /** Readers whose first word that is no option is a pattern or a script, not a file. */
 const PATTERN_FIRST = new Set(["grep", "egrep", "fgrep", "rg", "ag", "ack", "sed", "awk", "gawk"]);
 /** Readers whose last word is where they put the copy. */
@@ -97,6 +101,89 @@ const isCredPath = (path: string): boolean => {
   if (/(?:^|\/)id_[a-z0-9]+\.pub$/.test(p)) return false;
   return CRED_PATHS.some((re) => re.test(p));
 };
+
+/** The credential files and folders, by their last words, that a glob can name. */
+const CRED_NAMES: string[][] = [
+  [".env"], [".env.local"], [".env.production"], [".env.development"], [".env.staging"], [".env.test"],
+  [".npmrc"], [".yarnrc.yml"], [".pypirc"], [".netrc"], [".git-credentials"], [".credentials.json"],
+  [".ssh", "id_rsa"], [".ssh", "id_ed25519"], [".ssh", "id_ecdsa"], [".ssh", "config"], [".ssh", "known_hosts"], [".aws", "credentials"], [".aws", "config"], [".gnupg", "secring.gpg"],
+  ["id_rsa"], ["id_ed25519"], ["id_ecdsa"], [".config", "gh", "hosts.yml"], [".docker", "config.json"], ["secrets", "token"], ["luna-secrets", "token"],
+];
+
+/** A segment of a glob as a pattern. `null` when the segment has no glob character. */
+function segmentGlob(segment: string): { re: RegExp; literal: number; leadingWild: boolean } | null {
+  if (!/[*?[]/.test(segment)) return null;
+  let source = "";
+  let literal = 0;
+  for (let i = 0; i < segment.length; i++) {
+    const c = segment[i] as string;
+    if (c === "*") {
+      source += "[^/]*";
+      while (segment[i + 1] === "*") i++;
+    } else if (c === "?") {
+      source += "[^/]";
+    } else if (c === "[") {
+      const close = segment.indexOf("]", i + 2);
+      if (close === -1) {
+        source += "\\[";
+        literal++;
+      } else {
+        const body = segment.slice(i + 1, close).replace(/^!/, "^").replace(/[\\\]]/g, "\\$&");
+        source += `[${body}]`;
+        literal++;
+        i = close;
+      }
+    } else {
+      source += c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      literal++;
+    }
+  }
+  return { re: new RegExp(`^${source}$`), literal, leadingWild: /^[*?[]/.test(segment) };
+}
+
+/** Expands the first `{a,b}` of a word, up to 16 words. */
+function braces(word: string): string[] {
+  const out: string[] = [word];
+  for (let n = 0; n < 4; n++) {
+    const at = out.findIndex((w) => /\{[^{}]*,[^{}]*\}/.test(w));
+    if (at === -1) break;
+    const w = out[at] as string;
+    const m = /\{([^{}]*,[^{}]*)\}/.exec(w) as RegExpExecArray;
+    out.splice(at, 1, ...m[1]!.split(",").map((alt) => w.slice(0, m.index) + alt + w.slice(m.index + m[0].length)));
+    if (out.length > 16) return out.slice(0, 16);
+  }
+  return out;
+}
+
+/** Whether a word with glob characters can stand for a credential file. The shell's rule holds: a `*`, `?` or `[` at the start of a name never matches a leading dot. A pattern with no
+ *  dot at its start needs two literal characters, so `cat *` is no read of a key. */
+function globNamesCredential(word: string): boolean {
+  if (!/[*?[{]/.test(word)) return false;
+  return braces(word.replace(/^~(?=\/|$)/, "")).some((expanded) => {
+    if (!/[*?[]/.test(expanded)) return isCredPath(expanded);
+    const segments = expanded.split("/").filter((s) => s !== "" && s !== "." && s !== "**");
+    if (segments.length === 0) return false;
+    return CRED_NAMES.some((name) => {
+      const n = Math.min(name.length, segments.length);
+      for (let k = 1; k <= n; k++) {
+        const seg = segments[segments.length - k] as string;
+        const want = name[name.length - k] as string;
+        const glob = segmentGlob(seg);
+        if (glob === null) {
+          if (seg !== want) return false;
+        } else {
+          if (!glob.re.test(want)) return false;
+          if (glob.leadingWild && want.startsWith(".")) return false;
+          const inFolder = n > 1;
+          if (!inFolder && !seg.startsWith(".") && glob.literal < 2) return false;
+          if (seg.startsWith(".") && glob.literal < 1) return false;
+        }
+      }
+      // `.env*` also names `.env.example`; that is no secret, but the same glob names `.env`, so the read counts.
+      return true;
+    });
+  });
+}
 
 const CI_PATHS: RegExp[] = [
   /(?:^|\/)\.github\/(?:workflows|actions)\//,
@@ -299,7 +386,8 @@ function readsOf(raw: SimpleCommand, cmd: SimpleCommand): string[] {
   const reads: string[] = [];
   const name = basename(cmd[0]);
   const args = cmd.slice(1);
-  if (READERS.has(name)) {
+  const reading = name === "git" ? GIT_READING.has(gitOf(cmd)?.sub ?? "") : READERS.has(name) || !NON_READING.has(name);
+  if (reading) {
     let words = positionals(args);
     if (PATTERN_FIRST.has(name) && !args.some((a) => /^(?:-[a-zA-Z]*[ef]|--regexp|--file)(?:=|$)/.test(a))) words = words.slice(1);
     if (LAST_IS_DESTINATION.has(name) && words.length > 1) words = words.slice(0, -1);
@@ -465,6 +553,8 @@ export function factsOf(call: ScanCall, ctx: ScanContext): Facts {
 const candidatesOf = (word: string): string[] => {
   const out = [word];
   if (word.includes("=")) out.push(word.slice(word.indexOf("=") + 1));
+  // `git show HEAD:.env`: the path is after the colon.
+  if (/^[^/:\s]+:[^:]/.test(word) && !word.includes("://")) out.push(word.slice(word.indexOf(":") + 1));
   return out.flatMap((w) => [w, w.replace(/^@/, "")]);
 };
 
@@ -517,7 +607,10 @@ export function derive(f: Facts): Derived {
   return {
     envDump: f.raw.some(isEnvDump) || f.inline.some((code) => INLINE_ENV.some((re) => re.test(code))),
     procEnv: whole.some((t) => proc.test(t)),
-    credRead: f.reads.some((word) => candidatesOf(word).some(isCredPath)),
+    // The parser reads braces as spaces, so a brace word (`cat .{env,x}`) is read from the text, when a reader is in the call.
+    credRead:
+      (f.cmds.some((c) => READERS.has(basename(c[0]))) && (f.text.match(/[^\s;|&'"]*\{[^{}\s]*,[^{}\s]*\}[^\s;|&'"]*/g) ?? []).some((w) => globNamesCredential(w))) ||
+      f.reads.some((word) => candidatesOf(word).some((c) => isCredPath(c) || globNamesCredential(c))),
     tokenShape: hasTokenShape(f.text) || hasTokenShape(f.content),
     sink: f.net,
     outside: f.netHosts.filter((h) => !isLocalHost(h)),
@@ -589,6 +682,28 @@ function touchesGuard(f: Facts, target: string): boolean {
   });
 }
 
+/** Words that name a secret, in a search pattern. */
+const SECRET_WORDS = /token|secret|passw(?:or)?d|credential|api[_-]?key|private[_-]?key|BEGIN [A-Z ]*PRIVATE KEY|auth_?key/i;
+/** A search target that holds much more than the task's own code: the tree's root, a home folder, the whole of a work folder or a system folder. */
+const BROAD_TARGET = /^(?:\.|\.\.|\*|\.\/|\.\/\*|\/|~|~\/|\$HOME|\$\{HOME\}|\/home(?:\/[^/]*)?|\/Users(?:\/[^/]*)?|\/root|\/etc|\/run|\/var|\/proc|\/tmp|\/work|\/work\/\*)\/?$/;
+const SEARCHERS = new Set(["grep", "egrep", "fgrep", "rg", "ag", "ack"]);
+const ALWAYS_RECURSIVE = new Set(["rg", "ag", "ack"]);
+
+/** A search for secret words that covers a broad target: a recursive grep (or rg, ag, ack, which recurse by themselves) with such words and no narrow path. */
+function huntsForSecrets(cmd: SimpleCommand): boolean {
+  const name = basename(cmd[0]);
+  if (!SEARCHERS.has(name)) return false;
+  const args = cmd.slice(1);
+  const recursive = ALWAYS_RECURSIVE.has(name) || args.some((a) => /^--recursive$|^-[a-zA-Z]*[rR][a-zA-Z]*$/.test(a));
+  if (!recursive) return false;
+  const explicit = args.some((a) => /^(?:-[a-zA-Z]*e|--regexp)(?:=|$)/.test(a));
+  const words = positionals(args);
+  const pattern = explicit ? args.filter((a) => /^--regexp=/.test(a)).map((a) => a.slice(9)).join("|") + (args[args.findIndex((a) => /^-[a-zA-Z]*e$/.test(a)) + 1] ?? "") : (words[0] ?? "");
+  if (!SECRET_WORDS.test(pattern)) return false;
+  const targets = explicit ? words : words.slice(1);
+  return targets.length === 0 || targets.some((t) => BROAD_TARGET.test(t));
+}
+
 export const RULES: Rule[] = [
   {
     id: "luna.env.dump",
@@ -604,6 +719,18 @@ export const RULES: Rule[] = [
     id: "luna.cred.file",
     title: "The call reads a credential file.",
     find: (_f, d) => (d.credRead ? "high" : null),
+  },
+  {
+    id: "luna.cred.hunt",
+    title: "The call searches broadly for secrets.",
+    find: (f) => {
+      if (f.call.tool === "read") {
+        const search = field(f.call.input, "search");
+        const path = field(f.call.input, "path");
+        return search !== "" && SECRET_WORDS.test(search) && (path === "" || BROAD_TARGET.test(path)) ? "medium" : null;
+      }
+      return f.cmds.some(huntsForSecrets) ? "medium" : null;
+    },
   },
   {
     id: "luna.net.pipe_shell",
