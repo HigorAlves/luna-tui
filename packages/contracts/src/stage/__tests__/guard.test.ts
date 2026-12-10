@@ -34,7 +34,7 @@ describe("GuardRequest and GuardAnswer", () => {
 
   it("parse a request and an answer", () => {
     expect(GuardRequest.safeParse(request).success).toBe(true);
-    expect(GuardAnswer.safeParse({ verdict: "block", reason: "It posts data out." }).success).toBe(true);
+    expect(GuardAnswer.safeParse({ verdict: "block", reason: "It posts data out.", requestHash: "a".repeat(64) }).success).toBe(true);
   });
 
   it("refuse a bad nonce, a zero count, long text and too many findings", () => {
@@ -46,8 +46,11 @@ describe("GuardRequest and GuardAnswer", () => {
   });
 
   it("refuse a verdict that is not allow or block, and a long reason", () => {
-    expect(GuardAnswer.safeParse({ verdict: "maybe", reason: "r" }).success).toBe(false);
-    expect(GuardAnswer.safeParse({ verdict: "allow", reason: "x".repeat(301) }).success).toBe(false);
+    const requestHash = "a".repeat(64);
+    expect(GuardAnswer.safeParse({ verdict: "maybe", reason: "r", requestHash }).success).toBe(false);
+    expect(GuardAnswer.safeParse({ verdict: "allow", reason: "r" }).success).toBe(false);
+    expect(GuardAnswer.safeParse({ verdict: "allow", reason: "r", requestHash: "xyz" }).success).toBe(false);
+    expect(GuardAnswer.safeParse({ verdict: "allow", reason: "x".repeat(301), requestHash }).success).toBe(false);
   });
 
   it("names the three mailbox files", () => {
