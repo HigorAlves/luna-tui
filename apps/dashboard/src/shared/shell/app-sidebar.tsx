@@ -15,6 +15,7 @@ import {
 import Link from "next/link"
 import { BoardSidebarSections } from "@/features/board"
 import { usePathname } from "next/navigation"
+import { Suspense } from "react"
 import { AppBrand } from "./app-brand"
 import { NAV_SECTIONS, navItemFor } from "./nav.const"
 
@@ -51,7 +52,12 @@ export function AppSidebar() {
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
-        {current?.href === "/dashboard/board" && <BoardSidebarSections />}
+        {current?.href === "/dashboard/board" && (
+          // The sections read the URL's search params, which needs its own Suspense boundary to prerender.
+          <Suspense>
+            <BoardSidebarSections />
+          </Suspense>
+        )}
       </SidebarContent>
       <SidebarRail />
     </Sidebar>
