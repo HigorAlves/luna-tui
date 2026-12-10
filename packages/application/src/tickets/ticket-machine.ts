@@ -638,7 +638,7 @@ export class TicketMachine implements TicketIntake {
     const origin = row.canonical;
     const port = this.deps.port(origin.tool, row.site);
     const prefix = `${split.id}:`;
-    // A child of an origin that runs untrusted (a stranger's ticket, or a released one) carries text that came from it, so it runs untrusted too. An unread association counts as untrusted.
+    // A child of an untrusted origin (a stranger's ticket, or a released one) carries text from it. The child runs untrusted too. An unread association counts as untrusted.
     const inherit: Inherit = { released: row.machineLinks.find((l) => l.kind === "safety_released")?.target ?? null, untrusted: trustOf({ source: sourceOfRow(row, (await this.withAssociation(origin)).ticket) }) === "untrusted" };
     // A card-less split: the floor is the origin's assessed blast radius, never below medium (a card's split passes its own).
     const lastBlast = (row.assessments.at(-1) as { blastRadius?: unknown } | undefined)?.blastRadius;
@@ -890,7 +890,7 @@ function heldGuard(row: TicketRow): void {
 /**
  * The lookups of the pipeline by the source of a card. They are the second line of the screen, at the one place where every card is made.
  * `sourceHeld` is true while the ticket behind the source is held or archived.
- * It is `site_required` for a bare Jira key that two sites hold: the machine cannot tell which ticket the source names, so it holds the source.
+ * It is `site_required` for a bare Jira key that two sites hold. The machine cannot tell which ticket the source names, so it holds the source.
  * `sourceReleased` is true while a person has released it. The card then runs untrusted, whatever made it: a tap or an auto intake.
  */
 export function sourceLookups(store: Pick<TicketStore, "get">): { sourceHeld: (source: TaskSource | null) => Promise<boolean | "site_required">; sourceReleased: (source: TaskSource | null) => Promise<boolean> } {

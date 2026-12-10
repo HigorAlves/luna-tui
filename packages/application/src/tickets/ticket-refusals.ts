@@ -28,7 +28,7 @@ export class NotHeldError extends TicketRefusal {
   }
 }
 
-/** A person tried to release a ticket on a hash that is not the text the screen read last, or the text the store holds now. The ticket changed since the person read it. */
+/** A person released a ticket with a stale hash. It names neither the text the screen read last nor the text the store holds now. The ticket changed since the person read it. */
 export class SafetyChangedError extends TicketRefusal {
   constructor(key: string) {
     super(`${key.slice(0, 80)} changed since you read it: read it again before you release it`);

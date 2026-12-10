@@ -2577,7 +2577,7 @@ export class Pipeline {
           repoPath: task.repoPath,
           stages: task.stages,
           noJiraDetection: true,
-          // A child of a card that runs untrusted (a stranger's, or a released one) carries text that came from it: it runs untrusted too, though it has no ticket of its own.
+          // A child of an untrusted card (a stranger's, or a released one) carries text from it. The child runs untrusted too, though it has no ticket of its own.
           ...(trustOf(task) === "untrusted" ? { source: { kind: "luna" as const, by: "person" as const, untrustedOrigin: true } } : {}),
           originMachine: "automation",
           hints: { size: sizeBucketOf(kid.est_loc) },
