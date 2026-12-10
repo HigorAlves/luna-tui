@@ -11,10 +11,13 @@
 // credential. The machine revokes it when the run's network goes.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { type GuardAnswer, type GuardRequest, PACKS } from "@hardness/contracts";
+import { type GuardRequest, PACKS } from "@hardness/contracts";
 import { type Trust, safe } from "@hardness/domain/shared";
 
 import { type PackRunsPort, ownCalls } from "@application/agents/pack-runs.ts";
+import type { RunGuardJudge } from "@application/shared/ports/sandbox.ts";
+
+export type { RunGuardJudge };
 
 /** Calls one run's guard may make to the judge; past it the endpoint declines the call (200, `block`, for any trust). */
 export const JUDGE_MAX_CALLS = 5;
@@ -32,13 +35,6 @@ export interface GuardJudgePort {
   revoke(token: string): void;
 }
 
-/** One run's entry to the judge for the factory's guard requests (RFC 0012, Track C). Its calls count with the run's SafeAgents token. */
-export interface RunGuardJudge {
-  /** `taskText` is the machine's own copy of the task, never the container's. The answer is always a verdict. */
-  review(request: GuardRequest, taskText: string): Promise<GuardAnswer>;
-  /** Ends the run's hold on the count. Call it once, when the run ends. */
-  close(): void;
-}
 
 /**
  * The judge answers 401 for a key it does not know, and 503 for a pack that failed or was too slow. Both are the machine's faults.

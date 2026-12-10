@@ -111,15 +111,18 @@ export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stu
   };
   /** Ship's review-loop decisions run through PackRuns as the `ship` client: bound once it exists. */
   const shipDecisions: { decide: ShipDecide | null } = { decide: null };
-  /** The stage guards' judge (RFC 0012). A run asks for a key. The judge gives a key only when its listener is up and a Jev credential can run the pack. The listener binds it in packs.ts, once PackRuns exists. */
+  /** The stage guards' judge (RFC 0012). A run asks for a key. The judge gives a key only when its listener is up and a Jev credential can run the pack. The listener binds it in packs.ts, once PackRuns exists.
+   *  The factory's gate needs no listener: `availableFor("factory")` is true when the judge exists and a Jev credential can run the pack. */
   const guardJudge: GuardJudgeLink = {
     current: null,
     server: null,
     facade: {
       port: config.guardJudgePort,
-      available: async () => guardJudge.current !== null && (await credentials.check("jev")).available,
-      register: (taskId, trust) => guardJudge.current!.register(taskId, trust),
+      available: async () => guardJudge.current !== null && guardJudge.server !== null && (await credentials.check("jev")).available,
+      availableFor: async () => guardJudge.current !== null && (await credentials.check("jev")).available,
+      register: (taskId, trust, runId) => guardJudge.current!.register(taskId, trust, runId),
       revoke: (token) => guardJudge.current?.revoke(token),
+      openRun: (runId, taskId, trust) => guardJudge.current!.openRun(runId, taskId, trust),
     },
   };
   /** Where each `owner/name` lives on this machine, for GitHub intake and the PR inbox alike. */

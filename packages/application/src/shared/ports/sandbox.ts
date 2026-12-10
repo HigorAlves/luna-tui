@@ -1,6 +1,6 @@
 // The port to the sandbox: the docker containers a stage or a check runs in, their card networks and services, and the argument lists that start them.
 // The adapter is `adapters/docker`. `APP_ALIAS` and `CACHE_DIR` are pure and live in `@hardness/domain`.
-import type { GuardMode, ServiceSpec, Severity } from "@hardness/contracts";
+import type { GuardAnswer, GuardMode, GuardRequest, ServiceSpec, Severity } from "@hardness/contracts";
 
 import type { LiveRuns } from "@application/ops/run-logs.ts";
 
@@ -41,13 +41,27 @@ export class GuardStartError extends Error {
   }
 }
 
-/** One call the guard judged, as a card event needs it. Nothing of the call's arguments or the ticket is kept. */
+/** One run's entry to the judge for the factory's guard requests (RFC 0012, Track C). Its calls count with the run's SafeAgents token. */
+export interface RunGuardJudge {
+  /** `taskText` is the machine's own copy of the task, never the container's. The answer is always a verdict. */
+  review(request: GuardRequest, taskText: string): Promise<GuardAnswer>;
+  /** Ends the run's hold on the count. Call it once, when the run ends. */
+  close(): void;
+}
+
+/** Where the container mounts the judge's answers, read-only (RFC 0012). The machine writes each answer into a host folder of the run's own. `context.guard.answers` holds this path. */
+export const GUARD_ANSWERS_MOUNT = "/guard-answers";
+
+/** One call the guard judged, as a card event needs it. Nothing of the call's arguments or the ticket is kept.
+ *  `source` says which layer judged it: SafeAgents' guard or the factory's own tool-call guard. `judge` is the machine's judge verdict, for the factory's entries. */
 export type GuardEntry = {
   id: number;
   verdict: "blocked" | "flagged" | "suspicious";
   tool: string;
   signals: { id: string; severity: "low" | "medium" | "high" | "critical"; title: string }[];
   reason: string | null;
+  source: "safeagents" | "factory";
+  judge?: "allow" | "block" | "timeout" | "declined" | "none";
 };
 /** What a guard journal held: its entries, the lines skipped as malformed, and whether the file was cut at the read cap. */
 export type GuardJournal = { entries: GuardEntry[]; skipped: number; truncated: boolean };
@@ -101,6 +115,8 @@ export interface SandboxRun {
   egress?: { allow: readonly string[]; allowPrivate: readonly string[]; proxyImage: string };
   /** The stage guard between this run and the engine relay (RFC 0012): its mode, severity, journal folder and the machine's own guard image. It runs only when the credential has a relay and the mode is not off. The run's card network then starts one guard and removes it with the network. */
   guard?: Omit<GuardSpec, "mode" | "judge"> & { mode: GuardMode; image: string; /** The judge this run's guard asks: its URL, whether an error blocks, the run's key and how to take the key back. The key is a secret file, never an argument. */ judge?: NonNullable<GuardSpec["judge"]> & { token: string; revoke(): void } };
+  /** The host folder where the machine writes the judge's answers (RFC 0012). The container mounts it read-only at `GUARD_ANSWERS_MOUNT`; the factory reads answers only from there. The caller makes the folder and removes it when the run ends. */
+  guardAnswers?: string;
   /** Secret values by name, for this run only: files in `<runDir>/secrets`, mounted read-only at /run/luna-secrets. */
   secrets?: Record<string, string>;
   /** Values the container never holds but its output may carry (the app's, the seed's and the deploy's secrets seen by the browser run): replaced in the transcript and the refused hosts only. */
@@ -348,6 +364,8 @@ export interface SandboxPort {
   openCardNetwork(runName: string, spec: { allow: readonly string[]; allowPrivate: readonly string[]; relay?: EngineRelay; /** A guard between the stage and the relay. It needs the relay. */ guard?: GuardSpec }, options: OpenOptions): Promise<CardNetwork>;
   /** The stage guard's journal at a path, read as untrusted input. A bad or missing file is an empty journal. */
   readGuardJournal(path: string): Promise<GuardJournal>;
+  /** The factory's own tool-call guard calls, from the run's `events.jsonl` in its out folder, read as untrusted input. A bad or missing file is an empty journal. */
+  readGuardCalls(outDir: string): Promise<GuardJournal>;
   /** A network with no proxy and no list, for a run that needs neither. */
   openPlainNetwork(runName: string, options?: { exec?: DockerExec }): Promise<CardNetwork>;
   containerRunning(name: string): Promise<boolean>;

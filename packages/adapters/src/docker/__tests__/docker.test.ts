@@ -156,6 +156,13 @@ describe("sandboxArgs", () => {
     expect(args.filter((_, i) => args[i - 1] === "-v" && _.startsWith("/g/.git"))).toEqual(["/g/.git:/g/.git:ro"]);
   });
 
+  it("mounts the judge's answer folder read-only at /guard-answers, and only for a run that has one", () => {
+    const args = sandboxArgs(run({ guardAnswers: "/state/runs/r1/guard-answers" }), "/i", "/o");
+    expect(args).toContain("/state/runs/r1/guard-answers:/guard-answers:ro");
+    expect(args.filter((a) => a.includes("/guard-answers"))).toEqual(["/state/runs/r1/guard-answers:/guard-answers:ro"]);
+    expect(sandboxArgs(run(), "/i", "/o").join(" ")).not.toContain("guard-answers");
+  });
+
   it("sizes the container from the run's limits, two CPUs and four gigabytes by default, keeping the process limit", () => {
     const flags = (args: string[]) => args.join(" ");
     expect(flags(sandboxArgs(run(), "/i", "/o"))).toContain("--memory 4g --cpus 2 --pids-limit 1024");

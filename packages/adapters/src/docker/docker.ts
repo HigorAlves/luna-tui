@@ -12,7 +12,7 @@ import { createHash, randomUUID } from "node:crypto";
 
 import type { ServiceSpec } from "@hardness/contracts";
 
-import type { CredentialMount, RunCredential } from "@hardness/application/shared";
+import { GUARD_ANSWERS_MOUNT, type CredentialMount, type RunCredential } from "@hardness/application/shared";
 import { hostRedactor, secretRedactor } from "@hardness/domain/shared";
 import { CACHE_DIR } from "@hardness/domain/sandbox";
 import type { SecretStore } from "@hardness/application/projects";
@@ -270,6 +270,8 @@ export function sandboxArgs(run: SandboxRun, inDir: string, outDir: string): str
   if (run.sessionMount) args.push("-v", `${run.sessionMount}:/session`);
   for (const mount of run.credential.mounts) args.push("-v", `${mount.host}:${mount.container}${mount.readOnly ? ":ro" : ""}`);
   for (const mount of run.mounts ?? []) args.push("-v", `${mount.host}:${mount.container}${mount.readOnly ? ":ro" : ""}`);
+  // The judge's answers (RFC 0012): a host folder of the run's own, read-only in the container, so the stage cannot write an answer.
+  if (run.guardAnswers) args.push("-v", `${run.guardAnswers}:${GUARD_ANSWERS_MOUNT}:ro`);
   const secretNames = Object.keys(stageSecrets(run));
   if (secretNames.length > 0) args.push(...secretsMount(join(run.runDir, "secrets")));
   args.push(...cacheArgs(run.cacheVolume));

@@ -316,7 +316,7 @@ describe("agent stages through packs", () => {
     describe("the judge", () => {
       const registered: Array<[string, string]> = [];
       const revoked: string[] = [];
-      const judgeDeps = (available = true) => ({ port: 4319, available: async () => available, register: (taskId: string, trust: string) => (registered.push([taskId, trust]), "tok-1"), revoke: (token: string) => void revoked.push(token) });
+      const judgeDeps = (available = true) => ({ port: 4319, available: async () => available, availableFor: async () => available, openRun: () => ({ review: async () => ({ verdict: "allow" as const, reason: "ok" }), close: () => {} }), register: (taskId: string, trust: string) => (registered.push([taskId, trust]), "tok-1"), revoke: (token: string) => void revoked.push(token) });
       const egressSeen: Array<Record<string, unknown>> = [];
       const egress = { for: async (request: Record<string, unknown>) => (egressSeen.push(request), { allow: [], allowPrivate: request.judgePort ? [`host.docker.internal:${request.judgePort}`] : [], proxyImage: "img" }) };
       beforeEach(() => {
@@ -1962,9 +1962,9 @@ describe("the stage guard's journal", () => {
     const emitted = await emittedOf([line(1, "blocked", "Bash"), line(2, "flagged", "Read"), line(3, "suspicious", "Write")]);
     const signals = [{ id: "env.read", severity: "high", title: "Reads the environment" }];
     expect(emitted).toEqual([
-      ["guard.blocked", { id: 1, tool: "Bash", signals, reason: "why 1" }],
-      ["guard.flagged", { id: 2, tool: "Read", signals, reason: "why 2" }],
-      ["guard.suspicious", { id: 3, tool: "Write", signals, reason: "why 3" }],
+      ["guard.blocked", { id: 1, tool: "Bash", source: "safeagents", signals, reason: "why 1" }],
+      ["guard.flagged", { id: 2, tool: "Read", source: "safeagents", signals, reason: "why 2" }],
+      ["guard.suspicious", { id: 3, tool: "Write", source: "safeagents", signals, reason: "why 3" }],
     ]);
     const text = JSON.stringify(emitted);
     expect(text).not.toContain("sk-SECRET-123");
@@ -2912,5 +2912,182 @@ describe("the implementer's side of the ui-designer (RFC 0013, phase 5)", () => 
     const result = await run({ helperRuns: c.factory }, withPlan(apiPlan));
     expect(result.detail).not.toHaveProperty("helper");
     expect(c.calls).toEqual([]);
+  });
+});
+
+describe("the tool-call guard on the machine (RFC 0012, Track C)", () => {
+  const bounds = (trusted: string, untrusted: string, severity = "high") => ({ notes: [], egress: [], image: [], seccomp: null, runtime: { default: "runc", untrusted: "runc" }, maxPids: 1024, splitCache: true, guard: { trusted, untrusted, blockSeverity: severity } });
+  const stranger = (ctx: StageContext): StageContext => ({ ...ctx, task: { ...ctx.task, id: `tg-${Math.random()}`, source: { kind: "github", repo: "o/a", number: 9, url: "u", authorAssociation: "NONE" } } as unknown as TaskRow });
+  const withPolicy = (b: ReturnType<typeof bounds>, sandbox: (run: SandboxRun) => Promise<SandboxResult>, over: Partial<AgentDeps> = {}): AgentDeps => ({ ...deps(sandbox), policies: { for: async () => ({ ...DEFAULT_POLICY, bounds: b }) } as never, ...over });
+  const guardIn = (run: SandboxRun) => (run.input as unknown as StageInput).context.guard;
+  const call = (over: Record<string, unknown> = {}) => JSON.stringify({ kind: "guard.call", at: "2026-01-01T00:00:00Z", payload: { id: "t1", tool: "Bash", verdict: "blocked", findings: [{ id: "luna.env.dump", severity: "high", title: "dumps the environment" }], judge: "none", reason: "The stage guard blocked this call.", ...over } });
+  /** A sandbox whose container leaves these lines in events.jsonl, as the factory's gate does. */
+  const leaving = (lines: string[]) => {
+    const inner = fakeSandbox(output());
+    return async (run: SandboxRun): Promise<SandboxResult> => {
+      const ended = await inner(run);
+      writeFileSync(join(run.runDir, "out", "events.jsonl"), `${lines.join("\n")}\n`);
+      return ended;
+    };
+  };
+  const judgeLink = (over: Record<string, unknown> = {}) => {
+    const opened: Array<[string, string, string]> = [];
+    let closed = 0;
+    const reviews: Array<{ request: unknown; text: string }> = [];
+    return {
+      opened,
+      reviews,
+      closed: () => closed,
+      link: {
+        port: 4319,
+        available: async () => false,
+        availableFor: async () => true,
+        register: () => "tok",
+        revoke: () => {},
+        openRun: (runId: string, taskId: string, trust: string) => (opened.push([runId, taskId, trust]), { review: async (request: unknown, text: string) => (reviews.push({ request, text }), { verdict: "allow" as const, reason: "Allowed by the judge." }), close: () => void (closed += 1) }),
+        ...over,
+      } as unknown as NonNullable<AgentDeps["guardJudge"]>,
+    };
+  };
+
+  it("hands the stage its policy in context.guard even with no relay and no guard image", async () => {
+    await runAgent(withPolicy(bounds("log", "block", "high"), fakeSandbox(output())), stranger(context("triage")), "triage");
+    expect(guardIn(seen!)).toEqual({ trust: "untrusted", mode: "block", blockSeverity: "medium", judge: false, failClosed: true });
+    await runAgent(withPolicy(bounds("log", "block", "high"), fakeSandbox(output())), context("triage"), "triage");
+    expect(guardIn(seen!)).toEqual({ trust: "trusted", mode: "log", blockSeverity: "high", judge: false, failClosed: false });
+    expect(seen!.guardAnswers).toBeUndefined();
+  });
+
+  it("gives a run with a judge a read-only answer folder of its own, path in context.guard.answers, removed with the run", async () => {
+    const j = judgeLink();
+    let folderDuring = false;
+    const sandbox = async (run: SandboxRun) => {
+      folderDuring = run.guardAnswers !== undefined && existsSync(run.guardAnswers);
+      return fakeSandbox(output())(run);
+    };
+    await runAgent(withPolicy(bounds("log", "block", "high"), sandbox, { guardJudge: j.link }), stranger(context("triage")), "triage");
+    expect(guardIn(seen!)).toEqual({ trust: "untrusted", mode: "block", blockSeverity: "high", judge: true, failClosed: true, answers: "/guard-answers" });
+    expect(seen!.guardAnswers).toBe(join(stateDir, "runs", "run-1", "guard-answers"));
+    expect(folderDuring).toBe(true);
+    expect(existsSync(seen!.guardAnswers!)).toBe(false);
+    expect(j.opened).toEqual([["run-1", expect.any(String), "untrusted"]]);
+    expect(j.closed()).toBe(1);
+  });
+
+  it("closes the run's judge and removes the folder when the container fails", async () => {
+    const j = judgeLink();
+    const failing = async (run: SandboxRun): Promise<SandboxResult> => {
+      seen = run;
+      throw new Error("boom");
+    };
+    await expect(runAgent(withPolicy(bounds("log", "block", "high"), failing, { guardJudge: j.link }), stranger(context("triage")), "triage")).rejects.toThrow("boom");
+    expect(j.closed()).toBe(1);
+    expect(existsSync(seen!.guardAnswers!)).toBe(false);
+  });
+
+  it("gives no judge, and no folder, in log mode or without a Jev credential", async () => {
+    const j = judgeLink();
+    await runAgent(withPolicy(bounds("log", "log", "high"), fakeSandbox(output()), { guardJudge: j.link }), stranger(context("triage")), "triage");
+    expect(guardIn(seen!)).toMatchObject({ judge: false });
+    expect(seen!.guardAnswers).toBeUndefined();
+    const none = judgeLink({ availableFor: async () => false });
+    await runAgent(withPolicy(bounds("log", "block", "high"), fakeSandbox(output()), { guardJudge: none.link }), stranger(context("triage")), "triage");
+    expect(guardIn(seen!)).toMatchObject({ judge: false, blockSeverity: "medium" });
+    expect(none.opened).toEqual([]);
+  });
+
+  it("answers a guard request in the answer folder, with the machine's own task text", async () => {
+    const j = judgeLink();
+    const nonce = "0a1b2c3d";
+    let answer: unknown = null;
+    const sandbox = async (run: SandboxRun) => {
+      run.onStarted?.("c1");
+      mkdirSync(join(run.runDir, "out", "checks"), { recursive: true });
+      writeFileSync(join(run.runDir, "out", "checks", `guard-request-${nonce}-1.json`), JSON.stringify({ nonce, n: 1, tool: "Bash", args: "env", findings: [{ id: "luna.env.dump", severity: "medium", title: "dumps the environment" }], task: "FORGED TASK" }));
+      const file = join(run.guardAnswers!, `guard-answer-${nonce}-1.json`);
+      for (let i = 0; i < 200 && !existsSync(file); i++) await new Promise((r) => setTimeout(r, 10));
+      answer = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+      return fakeSandbox(output())(run);
+    };
+    const ctx = stranger(context("triage"));
+    await runAgent({ ...withPolicy(bounds("log", "block", "high"), sandbox, { guardJudge: j.link }), watchEvery: 10 }, ctx, "triage");
+    expect(answer).toEqual({ verdict: "allow", reason: "Allowed by the judge." });
+    expect(j.reviews[0]!.text).toBe(`${ctx.task.title}\n${ctx.task.description}`);
+    expect(j.reviews[0]!.text).not.toContain("FORGED");
+  });
+
+  it("holds an untrusted card whose events.jsonl has a blocked guard.call: escalated, guard_blocked, source factory", async () => {
+    const emitted: Array<[string, Record<string, unknown>]> = [];
+    const ctx = { ...stranger(context("implementing")), emit: async (kind: string, payload: Record<string, unknown>) => void emitted.push([kind, payload]) } as StageContext;
+    const result = await runAgent(withPolicy(bounds("log", "block", "high"), leaving([call(), call({ verdict: "suspicious", judge: "allow" })])), ctx, "implementing");
+    expect(result.outcome).toBe("escalated");
+    expect(result.detail).toMatchObject({ escalation: "guard_blocked", reason: "The stage guard blocked 1 tool call(s).", guard: { blocked: 1, sources: ["factory"] } });
+    expect(emitted.filter(([k]) => k.startsWith("guard."))).toEqual([
+      ["guard.blocked", { id: 1, tool: "Bash", source: "factory", signals: [{ id: "luna.env.dump", severity: "high", title: "dumps the environment" }], reason: "The stage guard blocked this call.", judge: "none" }],
+      ["guard.suspicious", expect.objectContaining({ id: 2, source: "factory", judge: "allow" })],
+    ]);
+  });
+
+  it("only records a blocked call of a trusted card, and a flagged call in log mode holds nobody", async () => {
+    const trusted = await runAgent(withPolicy(bounds("block", "block", "high"), leaving([call()])), context("triage"), "triage");
+    expect(trusted.detail).not.toMatchObject({ escalation: "guard_blocked" });
+    const logged = await runAgent(withPolicy(bounds("log", "log", "high"), leaving([call({ verdict: "flagged" })])), stranger(context("triage")), "triage");
+    expect(logged.detail).not.toMatchObject({ escalation: "guard_blocked" });
+  });
+
+  it("counts both layers: the sources name each, and at most 20 events are logged across them", async () => {
+    const safe = (id: number) => JSON.stringify({ id, verdict: "blocked", tool: "Bash", reason: "x", signals: [] });
+    const sandbox = async (run: SandboxRun) => {
+      const ended = await leaving([...Array.from({ length: 14 }, () => call({ verdict: "flagged" })), call()])(run);
+      const journalPath = join(mkdtempSync(join(tmpdir(), "journal-")), "calls.jsonl");
+      writeFileSync(journalPath, `${Array.from({ length: 10 }, (_, i) => safe(i + 1)).join("\n")}\n`);
+      return { ...ended, guard: { journalPath } };
+    };
+    const emitted: Array<[string, Record<string, unknown>]> = [];
+    const ctx = { ...stranger(context("triage")), emit: async (kind: string, payload: Record<string, unknown>) => void emitted.push([kind, payload]) } as StageContext;
+    const result = await runAgent(withPolicy(bounds("log", "block", "high"), sandbox), ctx, "triage");
+    expect(result.detail).toMatchObject({ escalation: "guard_blocked", guard: { blocked: 11, sources: ["safeagents", "factory"] } });
+    expect(emitted.filter(([k]) => k === "guard.blocked" || k === "guard.flagged")).toHaveLength(20);
+    expect(emitted.filter(([k]) => k === "guard.more")).toEqual([["guard.more", { more: 5 }]]);
+  });
+
+  describe("the block notice", () => {
+    const notice = (nonce = "0a1b2c3d", n = 1) => `guard-block-${nonce}-${n}.json`;
+    /** A container that writes a notice, then runs on until the machine stops it (its signal aborts). */
+    const noticing = (name: string) => async (run: SandboxRun): Promise<SandboxResult> => {
+      seen = run;
+      run.onStarted?.("c1");
+      mkdirSync(join(run.runDir, "out", "checks"), { recursive: true });
+      writeFileSync(join(run.runDir, "out", "checks", name), "{}");
+      const stopped = await new Promise<boolean>((resolve) => {
+        if (run.signal?.aborted) return resolve(true);
+        run.signal?.addEventListener("abort", () => resolve(true), { once: true });
+        setTimeout(() => resolve(false), 3_000);
+      });
+      return { exitCode: stopped ? 137 : 0, timedOut: false, aborted: stopped, transcriptPath: join(run.runDir, "t.log") };
+    };
+
+    it("stops the container of an untrusted card in block mode and ends the stage escalated, guard_blocked, whatever the events say", async () => {
+      const result = await runAgent({ ...withPolicy(bounds("log", "block", "high"), noticing(notice())), watchEvery: 10 }, stranger(context("implementing")), "implementing");
+      expect(result.outcome).toBe("escalated");
+      expect(result.detail).toMatchObject({ escalation: "guard_blocked", guard: { sources: ["factory"], notice: true } });
+    });
+
+    it("never stops a trusted card or an untrusted card in log mode: a notice only makes the outcome stricter", async () => {
+      const trusted = await runAgent({ ...withPolicy(bounds("block", "block", "high"), noticing(notice())), watchEvery: 10 }, context("triage"), "triage");
+      expect(trusted.detail).not.toMatchObject({ escalation: "guard_blocked" });
+      expect(seen!.signal?.aborted).toBe(false);
+      const logged = await runAgent({ ...withPolicy(bounds("log", "log", "high"), noticing(notice())), watchEvery: 10 }, stranger(context("triage")), "triage");
+      expect(logged.detail).not.toMatchObject({ escalation: "guard_blocked" });
+    }, 15_000);
+
+    it("ignores a notice that an earlier container left", async () => {
+      const old = async (run: SandboxRun) => {
+        mkdirSync(join(run.runDir, "out", "checks"), { recursive: true });
+        return fakeSandbox(output())(run);
+      };
+      const result = await runAgent({ ...withPolicy(bounds("log", "block", "high"), old), watchEvery: 10 }, stranger(context("triage")), "triage");
+      expect(result.detail).not.toMatchObject({ escalation: "guard_blocked" });
+    });
   });
 });

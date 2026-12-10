@@ -7,6 +7,8 @@ import { z } from "zod";
 import type { GuardEntry, GuardJournal } from "@hardness/application/shared";
 import { safe } from "@hardness/domain/shared";
 import { readRegularHead } from "../fs/bounded.ts";
+import { join } from "node:path";
+import { STAGE_FILE } from "@hardness/contracts";
 
 /** The most of a journal the machine reads. */
 export const JOURNAL_CAP_BYTES = 4 * 1024 * 1024;
@@ -31,7 +33,7 @@ export function parseGuardJournal(content: string, options: { cut?: boolean } = 
   const lines = content.split("\n");
   // A text that ends in a newline has an empty last piece; a cut one has a partial last line.
   if (options.cut) lines.pop();
-  const entries: GuardEntry[] = [];
+  const entries: Omit<GuardEntry, "source">[] = [];
   let skipped = 0;
   for (const raw of lines) {
     if (raw.trim() === "") continue;
@@ -47,7 +49,7 @@ export function parseGuardJournal(content: string, options: { cut?: boolean } = 
     else skipped += 1;
   }
   entries.sort((a, b) => a.id - b.id);
-  return { entries, skipped, truncated: options.cut === true };
+  return { entries: entries.map((entry) => ({ ...entry, source: "safeagents" as const })), skipped, truncated: options.cut === true };
 }
 
 /** The journal at `path`: the first 4 MB of a regular file, never following a link. A missing file is empty; a link or anything not a regular file is refused (empty, one skipped). */
@@ -55,6 +57,61 @@ export async function readGuardJournal(path: string): Promise<GuardJournal> {
   try {
     const { text: content, truncated } = await readRegularHead(path, JOURNAL_CAP_BYTES);
     return parseGuardJournal(content, { cut: truncated });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { entries: [], skipped: 0, truncated: false };
+    return { entries: [], skipped: 1, truncated: false };
+  }
+}
+
+// The factory's own tool-call guard writes `guard.call` events to `/out/events.jsonl` (RFC 0012, Track C). The agent can write to that folder before the run ends,
+// so these lines are untrusted too: the same strict shape, the same caps. The machine reads them in order and numbers them from 1.
+const CallLine = z.object({
+  kind: z.literal("guard.call"),
+  payload: z.object({
+    tool: text(64),
+    verdict: z.enum(["blocked", "flagged", "suspicious"]),
+    findings: z
+      .array(z.object({ id: text(80), severity: z.enum(["low", "medium", "high", "critical"]), title: text(120) }))
+      .default([])
+      .transform((list) => list.slice(0, MAX_SIGNALS)),
+    judge: z.enum(["allow", "block", "timeout", "declined", "none"]),
+    reason: text(200).nullish().transform((value) => value ?? null),
+  }),
+});
+
+/** The factory's guard calls in an events.jsonl text, numbered in order. Lines of other kinds are not this journal's. `cut` says the text ends mid-file. */
+export function parseFactoryGuard(content: string, options: { cut?: boolean } = {}): GuardJournal {
+  const lines = content.split("\n");
+  if (options.cut) lines.pop();
+  const entries: GuardEntry[] = [];
+  let skipped = 0;
+  for (const raw of lines) {
+    // A cheap look first: a long run has thousands of other events.
+    if (raw.trim() === "" || !raw.includes("guard.call")) continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      skipped += 1;
+      continue;
+    }
+    if (typeof parsed !== "object" || parsed === null || (parsed as { kind?: unknown }).kind !== "guard.call") continue;
+    const line = CallLine.safeParse(parsed);
+    if (!line.success) {
+      skipped += 1;
+      continue;
+    }
+    const { tool, verdict, findings, judge, reason } = line.data.payload;
+    entries.push({ id: entries.length + 1, verdict, tool, signals: findings, reason, source: "factory", judge });
+  }
+  return { entries, skipped, truncated: options.cut === true };
+}
+
+/** The factory's guard calls of a run: the first 4 MB of `events.jsonl` in its out folder, never following a link. A missing file is empty; a link or anything not a regular file is refused (empty, one skipped). */
+export async function readFactoryGuard(outDir: string): Promise<GuardJournal> {
+  try {
+    const { text: content, truncated } = await readRegularHead(join(outDir, STAGE_FILE.events), JOURNAL_CAP_BYTES);
+    return parseFactoryGuard(content, { cut: truncated });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return { entries: [], skipped: 0, truncated: false };
     return { entries: [], skipped: 1, truncated: false };

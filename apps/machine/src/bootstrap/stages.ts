@@ -394,9 +394,10 @@ export async function buildRealStages(
   const graphReady = graphs ? (input: Parameters<typeof ensureGraphReady>[1]) => ensureGraphReady({ graph: graphs.graph, policies }, input) : undefined;
   const deps = {
     image: config.runnerImage,
-    // The stage guard runs only with the relay on, because it forwards to the relay. A run asks for it from the policy, and `runSandbox` checks the image.
+    // SafeAgents' guard runs only with the relay on, because it forwards to the relay. A run asks for it from the policy, and `runSandbox` checks the image.
     ...(config.egress.relay ? { guardImage: config.runnerGuardImage } : {}),
-    ...(config.egress.relay && guardJudge ? { guardJudge } : {}),
+    // The judge goes to the runner with or without the relay: the factory's own gate asks it through files. Its listener (SafeAgents) is up only with the relay.
+    ...(guardJudge ? { guardJudge } : {}),
     ...(egress ? { egress } : {}),
     install,
     hostCapacity,

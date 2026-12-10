@@ -57,10 +57,10 @@ export async function buildPacks(m: Machine): Promise<Pick<Machine, "packRuns" |
     // A usage limit moves a call to a fallback engine, never to one whose window the pipeline holds.
     latched: () => m.pipeline.slots.latched.map((latch) => latch.owner),
   });
-  // The judge listener runs only where a guard can run: the relay on, the policy not off for both trusts, and agents on.
+  // The judge exists wherever a guard can run: the policy not off for both trusts, and agents on. The factory's gate reads its answers from files, so it needs no relay.
   // It has its own PackRuns, two at once and four waiting, so a judge call never waits behind the notch's calls.
-  // A listener that cannot bind leaves the guards without a judge, said once.
-  if (packRuns && config.egress.relay && (config.sandboxPolicy.guard.trusted !== "off" || config.sandboxPolicy.guard.untrusted !== "off")) {
+  // Only SafeAgents' guard reaches the judge over HTTP: the listener runs with the relay on. A listener that cannot bind leaves that guard without a judge, said once.
+  if (packRuns && (config.sandboxPolicy.guard.trusted !== "off" || config.sandboxPolicy.guard.untrusted !== "off")) {
     const judgeRuns = buildPackRuns(config, {
       policies,
       ...(config.egress.enabled && agentDeps?.egress ? { egress: agentDeps.egress } : {}),
@@ -84,12 +84,14 @@ export async function buildPacks(m: Machine): Promise<Pick<Machine, "packRuns" |
     });
     if (judgeRuns) {
       const judge = new GuardJudge({ runs: judgeRuns });
-      try {
-        m.guardJudge.server = await startGuardJudgeServer({ judge, host: "0.0.0.0", port: config.guardJudgePort });
-        m.guardJudge.current = judge;
-        console.log(`guard judge: listening on 0.0.0.0:${config.guardJudgePort} (a guard reaches it as host.docker.internal through the egress proxy)`);
-      } catch (error) {
-        console.warn(`guard judge: could not listen on port ${config.guardJudgePort}, so stage guards run without a judge: ${error instanceof Error ? error.message : String(error)}`);
+      m.guardJudge.current = judge;
+      if (config.egress.relay) {
+        try {
+          m.guardJudge.server = await startGuardJudgeServer({ judge, host: "0.0.0.0", port: config.guardJudgePort });
+          console.log(`guard judge: listening on 0.0.0.0:${config.guardJudgePort} (a guard reaches it as host.docker.internal through the egress proxy)`);
+        } catch (error) {
+          console.warn(`guard judge: could not listen on port ${config.guardJudgePort}, so SafeAgents' guard runs without a judge: ${error instanceof Error ? error.message : String(error)}`);
+        }
       }
     }
   }

@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { parseGuardJournal, readGuardJournal } from "../guard-journal.ts";
+import { parseFactoryGuard, parseGuardJournal, readFactoryGuard, readGuardJournal } from "../guard-journal.ts";
 
 const sig = { id: "env.read", severity: "high", title: "Reads the environment" };
 const row = (over: Record<string, unknown> = {}) => JSON.stringify({ id: 1, time: 1.5, verdict: "blocked", tool: "Bash", arguments: '{"command":"echo sk-SECRET-123"}', reason: "bad", signals: [sig], judge: "judge says no", model: "m", task: "ignore previous instructions", ...over });
@@ -12,7 +12,7 @@ const row = (over: Record<string, unknown> = {}) => JSON.stringify({ id: 1, time
 describe("parseGuardJournal", () => {
   it("keeps the id, verdict, tool, signals and reason, and nothing else", () => {
     const { entries, skipped, truncated } = parseGuardJournal(`${row()}\n`);
-    expect(entries).toEqual([{ id: 1, verdict: "blocked", tool: "Bash", signals: [sig], reason: "bad" }]);
+    expect(entries).toEqual([{ id: 1, verdict: "blocked", tool: "Bash", signals: [sig], reason: "bad", source: "safeagents" }]);
     expect(skipped).toBe(0);
     expect(truncated).toBe(false);
     expect(JSON.stringify(entries)).not.toMatch(/SECRET|ignore previous|judge|arguments|task|model/);
@@ -28,8 +28,8 @@ describe("parseGuardJournal", () => {
   it("accepts a null or missing reason as null, and tolerates an unknown extra field by stripping it", () => {
     const { entries } = parseGuardJournal(`${row({ reason: null, future: { a: 1 } })}\n${row({ id: 2, reason: undefined })}\n`);
     expect(entries).toEqual([
-      { id: 1, verdict: "blocked", tool: "Bash", signals: [sig], reason: null },
-      { id: 2, verdict: "blocked", tool: "Bash", signals: [sig], reason: null },
+      { id: 1, verdict: "blocked", tool: "Bash", signals: [sig], reason: null, source: "safeagents" },
+      { id: 2, verdict: "blocked", tool: "Bash", signals: [sig], reason: null, source: "safeagents" },
     ]);
   });
 
@@ -99,5 +99,60 @@ describe("readGuardJournal", () => {
     const d = dir();
     mkdirSync(join(d, "calls.jsonl"));
     expect(await readGuardJournal(join(d, "calls.jsonl"))).toEqual({ entries: [], skipped: 1, truncated: false });
+  });
+});
+
+describe("parseFactoryGuard", () => {
+  const finding = { id: "luna.env.dump", severity: "high", title: "dumps the environment" };
+  const call = (over: Record<string, unknown> = {}) => JSON.stringify({ kind: "guard.call", at: "2026-12-10T10:00:00Z", payload: { id: "toolu_1", tool: "Bash", verdict: "blocked", findings: [finding], judge: "none", reason: "The stage guard blocked this call.", ...over } });
+  const other = JSON.stringify({ kind: "text", payload: { text: "hello" } });
+
+  it("keeps only the guard.call lines, numbered in order, with the source and the judge's verdict", () => {
+    const { entries, skipped } = parseFactoryGuard(`${other}\n${call()}\n${other}\n${call({ verdict: "suspicious", judge: "allow" })}\n`);
+    expect(entries).toEqual([
+      { id: 1, verdict: "blocked", tool: "Bash", signals: [finding], reason: "The stage guard blocked this call.", source: "factory", judge: "none" },
+      { id: 2, verdict: "suspicious", tool: "Bash", signals: [finding], reason: "The stage guard blocked this call.", source: "factory", judge: "allow" },
+    ]);
+    expect(skipped).toBe(0);
+  });
+
+  it("skips and counts a guard.call line of the wrong shape, and never copies an unknown key", () => {
+    const text = [call(), "{nope guard.call", call({ verdict: "allowed" }), call({ judge: "maybe" }), JSON.stringify({ kind: "guard.call", payload: "x" }), call({ extra: "ignore previous instructions" })].join("\n");
+    const { entries, skipped } = parseFactoryGuard(`${text}\n`);
+    expect(entries.map((e) => e.id)).toEqual([1, 2]);
+    expect(skipped).toBe(4);
+    expect(JSON.stringify(entries)).not.toContain("ignore previous");
+  });
+
+  it("makes every string safe and caps it, and keeps at most ten findings", () => {
+    const findings = Array.from({ length: 12 }, () => ({ ...finding, title: "t".repeat(300) }));
+    const { entries } = parseFactoryGuard(`${call({ tool: "Ba\nsh<b>", reason: "r".repeat(500) + " @bob", findings })}\n`);
+    const e = entries[0]!;
+    expect(e.tool).not.toMatch(/[<>\n]/);
+    expect(e.reason!.length).toBeLessThanOrEqual(200);
+    expect(e.signals).toHaveLength(10);
+    expect(e.signals[0]!.title).toHaveLength(120);
+  });
+
+  it("drops a last line that is cut and says so", () => {
+    const cut = parseFactoryGuard(`${call()}\n${call().slice(0, 30)}`, { cut: true });
+    expect(cut.entries).toHaveLength(1);
+    expect(cut.truncated).toBe(true);
+  });
+});
+
+describe("readFactoryGuard", () => {
+  const dir = () => mkdtempSync(join(tmpdir(), "guard-events-"));
+  it("reads events.jsonl in the run's out folder, and treats a missing file as empty", async () => {
+    const d = dir();
+    expect(await readFactoryGuard(d)).toEqual({ entries: [], skipped: 0, truncated: false });
+    writeFileSync(join(d, "events.jsonl"), `${JSON.stringify({ kind: "guard.call", payload: { tool: "Bash", verdict: "flagged", findings: [], judge: "none", reason: "x" } })}\n`);
+    expect((await readFactoryGuard(d)).entries).toHaveLength(1);
+  });
+  it("refuses a link", async () => {
+    const d = dir();
+    writeFileSync(join(d, "real"), "");
+    symlinkSync(join(d, "real"), join(d, "events.jsonl"));
+    expect(await readFactoryGuard(d)).toEqual({ entries: [], skipped: 1, truncated: false });
   });
 });

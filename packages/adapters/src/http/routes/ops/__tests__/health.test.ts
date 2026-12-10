@@ -51,8 +51,7 @@ describe("GET /health", () => {
   });
 
   it("lists the guard under notInForce when the policy asks for one and the engine relay is off", async () => {
-    const note = "guard: needs the engine relay and the egress proxy; both must be on";
-    expect(await health(undefined, DEFAULT_MACHINE_POLICY, undefined, false)).toMatchObject({ status: 200, body: { notInForce: [note] } });
+    expect(await health(undefined, DEFAULT_MACHINE_POLICY, undefined, false)).toMatchObject({ status: 200, body: { notInForce: ["guard.safeagents"] } });
     expect((await health(undefined, DEFAULT_MACHINE_POLICY, undefined, true)).body).not.toHaveProperty("notInForce");
     const off = { ...DEFAULT_MACHINE_POLICY, guard: { ...DEFAULT_MACHINE_POLICY.guard, trusted: "off" as const, untrusted: "off" as const } };
     expect((await health(undefined, off, undefined, false)).body).not.toHaveProperty("notInForce");
