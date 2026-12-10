@@ -299,7 +299,7 @@ describe("TaskCard chips", () => {
     for (const [github, text, cls] of [
       ["changes-asked", "Changes asked", "bg-state-approval/15"],
       ["ready-to-merge", "Ready to merge", "bg-state-finished/15"],
-      ["review-asked", "Review asked", "bg-primary/5"],
+      ["review-asked", "Review asked", "bg-foreground/5"],
     ] as const) {
       const { unmount } = setup({ stage: "ship", github })
       expect(screen.getByText(text)).toHaveClass(cls)
@@ -420,5 +420,44 @@ describe("TaskCard hover pill", () => {
   it("no pill when nothing applies", () => {
     setup({ stage: "intake" })
     expect(document.querySelector("[data-slot=card-pill]")).toBeNull()
+  })
+})
+
+// BoardCardView.swift: the frame is stroked inside the card (strokeBorder, 2pt), the tab sits half over its top
+// edge (x 10, y −8) with 4pt corners, and the card's own stroke and plain chips are the label colour at 8% / 5%
+// (SwiftUI's `Color.primary`), not the accent.
+describe("TaskCard as the notch draws it", () => {
+  it("waiting: a 2px amber frame inside the card, and a 4px-corner tab on its top edge", () => {
+    setup({ state: "waiting", stage: "build", ask: "Wants to run tests" })
+    const card = document.querySelector("[data-kanban-card]") as HTMLElement
+    expect(card.className).toContain("inset-ring-2")
+    expect(card.className).toContain("inset-ring-state-approval")
+    expect(card.className).not.toMatch(/(^|\s)ring-2(\s|$)/)
+    const tab = document.querySelector("[data-slot=waiting-tab]") as HTMLElement
+    expect(tab.className).toContain("rounded-xs")
+    expect(tab.className).toContain("-top-2")
+    expect(tab.className).toContain("left-2.5")
+  })
+
+  it("over the waiting gate: the frame and tab turn red", () => {
+    setup({ state: "waiting", stage: "build", ask: "Wants to run tests", waitingOver: true })
+    expect((document.querySelector("[data-kanban-card]") as HTMLElement).className).toContain("inset-ring-state-error")
+    expect(screen.getByText("Over · waiting on you").className).toContain("bg-state-error")
+  })
+
+  it("is 8px round with 9/8 padding and a neutral 8% stroke", () => {
+    setup({})
+    const card = document.querySelector("[data-kanban-card]") as HTMLElement
+    expect(card.className).toContain("rounded-md")
+    expect(card.className).toContain("px-[9px]")
+    expect(card.className).toContain("py-2")
+    expect(card.className).toContain("border-foreground/8")
+  })
+
+  it("draws plain chips in the label colour at 5%, with tabular digits", () => {
+    setup({ stage: "triage", criteria: [{ id: "c1", text: "x", done: false }] })
+    const chip = screen.getByText("1 criteria").closest("[data-chip]") as HTMLElement
+    expect(chip.className).toContain("bg-foreground/5")
+    expect(chip.className).toContain("tabular-nums")
   })
 })

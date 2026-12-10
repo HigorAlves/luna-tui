@@ -417,7 +417,7 @@ export function BoardColumns({ board, tasks, display, openTaskId, onOpenTask }: 
               const rail = group.stages.includes("done") && !doneOpen
               return (
                 <section key={group.name} aria-label={group.name} className={cn("flex min-h-0 basis-0 flex-col gap-2", GROUP_WIDTH[openStages.length], rail && openStages.length === 1 && "min-w-[192px]")}>
-                  <h3 className="border-b border-primary/8 px-1 pb-1 text-[10px] font-bold tracking-[0.07em] text-muted-foreground uppercase">{group.name}</h3>
+                  <h3 className="border-b border-foreground/8 px-1 pb-1 text-[10px] font-bold tracking-[0.07em] text-muted-foreground uppercase">{group.name}</h3>
                   <div className="flex min-h-0 flex-1 gap-2">
                     {openStages.map((s) => columns.find((c) => c.stage === s)).map((c) => c && column(c))}
                     {rail && <DoneRail count={doneCount} onUnfold={() => setDoneOpen(true)} />}

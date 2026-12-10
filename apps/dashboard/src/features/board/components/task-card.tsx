@@ -152,7 +152,7 @@ export function chipsOf(task: Task, display: DisplaySettings): ChipSpec[] {
 }
 
 const TONE: Record<ChipTone, string> = {
-  plain: "bg-primary/5 text-muted-foreground",
+  plain: "bg-foreground/5 text-muted-foreground",
   good: "bg-state-finished/15 text-state-finished-text",
   warn: "bg-state-approval/15 text-state-approval-text",
   bad: "bg-state-error/15 text-state-error-text",
@@ -160,8 +160,8 @@ const TONE: Record<ChipTone, string> = {
 
 function Chip({ chip }: { chip: ChipSpec }) {
   return (
-    <span data-chip="" className={cn("inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[10px] leading-[14px] whitespace-nowrap", TONE[chip.tone])}>
-      {chip.hue !== undefined && <span aria-hidden="true" className="size-1.5 rounded-full" style={{ backgroundColor: `hsl(${chip.hue} 55% 55%)` }} />}
+    <span data-chip="" className={cn("inline-flex items-center gap-[3px] rounded-full px-1.5 py-px text-[10px] leading-[14px] tabular-nums whitespace-nowrap", TONE[chip.tone])}>
+      {chip.hue !== undefined && <span aria-hidden="true" className="size-[5px] rounded-full" style={{ backgroundColor: `hsl(${chip.hue} 55% 55%)` }} />}
       {chip.text}
     </span>
   )
@@ -169,9 +169,9 @@ function Chip({ chip }: { chip: ChipSpec }) {
 
 const BUTTON = "rounded-[5px] px-[7px] py-px text-[10px] leading-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
 const ACCENT = cn(BUTTON, "bg-primary font-semibold text-primary-foreground hover:bg-primary/85")
-const QUIET = cn(BUTTON, "bg-primary/6 text-foreground hover:bg-primary/10")
+const QUIET = cn(BUTTON, "bg-foreground/6 text-foreground hover:bg-foreground/10")
 const LINK = "rounded-xs text-[10.5px] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-const PILL_BUTTON = "inline-flex size-5 items-center justify-center rounded-xs text-muted-foreground outline-none hover:bg-primary/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+const PILL_BUTTON = "inline-flex size-5 items-center justify-center rounded-xs text-muted-foreground outline-none hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
 
 /** A button on a card acts alone: it neither starts a drag nor opens the inspector. */
 const alone = (fn: () => void) => (e: MouseEvent) => {
@@ -282,9 +282,10 @@ export function TaskCard({ task, project, display, actions, onPress, selected, f
       data-open={open ? "" : undefined}
       data-kanban-no-drag={readOnly ? "" : undefined}
       className={cn(
-        "group/card relative flex flex-col gap-[5px] rounded-lg border-primary/8 px-2 py-[9px] text-left shadow-none",
-        working && reducedMotion && "ring-[1.5px] ring-state-working",
-        waiting && (over ? "ring-2 ring-state-error" : "ring-2 ring-state-approval"),
+        "group/card relative flex flex-col gap-[5px] rounded-md border-foreground/8 px-[9px] py-2 text-left shadow-none",
+        working && reducedMotion && "inset-ring-[1.5px] inset-ring-state-working",
+        // strokeBorder: the 2px frame sits inside the card, replacing its 8% stroke.
+        waiting && cn("border-transparent inset-ring-2", over ? "inset-ring-state-error" : "inset-ring-state-approval"),
         waiting && "mt-2",
         (selected || focused) && "outline-2 outline-primary outline-solid",
         open && !selected && !focused && "bg-accent/40",
@@ -295,7 +296,7 @@ export function TaskCard({ task, project, display, actions, onPress, selected, f
         <span
           data-slot="waiting-tab"
           className={cn(
-            "absolute -top-2 left-2.5 rounded-sm px-1.5 py-px text-[9.5px] leading-[14px] font-bold text-black/85",
+            "absolute -top-2 left-2.5 rounded-xs px-1.5 py-px text-[9.5px] leading-[14px] font-bold text-black/85",
             over ? "bg-state-error" : "bg-state-approval",
           )}
         >
@@ -335,7 +336,7 @@ export function TaskCard({ task, project, display, actions, onPress, selected, f
       )}
 
       {working && task.agent && (
-        <div role="progressbar" aria-label="Phase" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="h-[3px] overflow-hidden rounded-full bg-primary/7">
+        <div role="progressbar" aria-label="Phase" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="h-[3px] overflow-hidden rounded-full bg-foreground/7">
           <span className="block h-full rounded-full bg-state-working" style={{ width: `${progress}%` }} />
         </div>
       )}

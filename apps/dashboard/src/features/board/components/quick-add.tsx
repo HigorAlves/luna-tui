@@ -86,7 +86,7 @@ export function QuickAdd({ projects, defaultProjectId, open, onOpenChange, onOpe
   }
 
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-primary/8 bg-card p-2">
+    <div className="flex flex-col gap-1 rounded-lg border border-foreground/8 bg-card p-2">
       <input
         ref={input}
         value={text}

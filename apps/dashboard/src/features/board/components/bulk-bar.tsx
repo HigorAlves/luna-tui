@@ -15,7 +15,7 @@ interface BulkBarProps {
 }
 
 const BUTTON =
-  "inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-medium outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-primary/10"
+  "inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-medium outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-foreground/10"
 
 /** The capsule at the bottom while cards are selected: "N selected", Complete, Move to, Delete, ×. */
 export function BulkBar({ count, onComplete, onMove, onDelete, onClear }: BulkBarProps) {
