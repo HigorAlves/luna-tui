@@ -36,7 +36,7 @@ import { type HostCapacity, fitToHost, sandboxSizeOf } from "@hardness/domain/sh
 import { writingSizeOf } from "@hardness/domain/build";
 import type { RunSlots } from "../run-slots.ts";
 import { SLOT_LEASE_MS, slotMailbox } from "./run-slot-mailbox.ts";
-import { trustOf, untrustedNote } from "@hardness/domain/shared";
+import { safetyReleasedOf, trustOf, untrustedNote } from "@hardness/domain/shared";
 import { envBrokenDetail } from "@application/verify/env-broken.ts";
 import { type DetectedChecks } from "@hardness/domain/build";
 import { detectChecksOnDisk } from "@application/shared/detect-disk.ts";
@@ -429,7 +429,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const { size, clamped } = fitToHost(asked, deps.hostCapacity?.() ?? null);
   if (trust === "untrusted" && !untrustedNoted.has(task.id)) {
     untrustedNoted.add(task.id);
-    await context.note?.(untrustedNote(size)).catch(() => {});
+    await context.note?.(untrustedNote({ ...size, released: safetyReleasedOf(task.source) })).catch(() => {});
   }
   // The repository's own image, built from the base its luna.yaml names; a build that fails is an environment problem with the reason.
   let stageImage = extra.image ?? deps.image;

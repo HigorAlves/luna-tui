@@ -16,3 +16,11 @@ export class HeldSafetyError extends TicketRefusal {
     this.name = "HeldSafetyError";
   }
 }
+
+/** A person tried to release or archive a ticket that the safety screen does not hold. */
+export class NotHeldError extends TicketRefusal {
+  constructor(key: string) {
+    super(`${key.slice(0, 80)} is not held by the safety screen: there is nothing to release or archive`);
+    this.name = "NotHeldError";
+  }
+}

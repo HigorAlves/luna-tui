@@ -23,10 +23,13 @@ import { TicketChatTurn, TicketDraft } from "../ticket/ticket-chat.ts";
 export const StageOutcome = z.enum(["pass", "fail", "needs_input", "test_change", "escalated"]);
 export type StageOutcome = z.infer<typeof StageOutcome>;
 
-/** Where a task came from: a tracker issue, or an open PR acted on from the PR inbox. */
+/**
+ * Where a task came from: a tracker issue, or an open PR acted on from the PR inbox.
+ * `safetyReleased` is set on a github, jira or slack source. The safety screen held the ticket and a person released it. The card then runs untrusted, whatever the source (`trustOf`).
+ */
 export const TaskSource = z.discriminatedUnion("kind", [
   /** `labels` are the issue's own at intake: the card keeps them so a `security` label still knocks the priority out to P0 when triage reads the signals again. */
-  z.object({ kind: z.literal("github"), repo: z.string(), number: z.number().int(), url: z.string(), labels: z.array(z.string()).optional(), authorAssociation: z.string().optional() }),
+  z.object({ kind: z.literal("github"), repo: z.string(), number: z.number().int(), url: z.string(), labels: z.array(z.string()).optional(), authorAssociation: z.string().optional(), safetyReleased: z.boolean().optional() }),
   /** A Dependabot or code-scanning alert a vulnerability card stands for. `alert` is the alert's own number, a count apart from issues and PRs: nothing reads it as `#N`. `labels` carry `security` for a critical one, as an issue's do. */
   z.object({ kind: z.literal("github_alert"), repo: z.string(), alert: z.number().int(), tool: z.enum(["dependabot", "code_scanning"]), url: z.string(), labels: z.array(z.string()).optional() }),
   /** The breach-notification card of an incident (`id` is the incident's own id). `labels` carry `security`, as an issue's do, so triage reads the card as P0. */
@@ -42,14 +45,15 @@ export const TaskSource = z.discriminatedUnion("kind", [
     authorAssociation: z.string().optional(),
   }),
   /** A ticket made from a Slack message (`t` in the board's Slack inbox). */
-  z.object({ kind: z.literal("slack"), channel: z.string(), ts: z.string(), permalink: z.string(), /** The team id; absent on a card from before several workspaces. */ workspace: z.string().optional() }),
+  z.object({ kind: z.literal("slack"), channel: z.string(), ts: z.string(), permalink: z.string(), /** The team id; absent on a card from before several workspaces. */ workspace: z.string().optional(), safetyReleased: z.boolean().optional() }),
   /** A ticket imported from a Jira issue by intake. `issueType` is Jira's type name, e.g. `Bug`. */
-  z.object({ kind: z.literal("jira"), key: z.string(), url: z.string(), issueType: z.string().nullable(), labels: z.array(z.string()).optional(), /** The Jira site; absent on one from before sites, the host of `url`. */ site: z.string().optional() }),
+  z.object({ kind: z.literal("jira"), key: z.string(), url: z.string(), issueType: z.string().nullable(), labels: z.array(z.string()).optional(), /** The Jira site; absent on one from before sites, the host of `url`. */ site: z.string().optional(), safetyReleased: z.boolean().optional() }),
   /** A Luna Notch ticket run on the machine: `ref` is its board key (`LUNA-14`), `id` its uuid.
    *  The notch talks to Jira, Slack and Teams about it; `jiraKey` only names the branch. */
   z.object({ kind: z.literal("notch"), ref: z.string().min(1), id: z.string().min(1), jiraKey: z.string().nullable().optional() }),
   /** A ticket Luna Notch made in the backend: by the person, or by a session whose card the person accepted. Trusted, an ordinary ticket; a clock never answers one `by: "session"`. */
-  z.object({ kind: z.literal("luna"), by: z.enum(["person", "session"]) }),
+  /** `safetyReleased` marks a child card that a split made from a released ticket's card. It runs untrusted like its origin (`trustOf`). */
+  z.object({ kind: z.literal("luna"), by: z.enum(["person", "session"]), safetyReleased: z.boolean().optional() }),
 ]);
 export type TaskSource = z.infer<typeof TaskSource>;
 

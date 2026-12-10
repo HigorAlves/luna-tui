@@ -4,7 +4,7 @@
 // return as soon as the transition is stored.
 import { foldLanded, landedOutOfMap } from "@hardness/domain/build";
 import { looksLikeTestPath } from "@hardness/domain/shared";
-import { trustOf } from "@hardness/domain/shared";
+import { safetyReleasedOf, trustOf } from "@hardness/domain/shared";
 import { cardFactsOf } from "@hardness/domain/tasks";
 import { z } from "zod";
 
@@ -266,6 +266,8 @@ export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedComm
 export interface PipelineOptions {
   /** The second line of the ticket safety screen. It answers true when the safety screen holds the ticket behind a source, so the pipeline makes no card from it. */
   sourceHeld?: (source: TaskSource | null) => Promise<boolean>;
+  /** True when a person released the ticket behind a source from the safety hold. The pipeline stores every card made from it with `safetyReleased` on its source, so the card runs untrusted, whatever made it. */
+  sourceReleased?: (source: TaskSource | null) => Promise<boolean>;
   /** The task store; main passes the Postgres one (with the stream's change log), a test passes the same over its database. */
   store: TaskStore;
   /** The git port: the workspace's state and removal, the PR head sync, the diff stat and the revert. */
@@ -605,6 +607,7 @@ export class Pipeline {
   private readonly jiraSites: () => readonly string[];
   private readonly splitTickets: PipelineOptions["splitTickets"] | null;
   private readonly sourceHeld: PipelineOptions["sourceHeld"] | null;
+  private readonly sourceReleased: PipelineOptions["sourceReleased"] | null;
   /** The highest threshold already raised per scope key (`task:<id>`, `repo:<path>:<month>`, `day:<date>`). */
   private readonly alerted = new Map<string, number>();
   /** Set by shutdown(): no slot is filled and no loop started from here on. */
@@ -683,6 +686,7 @@ export class Pipeline {
     this.jiraSites = options.jiraSites ?? (() => (oneSite ? [oneSite] : []));
     this.splitTickets = options.splitTickets ?? null;
     this.sourceHeld = options.sourceHeld ?? null;
+    this.sourceReleased = options.sourceReleased ?? null;
     this.credentials = options.credentials ?? { check: () => Promise.resolve({ available: true }) };
     this.engineBudgets = options.engineBudgets ?? null;
     this.telemetry = options.telemetry ?? noTelemetry();
@@ -756,7 +760,7 @@ export class Pipeline {
 
   async createTask(input: NewTask): Promise<TaskRow> {
     await this.refuseHeld(input.source);
-    const task = await this.store.createTask(this.newRow(await this.placed(input)));
+    const task = await this.store.createTask(this.newRow(await this.placed(await this.withRelease(input))));
     await this.log(task.id, "task.created", { title: task.title, ...(input.route && input.route !== "feature" ? { route: input.route } : {}) });
     return this.get(task.id);
   }
@@ -767,8 +771,9 @@ export class Pipeline {
    *  bodies were canonical keeps its hash of the body as it was sent, which a retry still matches. */
   async createTaskOnce(order: NewTask & Record<string, unknown>, key: string): Promise<{ task: TaskRow; created: boolean }> {
     await this.refuseHeld(order.source as TaskSource | null | undefined);
+    // The hash is of the order as it came, because a retry sends the same body. The machine marks the stored source after that.
     const hash = orderHash(order);
-    const { task, created } = await this.store.createTaskOnce(this.newRow(await this.placed(order)), key, hash);
+    const { task, created } = await this.store.createTaskOnce(this.newRow(await this.placed(await this.withRelease(order))), key, hash);
     const legacy = () => createHash("sha256").update(canonicalJson(order)).digest("hex");
     if (task.requestHash !== hash && task.requestHash !== legacy()) throw new IdempotencyConflictError(key, task.id);
     if (created) await this.log(task.id, "task.created", { title: task.title });
@@ -807,6 +812,13 @@ export class Pipeline {
   /** `host/owner/name` of a checkout; null when it has no such remote. */
   private addressOf(repoPath: string): Promise<string | null> {
     return this.repoOf(repoPath).catch(() => null);
+  }
+
+  /** The order with `safetyReleased` on its source, when a person released the ticket behind it. */
+  private async withRelease<T extends NewTask>(input: T): Promise<T> {
+    const source = input.source;
+    if (!source || !this.sourceReleased || (source.kind !== "github" && source.kind !== "jira") || (source as { safetyReleased?: boolean }).safetyReleased === true) return input;
+    return (await this.sourceReleased(source)) ? { ...input, source: { ...source, safetyReleased: true } } : input;
   }
 
   private async refuseHeld(source: TaskSource | null | undefined): Promise<void> {
@@ -2525,6 +2537,8 @@ export class Pipeline {
           repoPath: task.repoPath,
           stages: task.stages,
           noJiraDetection: true,
+          // A child of a released ticket's card has text that the release covered: it runs untrusted too, though it has no ticket of its own.
+          ...(safetyReleasedOf(task.source) ? { source: { kind: "luna" as const, by: "person" as const, safetyReleased: true } } : {}),
           originMachine: "automation",
           hints: { size: sizeBucketOf(kid.est_loc) },
           stack: { audience: cardOf(task).audience ?? cardOf(task).sources, splitFrom: id, splitPart: { n, of: kids.length }, dependsOn: kid.depends_on.map((p) => made.get(p - 1)).filter((x): x is string => x !== undefined), startWhenReady: true, riskFloor: floor },

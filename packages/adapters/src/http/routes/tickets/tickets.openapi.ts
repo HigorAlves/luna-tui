@@ -107,6 +107,28 @@ export const scheduleTicketRoute = createRoute({
   responses: { 201: jsonContent(TicketScheduledSchema, "The backlog item's id and whether it was created"), ...errorResponses(404, 409) },
 });
 
+export const releaseTicketRoute = createRoute({
+  operationId: "releaseTicket",
+  method: "post",
+  path: "/tickets/{key}/safety/release",
+  tags: TAGS,
+  summary: "Release a ticket that the safety screen holds",
+  description: "A person has read the held ticket and lets it go on. The ticket is read again without the screen, and its card runs untrusted. 409 `not_held` when the screen does not hold the ticket.",
+  request: { params: KeyParams },
+  responses: { 200: jsonContent(TicketViewSchema, "The ticket after the release"), ...errorResponses(404, 409) },
+});
+
+export const archiveTicketRoute = createRoute({
+  operationId: "archiveTicket",
+  method: "post",
+  path: "/tickets/{key}/safety/archive",
+  tags: TAGS,
+  summary: "Archive a ticket that the safety screen holds",
+  description: "A person has read the held ticket and puts it away. Nothing is written to the ticket. It stays archived until its text changes. 409 `not_held` when the screen does not hold the ticket.",
+  request: { params: KeyParams },
+  responses: { 200: jsonContent(TicketViewSchema, "The ticket after the archive"), ...errorResponses(404, 409) },
+});
+
 export const cardTicketRoute = createRoute({
   operationId: "createCardFromTicket",
   method: "post",

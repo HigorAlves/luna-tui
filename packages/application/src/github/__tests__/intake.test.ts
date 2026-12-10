@@ -8,6 +8,7 @@ import { StubStages } from "@application/pipeline/stages/stubs.ts";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { fakeGitHub } from "@hardness/testing/github";
 import { holding, screeningMachine } from "@hardness/testing/screening-machine";
+import { HeldSafetyError } from "@application/tickets/ticket-refusals.ts";
 import { GitHubIntake, parseChecklist } from "../intake.ts";
 
 let db: DataSource;
@@ -69,6 +70,19 @@ describe("GitHubIntake.pollOnce", () => {
     expect(task!.description.length).toBeLessThanOrEqual(8000);
     expect(task!.description).not.toContain("LATE-PAYLOAD");
     expect(asked.every((d) => d.length <= 8000)).toBe(true);
+  });
+
+  it("skips only the issue whose card is refused as held, and goes on with the rest of the repository", async () => {
+    const refusing = new Proxy(pipeline, {
+      get: (target, key) => {
+        if (key === "createTask") return async (input: { title: string }) => (input.title === "Export CSV" ? Promise.reject(new HeldSafetyError("o/a#7")) : target.createTask(input as never));
+        const value = Reflect.get(target, key) as unknown;
+        return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+    const intake = new GitHubIntake({ pipeline: refusing, github: found(issues), repos: ["o/a"], label: "x", intervalMs: 1000 });
+    await intake.pollOnce();
+    expect((await pipeline.list()).map((t) => t.title)).toEqual(["Dark mode"]);
   });
 
   it("sets the task's repoPath from the resolver, so an imported issue needs no hand edit", async () => {

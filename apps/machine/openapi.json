@@ -3613,6 +3613,9 @@
                     },
                     "authorAssociation": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -3743,6 +3746,9 @@
                     },
                     "workspace": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -3781,6 +3787,9 @@
                     },
                     "site": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -3835,6 +3844,9 @@
                         "person",
                         "session"
                       ]
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4057,6 +4069,9 @@
                           },
                           "authorAssociation": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4187,6 +4202,9 @@
                           },
                           "workspace": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4225,6 +4243,9 @@
                           },
                           "site": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4279,6 +4300,9 @@
                               "person",
                               "session"
                             ]
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4449,6 +4473,9 @@
                     },
                     "authorAssociation": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4579,6 +4606,9 @@
                     },
                     "workspace": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4617,6 +4647,9 @@
                     },
                     "site": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4671,6 +4704,9 @@
                         "person",
                         "session"
                       ]
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -5105,6 +5141,9 @@
                   },
                   "authorAssociation": {
                     "type": "string"
+                  },
+                  "safetyReleased": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5235,6 +5274,9 @@
                   },
                   "workspace": {
                     "type": "string"
+                  },
+                  "safetyReleased": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5273,6 +5315,9 @@
                   },
                   "site": {
                     "type": "string"
+                  },
+                  "safetyReleased": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5327,6 +5372,9 @@
                       "person",
                       "session"
                     ]
+                  },
+                  "safetyReleased": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -14834,6 +14882,9 @@
                     },
                     "authorAssociation": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -14964,6 +15015,9 @@
                     },
                     "workspace": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -15002,6 +15056,9 @@
                     },
                     "site": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -15056,6 +15113,9 @@
                         "person",
                         "session"
                       ]
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -31080,6 +31140,9 @@
                           },
                           "authorAssociation": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31210,6 +31273,9 @@
                           },
                           "workspace": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31248,6 +31314,9 @@
                           },
                           "site": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31302,6 +31371,9 @@
                               "person",
                               "session"
                             ]
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -32655,6 +32727,9 @@
                             },
                             "authorAssociation": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -32785,6 +32860,9 @@
                             },
                             "workspace": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -32823,6 +32901,9 @@
                             },
                             "site": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -32877,6 +32958,9 @@
                                 "person",
                                 "session"
                               ]
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -33295,6 +33379,9 @@
                           },
                           "authorAssociation": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -33425,6 +33512,9 @@
                           },
                           "workspace": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -33463,6 +33553,9 @@
                           },
                           "site": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -33517,6 +33610,9 @@
                               "person",
                               "session"
                             ]
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -39133,6 +39229,9 @@
                             },
                             "authorAssociation": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -39263,6 +39362,9 @@
                             },
                             "workspace": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -39301,6 +39403,9 @@
                             },
                             "site": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -39355,6 +39460,9 @@
                                 "person",
                                 "session"
                               ]
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -41755,6 +41863,196 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TicketScheduled"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tickets/{key}/safety/release": {
+      "post": {
+        "operationId": "releaseTicket",
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Release a ticket that the safety screen holds",
+        "description": "A person has read the held ticket and lets it go on. The ticket is read again without the screen, and its card runs untrusted. 409 `not_held` when the screen does not hold the ticket.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "PLAT-123",
+              "description": "The ticket's url-encoded `id`, or a Jira key that one site has"
+            },
+            "required": true,
+            "description": "The ticket's url-encoded `id`, or a Jira key that one site has",
+            "name": "key",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket after the release",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tickets/{key}/safety/archive": {
+      "post": {
+        "operationId": "archiveTicket",
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Archive a ticket that the safety screen holds",
+        "description": "A person has read the held ticket and puts it away. Nothing is written to the ticket. It stays archived until its text changes. 409 `not_held` when the screen does not hold the ticket.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "PLAT-123",
+              "description": "The ticket's url-encoded `id`, or a Jira key that one site has"
+            },
+            "required": true,
+            "description": "The ticket's url-encoded `id`, or a Jira key that one site has",
+            "name": "key",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket after the archive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
                 }
               }
             }
@@ -56392,6 +56690,9 @@
                                 },
                                 "authorAssociation": {
                                   "type": "string"
+                                },
+                                "safetyReleased": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -56522,6 +56823,9 @@
                                 },
                                 "workspace": {
                                   "type": "string"
+                                },
+                                "safetyReleased": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -56560,6 +56864,9 @@
                                 },
                                 "site": {
                                   "type": "string"
+                                },
+                                "safetyReleased": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -56614,6 +56921,9 @@
                                     "person",
                                     "session"
                                   ]
+                                },
+                                "safetyReleased": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -57967,6 +58277,9 @@
                                   },
                                   "authorAssociation": {
                                     "type": "string"
+                                  },
+                                  "safetyReleased": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -58097,6 +58410,9 @@
                                   },
                                   "workspace": {
                                     "type": "string"
+                                  },
+                                  "safetyReleased": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -58135,6 +58451,9 @@
                                   },
                                   "site": {
                                     "type": "string"
+                                  },
+                                  "safetyReleased": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -58189,6 +58508,9 @@
                                       "person",
                                       "session"
                                     ]
+                                  },
+                                  "safetyReleased": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [

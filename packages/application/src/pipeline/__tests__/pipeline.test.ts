@@ -23,6 +23,7 @@ import { ApprovalEntity } from "@hardness/testing/adapters/persistence";
 import { ProjectSettings } from "@application/projects/project-settings.ts";
 import { ApproverRequiredError, FindingNotFoundError, type BudgetAlert, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, Pipeline, PlanApprovedError, testPathsIn, RejectNotAllowedError, QuestionsCarrySecretError, RecordNotEditableError, SameApproverError, SourceImmutableError, TaskMovedError, TaskNotFoundError, NotWatchingError, WorktreeUnpushedError } from "../pipeline.ts";
 import { HeldSafetyError } from "@application/tickets/ticket-refusals.ts";
+import { trustOf } from "@hardness/domain/shared";
 import { NO_PROGRESS } from "@hardness/domain/build";
 import { DEFAULT_POLICY } from "@hardness/domain/projects";
 import { waiverHash } from "@hardness/domain/e2e";
@@ -5508,6 +5509,37 @@ describe("a big plan built a few slices a run", () => {
     expect(builds).toBe(3);
     expect(ended.state).toBe("escalated");
     expect((await pipeline.get(task.id)).retries).toMatchObject({ continued: 2 });
+  });
+});
+
+describe("a released source (the auto intakes make cards from released tickets)", () => {
+  const gh = { kind: "github" as const, repo: "o/r", number: 7, url: "https://github.com/o/r/issues/7", authorAssociation: "OWNER" };
+  const jira = { kind: "jira" as const, key: "PAY-1", url: "https://x/PAY-1", issueType: null };
+
+  it("createTask and createTaskOnce store safetyReleased on the source and the card runs untrusted, even an owner's or a Jira one", async () => {
+    const asked: unknown[] = [];
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, sourceReleased: async (s) => (asked.push(s), true) });
+    const a = await p.createTask({ title: "gh", source: gh });
+    const b = await p.createTask({ title: "jira", source: jira });
+    const c = (await p.createTaskOnce({ title: "gh once", source: { ...gh, number: 8 } }, "k-gh")).task;
+    const d = (await p.createTaskOnce({ title: "jira once", source: { ...jira, key: "PAY-2" } }, "k-jira")).task;
+    for (const task of [a, b, c, d]) {
+      expect((task.source as { safetyReleased?: boolean }).safetyReleased).toBe(true);
+      expect(trustOf(task)).toBe("untrusted");
+    }
+    // The stored order is the one asked for: a retry of the same body answers the same task.
+    const again = await p.createTaskOnce({ title: "gh once", source: { ...gh, number: 8 } }, "k-gh");
+    expect(again).toMatchObject({ created: false, task: { id: c.id } });
+    await p.shutdown();
+  });
+
+  it("a source that was not released stays as it was", async () => {
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, sourceReleased: async () => false });
+    const a = await p.createTask({ title: "gh", source: gh });
+    expect((a.source as { safetyReleased?: boolean }).safetyReleased).toBeUndefined();
+    expect(trustOf(a)).toBe("trusted");
+    expect(trustOf(await p.createTask({ title: "jira", source: jira }))).toBe("trusted");
+    await p.shutdown();
   });
 });
 

@@ -5,6 +5,7 @@
 // classification kept on it. A poll that is stopped half-way (a toggle, another account) writes nothing more.
 import { classificationLine } from "@hardness/contracts";
 
+import { HeldSafetyError } from "@application/tickets/ticket-refusals.ts";
 import { type IssueClassifier, confidentQuestion } from "@application/agents/classify.ts";
 import { Fence, type Pass, isFenced } from "@application/ops/fence.ts";
 import type { GhIssue, GitHub } from "@application/shared/github.ts";
@@ -197,15 +198,24 @@ export class GitHubIntake {
       console.log(`github intake: ${ref} not for an agent: classified as a question (${line})`);
       return;
     }
-    const task = await pass.guard(this.options.pipeline).createTask({
-      title: ticket.title,
-      description: body,
-      criteria: parseChecklist(body),
-      repoPath,
-      source: { kind: "github", repo, number: issue.number, url: issue.url, ...(issue.authorAssociation ? { authorAssociation: issue.authorAssociation } : {}), ...((issue.labels ?? []).length > 0 ? { labels: (issue.labels ?? []).slice(0, 50).map((l) => l.slice(0, 100)) } : {}) },
-      ...(issue.author ? { reporter: { id: issue.author, channel: "github" } } : {}),
-      // The card's classification is triage's: intake's reading only routed a report.
-    });
+    let task;
+    try {
+      task = await pass.guard(this.options.pipeline).createTask({
+        title: ticket.title,
+        description: body,
+        criteria: parseChecklist(body),
+        repoPath,
+        source: { kind: "github", repo, number: issue.number, url: issue.url, ...(issue.authorAssociation ? { authorAssociation: issue.authorAssociation } : {}), ...((issue.labels ?? []).length > 0 ? { labels: (issue.labels ?? []).slice(0, 50).map((l) => l.slice(0, 100)) } : {}) },
+        ...(issue.author ? { reporter: { id: issue.author, channel: "github" } } : {}),
+        // The card's classification is triage's: intake's reading only routed a report.
+      });
+    } catch (error) {
+      // The ticket machine holds this issue: it makes no card. The rest of the repository goes on, and the next poll does not ask again of the same text.
+      if (!(error instanceof HeldSafetyError)) throw error;
+      held.add(seen);
+      console.log(`github intake: ${ref} held by the safety screen`);
+      return;
+    }
     console.log(`github intake: ${repo}#${issue.number} -> task ${task.id}`);
   }
 }

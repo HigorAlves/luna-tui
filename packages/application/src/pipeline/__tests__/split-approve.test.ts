@@ -9,7 +9,7 @@ import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import { StubStages } from "../stages/stubs.ts";
 import { previewOn } from "@hardness/testing/policies";
 import { freshTestDatabase } from "@hardness/testing/database";
-import { cardOf } from "@hardness/domain/shared";
+import { cardOf, trustOf } from "@hardness/domain/shared";
 
 let db: DataSource;
 const stubs = new StubStages();
@@ -90,6 +90,23 @@ describe("approving a split", () => {
     expect(ca.dependsOn).toBeUndefined();
     expect(cardOf(b)).toMatchObject({ dependsOn: [first], splitPart: { n: 2, of: 2 } });
     expect(await p.approvals(first!)).toEqual([expect.objectContaining({ decision: null })]);
+  });
+
+  it("makes the child cards of a released ticket's card run untrusted, and those of an ordinary card trusted", async () => {
+    for (const released of [true, false]) {
+      await db.query("truncate tasks cascade");
+      stubs.plan("test_design", gate([part(1), part(2, { depends_on: [1] })]));
+      const p = make({ sourceReleased: async () => released });
+      pipeline = p;
+      const source = { kind: "github", repo: "o/a", number: 7, url: "https://github.com/o/a/issues/7", authorAssociation: "OWNER" } as const;
+      const id = await origin(p, { source });
+      expect(trustOf(await p.get(id))).toBe(released ? "untrusted" : "trusted");
+      await approve(p, id);
+      const kids = await children(id);
+      expect(kids).toHaveLength(2);
+      for (const kid of kids) expect(trustOf(await p.get(kid))).toBe(released ? "untrusted" : "trusted");
+      await p.shutdown();
+    }
   });
 
   it("never lets a child's own title link a Jira issue", async () => {

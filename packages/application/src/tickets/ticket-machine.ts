@@ -18,7 +18,7 @@ import { type AssessDeps, type AssessmentRecord, assessTicket } from "./ticket-a
 import { type Draft, type RecommendDeps, type ReplyDeps, assessmentDraft, declineDraft, parkDraft, reminderDraft, editDraft, ignoreDraft, splitDraft, draftHash, needsInfoDraft, notOursDraft, recommendWithDecision } from "./ticket-drafts.ts";
 import { cardText, contentHash, ticketClocks } from "@hardness/domain/tickets";
 import { enrichTicket } from "./ticket-enrich.ts";
-import { HeldSafetyError, TicketRefusal } from "./ticket-refusals.ts";
+import { HeldSafetyError, NotHeldError, TicketRefusal } from "./ticket-refusals.ts";
 import { type TicketScreen, rawOf } from "./ticket-screen.ts";
 import { type SizeDecision, type SizedCard, similarCards, sizeContextOf, sizeDecisionOf } from "@application/planning/size-estimate.ts";
 import { type ValidityDeps, checkValidity } from "./ticket-validity.ts";
@@ -46,7 +46,7 @@ export class TicketNotFound extends Error {
   }
 }
 
-export { HeldSafetyError, TicketRefusal };
+export { HeldSafetyError, NotHeldError, TicketRefusal };
 
 const JIRA_KEY = /^[A-Z][A-Z0-9_]{0,40}-\d{1,9}$/;
 const GITHUB_KEY = /^([\w.-]{1,100})\/([\w.-]{1,100})#(\d{1,9})$/;
@@ -149,6 +149,15 @@ export const ticketSource = (t: CanonicalTicket): TaskSource => {
 };
 const sourceOf = ticketSource;
 
+/** The source that a card or backlog item of this row carries. It is the source of the ticket, marked `safetyReleased` when a person released the ticket from the safety hold. */
+const sourceOfRow = (row: Pick<TicketRow, "machineLinks">, t: CanonicalTicket): TaskSource => {
+  const source = ticketSource(t);
+  return row.machineLinks.some((l) => l.kind === "safety_released") && (source.kind === "github" || source.kind === "jira") ? { ...source, safetyReleased: true } : source;
+};
+
+/** The machine screens a ticket held as `screen_failed` again at most this often. A model outage then costs one call per ticket per window, not one call per poll. */
+const SCREEN_RETRY_MS = 10 * 60_000;
+
 /** The id of another ticket a ticket's links name: a split's parts and siblings are on its own site, so a link holds their key alone. */
 const beside = (row: Pick<TicketRow, "site">, key: string): string => (row.site && JIRA_KEY.test(key) ? issueId(row.site, key) : key);
 
@@ -212,7 +221,11 @@ export class TicketMachine implements TicketIntake {
     const id = ticketId(ticket);
     const screened = await this.deps.screen!.screen(ticket, repoPath);
     pass.check();
-    if (screened.verdict === "safe") return { held: false, hash: screened.hash, failed: false };
+    if (screened.verdict === "safe") {
+      // A changed text that reads safe lets a held or archived ticket go, as `ingest` moves its status on. A release mark stays: its card still runs untrusted.
+      if (holding((await store.get(id))?.machineStatus)) await store.setMachine(id, { status: null });
+      return { held: false, hash: screened.hash, failed: false };
+    }
     await store.read(ticket);
     await store.appendAssessment(id, { at: at.toISOString(), outcome: "held_safety", verdict: screened.verdict, reasons: screened.reasons, hash: screened.hash, ...(screened.recordId ? { recordId: screened.recordId } : {}) });
     await store.updateDrafts(id, (current) => (current as unknown as Draft[]).filter((d) => d.status === "posting" || d.status === "posted") as unknown as Record<string, unknown>[]);
@@ -233,7 +246,11 @@ export class TicketMachine implements TicketIntake {
       (async () => {
         const prev = await this.deps.store.get(ticketId(ticket));
         pass.check();
-        if (prev?.machineStatus && screenHashOf(prev) === contentHash(rawOf(ticket)) && !screenFailedOn(prev)) return { held: prev.machineStatus === "held_safety" };
+        if (prev?.machineStatus && screenHashOf(prev) === contentHash(rawOf(ticket)) && !screenRetryDue(prev, this.now())) {
+          // A hold for a failure is tried again after its window. Inside the window, the intake learns that the screen failed and asks again on a later poll.
+          // An archived ticket stays out until its text changes.
+          return { held: holding(prev.machineStatus), ...(screenFailedOn(prev) ? { failed: true } : {}) };
+        }
         const out = await this.screenHold(ticket, ctx.repoPath, this.now(), pass);
         return { held: out.held, ...(out.failed ? { failed: true } : {}) };
       })(),
@@ -252,7 +269,7 @@ export class TicketMachine implements TicketIntake {
     const prev = await store.get(id);
     pass.check();
     // Unchanged means the same `updatedAt` and, with a screen, the same text. GitHub tickets have no `updatedAt`, so the hash sees an edit. A ticket held as `screen_failed` is tried again.
-    const unchanged = (row: TicketRow) => row.canonical.updatedAt === ticket.updatedAt && (!this.deps.screen || (screenHashOf(row) === contentHash(rawOf(ticket)) && !screenFailedOn(row)));
+    const unchanged = (row: TicketRow) => row.canonical.updatedAt === ticket.updatedAt && (!this.deps.screen || (screenHashOf(row) === contentHash(rawOf(ticket)) && !screenRetryDue(row, this.now())));
     if (!ctx.force && prev?.machineStatus && prev.machineStatus !== "validity_failed" && unchanged(prev)) return;
     await store.read(ticket);
     const at = this.now();
@@ -393,7 +410,7 @@ export class TicketMachine implements TicketIntake {
       if (!id) throw new TicketRefusal(`${target} is not in the backlog or a card yet: schedule it first`);
       dependsOn.push(id);
     }
-    const placed = await this.deps.backlog.upsertFromSource(backlogInput(row.canonical, repo, last as unknown as AssessmentRecord, dependsOn), { createIfMissing: true });
+    const placed = await this.deps.backlog.upsertFromSource(backlogInput(row.canonical, repo, last as unknown as AssessmentRecord, dependsOn, sourceOfRow(row, row.canonical)), { createIfMissing: true });
     if (!placed) throw new TicketRefusal("the backlog did not take the ticket");
     await this.deps.store.setMachine(row.id, { status: "scheduled" });
     await this.acknowledge(row.id);
@@ -420,6 +437,37 @@ export class TicketMachine implements TicketIntake {
         return (busy ? ds : [...ds.filter((d) => d.id !== draft.id), draft]) as unknown as Record<string, unknown>[];
       });
     }
+  }
+
+  /**
+   * A person reads a held ticket and lets it go on.
+   * The decision behind the hold learns what the person said: every question that it answered yes to was wrong.
+   * The machine marks the ticket released, so its card runs untrusted. The ticket then goes on to validity as an ingest that skips the screen.
+   * The machine posts nothing.
+   */
+  async release(key: string): Promise<TicketView> {
+    const row = await this.row(key);
+    if (row.machineStatus !== "held_safety") throw new NotHeldError(row.key);
+    const held = lastHeld(row);
+    const repo = repoOf(row);
+    const recordId = typeof held?.recordId === "string" ? held.recordId : null;
+    if (recordId && this.deps.truth) {
+      const asked = Object.keys(PACKS.ticket_safety.questions);
+      const label = Object.fromEntries(((held?.reasons as unknown[] | undefined) ?? []).filter((r): r is string => typeof r === "string" && asked.includes(r)).map((q) => [q, { value: false }]));
+      await this.deps.truth.learned({ pack: "ticket_safety", recordId, label, kind: "person", source: "safety_release", repoPath: repo }).catch(() => false);
+    }
+    await this.deps.store.setMachine(row.id, { links: [...row.machineLinks.filter((l) => l.kind !== "safety_released"), { kind: "safety_released", target: typeof held?.hash === "string" ? held.hash : "" }] });
+    await this.ingest(row.canonical, { repoPath: repo, question: false, force: true, released: true });
+    return this.view(row.id);
+  }
+
+  /** A person reads a held ticket and puts it away. The machine writes nothing to the tracker, makes no draft and keeps no truth, because an archive does not say which question was right. */
+  async archive(key: string): Promise<TicketView> {
+    const row = await this.row(key);
+    if (row.machineStatus !== "held_safety") throw new NotHeldError(row.key);
+    await this.deps.store.setMachine(row.id, { status: "archived" });
+    await this.acknowledge(row.id);
+    return this.view(row.id);
   }
 
   async list(): Promise<TicketView[]> {
@@ -486,7 +534,7 @@ export class TicketMachine implements TicketIntake {
       title: cardText(t.title),
       description: cardText(t.description),
       ...(repo ? { repoPath: repo } : {}),
-      source: sourceOf(t),
+      source: sourceOfRow(row, t),
       // Linked only to its own source: no Jira key is looked for in the text a stranger wrote.
       noJiraDetection: true,
       ...(t.reporter ? { reporter: { id: t.reporter.id, channel: t.tool } } : {}),
@@ -574,7 +622,7 @@ export class TicketMachine implements TicketIntake {
       links = [...links, { kind: "split_part", target: `${prefix}${n}:${created.key}` }, { kind: "child", target: created.key }];
       await this.deps.store.setMachine(row.id, { links });
       // Linked now, from what `create` returned: a tracker that cannot read a child back by key must not leave it unlinked.
-      await this.linkChild(row, created, text, n, children, made, floor, links.find((l) => l.kind === "repo")?.target ?? null);
+      await this.linkChild(row, created, text, n, children, made, floor, links.find((l) => l.kind === "repo")?.target ?? null, links.find((l) => l.kind === "safety_released")?.target ?? null);
       if (split.draft) {
         const list = [...made].map(([m, key]) => ({ n: m, key })).sort((a, b) => a.n - b.n);
         await this.deps.store.updateDrafts(row.id, (current) => (current as unknown as Draft[]).map((d) => (d.id === split.draft ? { ...d, created: list } : d)) as unknown as Record<string, unknown>[]);
@@ -585,7 +633,7 @@ export class TicketMachine implements TicketIntake {
       const repo = links.find((l) => l.kind === "repo")?.target ?? null;
       const texts = this.childTexts(origin, children, made);
       // Every child is linked (all its dependencies now known) before the split counts as done; a failure here leaves it undone and a retry links the rest.
-      for (const [i, c] of children.entries()) await this.linkChild(row, { key: keys[i]!, permalink: "" }, texts[i]!, i + 1, children, made, floor, repo);
+      for (const [i, c] of children.entries()) await this.linkChild(row, { key: keys[i]!, permalink: "" }, texts[i]!, i + 1, children, made, floor, repo, links.find((l) => l.kind === "safety_released")?.target ?? null);
       for (const [i] of children.entries()) {
         const child = await this.deps.store.get(beside(row, keys[i]!));
         if (!child || !child.machineLinks.some((l) => l.kind === "origin" && l.target === row.key)) throw new Error(`child ${keys[i]} is not linked to its origin`);
@@ -601,7 +649,7 @@ export class TicketMachine implements TicketIntake {
   }
 
   /** Stores a created child (a row built from what `create` returned, never read back) and writes its links: origin, the siblings it waits for, the floor and the repository. */
-  private async linkChild(originRow: TicketRow, created: { key: string; permalink: string }, text: { title: string; body: string }, n: number, children: SplitChild[], made: Map<number, string>, floor: "low" | "medium" | "high", repo: string | null): Promise<void> {
+  private async linkChild(originRow: TicketRow, created: { key: string; permalink: string }, text: { title: string; body: string }, n: number, children: SplitChild[], made: Map<number, string>, floor: "low" | "medium" | "high", repo: string | null, released: string | null): Promise<void> {
     const at = this.now().toISOString();
     const origin = originRow.canonical;
     const existing = await this.deps.store.get(beside(originRow, created.key));
@@ -613,7 +661,9 @@ export class TicketMachine implements TicketIntake {
       } as CanonicalTicket);
     }
     const c = children[n - 1]!;
-    await this.deps.store.setMachine(beside(originRow, created.key), { links: [{ kind: "origin", target: originRow.key }, ...c.depends_on.flatMap((p) => (made.get(p) ? [{ kind: "depends_on", target: made.get(p)! }] : [])), { kind: "risk_floor", target: floor }, ...(repo ? [{ kind: "repo", target: repo }] : [])] });
+    await this.deps.store.setMachine(beside(originRow, created.key), { links: [{ kind: "origin", target: originRow.key }, ...c.depends_on.flatMap((p) => (made.get(p) ? [{ kind: "depends_on", target: made.get(p)! }] : [])), { kind: "risk_floor", target: floor }, ...(repo ? [{ kind: "repo", target: repo }] : []),
+      // A child of a ticket that a person released has text that the release covered. It carries the release, with the target of the origin, so its card runs untrusted like the card of the origin.
+      ...(released !== null ? [{ kind: "safety_released", target: released }] : [])] });
   }
 
   /** The ticket a card came from, when the store holds that ticket with this card as its own: what lets a card's split create tickets. Null for every other card. */
@@ -770,12 +820,12 @@ function activityOf(row: TicketRow): Date {
 }
 
 /** The backlog item for a ticket: its five urgency sub-scores as the scores, its size, and its ticket as the source. */
-function backlogInput(t: CanonicalTicket, repo: string | null, r: AssessmentRecord, dependsOn: string[] = []): BacklogAddInput {
+function backlogInput(t: CanonicalTicket, repo: string | null, r: AssessmentRecord, dependsOn: string[] = [], source: TaskSource = sourceOf(t)): BacklogAddInput {
   const v = (k: "who" | "what" | "impact" | "time" | "demand") => Math.min(3, Math.max(1, r.subScores[k].value));
   return {
     title: t.title.slice(0, 300),
     text: t.description.slice(0, 4000),
-    sources: [sourceOf(t)],
+    sources: [source],
     repo,
     scores: { who: v("who"), what: v("what"), impact: v("impact"), time: v("time"), demand: v("demand") },
     size: r.size,
@@ -790,9 +840,30 @@ export function splitTargetOf(key: string): string | null {
   return gh ? `${gh[1]}/${gh[2]}` : null;
 }
 
-/** Refuses a tap on a ticket that the safety screen holds. */
+/** The statuses that keep a ticket from a card, the backlog and a post. The screen holds the ticket, or a person archived it after they read it held. Only a change to its text, which the screen reads again, takes it out. */
+const holding = (status: string | null | undefined): boolean => status === "held_safety" || status === "archived";
+
+/** Refuses a tap on a ticket that the safety screen holds, or that a person archived for it. */
 function heldGuard(row: TicketRow): void {
-  if (row.machineStatus === "held_safety") throw new HeldSafetyError(row.key);
+  if (holding(row.machineStatus)) throw new HeldSafetyError(row.key);
+}
+
+/**
+ * The lookups of the pipeline by the source of a card. They are the second line of the screen, at the one place where every card is made.
+ * `sourceHeld` is true while the ticket behind the source is held or archived.
+ * `sourceReleased` is true while a person has released it. The card then runs untrusted, whatever made it: a tap or an auto intake.
+ */
+export function sourceLookups(store: Pick<TicketStore, "get">): { sourceHeld: (source: TaskSource | null) => Promise<boolean>; sourceReleased: (source: TaskSource | null) => Promise<boolean> } {
+  return {
+    sourceHeld: async (source) => {
+      const id = ticketIdOfSource(source);
+      return id !== null && holding((await store.get(id))?.machineStatus);
+    },
+    sourceReleased: async (source) => {
+      const id = ticketIdOfSource(source);
+      return id !== null && ((await store.get(id))?.machineLinks.some((l) => l.kind === "safety_released") ?? false);
+    },
+  };
 }
 
 const lastHeld = (row: TicketRow) => [...row.assessments].reverse().find((a) => a.outcome === "held_safety");
@@ -806,8 +877,15 @@ function screenHashOf(row: TicketRow): string | undefined {
   return undefined;
 }
 
-/** True for a ticket that the machine holds only because the screen could not answer. The machine tries it again, whatever its text. */
+/** True for a ticket that the machine holds only because the screen could not answer. */
 const screenFailedOn = (row: TicketRow): boolean => row.machineStatus === "held_safety" && ((lastHeld(row)?.reasons as unknown[] | undefined) ?? []).includes("screen_failed");
+
+/** A ticket held for a failed screen is tried again, whatever its text. It is not tried before `SCREEN_RETRY_MS` after the hold, which is the `at` of the held entry. */
+function screenRetryDue(row: TicketRow, now: Date): boolean {
+  if (!screenFailedOn(row)) return false;
+  const at = new Date(String(lastHeld(row)?.at ?? ""));
+  return Number.isNaN(at.getTime()) || now.getTime() - at.getTime() >= SCREEN_RETRY_MS;
+}
 
 /** Why the screen holds the ticket, from its last held entry, while its status is `held_safety`. */
 function safetyOf(row: TicketRow): TicketSafety | null {
