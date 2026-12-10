@@ -21902,6 +21902,45 @@
                           },
                           "additionalProperties": false
                         },
+                        "guard": {
+                          "type": "object",
+                          "properties": {
+                            "trusted": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "log",
+                                "block"
+                              ],
+                              "default": "log"
+                            },
+                            "untrusted": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "log",
+                                "block"
+                              ],
+                              "default": "log"
+                            },
+                            "block_severity": {
+                              "type": "string",
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                "critical"
+                              ],
+                              "default": "high"
+                            }
+                          },
+                          "default": {
+                            "trusted": "log",
+                            "untrusted": "log",
+                            "block_severity": "high"
+                          },
+                          "additionalProperties": false
+                        },
                         "bash_sandbox": {
                           "type": "string",
                           "enum": [
@@ -22156,6 +22195,45 @@
                           },
                           "default": {
                             "split_by_trust": true
+                          },
+                          "additionalProperties": false
+                        },
+                        "guard": {
+                          "type": "object",
+                          "properties": {
+                            "trusted": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "log",
+                                "block"
+                              ],
+                              "default": "log"
+                            },
+                            "untrusted": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "log",
+                                "block"
+                              ],
+                              "default": "log"
+                            },
+                            "block_severity": {
+                              "type": "string",
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                "critical"
+                              ],
+                              "default": "high"
+                            }
+                          },
+                          "default": {
+                            "trusted": "log",
+                            "untrusted": "log",
+                            "block_severity": "high"
                           },
                           "additionalProperties": false
                         },
