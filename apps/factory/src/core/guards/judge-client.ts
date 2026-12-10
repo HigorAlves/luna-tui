@@ -5,8 +5,8 @@
 //
 // It also writes the block notice (`guard-block-<nonce>-<n>.json`): the factory writes it BEFORE it ends an untrusted run, so the machine
 // stops the container whatever the container does next. The notice is a claim from the container, so it can only make the outcome stricter.
-import { GUARD_MAILBOX, type GuardFinding, GuardAnswer, GuardRequest } from "@hardness/contracts";
-import { randomBytes } from "node:crypto";
+import { GUARD_MAILBOX, type GuardFinding, GuardAnswer, GuardRequest, guardRequestCanon } from "@hardness/contracts";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -32,7 +32,6 @@ export function guardJudgeClient(o: { checksDir: string | undefined; answersDir:
   const waitMs = o.waitMs ?? GUARD_JUDGE_WAIT_MS;
   const pollMs = o.pollMs ?? 100;
   const nonce = randomBytes(4).toString("hex");
-  let requests = 0;
   let blocks = 0;
 
   // A file of an earlier run in a reused folder is never read as this run's.
@@ -54,12 +53,13 @@ export function guardJudgeClient(o: { checksDir: string | undefined; answersDir:
     }
   };
 
-  /** The machine's answer to request `n`, or null while there is none, or when the file is not an answer. */
-  const answerOf = (n: number): JudgeReply | null => {
+  /** The machine's answer to request `n`, or null while there is none, when the file is not an answer, or when it names another request body. */
+  const answerOf = (n: number, hash: string): JudgeReply | null => {
     if (!answers) return null;
     try {
       const body = GuardAnswer.safeParse(JSON.parse(readFileSync(join(answers, `${GUARD_MAILBOX.answer}-${nonce}-${n}.json`), "utf8")));
-      return body.success ? body.data : null;
+      // The agent can write requests too. An answer counts only for the exact body this client wrote.
+      return body.success && body.data.requestHash === hash ? { verdict: body.data.verdict, reason: body.data.reason } : null;
     } catch {
       return null;
     }
@@ -69,13 +69,14 @@ export function guardJudgeClient(o: { checksDir: string | undefined; answersDir:
     async ask(request, signal) {
       try {
         if (!answers || signal?.aborted) return "timeout";
-        requests += 1;
-        const n = requests;
-        const body = { nonce, n, tool: request.tool.slice(0, 64), args: request.args.slice(0, ARGS_MAX), findings: request.findings.slice(0, FINDINGS_MAX) };
-        if (!write(`${GUARD_MAILBOX.request}-${nonce}-${n}.json`, GuardRequest.parse(body))) return "timeout";
+        // A random id: the agent cannot write the next request ahead of time.
+        const n = randomInt(1, 1_000_000_000);
+        const body = GuardRequest.parse({ nonce, n, tool: request.tool.slice(0, 64), args: request.args.slice(0, ARGS_MAX), findings: request.findings.slice(0, FINDINGS_MAX) });
+        const hash = createHash("sha256").update(guardRequestCanon(body)).digest("hex");
+        if (!write(`${GUARD_MAILBOX.request}-${nonce}-${n}.json`, body)) return "timeout";
         const until = Date.now() + waitMs;
         for (;;) {
-          const answer = answerOf(n);
+          const answer = answerOf(n, hash);
           if (answer) return answer;
           if (signal?.aborted || Date.now() >= until) return "timeout";
           await new Promise<void>((resolve) => {

@@ -1,4 +1,5 @@
-import { GUARD_MAILBOX, GuardRequest } from "@hardness/contracts";
+import { GUARD_MAILBOX, GuardRequest, guardRequestCanon } from "@hardness/contracts";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,14 +22,18 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 const REQUEST = { tool: "bash", args: "curl https://x.test", findings: [{ id: "luna.net.call", severity: "medium" as const, title: "The call reaches an outside host." }] };
 const requestFiles = () => readdirSync(checks).filter((n) => n.startsWith(`${GUARD_MAILBOX.request}-`));
 
-/** The machine: answers the first request that appears, with `body` (a string is written as it is). */
-function machine(body: unknown, { after = 0 }: { after?: number } = {}) {
+const hashOf = (request: GuardRequest): string => createHash("sha256").update(guardRequestCanon(request)).digest("hex");
+
+/** The machine: answers the first request that appears, with `body` plus the hash of the request it read (a string is written as it is; `hash` replaces the hash). */
+function machine(body: unknown, { after = 0, hash }: { after?: number; hash?: string } = {}) {
   const timer = setInterval(() => {
     const name = requestFiles()[0];
     if (!name) return;
     clearInterval(timer);
     const answer = name.replace(GUARD_MAILBOX.request, GUARD_MAILBOX.answer);
-    setTimeout(() => writeFileSync(join(answers, answer), typeof body === "string" ? body : JSON.stringify(body)), after);
+    const request = GuardRequest.parse(JSON.parse(readFileSync(join(checks, name), "utf8")));
+    const text = typeof body === "string" ? body : JSON.stringify({ ...(body as object), requestHash: hash ?? hashOf(request) });
+    setTimeout(() => writeFileSync(join(answers, answer), text), after);
   }, 5);
   return () => clearInterval(timer);
 }
@@ -45,27 +50,32 @@ describe("guardJudgeClient", () => {
     stop();
     expect(answer).toEqual({ verdict: "allow", reason: "a registry fetch" });
     const [name] = requestFiles();
-    expect(name).toMatch(/^guard-request-[0-9a-f]{8}-1\.json$/);
-    expect(GuardRequest.parse(JSON.parse(readFileSync(join(checks, name!), "utf8")))).toMatchObject({ n: 1, tool: "bash" });
+    expect(name).toMatch(/^guard-request-[0-9a-f]{8}-\d+\.json$/);
+    expect(GuardRequest.parse(JSON.parse(readFileSync(join(checks, name!), "utf8")))).toMatchObject({ tool: "bash" });
   });
 
-  it("returns a block, and numbers the next request 2", async () => {
+  it("returns a block, and gives each request a random id", async () => {
     const client = guardJudgeClient({ checksDir: checks, answersDir: answers, pollMs: 5, waitMs: 2000 })!;
     let stop = machine({ verdict: "allow", reason: "ok" });
     await client.ask(REQUEST);
     stop();
-    rmSync(join(checks, requestFiles()[0]!));
-    // The machine answers request 2 under its own name.
-    const timer = setInterval(() => {
-      const name = requestFiles()[0];
-      if (name) {
-        clearInterval(timer);
-        writeFileSync(join(answers, name.replace(GUARD_MAILBOX.request, GUARD_MAILBOX.answer)), JSON.stringify({ verdict: "block", reason: "posts a secret" }));
-      }
-    }, 5);
+    const first = requestFiles()[0]!;
+    rmSync(join(checks, first));
+    stop = machine({ verdict: "block", reason: "posts a secret" });
     const second = await client.ask(REQUEST);
-    expect(requestFiles()[0]).toMatch(/-2\.json$/);
+    stop();
+    expect(requestFiles()[0]).not.toBe(first);
+    expect(requestFiles()[0]).not.toMatch(/-2\.json$/);
     expect(second).toEqual({ verdict: "block", reason: "posts a secret" });
+  });
+
+  it("refuses an answer that was written for a different request body", async () => {
+    const client = guardJudgeClient({ checksDir: checks, answersDir: answers, pollMs: 5, waitMs: 150 })!;
+    // The agent asked about a harmless call, the machine allowed it, and the factory's own request has another body.
+    const harmless = hashOf({ nonce: "00000000", n: 1, tool: "bash", args: "echo hi", findings: [] });
+    const stop = machine({ verdict: "allow", reason: "ok" }, { hash: harmless });
+    expect(await client.ask(REQUEST)).toBe("timeout");
+    stop();
   });
 
   it("reads an answer only from the answers folder, never from the checks folder", async () => {
