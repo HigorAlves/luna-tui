@@ -48,6 +48,8 @@ export interface Config {
   /** Docker image for the e2e stage, with a browser. Used by the QA slices. */
   runnerQaImage: string;
   runnerVideoImage: string;
+  /** The Docker image of the stage guard (SafeAgents). `runner:build --guard` builds it, and its label dev.hardness.guard says what it is. */
+  runnerGuardImage: string;
   /** Task worktrees go in `<worktreesDir>/<repo>/<branch>`, like `herdr worktree`. */
   worktreesDir: string;
   /** Where the GitHub, Jira and Slack credentials stored through the API are kept (`MACHINE_CREDENTIALS_DIR`, a named volume under compose; else `<stateDir>/credentials`). */
@@ -615,6 +617,7 @@ export function loadConfig(given: NodeJS.ProcessEnv = process.env): Config {
     runnerImage: env.RUNNER_IMAGE ?? "hardness-runner:dev",
     runnerQaImage: env.RUNNER_QA_IMAGE ?? "hardness-runner-qa:dev",
     runnerVideoImage: env.RUNNER_VIDEO_IMAGE ?? "hardness-runner-video:dev",
+    runnerGuardImage: env.RUNNER_GUARD_IMAGE ?? "hardness-runner-guard:dev",
     worktreesDir: env.WORKTREES_DIR ?? join(home, "Developer", "worktrees"),
     stateDir,
     credentialsDir: credentialsDirFrom(env, stateDir),

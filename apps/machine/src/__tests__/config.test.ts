@@ -30,6 +30,7 @@ describe("loadConfig", () => {
       runnerImage: "hardness-runner:dev",
       runnerQaImage: "hardness-runner-qa:dev",
       runnerVideoImage: "hardness-runner-video:dev",
+      runnerGuardImage: "hardness-runner-guard:dev",
       worktreesDir: "/home/me/Developer/worktrees",
       stateDir: "/home/me/.local/state/hardness",
       credentialsDir: "/home/me/.local/state/hardness/credentials",
@@ -90,6 +91,10 @@ describe("loadConfig", () => {
 
   it("takes an empty variable as an unset one: compose passes each that way", () => {
     expect(loadConfig({ HOME: "/h", MACHINE_RETENTION_DAYS: "", MACHINE_GITHUB_PRS_INTERVAL: " ", MACHINE_SHIP_POLL_INTERVAL: "" })).toEqual(loadConfig({ HOME: "/h" }));
+  });
+
+  it("reads the guard image from RUNNER_GUARD_IMAGE", () => {
+    expect(loadConfig({ HOME: "/home/me", RUNNER_GUARD_IMAGE: "g:1" }).runnerGuardImage).toBe("g:1");
   });
 
   it("reads the Slack inbox's tokens and knobs", () => {
