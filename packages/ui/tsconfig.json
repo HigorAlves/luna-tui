@@ -1,0 +1,11 @@
+{
+  "extends": "@hardness/typescript-config/nextjs.json",
+  "compilerOptions": {
+    "incremental": false,
+    "paths": {
+      "@hardness/ui/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules"]
+}
