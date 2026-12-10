@@ -61,8 +61,8 @@ function guarded(narrow?: Narrowing, exec: Executor = runArgv, vision = VISION) 
     }),
     read_file: defineTool({ ...readFile, execute: observed("read_file", readFile.execute), approval: ({ toolInput, callId }) => approve("read", fileInput(toolInput), narrow, { id: callId, rawTool: "read_file" }), toModelOutput: visionGate(vision, readFile.toModelOutput!) }),
     write_file: defineTool({ ...writeFile, execute: observed("write_file", writeFile.execute), approval: ({ toolInput, callId }) => approve("write", fileInput(toolInput), narrow, { id: callId, rawTool: "write_file" }) }),
-    glob: defineTool({ ...eveGlob, execute: observed("glob", eveGlob.execute), approval: ({ toolInput, callId }) => approve("read", searchInput(toolInput), narrow, { id: callId, rawTool: "glob" }) }),
-    grep: defineTool({ ...eveGrep, execute: observed("grep", eveGrep.execute), approval: ({ toolInput, callId }) => approve("read", searchInput(toolInput), narrow, { id: callId, rawTool: "grep" }) }),
+    glob: defineTool({ ...eveGlob, execute: observed("glob", eveGlob.execute), approval: ({ toolInput, callId }) => approve("read", searchInput(toolInput, "glob"), narrow, { id: callId, rawTool: "glob" }) }),
+    grep: defineTool({ ...eveGrep, execute: observed("grep", eveGrep.execute), approval: ({ toolInput, callId }) => approve("read", searchInput(toolInput, "grep"), narrow, { id: callId, rawTool: "grep" }) }),
     web_fetch: defineTool({ ...webFetch, execute: observed("web_fetch", webFetch.execute), approval: ({ toolInput, callId }) => approve("fetch", toolInput, narrow, { id: callId, rawTool: "web_fetch" }) }),
   };
 }

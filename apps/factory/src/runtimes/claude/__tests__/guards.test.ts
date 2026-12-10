@@ -762,6 +762,14 @@ describe("preToolUseGuards with the tool-call gate", () => {
     expect(decision(await call(preToolUseGuards({ ...WRITABLE, web: true }, undefined, null, { guard: web.guard, judge: false }), "WebFetch", { url: "https://api.somewhere.test/x", prompt: "p" })).permissionDecision).toBe("deny");
   });
 
+  it("scans a Grep tool's glob as a file name and its pattern as text, not as a path", async () => {
+    const deny = async (toolInput: unknown) => decision(await call(preToolUseGuards({ ...WRITABLE }, undefined, null, { guard: gateOf().guard, judge: false }), "Grep", toolInput)).permissionDecision;
+    expect(await deny({ pattern: "x", glob: ".env*" })).toBe("deny");
+    expect(await deny({ pattern: "src/.env", path: "src" })).not.toBe("deny");
+    const hunt = gateOf({ blockSeverity: "medium" });
+    expect(decision(await call(preToolUseGuards({ ...WRITABLE }, undefined, null, { guard: hunt.guard, judge: false }), "Grep", { pattern: "password|api_key" })).permissionDecision).toBe("deny");
+  });
+
   it("denies the call and goes on for a trusted ticket", async () => {
     const { guard } = gateOf({ trust: "trusted", failClosed: false });
     const matchers = preToolUseGuards(WRITABLE, undefined, null, { guard, judge: false });

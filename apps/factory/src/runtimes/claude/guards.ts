@@ -102,13 +102,14 @@ function writePath(input: HookInput): { path: unknown } {
   return { path: typeof fields.file_path === "string" ? fields.file_path : fields.notebook_path };
 }
 
-/** Read names its target `file_path`; Glob and Grep a folder `path` (the worktree when absent)
- *  and a `pattern`, which for Glob may name a folder of its own. */
-function readPath(input: HookInput): { path: unknown; pattern?: unknown } {
+/** Read names its target `file_path`; Glob and Grep a folder `path` (the worktree when absent). Glob's `pattern` may name a folder of its own;
+ *  Grep's `pattern` is the text it looks for (`search`) and its `glob` the files it looks in. */
+function readPath(input: HookInput): { path: unknown; pattern?: unknown; search?: unknown } {
   const target = toolInput(input);
   if (typeof target !== "object" || target === null) return { path: undefined };
   const fields = target as Record<string, unknown>;
   if ("tool_name" in input && input.tool_name === "Read") return { path: fields.file_path };
+  if ("tool_name" in input && input.tool_name === "Grep") return { path: fields.path ?? ".", pattern: fields.glob, search: fields.pattern };
   return { path: fields.path ?? ".", pattern: "tool_name" in input && input.tool_name === "Glob" ? fields.pattern : undefined };
 }
 

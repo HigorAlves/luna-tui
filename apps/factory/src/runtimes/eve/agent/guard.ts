@@ -62,8 +62,9 @@ export async function approve(tool: GuardedCall["tool"], input: unknown, narrow?
 /** eve's file tools name their target `filePath`; the guards read `path`. A write's `content` goes to the scan. */
 export const fileInput = (input: unknown): { path: unknown; content: unknown } => ({ path: (input as { filePath?: unknown } | undefined)?.filePath, content: (input as { content?: unknown } | undefined)?.content });
 
-/** eve's glob and grep search a folder `path` (the workspace when absent) for a `pattern`. */
-export const searchInput = (input: unknown): { path: unknown; pattern: unknown } => {
-  const fields = (input ?? {}) as { path?: unknown; pattern?: unknown };
-  return { path: fields.path ?? ".", pattern: fields.pattern };
+/** eve's glob and grep search a folder `path` (the workspace when absent). Glob's `pattern` is a file pattern. Grep's `pattern` is the text it looks for (`search`), and its
+ *  `glob` the files it looks in. */
+export const searchInput = (input: unknown, tool: "glob" | "grep"): { path: unknown; pattern: unknown; search?: unknown } => {
+  const fields = (input ?? {}) as { path?: unknown; pattern?: unknown; glob?: unknown };
+  return tool === "grep" ? { path: fields.path ?? ".", pattern: fields.glob, search: fields.pattern } : { path: fields.path ?? ".", pattern: fields.pattern };
 };
