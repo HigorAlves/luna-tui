@@ -32,7 +32,7 @@ import { egressKindOf } from "@hardness/domain/build";
 import { saveKept } from "@application/sandbox/kept-sandboxes.ts";
 import { LOCKFILES, envOf } from "@hardness/domain/shared";
 import { safe } from "@hardness/domain/shared";
-import { type HostCapacity, type SandboxBounds, fitToHost, guardOf, sandboxSizeOf } from "@hardness/domain/shared";
+import { type HostCapacity, type SandboxBounds, fitToHost, guardOf, sandboxSizeOf, stageGuardPolicy } from "@hardness/domain/shared";
 import { writingSizeOf } from "@hardness/domain/build";
 import type { RunSlots } from "../run-slots.ts";
 import { SLOT_LEASE_MS, slotMailbox } from "./run-slot-mailbox.ts";
@@ -1001,7 +1001,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // Without one, the guard has no judge. Then the block severity of an untrusted ticket drops one step, from high to medium.
   // So the scan alone blocks the findings that the judge would have weighed.
   const judged = askedGuardBase !== null && !resume && deps.guardJudge !== undefined && (await deps.guardJudge.available().catch(() => false));
-  const askedGuard = askedGuardBase && !judged && !resume && trust === "untrusted" && askedGuardBase.blockSeverity === "high" ? { ...askedGuardBase, blockSeverity: "medium" as const } : askedGuardBase;
+  // `stageGuardPolicy` also sets the factory's gate, so the two layers use one severity. A resumed run keeps the severity it started with.
+  const askedGuard = askedGuardBase && { ...askedGuardBase, blockSeverity: stageGuardPolicy(policy.bounds ?? DEFAULT_GUARD_BOUNDS, trust, judged || !!resume).blockSeverity };
   const egress = deps.egress
     ? await guard(() => deps.egress!.for({ repoPath: task.repoPath, kind: egressKindOf(found), owners: [...new Set(owners)], ...(judged && deps.guardJudge ? { judgePort: deps.guardJudge.port } : {}), ...(credential.relay ? { relayed: ["claude" as const] } : {}), targets: found.kind !== "decision" && found.network === "full" && (BROWSER_PACKS.has(pack) || pack === "recording") ? targetHosts(input.context.qaTargets ?? []) : [] }))
     : undefined;

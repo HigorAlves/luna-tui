@@ -1,6 +1,6 @@
 // A repo's `sandbox` section, held within the owner's machine policy (`sandbox.yaml`). Pure: it returns the bounded section and, for each
 // thing it dropped or lowered, a reason in the repo's own vocabulary, so the person who wrote the luna.yaml can see why it did not take effect.
-import type { FactoryConfig, GuardMode, MachinePolicy, Severity } from "@hardness/contracts";
+import type { FactoryConfig, GuardMode, MachinePolicy, Severity, StageGuard, TaskRoute } from "@hardness/contracts";
 
 import type { Trust } from "./trust.ts";
 
@@ -108,6 +108,20 @@ export const guardOf = (bounds: Pick<SandboxBounds, "guard">, trust: Trust): { m
   blockSeverity: bounds.guard.blockSeverity,
   failClosed: trust === "untrusted",
 });
+
+/** The policy one stage run gets in `context.guard`. The same function sets it for the factory's gate and for SafeAgents, so the two layers never disagree.
+ *  An untrusted card with no judge blocks from medium, not high. The judge runs only in block mode. A `ci_fix` run may edit CI files. */
+export function stageGuardPolicy(bounds: Pick<SandboxBounds, "guard">, trust: Trust, judged: boolean, route?: TaskRoute): StageGuard {
+  const { mode, blockSeverity, failClosed } = guardOf(bounds, trust);
+  return {
+    trust,
+    mode,
+    blockSeverity: trust === "untrusted" && !judged && blockSeverity === "high" ? "medium" : blockSeverity,
+    judge: judged && mode === "block",
+    failClosed,
+    ...(route === "ci_fix" ? { ciTask: true } : {}),
+  };
+}
 
 /** Why the machine's policy refused the repo's base image, or null; `POST /repos/base/approve` refuses the same base. */
 export const baseRefusal = (policy: { bounds?: Pick<SandboxBounds, "image"> | undefined }): string | null => policy.bounds?.image[0] ?? null;

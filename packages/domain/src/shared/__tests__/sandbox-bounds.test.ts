@@ -1,7 +1,7 @@
 import { DEFAULT_MACHINE_POLICY, FACTORY_DEFAULTS, MachinePolicySchema } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { boundRepoHosts, boundSandbox, baseRefusal, fitToHost, guardOf, sandboxSizeOf } from "../sandbox-bounds.ts";
+import { boundRepoHosts, boundSandbox, baseRefusal, fitToHost, guardOf, sandboxSizeOf, stageGuardPolicy } from "../sandbox-bounds.ts";
 
 const sandbox = (over: Partial<(typeof FACTORY_DEFAULTS)["sandbox"]> = {}) => ({ ...structuredClone(FACTORY_DEFAULTS.sandbox), ...over });
 const policy = (input: unknown) => MachinePolicySchema.parse(input);
@@ -195,5 +195,29 @@ describe("guardOf", () => {
   it("reads the mode for the trust, and fails closed only for untrusted", () => {
     expect(guardOf(bounds, "trusted")).toEqual({ mode: "off", blockSeverity: "medium", failClosed: false });
     expect(guardOf(bounds, "untrusted")).toEqual({ mode: "block", blockSeverity: "medium", failClosed: true });
+  });
+});
+
+describe("stageGuardPolicy", () => {
+  const bounds = boundSandbox(sandbox(), policy({ guard: { trusted: "log", untrusted: "block", block_severity: "high" } })).bounds;
+  it("sets the judge only in block mode with a judge on hand", () => {
+    expect(stageGuardPolicy(bounds, "untrusted", true).judge).toBe(true);
+    expect(stageGuardPolicy(bounds, "untrusted", false).judge).toBe(false);
+    expect(stageGuardPolicy(bounds, "trusted", true).judge).toBe(false);
+  });
+  it("lowers high to medium for an untrusted card with no judge", () => {
+    expect(stageGuardPolicy(bounds, "untrusted", false).blockSeverity).toBe("medium");
+    expect(stageGuardPolicy(bounds, "untrusted", true).blockSeverity).toBe("high");
+    expect(stageGuardPolicy(bounds, "trusted", false).blockSeverity).toBe("high");
+  });
+  it("keeps a severity that is not high, and carries the mode, the trust and fail-closed", () => {
+    const critical = boundSandbox(sandbox(), policy({ guard: { trusted: "log", untrusted: "block", block_severity: "critical" } })).bounds;
+    expect(stageGuardPolicy(critical, "untrusted", false)).toEqual({ trust: "untrusted", mode: "block", blockSeverity: "critical", judge: false, failClosed: true });
+    expect(stageGuardPolicy(bounds, "trusted", false)).toEqual({ trust: "trusted", mode: "log", blockSeverity: "high", judge: false, failClosed: false });
+  });
+  it("marks a ci_fix run, and no other route", () => {
+    expect(stageGuardPolicy(bounds, "trusted", false, "ci_fix").ciTask).toBe(true);
+    expect(stageGuardPolicy(bounds, "trusted", false, "feature").ciTask).toBeUndefined();
+    expect(stageGuardPolicy(bounds, "trusted", false).ciTask).toBeUndefined();
   });
 });
