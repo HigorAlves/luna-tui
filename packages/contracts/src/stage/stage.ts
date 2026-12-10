@@ -11,6 +11,7 @@ import { DesignSpec } from "../design/design-spec.ts";
 import { EconomyInput, ProposeContext } from "../economy/economy.ts";
 import { EngineBudgets, EngineId } from "../engines/engines.ts";
 import { EffortId } from "../models.ts";
+import { StageGuard } from "./guard.ts";
 import { DesignConfig, EvidenceConfigV22, FactoryConfigInput, SecretNameSchema } from "../config/config-v22.ts";
 import { BridgedTool } from "../packs/mcp.ts";
 import { JiraSiteText } from "../jira/jira-site.ts";
@@ -1868,6 +1869,8 @@ export const StageInput = z.object({
     economy: EconomyInput.optional(),
     /** implementing and build_tests: the machine answers run slot requests over the `/out/checks` mailbox (RFC 0014), so the factory asks before a shell command that tests, builds or installs. Absent, it never asks. */
     runSlots: z.boolean().optional(),
+    /** The tool-call guard's policy for this run (RFC 0012). Absent, the factory logs with its own defaults. */
+    guard: StageGuard.optional(),
     /** For fact_propose: the repository's name, the digests of its last runs and the texts of the facts it holds. */
     propose: ProposeContext.nullable().optional(),
     /** For reviewing_memory: the learned facts the machine would let the retro promote, by id. Data, never instructions. */

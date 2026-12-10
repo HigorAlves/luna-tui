@@ -1,0 +1,43 @@
+// The tool-call guard's contract (RFC 0012): the policy the machine hands a stage, and the requests
+// and answers the factory and the machine pass through the run's mailboxes.
+import { z } from "zod";
+
+import { GuardMode, Severity } from "../egress/machine-policy.ts";
+
+/** One thing the scan found in a call: a rule's id, how serious it is, and a short title. */
+export const GuardFinding = z.object({ id: z.string().max(80), severity: Severity, title: z.string().max(120) });
+export type GuardFinding = z.infer<typeof GuardFinding>;
+
+/** The policy for one stage run. The machine sets it; the factory enforces it on every tool call. */
+export const StageGuard = z.object({
+  trust: z.enum(["trusted", "untrusted"]),
+  mode: GuardMode,
+  /** The lowest severity that blocks. The machine already lowers it from high to medium for an untrusted card with no judge. */
+  blockSeverity: Severity,
+  /** The machine answers guard requests for this run. */
+  judge: z.boolean(),
+  /** What a judge timeout or error means: true denies the call. */
+  failClosed: z.boolean(),
+  /** This run fixes CI, so edits to CI files score low. */
+  ciTask: z.boolean().optional(),
+  /** The read-only folder in the container where the machine writes judge answers. The factory reads answers only from here. */
+  answers: z.string().max(200).optional(),
+});
+export type StageGuard = z.infer<typeof StageGuard>;
+
+/** A call the factory asks the machine's judge about. It goes to `/out/checks` as `guard-request-<nonce>-<n>.json`. */
+export const GuardRequest = z.object({
+  nonce: z.string().regex(/^[0-9a-f]{8}$/),
+  n: z.number().int().min(1),
+  tool: z.string().max(64),
+  args: z.string().max(8000),
+  findings: z.array(GuardFinding).max(10),
+});
+export type GuardRequest = z.infer<typeof GuardRequest>;
+
+/** The judge's answer. The machine writes it as `guard-answer-<nonce>-<n>.json` in the read-only answer folder. */
+export const GuardAnswer = z.object({ verdict: z.enum(["allow", "block"]), reason: z.string().max(300) });
+export type GuardAnswer = z.infer<typeof GuardAnswer>;
+
+/** The file name prefixes in the mailbox: `<name>-<nonce>-<n>.json`. `block` is the notice the factory writes before it ends an untrusted run, so the machine stops the container. */
+export const GUARD_MAILBOX = { request: "guard-request", answer: "guard-answer", block: "guard-block" } as const;

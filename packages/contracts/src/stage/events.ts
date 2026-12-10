@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { Observation } from "../economy/economy.ts";
 import { AgentRole } from "../packs/packs.ts";
+import { GuardFinding } from "./guard.ts";
 import { PackId } from "./stage.ts";
 
 /** When the event happened (ISO), as the factory stamps it when it emits it. Optional: rows from before it existed have none, and no reader may need it. */
@@ -38,6 +39,15 @@ export const RunEvent = z.discriminatedUnion("kind", [
     cause: z.string().optional(),
     failure: z.string().optional(),
     confidence: z.number().optional(),
+  }),
+  /** What the tool-call guard found in a call (RFC 0012). `blocked`: denied in block mode. `flagged`: would be blocked, but the mode is log. `suspicious`: below the bar, allowed. Only the machine turns it into card events. */
+  event("guard.call", {
+    id: z.string().optional(),
+    tool: z.string(),
+    verdict: z.enum(["blocked", "flagged", "suspicious"]),
+    findings: z.array(GuardFinding),
+    judge: z.enum(["allow", "block", "timeout", "declined", "none"]),
+    reason: z.string(),
   }),
   /** The luna `step` tool: a progress label for the board. */
   event("step", { label: z.string(), n: z.number().int(), of: z.number().int() }),
@@ -81,7 +91,7 @@ export type RunEventKind = RunEvent["kind"];
 export type RunEventOf<K extends RunEventKind> = Extract<RunEvent, { kind: K }>;
 
 /** The kinds that are the run's own stream: events.jsonl keeps them, the task's log does not. */
-const STREAM_KINDS: ReadonlySet<string> = new Set<RunEventKind>(["text", "tool_call", "tool_result", "usage", "rate_limit", "session", "child"]);
+const STREAM_KINDS: ReadonlySet<string> = new Set<RunEventKind>(["text", "tool_call", "tool_result", "usage", "rate_limit", "session", "child", "guard.call"]);
 
 /** Whether an events.jsonl line is part of the run's stream rather than a fact for the task's log.
  *  A kind this version does not know is a fact: the machine keeps it, as it always has. */
