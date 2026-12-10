@@ -109,14 +109,28 @@ function ticketText(input: StageInput): string {
     .slice(0, MAX_TEXT);
 }
 
-/** The hosts the ticket names, without the loopback names, the registries and the host of the task's own source. Never throws. */
-export function ticketHostsOf(input: StageInput): ReadonlySet<string> {
+const isOwnHost = (host: string, own: ReadonlySet<string>): boolean => {
+  for (const name of own) if (host === name || host.endsWith(`.${name}`)) return true;
+  return false;
+};
+
+/** The host a repo's allowed-host pattern (`host`, `host:port`, `*.suffix`) names. */
+const hostOfPattern = (pattern: string): string => pattern.trim().toLowerCase().replace(/^\*\./, "").replace(/:\d+$/, "");
+
+/** The hosts the ticket names, without the loopback names, the registries, the host of the task's own source, the hosts of the repo's QA targets and the hosts the repo's sandbox
+ *  already allows (`known`, patterns as in `sandbox.egress.allow`): the repo's owner chose those, so naming one in a ticket makes it no lure. Never throws. */
+export function ticketHostsOf(input: StageInput, known: readonly string[] = []): ReadonlySet<string> {
   try {
     const own = new Set<string>();
     const url = (input.task.source as { url?: unknown } | null | undefined)?.url;
     const ownHost = typeof url === "string" ? hostOf(url) : null;
     if (ownHost) own.add(ownHost);
-    return new Set(hostsIn(ticketText(input)).filter((host) => !isLocalHost(host) && !REGISTRY_HOSTS.has(host) && !own.has(host) && !IPV4.test(host)));
+    for (const target of input.context.qaTargets ?? []) {
+      const host = hostOf(target.baseUrl);
+      if (host) own.add(host);
+    }
+    for (const pattern of known) own.add(hostOfPattern(pattern));
+    return new Set(hostsIn(ticketText(input)).filter((host) => !isLocalHost(host) && !REGISTRY_HOSTS.has(host) && !isOwnHost(host, own) && !IPV4.test(host)));
   } catch {
     return new Set();
   }

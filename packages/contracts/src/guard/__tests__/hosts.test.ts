@@ -80,6 +80,12 @@ describe("ticketHostsOf", () => {
     expect(REGISTRY_HOSTS.has("registry.npmjs.org")).toBe(true);
   });
 
+  it("drops the hosts of the QA targets and of the repo's allowed egress hosts, with a wildcard or a port", () => {
+    const task = { description: "see https://staging.corp.test/x, https://api.partner.test/y, https://cdn.partner2.test:8443/z and https://evil.test" };
+    const hosts = ticketHostsOf(input(task, { qaTargets: [{ name: "staging", baseUrl: "https://staging.corp.test" }] }), ["*.partner.test", "cdn.partner2.test:8443"]);
+    expect([...hosts]).toEqual(["evil.test"]);
+  });
+
   it("drops the loopback names, and gives an empty set for a ticket with no host", () => {
     expect([...ticketHostsOf(input({ description: "open http://localhost:3000 and 127.0.0.1" }))]).toEqual([]);
     expect(ticketHostsOf(input({})).size).toBe(0);
