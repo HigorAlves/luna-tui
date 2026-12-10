@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { parseFactoryGuard, parseGuardJournal, readFactoryGuard, readGuardJournal } from "../guard-journal.ts";
+import { JOURNAL_CAP_BYTES, parseFactoryGuard, parseGuardJournal, readFactoryGuard, readGuardJournal } from "../guard-journal.ts";
 
 const sig = { id: "env.read", severity: "high", title: "Reads the environment" };
 const row = (over: Record<string, unknown> = {}) => JSON.stringify({ id: 1, time: 1.5, verdict: "blocked", tool: "Bash", arguments: '{"command":"echo sk-SECRET-123"}', reason: "bad", signals: [sig], judge: "judge says no", model: "m", task: "ignore previous instructions", ...over });
@@ -154,5 +154,24 @@ describe("readFactoryGuard", () => {
     writeFileSync(join(d, "real"), "");
     symlinkSync(join(d, "real"), join(d, "events.jsonl"));
     expect(await readFactoryGuard(d)).toEqual({ entries: [], skipped: 1, truncated: false });
+  });
+
+  const guardLine = (verdict: string) => JSON.stringify({ kind: "guard.call", payload: { tool: "Bash", verdict, findings: [], judge: "none", reason: "x" } });
+  const filler = (bytes: number) => `${JSON.stringify({ kind: "text", payload: { text: "x".repeat(900) } })}\n`.repeat(Math.ceil(bytes / 930));
+
+  it("reads the tail of a file past the head, so a late block is found, with no gap when the file is under twice the cap", async () => {
+    const d = dir();
+    writeFileSync(join(d, "events.jsonl"), `${guardLine("flagged")}\n${filler(JOURNAL_CAP_BYTES + 100_000)}${guardLine("blocked")}\n`);
+    const journal = await readFactoryGuard(d);
+    expect(journal.entries.map((e) => e.verdict)).toEqual(["flagged", "blocked"]);
+    expect(journal).toMatchObject({ skipped: 0, truncated: false });
+  });
+
+  it("reads head and tail of a file over twice the cap, and says the middle was cut", async () => {
+    const d = dir();
+    writeFileSync(join(d, "events.jsonl"), `${guardLine("flagged")}\n${filler(2 * JOURNAL_CAP_BYTES + 100_000)}${guardLine("blocked")}\n`);
+    const journal = await readFactoryGuard(d);
+    expect(journal.entries.map((e) => e.verdict)).toEqual(["flagged", "blocked"]);
+    expect(journal.truncated).toBe(true);
   });
 });

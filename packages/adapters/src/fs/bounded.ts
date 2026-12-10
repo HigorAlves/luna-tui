@@ -23,6 +23,31 @@ export async function readRegularHead(path: string, maxBytes: number): Promise<{
   }
 }
 
+/** The first and the last `maxBytes` of a regular file. A file of at most twice the cap is read whole, so `gap` is false and `head` plus `tail` is the file. Beyond that the middle is skipped and `gap` is true. Throws for a link, a FIFO or anything else. */
+export async function readRegularEnds(path: string, maxBytes: number): Promise<{ head: Buffer; tail: Buffer; gap: boolean }> {
+  const { handle, size } = await openRegular(path);
+  try {
+    const readAt = async (start: number, want: number): Promise<Buffer> => {
+      const buffer = Buffer.alloc(want);
+      let read = 0;
+      while (read < want) {
+        const { bytesRead } = await handle.read(buffer, read, want - read, start + read);
+        if (bytesRead === 0) break;
+        read += bytesRead;
+      }
+      return buffer.subarray(0, read);
+    };
+    const headSize = Math.min(size, maxBytes);
+    const head = await readAt(0, headSize);
+    if (size <= maxBytes) return { head, tail: Buffer.alloc(0), gap: false };
+    const gap = size > 2 * maxBytes;
+    const tailStart = gap ? size - maxBytes : headSize;
+    return { head, tail: await readAt(tailStart, size - tailStart), gap };
+  } finally {
+    await handle.close();
+  }
+}
+
 /** The sha256 of a regular file of at most `maxBytes`, streamed from the open file (never read whole); null for a file over the cap. Throws for a link, a FIFO or anything else. */
 export async function hashRegularFile(path: string, maxBytes: number): Promise<string | null> {
   const { handle, size } = await openRegular(path);

@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import type { GuardEntry, GuardJournal } from "@hardness/application/shared";
 import { safe } from "@hardness/domain/shared";
-import { readRegularHead } from "../fs/bounded.ts";
+import { readRegularEnds, readRegularHead } from "../fs/bounded.ts";
 import { join } from "node:path";
 import { STAGE_FILE } from "@hardness/contracts";
 
@@ -107,11 +107,18 @@ export function parseFactoryGuard(content: string, options: { cut?: boolean } = 
   return { entries, skipped, truncated: options.cut === true };
 }
 
-/** The factory's guard calls of a run: the first 4 MB of `events.jsonl` in its out folder, never following a link. A missing file is empty; a link or anything not a regular file is refused (empty, one skipped). */
+/** The factory's guard calls of a run: the first and the last 4 MB of `events.jsonl` in its out folder, never following a link. A missing file is empty; a link or anything not a regular file is refused (empty, one skipped).
+ *  A file of more than 8 MB loses its middle: `truncated` is true then, and a caller that must fail closed holds the run. */
 export async function readFactoryGuard(outDir: string): Promise<GuardJournal> {
   try {
-    const { text: content, truncated } = await readRegularHead(join(outDir, STAGE_FILE.events), JOURNAL_CAP_BYTES);
-    return parseFactoryGuard(content, { cut: truncated });
+    const { head, tail, gap } = await readRegularEnds(join(outDir, STAGE_FILE.events), JOURNAL_CAP_BYTES);
+    if (!gap) return parseFactoryGuard(Buffer.concat([head, tail]).toString("utf8"));
+    // The head ends mid-line and the tail starts mid-line: each loses its partial line.
+    const first = parseFactoryGuard(head.toString("utf8"), { cut: true });
+    const tailText = tail.toString("utf8");
+    const second = parseFactoryGuard(tailText.slice(tailText.indexOf("\n") + 1));
+    const entries = [...first.entries, ...second.entries].map((entry, index) => ({ ...entry, id: index + 1 }));
+    return { entries, skipped: first.skipped + second.skipped, truncated: true };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return { entries: [], skipped: 0, truncated: false };
     return { entries: [], skipped: 1, truncated: false };
