@@ -1,0 +1,27 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "base-vega",
+  "rsc": true,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "../../packages/ui/src/styles/globals.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "iconLibrary": "lucide",
+  "aliases": {
+    "components": "@hardness/ui/components",
+    "utils": "@hardness/ui/lib/utils",
+    "ui": "@hardness/ui/components",
+    "lib": "@/shared/lib",
+    "hooks": "@hardness/ui/hooks"
+  },
+  "registries": {
+    "@shadcnio": {
+      "url": "https://www.shadcn.io/r/{name}.json",
+      "headers": { "Authorization": "Bearer ${SHADCNIO_TOKEN}" }
+    }
+  }
+}
