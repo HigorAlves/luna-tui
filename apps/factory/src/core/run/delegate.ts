@@ -20,6 +20,7 @@ import { lunaHandlers } from "../tools/luna-tools.ts";
 import { EMPTY_RUN, type RunOutcome, finish, settle } from "./output.ts";
 import { readRole } from "./roles.ts";
 import { readTemplate } from "../render/fragments.ts";
+import type { ToolCallGuard } from "../guards/tool-guard.ts";
 import { type RunContext, type Runtime, deadlineMs } from "./runtime.ts";
 import { transcript } from "../events/transcript.ts";
 
@@ -95,6 +96,8 @@ export interface DelegationOptions {
   startedAt: number;
   /** The parent's turns so far. */
   turnsUsed: () => number;
+  /** The parent's tool-call gate, shared with every child. */
+  toolGuard?: ToolCallGuard;
 }
 
 export interface Delegation {
@@ -255,10 +258,10 @@ async function runChild(o: DelegationOptions, helper: Helper, message: string, n
         bridge.onStart();
         writeFileSync(join(out, "prompt.md"), prepared.prompt);
         info = runInfo(runtime, engine, pack, prepared.template, o.paths.factoryRoot, undefined, effort);
-        // A helper has its own pack: the parent's guard envelope, mask and facts are not its own, and it has no judge.
+        // A helper has its own pack: the parent's guard envelope, mask and facts are not its own, and it has no judge. The tool-call policy (`context.guard`) stays: the helper's calls pass the parent's gate.
         const { economy: _parents, ...context } = o.input.context;
         const input: StageInput = { ...o.input, context, engine: helper.engine, limits: prepared.limits };
-        run = settle(await runtime.run({ pack, engine, input, effort, prompt: prepared.prompt, paths: { ...o.paths, out, scratch }, luna, dry: false, emit, delegate: null, closing: CLOSING }), pack);
+        run = settle(await runtime.run({ pack, engine, input, effort, prompt: prepared.prompt, paths: { ...o.paths, out, scratch }, luna, dry: false, emit, delegate: null, closing: CLOSING, ...(o.toolGuard && { toolGuard: o.toolGuard }) }), pack);
       }
     } catch (e) {
       run = refused(`the helper's run failed: ${e instanceof Error ? e.message : String(e)}`);

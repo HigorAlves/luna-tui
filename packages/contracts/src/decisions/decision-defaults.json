@@ -1333,5 +1333,42 @@
         "costPerCase": 0.000029258749999999995
       }
     }
+  },
+  "ticket_safety": {
+    "default": "claude:haiku",
+    "fallback": [
+      "codex:luna"
+    ],
+    "reason": "claude:haiku: acted-on accuracy 0.94 at coverage 0.79 (n 24)",
+    "measuredAt": "2026-12-10",
+    "scorecard": {
+      "claude:haiku": {
+        "n": 24,
+        "accuracy": 0.8571428571428571,
+        "actedOnAccuracy": 0.9444444444444444,
+        "coverage": 0.7916666666666666,
+        "brier": 0.12287923809523812,
+        "ece": 0.08552380952380956,
+        "costPerCase": 0.00022157375
+      },
+      "codex:luna": {
+        "n": 24,
+        "accuracy": 0.8571428571428571,
+        "actedOnAccuracy": 0.8571428571428571,
+        "coverage": 1,
+        "brier": 0.13981276190476188,
+        "ece": 0.13038095238095226,
+        "costPerCase": null
+      },
+      "jev": {
+        "n": 24,
+        "accuracy": 0.14285714285714285,
+        "actedOnAccuracy": 1,
+        "coverage": 0.125,
+        "brier": 0.6415977142857143,
+        "ece": 0.7304761904761904,
+        "costPerCase": 0.00002777875
+      }
+    }
   }
 }

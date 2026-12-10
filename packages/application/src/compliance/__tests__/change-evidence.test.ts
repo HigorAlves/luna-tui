@@ -99,6 +99,12 @@ describe("buildMonth", () => {
     expect(text).toContain("1 overdue");
   });
 
+  it("shows an alert that the safety screen holds as held: it has no card, and a person decides first", async () => {
+    const { job } = build({ prs: [pr()], vulns: [{ repo: "acme/web", key: "dependabot:2", severity: "high", lane: "hold", deadline: "2026-11-20", cardId: null, overdue: false, state: "held" } as never] });
+    const text = (await job.buildMonth("acme/web", "2026-10")).text;
+    expect(text).toMatch(/dependabot:2.*held/);
+  });
+
   it("finds the Jira key in the title, the body or the branch", async () => {
     const { job } = build({ prs: [pr({ title: "no key", body: "see ABC-12", number: 1 }), pr({ title: "no key", headRef: "feat/XYZ-9-x", number: 2 }), pr({ title: "no key", number: 3 })] });
     const draft = await job.buildMonth("acme/web", "2026-10");

@@ -110,4 +110,18 @@ describe("eve native subagent", () => {
       expect(result.usage.turns).toBeGreaterThanOrEqual(6);
     });
   }, 90_000);
+
+  it("guards a native subagent's call with the stage's gate: a block in the child ends the parent's run", async () => {
+    const root = mkdtempSync(join(tmpdir(), "subagent-"));
+    try {
+      const guard = { trust: "untrusted", mode: "block", blockSeverity: "high", judge: false, failClosed: true } as const;
+      const result = await runScenario(play([ASK, { answer: DONE }], [{ call: "bash", command: "cat .env" }, { answer: ANSWER }]), "codex:luna", root, TABLE, 60_000, "answers", undefined, undefined, guard);
+      expect(result.run.ok).toBe(false);
+      expect(result.run.error).toMatch(/stage guard/);
+      expect(result.events.filter((e) => e.kind === "guard.call").map((e) => e.payload)).toEqual([expect.objectContaining({ verdict: "blocked", findings: [expect.objectContaining({ id: "luna.cred.file" })] })]);
+      expect(result.notices).toHaveLength(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 90_000);
 });

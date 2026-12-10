@@ -1,10 +1,10 @@
 // The stages that run as packs in a sandbox: the machine writes a StageInput, the container
 // runs the factory runner, and the machine ingests what the pack left in /out.
 import { createHash } from "node:crypto";
-import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, credentialOwner, helpersOn, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer, BUNDLES_DIR, STAGE_FILE } from "@hardness/contracts";
+import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, credentialOwner, helpersOn, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer, BUNDLES_DIR, GUARD_RUN_ENDED, STAGE_FILE } from "@hardness/contracts";
 import { existsSync, statSync } from "node:fs";
 import { z } from "zod";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 
 import { writerSlices } from "@hardness/domain/build";
@@ -23,7 +23,7 @@ import { type GitPort, type Workspace } from "@application/shared/ports/git.ts";
 import type { FsPort } from "@application/shared/ports/fs.ts";
 import type { ProcessPort } from "@application/shared/ports/process.ts";
 import { CredentialWaitError, type CredentialMount, type Credentials, NoCredentialError } from "@application/shared/ports/credentials.ts";
-import { type SandboxPort, type SandboxResult, type SandboxRun, SecretsMissingError } from "@application/shared/ports/sandbox.ts";
+import { GUARD_ANSWERS_MOUNT, type GuardEntry, type RunGuardJudge, type GuardJournal, type GuardSpec, type SandboxPort, type SandboxResult, type SandboxRun, SecretsMissingError } from "@application/shared/ports/sandbox.ts";
 import { type EgressPolicy, blockedPayloads } from "@application/sandbox/egress-policy.ts";
 import type { InstallInput, InstallOutcome } from "@application/sandbox/install.ts";
 import type { SecretStore } from "@application/projects/secrets.ts";
@@ -32,11 +32,11 @@ import { egressKindOf } from "@hardness/domain/build";
 import { saveKept } from "@application/sandbox/kept-sandboxes.ts";
 import { LOCKFILES, envOf } from "@hardness/domain/shared";
 import { safe } from "@hardness/domain/shared";
-import { type HostCapacity, fitToHost, sandboxSizeOf } from "@hardness/domain/shared";
+import { type HostCapacity, type SandboxBounds, DEFAULT_GUARD_BOUNDS, fitToHost, guardOf, sandboxSizeOf, stageGuardPolicy } from "@hardness/domain/shared";
 import { writingSizeOf } from "@hardness/domain/build";
 import type { RunSlots } from "../run-slots.ts";
 import { SLOT_LEASE_MS, slotMailbox } from "./run-slot-mailbox.ts";
-import { trustOf, untrustedNote } from "@hardness/domain/shared";
+import { safetyReleasedOf, type Trust, trustOf, untrustedNote, untrustedOriginOf } from "@hardness/domain/shared";
 import { envBrokenDetail } from "@application/verify/env-broken.ts";
 import { type DetectedChecks } from "@hardness/domain/build";
 import { detectChecksOnDisk } from "@application/shared/detect-disk.ts";
@@ -50,6 +50,7 @@ import { checkpointPush } from "@application/pipeline/stages/checkpoint.ts";
 import { readScenarioReds } from "./scenario-reds.ts";
 
 import type { TruthSink } from "@application/agents/decision-truth.ts";
+import { bridgeGuard } from "@application/sandbox/bridge-guard.ts";
 import { type McpCallRow, bridgeFor, cappedRow, DESIGN_MOUNT, mcpAnswers } from "@application/e2e/stages/design-bridge.ts";
 import type { Mcp } from "@application/agents/mcp.ts";
 import { type HelperRuns, type HelperRunsDeps, type HelperEscalation, helperRuns } from "./helper-runs.ts";
@@ -67,13 +68,27 @@ import { PolicyStore } from "@application/projects/policy.ts";
 import { withReproduce } from "@application/verify/reproduce-checks.ts";
 import { RepoImageError } from "@application/sandbox/repo-images.ts";
 import { type GraphReadiness, graphEscalation, graphSkipped } from "@application/graph/graph-ready.ts";
-import type { StageContext, StageResult, StageRunner, Watcher } from "@application/shared/ports.ts";
+import type { EmittableKind, StageContext, StageResult, StageRunner, Watcher } from "@application/shared/ports.ts";
 
 export interface AgentDeps {
   /** The id of a local image, for the environment hash; absent, no environment is recorded. */
   imageId?: (image: string) => Promise<string>;
   /** The base stage image. */
   image: string;
+  /** The machine's judge for stage guards (RFC 0012), when its listener is up. It gives its port, whether a Jev credential can run its pack, and the per-run keys. When absent, no guard has a judge. */
+  guardJudge?: {
+    port: number;
+    /** The listener is up and a Jev credential can run the pack: SafeAgents' guard may use the judge. */
+    available(): Promise<boolean>;
+    /** The judge exists and a Jev credential can run the pack: the factory's gate may ask it, with no listener (RFC 0012, Track C). */
+    availableFor(layer: "factory"): Promise<boolean>;
+    register(taskId: string, trust: Trust, runId?: string): string;
+    revoke(token: string): void;
+    /** One run's entry for the factory's guard requests. The run's count is shared with its SafeAgents key. */
+    openRun(runId: string, taskId: string, trust: Trust): RunGuardJudge;
+  };
+  /** The machine's own stage guard image (`RUNNER_GUARD_IMAGE`). Absent, no run is guarded (tests). */
+  guardImage?: string;
   /** Resolves the image a repository's stages run in (its own, built from its base, or `image`); absent, every repository runs in `image`. */
   repoImages?: { ensure(repoPath: string, signal?: AbortSignal, taskId?: string): Promise<{ image: string }> };
   /** The image with browsers, used by the e2e pack. */
@@ -104,7 +119,7 @@ export interface AgentDeps {
   /** The host's processes: the locked-test replay's command, when `exec` is not given. */
   process: Pick<ProcessPort, "exec">;
   /** The sandbox's naming: a repo's cache volume. */
-  sandboxPort: Pick<SandboxPort, "cacheVolumeFor">;
+  sandboxPort: Pick<SandboxPort, "cacheVolumeFor" | "readGuardJournal" | "readGuardCalls">;
   /** The list of hosts each run may reach; absent (`MACHINE_EGRESS=off`, tests) a run joins an ordinary bridge as before the allow-list. */
   egress?: EgressPolicy;
   /** Installs the card's dependencies from its lockfile before a writable stage (packages/application/src/sandbox/install.ts); absent, nothing is installed by the machine. */
@@ -359,13 +374,13 @@ interface HelperHold {
   escalation?: HelperEscalation | null;
 }
 
-/** The run's result with the helper's part: its state in `detail.helper`, and the escalation the machine's facts decide over whatever the agent answered (D8): `merge_conflict` always, `design_budget` only after a pass. Without a helper the result is returned as it is. */
+/** The run's result with the helper's part. The helper's state goes in `detail.helper`. The machine's facts decide the escalation, whatever the agent answered (D8). `merge_conflict` and `guard_blocked` always apply; `design_budget` applies only after a pass. Without a helper, the function returns the result as it is. */
 function withHelper(result: StageResult, hold: HelperHold): StageResult {
   const status = hold.runs?.status();
   const e = hold.escalation;
   if (!status && !e) return result;
   const detail = { ...result.detail, ...(status ? { helper: status } : {}) };
-  if (e && (e.escalate === "merge_conflict" || result.outcome === "pass")) {
+  if (e && (e.escalate === "merge_conflict" || e.escalate === "guard_blocked" || result.outcome === "pass")) {
     // `escalation` alone is rewritten to `other` by Build; the fact keeps the reason (decideBuildEscalation).
     return { ...result, outcome: "escalated", detail: { ...detail, escalation: e.escalate, escalationFact: e.escalate, reason: e.reason, options: [] } };
   }
@@ -409,6 +424,39 @@ async function foldRun(deps: AgentDeps, context: StageContext, pack: PackId, res
  *  mounts, and the timing file in the output folder the machine reads it from. The recorder's commands cannot set a variable. */
 const RECORDING_ENV = { LUNA_TIMELINE: "/video-job/timeline.json", LUNA_TIMING: "/out/files/video/timing.json" } as const;
 
+/** Most guard events a stage logs. The rest are one `more` row. */
+const GUARD_EVENTS_MAX = 20;
+
+/** Logs one card event per guard entry, from SafeAgents' journal and the factory's own `guard.call` events. An event never carries the call's arguments or the ticket.
+ *  It logs at most 20 events across both layers, then one `more`, and one note when lines were skipped or a file was cut. Returns the entries, SafeAgents' first. */
+async function recordGuardEntries(context: StageContext, journals: GuardJournal[]): Promise<GuardEntry[]> {
+  const entries = journals.flatMap((journal) => journal.entries);
+  // Past the cap the serious entries must survive: blocked, then flagged, then suspicious, each in the order it came.
+  const rank = { blocked: 0, flagged: 1, suspicious: 2 } as const;
+  const kept = new Set(entries.map((entry, at) => ({ entry, at })).sort((a, b) => rank[a.entry.verdict] - rank[b.entry.verdict] || a.at - b.at).slice(0, GUARD_EVENTS_MAX).map((k) => k.at));
+  const shown = entries.map((entry, at) => ({ entry, at })).filter(({ at }) => kept.has(at));
+  const emit = (kind: EmittableKind, payload: Record<string, unknown>) => Promise.resolve(context.emit?.(kind, payload)).catch(() => {});
+  for (const { entry } of shown) {
+    await emit(`guard.${entry.verdict}`, { id: entry.id, tool: entry.tool, source: entry.source, signals: entry.signals, ...(entry.reason !== null ? { reason: entry.reason } : {}), ...(entry.judge !== undefined ? { judge: entry.judge } : {}) });
+  }
+  if (entries.length > GUARD_EVENTS_MAX) await emit("guard.more", { more: entries.length - GUARD_EVENTS_MAX });
+  const skipped = journals.reduce((sum, journal) => sum + journal.skipped, 0);
+  const truncated = journals.some((journal) => journal.truncated);
+  if (skipped > 0 || truncated) await emit("guard.skipped", { skipped, truncated });
+  return entries;
+}
+
+
+/** The guard a run asks for, or null. Pure. With no machine policy loaded, the guard is the policy's own default: `log` for both trusts. */
+export function stageGuardOf(input: { pack: (typeof PACKS)[PackId]; engineRuntime: string; relayed: boolean; image: string | undefined; bounds: SandboxBounds | undefined; trust: Trust; journalDir: string }): (Omit<GuardSpec, "judge"> & { image: string }) | null {
+  const { pack, bounds } = input;
+  if (!input.image || !input.relayed || input.engineRuntime !== "claude" || pack.kind !== "agent") return null;
+  const a = pack.access;
+  if (!(a.read || a.write || a.web || a.agent || a.skills || a.commands.length > 0 || a.luna.length > 0)) return null;
+  const { mode, blockSeverity } = guardOf(bounds ?? DEFAULT_GUARD_BOUNDS, input.trust);
+  return mode === "off" ? null : { mode, blockSeverity, journalDir: input.journalDir, image: input.image };
+}
+
 /** The cards whose untrusted run has been said on the task, so it is said once. */
 const untrustedNoted = new Set<string>();
 
@@ -429,7 +477,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const { size, clamped } = fitToHost(asked, deps.hostCapacity?.() ?? null);
   if (trust === "untrusted" && !untrustedNoted.has(task.id)) {
     untrustedNoted.add(task.id);
-    await context.note?.(untrustedNote(size)).catch(() => {});
+    await context.note?.(untrustedNote({ ...size, released: safetyReleasedOf(task.source), untrustedOrigin: untrustedOriginOf(task.source) })).catch(() => {});
   }
   // The repository's own image, built from the base its luna.yaml names; a build that fails is an environment problem with the reason.
   let stageImage = extra.image ?? deps.image;
@@ -863,8 +911,13 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     slotted && deps.runSlots
       ? slotMailbox({ slots: deps.runSlots.keeper, container, card: task.id, full: size, writing: writingSize, resize: deps.runSlots.resize, limitMs: deps.runSlots.limitMs ?? SLOT_LEASE_MS, emit: (kind, payload) => void Promise.resolve(context.emit?.(kind, payload)).catch(() => {}) })
       : null;
+  // The tool-call guard's policy for this run (RFC 0012, Track C), set in `context.guard` below. These are bound before the watch can start.
+  let guardBox: RunGuardJudge | null = null;
+  const guardAnswersDir = join(runDir, "guard-answers");
+  let holdsOnNotice = false;
+  let guardNoticed = false;
   const startWatch = (): void => {
-    if ((!checks && !cardSearch && !loopJudge && !design && noProgressMinutes <= 0 && !slotBox) || watch) return;
+    if ((!checks && !cardSearch && !loopJudge && !design && noProgressMinutes <= 0 && !slotBox && !guardBox && !holdsOnNotice) || watch) return;
     const hostExec = deps.hostExec;
     watch = buildWatch({
       outDir: join(runDir, "out"),
@@ -878,9 +931,13 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       ...(slotBox ? { onSlotRequest: slotBox.onSlotRequest, onSlotRelease: slotBox.onSlotRelease } : {}),
       ...(loopJudge ? { onLoopRequest: loopJudge.onLoopRequest } : {}),
       ...(helperCoordinator ? { onHelperRequest: helperCoordinator.onHelperRequest, onPickRequest: helperCoordinator.onPickRequest, onPickAck: helperCoordinator.onPickAck } : {}),
+      // The tool-call guard (RFC 0012). The judge's questions are answered in the read-only folder, with the machine's own copy of the task. For an untrusted card in block mode, the notice stops the container.
+      ...(guardBox ? { onGuardRequest: (request: Parameters<RunGuardJudge["review"]>[0]) => guardBox!.review(request, `${task.title}\n${task.description ?? ""}`), guardAnswers: guardAnswersDir } : {}),
+      ...(holdsOnNotice ? { onGuardBlock: () => { guardNoticed = true; stall.abort(); } } : {}),
       ...(design ? { onMcpRequest: design.answer, onMcpCapped: (request: Parameters<typeof cappedRow>[0]) => void design!.log(cappedRow(request)) } : {}),
       onCommitted: async (slice) => {
-        if (!checks) return;
+        // A block notice ends this run: no slice comes in and nothing is pushed for a card that waits for a person.
+        if (guardNoticed || !checks) return;
         // A slice the ui-designer built and the machine already picked onto the branch: its tip is the machine's, so there is no bundle to take in and no red truth on the implementer.
         const handed = slice.owner === "ui-designer" && slice.commit != null && helperCoordinator?.picked().has(slice.commit) === true;
         if (!handed) await importer?.sync();
@@ -889,6 +946,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         if (!handed) await checks.onGreen(slice).catch((error: Error) => void context.note?.(`red_check truth: ${error.message}`).catch(() => {}));
         if (!hostExec) return;
         pushing = pushing.then(async () => {
+          if (guardNoticed) return;
           // One push per tip: two slices committed on the same HEAD need one checkpoint, and a tip
           // already on the remote is not pushed again.
           await importer?.sync();
@@ -961,11 +1019,29 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // The run's own list: its engine's owner and each helper's, and for a browser run the hosts of the QA target(s) it may drive.
   const found = PACKS[pack];
   const owners = [credentialOwner(choice.engine), ...(found.kind === "decision" ? [] : helpersOn(found, resolveEngine(choice.engine).runtime).map((h) => credentialOwner(h.engine)))];
+  // The stage guard (RFC 0012). An agent pack that has tools gets one, on a Claude engine whose credential the relay serves, because the guard forwards to the relay.
+  // The mode is the policy's for the card's trust. Mode `off` or a missing image gives none. A resumed run re-attaches to the guard it started with.
+  const askedGuardBase = stageGuardOf({ pack: found, engineRuntime: resolveEngine(choice.engine).runtime, relayed: credential.relay !== undefined, image: deps.guardImage, bounds: policy.bounds, trust, journalDir: join(runDir, "guard") });
+  // The guard's judge. A new guard gets one when the machine serves a judge and a Jev credential can run its pack.
+  // Without one, the guard has no judge. Then the block severity of an untrusted ticket drops one step, from high to medium.
+  // So the scan alone blocks the findings that the judge would have weighed.
+  const judged = askedGuardBase !== null && !resume && deps.guardJudge !== undefined && (await deps.guardJudge.available().catch(() => false));
+  // `stageGuardPolicy` also sets the factory's gate, so the two layers use one severity. A resumed run keeps the severity it started with.
+  const askedGuard = askedGuardBase && { ...askedGuardBase, blockSeverity: stageGuardPolicy(policy.bounds ?? DEFAULT_GUARD_BOUNDS, trust, judged || !!resume).blockSeverity };
+  // The factory's own gate (RFC 0012, Track C) needs neither the relay nor the guard image. It has a judge when the machine has one and a Jev credential can run its pack.
+  const factoryJudged = found.kind === "agent" && !resume && deps.guardJudge !== undefined && (await deps.guardJudge.availableFor("factory").catch(() => false));
+  const guardPolicy = found.kind === "agent" ? stageGuardPolicy(policy.bounds ?? DEFAULT_GUARD_BOUNDS, trust, factoryJudged, task.route) : null;
+  if (guardPolicy) input.context.guard = guardPolicy.judge ? { ...guardPolicy, answers: GUARD_ANSWERS_MOUNT } : guardPolicy;
+  // A notice from the container only makes the outcome stricter: it stops an untrusted card in block mode, and never anything else.
+  holdsOnNotice = guardPolicy !== null && guardPolicy.mode === "block" && trust === "untrusted";
   const egress = deps.egress
-    ? await guard(() => deps.egress!.for({ repoPath: task.repoPath, kind: egressKindOf(found), owners: [...new Set(owners)], ...(credential.relay ? { relayed: ["claude" as const] } : {}), targets: found.kind !== "decision" && found.network === "full" && (BROWSER_PACKS.has(pack) || pack === "recording") ? targetHosts(input.context.qaTargets ?? []) : [] }))
+    ? await guard(() => deps.egress!.for({ repoPath: task.repoPath, kind: egressKindOf(found), owners: [...new Set(owners)], ...(judged && deps.guardJudge ? { judgePort: deps.guardJudge.port } : {}), ...(credential.relay ? { relayed: ["claude" as const] } : {}), targets: found.kind !== "decision" && found.network === "full" && (BROWSER_PACKS.has(pack) || pack === "recording") ? targetHosts(input.context.qaTargets ?? []) : [] }))
     : undefined;
   // The bridged design tools (RFC 0013): only for a pack that names some, in a repo that has not turned them off, with a client of this run's own.
   const designDir = join(runDir, "design");
+  // The machine's own scan of bridged calls: agent code can write the mailbox, so the arguments are checked here too (RFC 0012, Track C).
+  const bridgeScan = bridgeGuard(guardPolicy, input);
+  if (guardPolicy && egress?.allow?.length && input.context.guard) input.context.guard = { ...input.context.guard, knownHosts: egress.allow.slice(0, 100) };
   const grants = (found.kind === "decision" ? [] : found.access.bridge);
   if (grants.length > 0 && deps.mcpFor && policy.design !== "off" && !resume) {
     const mcp = deps.mcpFor();
@@ -984,15 +1060,39 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         await mcp.close().catch(() => {});
         throw error;
       });
-      design = { mcp, answer: mcpAnswers({ mcp, bridge: input.bridge, designDir, log }), log };
+      design = { mcp, answer: mcpAnswers({ mcp, bridge: input.bridge, designDir, log, ...(bridgeScan ? { screen: (request) => { const refusal = bridgeScan.screen(request); if (refusal !== null && holdsOnNotice) stall.abort(); return refusal; } } : {}) }), log };
     } else {
       await mcp.close().catch(() => {});
     }
   }
   let sandbox: SandboxResult;
+  // The judge's key is made as the run starts, so a failure before that leaves none behind. The sandbox revokes it when the run's network goes.
+  let judge: NonNullable<NonNullable<SandboxRun["guard"]>["judge"]> | null = null;
+  const guardWithJudge = (): SandboxRun["guard"] | undefined => {
+    const registry = deps.guardJudge;
+    if (!judged || !registry || !askedGuardBase) return askedGuard ?? undefined;
+    const token = registry.register(task.id, trust, context.runId);
+    let taken = false;
+    judge = { url: `http://host.docker.internal:${registry.port}/v1`, failClosed: guardOf(policy.bounds ?? DEFAULT_GUARD_BOUNDS, trust).failClosed, token, revoke: () => { if (!taken) { taken = true; registry.revoke(token); } } };
+    return { ...askedGuardBase, judge };
+  };
+  // The judge's answer folder lives as long as the run: made before the container, removed after it and the watch are gone.
+  let boxClosed = false;
+  const closeGuardBox = async (): Promise<void> => {
+    if (!boxClosed) guardBox?.close();
+    boxClosed = true;
+    if (guardPolicy?.judge) await rm(guardAnswersDir, { recursive: true, force: true }).catch(() => {});
+  };
   try {
+  if (guardPolicy?.judge && deps.guardJudge) {
+    guardBox = deps.guardJudge.openRun(context.runId, task.id, trust);
+    await mkdir(guardAnswersDir, { recursive: true });
+  }
+  const guardSpec = guardWithJudge();
   sandbox = await deps.sandbox({
     ...(egress ? { egress } : {}),
+    ...(guardBox ? { guardAnswers: guardAnswersDir } : {}),
+    ...(guardSpec ? { guard: guardSpec } : {}),
     ...(secretValues ? { secrets: secretValues } : {}),
     ...(extra.redactValues ? { redactValues: extra.redactValues } : {}),
     ...(extra.alsoJoin?.length ? { alsoJoin: extra.alsoJoin } : {}),
@@ -1027,7 +1127,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     ],
     // The graph's path for the pack, and what the stage container needs to continue the machine's trace.
     extraEnv: { ...(graphContext && graphDir ? { LUNA_GRAPH: GRAPH_FILE } : {}), ...(pack === "recording" ? RECORDING_ENV : {}), ...(context.traceEnv ?? {}), ...(qaCredentialNames.length > 0 ? { LUNA_QA_CREDENTIALS: qaCredentialNames.join(",") } : {}) },
-    signal: noProgressMinutes > 0 ? AbortSignal.any([context.signal, stall.signal]) : context.signal,
+    signal: noProgressMinutes > 0 || holdsOnNotice ? AbortSignal.any([context.signal, stall.signal]) : context.signal,
     // The tab's label names the repo too: five repos' Build tabs read apart.
     onStarted: (name) => {
       startWatch();
@@ -1050,20 +1150,19 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     await (watch as ReturnType<typeof buildWatch> | null)?.stop();
     // The container is gone: its lease and its place in the queue go with it.
     slotBox?.end();
+    await closeGuardBox();
     await pushing;
     await (design as { mcp: Mcp } | null)?.mcp.close().catch(() => {});
     credential.release();
   });
     ran.container = true;
   } catch (error) {
+    // The run's network went with the sandbox, or was never made. The judge's key goes too.
+    (judge as { revoke(): void } | null)?.revoke();
+    await closeGuardBox();
     const broken = envBrokenDetail(error);
     if (!broken) throw error;
     return { outcome: "escalated", detail: broken };
-  }
-  // The helper's end (RFC 0013, D7, D8): after a pass its commits are picked onto the branch and put in the folder, before the run's own commits are taken in below; after anything else it is cancelled.
-  if (helperCoordinator) {
-    const ended = sandbox.aborted || sandbox.timedOut || sandbox.stuck ? "fail" : await peekOutcome(deps.fs, join(runDir, "out", STAGE_FILE.result));
-    helperHold.escalation = await helperCoordinator.afterRun(ended).catch((error: Error) => (void context.note?.(`the helper's end failed: ${safe(error.message).slice(0, 200)}`).catch(() => {}), null));
   }
   // A run that had secrets: what its tools wrote into the files it left is cleaned before anything reads the packet, and every string of
   // what is ingested below is cleaned where it is made.
@@ -1072,6 +1171,11 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const hasSecrets = Object.keys(known).length > 0;
   if (hasSecrets) await deps.fs.redactFiles(join(runDir, "out", "files"), redact);
   for (const payload of blockedPayloads(sandbox.blocked, "stage")) await Promise.resolve(context.emit?.("sandbox.egress_blocked", payload)).catch(() => {});
+  // The guard's journal, read now while the run's folder is still there. Each entry is a card event. The outcome is not changed here.
+  // Both layers write one: SafeAgents' file and the factory's `guard.call` events. The factory's lines are read for every run that has a gate.
+  const safeagentsJournal = sandbox.guard ? await deps.sandboxPort.readGuardJournal(sandbox.guard.journalPath) : null;
+  const factoryJournal = guardPolicy && guardPolicy.mode !== "off" ? await deps.sandboxPort.readGuardCalls(join(runDir, "out")) : null;
+  const guardEntries: GuardEntry[] = await recordGuardEntries(context, [safeagentsJournal, factoryJournal, bridgeScan && bridgeScan.entries.length > 0 ? { entries: bridgeScan.entries, skipped: 0, truncated: false } : null].filter((j): j is GuardJournal => j !== null));
 
   const base: StageResult = {
     outcome: "fail",
@@ -1100,6 +1204,38 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     const detail = { error, ...extraDetail, ...(ledger ? { ledger } : {}), ...(pushes.attempted ? { pushes } : {}) };
     return dirty({ ...base, detail: hasSecrets ? (redactDeep(detail, redact) as Record<string, unknown>) : detail });
   };
+
+  // The gate. A ticket from outside the team whose guard blocked a call is held for a person. Nothing is imported or ingested.
+  // The factory's own gate is live inside the container, and the machine reads its calls after the run as the second check. A trusted ticket only had the events above.
+  // A block notice (`guardNoticed`) held the run already: it can only add to the hold, never lift one.
+  const blockedEntries = guardEntries.filter((entry) => entry.verdict === "blocked");
+  const blockedCalls = blockedEntries.length;
+  // The agent's code can delete the notice and write to the factory's files. So an untrusted card in block mode is also held in two more cases.
+  // One: the factory's journal was cut, or has a line the machine could not read. Two: the factory's own result says its gate ended the run.
+  const strict = trust === "untrusted" && guardPolicy?.mode === "block";
+  const journalUnsure = strict && factoryJournal !== null && (factoryJournal.truncated || factoryJournal.skipped > 0);
+  const resultEnded = strict && (await deps.fs.readRegularFile(join(runDir, "out", STAGE_FILE.result), 4 * 1024 * 1024).then((text) => text.includes(GUARD_RUN_ENDED), () => false));
+  const guardHeld = trust === "untrusted" && (blockedCalls > 0 || guardNoticed || journalUnsure || resultEnded);
+  const guardSources = (["safeagents", "factory", "machine"] as const).filter((source) => blockedEntries.some((entry) => entry.source === source) || (source === "factory" && (guardNoticed || journalUnsure || resultEnded)));
+  // The helper's end (RFC 0013, D7, D8). After a pass, the machine picks the helper's commits onto the branch and puts them in the folder.
+  // This happens before the machine takes in the run's own commits below. After any other end, the machine cancels the helper.
+  // A run that the guard holds is a failed run here: no helper commit lands on a card that waits for a person.
+  if (helperCoordinator) {
+    const ended = guardHeld || sandbox.aborted || sandbox.timedOut || sandbox.stuck ? "fail" : await peekOutcome(deps.fs, join(runDir, "out", STAGE_FILE.result));
+    helperHold.escalation = await helperCoordinator.afterRun(ended).catch((error: Error) => (void context.note?.(`the helper's end failed: ${safe(error.message).slice(0, 200)}`).catch(() => {}), null));
+  }
+  if (guardHeld) {
+    return {
+      ...base,
+      outcome: "escalated",
+      detail: {
+        escalation: "guard_blocked",
+        reason: blockedCalls > 0 ? `The stage guard blocked ${blockedCalls} tool call(s).` : journalUnsure && !guardNoticed && !resultEnded ? "The stage guard's record of this run is not complete." : "The stage guard ended this run after a blocked tool call.",
+        guard: { blocked: blockedCalls, sources: guardSources, ...(guardNoticed ? { notice: true } : {}), ...(journalUnsure ? { incomplete: true } : {}) },
+        options: ["read the guard events on the ticket, then retry the stage", "abandon the ticket"],
+      },
+    };
+  }
 
   // A nested repository (a `.git` below the folder's top level) is data no host git may read: with a gitlink for it git would start a
   // child in it and read its own configuration. The walk follows no link; what it finds is removed by plain file removal, and the run fails.

@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { toolCallGuard, type ToolCallGuard } from "../../guards/tool-guard.ts";
 import { delegatedHelpers, delegation, delegationFor, missingCredential, withChildren, withDelegate } from "../delegate.ts";
 import { EMPTY_RUN, type RunOutcome } from "../output.ts";
 import type { RunContext, Runtime } from "../runtime.ts";
@@ -51,7 +52,7 @@ const answering = (given: RunContext[], outcome?: Partial<RunOutcome>): Runtime 
   },
 });
 
-function delegating(over: { limits?: { maxTurns: number; timeoutMs: number }; turnsUsed?: number; startedAt?: number; env?: NodeJS.ProcessEnv; economy?: EconomyInput; outcome?: Partial<RunOutcome> } = {}) {
+function delegating(over: { toolGuard?: ToolCallGuard; limits?: { maxTurns: number; timeoutMs: number }; turnsUsed?: number; startedAt?: number; env?: NodeJS.ProcessEnv; economy?: EconomyInput; outcome?: Partial<RunOutcome> } = {}) {
   const given: RunContext[] = [];
   const events: RunEvent[] = [];
   const d = delegation({
@@ -64,6 +65,7 @@ function delegating(over: { limits?: { maxTurns: number; timeoutMs: number }; tu
     env: over.env ?? { CODEX_HOME: codexHome },
     startedAt: over.startedAt ?? Date.now(),
     turnsUsed: () => over.turnsUsed ?? 0,
+    toolGuard: over.toolGuard,
   });
   return { d, given, events };
 }
@@ -123,6 +125,13 @@ describe("delegate", () => {
     expect(given[0]!.input.context.economy).toBeUndefined();
     expect(given[0]!.input.context.projectContext).toBeNull();
     expect(given[0]!.judge).toBeUndefined();
+  });
+
+  it("gives a helper the parent's tool-call guard and policy, so a block in a helper ends the parent's run", async () => {
+    const toolGuard = toolCallGuard({ policy: { trust: "untrusted", mode: "block", blockSeverity: "high", judge: false, failClosed: true }, input: input(), paths: { work: "/work", out: "/out" }, judge: null, emit: () => {} });
+    const { d, given } = delegating({ toolGuard });
+    await d.call({ helper: HELPER.role, message: "m" });
+    expect(given[0]!.toolGuard).toBe(toolGuard);
   });
 
   it("starts no child without the time for one, says what to do, and answers every later request at once with the same refusal and nothing written", async () => {

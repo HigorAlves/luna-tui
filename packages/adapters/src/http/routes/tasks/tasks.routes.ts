@@ -36,7 +36,7 @@ export function tasksRoutes(deps: RouteDeps) {
     if (key !== undefined && (key.length === 0 || key.length > IDEMPOTENCY_KEY_MAX)) {
       throw new BadRequest(`Idempotency-Key must be 1 to ${IDEMPOTENCY_KEY_MAX} characters`);
     }
-    const { task, created } = key === undefined ? { task: await pipeline.createTask(input), created: true } : await pipeline.createTaskOnce(input, key);
+    const { task, created } = key === undefined ? { task: await pipeline.createTask(input, { client: true }), created: true } : await pipeline.createTaskOnce(input, key, { client: true });
     // A retry may race the first call's start, or follow a first call that died before it: start once.
     const started = input.start && task.state === "draft" ? await pipeline.start(task.id).catch((error: unknown) => {
       if (error instanceof TransitionError) return pipeline.get(task.id);

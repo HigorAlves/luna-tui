@@ -1,5 +1,5 @@
 // OpenAPI route definitions of the Ticket Machine's taps. The routes exist only when the machine runs the ticket machine.
-import { CanonicalTicket, SplitChild, TicketApproveInput, TicketEditInput, TicketIgnoreInput } from "@hardness/contracts";
+import { CanonicalTicket, SplitChild, TicketApproveInput, TicketEditInput, TicketIgnoreInput, TicketReleaseInput, TicketSafety } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
 import type { Draft } from "@hardness/application/tickets";
@@ -34,13 +34,14 @@ export const TicketViewSchema = z
     key: z.string().openapi({ example: "PLAT-123" }),
     site: z.string().nullable().openapi({ description: "The Jira site; null for a GitHub ticket" }),
     canonical: CanonicalTicket,
-    status: z.string().nullable().openapi({ description: "assessed, needs_info, not_ours, duplicate, question, parked, scheduled, carded, handed_over, split_proposed, needs_decision…" }),
+    status: z.string().nullable().openapi({ description: "assessed, needs_info, not_ours, duplicate, question, parked, scheduled, carded, handed_over, split_proposed, needs_decision, held_safety…" }),
     assessments: z.array(z.record(z.string(), z.unknown())),
     drafts: z.array(DraftViewSchema),
     cardId: z.string().nullable(),
     clocks: z.record(z.string(), z.unknown()),
     splitTarget: z.string().nullable().openapi({ description: "The Jira project or GitHub `owner/repo` a split's child tickets are created in; null for any other key" }),
     repo: z.string().nullable().openapi({ description: "The repository checkout the ticket was taken in for (the luna.yaml whose `jira.intake` found it); null until it is linked" }),
+    safety: TicketSafety.nullable().openapi({ description: "Why the safety screen holds the ticket; null unless the status is `held_safety`" }),
   })
   .openapi("TicketView");
 expectSame<Same<z.infer<typeof TicketViewSchema>, TicketView>>();
@@ -104,6 +105,28 @@ export const scheduleTicketRoute = createRoute({
   description: "By its score, or updates its item. 409 unless it was assessed as workable.",
   request: { params: KeyParams },
   responses: { 201: jsonContent(TicketScheduledSchema, "The backlog item's id and whether it was created"), ...errorResponses(404, 409) },
+});
+
+export const releaseTicketRoute = createRoute({
+  operationId: "releaseTicket",
+  method: "post",
+  path: "/tickets/{key}/safety/release",
+  tags: TAGS,
+  summary: "Release a ticket that the safety screen holds",
+  description: "A person has read the held ticket and lets it go on. The body names the hash that `safety` showed, so the release covers the text that the person read. The ticket is read again without the screen, and its card runs untrusted. 409 `not_held` when the screen does not hold the ticket. 409 `safety_changed` when the hash is not the hash of the text that the screen read last, or of the text that the machine stores now.",
+  request: { params: KeyParams, ...jsonBody(TicketReleaseInput) },
+  responses: { 200: jsonContent(TicketViewSchema, "The ticket after the release"), ...errorResponses(400, 404, 409) },
+});
+
+export const archiveTicketRoute = createRoute({
+  operationId: "archiveTicket",
+  method: "post",
+  path: "/tickets/{key}/safety/archive",
+  tags: TAGS,
+  summary: "Archive a ticket that the safety screen holds",
+  description: "A person has read the held ticket and puts it away. Nothing is written to the ticket. It stays archived until its text changes. 409 `not_held` when the screen does not hold the ticket.",
+  request: { params: KeyParams },
+  responses: { 200: jsonContent(TicketViewSchema, "The ticket after the archive"), ...errorResponses(404, 409) },
 });
 
 export const cardTicketRoute = createRoute({

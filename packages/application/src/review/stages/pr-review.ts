@@ -21,6 +21,7 @@ import { PR_DIFF_MOUNT } from "./review-diff-files.ts";
 import { type CriterionResult, checkCriteria } from "./criteria-check.ts";
 import { type RiskRead, rankShards, readRisk } from "./review-risk.ts";
 import { type RereviewDeps, type RereviewPlan, prepareRereview, settledReply } from "./rereview.ts";
+import { isGuardBlocked } from "@application/shared/guard-blocked.ts";
 import { type HelperDeps, type HelpersOutcome, type PassMount, type PassWorkspace, confirmHelperFindings, runHelpers } from "./review-helpers.ts";
 import { followUp } from "./thread-followup.ts";
 import { addUsage } from "@application/build/stages/usage.ts";
@@ -488,6 +489,9 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
     const [mainRun, helpersDone] = await Promise.allSettled([mainPromise, helpersRun]);
     if (mainRun.status === "rejected") throw mainRun.reason;
     const pack = mainRun.value;
+    // A pass whose guard held the card ends the review held, whatever the main reviewer answered.
+    const heldHelper = helpersDone.status === "fulfilled" ? helpersDone.value?.guardBlocked : undefined;
+    if (heldHelper && !isGuardBlocked(pack)) return heldHelper;
     if (pack.outcome !== "pass") return pack;
     const parsed = PrReviewAnswer.safeParse(pack.detail?.answer);
     if (!parsed.success) {

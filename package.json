@@ -11,7 +11,7 @@
     "stop": "docker compose --profile observe down",
     "api-token": "test -s \"$HOME/.config/hardness/machine-api-token\" || (umask 077 && mkdir -p \"$HOME/.config/hardness\" && openssl rand -hex 32 > \"$HOME/.config/hardness/machine-api-token\")",
     "dev": "docker compose stop machine 2>/dev/null; pnpm images && pnpm db:up && pnpm observe && pnpm --filter @hardness/machine dev",
-    "images": "bash apps/machine/runner/build.sh --qa --video",
+    "images": "bash apps/machine/runner/build.sh --qa --video --guard",
     "test": "turbo run test --concurrency=2",
     "typecheck": "turbo run typecheck",
     "db:up": "docker compose up -d --wait postgres",

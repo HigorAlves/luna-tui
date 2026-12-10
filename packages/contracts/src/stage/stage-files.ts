@@ -17,7 +17,7 @@ export const STAGE_FILE = {
   scenarioReds: "scenario-reds.json",
 } as const;
 
-/** `/out/checks`: the mailbox the machine and the container pass requests and answers through (checks, run slots, the loop judge). */
+/** `/out/checks`: the mailbox the machine and the container pass requests and answers through (checks, run slots, the loop judge, the tool-call guard). The guard file names are `GUARD_MAILBOX` in `guard.ts`.. */
 export const CHECKS_DIR = "checks";
 
 /** `/out/bundles`: the git bundles a Build container hands the machine. */

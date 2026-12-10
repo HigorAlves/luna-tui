@@ -9,6 +9,9 @@ import type { GuardStep } from "../../core/economy/guard.ts";
 import type { EconomySession } from "../../core/economy/session.ts";
 import { SLOT_WAIT_MS, type SlotClient } from "../../core/economy/slot-mailbox.ts";
 import { type GuardContext, type GuardDecision, type GuardedCall, checkCall } from "../../core/guards/guards.ts";
+import { GUARD_JUDGE_WAIT_MS } from "../../core/guards/judge-client.ts";
+import type { ScanCall } from "@hardness/contracts";
+import type { ToolCallGuard } from "../../core/guards/tool-guard.ts";
 
 export { branchPrefixFor, guardBash, guardWrite, type GuardContext } from "../../core/guards/guards.ts";
 
@@ -16,8 +19,8 @@ const WRITE_TOOLS = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
 const READ_TOOLS = ["Read", "Glob", "Grep"];
 const GUARDED = new Set(["Bash", ...WRITE_TOOLS, ...READ_TOOLS, "WebFetch"]);
 
-/** Whether a tool's calls pass a guard here. */
-export const isGuarded = (tool: string): boolean => GUARDED.has(tool);
+/** Whether a tool's calls pass a guard here. With the tool-call gate on, a luna or bridged MCP tool does too: its arguments are scanned. */
+export const isGuarded = (tool: string, gated = false): boolean => GUARDED.has(tool) || (gated && tool.startsWith("mcp__"));
 
 /** Hears every guard decision: the SDK's call id, the tool, its input and what the guard said. */
 export type OnDecision = (id: string, tool: string, input: unknown, decision: GuardDecision) => void;
@@ -30,14 +33,38 @@ function deny(reason: string): HookJSONOutput {
 
 const toolInput = (input: HookInput): unknown => ("tool_input" in input ? input.tool_input : undefined);
 
-/** Wraps a call as a hook callback. Fails closed: an exception while reading the input is a deny. */
-function asHook(callOf: (input: HookInput) => GuardedCall, ctx: GuardContext, onDecision?: OnDecision, afterAllowed?: (input: HookInput, id: string) => Promise<void>): (input: HookInput, id: string | undefined) => Promise<HookJSONOutput> {
+/** The tool-call gate (RFC 0012) as the hooks ask it: the gate, and whether the machine's judge answers. That decides how long a hook may wait. */
+export interface Gate {
+  guard: ToolCallGuard;
+  judge: boolean;
+}
+
+/** What a write adds to a file: a Write's content, an Edit's new text, a MultiEdit's edits, a notebook edit's source. */
+function contentOf(input: HookInput): string | undefined {
+  const target = toolInput(input);
+  if (typeof target !== "object" || target === null) return undefined;
+  const fields = target as Record<string, unknown>;
+  const parts: unknown[] = [fields.content, fields.new_string, fields.new_source];
+  if (Array.isArray(fields.edits)) for (const edit of fields.edits) parts.push((edit as { new_string?: unknown } | null)?.new_string);
+  const text = parts.filter((p): p is string => typeof p === "string").join("\n");
+  return text === "" ? undefined : text;
+}
+
+/** Wraps a call as a hook callback. Fails closed: an exception while reading the input is a deny. With a gate, the hard policy's decision goes to it, and its answer is final. */
+function asHook(callOf: (input: HookInput) => GuardedCall, ctx: GuardContext, onDecision?: OnDecision, afterAllowed?: (input: HookInput, id: string) => Promise<void>, gate?: Gate): (input: HookInput, id: string | undefined) => Promise<HookJSONOutput> {
   return async (input, id) => {
     let decision: GuardDecision;
+    let call: GuardedCall | null = null;
     try {
-      decision = checkCall(callOf(input), ctx);
+      call = callOf(input);
+      decision = checkCall(call, ctx);
     } catch (error) {
       decision = { allow: false, reason: `guard failed closed: ${error instanceof Error ? error.message : String(error)}` };
+    }
+    if (gate && call !== null) {
+      const content = contentOf(input);
+      const scan: ScanCall = { tool: call.tool as ScanCall["tool"], input: call.input, ...(content !== undefined && { content }) };
+      decision = await gate.guard.review({ id: id ?? ("tool_use_id" in input ? String(input.tool_use_id) : ""), rawTool: "tool_name" in input ? input.tool_name : "tool", scan, hard: decision });
     }
     // Hearing the decision never changes it.
     try {
@@ -75,29 +102,35 @@ function writePath(input: HookInput): { path: unknown } {
   return { path: typeof fields.file_path === "string" ? fields.file_path : fields.notebook_path };
 }
 
-/** Read names its target `file_path`; Glob and Grep a folder `path` (the worktree when absent)
- *  and a `pattern`, which for Glob may name a folder of its own. */
-function readPath(input: HookInput): { path: unknown; pattern?: unknown } {
+/** Read names its target `file_path`; Glob and Grep a folder `path` (the worktree when absent). Glob's `pattern` may name a folder of its own.
+ *  Grep's `pattern` is the text it looks for (`search`). Its `glob` names the files it looks in. */
+function readPath(input: HookInput): { path: unknown; pattern?: unknown; search?: unknown } {
   const target = toolInput(input);
   if (typeof target !== "object" || target === null) return { path: undefined };
   const fields = target as Record<string, unknown>;
   if ("tool_name" in input && input.tool_name === "Read") return { path: fields.file_path };
+  if ("tool_name" in input && input.tool_name === "Grep") return { path: fields.path ?? ".", pattern: fields.glob, search: fields.pattern };
   return { path: fields.path ?? ".", pattern: "tool_name" in input && input.tool_name === "Glob" ? fields.pattern : undefined };
 }
 
 /** The SDK hook matchers for PreToolUse: one for Bash, one for the write tools, one for the read
  *  tools, one for WebFetch. Fails closed: any exception inside a guard denies. */
-export function preToolUseGuards(ctx: GuardContext, onDecision?: OnDecision, slots?: SlotClient | null): HookCallbackMatcher[] {
+export function preToolUseGuards(ctx: GuardContext, onDecision?: OnDecision, slots?: SlotClient | null, gate?: Gate): HookCallbackMatcher[] {
+  // A call may wait for the machine's judge: the SDK's default hook time (a minute) is shorter than the longest wait.
+  const judgeS = gate?.judge ? Math.ceil(GUARD_JUDGE_WAIT_MS / 1000) + 30 : 0;
+  const within = (seconds: number): { timeout?: number } => (seconds > 0 ? { timeout: seconds } : {});
   return [
     {
       matcher: "^Bash$",
-      hooks: [asHook((input) => ({ tool: "bash", input: toolInput(input) }), ctx, onDecision, slots ? (input, id) => slots.before(id, commandOf(input)) : undefined)],
-      // A command may wait for a run slot: the SDK's default hook time (a minute) is shorter than the longest wait.
-      ...(slots ? { timeout: SLOT_HOOK_TIMEOUT_S } : {}),
+      hooks: [asHook((input) => ({ tool: "bash", input: toolInput(input) }), ctx, onDecision, slots ? (input, id) => slots.before(id, commandOf(input)) : undefined, gate)],
+      // A command may also wait for a run slot, which takes longer still.
+      ...within(Math.max(slots ? SLOT_HOOK_TIMEOUT_S : 0, judgeS)),
     },
-    { matcher: `^(${WRITE_TOOLS.join("|")})$`, hooks: [asHook((input) => ({ tool: "write", input: writePath(input) }), ctx, onDecision)] },
-    { matcher: `^(${READ_TOOLS.join("|")})$`, hooks: [asHook((input) => ({ tool: "read", input: readPath(input) }), ctx, onDecision)] },
-    { matcher: "^WebFetch$", hooks: [asHook((input) => ({ tool: "fetch", input: toolInput(input) }), ctx, onDecision)] },
+    { matcher: `^(${WRITE_TOOLS.join("|")})$`, hooks: [asHook((input) => ({ tool: "write", input: writePath(input) }), ctx, onDecision, undefined, gate)], ...within(judgeS) },
+    { matcher: `^(${READ_TOOLS.join("|")})$`, hooks: [asHook((input) => ({ tool: "read", input: readPath(input) }), ctx, onDecision, undefined, gate)], ...within(judgeS) },
+    { matcher: "^WebFetch$", hooks: [asHook((input) => ({ tool: "fetch", input: toolInput(input) }), ctx, onDecision, undefined, gate)], ...within(judgeS) },
+    // The luna tools and the machine's bridged tools (RFC 0013). The hard policy has no rule for them. The gate scans their arguments for data posted out.
+    ...(gate ? [{ matcher: "^mcp__", hooks: [asHook((input) => ({ tool: "tool", input: toolInput(input) }), ctx, onDecision, undefined, gate)], ...within(judgeS) }] : []),
   ];
 }
 

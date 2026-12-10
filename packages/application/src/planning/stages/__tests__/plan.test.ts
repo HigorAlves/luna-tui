@@ -1343,6 +1343,14 @@ describe("planStage's design spec", () => {
     }
   });
 
+  it("ends held, escalated with guard_blocked, when the spec writer's guard blocked a call, and runs no planner", async () => {
+    const held = { outcome: "escalated", detail: { escalation: "guard_blocked", reason: "The stage guard blocked 1 tool call(s).", guard: { blocked: 1 }, options: [] } } as StageResult;
+    const { run, calls } = setup({ design_spec: [held] }, designOn());
+    const result = await run(context({ task: frontend }));
+    expect(result).toMatchObject({ outcome: "escalated", detail: { escalation: "guard_blocked" } });
+    expect(calls.map((c) => c.pack)).toEqual(["design_spec"]);
+  });
+
   it("escalates design_budget, before the spec writer runs, when the design budget is spent", async () => {
     const spent = { tokens: 1_000_001, tokensCounted: true, minutes: 3, minutesLeft: 42, spent: "tokens" as const, limits: { max_tokens: 1_000_000, max_minutes: 45 } };
     const { run, calls } = setup({}, designOn({ budget: async () => spent }));

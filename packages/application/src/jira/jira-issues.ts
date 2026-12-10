@@ -22,6 +22,7 @@ import {
 } from "@hardness/contracts";
 
 import { screenFields } from "@hardness/domain/jira";
+import { canonicalTicketOf, cardText, screenedIssue } from "@hardness/domain/tickets";
 import { jiraOf } from "@hardness/domain/jira";
 import { issueId, siteOfLink } from "@hardness/domain/shared";
 import type { TaskRow } from "@hardness/domain/tasks";
@@ -33,6 +34,7 @@ import type { JiraSite, JiraSites } from "./jira-sites.ts";
 import { NoIssueError, jqlText, linkOf } from "./jira-tasks.ts";
 import type { KeyedLock } from "./keyed-lock.ts";
 import type { NewTask } from "@application/pipeline/pipeline.ts";
+import type { TicketIntake } from "@application/tickets/ticket-machine.ts";
 
 /** The issue takes no such transition now: 409 `no_transition`. */
 export class NoTransitionError extends Error {
@@ -117,6 +119,8 @@ export interface JiraIssuesOptions {
   repoOf(repoPath: string): Promise<string | null>;
   /** Shared with the links and the intake. */
   locks: KeyedLock;
+  /** The ticket machine's safety screen. An import reads an issue through it: a held issue makes no card. Without it, nothing is screened here. */
+  tickets?: Pick<TicketIntake, "screenAndHold"> | null;
   /** A site's items changed (`jira.changed`). */
   publishChanged?(site: string): void;
   /** Publishes a ticket whose link was written. */
@@ -299,23 +303,29 @@ export class JiraIssues {
     const holder = await this.options.pipeline.findByJiraKey(key, on.site);
     if (holder && !isTerminal(holder.state)) return { task: holder, created: false };
     const pass = on.pass();
-    const issue = await this.issue(on, key);
+    const fetched = await this.issue(on, key);
     const mapped = await this.options.mapping.reposOf(on.site, projectOf(key));
     const repo = input.repo ?? (mapped.length === 1 ? mapped[0]! : null);
     const repoPath = repo ? await this.options.resolveRepo(repo) : null;
     if (input.repo && !repoPath) return { error: "no_checkout", message: `${input.repo} has no checkout on this machine` };
     // Read with a credential that is not in use any more: no ticket is made of it.
     pass.check();
+    // The safety screen reads the issue before the card does. A held issue makes no card.
+    const held = await this.options.tickets?.screenAndHold?.(canonicalTicketOf({ tool: "jira", issue: fetched }), { repoPath });
+    pass.check();
+    if (held?.held) return { error: "held_safety", message: `${key} is held by the safety screen: it makes no ticket` };
+    // From here on, the issue is what the screen read of it.
+    const issue = screenedIssue(fetched);
     const task = await this.options.pipeline.createTask({
       title: issue.summary,
-      description: issue.description,
+      description: cardText(issue.description),
       criteria: parseChecklist(issue.description),
       ...(repoPath ? { repoPath } : {}),
       ...(input.projectId ? { projectId: input.projectId } : {}),
       source: { kind: "jira", key: issue.key, url: issue.url, issueType: issue.issueType, site: on.site, ...(issue.labels.length > 0 ? { labels: issue.labels.slice(0, 50).map((l) => l.slice(0, 100)) } : {}) },
       ...(issue.reporter ? { reporter: { ...issue.reporter, channel: "jira" } } : {}),
     });
-    const linked = await this.options.pipeline.setJira(task.id, { ...linkOf(issue, this.now()), linkedAt: null, site: on.site, timeZone: on.me?.timeZone ?? null });
+    const linked = await this.options.pipeline.setJira(task.id, { ...linkOf(fetched, this.now()), linkedAt: null, site: on.site, timeZone: on.me?.timeZone ?? null });
     await this.options.pipeline.record(task.id, "jira.imported", { key: issue.key, site: on.site });
     return { task: linked, created: true };
   }

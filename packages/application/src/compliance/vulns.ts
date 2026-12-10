@@ -3,6 +3,9 @@
 // deadline. A card keeps its alert's key in `<stateDir>/compliance/vulns/<owner>__<name>.json`; an alert that closed is dropped.
 // An alert still open after its deadline is marked overdue: a card's P0 flags are computed when its ticket is assessed and are
 // kept nowhere a job can set them, so the mark lives in this state file, on the card's log and in `GET /compliance/vulns`.
+// The safety screen reads the text of an alert, and the triage answer's title and goal, before the card is made. A held alert gets no card.
+// Its entry is `held` with the hash of the alert's text. The job reads the alert again only when that text changes.
+import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -28,7 +31,10 @@ const Entry = z.object({
   overdue: z.boolean().default(false),
 });
 type Entry = z.infer<typeof Entry>;
-const State = z.object({ schema: z.literal(1), alerts: z.record(z.string(), Entry) });
+/** An alert that the safety screen holds: no card. `hash` is the hash of the alert's text, so a change of the text reads it again. */
+const HeldEntry = z.object({ held: z.literal(true), hash: z.string(), deadline: z.string(), severity: z.enum(["critical", "high", "medium", "low"]) });
+type HeldEntry = z.infer<typeof HeldEntry>;
+const State = z.object({ schema: z.literal(1), alerts: z.record(z.string(), z.union([HeldEntry, Entry])) });
 type State = z.infer<typeof State>;
 
 
@@ -36,6 +42,16 @@ type State = z.infer<typeof State>;
 type Alert = { key: string; context: VulnTriageContext["alert"] };
 
 const cap = (value: string, max: number): string => value.slice(0, max);
+
+/** Every field of an alert that the triage reads, as one text. */
+const textOf = (alert: Alert): string =>
+  Object.entries(alert.context)
+    .filter(([, value]) => typeof value === "string")
+    .map(([name, value]) => `${name}: ${String(value)}`)
+    .join("\n");
+
+/** A hash of the text of an alert. A held alert is read again when it changes. */
+const hashOf = (alert: Alert): string => createHash("sha256").update(textOf(alert)).digest("hex");
 
 const DEADLINE_DAYS = { critical: 7, high: 30, medium: 90, low: 180 } as const;
 
@@ -103,6 +119,11 @@ export interface VulnsDeps {
   /** The one run of the `vuln_triage` pack; its answer is validated here. */
   triage(context: VulnTriageContext): Promise<unknown>;
   pipeline: { createTask(input: NewTask): Promise<{ id: string }>; record(id: string, kind: string, payload: Record<string, unknown>): Promise<void> };
+  /**
+   * The safety screen on text. The wiring hands this function, so this feature imports nothing of the tickets feature.
+   * An alert whose text is not safe gets no card. A screen that throws holds the alert. Without it, nothing is screened.
+   */
+  screen?: (text: { key: string; title: string; description: string }) => Promise<{ verdict: "safe" | "suspicious" | "unsafe" }>;
   /** The `owner/name` of every repository the machine knows. */
   repos(): Promise<string[]>;
   /** The checkout of a repository, or null when the machine has none. */
@@ -135,7 +156,11 @@ export class Vulns {
     const rows: VulnRow[] = [];
     for (const repo of await this.deps.repos()) {
       const { alerts } = await this.load(repo);
-      for (const [key, e] of Object.entries(alerts)) rows.push({ repo, key, severity: e.severity, lane: e.lane, deadline: e.deadline, cardId: e.cardId, overdue: e.overdue });
+      for (const [key, e] of Object.entries(alerts)) {
+        // A held alert has no card and no lane: a person decides first.
+        if ("held" in e) rows.push({ repo, key, severity: e.severity, lane: "hold", deadline: e.deadline, cardId: null, overdue: false, state: "held" });
+        else rows.push({ repo, key, severity: e.severity, lane: e.lane, deadline: e.deadline, cardId: e.cardId, overdue: e.overdue });
+      }
     }
     return rows;
   }
@@ -168,9 +193,14 @@ export class Vulns {
       }
     }
     const today = this.now().toISOString().slice(0, 10);
-    const repoPath = open.some((a) => !(a.key in state.alerts)) ? await this.deps.repoPathOf(repo) : null;
+    // An alert with a card is done. A held alert is read again only when its text changed.
+    const pending = (alert: Alert): boolean => {
+      const stored = state.alerts[alert.key];
+      return !stored || ("held" in stored && stored.hash !== hashOf(alert));
+    };
+    const repoPath = open.some(pending) ? await this.deps.repoPathOf(repo) : null;
     for (const alert of open) {
-      if (alert.key in state.alerts) continue;
+      if (!pending(alert)) continue;
       try {
         if (!repoPath) throw new Error("the machine has no checkout of the repository");
         state.alerts[alert.key] = await this.cardFor(repo, repoPath, alert, today);
@@ -181,7 +211,7 @@ export class Vulns {
       }
     }
     for (const [key, entry] of Object.entries(state.alerts)) {
-      if (entry.overdue || today <= entry.deadline) continue;
+      if ("held" in entry || entry.overdue || today <= entry.deadline) continue;
       entry.overdue = true;
       changed = true;
       await this.deps.pipeline.record(entry.cardId, "compliance.deadline", { key, deadline: entry.deadline, repo }).catch((error: unknown) => this.log(`compliance vulns: ${repo} ${key}: ${messageOf(error)}`));
@@ -190,11 +220,20 @@ export class Vulns {
   }
 
   /** Triage one alert and make its card. */
-  private async cardFor(repo: string, repoPath: string, alert: Alert, today: string): Promise<Entry> {
+  private async cardFor(repo: string, repoPath: string, alert: Alert, today: string): Promise<Entry | HeldEntry> {
     const a = alert.context;
-    const policy = await this.policy(repo);
     const fallback = defaultDeadline(a.severity, a.createdAt, today);
+    const held = (): HeldEntry => {
+      // The event names no text: the alert's text is not trusted.
+      this.log(`compliance.vuln_held: ${repo} ${alert.key} is held by the safety screen`);
+      return { held: true, hash: hashOf(alert), deadline: fallback, severity: a.severity };
+    };
+    // The model reads nothing of an alert that the screen holds.
+    if (await this.holds({ key: `vuln:${repo}:${alert.key}`, title: a.title, description: textOf(alert) })) return held();
+    const policy = await this.policy(repo);
     const answer = VulnTriageAnswer.parse(await this.deps.triage({ repo, alert: a, policy, today, defaultDeadline: fallback }));
+    // What the card carries is what the model wrote of the alert: it is screened too.
+    if (await this.holds({ key: `vuln:${repo}:${alert.key}`, title: answer.title, description: [answer.goal, ...answer.acceptance_criteria].join("\n") })) return held();
     // Date arithmetic is the machine's: with no policy text, the model's date is replaced by the default.
     const deadline = policy ? answer.deadline : fallback;
     const task = await this.deps.pipeline.createTask({
@@ -218,6 +257,16 @@ export class Vulns {
       noJiraDetection: true,
     });
     return { cardId: task.id, deadline, lane: answer.lane, severity: answer.severity, overdue: false };
+  }
+
+  /** True when the safety screen holds the text. A screen that throws holds it as well. Without a screen, nothing is held. */
+  private async holds(text: { key: string; title: string; description: string }): Promise<boolean> {
+    if (!this.deps.screen) return false;
+    try {
+      return (await this.deps.screen(text)).verdict !== "safe";
+    } catch {
+      return true;
+    }
   }
 
   /** The policy page, or null when the wiki has none or cannot be read. */

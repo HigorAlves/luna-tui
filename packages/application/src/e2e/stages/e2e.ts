@@ -25,6 +25,7 @@ import { blockedPayloads } from "@application/sandbox/egress-policy.ts";
 import { type Collected, collectCaptures } from "../parity-captures.ts";
 import type { AgentExtra } from "@application/build/stages/pack-runner.ts";
 import type { StageContext, StageResult, StageRunner } from "@application/shared/ports.ts";
+import { isGuardBlocked } from "@application/shared/guard-blocked.ts";
 import { type TruthSink, e2eCauseTruth } from "@application/agents/decision-truth.ts";
 import { type Decide, judgeCheck } from "@application/verify/stages/check-decide.ts";
 import { classifyFindings } from "@application/verify/stages/classify-findings.ts";
@@ -296,7 +297,7 @@ export function e2eRunner(deps: E2eDeps): StageRunner {
         "a11y_audit",
         () => deps.runPack({ ...context, runId: `${context.runId}-a11y`, started: undefined, resume: undefined, engine: undefined } as StageContext, { ...extra, a11yLevel: settings.level }, "a11y_audit"),
       );
-      if (result.outcome === "escalated" && result.detail?.escalation === "design_budget") return { key: "a11y", escalate: { ...result, detail: { ...result.detail, step: "e2e" } } };
+      if ((result.outcome === "escalated" && result.detail?.escalation === "design_budget") || isGuardBlocked(result)) return { key: "a11y", escalate: { ...result, detail: { ...result.detail, step: "e2e" } } };
       const parsed = A11yAuditAnswer.safeParse(result.detail?.answer);
       if (result.outcome !== "pass" || !parsed.success) {
         const why = result.outcome !== "pass" ? String(result.detail?.reason ?? result.detail?.error ?? result.outcome) : "its answer did not parse";

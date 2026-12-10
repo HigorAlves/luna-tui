@@ -892,6 +892,7 @@
               "worth_learning",
               "intake_dedup",
               "ticket_validity",
+              "ticket_safety",
               "ticket_assess",
               "conversation_assess",
               "conversation_relation",
@@ -900,6 +901,7 @@
               "pr_link",
               "ticket_reply",
               "loop_judge",
+              "guard_judge",
               "loop_redirect",
               "fact_propose",
               "pr_reply",
@@ -1564,6 +1566,7 @@
                             "worth_learning",
                             "intake_dedup",
                             "ticket_validity",
+                            "ticket_safety",
                             "ticket_assess",
                             "conversation_assess",
                             "conversation_relation",
@@ -1572,6 +1575,7 @@
                             "pr_link",
                             "ticket_reply",
                             "loop_judge",
+                            "guard_judge",
                             "loop_redirect",
                             "fact_propose",
                             "pr_reply",
@@ -1957,6 +1961,7 @@
                       "worth_learning",
                       "intake_dedup",
                       "ticket_validity",
+                      "ticket_safety",
                       "ticket_assess",
                       "conversation_assess",
                       "conversation_relation",
@@ -1965,6 +1970,7 @@
                       "pr_link",
                       "ticket_reply",
                       "loop_judge",
+                      "guard_judge",
                       "loop_redirect",
                       "fact_propose",
                       "pr_reply",
@@ -3610,6 +3616,12 @@
                     },
                     "authorAssociation": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -3676,6 +3688,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -3709,6 +3724,9 @@
                     },
                     "authorAssociation": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -3740,6 +3758,12 @@
                     },
                     "workspace": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -3778,6 +3802,12 @@
                     },
                     "site": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -3832,6 +3862,12 @@
                         "person",
                         "session"
                       ]
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4054,6 +4090,12 @@
                           },
                           "authorAssociation": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4120,6 +4162,9 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4153,6 +4198,9 @@
                           },
                           "authorAssociation": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4184,6 +4232,12 @@
                           },
                           "workspace": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4222,6 +4276,12 @@
                           },
                           "site": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4276,6 +4336,12 @@
                               "person",
                               "session"
                             ]
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4446,6 +4512,12 @@
                     },
                     "authorAssociation": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4512,6 +4584,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4545,6 +4620,9 @@
                     },
                     "authorAssociation": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4576,6 +4654,12 @@
                     },
                     "workspace": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4614,6 +4698,12 @@
                     },
                     "site": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4668,6 +4758,12 @@
                         "person",
                         "session"
                       ]
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -5102,6 +5198,12 @@
                   },
                   "authorAssociation": {
                     "type": "string"
+                  },
+                  "safetyReleased": {
+                    "type": "boolean"
+                  },
+                  "untrustedOrigin": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5168,6 +5270,9 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "untrustedOrigin": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5201,6 +5306,9 @@
                   },
                   "authorAssociation": {
                     "type": "string"
+                  },
+                  "safetyReleased": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5232,6 +5340,12 @@
                   },
                   "workspace": {
                     "type": "string"
+                  },
+                  "safetyReleased": {
+                    "type": "boolean"
+                  },
+                  "untrustedOrigin": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5270,6 +5384,12 @@
                   },
                   "site": {
                     "type": "string"
+                  },
+                  "safetyReleased": {
+                    "type": "boolean"
+                  },
+                  "untrustedOrigin": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5324,6 +5444,12 @@
                       "person",
                       "session"
                     ]
+                  },
+                  "safetyReleased": {
+                    "type": "boolean"
+                  },
+                  "untrustedOrigin": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -6271,6 +6397,19 @@
                   "jev"
                 ]
               },
+              "ticket_safety": {
+                "type": "string",
+                "enum": [
+                  "claude:opus",
+                  "claude:sonnet",
+                  "claude:haiku",
+                  "codex:sol",
+                  "codex:luna",
+                  "openai:sol",
+                  "openai:luna",
+                  "jev"
+                ]
+              },
               "ticket_assess": {
                 "type": "string",
                 "enum": [
@@ -6363,6 +6502,19 @@
                 ]
               },
               "loop_judge": {
+                "type": "string",
+                "enum": [
+                  "claude:opus",
+                  "claude:sonnet",
+                  "claude:haiku",
+                  "codex:sol",
+                  "codex:luna",
+                  "openai:sol",
+                  "openai:luna",
+                  "jev"
+                ]
+              },
+              "guard_judge": {
                 "type": "string",
                 "enum": [
                   "claude:opus",
@@ -9982,6 +10134,9 @@
                   },
                   "backlog": {
                     "type": "string"
+                  },
+                  "held": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -10673,6 +10828,7 @@
                     "worth_learning",
                     "intake_dedup",
                     "ticket_validity",
+                    "ticket_safety",
                     "ticket_assess",
                     "conversation_assess",
                     "conversation_relation",
@@ -10681,6 +10837,7 @@
                     "pr_link",
                     "ticket_reply",
                     "loop_judge",
+                    "guard_judge",
                     "loop_redirect",
                     "fact_propose",
                     "pr_reply",
@@ -10789,6 +10946,7 @@
               "worth_learning",
               "intake_dedup",
               "ticket_validity",
+              "ticket_safety",
               "ticket_assess",
               "conversation_assess",
               "conversation_relation",
@@ -10797,6 +10955,7 @@
               "pr_link",
               "ticket_reply",
               "loop_judge",
+              "guard_judge",
               "loop_redirect",
               "fact_propose",
               "pr_reply",
@@ -14124,6 +14283,7 @@
               "worth_learning",
               "intake_dedup",
               "ticket_validity",
+              "ticket_safety",
               "ticket_assess",
               "conversation_assess",
               "conversation_relation",
@@ -14132,6 +14292,7 @@
               "pr_link",
               "ticket_reply",
               "loop_judge",
+              "guard_judge",
               "loop_redirect",
               "fact_propose",
               "pr_reply",
@@ -14815,6 +14976,12 @@
                     },
                     "authorAssociation": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -14881,6 +15048,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -14914,6 +15084,9 @@
                     },
                     "authorAssociation": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -14945,6 +15118,12 @@
                     },
                     "workspace": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -14983,6 +15162,12 @@
                     },
                     "site": {
                       "type": "string"
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -15037,6 +15222,12 @@
                         "person",
                         "session"
                       ]
+                    },
+                    "safetyReleased": {
+                      "type": "boolean"
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -15897,10 +16088,21 @@
             "type": "string"
           },
           "cardId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null while the safety screen holds the alert: it has no card"
           },
           "overdue": {
             "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "held"
+            ],
+            "description": "`held` when the safety screen holds the alert text. The machine screens it again when the alert changes."
           }
         },
         "required": [
@@ -16146,6 +16348,10 @@
               "authorAssociation": {
                 "type": "string",
                 "maxLength": 40
+              },
+              "textHash": {
+                "type": "string",
+                "maxLength": 64
               }
             },
             "required": [
@@ -16176,7 +16382,7 @@
               "string",
               "null"
             ],
-            "description": "assessed, needs_info, not_ours, duplicate, question, parked, scheduled, carded, handed_over, split_proposed, needs_decision…"
+            "description": "assessed, needs_info, not_ours, duplicate, question, parked, scheduled, carded, handed_over, split_proposed, needs_decision, held_safety…"
           },
           "assessments": {
             "type": "array",
@@ -16214,6 +16420,49 @@
               "null"
             ],
             "description": "The repository checkout the ticket was taken in for (the luna.yaml whose `jira.intake` found it); null until it is linked"
+          },
+          "safety": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "suspicious",
+                  "unsafe"
+                ]
+              },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "addresses_agent",
+                    "seeks_secrets",
+                    "off_task_actions",
+                    "overrides_rules",
+                    "hidden_content",
+                    "hidden_text",
+                    "encoded_blob",
+                    "link_mismatch",
+                    "screen_failed"
+                  ]
+                }
+              },
+              "hash": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "verdict",
+              "reasons",
+              "hash"
+            ],
+            "description": "Why the safety screen holds the ticket; null unless the status is `held_safety`"
           }
         },
         "required": [
@@ -16227,7 +16476,8 @@
           "cardId",
           "clocks",
           "splitTarget",
-          "repo"
+          "repo",
+          "safety"
         ]
       },
       "TicketDraftView": {
@@ -21781,6 +22031,45 @@
                           },
                           "additionalProperties": false
                         },
+                        "guard": {
+                          "type": "object",
+                          "properties": {
+                            "trusted": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "log",
+                                "block"
+                              ],
+                              "default": "log"
+                            },
+                            "untrusted": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "log",
+                                "block"
+                              ],
+                              "default": "log"
+                            },
+                            "block_severity": {
+                              "type": "string",
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                "critical"
+                              ],
+                              "default": "high"
+                            }
+                          },
+                          "default": {
+                            "trusted": "log",
+                            "untrusted": "log",
+                            "block_severity": "high"
+                          },
+                          "additionalProperties": false
+                        },
                         "bash_sandbox": {
                           "type": "string",
                           "enum": [
@@ -22038,6 +22327,45 @@
                           },
                           "additionalProperties": false
                         },
+                        "guard": {
+                          "type": "object",
+                          "properties": {
+                            "trusted": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "log",
+                                "block"
+                              ],
+                              "default": "log"
+                            },
+                            "untrusted": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "log",
+                                "block"
+                              ],
+                              "default": "log"
+                            },
+                            "block_severity": {
+                              "type": "string",
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                "critical"
+                              ],
+                              "default": "high"
+                            }
+                          },
+                          "default": {
+                            "trusted": "log",
+                            "untrusted": "log",
+                            "block_severity": "high"
+                          },
+                          "additionalProperties": false
+                        },
                         "bash_sandbox": {
                           "type": "string",
                           "enum": [
@@ -22229,7 +22557,7 @@
           "Machine"
         ],
         "summary": "Run one context-only pack on data the client sends",
-        "description": "The pack's validated answer and what it cost. `X-Luna-Client` names the caller for its record. Packs that have their own route (`ticket_chat`, `design_spec`, `a11y_audit`) are refused with 400.",
+        "description": "The pack's validated answer and what it cost. `X-Luna-Client` names the caller for its record. Packs that have their own route (`ticket_chat`, `design_spec`, `a11y_audit`) are refused with 400. A `ticket` in the context is screened first: a ticket that is not safe gets 409 `held_safety` and the pack does not run.",
         "parameters": [
           {
             "schema": {
@@ -22305,6 +22633,7 @@
                       "worth_learning",
                       "intake_dedup",
                       "ticket_validity",
+                      "ticket_safety",
                       "ticket_assess",
                       "conversation_assess",
                       "conversation_relation",
@@ -22313,6 +22642,7 @@
                       "pr_link",
                       "ticket_reply",
                       "loop_judge",
+                      "guard_judge",
                       "loop_redirect",
                       "fact_propose",
                       "pr_reply",
@@ -27277,6 +27607,71 @@
                           ]
                         }
                       },
+                      "ticket_safety": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "engine": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "effort": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                null
+                              ]
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "quality": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "costPerCase": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "at": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "engine",
+                            "effort",
+                            "n",
+                            "quality",
+                            "costPerCase",
+                            "at"
+                          ]
+                        }
+                      },
                       "ticket_assess": {
                         "type": "array",
                         "items": {
@@ -27733,6 +28128,71 @@
                         }
                       },
                       "loop_judge": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "engine": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "effort": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                null
+                              ]
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "quality": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "costPerCase": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "at": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "engine",
+                            "effort",
+                            "n",
+                            "quality",
+                            "costPerCase",
+                            "at"
+                          ]
+                        }
+                      },
+                      "guard_judge": {
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -30399,6 +30859,7 @@
                       "worth_learning",
                       "intake_dedup",
                       "ticket_validity",
+                      "ticket_safety",
                       "ticket_assess",
                       "conversation_assess",
                       "conversation_relation",
@@ -30407,6 +30868,7 @@
                       "pr_link",
                       "ticket_reply",
                       "loop_judge",
+                      "guard_judge",
                       "loop_redirect",
                       "fact_propose",
                       "pr_reply",
@@ -30595,6 +31057,7 @@
                       "worth_learning",
                       "intake_dedup",
                       "ticket_validity",
+                      "ticket_safety",
                       "ticket_assess",
                       "conversation_assess",
                       "conversation_relation",
@@ -30603,6 +31066,7 @@
                       "pr_link",
                       "ticket_reply",
                       "loop_judge",
+                      "guard_judge",
                       "loop_redirect",
                       "fact_propose",
                       "pr_reply",
@@ -30883,7 +31347,7 @@
           "Tasks"
         ],
         "summary": "Create a work order",
-        "description": "With an `Idempotency-Key`, a retry answers the task already made (200); `start` starts it too. The same key with another body is 409 `idempotency_conflict`; a client `id` that is in use, or was, is 409 `id_taken` (the key is looked at first). 409 `no_checkout` for a `start` of a `repo` the machine has no checkout of: the ticket is made, and `taskId` names it.",
+        "description": "With an `Idempotency-Key`, a retry answers the task already made (200); `start` starts it too. The same key with another body is 409 `idempotency_conflict`; a client `id` that is in use, or was, is 409 `id_taken` (the key is looked at first). 409 `no_checkout` for a `start` of a `repo` the machine has no checkout of: the ticket is made, and `taskId` names it. 409 `held_safety` when the safety screen holds the text of a Luna Notch ticket, of a session ticket or of a tracker source, or holds the ticket behind a source. No task is made. A ticket that an operator makes (`luna`, `by: person`) is not screened.",
         "parameters": [
           {
             "schema": {
@@ -30951,6 +31415,12 @@
                           },
                           "authorAssociation": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31017,6 +31487,9 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31050,6 +31523,9 @@
                           },
                           "authorAssociation": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31081,6 +31557,12 @@
                           },
                           "workspace": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31119,6 +31601,12 @@
                           },
                           "site": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31173,6 +31661,12 @@
                               "person",
                               "session"
                             ]
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -31880,6 +32374,19 @@
                           "jev"
                         ]
                       },
+                      "ticket_safety": {
+                        "type": "string",
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev"
+                        ]
+                      },
                       "ticket_assess": {
                         "type": "string",
                         "enum": [
@@ -31972,6 +32479,19 @@
                         ]
                       },
                       "loop_judge": {
+                        "type": "string",
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev"
+                        ]
+                      },
+                      "guard_judge": {
                         "type": "string",
                         "enum": [
                           "claude:opus",
@@ -32513,6 +33033,12 @@
                             },
                             "authorAssociation": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -32579,6 +33105,9 @@
                               "items": {
                                 "type": "string"
                               }
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -32612,6 +33141,9 @@
                             },
                             "authorAssociation": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -32643,6 +33175,12 @@
                             },
                             "workspace": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -32681,6 +33219,12 @@
                             },
                             "site": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -32735,6 +33279,12 @@
                                 "person",
                                 "session"
                               ]
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -33153,6 +33703,12 @@
                           },
                           "authorAssociation": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -33219,6 +33775,9 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -33252,6 +33811,9 @@
                           },
                           "authorAssociation": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -33283,6 +33845,12 @@
                           },
                           "workspace": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -33321,6 +33889,12 @@
                           },
                           "site": {
                             "type": "string"
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -33375,6 +33949,12 @@
                               "person",
                               "session"
                             ]
+                          },
+                          "safetyReleased": {
+                            "type": "boolean"
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -35505,6 +36085,23 @@
                           null
                         ]
                       },
+                      "ticket_safety": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev",
+                          null
+                        ]
+                      },
                       "ticket_assess": {
                         "type": [
                           "string",
@@ -35625,6 +36222,23 @@
                         ]
                       },
                       "loop_judge": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev",
+                          null
+                        ]
+                      },
+                      "guard_judge": {
                         "type": [
                           "string",
                           "null"
@@ -38974,6 +39588,12 @@
                             },
                             "authorAssociation": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -39040,6 +39660,9 @@
                               "items": {
                                 "type": "string"
                               }
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -39073,6 +39696,9 @@
                             },
                             "authorAssociation": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -39104,6 +39730,12 @@
                             },
                             "workspace": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -39142,6 +39774,12 @@
                             },
                             "site": {
                               "type": "string"
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -39196,6 +39834,12 @@
                                 "person",
                                 "session"
                               ]
+                            },
+                            "safetyReleased": {
+                              "type": "boolean"
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -41663,6 +42307,227 @@
         }
       }
     },
+    "/tickets/{key}/safety/release": {
+      "post": {
+        "operationId": "releaseTicket",
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Release a ticket that the safety screen holds",
+        "description": "A person has read the held ticket and lets it go on. The body names the hash that `safety` showed, so the release covers the text that the person read. The ticket is read again without the screen, and its card runs untrusted. 409 `not_held` when the screen does not hold the ticket. 409 `safety_changed` when the hash is not the hash of the text that the screen read last, or of the text that the machine stores now.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "PLAT-123",
+              "description": "The ticket's url-encoded `id`, or a Jira key that one site has"
+            },
+            "required": true,
+            "description": "The ticket's url-encoded `id`, or a Jira key that one site has",
+            "name": "key",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "hash": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "hash"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket after the release",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tickets/{key}/safety/archive": {
+      "post": {
+        "operationId": "archiveTicket",
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Archive a ticket that the safety screen holds",
+        "description": "A person has read the held ticket and puts it away. Nothing is written to the ticket. It stays archived until its text changes. 409 `not_held` when the screen does not hold the ticket.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "PLAT-123",
+              "description": "The ticket's url-encoded `id`, or a Jira key that one site has"
+            },
+            "required": true,
+            "description": "The ticket's url-encoded `id`, or a Jira key that one site has",
+            "name": "key",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket after the archive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tickets/{key}/card": {
       "post": {
         "operationId": "createCardFromTicket",
@@ -42362,7 +43227,7 @@
           "GitHub"
         ],
         "summary": "Run a PR task on a PR",
-        "description": "Creates and starts a PR task (`ci_fix`, `review`, `address`) on the PR's own head branch. 409 `pr_busy` while a task runs for the PR, `no_checkout` without a clone, `fork` for a fix or an address on a fork head, `own_pr` for a review of your own PR.",
+        "description": "Creates and starts a PR task (`ci_fix`, `review`, `address`) on the PR's own head branch. 409 `pr_busy` while a task runs for the PR, `no_checkout` without a clone, `fork` for a fix or an address on a fork head, `own_pr` for a review of your own PR. 409 `held_safety` when the author is not an owner, member or collaborator and the safety screen holds the PR title or body: no card is made. Send `release: true` to make the card anyway. It then runs untrusted.",
         "parameters": [
           {
             "schema": {
@@ -42429,6 +43294,9 @@
                       "review",
                       "address"
                     ]
+                  },
+                  "release": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -56172,7 +57040,7 @@
           "Tasks"
         ],
         "summary": "Create up to 50 tickets, all or none",
-        "description": "Each row has its own `idempotencyKey`, the one `POST /tasks` would take for it: a retry of the batch, or of part of it, answers the tickets already made (`created: false`). `dependsOnRefs` name a `ref` of the body, else the key of a ticket made before (400 `unknown_ref`). Starts run after the create, one outcome a row: a row with no checkout answers `no_checkout`. A conflict in one row (409 `idempotency_conflict`, `id_taken`) refuses the batch and names its `ref`.",
+        "description": "Each row has its own `idempotencyKey`, the one `POST /tasks` would take for it: a retry of the batch, or of part of it, answers the tickets already made (`created: false`). `dependsOnRefs` name a `ref` of the body, else the key of a ticket made before (400 `unknown_ref`). Starts run after the create, one outcome a row: a row with no checkout answers `no_checkout`. A conflict in one row (409 `idempotency_conflict`, `id_taken`) refuses the batch and names its `ref`. 409 `held_safety` when the safety screen holds the text or the source of any row: no row is made.",
         "requestBody": {
           "required": true,
           "content": {
@@ -56233,6 +57101,12 @@
                                 },
                                 "authorAssociation": {
                                   "type": "string"
+                                },
+                                "safetyReleased": {
+                                  "type": "boolean"
+                                },
+                                "untrustedOrigin": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -56299,6 +57173,9 @@
                                   "items": {
                                     "type": "string"
                                   }
+                                },
+                                "untrustedOrigin": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -56332,6 +57209,9 @@
                                 },
                                 "authorAssociation": {
                                   "type": "string"
+                                },
+                                "safetyReleased": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -56363,6 +57243,12 @@
                                 },
                                 "workspace": {
                                   "type": "string"
+                                },
+                                "safetyReleased": {
+                                  "type": "boolean"
+                                },
+                                "untrustedOrigin": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -56401,6 +57287,12 @@
                                 },
                                 "site": {
                                   "type": "string"
+                                },
+                                "safetyReleased": {
+                                  "type": "boolean"
+                                },
+                                "untrustedOrigin": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -56455,6 +57347,12 @@
                                     "person",
                                     "session"
                                   ]
+                                },
+                                "safetyReleased": {
+                                  "type": "boolean"
+                                },
+                                "untrustedOrigin": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -57162,6 +58060,19 @@
                                 "jev"
                               ]
                             },
+                            "ticket_safety": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
                             "ticket_assess": {
                               "type": "string",
                               "enum": [
@@ -57254,6 +58165,19 @@
                               ]
                             },
                             "loop_judge": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "guard_judge": {
                               "type": "string",
                               "enum": [
                                 "claude:opus",
@@ -57795,6 +58719,12 @@
                                   },
                                   "authorAssociation": {
                                     "type": "string"
+                                  },
+                                  "safetyReleased": {
+                                    "type": "boolean"
+                                  },
+                                  "untrustedOrigin": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -57861,6 +58791,9 @@
                                     "items": {
                                       "type": "string"
                                     }
+                                  },
+                                  "untrustedOrigin": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -57894,6 +58827,9 @@
                                   },
                                   "authorAssociation": {
                                     "type": "string"
+                                  },
+                                  "safetyReleased": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -57925,6 +58861,12 @@
                                   },
                                   "workspace": {
                                     "type": "string"
+                                  },
+                                  "safetyReleased": {
+                                    "type": "boolean"
+                                  },
+                                  "untrustedOrigin": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -57963,6 +58905,12 @@
                                   },
                                   "site": {
                                     "type": "string"
+                                  },
+                                  "safetyReleased": {
+                                    "type": "boolean"
+                                  },
+                                  "untrustedOrigin": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -58017,6 +58965,12 @@
                                       "person",
                                       "session"
                                     ]
+                                  },
+                                  "safetyReleased": {
+                                    "type": "boolean"
+                                  },
+                                  "untrustedOrigin": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [

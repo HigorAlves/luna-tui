@@ -267,7 +267,7 @@ describe("renderPrompt", () => {
       expect(line, id).toContain("If your prompt names another place for an open point, put the open point there.");
       // The meanings of the six reasons an agent may give, from the contracts' one constant; the machine's own four are named as not for the agent.
       for (const reason of Object.keys(AGENT_ESCALATION_REASONS)) expect(line, id).toContain(`- \`${reason}\`: ${AGENT_ESCALATION_REASONS[reason as keyof typeof AGENT_ESCALATION_REASONS]}`);
-      expect(line, id).toContain("Do not use `head_moved`, `design_budget`, `budget` or `merge_conflict`. The machine sets them.");
+      expect(line, id).toContain("Do not use `head_moved`, `design_budget`, `budget`, `merge_conflict` or `guard_blocked`. The machine sets them.");
     }
     // Only the fields a schema has: build_tests has no options[], a11y_audit no escalation, video_script no summary.
     expect(escalationLine(PACKS.build_tests)).toContain('answer kind "escalated" with `summary`, `escalation` and `reason`.');

@@ -40,11 +40,12 @@ describe("the diagram's config defaults", () => {
   });
 
   it("name, for every key, the wave that reads it", () => {
-    const keys = configKeys();
+    // `sandbox.guard` has no default on purpose: the machine's policy decides. The test names its keys here.
+    const keys = [...configKeys(), "sandbox.guard.trusted", "sandbox.guard.untrusted", "sandbox.guard.block_severity"];
     expect(keys.length).toBeGreaterThan(60);
     expect(keys.filter((k) => CONSUMED_FROM[k] === undefined)).toEqual([]);
     expect(Object.keys(CONSUMED_FROM).filter((k) => !keys.includes(k))).toEqual([]);
-    expect(new Set(Object.values(CONSUMED_FROM))).toEqual(new Set([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]));
+    expect(new Set(Object.values(CONSUMED_FROM))).toEqual(new Set([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]));
   });
 
   it("waits for CI before a review by default, and names no licence", () => {
@@ -374,5 +375,19 @@ describe("DesignConfig (phase 2)", () => {
     expect(designSettings(undefined)).toEqual({ off: false, figma: null, budget: { max_tokens: 1_000_000, max_minutes: 45 }, a11y: { level: "AA", mode: "gate" } });
     expect(designSettings({ budget: { max_minutes: 10 } }).budget).toEqual({ max_tokens: 1_000_000, max_minutes: 10 });
     expect(designSettings("off").off).toBe(true);
+  });
+});
+
+describe("the guard a repository asks for", () => {
+  it("is unset by default, read from wave 21, and a repository's value wins", () => {
+    expect(FACTORY_DEFAULTS.sandbox.guard).toBeUndefined();
+    for (const key of ["sandbox.guard.trusted", "sandbox.guard.untrusted", "sandbox.guard.block_severity"]) expect(CONSUMED_FROM[key], key).toBe(21);
+    expect(factoryConfigOf({ sandbox: { guard: { untrusted: "block" } } }).sandbox.guard).toEqual({ untrusted: "block" });
+  });
+
+  it("is accepted in a luna.yaml, and a bad value or an unknown key under it is refused", () => {
+    expect(LunaConfig.safeParse({ sandbox: { guard: { trusted: "log", untrusted: "block", block_severity: "medium" } } }).success).toBe(true);
+    expect(LunaConfig.safeParse({ sandbox: { guard: { trusted: "warn" } } }).success).toBe(false);
+    expect(LunaConfig.safeParse({ sandbox: { guard: { mode: "block" } } }).success).toBe(false);
   });
 });

@@ -3,13 +3,14 @@
 // then grades each answer: the pack's schema, the case's checks, then the eval_judge pack.
 //
 //   pnpm eval --pack slack_triage --engine codex:luna [--against claude:haiku] [--case <id>]...
-//             [--effort low|medium|high] [--no-judge | --judge] [--trials N] [--dataset <name>] [--save-baseline] [--image hardness-runner:dev]
+//             [--effort low|medium|high] [--guard off|log|block] [--no-judge | --judge] [--trials N] [--dataset <name>] [--save-baseline] [--image hardness-runner:dev]
 //   (RUNNER_QA_IMAGE names the QA image a browser pack runs in; a case with an mcp/ folder replays it)
 //
 // A decision pack runs without the judge (its grade is the label and the confidence); --judge adds it.
 // --trials N runs each case N times, each in its own container; --dataset <name> takes the cases from
 // that Laminar dataset (its labelled datapoints) instead of the folder. --effort sets the run's effort
 // (the pack's own without it); its baselines and run folders carry @<effort>.
+// --guard sets the tool-call guard's mode (off, log or block; log by default). An eval has no judge. Each guard call is a line in the output.
 //
 // Set LMNR_PROJECT_API_KEY (or ~/.config/hardness/lmnr-project-api-key) and each case is a trace and each
 // engine's run an evaluation in your local Laminar (compose profile observe); MACHINE_TRACES=full attaches transcripts.
@@ -19,7 +20,7 @@
 import { EngineId, PACKS, PackId } from "@hardness/contracts";
 import { machineCredentials } from "@hardness/adapters/credentials";
 import { bridgeFor } from "@hardness/application/e2e";
-import { execInSandbox, imageExists, runSandbox } from "@hardness/adapters/docker";
+import { execInSandbox, imageExists, readFactoryGuard, runSandbox } from "@hardness/adapters/docker";
 import { exec } from "@hardness/adapters/process";
 import { loadConfig } from "@hardness/machine/config";
 import { buildEgress } from "@hardness/machine/egress";
@@ -33,7 +34,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { type EvalCase, FIXTURE_PREFIX, baselinePath, bridgeGrantsOf, caseInput, datasetCases, diffsAsked, engineSlug, judgeInput, loadCases, mcpServersOf, mountsOf, parseEffort, parseTrials, prepareWorktree, resolveCase, verdictOf } from "./src/cases.ts";
+import { type EvalCase, FIXTURE_PREFIX, baselinePath, bridgeGrantsOf, caseInput, datasetCases, diffsAsked, engineSlug, judgeInput, loadCases, mcpServersOf, mountsOf, parseEffort, parseGuard, parseTrials, prepareWorktree, resolveCase, verdictOf } from "./src/cases.ts";
 import { IGNORED_EFFORT, effortProblems, honourEffort, visionProblems } from "./src/effort-check.ts";
 import type { CheckResult } from "./src/expect.ts";
 import { formatDiff, formatScorecard } from "./src/format.ts";
@@ -59,6 +60,7 @@ const { values } = parseArgs({
     judge: { type: "boolean", default: false },
     trials: { type: "string" },
     effort: { type: "string" },
+    guard: { type: "string" },
     dataset: { type: "string" },
     "save-baseline": { type: "boolean", default: false },
     image: { type: "string", default: process.env.RUNNER_IMAGE ?? "hardness-runner:dev" },
@@ -85,6 +87,14 @@ const trials = (() => {
 const effort = (() => {
   try {
     return parseEffort(values.effort);
+  } catch (error) {
+    return fail((error as Error).message);
+  }
+})();
+// The tool-call guard's mode for each run (RFC 0012): log by default, so a case is never held and the entries are printed.
+const guardMode = (() => {
+  try {
+    return parseGuard(values.guard);
   } catch (error) {
     return fail((error as Error).message);
   }
@@ -175,9 +185,11 @@ async function runCase(evalCase: EvalCase, engine: EngineId, index: number, tria
     bridge = { tools, mcp, designDir: join(runDir, "design"), log: () => {} };
   }
   const run = await runPackOnce(
-    { name: `hardness-eval-${slug(pack)}-${slug(evalCase.id)}-${slug(engine)}-${stamp.slice(11, 19)}${trial > 1 ? `-t${trial}` : ""}`, image: imageOf(pack), runDir, worktree, ...(writable ? { writable: true, gitIdentity: EVAL_IDENTITY } : {}), helperCredentials: PACKS[pack].kind === "agent", input: caseInput(evalCase.input, engine, effort), engine, labels: { luna: "eval" }, extraEnv: { ...span.childEnv(), ...CHECK_WAIT_ENV }, egressKind: sandboxOf(pack).egressKind, trust: sandboxOf(pack).trust, ...(bridge ? { bridge } : {}), ...(evalCase.mountsDir ? { mounts: mountsOf(evalCase.mountsDir) } : {}) },
-    { credentials, sandbox: runSandbox, policies, ...(egress ? { egress } : {}) },
+    { name: `hardness-eval-${slug(pack)}-${slug(evalCase.id)}-${slug(engine)}-${stamp.slice(11, 19)}${trial > 1 ? `-t${trial}` : ""}`, image: imageOf(pack), runDir, worktree, ...(writable ? { writable: true, gitIdentity: EVAL_IDENTITY } : {}), helperCredentials: PACKS[pack].kind === "agent", input: caseInput(evalCase.input, engine, effort), engine, labels: { luna: "eval" }, extraEnv: { ...span.childEnv(), ...CHECK_WAIT_ENV }, egressKind: sandboxOf(pack).egressKind, trust: sandboxOf(pack).trust, guard: guardMode, ...(bridge ? { bridge } : {}), ...(evalCase.mountsDir ? { mounts: mountsOf(evalCase.mountsDir) } : {}) },
+    { credentials, sandbox: runSandbox, policies, readGuardCalls: readFactoryGuard, ...(egress ? { egress } : {}) },
   ).catch((error: Error) => ({ output: null, error: error.message }) as const);
+  // What the guard saw in the case: one line per call, in fixed words. The default mode only records.
+  for (const call of "guard" in run ? (run.guard ?? []) : []) console.log(`  ${evalCase.id}: guard ${call.verdict} ${call.tool}${call.signals.length ? ` (${call.signals.map((signal) => signal.id).join(", ")})` : ""}`);
   const caseRun = { id: evalCase.id, output: run.output, error: run.error, wallMs: Date.now() - started };
   const { answer, schema, checks } = gradeAnswer(pack, evalCase.expect, caseRun);
   // The repository's facts, read only through M after the bundle import (never the work folder's .git), then its checks; the run checks in the stage image with no network.

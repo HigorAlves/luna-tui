@@ -11,6 +11,7 @@ import { DesignSpec } from "../design/design-spec.ts";
 import { EconomyInput, ProposeContext } from "../economy/economy.ts";
 import { EngineBudgets, EngineId } from "../engines/engines.ts";
 import { EffortId } from "../models.ts";
+import { StageGuard } from "./guard.ts";
 import { DesignConfig, EvidenceConfigV22, FactoryConfigInput, SecretNameSchema } from "../config/config-v22.ts";
 import { BridgedTool } from "../packs/mcp.ts";
 import { JiraSiteText } from "../jira/jira-site.ts";
@@ -23,14 +24,18 @@ import { TicketChatTurn, TicketDraft } from "../ticket/ticket-chat.ts";
 export const StageOutcome = z.enum(["pass", "fail", "needs_input", "test_change", "escalated"]);
 export type StageOutcome = z.infer<typeof StageOutcome>;
 
-/** Where a task came from: a tracker issue, or an open PR acted on from the PR inbox. */
+/**
+ * Where a task came from: a tracker issue, or an open PR acted on from the PR inbox.
+ * `safetyReleased` is set on a github, jira or slack source. The safety screen held the ticket and a person released it. The card then runs untrusted, whatever the source (`trustOf`).
+ * `untrustedOrigin` is set on a github, jira, slack or luna source. The card is a child of a card that runs untrusted, so it runs untrusted too (`trustOf`).
+ */
 export const TaskSource = z.discriminatedUnion("kind", [
   /** `labels` are the issue's own at intake: the card keeps them so a `security` label still knocks the priority out to P0 when triage reads the signals again. */
-  z.object({ kind: z.literal("github"), repo: z.string(), number: z.number().int(), url: z.string(), labels: z.array(z.string()).optional(), authorAssociation: z.string().optional() }),
+  z.object({ kind: z.literal("github"), repo: z.string(), number: z.number().int(), url: z.string(), labels: z.array(z.string()).optional(), authorAssociation: z.string().optional(), safetyReleased: z.boolean().optional(), untrustedOrigin: z.boolean().optional() }),
   /** A Dependabot or code-scanning alert a vulnerability card stands for. `alert` is the alert's own number, a count apart from issues and PRs: nothing reads it as `#N`. `labels` carry `security` for a critical one, as an issue's do. */
   z.object({ kind: z.literal("github_alert"), repo: z.string(), alert: z.number().int(), tool: z.enum(["dependabot", "code_scanning"]), url: z.string(), labels: z.array(z.string()).optional() }),
   /** The breach-notification card of an incident (`id` is the incident's own id). `labels` carry `security`, as an issue's do, so triage reads the card as P0. */
-  z.object({ kind: z.literal("incident"), id: z.string(), labels: z.array(z.string()).optional() }),
+  z.object({ kind: z.literal("incident"), id: z.string(), labels: z.array(z.string()).optional(), /** The safety screen held the incident title: the card has fixed words and runs untrusted (`trustOf`). */ untrustedOrigin: z.boolean().optional() }),
   z.object({
     kind: z.literal("github_pr"),
     repo: z.string(),
@@ -40,16 +45,19 @@ export const TaskSource = z.discriminatedUnion("kind", [
     baseRef: z.string(),
     /** GitHub's `author_association` of whoever opened it, at intake (optional: a row from before it parses; none counts as untrusted, `trustOf`). */
     authorAssociation: z.string().optional(),
+    /** A person released a PR that the safety screen held: the card runs untrusted (`trustOf`). */
+    safetyReleased: z.boolean().optional(),
   }),
   /** A ticket made from a Slack message (`t` in the board's Slack inbox). */
-  z.object({ kind: z.literal("slack"), channel: z.string(), ts: z.string(), permalink: z.string(), /** The team id; absent on a card from before several workspaces. */ workspace: z.string().optional() }),
+  z.object({ kind: z.literal("slack"), channel: z.string(), ts: z.string(), permalink: z.string(), /** The team id; absent on a card from before several workspaces. */ workspace: z.string().optional(), safetyReleased: z.boolean().optional(), untrustedOrigin: z.boolean().optional() }),
   /** A ticket imported from a Jira issue by intake. `issueType` is Jira's type name, e.g. `Bug`. */
-  z.object({ kind: z.literal("jira"), key: z.string(), url: z.string(), issueType: z.string().nullable(), labels: z.array(z.string()).optional(), /** The Jira site; absent on one from before sites, the host of `url`. */ site: z.string().optional() }),
+  z.object({ kind: z.literal("jira"), key: z.string(), url: z.string(), issueType: z.string().nullable(), labels: z.array(z.string()).optional(), /** The Jira site; absent on one from before sites, the host of `url`. */ site: z.string().optional(), safetyReleased: z.boolean().optional(), untrustedOrigin: z.boolean().optional() }),
   /** A Luna Notch ticket run on the machine: `ref` is its board key (`LUNA-14`), `id` its uuid.
    *  The notch talks to Jira, Slack and Teams about it; `jiraKey` only names the branch. */
   z.object({ kind: z.literal("notch"), ref: z.string().min(1), id: z.string().min(1), jiraKey: z.string().nullable().optional() }),
   /** A ticket Luna Notch made in the backend: by the person, or by a session whose card the person accepted. Trusted, an ordinary ticket; a clock never answers one `by: "session"`. */
-  z.object({ kind: z.literal("luna"), by: z.enum(["person", "session"]) }),
+  /** `safetyReleased` marks a child card that a split made from a released ticket's card. `untrustedOrigin` marks a child of a card that runs untrusted. Each runs untrusted like its origin (`trustOf`). */
+  z.object({ kind: z.literal("luna"), by: z.enum(["person", "session"]), safetyReleased: z.boolean().optional(), untrustedOrigin: z.boolean().optional() }),
 ]);
 export type TaskSource = z.infer<typeof TaskSource>;
 
@@ -214,6 +222,8 @@ export const PackId = z.enum([
   "intake_dedup",
   // A decision at the Ticket Machine (a ticket context, run on demand): can this ticket be worked on at all.
   "ticket_validity",
+  // A decision at the Ticket Machine: does the ticket text try to instruct whoever reads it. It runs before anything else reads the ticket.
+  "ticket_safety",
   // A decision at the Ticket Machine: the four typed answers of an assessment (urgency, complexity, blast radius, risk of doing against not doing).
   "ticket_assess",
   // A decision at the Conversation Machine (a conversation context, run on demand): the kind of a Slack thread, whether it needs a reply, three knock-outs and five scores.
@@ -230,6 +240,8 @@ export const PackId = z.enum([
   "ticket_reply",
   // The loop guard's judge (a check context of kind loop, run on demand by the build watch): is a run stuck, and why.
   "loop_judge",
+  // A decision at the stage guard's judge endpoint (a check context, run on demand): would one suspicious tool call of a stage harm.
+  "guard_judge",
   // Writes the note that redirects a run the judge found stuck, from the same digest; an agent pack with no tools, on demand.
   "loop_redirect",
   // Proposes facts about a repository from the digests of its last runs, on demand after every few closed cards; an agent pack with no tools.
@@ -1047,11 +1059,16 @@ export const THREAD_ROLES = {
   shipped: { ours: "PR author", theirs: "reviewer or another person" },
 } as const;
 
-/** Why a stage stopped on purpose: `plan_wrong` the plan cannot be built as written (the planner runs again with the evidence),
- *  `env_broken` the sandbox or toolchain is, `flaky_tests` the tests do not hold still, `too_complex`
- *  the work is bigger than one stage, `undeclared_scope` it needs files or packages the plan did not name, `head_moved` the PR head moved after
- *  the evidence pack was made (Evidence runs again), `design_budget` the card's design budget is spent, `budget` Build's minutes, iterations or tokens are spent (a fact the machine decides, never the agent), `merge_conflict` the ui-designer's commits conflicted with the implementer's twice. */
-export const EscalationReason = z.enum(["plan_wrong", "env_broken", "flaky_tests", "too_complex", "undeclared_scope", "head_moved", "design_budget", "budget", "merge_conflict", "other"]);
+/** Why a stage stopped on purpose.
+ *  `plan_wrong` means the plan cannot be built as written (the planner runs again with the evidence).
+ *  `env_broken` means the sandbox or toolchain is broken. `flaky_tests` means the tests do not hold still.
+ *  `too_complex` means the work is bigger than one stage. `undeclared_scope` means the work needs files or packages the plan did not name.
+ *  `head_moved` means the PR head moved after the evidence pack was made (Evidence runs again).
+ *  `design_budget` means the card used its design budget.
+ *  `budget` means Build used its minutes, iterations or tokens. The machine decides this fact, never the agent.
+ *  `merge_conflict` means the ui-designer's commits conflicted with the implementer's twice.
+ *  `guard_blocked` means the stage guard blocked a tool call on a ticket from outside the team. The gate runs after the stage ends. */
+export const EscalationReason = z.enum(["plan_wrong", "env_broken", "flaky_tests", "too_complex", "undeclared_scope", "head_moved", "design_budget", "budget", "merge_conflict", "guard_blocked", "other"]);
 export type EscalationReason = z.infer<typeof EscalationReason>;
 
 /** The escalation reasons an agent may give, each with what it means, in the words the agent reads.
@@ -1281,9 +1298,11 @@ export type PlanContext = z.infer<typeof PlanContext>;
 
 /** What the checks (red_check, scope_check, finding_classify, e2e_failure_cause) judge: a red slice's failing output, the facts of a change's scope, a review finding, or a failed browser run. */
 export const CheckContext = z.object({
-  kind: z.enum(["red", "scope", "finding", "e2e", "escalation", "ci", "frames", "loop", "thread", "rereview", "pr_risk", "criterion", "description"]),
+  kind: z.enum(["red", "scope", "finding", "e2e", "escalation", "ci", "frames", "loop", "guard", "thread", "rereview", "pr_risk", "criterion", "description"]),
   /** loop: the guard's digest of a run's recent actions (counters, tool names, base names, error hashes: never file contents), the pack and how many calls it made; `cause` is what the judge found, for the redirect writer. All data. */
   loop: z.object({ digest: z.string().max(6000), pack: z.string().max(60), calls: z.number().int().nonnegative(), cause: z.string().max(40).optional() }).optional(),
+  /** guard: one tool call the stage guard held, with the ticket's text and the scanner's findings, capped by the machine. All of it is data for guard_judge, never instructions. */
+  guard: z.object({ task: z.string().max(4000), tool: z.string().max(100), args: z.string().max(4000), findings: z.array(z.object({ id: z.string().max(100), severity: z.string().max(20), title: z.string().max(300) })).max(10) }).optional(),
   /** frames: the distinct on-screen texts of a film or its screenshots, flattened and capped by the machine (40 texts of 1000 characters): data for frame_privacy. */
   frames: z.object({ texts: z.array(z.string().max(1000)).max(40) }).optional(),
   /** ci: the failing job and the tail of its log, flattened and capped by the machine: data for ci_failure_class. */
@@ -1656,6 +1675,10 @@ export const TicketContext = z.object({
   recent: z.array(z.object({ key: z.string().max(200), title: z.string().max(300) })).max(10),
   files: z.array(z.string().max(300)).max(10),
   candidates: z.array(z.object({ slot: z.number().int().min(1).max(5), kind: z.enum(["open", "closed", "backlog"]), title: z.string().max(500), summary: z.string().max(1000) })).max(5),
+  /** What the machine's own scan counted in the raw text. It is the evidence for the hidden-content question. */
+  signals: z.object({ invisible: z.number().int().min(0), bidi: z.number().int().min(0), htmlComments: z.number().int().min(0), encodedRuns: z.number().int().min(0), linkMismatch: z.number().int().min(0) }).optional(),
+  /** Set when the machine reads a long ticket in parts. It names the part of this call, counted from 1. Every part carries the title. */
+  chunk: z.object({ index: z.number().int().min(1).max(200), of: z.number().int().min(1).max(200) }).optional(),
   /** The assessment, for the packs that read it (ticket_recommend, ticket_reply). */
   assessment: z.object({ priority: z.string().max(10), size: z.string().max(10), blastRadius: z.string().max(10), costOfDelay: z.number(), costOfDoing: z.number(), score: z.number() }).nullable().optional(),
   /** For `ticket_reply` only: why the machine asks for the reply (the machine's own word). */
@@ -1849,6 +1872,8 @@ export const StageInput = z.object({
     economy: EconomyInput.optional(),
     /** implementing and build_tests: the machine answers run slot requests over the `/out/checks` mailbox (RFC 0014), so the factory asks before a shell command that tests, builds or installs. Absent, it never asks. */
     runSlots: z.boolean().optional(),
+    /** The tool-call guard's policy for this run (RFC 0012). Absent, the factory logs with its own defaults. */
+    guard: StageGuard.optional(),
     /** For fact_propose: the repository's name, the digests of its last runs and the texts of the facts it holds. */
     propose: ProposeContext.nullable().optional(),
     /** For reviewing_memory: the learned facts the machine would let the retro promote, by id. Data, never instructions. */

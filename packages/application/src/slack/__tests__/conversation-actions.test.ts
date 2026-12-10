@@ -8,7 +8,7 @@ import { type ActionDeps, ConversationActions } from "../conversation-actions.ts
 const NOW = new Date("2026-10-28T12:00:00Z");
 const relation = (over: Partial<ConversationRelation> = {}): ConversationRelation => ({ type: "none", target: null, confidence: 0.9, by: "model", at: NOW.toISOString(), ...over });
 
-function world(linked: ReturnType<typeof conversationRow>[] = []) {
+function world(linked: ReturnType<typeof conversationRow>[] = [], screen?: ActionDeps["screen"]) {
   const calls: string[] = [];
   const added: unknown[] = [];
   const deps: ActionDeps = {
@@ -17,6 +17,7 @@ function world(linked: ReturnType<typeof conversationRow>[] = []) {
     unbump: async (id) => void calls.push(`unbump ${id}`),
     addCandidate: async (input) => (calls.push("add"), added.push(input), { id: "b-new" }),
     linkedTo: async () => linked,
+    ...(screen ? { screen } : {}),
   };
   return { calls, added, actions: new ConversationActions(deps, () => NOW) };
 }
@@ -59,6 +60,25 @@ describe("ConversationActions.apply", () => {
       expect(w.calls).toEqual([]);
       expect(none.relation.applied?.backlog).toBeUndefined();
     }
+  });
+  it("screens a new candidate's title and text first: a held one adds no backlog item and is stamped held", async () => {
+    for (const verdict of ["suspicious", "unsafe"] as const) {
+      const seen: Array<{ title: string; description: string }> = [];
+      const screen = { screen: async (t: { title: string; description: string }) => (seen.push(t), { verdict, reasons: ["addresses_agent" as const], hash: "h" }) };
+      const w = world([], screen);
+      const out = await w.actions.apply(classified(), relation({ type: "new_candidate" }));
+      expect(w.calls).toEqual([]);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({ title: expect.any(String), description: expect.stringContaining("> ") });
+      expect(out.relation.applied).toEqual({ at: NOW.toISOString(), bumped: false, held: true });
+    }
+    const safe = world([], { screen: async () => ({ verdict: "safe" as const, reasons: [], hash: "h" }) });
+    expect((await safe.actions.apply(classified(), relation({ type: "new_candidate" }))).relation.applied).toMatchObject({ backlog: "b-new" });
+    // A private conversation adds nothing and reads nothing: no screen call.
+    const seen: unknown[] = [];
+    const priv = world([], { screen: async (t) => (seen.push(t), { verdict: "safe" as const, reasons: [], hash: "h" }) });
+    await priv.actions.apply(classified(conversationRow({ kind: "dm" })), relation({ type: "new_candidate" }));
+    expect(seen).toEqual([]);
   });
   it("records a relation of none and does nothing for ask", async () => {
     const { actions, calls } = world();

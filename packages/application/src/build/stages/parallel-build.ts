@@ -14,6 +14,7 @@ import { type HostCapacity, fitToHost } from "@hardness/domain/shared";
 import { approvedPlan } from "@hardness/domain/pipeline";
 import { type LandedStep, landedCommits } from "@hardness/domain/build";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
+import { isGuardBlocked } from "@application/shared/guard-blocked.ts";
 import type { BuildTestsDeps } from "./build-tests.ts";
 import type { AgentExtra } from "./pack-runner.ts";
 import { addUsage } from "./usage.ts";
@@ -106,7 +107,7 @@ export function writerRoom(input: { writers: number; size: { cpu: number; memory
 
 /** Why a writer's work was dropped: an enum, for the `build.writer` row. */
 type Dropped = "workspace" | "failed" | "needs_input" | "escalated" | "test_change" | "rate_limited" | "aborted" | "no_commits" | "conflict" | "branch_moved" | "locked_file" | "refused";
-type Ended = "done" | "nothing_ready" | "nothing_landed" | "rate_limited" | "test_change" | "branch_moved" | "budget" | "aborted";
+type Ended = "done" | "nothing_ready" | "nothing_landed" | "rate_limited" | "test_change" | "branch_moved" | "budget" | "aborted" | "guard_blocked";
 
 /** What the phase came to, kept outside it so nothing is lost if it throws. */
 interface Phase {
@@ -119,6 +120,8 @@ interface Phase {
   dropped: number;
   steps: LandedStep[];
   outOfMap: string[];
+  /** The first writer result that the stage guard held. The stage ends held with it, and nothing more lands. */
+  guardBlocked?: StageResult;
 }
 
 const LEDGER_ROWS = new Set(["slice.red", "slice.green", "slice.committed"]);
@@ -153,6 +156,7 @@ export function withWriters(implement: Implement, deps: ParallelBuildDeps): Impl
     };
     // A landing that threw half way is finished before an agent starts in the folder.
     if (context.task.worktreePath) await deps.git.settleLanding(context.task.worktreePath);
+    if (phase.guardBlocked) return withPhase(phase.guardBlocked);
     if (context.signal.aborted) return withPhase({ outcome: "fail", detail: { error: "aborted" } });
     const left = context.budgetMinutes === undefined ? undefined : context.budgetMinutes - (now() - began) / 60_000;
     if (left !== undefined && left <= 0) return withPhase({ outcome: "escalated", detail: { escalation: "other", reason: "Build's budget is spent: the card has no minutes left for the next run; a person decides", budgetSpent: true } });
@@ -322,7 +326,12 @@ async function runPhase(context: StageContext, extra: ImplementExtra, deps: Para
         result = { outcome: "fail", detail: { error: message(error) } };
       }
       phase.usage = addUsage(phase.usage, result.usage);
-      const why = endedAs(result, context.signal.aborted);
+      // A writer the guard held ends the stage held. What the other writers made is not landed.
+      if (isGuardBlocked(result)) {
+        phase.guardBlocked ??= result;
+        ended ??= "guard_blocked";
+      }
+      const why = phase.guardBlocked ? (endedAs(result, context.signal.aborted) ?? "escalated") : endedAs(result, context.signal.aborted);
       const before = phase.landed;
       if (why) await drop(steps, why, String(result.detail?.error ?? result.detail?.reason ?? result.detail?.summary ?? ""));
       else {

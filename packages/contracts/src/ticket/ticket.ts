@@ -56,6 +56,8 @@ export const CanonicalTicket = z.object({
   site: z.string().max(255).optional(),
   /** GitHub's `author_association` of a GitHub issue's author; absent when it was not read (the card then runs untrusted). */
   authorAssociation: z.string().max(40).optional(),
+  /** A hash of the title, description and comments as the tool sent them, before the caps above. An edit anywhere in the text changes it, past a cap too. The safety screen uses it. */
+  textHash: z.string().max(64).optional(),
 });
 export type CanonicalTicket = z.infer<typeof CanonicalTicket>;
 
@@ -66,3 +68,16 @@ export const TicketEditInput = TicketApproveInput.extend({ text: z.string().min(
 export type TicketEditInput = z.infer<typeof TicketEditInput>;
 export const TicketIgnoreInput = z.object({ draft: z.string().min(1).max(300) }).strict();
 export type TicketIgnoreInput = z.infer<typeof TicketIgnoreInput>;
+
+/** The release of a held ticket: the hash that `GET /tickets` showed in `safety`. */
+export const TicketReleaseInput = z.object({ hash: z.string().min(1).max(64) }).strict();
+export type TicketReleaseInput = z.infer<typeof TicketReleaseInput>;
+
+/** Why the safety screen held a ticket. The reason is what the model answered yes to, what the machine's scan found, or that the screen failed. */
+export const SAFETY_REASONS = ["addresses_agent", "seeks_secrets", "off_task_actions", "overrides_rules", "hidden_content", "hidden_text", "encoded_blob", "link_mismatch", "screen_failed"] as const;
+export const SafetyReason = z.enum(SAFETY_REASONS);
+export type SafetyReason = z.infer<typeof SafetyReason>;
+
+/** `hash` names the text that the screen read. A release sends it back, so the release covers the text that the person saw. */
+export const TicketSafety = z.object({ verdict: z.enum(["suspicious", "unsafe"]), reasons: z.array(SafetyReason), hash: z.string().min(1).max(64) });
+export type TicketSafety = z.infer<typeof TicketSafety>;

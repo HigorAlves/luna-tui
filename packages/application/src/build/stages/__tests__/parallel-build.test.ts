@@ -240,6 +240,15 @@ describe("the parallel phase: what it drops", () => {
     expect(r.ordinary).toHaveLength(1);
   });
 
+  it("ends the stage held, escalated with guard_blocked, when a writer's guard blocked a call: no ordinary run, and nothing lands after it", async () => {
+    const held = { outcome: "escalated", detail: { escalation: "guard_blocked", reason: "The stage guard blocked 1 tool call(s).", guard: { blocked: 1 }, options: [] } } as StageResult;
+    const r = await run({ answer: async (w) => (w.steps[0] === 1 ? held : (await new Promise((res) => setTimeout(res, 20)), passed(w.steps))) });
+    expect(r.result).toMatchObject({ outcome: "escalated", detail: { escalation: "guard_blocked" } });
+    expect(r.ordinary).toHaveLength(0);
+    expect(committed(r.resumed)).toEqual([]);
+    expect(r.of("landed")).toEqual([]);
+  });
+
   it("drops a writer that throws, or passes with no commits", async () => {
     const thrown = await run({ answer: (w) => { if (w.steps[0] === 1) throw new Error("docker"); return passed(w.steps); } });
     expect(thrown.of("dropped")).toEqual([expect.objectContaining({ why: "failed" })]);

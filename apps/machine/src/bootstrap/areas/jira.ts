@@ -125,6 +125,7 @@ export function jiraArea(deps: JiraAreaDeps): JiraArea {
     checkouts: deps.repos.checkouts,
     repoOf: deps.repos.repoOf,
     locks,
+    ...(deps.intake.tickets ? { tickets: deps.intake.tickets } : {}),
     publishChanged: deps.publish.changed,
     publish: deps.publish.task,
     ...now,

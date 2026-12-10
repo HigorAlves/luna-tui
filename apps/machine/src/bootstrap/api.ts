@@ -46,6 +46,7 @@ export function buildApp(m: Machine): ReturnType<typeof createApp> {
     chatRepos: () => repoMap.checkouts(),
     // The identity is read on each call, so a machine fixed in place turns healthy without a restart; the stub reason is fixed at boot.
     sandboxPolicy: config.sandboxPolicy,
+    engineRelay: config.egress.relay,
     tracing: () => tracingOf(telemetry),
     problems: async () => readinessProblems({ github: m.serviceCredentials.primary("github")?.source ?? null, githubUndecided: m.settings.undecided().includes("github"), identity: await gitIdentity(process.cwd()), stubReason }),
     approveBase,
@@ -65,6 +66,7 @@ export function buildApp(m: Machine): ReturnType<typeof createApp> {
     slack: m.slack.hub,
     jira: jiraTasks,
     ...(packRuns ? { runs: packRuns } : {}),
+    screen: m.ticketScreen,
     ...(checksExec && proofRig ? { configProofs: new ConfigProofs({ exec: checksExec, rig: proofRig, gitIdentity, machinePolicy: config.sandboxPolicy, settings: m.policies.settings }) } : {}),
     // A repo's own runs and cost: its stage runs, the guard's stops and the ledger. Read-only, so it has its own view of the economy's files.
     repoSignals: pgRepoSignals(db, economyStore(config.stateDir)),

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import type { GhIssue } from "@domain/github/github-types.ts";
 import type { JiraIssue } from "@domain/jira/jira-types.ts";
-import { canonicalTicketOf, markMine } from "../ticket.ts";
+import { SCREENED_TEXT_LIMIT } from "../ticket-screen.ts";
+import { canonicalTicketOf, markMine, screenedIssue } from "../ticket.ts";
 
 const jiraIssue = (over: Partial<JiraIssue> = {}): JiraIssue => ({
   key: "PAY-12",
@@ -124,5 +125,34 @@ describe("canonicalTicketOf and the machine's own comments (MA-004, MX-005)", ()
       { author: "luna-bot", text: "Which version?", at: "2026-11-02T10:00:00Z", byMachine: true },
       { author: "ana", text: "v2", at: "2026-11-02T11:00:00Z" },
     ]);
+  });
+});
+
+describe("textHash", () => {
+  it("changes with an edit past a cap, which the canonical text no longer holds", () => {
+    const long = "x".repeat(TICKET_CAPS.description + 10);
+    const a = canonicalTicketOf({ tool: "jira", issue: jiraIssue({ description: long }) });
+    const b = canonicalTicketOf({ tool: "jira", issue: jiraIssue({ description: `${long}y` }) });
+    expect(a.description).toBe(b.description);
+    expect(a.textHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(a.textHash).not.toBe(b.textHash);
+  });
+
+  it("covers a GitHub issue's comments", () => {
+    const issue: GhIssue = { number: 7, title: "t", body: "b", url: "https://github.com/o/r/issues/7", comments: [{ author: "ana", body: "one", at: "" }] };
+    const a = canonicalTicketOf({ tool: "github", slug: "o/r", issue });
+    const b = canonicalTicketOf({ tool: "github", slug: "o/r", issue: { ...issue, comments: [{ author: "ana", body: "two", at: "" }] } });
+    expect(a.textHash).not.toBe(b.textHash);
+  });
+});
+
+describe("screenedIssue", () => {
+  it("cuts the description and the comment texts to what the screen reads", () => {
+    const comments = Array.from({ length: 5 }, (_, i) => ({ author: "Bo", authorId: "acc-2", text: `${i}`.repeat(TICKET_CAPS.commentText), created: "2026-11-02T10:00:00.000+0000" }));
+    const out = screenedIssue(jiraIssue({ description: "d".repeat(TICKET_CAPS.description * 2), comments }));
+    expect(out.description).toHaveLength(TICKET_CAPS.description);
+    expect(out.comments.every((c) => c.text.length <= TICKET_CAPS.commentText)).toBe(true);
+    expect(out.comments.reduce((n, c) => n + c.text.length, 0)).toBeLessThanOrEqual(SCREENED_TEXT_LIMIT);
+    expect(out.comments[0]).toMatchObject({ authorId: "acc-2", created: "2026-11-02T10:00:00.000+0000" });
   });
 });

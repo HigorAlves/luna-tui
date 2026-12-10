@@ -6,7 +6,9 @@ import type { PgTaskStore } from "@hardness/adapters/persistence";
 import type { Credentials } from "@hardness/application/shared";
 import type { Area } from "@hardness/adapters/http";
 import type { Bus } from "@hardness/adapters/http";
-import type { AppDeps } from "@hardness/adapters/http";
+import type { AppDeps, GuardJudgeServer } from "@hardness/adapters/http";
+import type { GuardJudge } from "@hardness/application/sandbox";
+import type { AgentDeps } from "@hardness/application/build";
 import type { StreamWatcher } from "@hardness/adapters/http";
 import type { graphifyGraph } from "@hardness/adapters/graph";
 import type { AccessReview } from "@hardness/application/compliance";
@@ -50,7 +52,7 @@ import type { TriageSignalDeps } from "@hardness/application/planning";
 import type { StatusReport } from "@hardness/application/compliance";
 import type { ThreadReplies } from "@hardness/application/slack";
 import type { TicketEvents } from "@hardness/application/tickets";
-import type { TicketMachine } from "@hardness/application/tickets";
+import type { TicketMachine, TicketScreen } from "@hardness/application/tickets";
 import type { Vulns } from "@hardness/application/compliance";
 import type { TaskRow } from "@hardness/domain/tasks";
 import type { Config } from "../config.ts";
@@ -66,6 +68,13 @@ import type { DesignDecisions, RealStagesResult } from "./stages.ts";
 import type { watchLaminar } from "./telemetry.ts";
 
 /** What a test puts in place of the world outside. */
+/** What the stage guards' judge is made of. A run gets only `facade`, and the listener below binds `current` and `server` late. */
+export interface GuardJudgeLink {
+  current: GuardJudge | null;
+  server: GuardJudgeServer | null;
+  facade: NonNullable<AgentDeps["guardJudge"]>;
+}
+
 export interface Seams {
   /** What the GitHub, Jira and Slack clients call; absent, the platform's fetch. */
   fetch?: typeof fetch;
@@ -122,6 +131,8 @@ export interface Machine {
   verifyDecisions: { decide: Decide | null; lastRed?: (taskId: string) => Promise<{ recordId: string; job: string } | null> };
   evidenceDecisions: { decide: ((context: EvidenceContext, repoPath: string | null) => Promise<Record<string, unknown>>) | null };
   shipDecisions: { decide: ShipDecide | null };
+  /** The stage guards' judge (RFC 0012): the facade a run asks for a key, and the listener and judge that are bound once PackRuns exists. */
+  guardJudge: GuardJudgeLink;
   stackDeps: StackDeps;
 
   // runners.ts
@@ -178,6 +189,8 @@ export interface Machine {
   jiraTasks: JiraTasks;
   backlog: Backlog;
   ticketMachine: TicketMachine;
+  /** The ticket safety screen, built with the Ticket Machine. */
+  ticketScreen: TicketScreen;
   ticketEvents: TicketEvents;
   knownRepos: () => Promise<string[]>;
 

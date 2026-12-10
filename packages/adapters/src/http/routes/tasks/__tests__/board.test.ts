@@ -35,6 +35,23 @@ const held = async (body: object = {}) => {
 };
 const count = async () => Number(((await db.query("select count(*) as n from tasks")) as Array<{ n: string }>)[0]!.n);
 
+describe("POST /tasks", () => {
+  it("screens a Notch ticket, a session's ticket and a tracker source: a hold is 409 held_safety with no task, and an operator's own ticket is not screened", async () => {
+    const screened: string[] = [];
+    const screenText = async (t: { title: string }) => (screened.push(t.title), { verdict: "suspicious" as const });
+    const world = ticketsWorld(db, { pipeline: { screenText } });
+    const before = await count();
+    for (const source of [{ kind: "notch", ref: "LUNA-1", id: "n1" }, { kind: "luna", by: "session" }, { kind: "github", repo: "o/r", number: 7, url: "https://github.com/o/r/issues/7", authorAssociation: "OWNER" }]) {
+      expect(await world.call("POST", "/tasks", { title: "Ticket", source })).toMatchObject({ status: 409, body: { error: "held_safety" } });
+      expect(await world.call("POST", "/tasks", { title: "Ticket", source }, world.key())).toMatchObject({ status: 409, body: { error: "held_safety" } });
+    }
+    expect(screened).toHaveLength(6);
+    expect(await count()).toBe(before);
+    expect((await world.call("POST", "/tasks", { title: "Mine", source: { kind: "luna", by: "person" } })).status).toBe(201);
+    expect(screened).toHaveLength(6);
+  });
+});
+
 describe("POST /tasks/batch", () => {
   const row = (ref: string, over: object = {}) => ({ ref, idempotencyKey: `key-${ref}`, title: `Ticket ${ref}`, source: { kind: "luna", by: "session" }, ...over });
 
@@ -44,6 +61,21 @@ describe("POST /tasks/batch", () => {
     const made = await w.call("POST", "/tasks/batch", { tickets: [row("a", { id: a, projectId: p.id }), row("b", { id: b, projectId: p.id, dependsOnRefs: ["a"] }), row("c")] });
     expect(made).toMatchObject({ status: 201, body: { tickets: [{ ref: "a", id: a, number: 1, created: true, start: null }, { ref: "b", id: b, number: 2, created: true, start: null }, { ref: "c", number: null, created: true, start: null }] } });
     expect(await w.task(b)).toMatchObject({ dependsOn: [a], state: "draft", source: { kind: "luna", by: "session" } });
+  });
+
+  it("screens the text of each row: a held row answers 409 held_safety and makes none of them", async () => {
+    const screened: string[] = [];
+    const screenText = async (t: { title: string }) => (screened.push(t.title), { verdict: t.title === "Ticket b" ? ("unsafe" as const) : ("safe" as const) });
+    const world = ticketsWorld(db, { pipeline: { screenText } });
+    const before = await count();
+    const answer = await world.call("POST", "/tasks/batch", { tickets: [row("a"), row("b")] });
+    expect(answer).toMatchObject({ status: 409, body: { error: "held_safety" } });
+    expect(screened).toEqual(["Ticket a", "Ticket b"]);
+    expect(await count()).toBe(before);
+    // An operator's own ticket is not screened.
+    screened.length = 0;
+    expect((await world.call("POST", "/tasks/batch", { tickets: [row("c", { title: "Ticket b", source: { kind: "luna", by: "person" } })] })).status).toBe(201);
+    expect(screened).toEqual([]);
   });
 
   it("is all or none", async () => {

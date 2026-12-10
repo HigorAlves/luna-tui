@@ -17,6 +17,7 @@ import type { HintSource } from "@application/planning/hints.ts";
 import type { RecipeSource } from "./recipes.ts";
 import { recipeStages, recipeText } from "@hardness/domain/pipeline";
 import { Refusal } from "@application/tickets/refusal.ts";
+import { HeldSafetyError } from "@application/tickets/ticket-refusals.ts";
 import type { BatchRow, NewTaskRow, StreamChange, TaskStore, TaskTx } from "@application/tasks/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "@hardness/domain/tasks";
 import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runErrorText, wellFormedText, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "@hardness/domain/tasks";
@@ -123,6 +124,14 @@ export function orderHash(order: NewTask & Record<string, unknown>): string {
 
 /** What a task snapshot says about its last stage run and its gate. */
 export type TaskGlance = Pick<Task, "lastRun" | "gate" | "hold"> & { plan: PlanFields; refs: TaskRefs; card: TaskCardFacts };
+
+/** The ticket key that a source stands for, for the message of a refusal. */
+/** Set by the routes that take a work order from a client: a tracker source in it is then screened here. An intake screened its own tickets before it called. */
+export interface FromClient {
+  client?: boolean;
+}
+
+const heldKeyOf = (source: TaskSource | null | undefined): string => (source?.kind === "github" ? `${source.repo}#${source.number}` : source?.kind === "jira" ? source.key : "the ticket");
 
 /** The card is not waiting at Intake's context gate, so there is nothing to give it. */
 export class NoContextGateError extends Error {
@@ -260,6 +269,16 @@ export interface NewTask extends Omit<CardFieldsInput, "source">, PlanFieldsInpu
 export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings">;
 
 export interface PipelineOptions {
+  /** The second line of the ticket safety screen. It answers true when the safety screen holds the ticket behind a source, so the pipeline makes no card from it. It answers `site_required` for a bare Jira key that two sites hold. */
+  sourceHeld?: (source: TaskSource | null) => Promise<boolean | "site_required">;
+  /** True when a person released the ticket behind a source from the safety hold. The pipeline stores every card made from it with `safetyReleased` on its source, so the card runs untrusted, whatever made it. */
+  sourceReleased?: (source: TaskSource | null) => Promise<boolean>;
+  /**
+   * The safety screen on the text of a work order. The pipeline imports nothing of the tickets feature, so the wiring hands it this function.
+   * The pipeline asks it for a Luna Notch ticket, for a session's ticket, and for a tracker source that a client sent. It does not ask for an operator's own ticket.
+   * Without it, the pipeline screens nothing.
+   */
+  screenText?: (text: { key: string; title: string; description: string }) => Promise<{ verdict: "safe" | "suspicious" | "unsafe" }>;
   /** The task store; main passes the Postgres one (with the stream's change log), a test passes the same over its database. */
   store: TaskStore;
   /** The git port: the workspace's state and removal, the PR head sync, the diff stat and the revert. */
@@ -598,6 +617,9 @@ export class Pipeline {
   private readonly onAlert: (alert: BudgetAlert) => void;
   private readonly jiraSites: () => readonly string[];
   private readonly splitTickets: PipelineOptions["splitTickets"] | null;
+  private readonly sourceHeld: PipelineOptions["sourceHeld"] | null;
+  private readonly sourceReleased: PipelineOptions["sourceReleased"] | null;
+  private readonly screenText: PipelineOptions["screenText"] | null;
   /** The highest threshold already raised per scope key (`task:<id>`, `repo:<path>:<month>`, `day:<date>`). */
   private readonly alerted = new Map<string, number>();
   /** Set by shutdown(): no slot is filled and no loop started from here on. */
@@ -675,6 +697,9 @@ export class Pipeline {
     const oneSite = siteName(options.jiraSite);
     this.jiraSites = options.jiraSites ?? (() => (oneSite ? [oneSite] : []));
     this.splitTickets = options.splitTickets ?? null;
+    this.sourceHeld = options.sourceHeld ?? null;
+    this.sourceReleased = options.sourceReleased ?? null;
+    this.screenText = options.screenText ?? null;
     this.credentials = options.credentials ?? { check: () => Promise.resolve({ available: true }) };
     this.engineBudgets = options.engineBudgets ?? null;
     this.telemetry = options.telemetry ?? noTelemetry();
@@ -746,8 +771,10 @@ export class Pipeline {
     return held;
   }
 
-  async createTask(input: NewTask): Promise<TaskRow> {
-    const task = await this.store.createTask(this.newRow(await this.placed(input)));
+  async createTask(input: NewTask, from?: FromClient): Promise<TaskRow> {
+    await this.refuseHeld(input.source);
+    await this.screenOrder(input, from);
+    const task = await this.store.createTask(this.newRow(await this.placed(await this.withRelease(input))));
     await this.log(task.id, "task.created", { title: task.title, ...(input.route && input.route !== "feature" ? { route: input.route } : {}) });
     return this.get(task.id);
   }
@@ -756,9 +783,12 @@ export class Pipeline {
    *  body answers that task (`created: false`), another body under the key is an `IdempotencyConflictError`
    *  naming the task. "The same body" is the same canonical order (`orderHash`); a key stored before
    *  bodies were canonical keeps its hash of the body as it was sent, which a retry still matches. */
-  async createTaskOnce(order: NewTask & Record<string, unknown>, key: string): Promise<{ task: TaskRow; created: boolean }> {
+  async createTaskOnce(order: NewTask & Record<string, unknown>, key: string, from?: FromClient): Promise<{ task: TaskRow; created: boolean }> {
+    await this.refuseHeld(order.source as TaskSource | null | undefined);
+    await this.screenOrder(order, from);
+    // The hash is of the order as it came, because a retry sends the same body. The machine marks the stored source after that.
     const hash = orderHash(order);
-    const { task, created } = await this.store.createTaskOnce(this.newRow(await this.placed(order)), key, hash);
+    const { task, created } = await this.store.createTaskOnce(this.newRow(await this.placed(await this.withRelease(order))), key, hash);
     const legacy = () => createHash("sha256").update(canonicalJson(order)).digest("hex");
     if (task.requestHash !== hash && task.requestHash !== legacy()) throw new IdempotencyConflictError(key, task.id);
     if (created) await this.log(task.id, "task.created", { title: task.title });
@@ -767,15 +797,21 @@ export class Pipeline {
 
   /** `POST /tasks/batch`: every row's ticket or none, then nothing more here: the caller starts the ones that asked. A row is the work order `POST /tasks`
    *  takes under the same key, so either route answers the other's ticket; `ref`, `start` and `dependsOnRefs` are not part of it. */
-  async createBatch(orders: ReadonlyArray<NewTask & Record<string, unknown> & { ref: string; idempotencyKey: string; dependsOnRefs?: string[] }>): Promise<Array<{ task: TaskRow; created: boolean }>> {
+  async createBatch(orders: ReadonlyArray<NewTask & Record<string, unknown> & { ref: string; idempotencyKey: string; dependsOnRefs?: string[] }>, from?: FromClient): Promise<Array<{ task: TaskRow; created: boolean }>> {
     const twice = (values: string[]) => values.find((value, i) => values.indexOf(value) !== i);
     const again = twice(orders.map((o) => o.ref)) ?? twice(orders.map((o) => o.idempotencyKey)) ?? twice(orders.flatMap((o) => (o.id ? [o.id] : [])));
     if (again !== undefined) throw new Refusal(400, "invalid_request", `two rows have the same ref, idempotencyKey or id: ${again}`);
     refuseCycles(orders);
+    // Every row is checked before any is made: a held source, or text that the screen holds, makes none of them.
+    for (const order of orders) {
+      await this.refuseHeld(order.source);
+      await this.screenOrder(order, from);
+    }
     const rows = await Promise.all(
       orders.map(async ({ ref, idempotencyKey, dependsOnRefs = [], ...sent }): Promise<BatchRow> => {
         const order = sent as NewTask & Record<string, unknown>;
-        const placed = await this.placed(order);
+        // The hash is of the order as it came; the stored source gets the release mark after that, as in `createTaskOnce`.
+        const placed = await this.placed(await this.withRelease(order));
         return { ref, key: idempotencyKey, hash: orderHash(order), id: order.id ?? randomUUID(), refs: dependsOnRefs, make: (dependsOn) => this.newRow({ ...placed, ...(dependsOn.length > 0 ? { stack: { dependsOn } } : {}) }) };
       }),
     );
@@ -797,6 +833,34 @@ export class Pipeline {
   /** `host/owner/name` of a checkout; null when it has no such remote. */
   private addressOf(repoPath: string): Promise<string | null> {
     return this.repoOf(repoPath).catch(() => null);
+  }
+
+  /** The order with `safetyReleased` on its source, when a person released the ticket behind it. */
+  private async withRelease<T extends NewTask>(input: T): Promise<T> {
+    const source = input.source;
+    if (!source || !this.sourceReleased || (source.kind !== "github" && source.kind !== "jira") || (source as { safetyReleased?: boolean }).safetyReleased === true) return input;
+    return (await this.sourceReleased(source)) ? { ...input, source: { ...source, safetyReleased: true } } : input;
+  }
+
+  /**
+   * The safety screen on the text of a work order. It reads a Luna Notch ticket and a session's ticket whoever sends them, and a tracker source only when a client sent it.
+   * An intake screens its own tickets in the ticket machine. An operator's own ticket (`luna`, `by: "person"`) is not screened.
+   * A hold gives fixed words and makes no task.
+   */
+  private async screenOrder(order: NewTask, from?: FromClient): Promise<void> {
+    if (!this.screenText) return;
+    const source = order.source;
+    const screened = source?.kind === "notch" || (source?.kind === "luna" && source.by === "session") || (from?.client === true && (source?.kind === "github" || source?.kind === "jira" || source?.kind === "slack"));
+    if (!screened) return;
+    const description = [order.description ?? "", ...(order.criteria ?? [])].filter((t) => t !== "").join("\n");
+    const out = await this.screenText({ key: `task:${source!.kind}`, title: order.title, description });
+    if (out.verdict !== "safe") throw new HeldSafetyError(heldKeyOf(source), "held: the text of this ticket may carry instructions for the agent");
+  }
+
+  private async refuseHeld(source: TaskSource | null | undefined): Promise<void> {
+    const held = this.sourceHeld ? await this.sourceHeld(source ?? null) : false;
+    if (held === "site_required") throw new HeldSafetyError(heldKeyOf(source), "held: name the Jira site of this key", "site_required");
+    if (held) throw new HeldSafetyError(heldKeyOf(source));
   }
 
   private newRow(input: NewTask): NewTaskRow {
@@ -2477,6 +2541,8 @@ export class Pipeline {
    *  Checked first against the repository's limits as they are now and against the way of splitting the gate was opened for. A failure midway archives nothing; the next approval goes on from the keys. */
   private async approveSplit(id: string, open: ApprovalRow, how: { reason?: string; approver?: string; approvers?: string[]; named?: string; gate: ApprovalRow | undefined }): Promise<TaskRow> {
     const task = await this.get(id);
+    // A source that the safety screen holds now makes no child: neither a card nor a ticket in the tracker.
+    await this.refuseHeld(task.source);
     const proposed = (open.requested.split ?? {}) as { children?: unknown; via?: unknown };
     const parsed = z.array(SplitChild).safeParse(proposed.children);
     if (!parsed.success) throw new SplitNotValidError(id);
@@ -2511,6 +2577,8 @@ export class Pipeline {
           repoPath: task.repoPath,
           stages: task.stages,
           noJiraDetection: true,
+          // A child of an untrusted card (a stranger's, or a released one) carries text from it. The child runs untrusted too, though it has no ticket of its own.
+          ...(trustOf(task) === "untrusted" ? { source: { kind: "luna" as const, by: "person" as const, untrustedOrigin: true } } : {}),
           originMachine: "automation",
           hints: { size: sizeBucketOf(kid.est_loc) },
           stack: { audience: cardOf(task).audience ?? cardOf(task).sources, splitFrom: id, splitPart: { n, of: kids.length }, dependsOn: kid.depends_on.map((p) => made.get(p - 1)).filter((x): x is string => x !== undefined), startWhenReady: true, riskFloor: floor },
@@ -4228,6 +4296,7 @@ export class Pipeline {
         ...(detail.escalationFact === "merge_conflict" ? { mergeConflict: true } : {}),
         ...(detail.escalationFact === "design_budget" ? { designBudget: true } : {}),
         ...(detail.headMoved === true ? { headMoved: true } : {}),
+        ...(detail.escalation === "guard_blocked" ? { guardBlocked: true } : {}),
         ...(why.loopGuard ? { loopGuard: why.loopGuard } : {}),
         ...(budget ? { budget: { spent: String(budget.spent), numbers: `${String(budget.iterations)} of ${limits.max_iterations} iterations, ${budget.tokens === null ? "tokens not counted" : `${String(budget.tokens)} of ${limits.max_tokens} tokens`}, ${String(budget.minutes)} of ${limits.max_minutes} minutes`, consecutiveReds: Number(budget.consecutiveReds ?? 0) } } : {}),
         notes: [

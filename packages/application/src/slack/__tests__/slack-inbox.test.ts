@@ -11,6 +11,7 @@ import { ChannelClaims } from "../channel-claims.ts";
 import { ConversationActions } from "../conversation-actions.ts";
 import { ConversationDrafts, draftHash, MemoryDraftStore } from "../conversation-drafts.ts";
 import type { Assessed } from "../conversation-machine.ts";
+import { HeldSafetyError } from "@application/tickets/ticket-refusals.ts";
 import { AlreadyTaskError, BadRelationError, BuiltinWatchError, NoItemError, SlackInbox, SlackRefusedError } from "../slack-inbox.ts";
 import { NoSlackTokenError, type RawMessage, type SearchHit, noTokenSlack } from "../slack.ts";
 import type { TriageAnswer, TriageItem, Triager } from "../slack-triage.ts";
@@ -30,6 +31,7 @@ const USERS: Record<string, { name: string; isBot: boolean }> = { U1: { name: "h
 const CHANNELS: Record<string, { name: string; kind: "channel" | "group" | "dm" | "mpim" }> = { C1: { name: "eng", kind: "channel" }, C9: { name: "payments-oncall", kind: "channel" }, CR: { name: "random", kind: "channel" }, D1: { name: "U2", kind: "dm" }, G1: { name: "secret", kind: "group" } };
 
 interface World {
+  screen?: import("@application/tickets/ticket-screen.ts").TicketScreen;
   hits?: SearchHit[];
   history?: Record<string, RawMessage[]>;
   replies?: Record<string, RawMessage[]>;
@@ -131,6 +133,7 @@ function setup(world: World = {}) {
     markRead: world.markRead ?? false,
     scope: world.scope ?? "all",
     ...(world.claimed || world.conv ? { claims: stubClaims(world.claimed ?? {}, world.conv) } : {}),
+    ...(world.screen ? { screen: world.screen } : {}),
     ...(world.assessor ? { assessor: world.assessor } : {}),
     ...(world.onTriaged ? { onTriaged: world.onTriaged } : {}),
     ...(world.actions ? { actions: world.actions } : {}),
@@ -641,6 +644,27 @@ describe("SlackInbox.pollOnce", () => {
         expect(created[0]).toMatchObject({ title: "@higor login fails", originMachine: "conversation", hints: { kind: "bug", urgency: "P1", confidence: 0.85 }, reporter: { id: "U2", channel: "slack" }, source: { kind: "slack", channel: "C1" } });
         expect((created[0] as { description: string }).description).toContain("> marta: ");
       });
+      it("screens exactly the title and the text that the card carries: the classified thread as the card makes it, not the raw message", async () => {
+        const seen: Array<{ title: string; description: string }> = [];
+        const screen = { screen: async (t: { title: string; description: string }) => (seen.push(t), { verdict: "safe" as const, reasons: [], hash: "h" }) };
+        const assessor = { assess: async () => assessed({ classification: { kind: "bug", confidence: 0.85, by: "model", at: iso(0), records: {}, verdict: "ok", priority: "P1" } }) };
+        const { inbox, created } = setup({ assessor, screen, hits: [hit({ ts: ts(10), text: "<@U1> login fails\nsecond line" })], claimed: { C1: "/r" } });
+        await poll(inbox);
+        await inbox.toTask(`C1:${ts(10)}`, { title: "Fix the login" }, TAP);
+        expect(seen).toHaveLength(1);
+        expect(seen[0]).toMatchObject({ title: "Fix the login", description: (created[0] as { description: string }).description });
+        // The card carries no raw message line: what the card holds is what the screen read.
+        expect(seen[0]!.description).toContain("> marta: ");
+      });
+      it("a held classified conversation makes no card, and the tap gets the fixed words", async () => {
+        const screen = { screen: async () => ({ verdict: "unsafe" as const, reasons: ["seeks_secrets" as const], hash: "h" }) };
+        const assessor = { assess: async () => assessed({ classification: { kind: "bug", confidence: 0.85, by: "model", at: iso(0), records: {}, verdict: "ok", priority: "P1" } }) };
+        const { inbox, created } = setup({ assessor, screen, hits: [hit({ ts: ts(10), text: "<@U1> login fails" })], claimed: { C1: "/r" } });
+        await poll(inbox);
+        const error = await inbox.toTask(`C1:${ts(10)}`, {}, TAP).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(HeldSafetyError);
+        expect(created).toEqual([]);
+      });
       it("carries no thread text when the conversation is private", async () => {
         const assessor = { assess: async () => assessed() };
         const { inbox, store, created } = setup({ assessor, hits: [hit({ ts: ts(10), text: "<@U1> the plan is banana", channel: { id: "G1", name: "secret" } })] });
@@ -960,6 +984,32 @@ describe("SlackInbox actions", () => {
     const titled = await seeded();
     await titled.inbox.toTask(titled.item.id, { title: "Approve the thing" }, TAP);
     expect(titled.created[0]).toMatchObject({ title: "Approve the thing", repoPath: null });
+  });
+
+  it("toTask screens the message first: a hold creates no task and the tap is answered with the fixed words, never model text", async () => {
+    const seen: string[] = [];
+    const screen = { screen: async (t: { description: string }) => (seen.push(t.description), { verdict: "suspicious" as const, reasons: ["addresses_agent" as const], hash: "h" }) };
+    const { inbox, item, created } = await seeded({ screen });
+    const error = await inbox.toTask(item.id, {}, TAP).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(HeldSafetyError);
+    expect((error as Error).message).toBe("held: the message may carry instructions for the agent");
+    expect(created).toEqual([]);
+    expect(seen[0]).toContain("can you approve?");
+    expect(inbox.snapshot.items[0]!.linked.taskId).toBeNull();
+  });
+
+  it("toTask makes a card of at most the screened limit from a long message", async () => {
+    const w = setup({ hits: [hit({ ts: ts(30), text: `<@U1> ${"long ".repeat(9000)}` })] });
+    const { items } = await poll(w.inbox);
+    await w.inbox.toTask(items[0]!.id, {}, TAP);
+    expect((w.created[0] as { description: string }).description.length).toBeLessThanOrEqual(32000);
+  });
+
+  it("toTask with a screen that passes the message makes the task as before", async () => {
+    const screen = { screen: async () => ({ verdict: "safe" as const, reasons: [], hash: "h" }) };
+    const { inbox, item, created } = await seeded({ screen });
+    await inbox.toTask(item.id, {}, TAP);
+    expect(created).toHaveLength(1);
   });
 
   it("toTask on a row stored before this wave: a DM's text never enters the card, a public channel's personal data is masked", async () => {

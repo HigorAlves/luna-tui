@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_DATABASE_URL,
+  DEFAULT_GUARD_JUDGE_PORT,
   DEFAULT_MAX_CONCURRENT_TASKS,
   DEFAULT_PORT,
   DEFAULT_RETENTION_DAYS,
@@ -30,6 +31,8 @@ describe("loadConfig", () => {
       runnerImage: "hardness-runner:dev",
       runnerQaImage: "hardness-runner-qa:dev",
       runnerVideoImage: "hardness-runner-video:dev",
+      runnerGuardImage: "hardness-runner-guard:dev",
+      guardJudgePort: DEFAULT_GUARD_JUDGE_PORT,
       worktreesDir: "/home/me/Developer/worktrees",
       stateDir: "/home/me/.local/state/hardness",
       credentialsDir: "/home/me/.local/state/hardness/credentials",
@@ -90,6 +93,17 @@ describe("loadConfig", () => {
 
   it("takes an empty variable as an unset one: compose passes each that way", () => {
     expect(loadConfig({ HOME: "/h", MACHINE_RETENTION_DAYS: "", MACHINE_GITHUB_PRS_INTERVAL: " ", MACHINE_SHIP_POLL_INTERVAL: "" })).toEqual(loadConfig({ HOME: "/h" }));
+  });
+
+  it("reads the guard judge's port: 4319 by default, a custom one, and refuses one that is not a port", () => {
+    expect(DEFAULT_GUARD_JUDGE_PORT).toBe(4319);
+    expect(loadConfig({ HOME: "/h", MACHINE_GUARD_JUDGE_PORT: "4400" }).guardJudgePort).toBe(4400);
+    expect(() => loadConfig({ HOME: "/h", MACHINE_GUARD_JUDGE_PORT: "abc" })).toThrow(/MACHINE_GUARD_JUDGE_PORT/);
+    expect(() => loadConfig({ HOME: "/h", MACHINE_GUARD_JUDGE_PORT: "70000" })).toThrow(/MACHINE_GUARD_JUDGE_PORT/);
+  });
+
+  it("reads the guard image from RUNNER_GUARD_IMAGE", () => {
+    expect(loadConfig({ HOME: "/home/me", RUNNER_GUARD_IMAGE: "g:1" }).runnerGuardImage).toBe("g:1");
   });
 
   it("reads the Slack inbox's tokens and knobs", () => {
@@ -545,6 +559,16 @@ describe("sandbox policy keys that have no effect", () => {
 
   it("names nothing when bash_sandbox is off", () => {
     expect(sandboxPolicyNotes(DEFAULT_MACHINE_POLICY)).toEqual({ notInForce: [], warnings: [] });
+    expect(sandboxPolicyNotes(DEFAULT_MACHINE_POLICY, { relay: true })).toEqual({ notInForce: [], warnings: [] });
+  });
+
+  it("names SafeAgents' guard when the policy asks for a guard but the engine relay (or the egress proxy, which it needs) is off; the tool-call guard still runs", () => {
+    const note = "guard.safeagents: needs the engine relay and the egress proxy; the tool-call guard runs on every engine";
+    expect(sandboxPolicyNotes(DEFAULT_MACHINE_POLICY, { relay: false })).toEqual({ notInForce: ["guard.safeagents"], warnings: [`sandbox policy: ${note}`] });
+    const untrustedOnly = { ...DEFAULT_MACHINE_POLICY, guard: { ...DEFAULT_MACHINE_POLICY.guard, trusted: "off" as const, untrusted: "block" as const } };
+    expect(sandboxPolicyNotes(untrustedOnly, { relay: false }).notInForce).toEqual(["guard.safeagents"]);
+    const off = { ...DEFAULT_MACHINE_POLICY, guard: { ...DEFAULT_MACHINE_POLICY.guard, trusted: "off" as const, untrusted: "off" as const } };
+    expect(sandboxPolicyNotes(off, { relay: false })).toEqual({ notInForce: [], warnings: [] });
   });
 });
 

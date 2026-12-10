@@ -12,7 +12,7 @@ import { webFetch } from "eve/tools/web_fetch";
 import { writeFile } from "eve/tools/write_file";
 import { z } from "zod";
 
-import { splitArgv } from "../../../core/guards/argv.ts";
+import { splitArgv } from "@hardness/contracts";
 import { LUNA_TOOLS } from "../../../core/tools/luna-tools.ts";
 import { type ExecResult, commandEnv, runArgv } from "../exec.ts";
 import { bridge } from "./bridge.ts";
@@ -49,7 +49,7 @@ function guarded(narrow?: Narrowing, exec: Executor = runArgv, vision = VISION) 
         "Do not use pipes, redirection, globs, variables, substitution, chains or cd. git runs in /work already: write `git log`, not `git -C /work log`.",
       ].join("\n"),
       inputSchema: z.object({ command: z.string().describe("The command line, e.g. git log --oneline -20") }),
-      approval: ({ toolInput }) => approve("exec", toolInput, narrow),
+      approval: ({ toolInput, callId }) => approve("exec", toolInput, narrow, { id: callId, rawTool: "bash" }),
       execute: observed("bash", async ({ command }, { abortSignal }) => {
         // The approval ran the same check; this one stands even if a call reaches execute without it.
         const refused = refusal("exec", { command }, narrow);
@@ -59,11 +59,11 @@ function guarded(narrow?: Narrowing, exec: Executor = runArgv, vision = VISION) 
         return await exec(parsed.argv, { cwd: WORKSPACE, env, signal: abortSignal });
       }),
     }),
-    read_file: defineTool({ ...readFile, execute: observed("read_file", readFile.execute), approval: ({ toolInput }) => approve("read", fileInput(toolInput), narrow), toModelOutput: visionGate(vision, readFile.toModelOutput!) }),
-    write_file: defineTool({ ...writeFile, execute: observed("write_file", writeFile.execute), approval: ({ toolInput }) => approve("write", fileInput(toolInput), narrow) }),
-    glob: defineTool({ ...eveGlob, execute: observed("glob", eveGlob.execute), approval: ({ toolInput }) => approve("read", searchInput(toolInput), narrow) }),
-    grep: defineTool({ ...eveGrep, execute: observed("grep", eveGrep.execute), approval: ({ toolInput }) => approve("read", searchInput(toolInput), narrow) }),
-    web_fetch: defineTool({ ...webFetch, execute: observed("web_fetch", webFetch.execute), approval: ({ toolInput }) => approve("fetch", toolInput, narrow) }),
+    read_file: defineTool({ ...readFile, execute: observed("read_file", readFile.execute), approval: ({ toolInput, callId }) => approve("read", fileInput(toolInput), narrow, { id: callId, rawTool: "read_file" }), toModelOutput: visionGate(vision, readFile.toModelOutput!) }),
+    write_file: defineTool({ ...writeFile, execute: observed("write_file", writeFile.execute), approval: ({ toolInput, callId }) => approve("write", fileInput(toolInput), narrow, { id: callId, rawTool: "write_file" }) }),
+    glob: defineTool({ ...eveGlob, execute: observed("glob", eveGlob.execute), approval: ({ toolInput, callId }) => approve("read", searchInput(toolInput, "glob"), narrow, { id: callId, rawTool: "glob" }) }),
+    grep: defineTool({ ...eveGrep, execute: observed("grep", eveGrep.execute), approval: ({ toolInput, callId }) => approve("read", searchInput(toolInput, "grep"), narrow, { id: callId, rawTool: "grep" }) }),
+    web_fetch: defineTool({ ...webFetch, execute: observed("web_fetch", webFetch.execute), approval: ({ toolInput, callId }) => approve("fetch", toolInput, narrow, { id: callId, rawTool: "web_fetch" }) }),
   };
 }
 
@@ -81,6 +81,8 @@ export function lunaTool(name: LunaTool) {
   return defineTool({
     description: LUNA_TOOLS[name].description,
     inputSchema: z.object(LUNA_TOOLS[name].input),
+    // The gate scans the arguments for data posted out (RFC 0012); the hard policy has no rule for a luna tool.
+    approval: ({ toolInput, callId }) => approve("tool", toolInput, undefined, { id: callId, rawTool: name }),
     execute: (input) => bridge(name, input),
   });
 }
@@ -91,6 +93,7 @@ export function bridgedTool(name: string) {
   return defineTool({
     description: `The design tool ${name}, answered by the machine.`,
     inputSchema: z.object({}).passthrough(),
+    approval: ({ toolInput, callId }) => approve("tool", toolInput, undefined, { id: callId, rawTool: name }),
     execute: (input) => bridge(name, input),
   });
 }

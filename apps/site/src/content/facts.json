@@ -1,7 +1,7 @@
 {
   "states": 26,
   "columns": 8,
-  "packs": 91,
+  "packs": 93,
   "images": 3,
   "decisionDefaults": {
     "already_raised": "jev",
@@ -37,6 +37,7 @@
     "thread_settle": "codex:luna",
     "ticket_assess": "claude:haiku",
     "ticket_recommend": "codex:luna",
+    "ticket_safety": "claude:haiku",
     "ticket_validity": "codex:luna",
     "triage_signals": "codex:luna",
     "worth_learning": "jev"

@@ -23,6 +23,7 @@ export async function startMachine(m: Machine, domains: ReturnType<typeof buildD
       await Promise.all([domains.stop(), areaLoops.stop(), notes.stop(), m.ticketMachine.settled()]);
       m.pipeline.stopSupervisor();
       options.beforeClosing?.();
+      await m.guardJudge.server?.close();
       await m.pipeline.shutdown();
       // Only now: a run that was stopping may still have pushed, and git with no answer here would ask the person's own login.
       await m.gitCredentials.stop();

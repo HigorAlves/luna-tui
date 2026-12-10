@@ -25,7 +25,7 @@ expectSame<Same<z.infer<typeof BatchResultSchema>, BatchResult>>();
 export const batchRoute = createRoute({
   operationId: "createTasksBatch", method: "post", path: "/tasks/batch", tags: ["Tasks"],
   summary: "Create up to 50 tickets, all or none",
-  description: "Each row has its own `idempotencyKey`, the one `POST /tasks` would take for it: a retry of the batch, or of part of it, answers the tickets already made (`created: false`). `dependsOnRefs` name a `ref` of the body, else the key of a ticket made before (400 `unknown_ref`). Starts run after the create, one outcome a row: a row with no checkout answers `no_checkout`. A conflict in one row (409 `idempotency_conflict`, `id_taken`) refuses the batch and names its `ref`.",
+  description: "Each row has its own `idempotencyKey`, the one `POST /tasks` would take for it: a retry of the batch, or of part of it, answers the tickets already made (`created: false`). `dependsOnRefs` name a `ref` of the body, else the key of a ticket made before (400 `unknown_ref`). Starts run after the create, one outcome a row: a row with no checkout answers `no_checkout`. A conflict in one row (409 `idempotency_conflict`, `id_taken`) refuses the batch and names its `ref`. 409 `held_safety` when the safety screen holds the text or the source of any row: no row is made.",
   request: { ...jsonBody(BatchInput) },
   responses: { 201: jsonContent(BatchResultSchema, "Every row's ticket"), ...errorResponses(400, 409) },
 });

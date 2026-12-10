@@ -93,6 +93,14 @@ export class TicketEvents {
       return [];
     }
     for (const kind of changes) await pipeline.record(card.id, `ticket.${kind}`, { key: next.key });
+    // A new text reaches no store and no assessment before the safety screen has read it. A hold stops the re-assessment, and the card gets a flag with no text from the ticket.
+    if (changes.some((k) => k === "scope_edited" || k === "new_comment")) {
+      const screened = await machine.screenAndHold?.(next, { ...ended, repoPath: card.repoPath });
+      if (screened?.held) {
+        await pipeline.record(card.id, "ticket.held", { key: next.key, changes });
+        return changes;
+      }
+    }
 
     const config = await this.deps.config(card.repoPath);
     const out = changes.includes("reassigned") && scopeConfigured(config.tickets) && !inScope(next, config.tickets);

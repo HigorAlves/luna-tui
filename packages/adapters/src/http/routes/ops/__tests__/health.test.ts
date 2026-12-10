@@ -20,9 +20,9 @@ afterAll(async () => {
   await db.destroy();
 });
 
-const health = async (problems?: () => Promise<string[]> | string[], sandboxPolicy?: MachinePolicy, tracing?: () => TracingStatus) => {
+const health = async (problems?: () => Promise<string[]> | string[], sandboxPolicy?: MachinePolicy, tracing?: () => TracingStatus, engineRelay?: boolean) => {
   const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, maxConcurrentTasks: 2 });
-  const response = await createApp({ db, pipeline, bus: new Bus(), ...(problems ? { problems } : {}), ...(sandboxPolicy ? { sandboxPolicy } : {}), ...(tracing ? { tracing } : {}) }).request("/health");
+  const response = await createApp({ db, pipeline, bus: new Bus(), ...(problems ? { problems } : {}), ...(sandboxPolicy ? { sandboxPolicy } : {}), ...(tracing ? { tracing } : {}), ...(engineRelay === undefined ? {} : { engineRelay }) }).request("/health");
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 };
 
@@ -48,6 +48,13 @@ describe("GET /health", () => {
     const on = { ...DEFAULT_MACHINE_POLICY, bash_sandbox: "on" as const };
     expect(await health(undefined, on)).toMatchObject({ status: 200, body: { sandboxPolicy: { bash_sandbox: "on" }, notInForce: ["bash_sandbox"] } });
     expect((await health(undefined, DEFAULT_MACHINE_POLICY)).body).not.toHaveProperty("notInForce");
+  });
+
+  it("lists the guard under notInForce when the policy asks for one and the engine relay is off", async () => {
+    expect(await health(undefined, DEFAULT_MACHINE_POLICY, undefined, false)).toMatchObject({ status: 200, body: { notInForce: ["guard.safeagents"] } });
+    expect((await health(undefined, DEFAULT_MACHINE_POLICY, undefined, true)).body).not.toHaveProperty("notInForce");
+    const off = { ...DEFAULT_MACHINE_POLICY, guard: { ...DEFAULT_MACHINE_POLICY.guard, trusted: "off" as const, untrusted: "off" as const } };
+    expect((await health(undefined, off, undefined, false)).body).not.toHaveProperty("notInForce");
   });
 
   it("says whether runs are traced, and why not, on a 200 and on a 503, without making tracing a problem", async () => {

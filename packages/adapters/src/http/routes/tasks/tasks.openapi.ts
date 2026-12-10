@@ -351,7 +351,7 @@ export const createTaskRoute = createRoute({
   path: "/tasks",
   tags: TAGS,
   summary: "Create a work order",
-  description: "With an `Idempotency-Key`, a retry answers the task already made (200); `start` starts it too. The same key with another body is 409 `idempotency_conflict`; a client `id` that is in use, or was, is 409 `id_taken` (the key is looked at first). 409 `no_checkout` for a `start` of a `repo` the machine has no checkout of: the ticket is made, and `taskId` names it.",
+  description: "With an `Idempotency-Key`, a retry answers the task already made (200); `start` starts it too. The same key with another body is 409 `idempotency_conflict`; a client `id` that is in use, or was, is 409 `id_taken` (the key is looked at first). 409 `no_checkout` for a `start` of a `repo` the machine has no checkout of: the ticket is made, and `taskId` names it. 409 `held_safety` when the safety screen holds the text of a Luna Notch ticket, of a session ticket or of a tracker source, or holds the ticket behind a source. No task is made. A ticket that an operator makes (`luna`, `by: person`) is not screened.",
   request: {
     ...jsonBody(NewTaskInput),
     headers: z.object({

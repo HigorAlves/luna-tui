@@ -1,7 +1,8 @@
 // The build watch follows an implementing run's /out while its container runs. The container
 // cannot push and the machine reads the ledger only after the run, so a slice that turned
 // committed is handed to `onCommitted` as it lands.
-import { isPlainRepoPath, type CheckContext, type DecisionOverrides, type LedgerSlice, Ledger, PACKS, Slice, confidenceOf, CHECKS_DIR, STAGE_FILE, REDIRECT_MAX } from "@hardness/contracts";
+import { createHash } from "node:crypto";
+import { isPlainRepoPath, GUARD_MAILBOX, guardRequestCanon, GuardRequest, type GuardAnswer, type CheckContext, type DecisionOverrides, type LedgerSlice, Ledger, PACKS, Slice, confidenceOf, CHECKS_DIR, STAGE_FILE, REDIRECT_MAX } from "@hardness/contracts";
 import { constants, opendirSync } from "node:fs";
 import { copyFile, lstat, mkdir, open, opendir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { join, sep } from "node:path";
@@ -63,6 +64,15 @@ export async function writeMailbox(outDir: string, file: string, content: string
   await rename(tmp, join(dir, file));
 }
 
+/** An answer into a folder of its own, outside `/out`: the guard's answer folder, which the stage container mounts read-only. The folder is made if missing. The temporary file is new, and a rename puts it in place. */
+export async function writeAnswerFile(dir: string, file: string, content: string): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  const tmp = join(dir, `.${file}.tmp`);
+  await rm(tmp, { force: true });
+  await writeFile(tmp, content, { flag: "wx" });
+  await rename(tmp, join(dir, file));
+}
+
 /** A file into the mailbox, by its bytes, with the same checks as `writeMailbox` (a real `checks/` inside the run's folder, a new temporary file, a rename over the name): the pick bundle. `from` is the machine's own file. */
 export async function writeMailboxFile(outDir: string, file: string, from: string): Promise<void> {
   const dir = join(outDir, CHECKS_DIR);
@@ -105,6 +115,15 @@ export interface BuildWatchOptions {
    */
   onSlotRequest?: (request: SlotRequest) => Promise<SlotAnswer>;
   onSlotRelease?: (request: SlotRelease) => Promise<void>;
+  /**
+   * The tool-call guard (RFC 0012). `checks/guard-request-<nonce>-<n>.json` holds a call the factory asks the judge about. Its answer is written as
+   * `guard-answer-<nonce>-<n>.json` in `guardAnswers`, a host folder that the container mounts read-only, never in `checks/`. The queue is one at a time,
+   * on the fast beat, because a tool call waits. Past `MAX_GUARD_REQUESTS` the watch answers `block` itself. A request that is there at the start is never answered.
+   */
+  onGuardRequest?: (request: GuardRequest) => Promise<Omit<GuardAnswer, "requestHash">>;
+  guardAnswers?: string;
+  /** Called once per new `checks/guard-block-<nonce>-<n>.json`, on the fast beat. The notice is a claim of the container: the caller may only make the outcome stricter. */
+  onGuardBlock?: (notice: { nonce: string; n: number }) => void;
   log?: (line: string) => void;
   /** Called on the first tick and then at most once per `aliveEvery` ms while the watch runs: the run is working. The interval does not tick while the host sleeps, so the gap before the next call is the sleep (Build's minutes count working time). */
   onAlive?: () => void;
@@ -230,6 +249,12 @@ export const MAX_MCP_REQUESTS = 60;
 export const MAX_HELPER_REQUESTS = 4;
 /** Pick requests (and acknowledgements) answered per run: each slice picks once, a retry or two more. */
 export const MAX_PICK_REQUESTS = 12;
+/** Guard requests answered by the judge per run. Past it the watch blocks the call itself. */
+export const MAX_GUARD_REQUESTS = 12;
+/** What the watch says past the cap. The same words as the judge's own decline (`JUDGE_DECLINED`), kept here so the build folder does not import the sandbox folder. */
+/** The sha256 (hex) of the request the machine judged. */
+const guardRequestHash = (request: GuardRequest): string => createHash("sha256").update(guardRequestCanon(request)).digest("hex");
+const GUARD_DECLINED = "the judge declined this call";
 /** Slot requests answered per run: an agent tests often. Past it the factory runs commands as today. */
 export const MAX_SLOT_REQUESTS = 600;
 /** How often the slot mailbox is looked at at most: a release and a grant are not worth waiting out the stage's own beat. */
@@ -244,6 +269,8 @@ const HELPER_REQUEST_NAME = /^helper-request-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const PICK_REQUEST_NAME = /^pick-request-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const SLOT_REQUEST_NAME = /^slot-request-([0-9a-f]{8})-(\d{1,5})\.json$/;
 const SLOT_RELEASE_NAME = /^slot-release-([0-9a-f]{8})-(\d{1,5})\.json$/;
+const GUARD_REQUEST_NAME = new RegExp(`^${GUARD_MAILBOX.request}-([0-9a-f]{8})-(\\d{1,10})\\.json$`);
+const GUARD_BLOCK_NAME = new RegExp(`^${GUARD_MAILBOX.block}-([0-9a-f]{8})-(\\d{1,4})\\.json$`);
 const PICK_ACK_NAME = /^pick-ack-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const COMMIT_ID = /^[0-9a-f]{40}$/;
 /** The longest message a helper request may carry: what `slice_delegate` accepts. */
@@ -512,6 +539,8 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     capped: (request: R) => unknown;
     /** The request file is removed once read: the mailbox is a bounded list of names, and this kind is asked for often. */
     consume?: boolean;
+    /** The folder the answer goes to when it is not this run's `checks/`. */
+    answerDir?: string;
   }): (() => Promise<void>) => {
     // The requests of an earlier container are in the folder when the watch starts: they are handled already, and never answered.
     const seenNames = new Set<string>(spec.on ? loopNames(checkNamesNow(options.outDir), spec.pattern).map((r) => r.name) : []);
@@ -552,14 +581,15 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
           continue;
         }
         const answerName = `${spec.answer}-${nonce}-${n}.json`;
+        const put = (text: string): Promise<void> => (spec.answerDir ? writeAnswerFile(spec.answerDir, answerName, text) : writeMailbox(options.outDir, answerName, text));
         if (handled > spec.cap) {
-          if (!stopped) await writeMailbox(options.outDir, answerName, JSON.stringify(spec.capped(request)));
+          if (!stopped) await put(JSON.stringify(spec.capped(request)));
           continue;
         }
         pending = true;
         void spec.handle(request).then(
           async (answer) => {
-            if (!stopped) await writeMailbox(options.outDir, answerName, JSON.stringify(answer));
+            if (!stopped) await put(JSON.stringify(answer));
           },
           (error: unknown) => options.log?.(`build watch: ${spec.label} request ${nonce}-${n}: ${error instanceof Error ? error.message : String(error)}`),
         ).catch(() => {}).finally(() => {
@@ -668,11 +698,42 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     },
     capped: () => ({ ok: true }),
   });
+  /** The tool-call guard's questions: one at a time, with the answer in the read-only folder. Without the folder, nothing is answered. */
+  const guardAsks = queued<GuardRequest>({
+    on: !!options.onGuardRequest && !!options.guardAnswers,
+    label: "guard",
+    pattern: GUARD_REQUEST_NAME,
+    answer: GUARD_MAILBOX.answer,
+    cap: MAX_GUARD_REQUESTS,
+    consume: true,
+    ...(options.guardAnswers ? { answerDir: options.guardAnswers } : {}),
+    parse: (body, nonce, n) => {
+      const parsed = GuardRequest.safeParse(body);
+      return parsed.success && parsed.data.nonce === nonce && parsed.data.n === n ? parsed.data : null;
+    },
+    // The answer names the request the machine judged, so the factory takes it only for the body it wrote.
+    handle: async (r) => ({ ...(await options.onGuardRequest!(r)), requestHash: guardRequestHash(r) }) satisfies GuardAnswer,
+    capped: (r) => ({ verdict: "block", reason: GUARD_DECLINED, requestHash: guardRequestHash(r) }) satisfies GuardAnswer,
+  });
+  /** The block notices: new names only. A notice from an earlier container is in the folder at the start and is never read. */
+  const noticesSeen = new Set<string>(options.onGuardBlock ? loopNames(checkNamesNow(options.outDir), GUARD_BLOCK_NAME).map((r) => r.name) : []);
+  const guardNotices = async (): Promise<void> => {
+    if (!options.onGuardBlock) return;
+    for (const notice of loopNames(await checkNames(options.outDir), GUARD_BLOCK_NAME)) {
+      if (noticesSeen.has(notice.name) || stopped) continue;
+      noticesSeen.add(notice.name);
+      try {
+        options.onGuardBlock({ nonce: notice.nonce, n: notice.n });
+      } catch (error) {
+        options.log?.(`build watch: the guard block handler failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  };
   let slotChain: Promise<void> = Promise.resolve();
   const slotTimer =
-    options.onSlotRequest || options.onSlotRelease
+    options.onSlotRequest || options.onSlotRelease || options.onGuardRequest || options.onGuardBlock
       ? setInterval(() => {
-          slotChain = slotChain.then(() => (stopped ? undefined : slotReleases().then(slotGrants))).catch(() => {});
+          slotChain = slotChain.then(() => (stopped ? undefined : guardNotices().then(slotReleases).then(slotGrants).then(guardAsks))).catch(() => {});
         }, Math.min(options.every, SLOT_EVERY_MS))
       : null;
 
@@ -687,7 +748,8 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
       }
     }
     checkStalled();
-    tick = tick.then(() => (stopped ? undefined : poll().then(requests).then(searches).then(loops).then(mcps).then(helpers).then(picks).then(acks)));
+    // Notices first: a commit on the same tick as a notice then finds the run already held.
+    tick = tick.then(() => (stopped ? undefined : guardNotices().then(poll).then(requests).then(searches).then(loops).then(mcps).then(helpers).then(picks).then(acks)));
   }, options.every);
 
   return {
@@ -699,7 +761,8 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
       if (slotTimer) clearInterval(slotTimer);
       await tick;
       await slotChain;
-      // One last look: a slice committed just before the container exited is still pushed.
+      // One last look: a slice committed just before the container exited is still pushed. A notice is read first.
+      await guardNotices();
       await poll();
       await requests();
       await searches();

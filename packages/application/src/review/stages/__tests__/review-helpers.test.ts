@@ -42,6 +42,13 @@ describe("runHelpers", () => {
     expect(out.usage).toMatchObject({ turns: 14, costUsd: 3.5 });
   });
 
+  it("passes a guard_blocked pass up, so the review ends held", async () => {
+    const held: StageResult = { outcome: "escalated", detail: { escalation: "guard_blocked", reason: "The stage guard blocked 1 tool call(s).", guard: { blocked: 1 }, options: [] } };
+    const out = await runHelpers({ run: async (_c, pack) => (pack === "review_iac" ? held : pass([])) }, context, review);
+    expect(out.guardBlocked).toEqual(held);
+    expect((await runHelpers({ run: async () => ({ outcome: "escalated", detail: { escalation: "other" } }) }, context, review)).guardBlocked).toBeUndefined();
+  });
+
   it("turns a failed, escalated, throwing or unparseable helper into a note and keeps the others", async () => {
     const out = await runHelpers(
       {

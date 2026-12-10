@@ -64,7 +64,7 @@ const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "
 export const cappedRow = (request: McpRequest): McpCallRow => ({ server: request.server, tool: request.tool, n: request.n, argsSha256: sha(request.args), bytes: 0, outcome: "capped" });
 
 /** Answers a stage's call: only a tool in `bridge`, through `mcp`; the text is wrapped as data, images are files under `designDir`. Logs one row per call. Never throws. */
-export function mcpAnswers(opts: { mcp: Mcp; bridge: readonly BridgedTool[]; designDir: string; log: (row: McpCallRow) => void | Promise<void> }) {
+export function mcpAnswers(opts: { mcp: Mcp; bridge: readonly BridgedTool[]; designDir: string; log: (row: McpCallRow) => void | Promise<void>; /** The refusal for a call the machine's guard scan blocks, or null. */ screen?: (request: McpRequest) => string | null }) {
   let imageBytes = 0;
   return async (request: McpRequest): Promise<McpAnswer> => {
     const row = { server: request.server, tool: request.tool, n: request.n, argsSha256: sha(request.args) };
@@ -75,6 +75,9 @@ export function mcpAnswers(opts: { mcp: Mcp; bridge: readonly BridgedTool[]; des
     if (!opts.bridge.some((b) => b.server === request.server && b.tool === request.tool)) {
       return done({ ok: false, error: `${request.server}.${request.tool} is not available in this run` }, 0, "refused");
     }
+    // The stage may write this mailbox from agent code, so the arguments are scanned here, before the call goes out.
+    const refusal = opts.screen?.(request) ?? null;
+    if (refusal !== null) return done({ ok: false, error: refusal }, 0, "refused");
     try {
       const result = await opts.mcp.callTool(request.server, request.tool, request.args ?? {});
       if (!result.ok) return await done({ ok: false, error: asData(request, result.error) }, Buffer.byteLength(result.error), "error");

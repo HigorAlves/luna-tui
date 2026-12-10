@@ -48,6 +48,10 @@ export interface Config {
   /** Docker image for the e2e stage, with a browser. Used by the QA slices. */
   runnerQaImage: string;
   runnerVideoImage: string;
+  /** The Docker image of the stage guard (SafeAgents). `runner:build --guard` builds it, and its label dev.hardness.guard says what it is. */
+  runnerGuardImage: string;
+  /** The port of the listener the stage guards call for the judge (`MACHINE_GUARD_JUDGE_PORT`, 4319). It binds beyond loopback, because the guards reach it through the egress proxy as host.docker.internal. It takes only a per-run key. */
+  guardJudgePort: number;
   /** Task worktrees go in `<worktreesDir>/<repo>/<branch>`, like `herdr worktree`. */
   worktreesDir: string;
   /** Where the GitHub, Jira and Slack credentials stored through the API are kept (`MACHINE_CREDENTIALS_DIR`, a named volume under compose; else `<stateDir>/credentials`). */
@@ -274,6 +278,8 @@ export function findRepoRoot(from: string): string {
 /** The repository root, looked up only when a relative `MACHINE_SLACK_RULES` needs it, so loading this module never throws. */
 const repoRoot = (): string => findRepoRoot(dirname(fileURLToPath(import.meta.url)));
 
+/** Where the stage guards' judge listens (`MACHINE_GUARD_JUDGE_PORT`). The port is free in the repo's port table: 4317 is the API, 4318 compose's, 5433 Postgres, 5667 and 8000 to 8001 Laminar. */
+export const DEFAULT_GUARD_JUDGE_PORT = 4319;
 export const DEFAULT_MAX_CONCURRENT_TASKS = 4;
 /** Run slots: how many commands that test, build or install run at once on the host (RFC 0014). */
 export const DEFAULT_RUN_SLOTS = 1;
@@ -615,6 +621,8 @@ export function loadConfig(given: NodeJS.ProcessEnv = process.env): Config {
     runnerImage: env.RUNNER_IMAGE ?? "hardness-runner:dev",
     runnerQaImage: env.RUNNER_QA_IMAGE ?? "hardness-runner-qa:dev",
     runnerVideoImage: env.RUNNER_VIDEO_IMAGE ?? "hardness-runner-video:dev",
+    runnerGuardImage: env.RUNNER_GUARD_IMAGE ?? "hardness-runner-guard:dev",
+    guardJudgePort: portFrom(env, "MACHINE_GUARD_JUDGE_PORT", DEFAULT_GUARD_JUDGE_PORT),
     worktreesDir: env.WORKTREES_DIR ?? join(home, "Developer", "worktrees"),
     stateDir,
     credentialsDir: credentialsDirFrom(env, stateDir),

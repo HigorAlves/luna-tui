@@ -3,7 +3,7 @@ import type { Context } from "hono";
 import { createOpenApiRouter } from "../../openapi/router.ts";
 import { onJiraError } from "../jira/jira.errors.ts";
 import type { RouteDeps } from "../kit.ts";
-import { approveTicketRoute, cardTicketRoute, editTicketRoute, ignoreTicketRoute, listTicketsRoute, scheduleTicketRoute } from "./tickets.openapi.ts";
+import { approveTicketRoute, archiveTicketRoute, cardTicketRoute, editTicketRoute, ignoreTicketRoute, listTicketsRoute, releaseTicketRoute, scheduleTicketRoute } from "./tickets.openapi.ts";
 
 export function ticketsRoutes(deps: RouteDeps) {
   const { backlog, tickets } = deps;
@@ -17,6 +17,8 @@ export function ticketsRoutes(deps: RouteDeps) {
     app.openapi(editTicketRoute, async (c) => (await tickets.edit(key(c), c.req.valid("json")), c.json(await tickets.view(key(c)), 200)));
     app.openapi(ignoreTicketRoute, async (c) => (await tickets.ignore(key(c), c.req.valid("json")), c.json(await tickets.view(key(c)), 200)));
     app.openapi(scheduleTicketRoute, async (c) => c.json(await tickets.schedule(key(c)), 201));
+    app.openapi(releaseTicketRoute, async (c) => c.json(await tickets.release(key(c), c.req.valid("json").hash), 200));
+    app.openapi(archiveTicketRoute, async (c) => c.json(await tickets.archive(key(c)), 200));
     app.openapi(cardTicketRoute, async (c) => c.json(await tickets.card(key(c)), 201));
   }
   return app;

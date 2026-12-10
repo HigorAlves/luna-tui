@@ -5,6 +5,8 @@ import type { TaskRow } from "@hardness/domain/tasks";
 import { NoAccountError } from "@application/shared/github.ts";
 import type { NewTask } from "@application/pipeline/pipeline.ts";
 import { gitPort } from "@hardness/testing/adapters/git";
+import { HeldSafetyError } from "@application/tickets/ticket-refusals.ts";
+import { trustOf } from "@hardness/domain/shared";
 import { ForkError, NoCheckoutError, OwnPrError, PrBusyError, createPrTask } from "../pr-tasks.ts";
 
 const pr = (over: Partial<PullRequest> = {}): PullRequest => ({
@@ -176,5 +178,71 @@ describe("the PR task's description (MA-006, FS-017)", () => {
       "PR https://github.com/o/a/pull/12 by @them, feat/export into main.",
       "Review threads on PR https://github.com/o/a/pull/12, feat/export into main.",
     ]);
+  });
+});
+
+describe("createPrTask and the safety screen", () => {
+  const facts = (over: Record<string, unknown> = {}) => ({ title: "Export CSV", body: "Adds an export.", ...over });
+  const wired = (verdict: "safe" | "suspicious" | "unsafe", node: Record<string, unknown> | null = facts()) => {
+    const world = setup();
+    const read: Array<[string, number]> = [];
+    const screened: Array<{ title: string; description: string }> = [];
+    const deps = {
+      ...world.deps,
+      github: { prFacts: async (repo: string, number: number) => (read.push([repo, number]), node as never) },
+      screen: { screen: async (t: { title: string; description: string }) => (screened.push(t), { verdict, reasons: [], hash: "h" }) },
+    };
+    return { ...world, deps, read, screened };
+  };
+
+  it("reads the title and the body that GitHub holds now, for a PR from a stranger, before it prepares anything", async () => {
+    const { deps, created, worktrees, read, screened } = wired("safe");
+    await createPrTask(deps, pr({ authorAssociation: "NONE", body: "an old body" }), "review");
+    expect(read).toEqual([["o/a", 12]]);
+    expect(screened).toEqual([expect.objectContaining({ title: "Export CSV", description: "Adds an export." })]);
+    expect(created).toHaveLength(1);
+    expect(worktrees).toHaveLength(1);
+  });
+
+  it("holds an untrusted PR: no card, no worktree, and a 409 held_safety", async () => {
+    for (const verdict of ["suspicious", "unsafe"] as const) {
+      const { deps, created, worktrees, started } = wired(verdict);
+      const error = await createPrTask(deps, pr(), "review").catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(HeldSafetyError);
+      expect(created).toEqual([]);
+      expect(worktrees).toEqual([]);
+      expect(started).toEqual([]);
+    }
+  });
+
+  it("holds a PR that GitHub no longer shows: nothing was read", async () => {
+    const { deps, created } = wired("safe", null);
+    await expect(createPrTask(deps, pr(), "review")).rejects.toBeInstanceOf(HeldSafetyError);
+    expect(created).toEqual([]);
+  });
+
+  it("does not screen a PR from an owner, member or collaborator", async () => {
+    const { deps, created, read, screened } = wired("unsafe");
+    await createPrTask(deps, pr({ authorAssociation: "MEMBER" }), "ci_fix");
+    expect(read).toEqual([]);
+    expect(screened).toEqual([]);
+    expect(created).toHaveLength(1);
+  });
+
+  it("release: true lets the held PR go: it is not screened, and its source carries safetyReleased so the card runs untrusted", async () => {
+    const { deps, created, screened } = wired("unsafe");
+    await createPrTask(deps, pr(), "review", { release: true });
+    expect(screened).toEqual([]);
+    expect(created[0]!.source).toMatchObject({ kind: "github_pr", safetyReleased: true });
+    expect(trustOf({ source: created[0]!.source as never })).toBe("untrusted");
+    const owner = wired("unsafe");
+    await createPrTask(owner.deps, pr({ authorAssociation: "OWNER" }), "review", { release: true });
+    expect(trustOf({ source: owner.created[0]!.source as never })).toBe("untrusted");
+  });
+
+  it("without a screen, a PR goes on as before", async () => {
+    const { deps, created } = setup();
+    await createPrTask(deps, pr(), "review");
+    expect(created).toHaveLength(1);
   });
 });

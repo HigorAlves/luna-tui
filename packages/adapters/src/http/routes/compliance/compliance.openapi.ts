@@ -95,8 +95,9 @@ export const VulnRowSchema = z
     severity: z.enum(["critical", "high", "medium", "low"]),
     lane: z.enum(["fast", "full", "hold"]),
     deadline: z.string(),
-    cardId: z.string(),
+    cardId: z.string().nullable().openapi({ description: "Null while the safety screen holds the alert: it has no card" }),
     overdue: z.boolean(),
+    state: z.literal("held").optional().openapi({ description: "`held` when the safety screen holds the alert text. The machine screens it again when the alert changes." }),
   })
   .openapi("VulnRow");
 expectSame<Same<z.infer<typeof VulnRowSchema>, VulnRow>>();

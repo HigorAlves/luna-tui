@@ -36,12 +36,12 @@ export function githubRoutes(deps: RouteDeps) {
     if (prTasks) {
       app.openapi(prActionRoute, async (c) => {
         const { owner, name, number } = prParams(c);
-        const { action } = c.req.valid("json");
+        const { action, release } = c.req.valid("json");
         const slug = `${owner}/${name}`.toLowerCase();
         // The inbox first, then the all-list: the All repos tab dispatches on PRs the inbox does not hold.
         const pr = [...pulls.snapshot.prs, ...pulls.all.prs].find((p) => p.repo.toLowerCase() === slug && p.number === number);
         if (!pr) throw new TaskNotFoundError(`${owner}/${name}#${number}`);
-        return c.json(await serialize(await prTasks.dispatch(pr, action)), 201);
+        return c.json(await serialize(await prTasks.dispatch(pr, action, { ...(release ? { release } : {}) })), 201);
       });
     }
     app.openapi(cloneRoute, async (c) => {

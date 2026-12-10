@@ -7,6 +7,8 @@ import { machineProjectSecrets } from "@hardness/adapters/credentials";
 import { imageExists } from "@hardness/adapters/docker";
 import { readCopy } from "@hardness/adapters/git";
 import { PgPackRunStore } from "@hardness/adapters/persistence";
+import { GuardJudge } from "@hardness/application/sandbox";
+import { startGuardJudgeServer } from "@hardness/adapters/http";
 import { createIssueClassifier } from "@hardness/application/agents";
 import { tagged } from "@hardness/application/agents";
 import { ownCalls } from "@hardness/application/agents";
@@ -35,6 +37,9 @@ export async function buildPacks(m: Machine): Promise<Pick<Machine, "packRuns" |
     ...(config.egress.enabled && agentDeps?.egress ? { egress: agentDeps.egress } : {}),
     credentials,
     sandbox: (run) => Container.get(SANDBOX).runSandbox(run),
+    // The tool-call guard's judge and journal (RFC 0012): the facade is bound late, once the judge below exists. The judge's own runs get neither: they are decision packs.
+    guardJudge: m.guardJudge.facade,
+    readGuardCalls: (outDir) => Container.get(SANDBOX).readGuardCalls(outDir),
     // A run that reads a repo (ticket_chat) gets a throwaway copy of its tracked files, never the checkout.
     copyRepo: readCopy,
     store: new PgPackRunStore(db),
@@ -55,6 +60,44 @@ export async function buildPacks(m: Machine): Promise<Pick<Machine, "packRuns" |
     // A usage limit moves a call to a fallback engine, never to one whose window the pipeline holds.
     latched: () => m.pipeline.slots.latched.map((latch) => latch.owner),
   });
+  // The judge exists wherever a guard can run: the policy not off for both trusts, and agents on. The factory's gate reads its answers from files, so it needs no relay.
+  // It has its own PackRuns, two at once and four waiting, so a judge call never waits behind the notch's calls.
+  // Only SafeAgents' guard reaches the judge over HTTP: the listener runs with the relay on. A listener that cannot bind leaves that guard without a judge, said once.
+  if (packRuns && (config.sandboxPolicy.guard.trusted !== "off" || config.sandboxPolicy.guard.untrusted !== "off")) {
+    const judgeRuns = buildPackRuns(config, {
+      policies,
+      ...(config.egress.enabled && agentDeps?.egress ? { egress: agentDeps.egress } : {}),
+      credentials,
+      sandbox: (run) => Container.get(SANDBOX).runSandbox(run),
+      store: new PgPackRunStore(db),
+      budget: {
+        get dailyUsd() {
+          return m.pipeline.budget.dailyUsd;
+        },
+        spentTodayUsd: () => m.pipeline.spentTodayUsd(),
+      },
+      engineBudgets,
+      telemetry,
+      decisions: decisionLog,
+      secrets: m.secretsNow,
+      learning: m.learningOf,
+      latched: () => m.pipeline.slots.latched.map((latch) => latch.owner),
+      max: 2,
+      queue: 4,
+    });
+    if (judgeRuns) {
+      const judge = new GuardJudge({ runs: judgeRuns });
+      m.guardJudge.current = judge;
+      if (config.egress.relay) {
+        try {
+          m.guardJudge.server = await startGuardJudgeServer({ judge, host: "0.0.0.0", port: config.guardJudgePort });
+          console.log(`guard judge: listening on 0.0.0.0:${config.guardJudgePort} (a guard reaches it as host.docker.internal through the egress proxy)`);
+        } catch (error) {
+          console.warn(`guard judge: could not listen on port ${config.guardJudgePort}, so SafeAgents' guard runs without a judge: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+    }
+  }
   // The last red the card's CI stage called a real failure: its decision record and the failing job, read from the stage's own finish.
   verifyDecisions.lastRed = async (taskId) => {
     const detail = (await m.pipeline.latestStageFinish(taskId, "ci_watch"))?.detail;

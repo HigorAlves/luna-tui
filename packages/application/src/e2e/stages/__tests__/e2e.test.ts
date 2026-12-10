@@ -679,6 +679,12 @@ describe("the accessibility audit after the browser run", () => {
     }
   });
 
+  it("ends held, escalated with guard_blocked, when the audit's guard blocked a call", async () => {
+    const held = { outcome: "escalated", detail: { escalation: "guard_blocked", reason: "The stage guard blocked 1 tool call(s).", guard: { blocked: 1 }, options: [] } } as StageResult;
+    const result = await harness({ audit: held }).run();
+    expect(result).toMatchObject({ outcome: "escalated", detail: { step: "e2e", escalation: "guard_blocked" } });
+  });
+
   it("escalates design_budget, and starts no audit, when the design budget is spent before it", async () => {
     const h = harness({ budgets: [budget("tokens")] });
     const result = await h.run();

@@ -71,7 +71,7 @@ export class WorkspaceMismatchError extends Error {
 }
 
 /** What one workspace's inbox is built with, beyond what the hub gives it. */
-export type InboxParts = Pick<SlackInboxOptions, "triager" | "findTask" | "linkPr" | "createTask"> & Partial<Pick<SlackInboxOptions, "tickets" | "resolveRepo" | "assessor" | "drafter" | "actions" | "truth" | "drafts" | "onTriaged" | "cardAddress" | "retentionDays">>;
+export type InboxParts = Pick<SlackInboxOptions, "triager" | "findTask" | "linkPr" | "createTask"> & Partial<Pick<SlackInboxOptions, "tickets" | "screen" | "resolveRepo" | "assessor" | "drafter" | "actions" | "truth" | "drafts" | "onTriaged" | "cardAddress" | "retentionDays">>;
 
 export interface SocketFactoryInput {
   workspace: string;

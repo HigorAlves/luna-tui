@@ -32,6 +32,8 @@ export * from "./api/ops.ts";
 export * from "./egress/egress.ts";
 export * from "./egress/machine-policy.ts";
 export * from "./stage/events.ts";
+export * from "./stage/guard.ts";
+export * from "./guard/index.ts";
 export * from "./packs/foreman.ts";
 export * from "./ticket/ticket-chat.ts";
 export * from "./design/design-parity.ts";

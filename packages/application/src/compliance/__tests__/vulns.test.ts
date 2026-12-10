@@ -49,6 +49,8 @@ interface Fakes {
   triage?: (context: VulnTriageContext) => Promise<unknown>;
   now?: string;
   repoPath?: string | null;
+  /** The safety screen: a verdict for each text, by the text itself. */
+  screen?: (text: { key: string; title: string; description: string }) => Promise<{ verdict: "safe" | "suspicious" | "unsafe" }>;
 }
 function build(fakes: Fakes = {}) {
   const state: { dependabot: DependabotAlert[] | "unknown" | Error; scanning: CodeScanningAlert[] | "unknown"; now: string } = { dependabot: fakes.dependabot ?? [], scanning: fakes.scanning ?? [], now: fakes.now ?? "2026-11-16T10:00:00Z" };
@@ -72,6 +74,7 @@ function build(fakes: Fakes = {}) {
     record: vi.fn(async (_id: string, _kind: string, _payload: Record<string, unknown>) => {}),
   };
   const log = vi.fn();
+  const screen = vi.fn(fakes.screen ?? (async () => ({ verdict: "safe" as const })));
   const vulns = new Vulns({
     github: github as never,
     wiki,
@@ -82,8 +85,9 @@ function build(fakes: Fakes = {}) {
     stateDir,
     log,
     now: () => new Date(state.now),
+    ...(fakes.screen ? { screen: screen } : {}),
   });
-  return { vulns, github, wiki, triage, pipeline, log, state };
+  return { vulns, github, wiki, triage, pipeline, log, state, screen };
 }
 const stateFile = () => JSON.parse(readFileSync(join(stateDir, "compliance", "vulns", "acme__web.json"), "utf8"));
 
@@ -234,5 +238,80 @@ describe("the vulnerability job", () => {
     expect(await vulns.list()).toEqual([{ repo: "acme/web", key: "dependabot:7", severity: "high", lane: "fast", deadline: "2026-11-20", cardId: "card-1", overdue: true }]);
     expect(pipeline.record).toHaveBeenCalledTimes(1);
     expect(pipeline.record).toHaveBeenCalledWith("card-1", "compliance.deadline", { key: "dependabot:7", deadline: "2026-11-20", repo: "acme/web" });
+  });
+});
+
+describe("the vulnerability job and the safety screen", () => {
+  const unsafe = async () => ({ verdict: "unsafe" as const });
+
+  it("screens the alert's text and the triage answer's title and goal before it makes the card", async () => {
+    const { vulns, pipeline, screen } = build({ dependabot: [dependabot()], screen: async () => ({ verdict: "safe" }) });
+    await vulns.tick();
+    expect(screen).toHaveBeenCalledTimes(2);
+    expect(screen.mock.calls[0]![0].description).toContain("Prototype pollution");
+    expect(screen.mock.calls[0]![0].description).toContain("lodash");
+    expect(screen.mock.calls[1]![0]).toMatchObject({ title: "Bump lodash to 4.17.21", description: expect.stringContaining("Close alert 7.") });
+    expect(pipeline.createTask).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds an alert whose text the screen holds: no triage, no card, state held, the event compliance.vuln_held", async () => {
+    const { vulns, pipeline, triage, log } = build({ dependabot: [dependabot()], screen: unsafe });
+    await vulns.tick();
+    expect(triage).not.toHaveBeenCalled();
+    expect(pipeline.createTask).not.toHaveBeenCalled();
+    expect(stateFile().alerts["dependabot:7"]).toMatchObject({ held: true, severity: "high", hash: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("compliance.vuln_held"));
+    expect(log.mock.calls.flat().join(" ")).not.toContain("Prototype pollution");
+    expect(await vulns.list()).toEqual([expect.objectContaining({ key: "dependabot:7", state: "held", cardId: null, lane: "hold", overdue: false })]);
+  });
+
+  it("holds an alert whose triage answer the screen holds, and the screen cannot make a card of it later without a change", async () => {
+    let calls = 0;
+    const { vulns, pipeline, triage } = build({ dependabot: [dependabot()], screen: async () => ({ verdict: ++calls === 1 ? ("safe" as const) : ("suspicious" as const) }) });
+    await vulns.tick();
+    expect(triage).toHaveBeenCalledTimes(1);
+    expect(pipeline.createTask).not.toHaveBeenCalled();
+    expect(stateFile().alerts["dependabot:7"]).toMatchObject({ held: true });
+    await vulns.tick();
+    expect(triage).toHaveBeenCalledTimes(1);
+  });
+
+  it("screens a held alert again when its text changes, and makes the card when the new text is safe", async () => {
+    const verdict = { current: "unsafe" as "safe" | "unsafe" };
+    const { vulns, pipeline, state, screen } = build({ dependabot: [dependabot()], screen: async () => ({ verdict: verdict.current }) });
+    await vulns.tick();
+    await vulns.tick();
+    expect(screen).toHaveBeenCalledTimes(1);
+    verdict.current = "safe";
+    // The same text is not read again.
+    await vulns.tick();
+    expect(pipeline.createTask).not.toHaveBeenCalled();
+    state.dependabot = [dependabot({ summary: "Prototype pollution in merge" })];
+    await vulns.tick();
+    expect(pipeline.createTask).toHaveBeenCalledTimes(1);
+    expect(stateFile().alerts["dependabot:7"]).toMatchObject({ cardId: "card-1" });
+    expect(stateFile().alerts["dependabot:7"].held).toBeUndefined();
+  });
+
+  it("drops a held alert that closed, and fails closed when the screen throws", async () => {
+    const { vulns, state, pipeline } = build({ dependabot: [dependabot()], screen: unsafe });
+    await vulns.tick();
+    state.dependabot = [];
+    await vulns.tick();
+    expect(stateFile().alerts).toEqual({});
+    stateDir = mkdtempSync(join(tmpdir(), "vulns-"));
+    const broken = build({ dependabot: [dependabot()], screen: async () => { throw new Error("no engine"); } });
+    await broken.vulns.tick();
+    expect(broken.pipeline.createTask).not.toHaveBeenCalled();
+    expect(stateFile().alerts["dependabot:7"]).toMatchObject({ held: true });
+    expect(pipeline.createTask).not.toHaveBeenCalled();
+  });
+
+  it("makes no overdue mark for a held alert: no card to write it on", async () => {
+    const { vulns, pipeline, state } = build({ dependabot: [dependabot()], screen: unsafe });
+    await vulns.tick();
+    state.now = "2027-06-01T10:00:00Z";
+    await vulns.tick();
+    expect(pipeline.record).not.toHaveBeenCalled();
   });
 });

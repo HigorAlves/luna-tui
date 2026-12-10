@@ -1,6 +1,6 @@
 // The machine itself: health, packs, engines, packs on demand, the foreman, the ticket planner, the slot knobs, metrics and the dev stubs.
 import { EngineId, METRICS_GROUP_BY, type MetricsGroupBy, PACKS, PackId, TaskState } from "@hardness/contracts";
-import { TicketChatAnswer, ForemanAnswer, type ForemanSuggestion, foremanActionProblem, isTerminal } from "@hardness/contracts";
+import { TicketContext, TicketChatAnswer, ForemanAnswer, type ForemanSuggestion, foremanActionProblem, isTerminal } from "@hardness/contracts";
 import { buildForemanBoard } from "@hardness/domain/tasks";
 import { basename, isAbsolute } from "node:path";
 import { economyMetrics } from "@hardness/domain/economy";
@@ -10,18 +10,19 @@ import { computeMetrics } from "@adapters/persistence/economy/metrics-query.ts";
 import { packInfo } from "@hardness/domain/agents";
 import { engineInfo } from "@hardness/domain/agents";
 import { RunCredentialBusyError, RunFailedError } from "@hardness/application/agents";
+import { HeldSafetyError, ticketOfText } from "@hardness/application/tickets";
 import { InvalidSince, parseSince } from "../../metrics.ts";
 import { createOpenApiRouter } from "../../openapi/router.ts";
 import { devStubsRoute, drainRoute, enginesRoute, foremanRoute, healthRoute, metricsRoute, packsRoute, resumeRoute, runsRoute, setSlotsRoute, ticketChatRoute } from "./machine.openapi.ts";
 import { ROUTE_ONLY_PACKS, ROUTE_OF, checkoutOf, realOrNull, BadRequest, fail, CLIENT_NAME, type RouteDeps } from "../kit.ts";
 
 export function machineRoutes(deps: RouteDeps) {
-  const { repoHealth, economy, db, pipeline, stubs, credentials, engineBudgets, runs, knownRepos, chatRepos, problemsOf, sandboxPolicy, tracing, reposDir, about, notes: notesOf, resolveRepo } = deps;
+  const { repoHealth, economy, db, pipeline, stubs, credentials, engineBudgets, runs, screen, knownRepos, chatRepos, problemsOf, sandboxPolicy, engineRelay, tracing, reposDir, about, notes: notesOf, resolveRepo } = deps;
   const app = createOpenApiRouter();
   app.openapi(healthRoute, async (c) => {
     const problems = (await problemsOf?.()) ?? [];
     const notes = notesOf?.() ?? [];
-    const idle = sandboxPolicy ? sandboxPolicyNotes(sandboxPolicy).notInForce : [];
+    const idle = sandboxPolicy ? sandboxPolicyNotes(sandboxPolicy, { relay: engineRelay ?? true }).notInForce : [];
     const policy = {
       ...(sandboxPolicy ? { sandboxPolicy, ...(idle.length > 0 ? { notInForce: idle } : {}) } : {}),
       ...(tracing ? { tracing: tracing() } : {}),
@@ -49,6 +50,15 @@ export function machineRoutes(deps: RouteDeps) {
     const client = c.req.header("x-luna-client") ?? null;
     if (client !== null && !CLIENT_NAME.test(client)) throw new BadRequest("X-Luna-Client must be 1 to 64 letters, digits, dots, dashes or underscores");
     if (!runs) return fail(c, 503, "agents_off", "this machine runs no packs: agents are off (MACHINE_AGENTS=off)");
+    // A ticket in the context is text from strangers that goes to a pack, so the machine screens it first.
+    // A hold answers 409 `held_safety` and the pack does not run. The screen's own pack is not screened.
+    // A ticket that does not parse is not screened: the run itself refuses a context that its pack cannot read.
+    const ticket = input.pack === "ticket_safety" || !screen ? null : TicketContext.safeParse(input.context.ticket);
+    if (ticket?.success) {
+      const read = ticket.data;
+      const screened = await screen!.screen(ticketOfText({ key: read.key, title: read.title, description: read.description, comments: read.comments }), null);
+      if (screened.verdict !== "safe") throw new HeldSafetyError(read.key);
+    }
     // The request's own signal: a client that leaves is dropped from the queue, or its container stopped.
     return c.json(await runs.run(input, client, c.req.raw.signal), 200);
   });

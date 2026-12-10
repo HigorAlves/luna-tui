@@ -6,6 +6,7 @@ import type { BacklogAddInput, ConversationRelation, SlackPriority } from "@hard
 import { candidateOf } from "@hardness/domain/slack";
 import type { SlackItemRow } from "@hardness/domain/slack";
 import { rootTsOf } from "@hardness/domain/slack";
+import { type TicketScreen, ticketOfText } from "@application/tickets/ticket-screen.ts";
 
 export interface ThreadRef {
   /** The team id; absent on a row from before several workspaces. */
@@ -26,6 +27,8 @@ export interface ActionDeps {
   addCandidate(input: BacklogAddInput): Promise<{ id: string }>;
   /** `SlackStore.itemsLinkedTo`: the items whose relation points at the backlog item. */
   linkedTo(backlogId: string): Promise<SlackItemRow[]>;
+  /** The safety screen. A new candidate is screened before it joins the backlog. Without it, nothing is screened here. */
+  screen?: TicketScreen;
 }
 
 export interface Applied {
@@ -62,6 +65,11 @@ export class ConversationActions {
       // Only a public channel one repository claims; anything else is shown as a new candidate and a tap decides.
       if (!conversation || conversation.private || !conversation.repo || !scores) return { relation: { ...relation, applied: { at, bumped: false } } };
       const { title, text } = candidateOf(row);
+      // The backlog item carries this text onto a card later, so the screen reads exactly this title and text. A hold adds no item.
+      if (this.deps.screen) {
+        const screened = await this.deps.screen.screen(ticketOfText({ key: `slack:${row.channel.id}:${root}`, title, description: text }), null);
+        if (screened.verdict !== "safe") return { relation: { ...relation, applied: { at, bumped: false, held: true } } };
+      }
       const added = await this.deps.addCandidate({
         title,
         text,

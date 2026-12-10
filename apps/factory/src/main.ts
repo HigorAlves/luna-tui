@@ -24,7 +24,9 @@ import { runInfo } from "./core/run/fingerprint.ts";
 import { lunaHandlers } from "./core/tools/luna-tools.ts";
 import { EMPTY_RUN, type RunOutcome, finish, settle } from "./core/run/output.ts";
 import { cutReason } from "./core/render/data-block.ts";
+import { guardJudgeClient } from "./core/guards/judge-client.ts";
 import { IMAGE_ROOTS } from "./core/guards/roots.ts";
+import { toolCallGuard } from "./core/guards/tool-guard.ts";
 import { renderPromptReport } from "./core/render/render.ts";
 import { readTemplate } from "./core/render/fragments.ts";
 import { factoryTelemetry } from "./core/telemetry/telemetry.ts";
@@ -141,8 +143,11 @@ async function runStage(): Promise<RunOutcome> {
   // A helper the runtime does not run itself is a child run through `delegate`; the parent's turns
   // so far are its calls so far, which is never fewer.
   const turnsUsed = () => events.filter((e) => e.kind === "tool_call").length;
-  const delegating = delegationFor(runtime.id, { pack, input: input!, paths, runtimes: RUNTIMES, emit, print: out, startedAt, turnsUsed });
-  const run = await runtime.run({ pack, engine, input: input!, effort, prompt, paths, luna: withDelegate(luna, delegating), dry: DRY, emit, delegate: delegating?.tool ?? null, telemetry, judge: pack.kind === "agent" ? mailboxJudge(join(OUT, "checks")) : null });
+  // One tool-call gate for the stage: its helpers and native subagents ask the same one. A dry run has no mailbox, and a decision pack has no tools.
+  const policy = input!.context.guard;
+  const toolGuard = pack.kind === "agent" && !DRY ? toolCallGuard({ policy, input: input!, paths: { work: WORK, out: OUT }, judge: guardJudgeClient({ checksDir: join(OUT, "checks"), answersDir: policy?.answers }), emit }) : undefined;
+  const delegating = delegationFor(runtime.id, { pack, input: input!, paths, runtimes: RUNTIMES, emit, print: out, startedAt, turnsUsed, toolGuard });
+  const run = await runtime.run({ pack, engine, input: input!, effort, prompt, paths, luna: withDelegate(luna, delegating), dry: DRY, emit, delegate: delegating?.tool ?? null, telemetry, ...(toolGuard && { toolGuard }), judge: pack.kind === "agent" ? mailboxJudge(join(OUT, "checks")) : null });
   // A dry run answers nothing unless the test seam gave it an answer; that one is settled.
   return withChildren(DRY && run.structured === null ? run : settle(run, pack), delegating);
 }

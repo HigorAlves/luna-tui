@@ -47,6 +47,10 @@
       "development": "./src/github/index.ts",
       "default": "./dist/github/index.mjs"
     },
+    "./guard": {
+      "development": "./src/guard/index.ts",
+      "default": "./dist/guard/index.mjs"
+    },
     "./jira": {
       "development": "./src/jira/index.ts",
       "default": "./dist/jira/index.mjs"
@@ -113,6 +117,7 @@
       "./egress": "./dist/egress/index.mjs",
       "./engines": "./dist/engines/index.mjs",
       "./github": "./dist/github/index.mjs",
+      "./guard": "./dist/guard/index.mjs",
       "./jira": "./dist/jira/index.mjs",
       "./packs": "./dist/packs/index.mjs",
       "./plan": "./dist/plan/index.mjs",
