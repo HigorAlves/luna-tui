@@ -80,6 +80,29 @@ describe("RepoMap.checkouts", () => {
   });
 });
 
+describe("RepoMap three levels down", () => {
+  it("finds a checkout three folders down (a/b/repo) and none four folders down (a/b/c/repo)", async () => {
+    const root = reposDir();
+    mkdirSync(join(root, "a", "b", "c"), { recursive: true });
+    const repo = gitRepo(join(root, "a", "b"), "repo", "https://github.com/owner/repo.git");
+    gitRepo(join(root, "a", "b", "c"), "deep", "https://github.com/owner/deep.git");
+    const map = new RepoMap({ exec: processPort.exec, map: {}, reposDir: root });
+    expect(await map.resolve("owner/repo")).toBe(repo);
+    expect(await map.resolve("owner/deep")).toBeNull();
+  });
+
+  it("skips hidden folders and the SKIP set on the way down", async () => {
+    const root = reposDir();
+    mkdirSync(join(root, ".hidden", "b"), { recursive: true });
+    mkdirSync(join(root, "node_modules", "b"), { recursive: true });
+    gitRepo(join(root, ".hidden", "b"), "h", "https://github.com/owner/h.git");
+    gitRepo(join(root, "node_modules", "b"), "n", "https://github.com/owner/n.git");
+    const map = new RepoMap({ exec: processPort.exec, map: {}, reposDir: root });
+    expect(await map.resolve("owner/h")).toBeNull();
+    expect(await map.resolve("owner/n")).toBeNull();
+  });
+});
+
 describe("RepoMap two levels down", () => {
   it("finds a checkout in a folder of checkouts (projects/orc) but does not descend into a checkout", async () => {
     const root = reposDir();

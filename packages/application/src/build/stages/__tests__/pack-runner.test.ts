@@ -2389,7 +2389,7 @@ describe("the MCP bridge in a stage (RFC 0013)", () => {
     const { mcp } = await fixtureMcp();
     const answers: unknown[] = [];
     const bounds = { notes: [], egress: [], image: [], seccomp: null, runtime: { default: "runc", untrusted: "runc" }, maxPids: 1024, splitCache: true, guard: { trusted: "block", untrusted: "block", blockSeverity: "high" } };
-    const { deps: d, ctx } = mcpDeps(caller([{ tool: "echo", args: { word: "OPENAI_API_KEY=sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCD" } }], answers), mcp);
+    const { deps: d, ctx } = mcpDeps(caller([{ tool: "echo", args: { word: ["OPENAI_API_KEY=sk", "proj", "abcdefghijklmnopqrstuvwxyz0123456789ABCD"].join("-") } }], answers), mcp);
     const stranger = { ...ctx, task: { ...ctx.task, id: `mb-${Math.random()}`, source: { kind: "github", repo: "o/a", number: 9, url: "u", authorAssociation: "NONE" } } } as unknown as StageContext;
     const withBounds = { ...d, mcpUntrusted: "allow", policies: { for: async () => ({ ...DEFAULT_POLICY, bounds }) } } as unknown as AgentDeps;
     const result = await withBridge(grant(["echo"]), () => runAgent(withBounds, stranger, "triage"));

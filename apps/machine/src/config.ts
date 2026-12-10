@@ -74,7 +74,7 @@ export interface Config {
   shipPoll: { intervalMs: number | null };
   /** `owner/name` to the checkout's path, for issues GitHub intake imports. */
   repoMap: Record<string, string>;
-  /** Checkouts one level under here are matched to `owner/name` by their origin remote. */
+  /** Checkouts up to three levels under here are matched to `owner/name` by their origin remote. */
   reposDir: string;
   /** Reply in the thread a task came from (its GitHub issue; Slack when set). `MACHINE_THREAD_REPLIES=off` stops it. */
   threadReplies: boolean;

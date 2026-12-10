@@ -1,6 +1,6 @@
 // Where a GitHub repo lives on this machine. GitHub intake creates tasks for `owner/name`;
 // a real stage needs the checkout's path. `MACHINE_REPO_MAP` says so outright; otherwise
-// the checkouts one level under `MACHINE_REPOS_DIR` are matched by their `origin` remote.
+// the checkouts up to three levels under `MACHINE_REPOS_DIR` are matched by their `origin` remote.
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -18,8 +18,8 @@ export interface RepoMapOptions {
   file?: string;
 }
 
-/** How deep under the repos dir the scan looks: `Developer/projects/orc` is two. */
-const SCAN_DEPTH = 2;
+/** How deep under the repos dir the scan looks: `Developer/projects/orc` is two, `Developer/work/orchid/app` three. */
+const SCAN_DEPTH = 3;
 const SKIP = new Set(["node_modules", "target", "dist", "build", "vendor"]);
 
 /** `owner/name` from a GitHub remote URL (ssh or https, with or without .git), github.com being its whole host; null for anything else. */
