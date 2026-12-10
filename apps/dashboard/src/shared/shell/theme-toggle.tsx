@@ -1,24 +1,25 @@
 "use client"
 
-import { Button } from "@hardness/ui/components/button"
-import { Moon, Sun } from "lucide-react"
+import { ThemeToggleButton, type ThemeToggleTheme } from "@hardness/ui/components/theme-toggle-button"
 import { useTheme } from "next-themes"
+import { useHydrated } from "@/shared/hooks/use-hydrated"
 
 /**
- * Flips light and dark. The theme is unknown on the server, so nothing rendered may depend on it:
- * the label is fixed and the icon swaps with the `dark:` variant, not with `resolvedTheme`.
+ * The animated light/dark switch (shadcn.io Theme Toggle Button). The theme is unknown on the server,
+ * so until hydration ends the button renders with its icon hidden and no theme; then it shows the
+ * browser's theme and the sun turns into the moon from there.
  */
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme()
+  const hydrated = useHydrated()
+  const theme = hydrated ? (resolvedTheme as ThemeToggleTheme | undefined) : undefined
+
   return (
-    <Button
+    <ThemeToggleButton
       variant="ghost"
-      size="icon"
-      aria-label="Toggle theme"
-      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-    >
-      <Sun aria-hidden="true" className="hidden dark:block" />
-      <Moon aria-hidden="true" className="dark:hidden" />
-    </Button>
+      theme={theme}
+      onThemeChange={setTheme}
+      className={hydrated ? undefined : "[&_[data-slot=theme-toggle-button-icon]]:invisible"}
+    />
   )
 }

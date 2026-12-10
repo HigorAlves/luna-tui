@@ -1,29 +1,44 @@
-import { render, screen } from "@testing-library/react"
+import { act, screen } from "@testing-library/react"
+import { hydrateRoot } from "react-dom/client"
+import { renderToString } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ThemeToggle } from "../../theme-toggle"
 
 const theme = vi.hoisted(() => ({ resolvedTheme: undefined as string | undefined, setTheme: vi.fn() }))
 vi.mock("next-themes", () => ({ useTheme: () => theme }))
 
+/** Renders on the "server" (theme unknown), then hydrates in a "browser" that knows it. */
+async function hydrateIn(clientTheme: string) {
+  theme.resolvedTheme = undefined
+  const container = document.createElement("div")
+  container.innerHTML = renderToString(<ThemeToggle />)
+  document.body.appendChild(container)
+  theme.resolvedTheme = clientTheme
+  const errors: unknown[] = []
+  await act(async () => {
+    hydrateRoot(container, <ThemeToggle />, { onRecoverableError: (e) => errors.push(e) })
+  })
+  return errors
+}
+
 describe("ThemeToggle", () => {
-  beforeEach(() => theme.setTheme.mockClear())
-
-  // The server renders before the theme is known; the label must not change once it is, or hydration fails.
-  it("has the same accessible name before and after the theme resolves", () => {
-    theme.resolvedTheme = undefined
-    const { unmount } = render(<ThemeToggle />)
-    const before = screen.getByRole("button").getAttribute("aria-label")
-    unmount()
-
-    theme.resolvedTheme = "dark"
-    render(<ThemeToggle />)
-    expect(screen.getByRole("button")).toHaveAttribute("aria-label", before)
+  beforeEach(() => {
+    theme.setTheme.mockClear()
+    document.body.innerHTML = ""
   })
 
-  it("switches dark to light", () => {
-    theme.resolvedTheme = "dark"
-    render(<ThemeToggle />)
-    screen.getByRole("button").click()
+  it("hydrates without a mismatch when the browser is in dark mode", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
+    const errors = await hydrateIn("dark")
+    expect(errors).toEqual([])
+    expect(consoleError).not.toHaveBeenCalled()
+    consoleError.mockRestore()
+  })
+
+  it("shows the browser's theme once hydrated and switches dark to light", async () => {
+    await hydrateIn("dark")
+    const button = screen.getByRole("button", { name: "Switch to light theme" })
+    await act(async () => button.click())
     expect(theme.setTheme).toHaveBeenCalledWith("light")
   })
 })
