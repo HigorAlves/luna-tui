@@ -187,7 +187,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     if (error instanceof DraftNeedsRepoError) return fail(c, 422, "needs_repository", error.message);
     if (error instanceof TicketNotFound) return fail(c, 404, "not_found", error.message);
     // A refusal that is a safety hold keeps its own code. It is a subclass of `TicketRefusal`, so the code asks for it first.
-    if (error instanceof HeldSafetyError) return fail(c, 409, "held_safety", error.message);
+    if (error instanceof HeldSafetyError) return fail(c, 409, "held_safety", error.message, error.reason ? { reason: error.reason } : {});
     if (error instanceof NotHeldError) return fail(c, 409, "not_held", error.message);
     if (error instanceof NotScreenedError) return fail(c, 409, "not_screened", error.message);
     if (error instanceof SafetyChangedError) return fail(c, 409, "safety_changed", error.message);

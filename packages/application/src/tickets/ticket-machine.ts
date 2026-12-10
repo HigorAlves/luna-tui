@@ -24,6 +24,7 @@ import { type SizeDecision, type SizedCard, similarCards, sizeContextOf, sizeDec
 import { type ValidityDeps, checkValidity } from "./ticket-validity.ts";
 import { Fence, type Pass } from "@application/ops/fence.ts";
 import { joinedPass } from "@application/jira/joined-pass.ts";
+import { SiteRequiredError } from "@application/jira/jira.ts";
 import type { NewTask } from "@application/pipeline/pipeline.ts";
 import type { TicketRow, TicketStore, Tickets } from "./tickets.ts";
 
@@ -889,17 +890,32 @@ function heldGuard(row: TicketRow): void {
 /**
  * The lookups of the pipeline by the source of a card. They are the second line of the screen, at the one place where every card is made.
  * `sourceHeld` is true while the ticket behind the source is held or archived.
+ * It is `site_required` for a bare Jira key that two sites hold: the machine cannot tell which ticket the source names, so it holds the source.
  * `sourceReleased` is true while a person has released it. The card then runs untrusted, whatever made it: a tap or an auto intake.
  */
-export function sourceLookups(store: Pick<TicketStore, "get">): { sourceHeld: (source: TaskSource | null) => Promise<boolean>; sourceReleased: (source: TaskSource | null) => Promise<boolean> } {
+export function sourceLookups(store: Pick<TicketStore, "get">): { sourceHeld: (source: TaskSource | null) => Promise<boolean | "site_required">; sourceReleased: (source: TaskSource | null) => Promise<boolean> } {
   return {
     sourceHeld: async (source) => {
       const id = ticketIdOfSource(source);
-      return id !== null && holding((await store.get(id))?.machineStatus);
+      if (id === null) return false;
+      try {
+        return holding((await store.get(id))?.machineStatus);
+      } catch (error) {
+        // Fail closed: a key that two sites hold names no one ticket.
+        if (error instanceof SiteRequiredError) return "site_required";
+        throw error;
+      }
     },
     sourceReleased: async (source) => {
       const id = ticketIdOfSource(source);
-      return id !== null && ((await store.get(id))?.machineLinks.some((l) => l.kind === "safety_released") ?? false);
+      if (id === null) return false;
+      try {
+        return (await store.get(id))?.machineLinks.some((l) => l.kind === "safety_released") ?? false;
+      } catch (error) {
+        // `sourceHeld` holds this source, so nothing reads the release of a key that two sites hold.
+        if (error instanceof SiteRequiredError) return false;
+        throw error;
+      }
     },
   };
 }

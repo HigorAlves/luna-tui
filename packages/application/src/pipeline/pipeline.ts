@@ -264,8 +264,8 @@ export interface NewTask extends Omit<CardFieldsInput, "source">, PlanFieldsInpu
 export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings">;
 
 export interface PipelineOptions {
-  /** The second line of the ticket safety screen. It answers true when the safety screen holds the ticket behind a source, so the pipeline makes no card from it. */
-  sourceHeld?: (source: TaskSource | null) => Promise<boolean>;
+  /** The second line of the ticket safety screen. It answers true when the safety screen holds the ticket behind a source, so the pipeline makes no card from it. It answers `site_required` for a bare Jira key that two sites hold. */
+  sourceHeld?: (source: TaskSource | null) => Promise<boolean | "site_required">;
   /** True when a person released the ticket behind a source from the safety hold. The pipeline stores every card made from it with `safetyReleased` on its source, so the card runs untrusted, whatever made it. */
   sourceReleased?: (source: TaskSource | null) => Promise<boolean>;
   /** The task store; main passes the Postgres one (with the stream's change log), a test passes the same over its database. */
@@ -822,7 +822,9 @@ export class Pipeline {
   }
 
   private async refuseHeld(source: TaskSource | null | undefined): Promise<void> {
-    if (this.sourceHeld && (await this.sourceHeld(source ?? null))) throw new HeldSafetyError(heldKeyOf(source));
+    const held = this.sourceHeld ? await this.sourceHeld(source ?? null) : false;
+    if (held === "site_required") throw new HeldSafetyError(heldKeyOf(source), "held: name the Jira site of this key", "site_required");
+    if (held) throw new HeldSafetyError(heldKeyOf(source));
   }
 
   private newRow(input: NewTask): NewTaskRow {

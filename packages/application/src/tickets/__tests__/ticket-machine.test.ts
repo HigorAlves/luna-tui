@@ -1132,6 +1132,25 @@ describe("the safety screen", () => {
     await pipeline.shutdown();
   });
 
+  it("a bare Jira key that two sites hold is held as site_required: the pipeline answers HeldSafetyError, never SiteRequiredError", async () => {
+    const { store } = setup();
+    await store.read(ticket({ permalink: "https://a.atlassian.net/browse/PAY-12" }));
+    await store.read(ticket({ permalink: "https://b.atlassian.net/browse/PAY-12" }));
+    const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, ...sourceLookups(store) });
+    const bare = { kind: "jira" as const, key: "PAY-12", url: "no-site", issueType: null };
+    expect(await sourceLookups(store).sourceHeld(bare)).toBe("site_required");
+    expect(await sourceLookups(store).sourceReleased(bare)).toBe(false);
+    for (const make of [() => pipeline.createTask({ title: "t", source: bare }), () => pipeline.createTaskOnce({ title: "t", source: bare }, "k1")]) {
+      const error = await make().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(HeldSafetyError);
+      expect((error as HeldSafetyError).reason).toBe("site_required");
+      expect((error as Error).message).toBe("held: name the Jira site of this key");
+    }
+    // With its site named, the key is the one ticket and goes on.
+    expect((await pipeline.createTask({ title: "t", source: { ...bare, site: "a.atlassian.net" } })).source).toMatchObject({ key: "PAY-12" });
+    await pipeline.shutdown();
+  });
+
   it("an archived ticket whose text changes is screened again and, when safe, goes on", async () => {
     const answers = { current: injected as Record<string, { value: boolean; p: number }> };
     const { machine, store, screenDecide } = setup({ screen: {} });
