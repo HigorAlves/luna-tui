@@ -1,7 +1,8 @@
 // The build watch follows an implementing run's /out while its container runs. The container
 // cannot push and the machine reads the ledger only after the run, so a slice that turned
 // committed is handed to `onCommitted` as it lands.
-import { isPlainRepoPath, GUARD_MAILBOX, GuardRequest, type GuardAnswer, type CheckContext, type DecisionOverrides, type LedgerSlice, Ledger, PACKS, Slice, confidenceOf, CHECKS_DIR, STAGE_FILE, REDIRECT_MAX } from "@hardness/contracts";
+import { createHash } from "node:crypto";
+import { isPlainRepoPath, GUARD_MAILBOX, guardRequestCanon, GuardRequest, type GuardAnswer, type CheckContext, type DecisionOverrides, type LedgerSlice, Ledger, PACKS, Slice, confidenceOf, CHECKS_DIR, STAGE_FILE, REDIRECT_MAX } from "@hardness/contracts";
 import { constants, opendirSync } from "node:fs";
 import { copyFile, lstat, mkdir, open, opendir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { join, sep } from "node:path";
@@ -251,6 +252,8 @@ export const MAX_PICK_REQUESTS = 12;
 /** Guard requests answered by the judge per run. Past it the watch blocks the call itself. */
 export const MAX_GUARD_REQUESTS = 12;
 /** What the watch says past the cap. The same words as the judge's own decline (`JUDGE_DECLINED`), kept here so the build folder does not import the sandbox folder. */
+/** The sha256 (hex) of the request the machine judged. */
+const guardRequestHash = (request: GuardRequest): string => createHash("sha256").update(guardRequestCanon(request)).digest("hex");
 const GUARD_DECLINED = "the judge declined this call";
 /** Slot requests answered per run: an agent tests often. Past it the factory runs commands as today. */
 export const MAX_SLOT_REQUESTS = 600;
@@ -266,7 +269,7 @@ const HELPER_REQUEST_NAME = /^helper-request-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const PICK_REQUEST_NAME = /^pick-request-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const SLOT_REQUEST_NAME = /^slot-request-([0-9a-f]{8})-(\d{1,5})\.json$/;
 const SLOT_RELEASE_NAME = /^slot-release-([0-9a-f]{8})-(\d{1,5})\.json$/;
-const GUARD_REQUEST_NAME = new RegExp(`^${GUARD_MAILBOX.request}-([0-9a-f]{8})-(\\d{1,4})\\.json$`);
+const GUARD_REQUEST_NAME = new RegExp(`^${GUARD_MAILBOX.request}-([0-9a-f]{8})-(\\d{1,10})\\.json$`);
 const GUARD_BLOCK_NAME = new RegExp(`^${GUARD_MAILBOX.block}-([0-9a-f]{8})-(\\d{1,4})\\.json$`);
 const PICK_ACK_NAME = /^pick-ack-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const COMMIT_ID = /^[0-9a-f]{40}$/;
@@ -708,8 +711,9 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
       const parsed = GuardRequest.safeParse(body);
       return parsed.success && parsed.data.nonce === nonce && parsed.data.n === n ? parsed.data : null;
     },
-    handle: (r) => options.onGuardRequest!(r),
-    capped: () => ({ verdict: "block", reason: GUARD_DECLINED }) satisfies GuardAnswer,
+    // The answer names the request the machine judged, so the factory takes it only for the body it wrote.
+    handle: async (r) => ({ ...(await options.onGuardRequest!(r)), requestHash: guardRequestHash(r) }) satisfies GuardAnswer,
+    capped: (r) => ({ verdict: "block", reason: GUARD_DECLINED, requestHash: guardRequestHash(r) }) satisfies GuardAnswer,
   });
   /** The block notices: new names only. A notice from an earlier container is in the folder at the start and is never read. */
   const noticesSeen = new Set<string>(options.onGuardBlock ? loopNames(checkNamesNow(options.outDir), GUARD_BLOCK_NAME).map((r) => r.name) : []);

@@ -6,7 +6,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { CheckContext } from "@hardness/contracts";
+import { type CheckContext, guardRequestCanon } from "@hardness/contracts";
+import { createHash } from "node:crypto";
 
 import { type Learned, tagged } from "@application/agents/decision-truth.ts";
 import type { HelperAnswer, McpAnswer, PickAnswer, SlotAnswer } from "../build-watch.ts";
@@ -1268,7 +1269,7 @@ describe("the guard mailbox", () => {
     const watch = buildWatch({ outDir: out, every: 2_000, onCommitted: async () => {}, guardAnswers: answers, onGuardRequest: async (r) => (seen.push(r), { verdict: "allow", reason: "Allowed by the judge." }) });
     put(out, `guard-request-${NONCE}-1.json`, ask(1));
     const started = Date.now();
-    expect(await waitFor(file(answers, `guard-answer-${NONCE}-1.json`))).toEqual({ verdict: "allow", reason: "Allowed by the judge." });
+    expect(await waitFor(file(answers, `guard-answer-${NONCE}-1.json`))).toEqual({ verdict: "allow", reason: "Allowed by the judge.", requestHash: createHash("sha256").update(guardRequestCanon(ask(1) as never)).digest("hex") });
     expect(Date.now() - started).toBeLessThan(1_000);
     await watch.stop();
     expect(seen).toEqual([ask(1)]);
@@ -1296,7 +1297,7 @@ describe("the guard mailbox", () => {
     const watch = buildWatch({ outDir: out, every: 2, onCommitted: async () => {}, guardAnswers: answers, onGuardRequest: async (r) => (seen.push(r.n), { verdict: "allow", reason: "ok" }) });
     for (let n = 1; n <= MAX_GUARD_REQUESTS + 1; n++) put(out, `guard-request-${NONCE}-${n}.json`, ask(n));
     const last = file(answers, `guard-answer-${NONCE}-${MAX_GUARD_REQUESTS + 1}.json`);
-    expect(await waitFor(last)).toEqual({ verdict: "block", reason: "the judge declined this call" });
+    expect(await waitFor(last)).toMatchObject({ verdict: "block", reason: "the judge declined this call", requestHash: expect.stringMatching(/^[0-9a-f]{64}$/) });
     await watch.stop();
     expect(seen).toHaveLength(MAX_GUARD_REQUESTS);
   }, 20_000);

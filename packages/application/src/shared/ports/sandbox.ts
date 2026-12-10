@@ -44,7 +44,7 @@ export class GuardStartError extends Error {
 /** One run's entry to the judge for the factory's guard requests (RFC 0012, Track C). Its calls count with the run's SafeAgents token. */
 export interface RunGuardJudge {
   /** `taskText` is the machine's own copy of the task, never the container's. The answer is always a verdict. */
-  review(request: GuardRequest, taskText: string): Promise<GuardAnswer>;
+  review(request: GuardRequest, taskText: string): Promise<Omit<GuardAnswer, "requestHash">>;
   /** Ends the run's hold on the count. Call it once, when the run ends. */
   close(): void;
 }
