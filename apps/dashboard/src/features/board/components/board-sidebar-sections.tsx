@@ -9,7 +9,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@hardness/ui/components/sidebar"
-import { Bookmark, Copy, Flag, FolderPlus, Hand, LayoutDashboard, type LucideIcon, PlayCircle } from "lucide-react"
+import { Bookmark, Copy, Flag, FolderPlus, LayoutDashboard, type LucideIcon, PlayCircle } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useBoard } from "../hooks/use-board"
@@ -18,10 +18,9 @@ import type { BoardView } from "../types"
 
 const VIEW_ICON: Record<BoardView["icon"], LucideIcon> = {
   everything: LayoutDashboard,
-  waiting: Hand,
   agents: PlayCircle,
   due: Flag,
-  hooks: Bookmark,
+  saved: Bookmark,
 }
 
 /** The board's own sidebar sections, under the main nav: Views, Projects, Templates and New project. Selections live in the URL. */
@@ -61,7 +60,7 @@ export function BoardSidebarSections() {
                   <SidebarMenuButton isActive={active} tooltip={v.name} render={<Link href={href("view", v.id)} aria-current={active ? "page" : undefined} />}>
                     <Icon aria-hidden="true" />
                     <span>{v.name}</span>
-                    <SidebarMenuBadge>{v.count}</SidebarMenuBadge>
+                    <SidebarMenuBadge>{/* the sidebar implementer computes counts */}</SidebarMenuBadge>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               )

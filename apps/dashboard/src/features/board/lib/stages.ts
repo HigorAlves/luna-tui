@@ -1,6 +1,6 @@
-import type { Stage, StageGroupName, StageId, Task } from "../types"
+import type { Project, Stage, StageGroupName, StageId, Task } from "../types"
 
-/** The eight fixed stages (canvas: Board — the eight stages). The stages can't be edited; Start prompts and limits can. */
+/** The eight fixed stages, as luna-notch ships them (BoardStage.swift). The stages can't be edited; Start prompts and limits can. */
 export const STAGES: Stage[] = [
   {
     id: "intake",
@@ -34,7 +34,7 @@ export const STAGES: Stage[] = [
     id: "build",
     name: "Build",
     group: "Make",
-    what: "The agent works the criteria. The band turns; the frame shows when it needs you.",
+    what: "The agent works the criteria.",
     startSends: "The recipe's first prompt",
     movesOut: "The recipe's doneWhen",
     autoOut: "recipe · PR found",
@@ -44,7 +44,7 @@ export const STAGES: Stage[] = [
     id: "verify",
     name: "Verify",
     group: "Make",
-    what: "Tests, CI and review on the PR. A PR first found lands here.",
+    what: "Tests, CI and review on the pull request. A pull request first found lands here.",
     startSends: "The job: failing checks, review comments, conflicts",
     movesOut: "Checks green",
     autoOut: "checks green",
@@ -62,7 +62,7 @@ export const STAGES: Stage[] = [
     id: "ship",
     name: "Ship",
     group: "Ship",
-    what: "Ready to merge, review asked. You merge from Git, after a confirmation; never an agent.",
+    what: "Ready to merge, review asked. You merge on GitHub; never an agent.",
     startSends: "Your Ship prompt (never merges)",
     movesOut: "PR merged on GitHub",
     autoOut: "merged",
@@ -70,8 +70,8 @@ export const STAGES: Stage[] = [
   {
     id: "done",
     name: "Done",
-    group: null,
-    what: "Folded to a rail by default. Fades after the Done window.",
+    group: "Ship",
+    what: "Merged, or ticked done. Fades after the Done window.",
     movesIn: "Merged, or your tick",
     startSends: "Not started from here",
   },
@@ -107,4 +107,43 @@ export function boardSummary(tasks: Task[]): string {
   const waiting = open.filter(waitsOnYou).length
   const working = open.filter((t) => t.state === "working").length
   return [`${open.length} open`, `${waiting} waiting on you`, plural(working, "agent working", "agents working")].join(" · ")
+}
+
+type ProjectRules = Pick<Project, "skipsTriage" | "skipsEvidence">
+
+const ORDER = STAGES.map((s) => s.id)
+
+/** Approve is offered from Triage, or from Intake when the project skips Triage (BoardLogic.canApprove). */
+export function canApprove(task: Task, project: ProjectRules | undefined): boolean {
+  return task.stage === "triage" || (task.stage === "intake" && Boolean(project?.skipsTriage))
+}
+
+export type Placement =
+  | { ok: true; to: StageId; via?: "approve" | "looks-right"; hint: string }
+  | { ok: false; hint: string }
+
+/**
+ * The one gate for your moves: drag, Move to, the stage keys, the bulk bar (BoardLogic.placement). Approved only
+ * through Approve, Ship only through Looks right (or from Verify when the project skips Evidence), a card leaving
+ * Done goes back to Intake, and every other stage takes any card, forward or back. `hint` is what the target
+ * column's header says while the card is held over it.
+ */
+export function placement(task: Task, target: StageId, project: ProjectRules | undefined): Placement {
+  const from = STAGE_BY_ID[task.stage].name
+  if (target === task.stage) return { ok: false, hint: "" }
+  if (task.stage === "done") return { ok: true, to: "intake", hint: `${from} → Intake · back` }
+  if (target === "approved") {
+    return canApprove(task, project)
+      ? { ok: true, to: "approved", via: "approve", hint: `${from} → Approved · approves it` }
+      : { ok: false, hint: `${from} → Approved · only Approve` }
+  }
+  if (target === "ship") {
+    if (task.stage === "evidence") return { ok: true, to: "ship", via: "looks-right", hint: `${from} → Ship · looks right` }
+    if (task.stage === "verify" && project?.skipsEvidence) return { ok: true, to: "ship", hint: `${from} → Ship` }
+    return { ok: false, hint: `${from} → Ship · only Looks right` }
+  }
+  const to = STAGE_BY_ID[target].name
+  if (target === "done") return { ok: true, to: "done", hint: `${from} → Done · completes it` }
+  const back = ORDER.indexOf(target) < ORDER.indexOf(task.stage)
+  return { ok: true, to: target, hint: `${from} → ${to}${back ? " · back" : ""}` }
 }

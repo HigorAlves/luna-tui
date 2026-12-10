@@ -45,7 +45,54 @@ describe("board service (in memory)", () => {
     await expect(service.answerAgent("LUNA-45", "allow")).rejects.toThrow("LUNA-45 asks nothing")
   })
 
-  it("marks a task's evidence seen", async () => {
-    expect((await service.markEvidenceSeen("LUNA-42")).evidence).toEqual({ shots: 4, seen: true })
+  it("moves only through the gate: refuses Build → Approved, sends a card leaving Done to Intake", async () => {
+    await expect(service.moveTask("LUNA-45", "approved")).rejects.toThrow("Build → Approved · only Approve")
+    expect((await service.moveTask("LUNA-28", "build")).stage).toBe("intake")
+  })
+
+  it("approves from Triage, and dropping on Approved approves", async () => {
+    expect((await service.approve("LUNA-48")).stage).toBe("approved")
+    await expect(service.approve("LUNA-51")).rejects.toThrow("LUNA-51 can't be approved")
+  })
+
+  it("Looks right takes an Evidence card to Ship", async () => {
+    expect((await service.looksRight("LUNA-42")).stage).toBe("ship")
+  })
+
+  it("marks done and not done: done stamps the time, not done goes back to Intake", async () => {
+    const done = await service.setDone("LUNA-51", true)
+    expect(done.stage).toBe("done")
+    expect(done.doneAt).toBeTruthy()
+    expect((await service.setDone("LUNA-51", false)).stage).toBe("intake")
+  })
+
+  it("deletes and restores a task in its place", async () => {
+    const before = (await service.getBoard()).tasks.map((t) => t.id)
+    const removed = await service.deleteTasks(["LUNA-52", "PAN-8"])
+    expect((await service.getBoard()).tasks.some((t) => t.id === "LUNA-52")).toBe(false)
+    await service.restoreTasks(removed)
+    expect((await service.getBoard()).tasks.map((t) => t.id)).toEqual(before)
+  })
+
+  it("sets priority and project, and duplicates a task in Intake", async () => {
+    expect((await service.setPriority("LUNA-51", "high")).priority).toBe("high")
+    expect((await service.setProject("LUNA-51", "pandacode")).projectId).toBe("pandacode")
+    const copy = await service.duplicate("LUNA-45")
+    expect(copy).toMatchObject({ stage: "intake", title: "Hook state hardening", state: "idle" })
+    expect(copy.id).not.toBe("LUNA-45")
+  })
+
+  it("Hold stops an auto-approval; Undo takes Luna's approval back to Triage", async () => {
+    expect((await service.hold("LUNA-48")).approvesAt).toBeUndefined()
+    await service.approve("LUNA-48")
+    expect((await service.undoApprove("LUNA-47")).stage).toBe("triage")
+  })
+
+  it("saves a view under a free name and deletes it", async () => {
+    const view = await service.saveView("Bugs", "type=bug")
+    expect((await service.getBoard()).views.at(-1)).toEqual(view)
+    await expect(service.saveView("Everything", "x=1")).rejects.toThrow("“Everything” is taken")
+    await service.deleteView(view.id)
+    expect((await service.getBoard()).views.some((v) => v.id === view.id)).toBe(false)
   })
 })

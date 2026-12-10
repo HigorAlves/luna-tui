@@ -1,7 +1,7 @@
 import { STAGES } from "../lib/stages"
 import type { Actor, Board, FoundRepo, StageId, Task, TimelineStage } from "../types"
 
-/** The board as the Luna UI Study canvas draws it ("Proposed — the board, fixed stages"). Replaced by the API later. */
+/** The board as luna-notch draws it (the canvas's tasks, the notch's rules and states). Replaced by the API later. */
 
 const YOU: Actor = { kind: "you", name: "You", initials: "HA" }
 const CLAUDE: Actor = { kind: "agent", name: "Claude Code", initials: "CC" }
@@ -80,6 +80,8 @@ const HOOK_STATE: Task = task({
     progress: 0.6,
   },
   jira: { key: "PLAT-412", status: "In progress" },
+  engine: "Opus 5.5",
+  repeat: "Does not repeat",
   branch: "bug/PLAT-412",
   runsOn: "Opus 5.5 · High · Standard",
   harness: "The project's recipe",
@@ -146,7 +148,7 @@ const HOOK_STATE: Task = task({
 })
 
 const OPEN: Task[] = [
-  task({ id: "LUNA-51", title: "Notch sometimes stays open after a terminal answer", stage: "intake", projectId: "luna-notch", type: "bug" }),
+  task({ id: "LUNA-51", title: "Notch sometimes stays open after a terminal answer", stage: "intake", projectId: "luna-notch", type: "bug", rolledOver: 1 }),
   task({ id: "LUNA-52", title: "Dark DMG background for the beta", stage: "intake", projectId: "site" }),
   task({ id: "PAN-8", title: "Warm agent pool size setting", stage: "intake", projectId: "pandacode", type: "feature" }),
   task({
@@ -159,7 +161,7 @@ const OPEN: Task[] = [
     type: "feature",
     estimate: "3h",
     criteria: criteria(4),
-    line: "Ready for your approval",
+    approvesAt: "10:57",
   }),
   task({
     id: "LUNA-49",
@@ -168,10 +170,30 @@ const OPEN: Task[] = [
     state: "working",
     projectId: "luna-notch",
     line: "Claude Code · writing criteria",
+    unread: true,
     agent: { label: "Working", phase: "writing criteria", step: "Read the brief", elapsed: "4m", spentUsd: 0.08, budgetUsd: 5, progress: 0.3 },
   }),
-  task({ id: "LUNA-47", title: "Session window redesign", stage: "approved", state: "ready", projectId: "luna-notch", type: "feature", estimate: "1d", criteria: criteria(6) }),
-  task({ id: "PAN-6", title: "Steering queue shows who it waits for", stage: "approved", state: "ready", projectId: "pandacode", estimate: "2h" }),
+  task({
+    id: "LUNA-47",
+    title: "Session window redesign",
+    stage: "approved",
+    state: "ready",
+    projectId: "luna-notch",
+    type: "feature",
+    estimate: "1d",
+    criteria: criteria(6),
+    approvedByLuna: "10:42",
+    startLine: "Approved's prompt · Claude Code",
+  }),
+  task({
+    id: "PAN-6",
+    title: "Steering queue shows who it waits for",
+    stage: "approved",
+    state: "ready",
+    projectId: "pandacode",
+    estimate: "2h",
+    startLine: "Approved's prompt · Codex",
+  }),
   HOOK_STATE,
   task({
     id: "LUNA-44",
@@ -181,7 +203,8 @@ const OPEN: Task[] = [
     projectId: "luna-notch",
     type: "feature",
     ask: "Wants to run xcodebuild test",
-    line: "Wants to run xcodebuild test",
+    line: "Codex · wants to run xcodebuild test",
+    clock: { text: "52m of 1h", tone: "warn" },
     agent: { label: "Waiting on you", phase: "phase 2 of 4, tests", step: "Run xcodebuild test", elapsed: "42m", spentUsd: 0.9, budgetUsd: 5, progress: 0.45 },
     activity: [{ id: "a1", actor: CODEX, text: "asks to run xcodebuild test -only-testing:AssistantTests", at: "10:31", kind: "event" }],
   }),
@@ -193,8 +216,9 @@ const OPEN: Task[] = [
     projectId: "luna-notch",
     type: "bug",
     checksFailing: 2,
+    github: "checks-failing",
     pr: { number: 28, status: "CI" },
-    line: "PR #28 · Start fixes them",
+    line: "PR #28",
   }),
   task({
     id: "LUNA-42",
@@ -204,8 +228,6 @@ const OPEN: Task[] = [
     projectId: "luna-notch",
     type: "feature",
     criteria: criteria(4, 4),
-    evidence: { shots: 4, seen: false },
-    line: "4/4 criteria · seen by you: no",
   }),
   task({
     id: "LUNA-40",
@@ -215,7 +237,8 @@ const OPEN: Task[] = [
     projectId: "luna-notch",
     priority: "urgent",
     pr: { number: 27, status: "Ready to merge" },
-    line: "PR #27 · merge on GitHub",
+    github: "ready-to-merge",
+    line: "PR #27",
   }),
   task({
     id: "LUNA-41",
@@ -224,7 +247,8 @@ const OPEN: Task[] = [
     state: "idle",
     projectId: "luna-notch",
     pr: { number: 29, status: "Review asked" },
-    line: "PR #29 · review asked",
+    github: "review-asked",
+    line: "PR #29",
   }),
 ]
 
@@ -241,22 +265,38 @@ const DONE: Task[] = [
   "GitHub accounts: token sign-in",
   "Board sync after sleep",
   "Shortcut to capture (⌃⌥Q)",
-].map((title, i) => task({ id: `LUNA-${28 + i}`, title, stage: "done", projectId: i % 4 === 3 ? "pandacode" : "luna-notch" }))
+].map((title, i) =>
+  task({
+    id: `LUNA-${28 + i}`,
+    title,
+    stage: "done",
+    projectId: i % 4 === 3 ? "pandacode" : "luna-notch",
+    // The first five fall inside the Done window ("This week"); the rest show under "All".
+    doneAt: new Date(Date.now() - (i < 5 ? i + 1 : 10 + i) * 86_400_000).toISOString(),
+  }),
+)
 
 export const MOCK_BOARD: Board = {
   stages: STAGES,
   tasks: [...OPEN, ...DONE],
   projects: [
-    { id: "luna-notch", name: "luna-notch", color: "#7C5CFF", folder: "~/Developer/projects/luna-notch", status: "10 open · 2 running · 2 waiting" },
-    { id: "pandacode", name: "pandacode", color: "#14C37C", folder: "~/Developer/projects/pandacode", status: "2 open" },
-    { id: "site", name: "site", color: "#D69715", folder: null, status: "1 open · no folder" },
+    { id: "luna-notch", name: "luna-notch", color: "#7C6CF0", folder: "~/Developer/projects/luna-notch", status: "10 open · 2 running · 2 waiting" },
+    {
+      id: "pandacode",
+      name: "pandacode",
+      color: "#2E9E8F",
+      folder: "~/Developer/projects/pandacode",
+      status: "2 open",
+      skipsTriage: true,
+      skipsEvidence: true,
+    },
+    { id: "site", name: "site", color: "#E0803A", folder: null, status: "1 open · no folder" },
   ],
+  // The notch's built-in views; saved views are added after them. "Waiting on you" is the Inbox now.
   views: [
-    { id: "everything", name: "Everything", icon: "everything", count: 13 },
-    { id: "waiting", name: "Waiting on you", icon: "waiting", count: 2 },
-    { id: "agents", name: "Agents working", icon: "agents", count: 2 },
-    { id: "due", name: "Due soon", icon: "due", count: 1 },
-    { id: "hooks", name: "Hooks in flight", icon: "hooks", count: 3 },
+    { id: "everything", name: "Everything", icon: "everything" },
+    { id: "agents", name: "Agents working", icon: "agents" },
+    { id: "due", name: "Due soon", icon: "due" },
   ],
   templates: [{ id: "release-notes", name: "Weekly release notes", estimate: "30m" }],
 }

@@ -26,7 +26,7 @@ cp .env.example .env.local   # then set SHADCNIO_TOKEN
 pnpm dlx shadcn@latest add @shadcnio/ui-sdk/<component>
 ```
 
-Import them as `@hardness/ui/components/<name>`. The Luna tokens (Luna UI Study canvas, Components →
+Import them as `@hardness/ui/components/<name>`. The Luna tokens (as luna-notch ships them; Components →
 Foundations) are in `packages/ui/src/styles/globals.css`. `ui-sdk.css` beside it is generated from the
 preset, so don't edit it by hand. Use the semantic classes (`bg-primary`, `text-muted-foreground`,
 `bg-state-working/15 text-state-working-text`), never raw hex values.

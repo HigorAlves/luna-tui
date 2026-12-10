@@ -1,6 +1,6 @@
 /*
- * Luna design tokens (Luna UI Study canvas, Components → Foundations) mapped onto shadcn's variables.
- * Theme colours follow the buddy (default violet); state colours never change with the theme.
+ * Luna design tokens, as luna-notch ships them (SettingsTheme, WindowChrome, InspectorInk, BotState), mapped onto shadcn's variables.
+ * Theme colours follow the buddy (Luna slate by default); state colours never change with the theme.
  * An app imports this file, then adds `@source` for its own folder.
  */
 @import "tailwindcss";
@@ -11,110 +11,99 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Light: luna-notch's SettingsTheme (the Luna buddy's slate accent), WindowChrome and InspectorInk. */
 :root {
   --radius: 0.5rem; /* 8, card */
 
-  --background: #f7f6fb; /* page */
+  --background: #f5f6f8; /* page */
   --foreground: #1d1d22;
-  --card: #ffffff;
+  --card: #ffffff; /* raised */
   --card-foreground: #1d1d22;
   --popover: #ffffff;
   --popover-foreground: #1d1d22;
-  --primary: #6650c8; /* accent */
-  --primary-foreground: #ffffff;
-  --secondary: rgb(0 0 0 / 0.045); /* tile */
+  --primary: #677492; /* accent: the buddy theme, Luna slate */
+  --primary-foreground: #ffffff; /* onAccent */
+  --secondary: rgb(0 0 0 / 0.035); /* tile */
   --secondary-foreground: #1d1d22;
-  --muted: rgb(0 0 0 / 0.045);
+  --muted: rgb(0 0 0 / 0.035);
   --muted-foreground: #62626c;
-  --accent: rgb(102 80 200 / 0.13); /* accentWash */
-  --accent-foreground: #3f2f99;
-  --destructive: #e5484d;
-  --border: rgb(0 0 0 / 0.07); /* cardStroke */
+  --accent: rgb(103 116 146 / 0.16); /* accentWash */
+  --accent-foreground: #3d4763;
+  --destructive: #fb7570;
+  --border: rgb(0 0 0 / 0.07); /* cardStroke, hairline */
   --input: rgb(0 0 0 / 0.12);
-  --ring: rgb(102 80 200 / 0.55);
+  --ring: rgb(103 116 146 / 0.55);
 
   --body-2: #4a4a55;
-  --link: #5a45bd;
+  --link: #4f5c7d;
 
-  --sidebar: #f1eefa;
-  --sidebar-to: #e8e3f6;
+  --sidebar: #ebeffa; /* sidebarTop */
+  --sidebar-to: #f5f7fc; /* sidebarBottom */
   --sidebar-foreground: #1d1d22;
-  --sidebar-primary: #6650c8;
+  --sidebar-primary: #677492;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgb(102 80 200 / 0.13);
-  --sidebar-accent-foreground: #3f2f99;
+  --sidebar-accent: rgb(103 116 146 / 0.16);
+  --sidebar-accent-foreground: #3d4763;
   --sidebar-border: rgb(0 0 0 / 0.07);
-  --sidebar-ring: rgb(102 80 200 / 0.55);
+  --sidebar-ring: rgb(103 116 146 / 0.55);
 
-  /* State (BotState): fills use the colour at 13–18%, text on a fill the -text shade. */
+  /* State (BotState): the same for every theme. Fills use the colour at 13–18%, text on a fill the -text ink. */
   --state-working: #50abfb;
-  --state-working-text: #1f6fb8;
+  --state-working-text: #1f5e99;
+  --state-thinking: #b888fa;
   --state-approval: #d69715;
-  --state-approval-text: #8a5d00;
+  --state-approval-text: #9a6a00;
   --state-question: #15b9cc;
-  --state-question-text: #0b7884;
+  --state-question-text: #0b6f7b;
   --state-error: #fb7570;
   --state-error-text: #a8322e;
   --state-finished: #14c37c;
   --state-finished-text: #0e7a4e;
+  --state-ratelimit: #f38230;
   --state-idle: #a0a5ac;
   --state-idle-text: #5b6067;
-  --state-p0: #e5484d;
-  --destructive-foreground: var(--state-error-text);
-  --info: var(--state-working);
-  --info-foreground: var(--state-working-text);
-  --success: var(--state-finished);
-  --success-foreground: var(--state-finished-text);
-  --warning: var(--state-approval);
-  --warning-foreground: var(--state-approval-text);
+  --state-p0: #fb7570; /* urgent: the notch's exclamation square */
 }
 
 .dark {
-  --background: #141218;
-  --foreground: #eeedf3;
-  --card: #1c1a22;
-  --card-foreground: #eeedf3;
-  --popover: #221f29;
-  --popover-foreground: #eeedf3;
-  --primary: #8b78e6;
-  --primary-foreground: #ffffff;
-  --secondary: rgb(255 255 255 / 0.06);
-  --secondary-foreground: #eeedf3;
-  --muted: rgb(255 255 255 / 0.06);
-  --muted-foreground: #a3a2ad;
-  --accent: rgb(139 120 230 / 0.2);
-  --accent-foreground: #d4ccff;
-  --destructive: #f2555a;
-  --border: rgb(255 255 255 / 0.09);
+  --background: #19191b;
+  --foreground: #ececf0;
+  --card: rgb(255 255 255 / 0.06);
+  --card-foreground: #ececf0;
+  --popover: #232326;
+  --popover-foreground: #ececf0;
+  --primary: #919ebe;
+  --primary-foreground: #111111;
+  --secondary: rgb(255 255 255 / 0.05);
+  --secondary-foreground: #ececf0;
+  --muted: rgb(255 255 255 / 0.05);
+  --muted-foreground: #a3a3ad;
+  --accent: rgb(145 158 190 / 0.22);
+  --accent-foreground: #d3d9ea;
+  --destructive: #fb7570;
+  --border: rgb(255 255 255 / 0.08);
   --input: rgb(255 255 255 / 0.14);
-  --ring: rgb(139 120 230 / 0.6);
+  --ring: rgb(145 158 190 / 0.6);
 
-  --body-2: #c4c3cc;
-  --link: #a99bf0;
+  --body-2: #c4c4cc;
+  --link: #aab5d3;
 
-  --sidebar: #1a1720;
-  --sidebar-to: #141218;
-  --sidebar-foreground: #eeedf3;
-  --sidebar-primary: #8b78e6;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgb(139 120 230 / 0.2);
-  --sidebar-accent-foreground: #d4ccff;
+  --sidebar: #1f1f22;
+  --sidebar-to: #19191b;
+  --sidebar-foreground: #ececf0;
+  --sidebar-primary: #919ebe;
+  --sidebar-primary-foreground: #111111;
+  --sidebar-accent: rgb(145 158 190 / 0.22);
+  --sidebar-accent-foreground: #d3d9ea;
   --sidebar-border: rgb(255 255 255 / 0.08);
-  --sidebar-ring: rgb(139 120 230 / 0.6);
+  --sidebar-ring: rgb(145 158 190 / 0.6);
 
-  --state-working-text: #8cc8ff;
-  --state-approval-text: #f0c060;
-  --state-question-text: #6fdbe8;
-  --state-error-text: #ff9e9a;
-  --state-finished-text: #5fe0a8;
+  --state-working-text: #8cc6ff;
+  --state-approval-text: #f0be52;
+  --state-question-text: #6ad9e6;
+  --state-error-text: #ff9c97;
+  --state-finished-text: #5bd69c;
   --state-idle-text: #b9bdc3;
-  --destructive-foreground: var(--state-error-text);
-  --info: var(--state-working);
-  --info-foreground: var(--state-working-text);
-  --success: var(--state-finished);
-  --success-foreground: var(--state-finished-text);
-  --warning: var(--state-approval);
-  --warning-foreground: var(--state-approval-text);
 }
 
 @theme inline {
@@ -166,6 +155,8 @@
 
   --color-state-working: var(--state-working);
   --color-state-working-text: var(--state-working-text);
+  --color-state-thinking: var(--state-thinking);
+  --color-state-ratelimit: var(--state-ratelimit);
   --color-state-approval: var(--state-approval);
   --color-state-approval-text: var(--state-approval-text);
   --color-state-question: var(--state-question);

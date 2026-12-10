@@ -58,13 +58,19 @@ export interface Project {
   folder: string | null
   /** e.g. "10 open · 2 running · 2 waiting", or "1 open · no folder". */
   status: string
+  /** Approve takes a card straight from Intake. */
+  skipsTriage?: boolean
+  /** Green checks move a card from Verify to Ship. */
+  skipsEvidence?: boolean
 }
 
+/** The built-in views (Everything, Agents working, Due soon) and the ones you saved from a filter. */
 export interface BoardView {
   id: string
   name: string
-  icon: "everything" | "waiting" | "agents" | "due" | "hooks"
-  count: number
+  icon: "everything" | "agents" | "due" | "saved"
+  /** A saved view's query string (the filter params it restores). */
+  query?: string
 }
 
 export interface Template {
@@ -158,6 +164,11 @@ export interface AgentRun {
   progress: number
 }
 
+/** GitHub's attention on the card's PR, drawn as a chip, never a frame. */
+export type GitHubAttention = "checks-failing" | "changes-asked" | "conflicts" | "ready-to-merge" | "review-asked"
+
+export type ChipTone = "plain" | "good" | "warn" | "bad"
+
 export interface Task {
   id: string
   title: string
@@ -197,6 +208,30 @@ export interface Task {
   clocks?: { label: string; value: string; over?: boolean }[]
   createdAt: string
   updatedAt: string
+  /** ISO time it reached Done, for the Done window. */
+  doneAt?: string
+  /** GitHub's attention on the PR. */
+  github?: GitHubAttention
+  /** The engine the ticket picked, e.g. "Opus 5.5". */
+  engine?: string
+  /** A stage or waiting clock past 80%: "Build 3h 20m of 4h" (warn), "over by 1h 10m" (bad). */
+  clock?: { text: string; tone: ChipTone }
+  /** Paused for budget: "$5.10 of $5 · paused", and what Raise sets. */
+  budgetPaused?: { text: string; raiseTo: string }
+  /** Auto-approval counting down: "Approves itself at 10:57". */
+  approvesAt?: string
+  /** Luna approved it (auto-approval): "Approved by Luna · 10:42"; Undo while in Approved. */
+  approvedByLuna?: string
+  /** Past the waiting gate: the frame turns red, "Over · waiting on you". */
+  waitingOver?: boolean
+  /** Planned for a day and rolled over N times. */
+  rolledOver?: number
+  /** Something new in the session since you last looked. */
+  unread?: boolean
+  /** "Does not repeat", "Every weekday"… */
+  repeat?: string
+  /** The prompt Start sends and who runs it, under the title when Start shows: "Approved's prompt · Claude Code". */
+  startLine?: string
 }
 
 export interface Board {

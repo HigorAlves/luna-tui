@@ -1,8 +1,8 @@
 "use client"
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { type NewTaskInput, boardService } from "../services/board-service"
-import type { Board, StageId } from "../types"
+import { type NewTaskInput, type Removed, boardService } from "../services/board-service"
+import type { Board, Priority, StageId } from "../types"
 
 export const boardKeys = {
   board: ["board"] as const,
@@ -70,13 +70,58 @@ export function useAnswerAgent() {
   })
 }
 
-export function useMarkEvidenceSeen() {
+/** A card action that changes one task, then refreshes the board and that task. */
+function useTaskAction<V extends { id: string }>(run: (v: V) => Promise<unknown>) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => boardService.markEvidenceSeen(id),
-    onSuccess: (_d, id) => {
+    mutationFn: run,
+    onSettled: (_d, _e, v) => {
       qc.invalidateQueries({ queryKey: boardKeys.board })
-      qc.invalidateQueries({ queryKey: boardKeys.task(id) })
+      qc.invalidateQueries({ queryKey: boardKeys.task(v.id) })
     },
+  })
+}
+
+export const useApprove = () => useTaskAction(({ id }: { id: string }) => boardService.approve(id))
+export const useLooksRight = () => useTaskAction(({ id }: { id: string }) => boardService.looksRight(id))
+export const useHold = () => useTaskAction(({ id }: { id: string }) => boardService.hold(id))
+export const useUndoApprove = () => useTaskAction(({ id }: { id: string }) => boardService.undoApprove(id))
+export const useSetDone = () => useTaskAction(({ id, done }: { id: string; done: boolean }) => boardService.setDone(id, done))
+export const useSetPriority = () =>
+  useTaskAction(({ id, priority }: { id: string; priority: Priority }) => boardService.setPriority(id, priority))
+export const useSetProject = () =>
+  useTaskAction(({ id, projectId }: { id: string; projectId: string | null }) => boardService.setProject(id, projectId))
+export const useDuplicate = () => useTaskAction(({ id }: { id: string }) => boardService.duplicate(id))
+
+/** Deletes tasks; the result is what Undo hands to `useRestoreTasks`. */
+export function useDeleteTasks() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) => boardService.deleteTasks(ids),
+    onSettled: () => qc.invalidateQueries({ queryKey: boardKeys.board }),
+  })
+}
+
+export function useRestoreTasks() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (removed: Removed) => boardService.restoreTasks(removed),
+    onSettled: () => qc.invalidateQueries({ queryKey: boardKeys.board }),
+  })
+}
+
+export function useSaveView() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ name, query }: { name: string; query: string }) => boardService.saveView(name, query),
+    onSettled: () => qc.invalidateQueries({ queryKey: boardKeys.board }),
+  })
+}
+
+export function useDeleteView() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => boardService.deleteView(id),
+    onSettled: () => qc.invalidateQueries({ queryKey: boardKeys.board }),
   })
 }
