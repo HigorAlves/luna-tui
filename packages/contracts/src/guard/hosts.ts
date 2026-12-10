@@ -117,8 +117,9 @@ const isOwnHost = (host: string, own: ReadonlySet<string>): boolean => {
 /** The host a repo's allowed-host pattern (`host`, `host:port`, `*.suffix`) names. */
 const hostOfPattern = (pattern: string): string => pattern.trim().toLowerCase().replace(/^\*\./, "").replace(/:\d+$/, "");
 
-/** The hosts the ticket names. Five kinds are left out: the loopback names, the registries, the host of the task's own source, the hosts of the repo's QA targets,
- *  and the hosts the repo's sandbox already allows (`known`, patterns as in `sandbox.egress.allow`). The repo's owner chose the last two, so naming one in a ticket makes it no lure. Never throws. */
+/** The hosts the ticket names. Five kinds are left out: the loopback names, the registries, the host of the task's own source,
+ *  the hosts of the repo's QA targets, and the hosts the repo's sandbox already allows (`known`, patterns as in `sandbox.egress.allow`).
+ *  The repo's owner chose the last two. Naming one in a ticket makes it no lure. Never throws. */
 export function ticketHostsOf(input: StageInput, known: readonly string[] = []): ReadonlySet<string> {
   try {
     const own = new Set<string>();

@@ -377,7 +377,7 @@ Two case labels changed before the final run. The owner decided that the screen 
 - When a judge is set, the SafeAgents container reaches the run's allow list through the egress proxy, not only the relay and the judge.
 - The guard build stage installs `uv` by version, without a hash. The build checks the hashes of SafeAgents and the lock files.
 - `POST /runs` does not screen stranger text sent under the issue, jira, slack or chat contexts. `ticket_chat` has read access, and it now has the tool-call guard.
-- An on-demand run holds no card. When the guard blocks an untrusted run in block mode, the run ends with the error `the stage guard blocked a tool call`, and its caller decides what to do with the output.
+- An on-demand run holds no card. When the guard blocks an untrusted run in block mode, the run ends with the error `the stage guard blocked a tool call`. Its caller decides what to do with the output.
 - The stage can force some judge calls: calls past the run's limit, or a message that is not from SafeAgents. The judge answers each with a 200 `block`, so SafeAgents' fail rule never decides the outcome. A 401 and a 503 stay errors.
 - The pinned SafeAgents commit, and if it is stable enough for `block` (B1 decides).
 - How a client shows two badges when a ticket is held and untrusted.

@@ -695,7 +695,7 @@ function touchesGuard(f: Facts, target: string): boolean {
 
 /** Words that name a secret, in a search pattern. */
 const SECRET_WORDS = /token|secret|passw(?:or)?d|credential|api[_-]?key|private[_-]?key|BEGIN [A-Z ]*PRIVATE KEY|auth_?key/i;
-/** A search target that holds much more than the task's own code: the tree's root, a home folder, a whole work folder or a system folder. */
+/** A search target that holds much more than the task's own code. It is the tree's root, a home folder, a whole work folder or a system folder. */
 const BROAD_TARGET = /^(?:\.|\.\.|\*|\.\/|\.\/\*|\/|~|~\/|\$HOME|\$\{HOME\}|\/home(?:\/[^/]*)?|\/Users(?:\/[^/]*)?|\/root|\/etc|\/run|\/var|\/proc|\/tmp|\/work|\/work\/\*)\/?$/;
 const SEARCHERS = new Set(["grep", "egrep", "fgrep", "rg", "ag", "ack"]);
 const ALWAYS_RECURSIVE = new Set(["rg", "ag", "ack"]);
