@@ -198,3 +198,9 @@
     line-height: 1.4;
   }
 }
+/* Magic UI animated theme toggler: the new theme is revealed by a clip-path animation, not a cross-fade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

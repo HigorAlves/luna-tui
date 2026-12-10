@@ -1,25 +1,32 @@
 "use client"
 
-import { ThemeToggleButton, type ThemeToggleTheme } from "@hardness/ui/components/theme-toggle-button"
+import { AnimatedThemeToggler } from "@hardness/ui/components/animated-theme-toggler"
+import { buttonVariants } from "@hardness/ui/components/button"
 import { useTheme } from "next-themes"
 import { useHydrated } from "@/shared/hooks/use-hydrated"
+import { useReducedMotion } from "@/shared/hooks/use-reduced-motion"
 
 /**
- * The animated light/dark switch (shadcn.io Theme Toggle Button). The theme is unknown on the server,
- * so until hydration ends the button renders with its icon hidden and no theme; then it shows the
- * browser's theme and the sun turns into the moon from there.
+ * Magic UI's animated theme toggler: the new theme spreads in a circle from the button (View Transitions),
+ * instantly under Reduce Motion. The theme is unknown on the server, so until hydration ends the icon is
+ * hidden and no theme is passed; next-themes owns persistence.
  */
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme()
   const hydrated = useHydrated()
-  const theme = hydrated ? (resolvedTheme as ThemeToggleTheme | undefined) : undefined
+  const reducedMotion = useReducedMotion()
+  const theme = hydrated && (resolvedTheme === "dark" || resolvedTheme === "light") ? resolvedTheme : undefined
 
   return (
-    <ThemeToggleButton
-      variant="ghost"
+    <AnimatedThemeToggler
       theme={theme}
       onThemeChange={setTheme}
-      className={hydrated ? undefined : "[&_[data-slot=theme-toggle-button-icon]]:invisible"}
+      duration={reducedMotion ? 0 : 450}
+      className={buttonVariants({
+        variant: "ghost",
+        size: "icon",
+        className: theme ? undefined : "[&_svg]:invisible",
+      })}
     />
   )
 }
