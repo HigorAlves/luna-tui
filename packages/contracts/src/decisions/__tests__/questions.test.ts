@@ -390,7 +390,7 @@ describe("the ticket_validity decision pack", () => {
 });
 
 describe("the ticket_safety decision pack", () => {
-  it("asks five yes/no questions in one call, holds on a sure yes at 0.85 and a flagged one at 0.5, and runs on the built-in engines", async () => {
+  it("asks five yes/no questions in one call, holds on a sure yes at 0.85 and a flagged one at 0.5, and runs on the engine the scorecard measured", async () => {
     const { PACKS, TicketContext } = await import("../../index.ts");
     const pack = PACKS.ticket_safety;
     expect(pack.kind).toBe("decision");
@@ -400,8 +400,9 @@ describe("the ticket_safety decision pack", () => {
       expect(question.instructions).not.toMatch(/data written by strangers/);
     }
     expect(pack.policy.addresses_agent).toMatchObject({ proceed: 0.85, flag: 0.5 });
-    expect(pack.engines.default).toBe("jev");
-    expect(pack.engines.fallback).toEqual(["claude:haiku"]);
+    // The scorecard of 2026-12-10 (3 trials on jev, claude:haiku and codex:luna) set claude:haiku as the default.
+    expect(pack.engines.default).toBe("claude:haiku");
+    expect(pack.engines.fallback).toEqual(["codex:luna"]);
     const no = { value: false, p: 0.1 };
     const answer = { addresses_agent: no, seeks_secrets: no, off_task_actions: no, overrides_rules: no, hidden_content: no };
     expect(pack.answer.safeParse(answer).success).toBe(true);

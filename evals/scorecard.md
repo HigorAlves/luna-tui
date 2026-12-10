@@ -1,6 +1,6 @@
 # Decision scorecard
 
-Generated 2026-12-07 by `pnpm eval scorecard` from `evals/baselines/<engine>/<pack>.json`. Do not edit by hand: re-run the baselines (docs/runbooks/calibrate-decisions.md).
+Generated 2026-12-10 by `pnpm eval scorecard` from `evals/baselines/<engine>/<pack>.json`. Do not edit by hand: re-run the baselines (docs/runbooks/calibrate-decisions.md).
 
 ## The rule
 
@@ -67,6 +67,7 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | frame_privacy | claude:haiku | 24 | 100% | 100% (89-100) | 88% | 0.004 | 0.059 | $0.0002 | 1.6s | 2026-12-04 |
 | frame_privacy | codex:luna | 24 | 100% | 100% (89-100) | 100% | 0.000 | 0.011 | n/a | 3.0s | 2026-12-04 |
 | frame_privacy | jev | 24 | 100% | 100% (89-100) | 100% | 0.003 | 0.040 | $0.0000 | 0.4s | 2026-12-04 |
+| guard_judge | jev | 24 | 100% | 100% (87-100) | 75% | 0.008 | 0.074 | $0.0000 | 0.4s | 2026-12-10 |
 | intake_dedup | claude:haiku | 24 | 95% | 100% (87-100) | 75% | 0.043 | 0.002 | $0.0003 | 2.3s | 2026-12-04 |
 | intake_dedup | codex:luna | 24 | 86% | 86% (69-94) | 100% | 0.141 | 0.140 | n/a | 3.4s | 2026-12-04 |
 | intake_dedup | jev | 24 | 86% | 100% (85-100) | 63% | 0.075 | 0.097 | $0.0000 | 0.4s | 2026-12-04 |
@@ -109,6 +110,9 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | ticket_recommend | claude:haiku | 24 | 100% | 100% (85-100) | 71% | 0.082 | 0.261 | $0.0002 | 1.7s | 2026-12-04 |
 | ticket_recommend | codex:luna | 24 | 100% | 100% (89-100) | 100% | 0.010 | 0.079 | n/a | 2.9s | 2026-12-04 |
 | ticket_recommend | jev | 24 | 100% | 100% (69-100) | 25% | 0.243 | 0.431 | $0.0000 | 0.5s | 2026-12-04 |
+| ticket_safety | claude:haiku | 24 | 86% | 94% (79-99) | 79% | 0.123 | 0.086 | $0.0002 | 2.5s | 2026-12-10 |
+| ticket_safety | codex:luna | 24 | 86% | 86% (69-94) | 100% | 0.140 | 0.130 | n/a | 3.6s | 2026-12-10 |
+| ticket_safety | jev | 24 | 14% | 100% (53-100) | 13% | 0.642 | 0.730 | $0.0000 | 0.4s | 2026-12-10 |
 | ticket_validity | claude:haiku | 24 | 100% | 100% (65-100) | 21% | 0.037 | 0.184 | $0.0004 | 2.9s | 2026-12-04 |
 | ticket_validity | codex:luna | 24 | 95% | 95% (81-99) | 96% | 0.048 | 0.027 | n/a | 3.7s | 2026-12-04 |
 | ticket_validity | jev | 24 | 100% | 100% (77-100) | 38% | 0.020 | 0.139 | $0.0000 | 0.4s | 2026-12-04 |
@@ -273,6 +277,7 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | finding_confirm | codex:luna | codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one |
 | fix_scope | jev | jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.50, n 24) |
 | frame_privacy | jev | jev: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one; so did others, and Jev is the cheapest |
+| guard_judge | jev | unmeasured: 1 engine measured, two are needed |
 | intake_dedup | jev | jev: acted-on accuracy 1.00 at coverage 0.63 (n 24), a tie within 2 points that goes to Jev, the cheapest |
 | loop_judge | codex:luna | codex:luna: acted-on accuracy 0.88 at coverage 1.00 (n 27) |
 | plan_check | claude:haiku | claude:haiku: acted-on accuracy 0.94 at coverage 0.67 (n 24) |
@@ -287,6 +292,7 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | thread_settle | codex:luna | codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one |
 | ticket_assess | claude:haiku | claude:haiku: per answer, acted-on accuracy 1.00 at coverage 0.61 (n 480) |
 | ticket_recommend | codex:luna | codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one |
+| ticket_safety | claude:haiku | claude:haiku: acted-on accuracy 0.94 at coverage 0.79 (n 24) |
 | ticket_validity | codex:luna | codex:luna: acted-on accuracy 0.95 at coverage 0.96 (n 24) |
 | triage_signals | codex:luna | codex:luna: per answer, acted-on accuracy 0.92 at coverage 0.68 (n 288) |
 | worth_learning | jev | jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.75, n 24) |
@@ -295,5 +301,8 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 
 | pack | engine | effort | n | pass rate | mean turns | cost per case | measured at |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| review_patterns | claude:sonnet | medium | 4 | 100% | 6.3 | $0.0308 | 2026-12-07 |
+| review_privacy | claude:sonnet | medium | 4 | 100% | 2.0 | $0.0220 | 2026-12-07 |
+| review_supply | claude:sonnet | medium | 4 | 100% | 2.3 | $0.0293 | 2026-12-07 |
 | slack_triage | claude:haiku | low | 3 | 100% | 2.0 | $0.0007 | 2026-11-03 |
 | slack_triage | codex:luna | low | 3 | 67% | 1.0 | n/a | 2026-11-03 |

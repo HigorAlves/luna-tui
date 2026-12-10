@@ -43,9 +43,9 @@ describe("facts", () => {
     expect(diffFacts({ decisionDefaults: { a: "jev" } }, { decisionDefaults: { a: "claude:haiku" } })).toEqual(['decisionDefaults: {"a":"jev"} → {"a":"claude:haiku"}'])
   })
 
-  it("committed facts.json has the factory numbers, and a default engine for each of the 36 measured decision slots", () => {
+  it("committed facts.json has the factory numbers, and a default engine for each of the 37 measured decision slots", () => {
     expect(facts).toMatchObject({ states: 26, columns: 8, packs: 93, images: 3 })
-    expect(Object.keys(facts.decisionDefaults)).toHaveLength(36)
+    expect(Object.keys(facts.decisionDefaults)).toHaveLength(37)
   })
 
   it("--check passes against the real repo", () => {

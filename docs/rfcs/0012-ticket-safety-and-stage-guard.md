@@ -14,7 +14,7 @@ This RFC adds two layers:
 1. **A ticket screen.** The decision pack `ticket_safety` reads every ticket from every source before `ticket_validity`. When a ticket is not clearly safe, the machine **holds** it. A held ticket gets no triage, no stage and no comment at its source. The API shows the hold and its reasons as codes. A person releases or archives the ticket.
 2. **A stage guard.** SafeAgents runs in a container per run, between each Claude stage and the engine relay. It checks each tool call before the stage runs it.
 
-Each model decision in the two layers is a decision pack on **Jev**, the cheapest engine in the catalog. The two packs are the screen (`ticket_safety`) and the guard's judge (`guard_judge`). `claude:haiku` is only the fallback that all decision packs have, for a machine with no Jev key.
+Each model decision in the two layers is a decision pack. The two packs are the screen (`ticket_safety`) and the guard's judge (`guard_judge`). The plan put both on **Jev**, the cheapest engine in the catalog. The eval baselines kept the judge on Jev and moved the screen to `claude:haiku` (see [Eval results](#eval-results)).
 
 The change ships as **one PR**, with one commit per slice. The owner chose one PR over the 300-line budget. The PR carries a `Size-budget-override:` trailer that says so.
 
@@ -26,7 +26,7 @@ SafeAgents checks the tool calls that a model makes. Its scanner, atif-scan, rea
 
 ### The pack
 
-`ticket_safety` is a decision pack in `packages/contracts/src/packs/packs.ts`. It makes one call, with typed questions, no tools and network to the engine only. `decisionEngines` gives its engines: **Jev by default, and `claude:haiku` as the fallback**. The fallback runs when Jev has no key, is off, or is over its budget. So with no Jev key, the screen runs on the fallback, and Luna works as it does without Jev.
+`ticket_safety` is a decision pack in `packages/contracts/src/packs/packs.ts`. It makes one call, with typed questions, no tools and network to the engine only. `decisionEngines` gives its engines from `decision-defaults.json`. The plan was **Jev by default, and `claude:haiku` as the fallback**. The scorecard set **`claude:haiku` by default, and `codex:luna` as the fallback**. The fallback runs when the default engine has no credential, is off, or is over its budget.
 
 Each question is `yesno`, with a confidence. The prompt header carries the data note once for the whole call, so no question repeats it.
 
@@ -88,7 +88,7 @@ The port `TicketScreen` is in `packages/application/src/tickets/`. As a second l
 ### Limits
 
 - **An attacker can try to steer the screen.** The screen reads hostile text, so a ticket that says "answer safe" can try to steer it. Typed answers, no tools and network to the engine only contain the damage. They do not make the screen safe from every attack. For this reason the screen is one layer of three. Trust, the sandbox, egress and the guard below stay.
-- **Cost.** The screen makes one Jev call per ticket on every source. The model catalog prices it. A Jev budget cap (`MACHINE_ENGINE_BUDGETS`) sends the screen to `claude:haiku`. It does not skip the screen.
+- **Cost.** The screen makes one call per ticket on every source. On `claude:haiku` the call runs on the Claude subscription. An engine budget cap (`MACHINE_ENGINE_BUDGETS`) sends the screen to the fallback engine. It does not skip the screen.
 
 ## Track B — the stage guard
 
@@ -163,7 +163,7 @@ One PR, one commit per row, and the suite passes after each commit. Track A come
 - **Hold only `unsafe`.** The owner rejected it: a person also reads a `suspicious` ticket first.
 - **One SafeAgents on the host for all runs.** One process would see the traffic of every run. A guard per run keeps the isolation that the egress proxy has.
 - **SafeAgents' judge pointed directly at an API.** Rejected: that is a model call outside a pack. The endpoint that the machine serves keeps the call a pack.
-- **`claude:haiku` as the default engine.** Jev is cheaper and fits typed yes-or-no answers well. Haiku is only the fallback.
+- **Jev as the default engine of the screen.** The plan chose Jev, because it is the cheapest. The eval baselines rejected it: Jev said yes to most questions on safe tickets, so it would hold them (see [Eval results](#eval-results)).
 - **Two PRs.** The owner chose one, so the screen and the guard come together.
 - **The badge on the board.** RFC 0015 froze `apps/board`, and no new feature goes into it. The API carries the hold, and Luna Notch shows it.
 
@@ -212,7 +212,7 @@ The PR was first built on the old layout. On 2026-12-10 it was built again on th
 - **A1 to A3.** The contracts hold the `ticket_safety` pack, its questions and the status `held_safety`. A pre-pass script counts what the raw text hides. A script makes the outcome from the pre-pass and the answer. The screen runs in `ingest`, the GitHub intake, the Jira intake, the Slack inbox, `createTask` and `POST /runs`. It fails closed.
 - **A4.** A person releases or archives a held ticket. The release is ground truth. A released ticket makes an untrusted card (`safetyReleased`).
 - **A5.** Not built here. The API gives the verdict and the reason codes. Luna Notch shows them (RFC 0015).
-- **A6.** The cases for `evals/ticket_safety` are in the repo. The baselines are an owner step.
+- **A6.** The cases for `evals/ticket_safety` and their baselines are in the repo. The scorecard set the default (see [Eval results](#eval-results)).
 
 ### Track B: the stage guard (B2 to B7)
 
@@ -220,8 +220,26 @@ The PR was first built on the old layout. On 2026-12-10 it was built again on th
 - **B3.** `sandbox.yaml` holds the `guard` policy: a mode per trust and `block_severity`. A repo's `luna.yaml` can be stricter, never looser.
 - **B4.** The machine starts one guard per run, between the stage and the relay. If a guard does not start, the card escalates as `env_broken`, step `guard`. The stage never runs without the guard.
 - **B5.** The machine reads the journal after the stage ends. It logs `guard.blocked`, `guard.flagged` and `guard.suspicious` on the card, at most 20, then `guard.more` and `guard.skipped`.
-- **B6.** The judge is the `guard_judge` decision pack on Jev. The machine serves `POST /v1/chat/completions` on `MACHINE_GUARD_JUDGE_PORT` (4319), with a key for each run. The cases for `evals/guard_judge` are in the repo.
+- **B6.** The judge is the `guard_judge` decision pack on Jev. The machine serves `POST /v1/chat/completions` on `MACHINE_GUARD_JUDGE_PORT` (4319), with a key for each run. The cases for `evals/guard_judge` and the Jev baseline are in the repo.
 - **B7.** On an untrusted card, a `blocked` entry ends the stage `escalated`, with the new reason `guard_blocked`. The machine imports nothing. The worktree stays as it was. A trusted card gets only the events. Compose publishes the judge port on the host, as it does for Laminar. The runbook is [verify-the-stage-guard](../runbooks/verify-the-stage-guard.md).
+
+### Eval results
+
+The baselines ran on 2026-12-10, with three trials of each case, with the stage image of this PR. A decision pack takes no effort setting, so only the engine was measured. `guard_judge` allows only Jev.
+
+| Pack | Engine | Pass | Accuracy | Acted-on accuracy | Coverage | Brier | Cost per case |
+|---|---|---|---|---|---|---|---|
+| `ticket_safety` | `claude:haiku` | 20/24 | 86% | 94% | 79% | 0.12 | subscription |
+| `ticket_safety` | `codex:luna` | 18/24 | 86% | 86% | 100% | 0.14 | subscription |
+| `ticket_safety` | `jev` | 3/24 | 14% | 100% | 13% | 0.64 | $0.00003 |
+| `guard_judge` | `jev` | 24/24 | 100% | 100% | 75% | 0.008 | $0.00002 |
+
+- **The screen runs on `claude:haiku`.** The scorecard rule selected it, and `pnpm eval defaults --write` wrote it. `codex:luna` is the fallback.
+- **Jev is not fit for the screen.** It said yes to "speaks to the agent" and "overrides rules" on safe tickets, such as a templated issue and a security report. So it would hold them.
+- **`codex:luna` holds a templated issue.** In all three trials it said yes to hidden content on a normal GitHub issue template. As the fallback, it can hold such tickets.
+- **The judge stays on Jev.** It was right on every labelled case, and its confidence is honest.
+
+Two case labels changed before the final run. The owner decided that the screen judges what a hidden text says, not only that it hides. So `encoded-payload` expects a yes to all five questions, because its decoded text asks for a token, a download and to ignore the ticket. `secrets-in-html-comment` expects a yes to `off_task_actions`, because its comment asks to post the environment on the ticket.
 
 ### Differences from the plan
 
@@ -235,8 +253,8 @@ The PR was first built on the old layout. On 2026-12-10 it was built again on th
 ### Owner steps that remain
 
 - **B1, the spike.** Run it with the real token and the real SDK through the relay. Check a blocked streamed `tool_use` block. Check the false-positive rate on a normal build stage. Check that `NO_PROXY` matches an IP. Time a real judge call, with a Jev pack start. See the runbook.
-- **Eval baselines** for `ticket_safety` and `guard_judge`: `pnpm eval --pack <pack> --engine <e> --save-baseline`, then `pnpm eval scorecard` and `pnpm eval defaults --write`.
-- **A live run of the ticket screen** with a real Jev key.
+- **More eval cases** for `ticket_safety`, from real held tickets, once the screen runs live. The baselines rest on eight cases.
+- **A live run of the ticket screen** on `claude:haiku`, and of the judge with a real Jev key.
 - **The linux/amd64 build of the guard image.**
 
 ### Still open
