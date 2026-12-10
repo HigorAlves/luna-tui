@@ -17,12 +17,12 @@ import { devStubsRoute, drainRoute, enginesRoute, foremanRoute, healthRoute, met
 import { ROUTE_ONLY_PACKS, ROUTE_OF, checkoutOf, realOrNull, BadRequest, fail, CLIENT_NAME, type RouteDeps } from "../kit.ts";
 
 export function machineRoutes(deps: RouteDeps) {
-  const { repoHealth, economy, db, pipeline, stubs, credentials, engineBudgets, runs, screen, knownRepos, chatRepos, problemsOf, sandboxPolicy, tracing, reposDir, about, notes: notesOf, resolveRepo } = deps;
+  const { repoHealth, economy, db, pipeline, stubs, credentials, engineBudgets, runs, screen, knownRepos, chatRepos, problemsOf, sandboxPolicy, engineRelay, tracing, reposDir, about, notes: notesOf, resolveRepo } = deps;
   const app = createOpenApiRouter();
   app.openapi(healthRoute, async (c) => {
     const problems = (await problemsOf?.()) ?? [];
     const notes = notesOf?.() ?? [];
-    const idle = sandboxPolicy ? sandboxPolicyNotes(sandboxPolicy).notInForce : [];
+    const idle = sandboxPolicy ? sandboxPolicyNotes(sandboxPolicy, { relay: engineRelay ?? true }).notInForce : [];
     const policy = {
       ...(sandboxPolicy ? { sandboxPolicy, ...(idle.length > 0 ? { notInForce: idle } : {}) } : {}),
       ...(tracing ? { tracing: tracing() } : {}),

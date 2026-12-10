@@ -1,6 +1,6 @@
 // The port to the sandbox: the docker containers a stage or a check runs in, their card networks and services, and the argument lists that start them.
 // The adapter is `adapters/docker`. `APP_ALIAS` and `CACHE_DIR` are pure and live in `@hardness/domain`.
-import type { ServiceSpec } from "@hardness/contracts";
+import type { GuardMode, ServiceSpec, Severity } from "@hardness/contracts";
 
 import type { LiveRuns } from "@application/ops/run-logs.ts";
 
@@ -20,6 +20,23 @@ export interface SandboxSize {
   runtime?: string;
   /** The trust the card's cache volume is split by (`cacheVolumeFor`); `trusted` when the policy does not split. */
   cacheTrust?: "trusted" | "untrusted";
+}
+
+/** What a run asks of its stage guard. Mode `log` records and passes. Mode `block` replaces a call at or above the severity. The machine makes the journal folder. */
+export interface GuardSpec {
+  mode: Exclude<GuardMode, "off">;
+  blockSeverity: Severity;
+  journalDir: string;
+}
+
+/** The guard would not start or never listened. The stage must not run unguarded, so the card escalates as env_broken. */
+export class GuardStartError extends Error {
+  readonly reason: string;
+  constructor(reason: string) {
+    super(`the stage guard did not start: ${reason}`);
+    this.name = "GuardStartError";
+    this.reason = reason;
+  }
 }
 
 export interface SandboxRun {
@@ -69,6 +86,8 @@ export interface SandboxRun {
   serviceHosts?: ServiceHost[];
   /** The list this run may reach (`egressFor`), and the machine's own image the proxy runs from (never a repository's). `runSandbox` opens a card network with a proxy for it, and removes both when the run ends. */
   egress?: { allow: readonly string[]; allowPrivate: readonly string[]; proxyImage: string };
+  /** The stage guard between this run and the engine relay (RFC 0012): its mode, severity, journal folder and the machine's own guard image. It runs only when the credential has a relay and the mode is not off. The run's card network then starts one guard and removes it with the network. */
+  guard?: Omit<GuardSpec, "mode"> & { mode: GuardMode; image: string };
   /** Secret values by name, for this run only: files in `<runDir>/secrets`, mounted read-only at /run/luna-secrets. */
   secrets?: Record<string, string>;
   /** Values the container never holds but its output may carry (the app's, the seed's and the deploy's secrets seen by the browser run): replaced in the transcript and the refused hosts only. */
@@ -99,6 +118,8 @@ export interface SandboxResult {
   transcriptPath: string;
   /** What the run's proxy refused (untrusted text, flattened); absent for a run with no card network. */
   blocked?: BlockedRow[];
+  /** Where the run's stage guard wrote its journal (a host path), when it had one. */
+  guard?: { journalPath: string };
 }
 
 /** One command run in the stage image over a worktree: a project's own checks (verify Step
@@ -188,6 +209,8 @@ export interface RunDeps {
   checkSeccomp: () => Promise<void>;
   /** Throws `RuntimeUnavailableError` when the daemon lacks the runtime the size names (`--runtime`); asked only for a runtime other than runc. */
   checkRuntime?: (runtime: string) => Promise<void>;
+  /** Why an image is not the stage guard, or null. The adapter asks before the first guarded run. A missing image is a `GuardStartError`. */
+  guardImageProblem: (image: string) => Promise<string | null>;
   /** Where a run is listed while its container is waited on. */
   live?: LiveRuns;
 }
@@ -203,6 +226,8 @@ export interface BlockedRow {
 
 export interface CardNetwork {
   name: string;
+  /** The run's stage guard, when it has one: where it listens and where its journal will be. */
+  guard?: { address: string; port: number; journalPath: string };
   /** The address of the proxy on this network (its refusing resolver too), or 127.0.0.1 when there is none. */
   dns: string;
   /** The `docker run` arguments that put a container on this network: `--network`, `--dns`, and the proxy variables when there is a proxy. */
@@ -217,6 +242,10 @@ export interface OpenOptions {
   exec?: DockerExec;
   /** The machine's own runner image, where the proxy file is. */
   proxyImage: string;
+  /** The machine's own guard image (`RUNNER_GUARD_IMAGE`). The spec needs it when it asks for a guard. */
+  guardImage?: string;
+  /** The `uid:gid` the guard runs as: the machine's user, so the machine can read the 0600 journal. */
+  guardUser?: string | undefined;
   bridge?: string;
   pollMs?: number;
   readyTimeoutMs?: number;
@@ -303,7 +332,7 @@ export interface SandboxPort {
   /** Starts every service on a fresh network and waits until each one's `ready` line exits 0. */
   startServices(runName: string, services: Record<string, ServiceSpec>, options?: StartOptions): Promise<ServiceSet>;
   /** Makes a run's card network and, when its list has an entry, the proxy on it. Throws `EgressUnsupportedError` when the daemon cannot make the isolated network. */
-  openCardNetwork(runName: string, spec: { allow: readonly string[]; allowPrivate: readonly string[]; relay?: EngineRelay }, options: OpenOptions): Promise<CardNetwork>;
+  openCardNetwork(runName: string, spec: { allow: readonly string[]; allowPrivate: readonly string[]; relay?: EngineRelay; /** A guard between the stage and the relay. It needs the relay. */ guard?: GuardSpec }, options: OpenOptions): Promise<CardNetwork>;
   /** A network with no proxy and no list, for a run that needs neither. */
   openPlainNetwork(runName: string, options?: { exec?: DockerExec }): Promise<CardNetwork>;
   containerRunning(name: string): Promise<boolean>;

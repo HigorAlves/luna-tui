@@ -136,6 +136,8 @@ export interface AppDeps {
   problems?: () => Promise<string[]> | string[];
   /** The machine's sandbox policy in force (`sandbox.yaml`), shown on `GET /health`; absent, not shown. */
   sandboxPolicy?: MachinePolicy;
+  /** Whether the engine relay, and so the egress proxy, is on. The stage guard needs it. Absent counts as on. */
+  engineRelay?: boolean;
   /** Whether runs are being traced and why not, shown on `GET /health` (never a problem there); absent, not shown. */
   tracing?: () => TracingStatus;
   /** What a person should know, shown on `GET /health`; it never changes its status. */
@@ -150,7 +152,7 @@ export interface AppDeps {
   areas?: readonly Area[];
 }
 
-export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, screen, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage = false, areas = [], about, notes, idempotency, resolveRepo }: AppDeps): Hono {
+export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, screen, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, engineRelay = true, tracing, mcp, policies, qaImage = false, areas = [], about, notes, idempotency, resolveRepo }: AppDeps): Hono {
   const app = createOpenApiRouter();
   // In the machine's tests every answer is held to the document (openapi/conformance.ts); first, so it sees the door's answers too.
   if (conformanceOn()) app.use(responseConformance(app, (violation) => violations.push(violation)));
@@ -274,7 +276,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
   });
 
   const livePr = new LivePr(prDesk ? { facts: (repo, number) => prDesk.light(repo, number), lookup: (repo, branch) => prDesk.lookup(repo, branch) } : undefined);
-  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage, about, notes, idempotency, resolveRepo, screen, serialize, livePr };
+  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, screen, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, engineRelay, tracing, mcp, policies, qaImage, about, notes, idempotency, resolveRepo, serialize, livePr };
   for (const routes of CORE_ROUTES) app.route("/", routes(deps));
   for (const area of areas) if (area.routes) app.route("/", area.routes);
 

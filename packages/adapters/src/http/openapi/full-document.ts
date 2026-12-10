@@ -29,7 +29,7 @@ export async function fullOpenApiDocument({ areas, idempotency }: OpenApiParts):
     repoHealth: async () => [], approveBase: async () => ({ ok: true }), economy: unused, backlog: unused, tickets: unused, compliance: unused,
     stubs: new StubStages(), pulls: unused, prDesk: unused, prTasks: unused, taskDiff: unused, slack: unused, jira: unused, mcp: unused, runs: unused, screen: unused, configProofs: unused,
     watcher: unused, reposDir: unused, policies: unused, qaImage: true, sla: unused, shipView: unused, slaAll: unused, credentials: unused, engineBudgets: unused,
-    repoSignals: unused, knownRepos: unused, chatRepos: unused, clock: unused, problems: unused, sandboxPolicy: unused, tracing: unused,
+    repoSignals: unused, knownRepos: unused, chatRepos: unused, clock: unused, problems: unused, sandboxPolicy: unused, engineRelay: true, tracing: unused,
     about: unused, notes: unused,
     areas, idempotency, resolveRepo: async () => null,
   };

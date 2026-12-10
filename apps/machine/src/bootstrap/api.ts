@@ -46,6 +46,7 @@ export function buildApp(m: Machine): ReturnType<typeof createApp> {
     chatRepos: () => repoMap.checkouts(),
     // The identity is read on each call, so a machine fixed in place turns healthy without a restart; the stub reason is fixed at boot.
     sandboxPolicy: config.sandboxPolicy,
+    engineRelay: config.egress.relay,
     tracing: () => tracingOf(telemetry),
     problems: async () => readinessProblems({ github: m.serviceCredentials.primary("github")?.source ?? null, githubUndecided: m.settings.undecided().includes("github"), identity: await gitIdentity(process.cwd()), stubReason }),
     approveBase,

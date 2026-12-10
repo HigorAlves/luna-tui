@@ -18,6 +18,7 @@ import { CACHE_DIR } from "@hardness/domain/sandbox";
 import type { SecretStore } from "@hardness/application/projects";
 import { type HostCapacity, fitToHost } from "@hardness/domain/shared";
 import { findCardNetwork, openCardNetwork } from "./egress.ts";
+import { guardImageProblem } from "./guard.ts";
 import { type BlockedRow, type CardNetwork } from "@hardness/application/shared";
 import { runtimeChecker } from "./runtimes.ts";
 import { hostArgs, serviceName, startServices } from "./services.ts";
@@ -26,7 +27,7 @@ import { exec, execOrThrow, OUTPUT_CAP } from "@adapters/process/exec.ts";
 import { type ExecResult } from "@hardness/application/shared";
 import { forgetContainer, recordContainer } from "./resize.ts";
 import { seccompChecker } from "./seccomp.ts";
-import { type CheckExecOptions, type ChecksSession, type RunDeps, type SandboxExec, type SandboxResult, type SandboxRun, type SandboxSize, SecretsMissingError, type SessionOptions, type VerifyCacheRole } from "@hardness/application/shared";
+import { type CheckExecOptions, type ChecksSession, GuardStartError, type RunDeps, type SandboxExec, type SandboxResult, type SandboxRun, type SandboxSize, SecretsMissingError, type SessionOptions, type VerifyCacheRole } from "@hardness/application/shared";
 import { STAGE_FILE } from "@hardness/contracts";
 
 /** Label on every stage container, so leftovers can be found and removed. */
@@ -220,7 +221,17 @@ export function hostUser(): string | undefined {
 
 /** The runs this machine waits on now: what a log reader may follow, and what each one's output is cleaned of. */
 export const liveRuns = new LiveRuns();
-const HOST_DEPS: RunDeps = { exec, execOrThrow, startServices, openCardNetwork, findCardNetwork, checkSeccomp: seccompChecker(exec), checkRuntime: runtimeChecker(exec), live: liveRuns };
+/** The guard images already checked. A good image is asked about once. */
+const guardImagesChecked = new Set<string>();
+const HOST_DEPS: RunDeps = {
+  exec, execOrThrow, startServices, openCardNetwork, findCardNetwork, checkSeccomp: seccompChecker(exec), checkRuntime: runtimeChecker(exec), live: liveRuns,
+  guardImageProblem: async (image) => {
+    if (guardImagesChecked.has(image)) return null;
+    const problem = await guardImageProblem(image, imageLabel);
+    if (problem === null) guardImagesChecked.add(image);
+    return problem;
+  },
+};
 
 /** Every container drops all capabilities and has its own IPC namespace: a stage needs none of root's powers, and shares no shared memory with the host. */
 export const HARDEN_ARGS = ["--cap-drop", "ALL", "--ipc", "private"];
@@ -295,16 +306,26 @@ function networkArgs(network: string | null | undefined, serviceEnv: Record<stri
 
 export async function runSandbox(run: SandboxRun, given: Partial<RunDeps> = {}): Promise<SandboxResult> {
   const deps: RunDeps = { ...HOST_DEPS, ...given };
+  // A guard sits only in front of a relayed credential. With no relay it has nothing to forward to.
+  const asked = run.guard;
+  const guard = run.credential.relay && asked && asked.mode !== "off" ? { ...asked, mode: asked.mode } : null;
   if (!run.attach) {
     await deps.checkSeccomp();
     if (run.limits?.runtime) await deps.checkRuntime?.(run.limits.runtime);
+    if (guard) {
+      const problem = await deps.guardImageProblem(guard.image);
+      if (problem) throw new GuardStartError(problem);
+    }
     await ensureCacheWritable(deps, run.cacheVolume, (run.user === undefined ? hostUser() : run.user) ?? undefined, run.image);
   }
   // The run's own card network, when it has a list: opened here and removed in `finally`, whatever the outcome. A card network
   // it is handed (the browser run's, the app's) is joined and left alone; a re-attached run's is found by name and removed at its end.
   let own: CardNetwork | null = null;
   if (run.attach) own = run.cardNetwork ? null : run.egress ? await deps.findCardNetwork(run.name) : null;
-  else if (!run.cardNetwork && run.egress) own = await deps.openCardNetwork(run.name, run.credential.relay ? { ...run.egress, relay: run.credential.relay } : run.egress, { proxyImage: run.egress.proxyImage });
+  else if (!run.cardNetwork && run.egress) {
+    const spec = run.credential.relay ? { ...run.egress, relay: run.credential.relay, ...(guard ? { guard: { mode: guard.mode, blockSeverity: guard.blockSeverity, journalDir: guard.journalDir } } : {}) } : run.egress;
+    own = await deps.openCardNetwork(run.name, spec, { proxyImage: run.egress.proxyImage, ...(guard ? { guardImage: guard.image, guardUser: hostUser() } : {}) });
+  }
   const card = run.cardNetwork ?? own;
   const secretsPath = join(run.runDir, "secrets");
   try {
@@ -328,7 +349,9 @@ export async function runSandbox(run: SandboxRun, given: Partial<RunDeps> = {}):
       const redact = secretRedactor(known);
       const redactHost = hostRedactor(known);
       const result = await waitSandbox(run, deps.exec, redact, deps.live);
-      return own ? { ...result, blocked: ((await own.blocked()) as BlockedRow[]).map((row) => ({ ...row, host: redactHost(row.host) })) } : result;
+      // A re-attached run's guard is the one it started with. Its journal is where the spec said.
+      const journal = own?.guard?.journalPath ?? (run.attach && guard && own ? join(guard.journalDir, "calls.jsonl") : null);
+      return own ? { ...result, blocked: ((await own.blocked()) as BlockedRow[]).map((row) => ({ ...row, host: redactHost(row.host) })), ...(journal ? { guard: { journalPath: journal } } : {}) } : result;
     } finally {
       await services.teardown();
       // The files are in the container's mount only while it lives: nothing of a run's secrets stays on the host.

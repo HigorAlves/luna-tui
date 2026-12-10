@@ -58,7 +58,7 @@ export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "polic
   const repoAddressOf = (repoPath: string): Promise<string | null> => askedAddress(repoPath).catch(() => null);
 
   /** Every repository's settings, in the database by address: its luna.yaml is imported once, the first time the machine sees it, and never read again. */
-  for (const line of sandboxPolicyNotes(config.sandboxPolicy).warnings) console.warn(line);
+  for (const line of sandboxPolicyNotes(config.sandboxPolicy, { relay: config.egress.relay }).warnings) console.warn(line);
   // The machine's own checkout of an address is known once the pipeline is built (`m.checkoutOf`); until then the folder that asks is read.
   const settings = new ProjectSettings({ store: pgProjectSettings(db), addressOf: askedAddress, checkoutOf: async (repo) => (m.checkoutOf ? m.checkoutOf(repo) : null), workFolder: (path) => isWithin(config.worktreesDir, path) });
   const policies = new PolicyStore({ machinePolicy: config.sandboxPolicy, settings });

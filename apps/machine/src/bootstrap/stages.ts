@@ -78,7 +78,7 @@ import { randomUUID } from "node:crypto";
 import { resizeContainer } from "@hardness/adapters/docker";
 import { holdingSlot } from "@hardness/application/build";
 import { runSlots } from "@hardness/application/build";
-import { execInSandbox, imageExists, imageId, imageLabel, readHostCapacity, hostCapacity, removeLeftoverContainers, removeVerifyCacheVolumes, runSandbox, sandboxExecutor, setHostCapacity, setSecretsRoot } from "@hardness/adapters/docker";
+import { execInSandbox, guardImageProblem as guardImageProblemOf, imageExists, imageId, imageLabel, readHostCapacity, hostCapacity, removeLeftoverContainers, removeVerifyCacheVolumes, runSandbox, sandboxExecutor, setHostCapacity, setSecretsRoot } from "@hardness/adapters/docker";
 import { setCardCacheRemover } from "@hardness/application/pipeline";
 import { removeLeftoverApps } from "@hardness/adapters/docker";
 import { openCardNetwork, openPlainNetwork, removeLeftoverNetworks } from "@hardness/adapters/docker";
@@ -157,9 +157,7 @@ export async function egressImageProblem(image: string, label: (image: string, n
 }
 
 /** Why an image is not the stage guard (it has no dev.hardness.guard label: wrong name, or never built), or null. */
-export async function guardImageProblem(image: string, label: (image: string, name: string) => Promise<string | null> = imageLabel): Promise<string | null> {
-  return (await label(image, "dev.hardness.guard")) === null ? `image ${image} is not the stage guard (label dev.hardness.guard): build it with pnpm images` : null;
-}
+export const guardImageProblem = (image: string, label: (image: string, name: string) => Promise<string | null> = imageLabel): Promise<string | null> => guardImageProblemOf(image, label);
 
 /** What the retro reads about a task: the last implementing ledger and every earlier run. */
 export type TaskHistory = (taskId: string) => Promise<{ ledger: Ledger | null; runs: RunSummary[] }>;
@@ -238,6 +236,10 @@ export async function buildRealStages(
     console.warn(`${noProxy}: every stage is a stub`);
     return stubbed(noProxy);
   }
+  // A guard the policy asks for needs its image. The machine says so at start, and again as env_broken on the first guarded stage, which never runs unguarded.
+  const guardAsked = config.egress.relay && (config.sandboxPolicy.guard.trusted !== "off" || config.sandboxPolicy.guard.untrusted !== "off");
+  const noGuard = guardAsked ? await guardImageProblem(config.runnerGuardImage) : null;
+  if (noGuard) console.warn(`${noGuard}: every Claude stage with tools will escalate as env_broken until it is built, or set guard.trusted and guard.untrusted to off`);
   const removed = await removeLeftoverContainers();
   if (removed > 0) console.log(`removed ${removed} leftover stage container(s)`);
   const removedApps = await removeLeftoverApps();
@@ -390,6 +392,8 @@ export async function buildRealStages(
   const graphReady = graphs ? (input: Parameters<typeof ensureGraphReady>[1]) => ensureGraphReady({ graph: graphs.graph, policies }, input) : undefined;
   const deps = {
     image: config.runnerImage,
+    // The stage guard runs only with the relay on, because it forwards to the relay. A run asks for it from the policy, and `runSandbox` checks the image.
+    ...(config.egress.relay ? { guardImage: config.runnerGuardImage } : {}),
     ...(egress ? { egress } : {}),
     install,
     hostCapacity,
