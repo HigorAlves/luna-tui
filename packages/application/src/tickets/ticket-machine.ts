@@ -18,7 +18,7 @@ import { type AssessDeps, type AssessmentRecord, assessTicket } from "./ticket-a
 import { type Draft, type RecommendDeps, type ReplyDeps, assessmentDraft, declineDraft, parkDraft, reminderDraft, editDraft, ignoreDraft, splitDraft, draftHash, needsInfoDraft, notOursDraft, recommendWithDecision } from "./ticket-drafts.ts";
 import { cardText, contentHash, ticketClocks } from "@hardness/domain/tickets";
 import { enrichTicket } from "./ticket-enrich.ts";
-import { HeldSafetyError, NotHeldError, SafetyChangedError, TicketRefusal } from "./ticket-refusals.ts";
+import { HeldSafetyError, NotHeldError, NotScreenedError, SafetyChangedError, TicketRefusal } from "./ticket-refusals.ts";
 import { type TicketScreen, rawOf } from "./ticket-screen.ts";
 import { type SizeDecision, type SizedCard, similarCards, sizeContextOf, sizeDecisionOf } from "@application/planning/size-estimate.ts";
 import { type ValidityDeps, checkValidity } from "./ticket-validity.ts";
@@ -29,14 +29,18 @@ import type { TicketRow, TicketStore, Tickets } from "./tickets.ts";
 
 /** What the intakes hand a ticket to. */
 export interface TicketIntake {
-  /** `pass` is the caller's: once it has ended, nothing more is kept. `released` is set for a ticket that a person read and released. The screen skips it. */
-  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; released?: boolean; screened?: boolean; pass?: Pass }): Promise<unknown>;
+  /**
+   * `pass` is the caller's: once it has ended, nothing more is kept. `released` is set for a ticket that a person read and released. The screen skips it.
+   * `screened` is the hash that `screenAndHold` answered. The machine skips the screen only when the text of `ticket` has that hash.
+   */
+  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; released?: boolean; screened?: { hash: string }; pass?: Pass }): Promise<unknown>;
   /**
    * The safety screen alone, for an intake that reads the text of a ticket before it ingests the ticket. The classifier is one such reader.
    * The machine holds a ticket that is not safe, with the status `held_safety`, and `held` is true. `failed` means that the screen could not answer, so the intake tries again on its next poll.
+   * `hash` is the hash of the text that the screen read. The intake hands it to `ingest` as `screened`. It is absent when no screen is wired.
    * When it is absent, or no screen is wired, nothing is screened here.
    */
-  screenAndHold?(ticket: CanonicalTicket, ctx: { repoPath: string | null; pass?: Pass }): Promise<{ held: boolean; failed?: boolean }>;
+  screenAndHold?(ticket: CanonicalTicket, ctx: { repoPath: string | null; pass?: Pass }): Promise<{ held: boolean; failed?: boolean; hash?: string }>;
 }
 
 export class TicketNotFound extends Error {
@@ -46,7 +50,7 @@ export class TicketNotFound extends Error {
   }
 }
 
-export { HeldSafetyError, NotHeldError, SafetyChangedError, TicketRefusal };
+export { HeldSafetyError, NotHeldError, NotScreenedError, SafetyChangedError, TicketRefusal };
 
 const JIRA_KEY = /^[A-Z][A-Z0-9_]{0,40}-\d{1,9}$/;
 const GITHUB_KEY = /^([\w.-]{1,100})\/([\w.-]{1,100})#(\d{1,9})$/;
@@ -239,7 +243,7 @@ export class TicketMachine implements TicketIntake {
    * The machine does not screen a ticket again when its text is the one that the screen read last, unless the screen failed on it. The row says what became of the ticket.
    * Without a screen, the machine holds nothing.
    */
-  async screenAndHold(ticket: CanonicalTicket, ctx: { repoPath: string | null; pass?: Pass }): Promise<{ held: boolean; failed?: boolean }> {
+  async screenAndHold(ticket: CanonicalTicket, ctx: { repoPath: string | null; pass?: Pass }): Promise<{ held: boolean; failed?: boolean; hash?: string }> {
     if (!this.deps.screen) return { held: false };
     const pass = joinedPass([this.fence.pass(), ...(ctx.pass ? [ctx.pass] : [])]);
     return this.tracked(
@@ -249,21 +253,21 @@ export class TicketMachine implements TicketIntake {
         if (prev?.machineStatus && screenHashOf(prev) === contentHash(rawOf(ticket)) && !screenRetryDue(prev, this.now())) {
           // A hold for a failure is tried again after its window. Inside the window, the intake learns that the screen failed and asks again on a later poll.
           // An archived ticket stays out until its text changes.
-          return { held: holding(prev.machineStatus), ...(screenFailedOn(prev) ? { failed: true } : {}) };
+          return { held: holding(prev.machineStatus), ...(screenFailedOn(prev) ? { failed: true } : {}), hash: contentHash(rawOf(ticket)) };
         }
         const out = await this.screenHold(ticket, ctx.repoPath, this.now(), pass);
-        return { held: out.held, ...(out.failed ? { failed: true } : {}) };
+        return { held: out.held, ...(out.failed ? { failed: true } : {}), hash: out.hash };
       })(),
     );
   }
 
   /** Reads a ticket and holds its drafts. Writes nothing to the tracker and makes no card. Throws a `FencedError` once its pass has ended. */
-  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; released?: boolean; screened?: boolean; pass?: Pass }): Promise<void> {
+  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; released?: boolean; screened?: { hash: string }; pass?: Pass }): Promise<void> {
     return this.tracked(this.take(ticket, ctx, joinedPass([this.fence.pass(), ...(ctx.pass ? [ctx.pass] : [])])));
   }
 
   /** Each group of writes is begun only under a pass that has not ended, and then made whole: an assessment never stands without its drafts and status. */
-  private async take(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; released?: boolean; screened?: boolean }, pass: Pass): Promise<void> {
+  private async take(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; released?: boolean; screened?: { hash: string } }, pass: Pass): Promise<void> {
     const { store } = this.deps;
     const id = ticketId(ticket);
     const prev = await store.get(id);
@@ -277,8 +281,11 @@ export class TicketMachine implements TicketIntake {
     if (!prev) await this.mergeClocks(id, { firstSeenAt: at.toISOString() });
     // The safety screen reads the ticket before anything else does. The machine holds a ticket that is not safe: it drafts, posts and cards nothing.
     // A person read a released ticket, and the intake read a `screened` one a moment ago. The machine keeps the hash of its text all the same, so the next unchanged ingest does not hold it again.
-    let screenHash: string | null = this.deps.screen && (ctx.released || ctx.screened) ? contentHash(rawOf(ticket)) : null;
-    if (this.deps.screen && !ctx.released && !ctx.screened) {
+    // The `screened` skip holds only for the text that the screen read. A ticket with other text is screened here.
+    const read = contentHash(rawOf(ticket));
+    const trusted = ctx.released === true || ctx.screened?.hash === read;
+    let screenHash: string | null = this.deps.screen && trusted ? read : null;
+    if (this.deps.screen && !trusted) {
       const screened = await this.screenHold(ticket, ctx.repoPath, at, pass);
       screenHash = screened.hash;
       if (screened.held) return;
@@ -394,10 +401,21 @@ export class TicketMachine implements TicketIntake {
     }
   }
 
+  /**
+   * A card or a backlog item carries the text that the store holds now. When the screen did not read that text, the machine refuses and starts the screen again.
+   * The tap works once the screen has read the text. Without a screen, nothing is checked.
+   */
+  private requireScreened(row: TicketRow): void {
+    if (!this.deps.screen || screenedNow(row)) return;
+    void this.ingest(row.canonical, { repoPath: repoOf(row), question: row.machineStatus === "question", force: true }).catch((error: unknown) => console.warn(`ticket screen: the new read of ${row.key.slice(0, 80)} failed: ${error instanceof Error ? error.message : String(error)}`));
+    throw new NotScreenedError(row.key);
+  }
+
   /** Places the ticket in the shared backlog by its score, or updates its item. A tap. Nothing is written to the ticket. */
   async schedule(key: string): Promise<{ id: string; created: boolean }> {
     const row = await this.row(key);
     heldGuard(row);
+    this.requireScreened(row);
     const last = [...row.assessments].reverse().find((a) => a.outcome === "workable");
     if (!last || !this.deps.backlog) throw new TicketRefusal("only a ticket assessed as workable goes to the backlog");
     const repo = row.machineLinks.find((l) => l.kind === "repo")?.target ?? null;
@@ -514,6 +532,7 @@ export class TicketMachine implements TicketIntake {
   async card(key: string): Promise<{ id: string }> {
     const row = await this.row(key);
     heldGuard(row);
+    this.requireScreened(row);
     if (row.cardId) throw new TicketRefusal("this ticket already has a card");
     const read = await this.withAssociation(row.canonical);
     const t = read.ticket;
@@ -878,6 +897,9 @@ function screenHashOf(row: TicketRow): string | undefined {
   }
   return undefined;
 }
+
+/** True while the text that the store holds is the text that the screen read last. */
+const screenedNow = (row: TicketRow): boolean => screenHashOf(row) === contentHash(rawOf(row.canonical));
 
 /** True for a ticket that the machine holds only because the screen could not answer. */
 const screenFailedOn = (row: TicketRow): boolean => row.machineStatus === "held_safety" && ((lastHeld(row)?.reasons as unknown[] | undefined) ?? []).includes("screen_failed");

@@ -176,7 +176,7 @@ export class GitHubIntake {
         if (isFenced(error)) throw error;
         return null;
       });
-      await pass.guard(tickets).ingest(ticket, { repoPath, question: confidentQuestion(asked), ...(tickets.screenAndHold ? { screened: true } : {}) });
+      await pass.guard(tickets).ingest(ticket, { repoPath, question: confidentQuestion(asked), ...(screened?.hash ? { screened: { hash: screened.hash } } : {}) });
       held.add(seen);
       return;
     }

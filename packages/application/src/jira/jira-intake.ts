@@ -322,7 +322,8 @@ export class JiraIntake {
   /** The ticket machine's path: the issue becomes a ticket object with its drafts. Nothing is written to Jira and no card is made. */
   private async hold(run: Run, fetched: JiraIssue, repoPath: string): Promise<void> {
     const { site, pass } = run;
-    if (await this.held(run, fetched, repoPath)) return;
+    const screen = await this.held(run, fetched, repoPath);
+    if (screen.held) return;
     const issue = screenedIssue(fetched);
     const id = issueId(site.site, issue.key);
     const classification = (await run.classifier?.classify(issueContext(issue)).catch(() => null)) ?? null;
@@ -335,7 +336,7 @@ export class JiraIntake {
       return;
     }
     const overrides = (await this.options.mapping.for(repoPath)).decisions.triage_signals ?? {};
-    await run.tickets!.ingest(canonicalTicketOf({ tool: "jira", issue: fetched }), { repoPath, question: confidentQuestion(classification, overrides), ...(run.tickets!.screenAndHold ? { screened: true } : {}), pass });
+    await run.tickets!.ingest(canonicalTicketOf({ tool: "jira", issue: fetched }), { repoPath, question: confidentQuestion(classification, overrides), ...(screen.hash ? { screened: { hash: screen.hash } } : {}), pass });
     pass.check();
     this.answered.set(id, issue.updated);
   }
@@ -347,18 +348,18 @@ export class JiraIntake {
    * The intake remembers a held issue by `updated`, like an answered one, so an edit reads it again.
    * It does not remember an issue held only because the screen could not answer, so the next poll tries again.
    */
-  private async held(run: Run, issue: JiraIssue, repoPath: string): Promise<boolean> {
+  private async held(run: Run, issue: JiraIssue, repoPath: string): Promise<{ held: boolean; hash?: string }> {
     const out = await run.tickets?.screenAndHold?.(canonicalTicketOf({ tool: "jira", issue }), { repoPath });
     run.pass.check();
-    if (!out?.held) return false;
+    if (!out?.held) return { held: false, ...(out?.hash ? { hash: out.hash } : {}) };
     if (!out.failed) this.answered.set(issueId(run.site.site, issue.key), issue.updated);
     this.log(`jira intake: ${issue.key} held by the safety screen`);
-    return true;
+    return { held: true };
   }
 
   private async consider(run: Run, fetched: JiraIssue, repoPath: string, comments: "none" | "milestones" | "gates"): Promise<void> {
     const { site, pass } = run;
-    if (await this.held(run, fetched, repoPath)) return;
+    if ((await this.held(run, fetched, repoPath)).held) return;
     // From here on, the issue is what the screen read of it. The classifier, the triager and the card never see a character past it.
     const issue = screenedIssue(fetched);
     const id = issueId(site.site, issue.key);

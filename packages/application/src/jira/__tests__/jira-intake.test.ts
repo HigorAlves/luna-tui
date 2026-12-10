@@ -342,6 +342,15 @@ describe("JiraIntake with the safety screen", () => {
     expect(first).toBeGreaterThan(0);
   });
 
+  it("the ticket machine gets the hash that the screen read, so it skips a second screen only for that text", async () => {
+    const seen: unknown[] = [];
+    const tickets = { screenAndHold: async () => ({ held: false, hash: "h1" }), ingest: async (_t: unknown, ctx: unknown) => void seen.push(ctx) };
+    const { intake } = wire({ tickets, classify: () => classified("feature") });
+    await intake.tick();
+    expect(seen.length).toBeGreaterThan(0);
+    for (const ctx of seen) expect(ctx).toMatchObject({ screened: { hash: "h1" } });
+  });
+
   it("a safe issue behaves as before: classified, triaged, a card", async () => {
     const screened: string[] = [];
     const tickets = { screenAndHold: async (t: { key: string }) => (screened.push(t.key), { held: false }), ingest: async () => undefined };

@@ -15,7 +15,7 @@ import type { Questionnaires } from "@hardness/application/compliance";
 import type { Vulns } from "@hardness/application/compliance";
 import type { ReleaseNotes } from "@hardness/application/compliance";
 import { type ComplianceDrafts, type CompliancePublisher, DraftNeedsRepoError, DraftNotFoundError, DraftRefusedError, DraftStatusError, StaleDraftError } from "@hardness/application/compliance";
-import { HeldSafetyError, NotHeldError, SafetyChangedError, type TicketMachine, type TicketScreen, TicketNotFound, TicketRefusal } from "@hardness/application/tickets";
+import { HeldSafetyError, NotHeldError, NotScreenedError, SafetyChangedError, type TicketMachine, type TicketScreen, TicketNotFound, TicketRefusal } from "@hardness/application/tickets";
 import type { DataSource } from "typeorm";
 import { ZodError, z } from "zod";
 import { PgTaskStore } from "@adapters/persistence/tasks/task-store.ts";
@@ -189,6 +189,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     // A refusal that is a safety hold keeps its own code. It is a subclass of `TicketRefusal`, so the code asks for it first.
     if (error instanceof HeldSafetyError) return fail(c, 409, "held_safety", error.message);
     if (error instanceof NotHeldError) return fail(c, 409, "not_held", error.message);
+    if (error instanceof NotScreenedError) return fail(c, 409, "not_screened", error.message);
     if (error instanceof SafetyChangedError) return fail(c, 409, "safety_changed", error.message);
     if (error instanceof TicketRefusal) return fail(c, 409, "ticket_refused", error.message);
     if (error instanceof BacklogItemNotFoundError) return fail(c, 404, "not_found", error.message);

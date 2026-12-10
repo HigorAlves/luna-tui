@@ -32,3 +32,11 @@ export class SafetyChangedError extends TicketRefusal {
     this.name = "SafetyChangedError";
   }
 }
+
+/** The text of the ticket changed since the screen read it. The machine reads it again, and the tap works once that read is done. */
+export class NotScreenedError extends TicketRefusal {
+  constructor(key: string) {
+    super(`${key.slice(0, 80)} changed since the safety screen read it: the machine reads it again, so try again in a moment`);
+    this.name = "NotScreenedError";
+  }
+}

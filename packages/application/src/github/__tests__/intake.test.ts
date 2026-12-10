@@ -241,13 +241,13 @@ describe("GitHubIntake with the safety screen", () => {
     const github = found([issues[0]!]);
     const ingested: unknown[] = [];
     const screened: unknown[] = [];
-    const tickets = { screenAndHold: async (t: { key: string }) => (screened.push(t.key), { held: false }), ingest: async (_t: unknown, ctx: unknown) => void ingested.push(ctx) };
+    const tickets = { screenAndHold: async (t: { key: string }) => (screened.push(t.key), { held: false, hash: "h1" }), ingest: async (_t: unknown, ctx: unknown) => void ingested.push(ctx) };
     const read: unknown[] = [];
     const classifier = { classify: async (i: unknown) => (read.push(i), classified) };
     const intake = new GitHubIntake({ pipeline, github, repos: ["o/a"], label: "x", intervalMs: 1000, classifier, tickets });
     await intake.pollOnce();
     expect(screened).toEqual(["o/a#7"]);
     expect(read).toHaveLength(1);
-    expect(ingested).toEqual([{ repoPath: null, question: false, screened: true }]);
+    expect(ingested).toEqual([{ repoPath: null, question: false, screened: { hash: "h1" } }]);
   });
 });
