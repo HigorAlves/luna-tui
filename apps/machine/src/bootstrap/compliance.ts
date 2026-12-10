@@ -18,6 +18,7 @@ import { ownCalls } from "@hardness/application/agents";
 import { Questionnaires } from "@hardness/application/compliance";
 import { ReleaseNotes, githubReleaseWriter } from "@hardness/application/compliance";
 import { StatusReport } from "@hardness/application/compliance";
+import { ticketOfText } from "@hardness/application/tickets";
 import { Vulns } from "@hardness/application/compliance";
 import { mergeBreach } from "@hardness/domain/compliance";
 import type { Incident } from "@hardness/domain/compliance";
@@ -82,7 +83,9 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
     },
   });
   /** An assessment that finds a regime opens the incident's one breach card, so the clocks are on the board. */
-  const breachCard = breachCards({ pipeline: m.pipeline, update: (id, patch) => incidentJob.update(id, patch) });
+  // The safety screen is built later, in `tickets.ts`, so it is read at call time.
+  const screenText = (text: { key: string; title: string; description: string }) => m.ticketScreen.screen(ticketOfText(text), null);
+  const breachCard = breachCards({ pipeline: m.pipeline, update: (id, patch) => incidentJob.update(id, patch), screen: screenText });
   const reassess = async (incident: Incident): Promise<Incident> => {
     const assessed = (await incidentJob.update(incident.id, { breach: mergeBreach(incident.breach, await assessBreach(incident), new Date().toISOString()) })) ?? incident;
     return breachCard(assessed);
@@ -139,6 +142,7 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
       return (await ownCalls(packRuns).run({ pack: "vuln_triage", context: { vulns: context } }, INTAKE_CLIENT)).answer;
     },
     pipeline: m.pipeline,
+    screen: screenText,
     repos: complianceRepos,
     repoPathOf: async (slug) => {
       for (const path of await knownRepos()) if ((await originSlugOf(path).catch(() => null)) === slug) return path;

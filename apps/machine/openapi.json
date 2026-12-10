@@ -3688,6 +3688,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4159,6 +4162,9 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -4578,6 +4584,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -5261,6 +5270,9 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "untrustedOrigin": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -15036,6 +15048,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "untrustedOrigin": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -16073,10 +16088,21 @@
             "type": "string"
           },
           "cardId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null while the safety screen holds the alert: it has no card"
           },
           "overdue": {
             "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "held"
+            ],
+            "description": "`held` when the safety screen holds the alert text. The machine screens it again when the alert changes."
           }
         },
         "required": [
@@ -31461,6 +31487,9 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -33076,6 +33105,9 @@
                               "items": {
                                 "type": "string"
                               }
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -33743,6 +33775,9 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "untrustedOrigin": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -39625,6 +39660,9 @@
                               "items": {
                                 "type": "string"
                               }
+                            },
+                            "untrustedOrigin": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -57135,6 +57173,9 @@
                                   "items": {
                                     "type": "string"
                                   }
+                                },
+                                "untrustedOrigin": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -58750,6 +58791,9 @@
                                     "items": {
                                       "type": "string"
                                     }
+                                  },
+                                  "untrustedOrigin": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [

@@ -61,7 +61,7 @@ function vulnerabilitySection(vulns: VulnRow[]): string[] {
   const lines = ["## Vulnerability remediation", "", "Controls evidenced: SOC2 CC7.1 (detection and remediation of vulnerabilities).", "", `- Open alerts: ${vulns.length}, ${overdue} overdue`, "- Alerts that closed are not kept, so only the open and overdue ones are shown.", ""];
   if (vulns.length > 0) {
     lines.push("| Alert | Severity | Lane | Deadline | Status |", "| --- | --- | --- | --- | --- |");
-    for (const v of [...vulns].sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.deadline.localeCompare(b.deadline))) lines.push(`| ${cell(v.key)} | ${v.severity} | ${v.lane} | ${v.deadline} | ${v.overdue ? "OVERDUE" : "open"} |`);
+    for (const v of [...vulns].sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.deadline.localeCompare(b.deadline))) lines.push(`| ${cell(v.key)} | ${v.severity} | ${v.lane} | ${v.deadline} | ${v.overdue ? "OVERDUE" : v.state === "held" ? "held by the safety screen" : "open"} |`);
     lines.push("");
   }
   return lines;
