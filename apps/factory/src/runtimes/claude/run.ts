@@ -110,6 +110,12 @@ async function run(ctx: RunContext, transport?: Transport): Promise<RunOutcome> 
     : {};
   // Run slots (RFC 0014): when the machine answers, a shell command that tests, builds or installs waits for a slot first (bounded) and gives it back when the call ends.
   const slots = input.context.runSlots ? slotClient({ checksDir: join(paths.out, CHECKS_DIR), work: paths.work }) : null;
+  // The tool-call gate (RFC 0012): a block on an untrusted ticket ends the run the way the loop guard's stop does, from outside the hook.
+  ctx.toolGuard?.onEnd((reason) => {
+    if (end.reason !== null) return;
+    end.reason = reason;
+    setImmediate(() => end.abort?.());
+  });
   const slotPost = slots ? postToolUseSlots(slots) : { PostToolUse: [], PostToolUseFailure: [] };
   // `delegate` rides on the luna server when the pack hands work to a helper on another runtime.
   const { tools, allowedTools } = claudeTools(pack.access, paths.work, bridgeNames(input.bridge));
@@ -135,7 +141,7 @@ async function run(ctx: RunContext, transport?: Transport): Promise<RunOutcome> 
     outputFormat: { type: "json_schema" as const, schema: answerJsonSchema(pack) },
     mcpServers: { luna: lunaServer(luna.call, ctx.delegate ?? null, pack.access.luna, { tools: input.bridge, note: (message) => emit({ kind: "note", payload: { phase: "design.schema", message } }) }) },
     hooks: {
-      PreToolUse: preToolUseGuards(guardPolicy({ ...ctx, pack }), (id, tool, toolInput, decision) => calls.decided(id, tool, toolInput, decision), slots),
+      PreToolUse: preToolUseGuards(guardPolicy({ ...ctx, pack }), (id, tool, toolInput, decision) => calls.decided(id, tool, toolInput, decision), slots, ctx.toolGuard && { guard: ctx.toolGuard, judge: input.context.guard?.judge === true }),
       ...economy,
       ...(slots ? { PostToolUse: [...((economy as Partial<typeof slotPost>).PostToolUse ?? []), ...slotPost.PostToolUse], PostToolUseFailure: [...((economy as Partial<typeof slotPost>).PostToolUseFailure ?? []), ...slotPost.PostToolUseFailure] } : {}),
     },

@@ -90,7 +90,7 @@ export function scriptedQuery(script: ScriptStep[]): ((params: { prompt: string;
           told.push(...context);
           last = [result.text, ...context].join("\n");
           // The SDK takes real time between a hook and its next turn: what the runtime scheduled meanwhile (an abort) happens first.
-          if (!result.refused) await new Promise((resolve) => setImmediate(resolve));
+          await new Promise((resolve) => setImmediate(resolve));
           yield { type: "user", session_id: SESSION, message: { role: "user", content: [{ type: "tool_result", tool_use_id: `toolu_${turns}`, content: result.text, is_error: result.denied }] } } as unknown as SDKMessage;
         } else if ("rateLimit" in step) {
           yield { type: "rate_limit_event", session_id: SESSION, rate_limit_info: { status: "rejected", resetsAt: step.rateLimit.resetsAt } } as unknown as SDKMessage;

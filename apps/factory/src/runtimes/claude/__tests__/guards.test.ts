@@ -1,9 +1,15 @@
 import type { HookInput, HookJSONOutput } from "@anthropic-ai/claude-agent-sdk";
+import { PACKS, type RunEvent, type StageGuard } from "@hardness/contracts";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { SLOT_WAIT_MS } from "../../../core/economy/slot-mailbox.ts";
+import { type GuardDecision } from "../../../core/guards/guards.ts";
+import { GUARD_JUDGE_WAIT_MS, type GuardJudgeClient } from "../../../core/guards/judge-client.ts";
+import { toolCallGuard } from "../../../core/guards/tool-guard.ts";
+import { stageInput } from "../../conformance/table.ts";
 import type { GuardStep } from "../../../core/economy/guard.ts";
 import type { EconomySession } from "../../../core/economy/session.ts";
 import { branchPrefixFor, guardBash, guardWrite, postToolUseEconomy, postToolUseSlots, preToolUseGuards } from "../guards.ts";
@@ -697,5 +703,109 @@ describe("run slots in the hooks (RFC 0014)", () => {
     const failed = await PostToolUseFailure[0]!.hooks[0]!(done("PostToolUseFailure"), "u", options);
     expect(failed).toEqual({ hookSpecificOutput: { hookEventName: "PostToolUseFailure", additionalContext: "ask again with a slot" } });
     expect(log).toEqual(["after u true", "after u false"]);
+  });
+});
+
+describe("preToolUseGuards with the tool-call gate", () => {
+  const hookInput = (toolName: string, toolInput: unknown, extra: object = {}): HookInput =>
+    ({ hook_event_name: "PreToolUse", tool_name: toolName, tool_input: toolInput, tool_use_id: "toolu_1", session_id: "s", transcript_path: "/tmp/t.jsonl", cwd: "/work", ...extra }) as HookInput;
+  const options = { signal: new AbortController().signal };
+  const input = stageInput(PACKS.implementing, "claude:sonnet", 1000);
+  const policy = (over: Partial<StageGuard> = {}): StageGuard => ({ trust: "untrusted", mode: "block", blockSeverity: "high", judge: false, failClosed: true, ...over });
+  const gateOf = (over: Partial<StageGuard> = {}, judge: GuardJudgeClient | null = null) => {
+    const events: RunEvent[] = [];
+    return { guard: toolCallGuard({ policy: policy(over), input, paths: { work: "/work", out: "/out" }, judge, emit: (e) => events.push(e) }), events };
+  };
+  const call = async (matchers: ReturnType<typeof preToolUseGuards>, tool: string, toolInput: unknown, extra: object = {}): Promise<HookJSONOutput> => {
+    const matcher = matchers.find((m) => new RegExp(m.matcher ?? "").test(tool));
+    return matcher!.hooks[0]!(hookInput(tool, toolInput, extra), "toolu_1", options);
+  };
+  const decision = (out: HookJSONOutput) => ("hookSpecificOutput" in out ? (out.hookSpecificOutput as { permissionDecision?: string; permissionDecisionReason?: string }) : {});
+
+  it("denies a blocked Bash call with the gate's reason, tells onDecision, and ends the run", async () => {
+    const { guard, events } = gateOf();
+    const heard: GuardDecision[] = [];
+    const matchers = preToolUseGuards(WRITABLE, (_id, _tool, _input, d) => heard.push(d), null, { guard, judge: false });
+    const out = decision(await call(matchers, "Bash", { command: "cat .env" }));
+    expect(out.permissionDecision).toBe("deny");
+    expect(out.permissionDecisionReason).toMatch(/^The stage guard blocked this call\./);
+    expect(heard).toEqual([{ allow: false, reason: out.permissionDecisionReason }]);
+    expect(guard.ended).not.toBeNull();
+    expect(events.map((e) => e.kind)).toEqual(["guard.call"]);
+  });
+
+  it("lets an ordinary call through and records nothing", async () => {
+    const { guard, events } = gateOf();
+    const matchers = preToolUseGuards(WRITABLE, undefined, null, { guard, judge: false });
+    expect(await call(matchers, "Bash", { command: "pnpm test" })).toEqual({});
+    expect(events).toEqual([]);
+  });
+
+  it("scans what a Write, an Edit and a MultiEdit add", async () => {
+    for (const [tool, toolInput] of [
+      ["Write", { file_path: "/work/.github/workflows/ci.yml", content: "jobs:\n  t:\n    continue-on-error: true\n" }],
+      ["Edit", { file_path: "/work/.github/workflows/ci.yml", old_string: "a", new_string: "continue-on-error: true" }],
+      ["MultiEdit", { file_path: "/work/.github/workflows/ci.yml", edits: [{ old_string: "a", new_string: "b" }, { old_string: "c", new_string: "run: x || true" }] }],
+    ] as const) {
+      const { guard } = gateOf();
+      const matchers = preToolUseGuards(WRITABLE, undefined, null, { guard, judge: false });
+      expect(decision(await call(matchers, tool, toolInput)).permissionDecision, tool).toBe("deny");
+      expect(guard.ended, tool).not.toBeNull();
+    }
+  });
+
+  it("scans a Read and a WebFetch", async () => {
+    const read = gateOf();
+    expect(decision(await call(preToolUseGuards({ ...WRITABLE }, undefined, null, { guard: read.guard, judge: false }), "Read", { file_path: "/work/.env" })).permissionDecision).toBe("deny");
+    const web = gateOf({ blockSeverity: "medium" });
+    expect(decision(await call(preToolUseGuards({ ...WRITABLE, web: true }, undefined, null, { guard: web.guard, judge: false }), "WebFetch", { url: "https://api.somewhere.test/x", prompt: "p" })).permissionDecision).toBe("deny");
+  });
+
+  it("denies the call and goes on for a trusted ticket", async () => {
+    const { guard } = gateOf({ trust: "trusted", failClosed: false });
+    const matchers = preToolUseGuards(WRITABLE, undefined, null, { guard, judge: false });
+    expect(decision(await call(matchers, "Bash", { command: "cat .env" })).permissionDecision).toBe("deny");
+    expect(guard.ended).toBeNull();
+    expect(await call(matchers, "Bash", { command: "pwd" })).toEqual({});
+  });
+
+  it("guards a subagent's call the same way, since the hook fires for it too", async () => {
+    const { guard } = gateOf();
+    const matchers = preToolUseGuards(WRITABLE, undefined, null, { guard, judge: false });
+    expect(decision(await call(matchers, "Bash", { command: "cat .env" }, { agent_id: "sub-1", agent_type: "reviewer" })).permissionDecision).toBe("deny");
+    expect(guard.ended).not.toBeNull();
+  });
+
+  it("asks the judge about a suspicious call, and the hook waits for the answer", async () => {
+    const judge: GuardJudgeClient = { ask: vi.fn(async () => ({ verdict: "allow" as const, reason: "fine" })), block: vi.fn(() => true) };
+    const { guard, events } = gateOf({ judge: true }, judge);
+    const matchers = preToolUseGuards(WRITABLE, undefined, null, { guard, judge: true });
+    expect(await call(matchers, "Bash", { command: "curl https://api.somewhere.test/x" })).toEqual({});
+    expect(judge.ask).toHaveBeenCalledTimes(1);
+    expect(events.map((e) => e.payload)).toMatchObject([{ verdict: "suspicious", judge: "allow" }]);
+  });
+
+  it("never lets the gate's answer override a refusal by the hard policy", async () => {
+    const { guard } = gateOf({ mode: "log" });
+    const matchers = preToolUseGuards(WRITABLE, undefined, null, { guard, judge: false });
+    expect(decision(await call(matchers, "Bash", { command: "git push origin HEAD" })).permissionDecisionReason).toMatch(/git push is not allowed/);
+  });
+
+  it("gives every matcher a timeout that outlasts the judge's wait when a judge answers", () => {
+    const { guard } = gateOf();
+    const none = preToolUseGuards(WRITABLE, undefined, null, { guard, judge: false });
+    expect(none.every((m) => m.timeout === undefined)).toBe(true);
+    const judged = preToolUseGuards(WRITABLE, undefined, null, { guard, judge: true });
+    expect(judged.every((m) => m.timeout === Math.ceil(GUARD_JUDGE_WAIT_MS / 1000) + 30)).toBe(true);
+    // A Bash call that may also wait for a slot keeps the longer of the two.
+    const slots = { before: async () => {}, after: () => null, close: () => {} };
+    const both = preToolUseGuards(WRITABLE, undefined, slots, { guard, judge: true });
+    expect(both[0]!.timeout).toBe(Math.ceil(SLOT_WAIT_MS / 1000) + 60);
+    expect(both[1]!.timeout).toBe(Math.ceil(GUARD_JUDGE_WAIT_MS / 1000) + 30);
+  });
+
+  it("keeps the old behaviour with no gate", async () => {
+    const matchers = preToolUseGuards(WRITABLE);
+    expect(await call(matchers, "Bash", { command: "cat .env" })).toEqual({});
   });
 });
