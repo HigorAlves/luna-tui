@@ -320,7 +320,7 @@ The PR was first built on the old layout. On 2026-12-10 it was built again on th
 - **B2.** The guard image is `apps/machine/runner/guard/`. `pnpm images` builds it (`--guard`). It holds SafeAgents at a pinned commit and no credential.
 - **B3.** `sandbox.yaml` holds the `guard` policy: a mode per trust and `block_severity`. A repo's `luna.yaml` can be stricter, never looser.
 - **B4.** The machine starts one guard per run, between the stage and the relay. If a guard does not start, the card escalates as `env_broken`, step `guard`. The stage never runs without the guard.
-- **B5.** The machine reads the journal after the stage ends. It logs `guard.blocked`, `guard.flagged` and `guard.suspicious` on the card, at most 20, then `guard.more` and `guard.skipped`.
+- **B5.** The machine reads the journal after the stage ends. It logs `guard.blocked`, `guard.flagged` and `guard.suspicious` on the card, at most 20 (blocked first, then flagged, then suspicious), then `guard.more` and `guard.skipped`.
 - **B6.** The judge is the `guard_judge` decision pack on Jev. The machine serves `POST /v1/chat/completions` on `MACHINE_GUARD_JUDGE_PORT` (4319), with a key for each run. The cases for `evals/guard_judge` and the Jev baseline are in the repo.
 - **B7.** On an untrusted card, a `blocked` entry ends the stage `escalated`, with the new reason `guard_blocked`. The machine imports nothing. The worktree stays as it was. A trusted card gets only the events. Compose publishes the judge port on the host, as it does for Laminar. The runbook is [verify-the-stage-guard](../runbooks/verify-the-stage-guard.md).
 
@@ -328,8 +328,8 @@ The PR was first built on the old layout. On 2026-12-10 it was built again on th
 
 - **C1.** `packages/contracts/src/stage/guard.ts` holds the policy `StageGuard`, the request, the answer and the mailbox names. The stream event `guard.call` is new. Ingest keeps it out of the task log.
 - **C2 to C4.** The screen reads more. A release names its hash. A card, a backlog item, a schedule and an edit use only screened text. Slack, splits, PRs, `POST /tasks`, alerts and breach cards follow the rules in Track C.
-- **C5.** The scan finds what a tool call does. The shell parser of the hard policy moved to `packages/contracts/src/guard/shell.ts`, so the scan and the policy read a command the same way.
-- **C6 to C10.** The judge client writes requests and reads answers from `/guard-answers`. One gate serves the stage and its helpers. Claude hooks and eve approvals ask the gate. The gate scans the arguments of luna and bridged tools.
+- **C5.** The scan finds what a tool call does. The shell parser of the hard policy moved to `packages/contracts/src/guard/shell.ts`, so the scan and the policy read a command the same way. The scan reads a glob that names a credential file (`cat .e*`) and every word of a command that opens files. Rule `luna.cred.hunt` finds a broad search for secret words. A placeholder value and a long path are not secrets. The ticket's hosts leave out the hosts of the QA targets and of the repo's allowed egress (`knownHosts` in the policy). A call with only low findings leaves no event.
+- **C6 to C10.** The judge client writes requests and reads answers from `/guard-answers`. One gate serves the stage and its helpers. Claude hooks and eve approvals ask the gate. The gate scans the arguments of luna and bridged tools. A judge answer holds the hash of the request the machine judged, and the client takes no other answer. The machine also scans each bridged call itself (`packages/application/src/sandbox/bridge-guard.ts`), because agent code can write the mailbox without the gate.
 - **C11 and C12.** `stageGuardPolicy` makes one policy for both layers. `buildWatch` answers judge requests, reads block notices and stops the container. On-demand runs and evals set `context.guard`. A test shows that a Jev run cannot run a tool.
 - **C13.** The docs and the runbook. The runbook has steps for a Codex stage and for an on-demand run.
 
@@ -377,6 +377,7 @@ Two case labels changed before the final run. The owner decided that the screen 
 - When a judge is set, the SafeAgents container reaches the run's allow list through the egress proxy, not only the relay and the judge.
 - The guard build stage installs `uv` by version, without a hash. The build checks the hashes of SafeAgents and the lock files.
 - `POST /runs` does not screen stranger text sent under the issue, jira, slack or chat contexts. `ticket_chat` has read access, and it now has the tool-call guard.
+- An on-demand run holds no card. When the guard blocks an untrusted run in block mode, the run ends with the error `the stage guard blocked a tool call`, and its caller decides what to do with the output.
 - The stage can force some judge calls: calls past the run's limit, or a message that is not from SafeAgents. The judge answers each with a 200 `block`, so SafeAgents' fail rule never decides the outcome. A 401 and a 503 stay errors.
 - The pinned SafeAgents commit, and if it is stable enough for `block` (B1 decides).
 - How a client shows two badges when a ticket is held and untrusted.
