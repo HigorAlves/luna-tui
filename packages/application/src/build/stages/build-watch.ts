@@ -120,7 +120,7 @@ export interface BuildWatchOptions {
    * `guard-answer-<nonce>-<n>.json` in `guardAnswers`, a host folder that the container mounts read-only, never in `checks/`. The queue is one at a time,
    * on the fast beat, because a tool call waits. Past `MAX_GUARD_REQUESTS` the watch answers `block` itself. A request that is there at the start is never answered.
    */
-  onGuardRequest?: (request: GuardRequest) => Promise<GuardAnswer>;
+  onGuardRequest?: (request: GuardRequest) => Promise<Omit<GuardAnswer, "requestHash">>;
   guardAnswers?: string;
   /** Called once per new `checks/guard-block-<nonce>-<n>.json`, on the fast beat. The notice is a claim of the container: the caller may only make the outcome stricter. */
   onGuardBlock?: (notice: { nonce: string; n: number }) => void;
