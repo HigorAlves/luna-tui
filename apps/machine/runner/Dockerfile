@@ -33,12 +33,24 @@ ARG RUST_VERSION=1.99.1
 
 COPY apps/machine/runner/fetch-release.sh /tmp/fetch-release.sh
 RUN apt-get update \
- && apt-get install -y --no-install-recommends bash git ca-certificates ripgrep curl python3 python3-pip shellcheck openssh-client \
+ && apt-get install -y --no-install-recommends bash git ca-certificates ripgrep curl jq python3 python3-pip shellcheck openssh-client \
  && arch="$(dpkg --print-architecture)" \
  && sh /tmp/fetch-release.sh cli/cli "v${GH_VERSION}" "gh_${GH_VERSION}_linux_${arch}.tar.gz" /tmp/gh.tar.gz \
  && tar -xzf /tmp/gh.tar.gz -C /usr/local --strip-components=1 "gh_${GH_VERSION}_linux_${arch}/bin/gh" && rm /tmp/gh.tar.gz \
  && gh --version \
  && rm -rf /var/lib/apt/lists/*
+
+# The Postgres client (psql, pg_dump, pg_restore), for repos whose scripts and shell tests call them. From the PostgreSQL project's
+# own repository: pg_dump refuses a server newer than itself, and Debian's client is older than the servers repos test against.
+ARG POSTGRES_CLIENT=19
+RUN curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o /usr/share/keyrings/postgresql.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && . /etc/os-release \
+ && echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends "postgresql-client-${POSTGRES_CLIENT}" \
+ && rm -rf /var/lib/apt/lists/* \
+ && "/usr/lib/postgresql/${POSTGRES_CLIENT}/bin/pg_dump" --version
+ENV PATH="/usr/lib/postgresql/${POSTGRES_CLIENT}/bin:${PATH}"
 
 # Graphify, pinned, for the machine's per-repo code graph: a graph build is this image with the
 # entrypoint overridden to /opt/luna/graph-tools/build.py (below, in the machine's layer; the version is the label dev.hardness.graphify) (code-only, no model), and a stage reads the

@@ -71,8 +71,8 @@ describe("the size_estimate and split_check decision packs", () => {
 describe("decompose: the agent pack that proposes the children", () => {
   const twoChildren = [child, { ...child, title: "Export route", order: 2, depends_on: [1], covers: ["C2"] }];
 
-  it("is the decomposer with no tool, no repository and no web, not writable, two turns, five minutes", () => {
-    expect(PACKS.decompose).toMatchObject({ kind: "agent", agent: "decomposer", writable: false, maxTurns: 2, effort: "medium", template: "decompose.md", helpers: [], skills: [] });
+  it("is the decomposer with no tool, no repository and no web, not writable, ten turns, five minutes", () => {
+    expect(PACKS.decompose).toMatchObject({ kind: "agent", agent: "decomposer", writable: false, maxTurns: 10, effort: "medium", template: "decompose.md", helpers: [], skills: [] });
     expect(PACKS.decompose.kind === "agent" && PACKS.decompose.access).toEqual(NO_ACCESS);
     expect(PACKS.decompose.timeoutMs).toBe(5 * 60_000);
     expect(PACKS.decompose.engines.default).toBe("claude:sonnet");

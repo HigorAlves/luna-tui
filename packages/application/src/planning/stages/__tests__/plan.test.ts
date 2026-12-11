@@ -1042,6 +1042,17 @@ describe("planStage's split exit", () => {
     expect(result.detail).toMatchObject({ outcome: "split_failed", reason: "no valid split after 3 rounds", split: { rounds: 3, issues: ["criterion C2 is covered by no child"], children: [expect.any(Object), expect.any(Object)] } });
   });
 
+  it("when only split_check objects, opens a split a person can approve and puts the objections on the gate", async () => {
+    const base = setup();
+    base.deps.size = { decide: async () => sizeAnswer(6) };
+    base.deps.split = { decompose: async () => validSplit(), check: async () => ({ ...yes, stand_alone: { value: false, p: 0.05 } }) };
+    const result = await planStage(base.deps)(context({ task: twoCriteria }));
+    expect(result.detail).toMatchObject({ outcome: "split", split: { rounds: 3, judged: true, via: "cards", issues: ["a child cannot be merged and tested on its own"], children: [expect.any(Object), expect.any(Object)] } });
+    expect(result.detail).toMatchObject({ summary: expect.stringContaining("split check objects") });
+    expect((result.detail as { flagged: string[] }).flagged).toContain("The split check objects: a child cannot be merged and tested on its own");
+    expect((result.detail as { decisions: Record<string, unknown> }).decisions).not.toHaveProperty("split_check");
+  });
+
   it("never splits a card whose depth is not under the limit: a child of a split is not split again", async () => {
     const { run, decomposed } = withSplit({ depth: 2 });
     const result = await run(context({ task: twoCriteria }));

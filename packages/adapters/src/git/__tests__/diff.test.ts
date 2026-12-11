@@ -61,6 +61,7 @@ describe("taskDiff", () => {
       "symbolic-ref --quiet refs/remotes/origin/HEAD": failed,
       "rev-parse --verify --quiet main": failed,
       [`merge-base HEAD ${head}`]: ok(base),
+      [`merge-base HEAD ${base}`]: ok(base),
       [`diff -M --numstat ${base} HEAD`]: ok(""),
       [`diff -M --name-status ${base} HEAD`]: ok(""),
     });

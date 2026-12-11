@@ -1,6 +1,7 @@
 // The Ticket Machine: a ticket in scope is read, checked for validity, assessed, recommended, and its replies drafted, and then it WAITS. The
 // rule of this wave: nothing leaves the machine without a person's tap. `ingest` never calls a writing method of the `Tickets` port and never makes
 // a card; only `approve`, `edit` and `card`, each started by a person's request, do. A clock or an event handler has no path to them.
+import { splitOutline } from "@hardness/domain/pipeline";
 import { createHash } from "node:crypto";
 
 import { type BacklogAddInput, SplitChild, type CanonicalTicket, type FactoryConfig, PACKS, type SizeContext, type SplitContext, type TaskSource, type TicketContext, TicketSafety, applyPolicy, sizeLimits, sizeVerdict } from "@hardness/contracts";
@@ -374,12 +375,13 @@ export class TicketMachine implements TicketIntake {
             { decompose: (c) => this.deps.split!.decompose(c, ctx.repoPath), check: this.deps.split.check ? (c) => this.deps.split!.check!(c, ctx.repoPath) : null, bars: undefined },
             { origin: { title: ticket.title, text: ticket.description, criteria: [] }, files: enrichment.files.map((path) => ({ path })), limits },
           );
-      if (looked?.ok) {
+      // A split the check objects to makes no draft: a draft is one tap and shows no objection. A card's gate shows them.
+      if (looked?.ok && !looked.objections) {
         drafts.push(splitDraft(ticket.key, looked.children));
         status = "split_proposed";
       } else {
         status = "needs_decision";
-        splitFailed = looked ? looked.reason : "this ticket is itself part of a split; a part is not split again";
+        splitFailed = !looked ? "this ticket is itself part of a split; a part is not split again" : looked.ok ? `no valid split after ${looked.rounds} rounds` : looked.reason;
       }
     }
     await done(status, { outcome: "workable", ...head, ...(splitFailed ? { split: { failed: splitFailed } } : {}), subScores: record.subScores, recommendation, ...(sized ? { sizeEstimate: { estLoc: sized.decision.estLoc, estFiles: sized.decision.estFiles, reviewable: !sized.decision.reviewableNo, confidence: sized.decision.confidence } } : {}) }, drafts);
@@ -620,7 +622,7 @@ export class TicketMachine implements TicketIntake {
   /** The texts of every child, each made postable; the whole split is refused (nothing created) when one carries a token-shaped string. Titles and bodies are model-written. */
   private childTexts(origin: CanonicalTicket, children: SplitChild[], keys: Map<number, string>): Array<{ title: string; body: string }> {
     return children.map((c, i) => {
-      const parts = [`Part ${i + 1} of ${children.length} of ${origin.key}.`, c.goal, ...c.acceptance_criteria.map((a) => `- ${a}`), ...(c.depends_on.length > 0 ? [`After: ${c.depends_on.map((p) => keys.get(p) ?? `part ${p}`).join(", ")}`] : [])];
+      const parts = [`Part ${i + 1} of ${children.length} of ${origin.key}.`, c.goal, ...c.acceptance_criteria.map((a) => `- ${a}`), ...(c.depends_on.length > 0 ? [`After: ${c.depends_on.map((p) => keys.get(p) ?? `part ${p}`).join(", ")}`] : []), ...splitOutline(children, i + 1)];
       if ([c.title, ...parts].some((t) => carriesSecret(t))) throw new TicketRefusal("a child's text carries a token-shaped string: the split is not made");
       return { title: postable(c.title, 200), body: parts.map((t, j) => (j === 0 || t.startsWith("After: ") ? t : postable(t, 1000))).join("\n") };
     });

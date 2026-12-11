@@ -18,9 +18,10 @@ import { ownCalls } from "@hardness/application/agents";
 import { Questionnaires } from "@hardness/application/compliance";
 import { ReleaseNotes, githubReleaseWriter } from "@hardness/application/compliance";
 import { StatusReport } from "@hardness/application/compliance";
-import { ticketOfText } from "@hardness/application/tickets";
+import { Planner, ticketOfText } from "@hardness/application/tickets";
 import { Vulns } from "@hardness/application/compliance";
 import { mergeBreach } from "@hardness/domain/compliance";
+import { TaskNotFoundError } from "@hardness/domain/tasks";
 import type { Incident } from "@hardness/domain/compliance";
 import type { Machine } from "./machine.ts";
 
@@ -142,6 +143,18 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
       return (await ownCalls(packRuns).run({ pack: "vuln_triage", context: { vulns: context } }, INTAKE_CLIENT)).answer;
     },
     pipeline: m.pipeline,
+    stateOf: (cardId) =>
+      m.pipeline.get(cardId).then(
+        (task) => task.state,
+        (error: unknown) => {
+          if (error instanceof TaskNotFoundError) return null;
+          throw error;
+        },
+      ),
+    comment: async (cardId, text, once) => {
+      const body = { body: text, author: "machine", name: "Luna", kind: "status" };
+      await new Planner(m.ticketStores.planner).comment(cardId, body, { key: once, sent: body });
+    },
     screen: screenText,
     repos: complianceRepos,
     repoPathOf: async (slug) => {

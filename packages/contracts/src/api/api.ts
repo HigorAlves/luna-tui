@@ -300,7 +300,7 @@ export const EvidenceFeedbackInput = z.object({ useful: z.boolean(), note: z.str
 export type EvidenceFeedbackInput = z.infer<typeof EvidenceFeedbackInput>;
 
 /** `split` is the machine's alone: only the approval of a split archives a card with it. `cancelled` is the board's move of a draft to Done (`POST /tasks/{id}/move`), which only a draft takes. */
-export const ArchiveInput = z.object({ reason: ArchiveReason.exclude(["split", "cancelled"]) });
+export const ArchiveInput = z.object({ reason: ArchiveReason.exclude(["split", "cancelled", "alert_closed"]) });
 export type ArchiveInput = z.infer<typeof ArchiveInput>;
 
 export const DecisionInput = z.object({

@@ -462,6 +462,7 @@ export function planStage(deps: PlanDeps): StageRunner {
                 decompose: (c) => split.decompose!(c, task.repoPath),
                 check: split.check ? (c) => split.check!(c, task.repoPath) : null,
                 bars: (await deps.policies.for(task.repoPath)).decisions.split_check,
+                log: (line) => log(`plan stage: task ${task.id}: ${line}`),
               },
               {
                 origin: { title: task.title, text: task.description, criteria: criteriaOf(task.criteria).map((c) => ({ id: c.id, text: c.text })) },
@@ -473,12 +474,13 @@ export function planStage(deps: PlanDeps): StageRunner {
             )
           : null;
       const ok = looked?.ok === true;
+      const objections = looked?.ok ? (looked.objections ?? []) : [];
       const detail: Record<string, unknown> = {
         outcome: ok ? "split" : "split_failed",
-        summary: ok ? `this change is over the size limit: split into ${looked.children.length} changes` : "this change is over the size limit and no valid split was found",
+        summary: ok ? `this change is over the size limit: split into ${looked.children.length} changes${objections.length > 0 ? ". The split check objects: read why before you approve" : ""}` : "this change is over the size limit and no valid split was found",
         ...(!ok ? { reason: reason ?? (looked as { reason: string }).reason } : {}),
         ...(looked
-          ? { split: looked.ok ? { children: looked.children, rounds: looked.rounds, judged: looked.judged, via: (await split.via?.(task).catch(() => "cards" as const)) ?? "cards" } : { children: looked.children, issues: looked.issues, rounds: looked.rounds } }
+          ? { split: looked.ok ? { children: looked.children, rounds: looked.rounds, judged: looked.judged, ...(objections.length > 0 ? { issues: objections } : {}), via: (await split.via?.(task).catch(() => "cards" as const)) ?? "cards" } : { children: looked.children, issues: looked.issues, rounds: looked.rounds } }
           : { split: { children: [], issues: [], rounds: 0 } }),
         size,
         risk,
@@ -488,7 +490,7 @@ export function planStage(deps: PlanDeps): StageRunner {
         ...(mapNote ? { mapNote } : {}),
         decisions: sizeRecords({ split_check: looked?.ok ? looked.recordId : undefined }),
         ...(designPart ? { design: designPart } : {}),
-        flagged: flags,
+        flagged: [...flags, ...objections.map((o) => `The split check objects: ${o}`)],
         lane,
         rounds: { tests: testRuns, plan: planRuns },
       };

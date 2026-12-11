@@ -1,6 +1,7 @@
 // Vulnerability and dependency triage (RFC 0008, wave 6). Every few hours, for each repository, the open Dependabot and
 // code-scanning alerts that no card stands for yet go through the `vuln_triage` pack, and each becomes a board card with a
-// deadline. A card keeps its alert's key in `<stateDir>/compliance/vulns/<owner>__<name>.json`; an alert that closed is dropped.
+// deadline. A card keeps its alert's key in `<stateDir>/compliance/vulns/<owner>__<name>.json`. An alert that closed is dropped:
+// its card is archived when nobody has started it, else a comment on it says the alert closed.
 // An alert still open after its deadline is marked overdue: a card's P0 flags are computed when its ticket is assessed and are
 // kept nowhere a job can set them, so the mark lives in this state file, on the card's log and in `GET /compliance/vulns`.
 // The safety screen reads the text of an alert, and the triage answer's title and goal, before the card is made. A held alert gets no card.
@@ -11,7 +12,7 @@ import { join } from "node:path";
 
 import type { VulnRow } from "@hardness/domain/compliance";
 export type { VulnRow };
-import { VulnLane, VulnTriageAnswer, type VulnTriageContext } from "@hardness/contracts";
+import { type ArchiveReason, type TaskState, VulnLane, VulnTriageAnswer, type VulnTriageContext } from "@hardness/contracts";
 import { z } from "zod";
 
 import { COMPLIANCE_DIR } from "./compliance-drafts.ts";
@@ -118,7 +119,15 @@ export interface VulnsDeps {
   wiki: Pick<Wiki, "readPages">;
   /** The one run of the `vuln_triage` pack; its answer is validated here. */
   triage(context: VulnTriageContext): Promise<unknown>;
-  pipeline: { createTask(input: NewTask): Promise<{ id: string }>; record(id: string, kind: string, payload: Record<string, unknown>): Promise<void> };
+  pipeline: {
+    createTask(input: NewTask): Promise<{ id: string }>;
+    record(id: string, kind: string, payload: Record<string, unknown>): Promise<void>;
+    archive(id: string, reason: ArchiveReason, options: { onlyFrom: ReadonlySet<TaskState> }): Promise<unknown>;
+  };
+  /** Where a card is now; null when there is no such card. */
+  stateOf(cardId: string): Promise<TaskState | null>;
+  /** A comment from the machine on a card, made once for each `once`. */
+  comment(cardId: string, body: string, once: string): Promise<void>;
   /**
    * The safety screen on text. The wiring hands this function, so this feature imports nothing of the tickets feature.
    * An alert whose text is not safe gets no card. A screen that throws holds the alert. Without it, nothing is screened.
@@ -186,10 +195,16 @@ export class Vulns {
     const state = await this.load(repo);
     const openKeys = new Set(open.map((a) => a.key));
     let changed = false;
-    for (const key of Object.keys(state.alerts)) {
-      if (!openKeys.has(key) && !unreadable.some((source) => key.startsWith(`${source}:`))) {
+    for (const [key, entry] of Object.entries(state.alerts)) {
+      if (openKeys.has(key) || unreadable.some((source) => key.startsWith(`${source}:`))) continue;
+      try {
+        // A held alert never had a card.
+        if (!("held" in entry)) await this.alertClosed(repo, key, entry.cardId);
         delete state.alerts[key];
         changed = true;
+      } catch (error) {
+        // The entry stays, so the next pass tries again.
+        this.log(`compliance vulns: ${repo} ${key}: ${messageOf(error)}`);
       }
     }
     const today = this.now().toISOString().slice(0, 10);
@@ -217,6 +232,20 @@ export class Vulns {
       await this.deps.pipeline.record(entry.cardId, "compliance.deadline", { key, deadline: entry.deadline, repo }).catch((error: unknown) => this.log(`compliance vulns: ${repo} ${key}: ${messageOf(error)}`));
     }
     if (changed) await this.save(repo, state);
+  }
+
+  /** The card of an alert that GitHub no longer shows as open: archived while it is still a draft, told otherwise, left alone once ended. */
+  private async alertClosed(repo: string, key: string, cardId: string): Promise<void> {
+    const state = await this.deps.stateOf(cardId);
+    if (state === null || state === "closed" || state === "archived") return;
+    // Only from `draft`: a card started since it was read is refused, and the next pass comments on it.
+    if (state === "draft") await this.deps.pipeline.archive(cardId, "alert_closed", { onlyFrom: new Set<TaskState>(["draft"]) });
+    else {
+      const [source, number] = key.split(":");
+      const name = source === "dependabot" ? "Dependabot" : "Code-scanning";
+      await this.deps.comment(cardId, `${name} alert #${number} is no longer open on GitHub: it was fixed or dismissed there. Check whether this work is still needed.`, `alert-closed:${repo}:${key}`);
+    }
+    await this.deps.pipeline.record(cardId, "compliance.alert_closed", { key, repo });
   }
 
   /** Triage one alert and make its card. */

@@ -494,6 +494,16 @@ describe("delivering a stacked card", () => {
     expect(rebase).not.toHaveBeenCalled();
   });
 
+  it("leaves a parent it was just given to the ship watch: no rebase, no forced push, no stacked base yet", async () => {
+    const pending = { card: { base: { card: PARENT, branch: "task/parent", pending: true } } };
+    const { run, context, github, rebase, pushes, stackFacts } = wire({ task: pending });
+    expect(await run(context)).toMatchObject({ outcome: "pass" });
+    expect(stackFacts).not.toHaveBeenCalled();
+    expect(rebase).not.toHaveBeenCalled();
+    expect(pushes[0]).not.toContain("--force-with-lease");
+    expect((github.openPr as unknown as { mock: { calls: Array<[string, { base?: string }]> } }).mock.calls[0]![1].base).toBeUndefined();
+  });
+
   it("rebases onto the parent's new tip before it pushes, and pushes with a lease", async () => {
     const { run, context, rebase, pushes } = wire({ facts: facts("open", MOVED) });
     expect(await run(context)).toMatchObject({ outcome: "pass" });

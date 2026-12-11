@@ -527,21 +527,21 @@ export function commonGitDir(repoPath: string): Promise<string> {
 
 /** The commit the task branch forked from: the merge base of the worktree's HEAD and the
  *  repo's own HEAD (which may have moved on since). Null when either side is not a repo. */
-export async function branchBase(worktreePath: string, repoPath: string): Promise<string | null> {
+export async function branchBase(worktreePath: string, repoPath: string, run: GitExec = exec): Promise<string | null> {
   // A stacked card is diffed against where it left its parent's branch: its own change only.
-  const stacked = await exec("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "HEAD", BASE_REF]);
+  const stacked = await run("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "HEAD", BASE_REF]);
   if (stacked.code === 0 && stacked.stdout.trim()) return stacked.stdout.trim();
-  const repoHead = await exec("git", [...HOST_GIT, "-C", repoPath, "rev-parse", "HEAD"]);
+  const repoHead = await run("git", [...HOST_GIT, "-C", repoPath, "rev-parse", "HEAD"]);
   if (repoHead.code !== 0) return null;
   const head = repoHead.stdout.trim();
   // The tips the card may have left: the repo's HEAD, and its remote's tip for the same branch (or the remote's HEAD). A user whose branch
   // is behind its remote would otherwise move the base back to their own HEAD, and every commit of the remote since would read as the
   // card's (DISC-53: develop was 19 behind origin, and Verify reviewed someone else's terraform as this task's).
-  const branch = await exec("git", [...HOST_GIT, "-C", repoPath, "symbolic-ref", "--quiet", "--short", "HEAD"]);
+  const branch = await run("git", [...HOST_GIT, "-C", repoPath, "symbolic-ref", "--quiet", "--short", "HEAD"]);
   const remoteRefs = [...(branch.code === 0 && branch.stdout.trim() ? [`refs/remotes/origin/${branch.stdout.trim()}`] : []), "refs/remotes/origin/HEAD"];
   let upstream: string | null = null;
   for (const ref of remoteRefs) {
-    const found = await exec("git", [...HOST_GIT, "-C", repoPath, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
+    const found = await run("git", [...HOST_GIT, "-C", repoPath, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
     if (found.code === 0 && found.stdout.trim()) {
       upstream = found.stdout.trim();
       break;
@@ -550,10 +550,10 @@ export async function branchBase(worktreePath: string, repoPath: string): Promis
   const bases: string[] = [];
   for (const tip of [...new Set([head, ...(upstream ? [upstream] : [])])]) {
     // A clone shares no objects with the repo: when the repo moved on, bring the tip over (a read of the repo, never a write to it).
-    if ((await exec("git", [...HOST_GIT, ...at(worktreePath), "cat-file", "-e", `${tip}^{commit}`])).code !== 0) {
-      await exec("git", [...HOST_GIT, ...at(worktreePath), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--end-of-options", repoPath, tip], { timeoutMs: FETCH_TIMEOUT_MS });
+    if ((await run("git", [...HOST_GIT, ...at(worktreePath), "cat-file", "-e", `${tip}^{commit}`])).code !== 0) {
+      await run("git", [...HOST_GIT, ...at(worktreePath), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--end-of-options", repoPath, tip], { timeoutMs: FETCH_TIMEOUT_MS });
     }
-    const merged = await exec("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "HEAD", tip]);
+    const merged = await run("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "HEAD", tip]);
     if (merged.code === 0 && merged.stdout.trim()) bases.push(merged.stdout.trim());
   }
   if (bases.length === 0) return null;
@@ -561,7 +561,7 @@ export async function branchBase(worktreePath: string, repoPath: string): Promis
   let base = bases[0]!;
   for (const other of bases.slice(1)) {
     if (other === base) continue;
-    const older = await exec("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "--is-ancestor", base, other]);
+    const older = await run("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "--is-ancestor", base, other]);
     if (older.code === 0) base = other;
   }
   return base;
@@ -608,6 +608,34 @@ export async function scopeStartOf(worktreePath: string, repoPath: string, start
   const descends = await exec("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "--is-ancestor", start, base]);
   const inHead = await exec("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "--is-ancestor", base, "HEAD"]);
   return descends.code === 0 && inHead.code === 0 ? base : start;
+}
+
+/**
+ * The card is to follow `parent`'s branch from now on: its name is recorded, and for a card that was cut from the default branch also where its own
+ * commits start (the merge base with it), so `rebaseOntoBase` replays those alone onto the parent. Moves no commit.
+ */
+export async function adoptParent(
+  run: GitExec,
+  worktreePath: string,
+  repoPath: string,
+  parent: string,
+  defaultBranchOf: (repoPath: string) => Promise<string | null> = defaultBranch,
+): Promise<RebaseResult> {
+  if (!isBranchName(parent)) return { ok: false, error: `not a usable branch name: ${JSON.stringify(parent)}`, conflicts: [] };
+  const git = (...args: string[]) => run("git", [...HOST_GIT, ...at(worktreePath), ...args]);
+  if (!(await stackOf(worktreePath)).sha) {
+    const base = await defaultTarget(defaultBranchOf, repoPath);
+    if (typeof base !== "string") return base;
+    const fetched = await run("git", [...HOST_GIT, ...at(worktreePath), "fetch", "--quiet", "--end-of-options", "origin", `+refs/heads/${base}:refs/remotes/origin/${base}`], { timeoutMs: FETCH_TIMEOUT });
+    if (fetched.code !== 0) return failed("git fetch", fetched);
+    const mergeBase = await git("merge-base", "HEAD", `origin/${base}`);
+    if (mergeBase.code !== 0 || !/^[0-9a-f]{40,64}$/.test(mergeBase.stdout.trim())) return failed("reading the merge base", mergeBase);
+    const recorded = await git("update-ref", BASE_REF, mergeBase.stdout.trim());
+    if (recorded.code !== 0) return failed("recording the base", recorded);
+  }
+  const named = await git("config", "--local", BASE_KEY, parent);
+  if (named.code !== 0) return failed("recording the parent's branch", named);
+  return { ok: true, onto: `origin/${parent}` };
 }
 
 /** The card is no longer stacked: the name of the parent's branch it followed is dropped, as `unstack` drops it (its base ref stays). */

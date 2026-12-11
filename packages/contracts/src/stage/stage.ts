@@ -1049,8 +1049,9 @@ export const TaskClassification = z.object({
 export type TaskClassification = z.infer<typeof TaskClassification>;
 
 /** Why a task was archived instead of closed. `no_setup` and `no_answer`: nobody set the repo up, nobody answered triage's questions, within the SLA (`sla_expired` is what older cards carry).
- *  `cancelled`: a person moved a draft from Intake to Done on the board; it stays in Done. */
-export const ArchiveReason = z.enum(["duplicate", "sla_expired", "rejected", "not_for_agent", "pr_closed", "no_setup", "no_answer", "split", "cancelled"]);
+ *  `cancelled`: a person moved a draft from Intake to Done on the board; it stays in Done.
+ *  `alert_closed`: the GitHub security alert the card came from is no longer open, and nobody had started the card. */
+export const ArchiveReason = z.enum(["duplicate", "sla_expired", "rejected", "not_for_agent", "pr_closed", "no_setup", "no_answer", "split", "cancelled", "alert_closed"]);
 export type ArchiveReason = z.infer<typeof ArchiveReason>;
 
 /** Who wrote a comment of a review thread, as a decision state names it (PQ-005): the caller knows which side Luna is on. */

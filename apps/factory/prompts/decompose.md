@@ -14,9 +14,16 @@ One change is too big for one pull request. Propose how to cut it into smaller c
 
 ## Procedure
 1. Propose from 2 children up to the maximum number above.
-2. On a later round, correct what the checks of the machine and the note say was wrong. Then answer the whole list again.
+2. On a later round, correct what the checks of the machine and the note say was wrong.
    - A line that says the split check "was not sure" is a doubt, not a defect. Change only a child that fails.
-3. When the plan's steps are given, cut along them where you can.
+3. Answer with the whole list on every round: the children that you changed and the children that you kept. An answer that holds only the child you changed is refused.
+4. When the plan's steps are given, cut along them where you can.
+
+## The order of the children
+Set `depends_on` so that the children can merge one at a time and nothing is unsafe in between.
+- A safeguard merges before the thing that it guards against. Examples of safeguards: a child that stops email, turns off a connection or closes a login. A child that can expose people or data names each safeguard for them in `depends_on`.
+- The child that switches the change on (a schedule, a trigger, a deploy, a flag) is the last one. It names in `depends_on` each child that must be there first.
+- Each child is proven by tests of its own, with fakes or fixtures where it needs another system. A check that needs a real environment is in the last child.
 
 ## Rules
 - {{> no-tools-stage}}
@@ -28,7 +35,7 @@ One change is too big for one pull request. Propose how to cut it into smaller c
 - Give each child at least 20 words in its `title`, `goal` and `acceptance_criteria` together. The script refuses a shorter child.
 
 ## Answer
-- `children[]`: one entry for each child, each with:
+- `children[]`: the whole list, one entry for each child, each with:
   - `title`, `goal`;
   - `acceptance_criteria`: from 1 to 10;
   - `covers`: the criterion ids of the original that the child covers;

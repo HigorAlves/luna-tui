@@ -440,8 +440,11 @@ export class PgTaskStore implements TaskStore {
         [ids],
       ),
       this.db.query(
-        `select distinct on (task_id) task_id as "taskId", cases from stage_runs
-         where task_id = any($1::uuid[]) and stage = 'verifying' and jsonb_typeof(cases) = 'array' and jsonb_array_length(cases) > 0 order by task_id, started_at desc`,
+        // Not a Verify run that a build started after: its verdicts are of code that has changed since (as `testsViewOf` reads them for the detail).
+        `select distinct on (task_id) task_id as "taskId", cases from stage_runs v
+         where task_id = any($1::uuid[]) and stage = 'verifying' and jsonb_typeof(cases) = 'array' and jsonb_array_length(cases) > 0
+           and not exists (select 1 from stage_runs b where b.task_id = v.task_id and b.stage = 'implementing' and b.started_at > v.started_at)
+         order by task_id, started_at desc`,
         [ids],
       ),
       this.db.query("select distinct r.task_id as id from stage_runs r join tasks t on t.id = r.task_id where r.task_id = any($1::uuid[]) and r.stage = 'implementing' and t.route = 'feature'", [ids]),

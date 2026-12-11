@@ -2140,6 +2140,63 @@ describe("a parent that changed or merged (wave 15)", () => {
     expect(typeof saved!.unstacked!.at).toBe("string");
   });
 
+  describe("a card put on another card's branch while both PRs are open", () => {
+    /** The card still targets the default branch and records no base of its own: `lineUp` gave it a parent a moment ago. */
+    function putOn(over: { rebaseOk?: boolean; adoptOk?: boolean; parent?: "open" | "merged" } = {}) {
+      const world = loopWorld();
+      const did: string[] = [];
+      let pending = true;
+      const stack: NonNullable<ShipMonitorDeps["stack"]> = {
+        facts: async () => (did.includes("cleared t1") ? null : { parent: { id: "p1", branch: "task/p1", number: 2, state: over.parent ?? "open", head: over.parent === "merged" ? null : NEW_TIP }, defaultBranch: "main", ...(pending ? { pending: true as const } : {}) }),
+        defaultBranch: async () => "main",
+        recordedBase: async () => (pending ? null : NEW_TIP),
+        adopt: async (_run, _wt, _repo, parent) => (did.push(`adopt ${parent}`), over.adoptOk === false ? { ok: false as const, error: "no merge base", conflicts: [] } : { ok: true as const, onto: `origin/${parent}` }),
+        rebase: async () => (did.push("rebase"), over.rebaseOk === false ? { ok: false as const, error: "conflict", conflicts: ["a.ts"] } : world.rebase()),
+        restacked: async (id) => { did.push(`restacked ${id}`); pending = false; },
+        clearBase: async (id) => { did.push(`cleared ${id}`); pending = false; },
+        unstack: async () => (did.push("unstack"), world.rebase()),
+      };
+      let polls = 0;
+      let base = "main";
+      let last = false;
+      const answers: Partial<GitHub> = {
+        prFacts: async () => node({ baseRefName: last ? "main" : base, body }),
+        prMerged: async () => (++polls < 3 ? open : ((last = true), merged)),
+        retargetPr: async (_s, _n, to) => { did.push(`retarget ${to}`); base = to; },
+        updatePrBody: async () => {},
+      };
+      return { ...review(world, answers, [], { stack, task: { title: "t", description: "", criteria: [] } }), world, did };
+    }
+
+    it("records the parent, rebases onto it, pushes with a lease, and only then retargets the PR and says it is done", async () => {
+      const t = putOn();
+      await t.run();
+      expect(t.did).toEqual(["adopt task/p1", "rebase", "retarget task/p1", "restacked t1"]);
+      expect(t.world.pushes()).toEqual([["push", `--force-with-lease=refs/heads/hardness/t1:${HEAD}`, "-u", "origin", "hardness/t1"]]);
+    });
+
+    it("pushes nothing, leaves the PR where it was and asks a person when the rebase stops on a conflict", async () => {
+      const t = putOn({ rebaseOk: false });
+      expect(await t.run()).toMatchObject({ outcome: "escalated", detail: { verdict: "conflict_unresolvable", reason: expect.stringContaining("a.ts") } });
+      expect(t.did).toEqual(["adopt task/p1", "rebase"]);
+      expect(t.world.pushes()).toEqual([]);
+    });
+
+    it("asks a person when the parent cannot be recorded", async () => {
+      const t = putOn({ adoptOk: false });
+      expect(await t.run()).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("no merge base") } });
+      expect(t.did).toEqual(["adopt task/p1"]);
+      expect(t.world.pushes()).toEqual([]);
+    });
+
+    it("drops the parent again, and moves nothing, when it merged before the branch was ever rebased onto it", async () => {
+      const t = putOn({ parent: "merged" });
+      await t.run();
+      expect(t.did).toEqual(["cleared t1"]);
+      expect(t.world.pushes()).toEqual([]);
+    });
+  });
+
   it("a card with no stack facts is watched exactly as before: no stack call, no event", async () => {
     const world = loopWorld();
     const { run, emitted } = review(world, { prMerged: async () => merged }, [], { stack: { facts: async () => null, defaultBranch: async () => "main" } });

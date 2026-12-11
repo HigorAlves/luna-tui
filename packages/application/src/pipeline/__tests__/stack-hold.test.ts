@@ -217,3 +217,48 @@ describe("what a stacked card's workspace is cut from, read from the rows as the
     expect(await pipeline.baseOf(await pipeline.get(kid2))).toEqual({ state: "merged" });
   });
 });
+
+describe("a part that needs two parts whose PRs are side by side", () => {
+  const ORIGIN = "00000000-0000-4000-8000-000000000001";
+  const sibling = async (splitFrom: string | undefined) => {
+    const task = await pipeline.createTask({ title: "Sibling", criteria: ["c"], repoPath: REPO, ...(splitFrom ? { stack: { splitFrom } } : {}) });
+    await db.query("update tasks set branch = $2 where id = $1", [task.id, `task/${task.id.slice(0, 8)}-part`]);
+    await pipeline.start(task.id);
+    return task.id;
+  };
+  const waiter = async (dependsOn: string[], splitFrom: string | undefined) =>
+    (await pipeline.createTask({ title: "Third", criteria: ["c"], repoPath: REPO, stack: { dependsOn, startWhenReady: true, ...(splitFrom ? { splitFrom } : {}) } })).id;
+
+  it("puts the second part on the first, holds the third until that rebase has landed, then starts it on the second", async () => {
+    const first = await sibling(ORIGIN);
+    const second = await sibling(ORIGIN);
+    const third = await waiter([first, second], ORIGIN);
+    await pipeline.start(third);
+    await openPr(first);
+    await openPr(second);
+    await pipeline.releaseHeld();
+    const onFirst = { card: first, branch: (await pipeline.get(first)).branch };
+    expect(cardOf(await pipeline.get(second)).base).toEqual({ ...onFirst, pending: true });
+    expect((await pipeline.events(second)).filter((e) => e.kind === "stack.retargeted").map((e) => e.payload)).toEqual([{ to: first }]);
+    expect((await pipeline.get(third)).state).toBe("draft");
+    expect((await held(third)).at(-1)).toMatchObject({ reason: "restacking", waitingOn: [second] });
+
+    await pipeline.restacked(second);
+    expect(cardOf(await pipeline.get(second)).base).toEqual(onFirst);
+    const row = await pipeline.get(third);
+    expect(row.state).not.toBe("draft");
+    expect(cardOf(row).base).toEqual({ card: second, branch: (await pipeline.get(second)).branch });
+  });
+
+  it("moves nothing for cards that are not parts of one split: a person did not ask for their branches to be rewritten", async () => {
+    const first = await sibling(undefined);
+    const second = await sibling(undefined);
+    const third = await waiter([first, second], undefined);
+    await pipeline.start(third);
+    await openPr(first);
+    await openPr(second);
+    await pipeline.releaseHeld();
+    expect(cardOf(await pipeline.get(second)).base).toBeUndefined();
+    expect((await held(third)).at(-1)).toMatchObject({ reason: "diverging" });
+  });
+});

@@ -33,6 +33,7 @@ import type { GuardJudgeLink, Machine } from "./machine.ts";
 export interface StackDeps {
   baseFor: (task: TaskRow) => ReturnType<Pipeline["baseOf"]>;
   clearBase: (id: string) => ReturnType<Pipeline["clearBase"]>;
+  restacked: (id: string) => ReturnType<Pipeline["restacked"]>;
   hasChildren: (id: string) => Promise<boolean>;
   facts: (slug: string, task: TaskRow) => ReturnType<typeof currentStackFacts>;
   defaultBranch: (repoPath: string, slug?: string) => Promise<string | null>;
@@ -91,6 +92,7 @@ export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stu
   const stackDeps: StackDeps = {
     baseFor: (task) => m.pipeline.baseOf(task),
     clearBase: (id) => m.pipeline.clearBase(id),
+    restacked: (id) => m.pipeline.restacked(id),
     hasChildren: async (id) => (await m.pipeline.stackedOn(id)).length > 0,
     facts: (slug, task) =>
       currentStackFacts(

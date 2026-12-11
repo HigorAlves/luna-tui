@@ -46,6 +46,12 @@ export interface InstallDeps {
   restoreFiles(path: string, ref: string, files: string[]): Promise<void>;
 }
 
+/**
+ * The files of a `git status --porcelain` that the card's commit holds, so can be put back from it. Not an untracked one, nor one added to the index:
+ * a run that stopped after `git add` leaves those, and asking the commit for them failed every later run of the card.
+ */
+export const restorable = (status: readonly string[]): string[] => status.filter((line) => !line.startsWith("??") && !line.startsWith("A")).map((line) => line.slice(3));
+
 export interface InstallInput {
   taskId: string;
   repoPath: string;
@@ -182,7 +188,7 @@ export async function ensureInstalled(deps: InstallDeps, input: InstallInput): P
   // An install cannot change the card's code: a nested repository is removed, a tracked file it touched is put back.
   const leftRepos = deps.removeNested(input.workspace);
   if (leftRepos.length > 0) notes.push(`the install left a nested repository (${leftRepos.join(", ")}); it was removed`);
-  const changed = (await deps.dirtyFiles(input.workspace)).filter((line) => !line.startsWith("??")).map((line) => line.slice(3));
+  const changed = restorable(await deps.dirtyFiles(input.workspace));
   if (changed.length > 0) {
     await deps.restoreFiles(input.workspace, input.commit, changed);
     notes.push(`restored tracked files the install changed (${changed.slice(0, 10).join(", ")})`);
