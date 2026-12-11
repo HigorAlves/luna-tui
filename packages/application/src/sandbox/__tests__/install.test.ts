@@ -161,6 +161,12 @@ describe("ensureInstalled", () => {
     expect(out.ok && out.notes.join(" ")).toMatch(/nested.*node_modules\/x\/\.git/);
     expect(out.ok && out.notes.join(" ")).toMatch(/restored.*package\.json/);
   });
+
+  it("leaves a new file that a stopped run left staged: the commit does not hold it, so there is nothing to put back", async () => {
+    const { deps, restored, input } = setup({ dirty: ["A  src/new.test.ts", "AM src/other.test.ts", " M package.json"] });
+    expect((await ensureInstalled(deps, input)).ok).toBe(true);
+    expect(restored).toEqual([[input.commit, ["package.json"]]]);
+  });
 });
 
 describe("an install with the card's own package-manager configuration", () => {

@@ -599,7 +599,8 @@ export type Pack = AgentPack | DecisionPack;
 // the repo's history (status, show, log, diff, ls-files): they only read, the guard refuses `--output`, and a
 // helper's read-only access keeps them, so a second opinion can compare against the base.
 const READ_ONLY: Partial<Access> = { read: true, skills: true, luna: ["step"], commands: ["cat", "ls", "head", "tail", "wc", "pwd", "echo", "git branch --show-current", "git rev-parse", "git status", "git show", "git log", "git diff", "git ls-files", "graphify query", "graphify explain", "graphify path", "graphify affected", "graphify god-nodes"] };
-const CHECK_COMMANDS = ["npm", "pnpm", "yarn", "npx", "go", "cargo", "pip", "pytest", "make"];
+/** What runs a project's checks. `bash` is for the tests a repository writes as shell scripts; the guard reads what `bash -c` is handed. */
+const CHECK_COMMANDS = ["npm", "pnpm", "yarn", "npx", "go", "cargo", "pip", "pytest", "make", "bash"];
 const LEDGER_TOOLS: LunaTool[] = ["slice_init", "slice_set", "slice_list", "decision_get"];
 /** The implementer's commands: what a pack that builds code may run beside reading. */
 const BUILD_COMMANDS = ["git add", "git commit", "git mv", "git rm", "git restore", "mv", "rm", "git diff", "git status", "git log", ...CHECK_COMMANDS];
@@ -1752,7 +1753,7 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     skills: [],
     access: NO_ACCESS,
     writable: false,
-    maxTurns: 2,
+    maxTurns: 10,
     timeoutMs: 5 * MINUTE,
     engines: { default: "claude:sonnet", allowed: ["claude:sonnet", "claude:opus", "codex:sol"] },
     effort: "medium",

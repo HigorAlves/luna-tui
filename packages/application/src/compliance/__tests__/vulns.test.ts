@@ -69,17 +69,23 @@ function build(fakes: Fakes = {}) {
   };
   const triage = vi.fn(fakes.triage ?? (async (_context: VulnTriageContext) => answer()));
   let made = 0;
+  /** Where each card is; a card nobody touched is a draft, and null is a card that was deleted. */
+  const cards = new Map<string, string | null>();
   const pipeline = {
     createTask: vi.fn(async (_input: unknown) => ({ id: `card-${++made}` })),
     record: vi.fn(async (_id: string, _kind: string, _payload: Record<string, unknown>) => {}),
+    archive: vi.fn(async (id: string, _reason: string, _options?: unknown) => void cards.set(id, "archived")),
   };
   const log = vi.fn();
+  const comment = vi.fn(async (_id: string, _body: string, _once: string) => {});
   const screen = vi.fn(fakes.screen ?? (async () => ({ verdict: "safe" as const })));
   const vulns = new Vulns({
     github: github as never,
     wiki,
     triage,
     pipeline: pipeline as never,
+    stateOf: async (id) => (cards.has(id) ? (cards.get(id) as never) : "draft"),
+    comment,
     repos: async () => ["acme/web"],
     repoPathOf: async () => (fakes.repoPath === undefined ? "/repos/web" : fakes.repoPath),
     stateDir,
@@ -87,7 +93,7 @@ function build(fakes: Fakes = {}) {
     now: () => new Date(state.now),
     ...(fakes.screen ? { screen: screen } : {}),
   });
-  return { vulns, github, wiki, triage, pipeline, log, state, screen };
+  return { vulns, github, wiki, triage, pipeline, log, state, screen, cards, comment };
 }
 const stateFile = () => JSON.parse(readFileSync(join(stateDir, "compliance", "vulns", "acme__web.json"), "utf8"));
 
@@ -169,6 +175,75 @@ describe("the vulnerability job", () => {
     state.dependabot = [dependabot()];
     await vulns.tick();
     expect(Object.keys(stateFile().alerts)).toEqual(["dependabot:7"]);
+  });
+
+  describe("an alert that GitHub no longer shows as open", () => {
+    const one = async () => {
+      const b = build({ dependabot: [dependabot()] });
+      await b.vulns.tick();
+      return b;
+    };
+
+    it("archives its card when nobody has started it, and says why on the card's log", async () => {
+      const { vulns, pipeline, comment, state } = await one();
+      state.dependabot = [];
+      await vulns.tick();
+      expect(pipeline.archive.mock.calls).toEqual([["card-1", "alert_closed", { onlyFrom: new Set(["draft"]) }]]);
+      expect(pipeline.record).toHaveBeenCalledWith("card-1", "compliance.alert_closed", { key: "dependabot:7", repo: "acme/web" });
+      expect(comment).not.toHaveBeenCalled();
+      expect(stateFile().alerts).toEqual({});
+    });
+
+    it("leaves a card that work has started on, and tells the person once", async () => {
+      const { vulns, pipeline, comment, cards, state } = await one();
+      cards.set("card-1", "implementing");
+      state.dependabot = [];
+      await vulns.tick();
+      await vulns.tick();
+      expect(pipeline.archive).not.toHaveBeenCalled();
+      expect(comment.mock.calls).toEqual([["card-1", "Dependabot alert #7 is no longer open on GitHub: it was fixed or dismissed there. Check whether this work is still needed.", "alert-closed:acme/web:dependabot:7"]]);
+    });
+
+    it("names a code-scanning alert as one", async () => {
+      const b = build({ scanning: [scanning()] });
+      await b.vulns.tick();
+      b.cards.set("card-1", "awaiting_ship");
+      b.state.scanning = [];
+      await b.vulns.tick();
+      expect(b.comment.mock.calls[0]![1]).toContain("Code-scanning alert #3");
+    });
+
+    it("touches nothing for a card that has ended or was deleted", async () => {
+      for (const ended of ["closed", "archived", null]) {
+        const { vulns, pipeline, comment, cards, state } = await one();
+        cards.set("card-1", ended);
+        state.dependabot = [];
+        await vulns.tick();
+        expect(pipeline.archive, String(ended)).not.toHaveBeenCalled();
+        expect(comment, String(ended)).not.toHaveBeenCalled();
+        expect(stateFile().alerts).toEqual({});
+      }
+    });
+
+    it("keeps the alert for the next pass when its card cannot be archived", async () => {
+      const { vulns, pipeline, log, state } = await one();
+      pipeline.archive.mockRejectedValueOnce(new Error("the card just started"));
+      state.dependabot = [];
+      await vulns.tick();
+      expect(Object.keys(stateFile().alerts)).toEqual(["dependabot:7"]);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("the card just started"));
+      await vulns.tick();
+      expect(stateFile().alerts).toEqual({});
+    });
+
+    it("archives nothing when the alerts cannot be read: that is not the same as none open", async () => {
+      const { vulns, pipeline, state } = await one();
+      state.dependabot = "unknown";
+      await vulns.tick();
+      state.dependabot = new GitHubError("down");
+      await vulns.tick();
+      expect(pipeline.archive).not.toHaveBeenCalled();
+    });
   });
 
   it("keeps an alert for the next tick when the triage fails or answers badly: no card", async () => {

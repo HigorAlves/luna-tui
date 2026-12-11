@@ -7,6 +7,7 @@
 // It is a function of its own, called after `ensureInstalled` (`withPrepare`): the install step does not know it. Its result is kept in the install's
 // stamp (`<state>/tasks/<task>/install/<sha1 of the clone>.json`, field `prepared`), so a reused clone does not run it again; an install that runs
 // rewrites the stamp, and the commands run again over the new dependencies.
+import { restorable } from "./install.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -79,7 +80,7 @@ export async function ensurePrepared(deps: PrepareDeps, input: InstallInput): Pr
   // As after an install: what the commands left cannot change the card's code. A nested repository is removed, a tracked file they touched is put back.
   const leftRepos = deps.removeNested(input.workspace);
   if (leftRepos.length > 0) notes.push(`the prepare commands left a nested repository (${leftRepos.join(", ")}); it was removed`);
-  const changed = (await deps.dirtyFiles(input.workspace)).filter((line) => !line.startsWith("??")).map((line) => line.slice(3));
+  const changed = restorable(await deps.dirtyFiles(input.workspace));
   if (changed.length > 0) {
     await deps.restoreFiles(input.workspace, input.commit, changed);
     notes.push(`restored tracked files the prepare commands changed (${changed.slice(0, 10).join(", ")})`);

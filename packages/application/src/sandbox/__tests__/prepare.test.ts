@@ -105,6 +105,12 @@ describe("ensurePrepared", () => {
     expect(runs).toHaveLength(2);
   });
 
+  it("leaves a new file that a stopped run left staged, as the install does", async () => {
+    const { deps, restored, input } = setup({ prepare: ["pnpm build:libs"], dirty: ["A  src/new.test.ts"] });
+    expect((await ensurePrepared(deps, input)).ok).toBe(true);
+    expect(restored).toEqual([]);
+  });
+
   it("puts back a tracked file the commands changed and removes a nested repository they left, as the install does", async () => {
     const { deps, restored, input } = setup({ prepare: ["pnpm build:libs"], dirty: [" M src/generated.ts", "?? dist/"], nested: ["vendor/x"] });
     const out = await ensurePrepared(deps, input);

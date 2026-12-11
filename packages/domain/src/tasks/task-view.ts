@@ -101,8 +101,11 @@ export function planViewOf(approvals: readonly ApprovalRow[], comments: Readonly
   };
 }
 
-/** The newest verifying run that reported per-case verdicts. */
-const verdictsOf = (runs: ReadonlyArray<Pick<StageRunRow, "stage" | "cases">>): Map<string, boolean> => new Map((runs.findLast((r) => r.stage === "verifying" && r.cases && r.cases.length > 0)?.cases ?? []).map((c) => [c.title, c.ok]));
+/** The per-case verdicts of the newest verifying run since the newest build started: what Verify said of code that has been built again says nothing of it now. The runs are oldest first. */
+const verdictsOf = (runs: ReadonlyArray<Pick<StageRunRow, "stage" | "cases">>): Map<string, boolean> => {
+  const since = runs.slice(runs.findLastIndex((r) => r.stage === "implementing") + 1);
+  return new Map((since.findLast((r) => r.stage === "verifying" && r.cases && r.cases.length > 0)?.cases ?? []).map((c) => [c.title, c.ok]));
+};
 
 const verifyingStage: Column = COLUMN_OF.verifying;
 
@@ -210,7 +213,7 @@ export interface CardInput {
   criteria: readonly string[];
   /** The plan and test gates, oldest first. */
   approvals: ReadonlyArray<Gate & { createdAt: Date }>;
-  /** The newest Verify run's per-case verdicts, if it reported any. */
+  /** The per-case verdicts of the newest Verify run since the newest build started, if one reported any. */
   verdicts: StageRunRow["cases"];
   /** Whether a Build run exists (a feature task's). */
   built: boolean;

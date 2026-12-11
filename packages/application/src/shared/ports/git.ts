@@ -128,6 +128,8 @@ export interface GitPort {
   rebaseOntoDefault(run: GitExec, worktreePath: string, repoPath: string, defaultBranchOf?: (repoPath: string) => Promise<string | null>, options?: RebaseOptions): Promise<RebaseResult>;
   replayAfter(run: GitExec, worktreePath: string, since: string, base: string, options?: RebaseOptions): Promise<RebaseResult>;
   forgetBase(run: GitExec, worktreePath: string, repoPath: string, defaultBranchOf?: (repoPath: string) => Promise<string | null>): Promise<RebaseResult>;
+  /** Records that the card now follows `parent`'s branch (and, for a card cut from the default branch, where its own commits start). Moves no commit. */
+  adoptParent(run: GitExec, worktreePath: string, repoPath: string, parent: string, defaultBranchOf?: (repoPath: string) => Promise<string | null>): Promise<RebaseResult>;
   unstack(run: GitExec, worktreePath: string, repoPath: string, defaultBranchOf?: (repoPath: string) => Promise<string | null>): Promise<RebaseResult>;
   leaveStack(run: GitExec, worktreePath: string): Promise<void>;
 

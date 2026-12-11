@@ -70,3 +70,18 @@ export function splitFacts(children: SplitChild[], origin: SplitOrigin, limits: 
   }));
   return { issues, children: clean };
 }
+
+/** The whole split as the child at `position` (from 1) reads it: its own part, what is done before it (all it waits for, directly or not) and the rest. */
+export function splitOutline(children: SplitChild[], position: number): string[] {
+  const before = new Set<number>();
+  const walk = (n: number): void => {
+    for (const p of children[n - 1]?.depends_on ?? []) {
+      if (p === position || before.has(p)) continue;
+      before.add(p);
+      walk(p);
+    }
+  };
+  walk(position);
+  const whose = (n: number): string => (n === position ? "yours" : before.has(n) ? "done before yours" : "not yours");
+  return [`The whole change, split into parts. Build only part ${position}.`, ...children.map((c, i) => `${i + 1}. ${c.title} (${whose(i + 1)})`)];
+}

@@ -13,7 +13,7 @@ import { taskDiff } from "../diff.ts";
 import { machineGitDir } from "../machine-repo.ts";
 import { exec } from "@adapters/process/exec.ts";
 import { landedOnBase } from "@hardness/application/ship";
-import { branchBase, branchDiffStat, changedPaths, commitAll, rebaseOntoBase, forgetBase, rebaseOntoDefault, stackOf, unstack, workspaceFor } from "../worktree.ts";
+import { adoptParent, branchBase, branchDiffStat, changedPaths, commitAll, rebaseOntoBase, forgetBase, rebaseOntoDefault, stackOf, unstack, workspaceFor } from "../worktree.ts";
 
 const cfg = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...cfg, ...args], { encoding: "utf8" }).trim();
@@ -514,5 +514,46 @@ describe("a hostile .git in the work folder is data to the rebase and the unstac
     expect(await rebaseOntoBase(exec, workspace.path, s.repo)).toMatchObject({ ok: true });
     expect(await unstack(exec, workspace.path, s.repo)).toBeDefined();
     expect(existsSync(join(markers, "filter")) || existsSync(join(markers, "fsmonitor")) || existsSync(join(markers, "pre-rebase")) || existsSync(join(markers, "reference-transaction"))).toBe(false);
+  });
+});
+
+describe("a card cut from the default branch and put on another card's branch while both PRs are open", () => {
+  /** The card was cut from main, beside the parent, and has one commit of its own. */
+  async function beside(s: ReturnType<typeof stacked>) {
+    const workspace = workspaceFor(task, s.repo, s.dir);
+    await ensureClone(s.repo, workspace);
+    writeFileSync(join(workspace.path, "c.txt"), "c\n");
+    await commitAll(workspace.path, "feat: c");
+    return workspace;
+  }
+
+  it("records the parent without moving a commit, then rebases only its own commit onto it", async () => {
+    const s = stacked();
+    const workspace = await beside(s);
+    const main = git(s.repo, "rev-parse", "main");
+    const before = wgit(workspace.path, "rev-parse", "HEAD");
+
+    expect(await adoptParent(exec, workspace.path, s.repo, PARENT)).toMatchObject({ ok: true });
+    expect(await stackOf(workspace.path)).toEqual({ sha: main, branch: PARENT });
+    expect(wgit(workspace.path, "rev-parse", "HEAD")).toBe(before);
+
+    expect(await rebaseOntoBase(exec, workspace.path, s.repo)).toMatchObject({ ok: true });
+    expect(wgit(workspace.path, "rev-parse", "HEAD~1")).toBe(s.tip);
+    expect(existsSync(join(workspace.path, "p3.txt"))).toBe(true);
+    expect((await taskDiff(exec, workspace.path, s.repo)).files.map((f) => f.path)).toEqual(["c.txt"]);
+  });
+
+  it("keeps the base a stacked card already has, and only changes the branch it follows", async () => {
+    const s = stacked();
+    const workspace = await child(s);
+    expect(await adoptParent(exec, workspace.path, s.repo, "task/bbbbbbbb-sibling")).toMatchObject({ ok: true });
+    expect(await stackOf(workspace.path)).toEqual({ sha: s.tip, branch: "task/bbbbbbbb-sibling" });
+  });
+
+  it("refuses a name that is not a branch", async () => {
+    const s = stacked();
+    const workspace = await beside(s);
+    expect(await adoptParent(exec, workspace.path, s.repo, "--upload-pack=x")).toMatchObject({ ok: false });
+    expect(await stackOf(workspace.path)).toEqual({ sha: null, branch: null });
   });
 });

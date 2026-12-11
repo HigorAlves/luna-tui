@@ -82,6 +82,19 @@ describe("a task's tests", () => {
     expect(tests.mutation).toBeNull();
   });
 
+  it("are pending once a newer build has started: the verdicts were given to code that has changed since", () => {
+    for (const since of [[run("implementing", { status: "running" })], [run("implementing"), run("verifying", { status: "running", cases: null })]]) {
+      const tests = testsViewOf(approvals, [verifying, ...since], null);
+      expect(tests.cases.map((c) => [c.verdict, c.ranIn])).toEqual([["pending", null], ["pending", null], ["pending", null]]);
+      expect(tests.totals).toEqual({ passed: 0, failed: 0, pending: 3 });
+    }
+  });
+
+  it("are the verdicts of a Verify run that came after the newest build", () => {
+    const tests = testsViewOf(approvals, [run("implementing"), run("verifying", { cases: [{ title: "Stop waits", ok: false }] }), run("implementing"), verifying], null);
+    expect(tests.totals).toEqual({ passed: 1, failed: 1, pending: 1 });
+  });
+
   it("carry the coverage, the mutation score and each case's artifacts from the Verify report", () => {
     const reports = {
       build: null,

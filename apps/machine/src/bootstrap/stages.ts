@@ -206,7 +206,7 @@ export async function buildRealStages(
   /** The board search triage's agent may ask for; absent, `card_search` answers nothing. */
   cards?: AgentDeps["cards"],
   /** What a stacked card's workspace is cut from (`Pipeline.baseOf`) and the base it drops (`Pipeline.clearBase`). */
-  stack?: { baseFor: NonNullable<AgentDeps["baseFor"]>; clearBase: NonNullable<AgentDeps["clearBase"]>; /** The checklist's and the merge rule's view of the parent. */ facts: NonNullable<ShipMonitorDeps["stack"]>["facts"]; defaultBranch: NonNullable<ShipMonitorDeps["stack"]>["defaultBranch"]; /** Whether another open card is stacked on a card (its branch is kept). */ hasChildren?: (id: string) => Promise<boolean> },
+  stack?: { baseFor: NonNullable<AgentDeps["baseFor"]>; clearBase: NonNullable<AgentDeps["clearBase"]>; restacked?: NonNullable<ShipMonitorDeps["stack"]>["restacked"]; /** The checklist's and the merge rule's view of the parent. */ facts: NonNullable<ShipMonitorDeps["stack"]>["facts"]; defaultBranch: NonNullable<ShipMonitorDeps["stack"]>["defaultBranch"]; /** Whether another open card is stacked on a card (its branch is kept). */ hasChildren?: (id: string) => Promise<boolean> },
   /** The token economy: what each run starts with; absent, a run gets none. */
   economy?: AgentDeps["economy"],
   /** The Jira site of a repository (the review route reads the tickets a PR names); null or absent gives the reviewer none. */
@@ -888,7 +888,7 @@ export async function buildRealStages(
           freezePort: Container.get(FREEZE),
           github,
           ...githubWatch,
-          ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, clearBase: stack.clearBase, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}),
+          ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, clearBase: stack.clearBase, restacked: stack.restacked, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}),
           // A merged card's repository gets its graph rebuilt at once (D8).
           ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}),
           truth: truth ?? null,

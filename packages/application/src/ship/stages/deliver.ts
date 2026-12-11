@@ -327,7 +327,8 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
     // A stacked card: what its parent is now decides what is pushed, and what the PR targets.
     let parent: StackFacts | null = null;
     let restacked = false;
-    if (deps.stacked && cardOf(task).base) {
+    // A parent the card was just given (`pending`) is the ship watch's to rebase onto: here the card is still on the default branch.
+    if (deps.stacked && cardOf(task).base && !cardOf(task).base?.pending) {
       const stackSlug = await slugOf(task.worktreePath);
       if (!stackSlug) return { outcome: "fail", detail: { error: "the worktree's origin is not a GitHub repository" } };
       try {

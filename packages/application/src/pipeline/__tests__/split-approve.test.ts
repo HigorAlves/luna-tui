@@ -92,6 +92,16 @@ describe("approving a split", () => {
     expect(await p.approvals(first!)).toEqual([expect.objectContaining({ decision: null })]);
   });
 
+  it("tells each child the whole split: which part is its own, which are done before it and which are not its work", async () => {
+    stubs.plan("test_design", gate([part(1), part(2, { depends_on: [1] }), part(3, { depends_on: [2], covers: [] }), part(4, { covers: [] })]));
+    const id = await origin();
+    await approve(pipeline, id);
+    const third = await pipeline.get((await children(id))[2]!);
+    expect(third.description).toContain(
+      ["The whole change, split into parts. Build only part 3.", "1. Part 1 (done before yours)", "2. Part 2 (done before yours)", "3. Part 3 (yours)", "4. Part 4 (not yours)"].join("\n"),
+    );
+  });
+
   it("makes the child cards of an untrusted card that nobody released untrusted too, with no ticket of their own", async () => {
     stubs.plan("test_design", gate([part(1), part(2, { depends_on: [1] })]));
     const source = { kind: "github", repo: "o/a", number: 7, url: "https://github.com/o/a/issues/7", authorAssociation: "NONE" } as const;
