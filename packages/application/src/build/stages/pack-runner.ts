@@ -8,7 +8,7 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 
 import { writerSlices } from "@hardness/domain/build";
-import { checkEnv } from "@hardness/domain/verify";
+import { baseShaEnv, checkEnv } from "@hardness/domain/verify";
 import { ALIVE_EVERY_MS } from "@hardness/domain/build";
 import type { NoProgressStop } from "@hardness/domain/build";
 import { resumeLedger } from "@hardness/domain/build";
@@ -1390,7 +1390,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           cwd: workspace.path,
           signal: context.signal,
           timeoutMs: LOCKED_REPLAY_TIMEOUT_MS,
-          env: checkEnv(process.env, { HARDNESS_STAGE: pack }),
+          env: checkEnv(process.env, { ...baseShaEnv(baseCommit), HARDNESS_STAGE: pack }),
           services: policy.services,
           repoPath: task.repoPath,
         });

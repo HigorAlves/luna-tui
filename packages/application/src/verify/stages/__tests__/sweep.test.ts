@@ -145,6 +145,24 @@ describe("runSweep", () => {
     expect(out.timings).toEqual([{ name: "unit-web", ms: expect.any(Number) }, { name: "lint", ms: expect.any(Number) }]);
   });
 
+  it("gives every check the commit the card's change starts from, as LUNA_BASE_SHA, beside what the caller's env holds", async () => {
+    const seen: NodeJS.ProcessEnv[] = [];
+    const exec = async (_c: string, _a: string[], options: { env?: NodeJS.ProcessEnv }) => (seen.push(options.env ?? {}), ok);
+    await runSweep(base({ exec, base: async (worktree: string, repoPath: string) => (worktree === "/w" && repoPath === "/r" ? "b".repeat(40) : null) }), { ...input, env: { CI: "1" } });
+    expect(seen).toHaveLength(2);
+    for (const env of seen) expect(env).toMatchObject({ CI: "1", HARDNESS_STAGE: "implementing", LUNA_BASE_SHA: "b".repeat(40) });
+  });
+
+  it("leaves LUNA_BASE_SHA out when the base is unknown (it is null, or it could not be computed), so a command can test -n", async () => {
+    for (const lookup of [async () => null, async () => Promise.reject(new Error("no repo"))]) {
+      const seen: NodeJS.ProcessEnv[] = [];
+      const exec = async (_c: string, _a: string[], options: { env?: NodeJS.ProcessEnv }) => (seen.push(options.env ?? {}), ok);
+      await runSweep(base({ exec, base: lookup }), input);
+      expect(seen).toHaveLength(2);
+      for (const env of seen) expect(env).not.toHaveProperty("LUNA_BASE_SHA");
+    }
+  });
+
   it("skips, and says so, for a repo with no checks", async () => {
     const out = await runSweep(base({ policy: async () => ({ checks: null, services: {}, wholeSuiteMinutes: 10 }) }), input);
     expect(out).toMatchObject({ status: "skipped", ran: [], note: expect.stringMatching(/no checks/) });
