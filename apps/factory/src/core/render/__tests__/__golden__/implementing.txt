@@ -149,4 +149,4 @@ A test file that exists on the repository's default branch is locked. Do not del
 - `diffSummary` is `{what, why, files: [{path, reason}], flags_added: [], migrations: [], risks_noticed: []}`. Write one sentence of 300 characters or fewer in each field. List 50 files or fewer.
   The machine adds what git knows: the files in the code map, the new dependencies and the TODOs. Its value replaces yours. It adds each changed file that you did not list, with no reason.
 - `kind: "escalated"`: give `summary`, `reason`, `escalation` and `options[]`. Each option is one string that names a concrete path.
-- `kind: "test_change"`: give `summary` and `request`. In `request`, name each test file by its path from the repository root and say why. A person who approves the request unlocks only the files that it names.
+- `kind: "test_change"`: give `summary` and `request`. In `request`, name each test file by its path from the repository root and say why. A person who approves the request unlocks only the files that it names. Name each scenario by its id from the plan. Do not invent a scenario id: the machine numbers a new scenario.

@@ -17,21 +17,22 @@ export interface LockedTest {
   file: string;
 }
 
-/** What the request names, resolved against the approved plan: the test files (each must be a locked one) and the scenario ids (each must be in the approved plan), and the scenarios those files hold.
- *  Null when it names neither, or names one that does not resolve: the full re-plan then runs. `paths` are the test paths the request names, as `testPathsIn` reads them. */
-export function onlyTestsOf(input: { request: string; paths: readonly string[]; locked: readonly LockedTest[]; approved: readonly Scenario[] }): OnlyTests | null {
-  const lockedFiles = new Set(input.locked.map((t) => t.file));
-  if (input.paths.some((path) => !lockedFiles.has(path))) return null;
+/** The refusal's reason when no scenario of the approved plan resolves. Fixed text: the machine logs it and the plan gate shows it. */
+export const NO_SCENARIO_RESOLVES = "the request names no scenario of the approved plan";
+
+/** What the request names, resolved against the approved plan. A scenario id the plan does not have is ignored (the implementer may have invented it); a test path that is not a
+ *  locked file stays in `tests` and adds no scenario; a locked file adds the scenarios it holds. Refused (with why) only when no approved scenario resolves at all, and the full
+ *  re-plan then runs. `paths` are the test paths the request names, as `testPathsIn` reads them. */
+export function onlyTestsOf(input: { request: string; paths: readonly string[]; locked: readonly LockedTest[]; approved: readonly Scenario[] }): { ok: true; only: OnlyTests } | { ok: false; why: string } {
   const known = new Map(input.approved.flatMap((s) => (s.id ? [[s.id, s] as const] : [])));
-  const ids = [...new Set(input.request.match(/(?<![A-Za-z0-9_])S\d+(?![A-Za-z0-9_])/g) ?? [])];
-  if (ids.some((id) => !known.has(id))) return null;
+  const ids = [...new Set(input.request.match(/(?<![A-Za-z0-9_])S\d+(?![A-Za-z0-9_])/g) ?? [])].filter((id) => known.has(id));
   const named = new Set<string>(ids);
   const tests = new Set<string>(input.paths);
   for (const path of input.paths) for (const t of input.locked) if (t.file === path && known.has(t.scenario)) named.add(t.scenario);
   for (const id of ids) for (const t of input.locked) if (t.scenario === id) tests.add(t.file);
-  if (named.size === 0) return null;
+  if (named.size === 0) return { ok: false, why: NO_SCENARIO_RESOLVES };
   const scenarios = input.approved.filter((s) => s.id && named.has(s.id)).map((s) => ({ id: s.id!, criterion_ref: s.criterion_ref ?? null, type: s.type ?? null, given: s.given ?? null, when: s.when ?? null, then: s.then ?? null, layer: s.layer ?? null }));
-  return { tests: [...tests], scenarios, reason: safe(input.request).slice(0, REASON_CAP), locked: LOCKED_STATEMENT };
+  return { ok: true, only: { tests: [...tests], scenarios, reason: safe(input.request).slice(0, REASON_CAP), locked: LOCKED_STATEMENT } };
 }
 
 /** A scenario the designer wrote for a narrow change, and the locked scenario it takes the place of. */

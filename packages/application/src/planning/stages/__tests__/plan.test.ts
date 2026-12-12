@@ -1518,6 +1518,16 @@ describe("a narrow test change", () => {
     expect((result.detail as { flagged: string[] }).flagged).toContainEqual(expect.stringMatching(/narrow test change refused.*S3/));
   });
 
+  it("logs and flags a replan the machine refused the narrow path for, and plans in full without the refusal in the planner's evidence", async () => {
+    const lines: string[] = [];
+    const { run, calls } = setup({}, { log: (l) => lines.push(l) });
+    const result = await run(context({ approvals: [gate], replan: { raised_by: "implementing (a test change)", reason: "r", narrow_refused: "the request names no scenario of the approved plan" } } as never));
+    expect(lines).toContainEqual("plan stage: narrow test change refused for task t1: the request names no scenario of the approved plan");
+    expect(calls.map((c) => c.pack)).toEqual(["plan", "test_design"]);
+    expect(calls[0]!.plan?.replan).not.toHaveProperty("narrow_refused");
+    expect((result.detail as { flagged: string[] }).flagged).toContainEqual("replan: the narrow test change refused (the request names no scenario of the approved plan); planned in full");
+  });
+
   it("falls back to the full re-plan when the approved gate has no plan to merge into", async () => {
     const bare = { ...(gate as never as Record<string, unknown>), requested: { criteria: ["no panic"], cases: approvedCases } } as never;
     const { run, calls } = setup();

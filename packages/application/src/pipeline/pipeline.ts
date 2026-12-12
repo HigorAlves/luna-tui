@@ -4556,8 +4556,12 @@ export class Pipeline {
       // A request that names locked tests or scenarios that resolve against the approved plan is a narrow change: the designer answers for those scenarios only.
       const events = await this.events(id);
       const pairs = lockedPairsOf(events);
-      const only = typeof request === "string" ? onlyTestsOf({ request, paths: testPathsIn(request, [...new Set(pairs.map((t) => t.file))]), locked: pairs, approved: approvedScenarios(await this.approvals(id)) }) : null;
-      return only ? { ...replan, only_tests: only } : replan;
+      if (typeof request !== "string") return replan;
+      const narrow = onlyTestsOf({ request, paths: testPathsIn(request, [...new Set(pairs.map((t) => t.file))]), locked: pairs, approved: approvedScenarios(await this.approvals(id)) });
+      if (narrow.ok) return { ...replan, only_tests: narrow.only };
+      // The full re-plan runs, and the log says why: a refusal nobody could see cost a real card its fast path three times.
+      await this.log(id, "plan.narrow_refused", { why: narrow.why });
+      return { ...replan, narrow_refused: narrow.why };
     }
     if (!entry || entry.payload.escalation !== "plan_wrong" || typeof entry.payload.from !== "string") return null;
     const from = entry.payload.from;
