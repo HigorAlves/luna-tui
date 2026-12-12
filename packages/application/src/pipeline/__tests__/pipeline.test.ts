@@ -2742,9 +2742,22 @@ describe("a test change a person approves", () => {
       expect(none.seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan?.reason).toContain("somehow");
     });
 
-    it("asks for the full re-plan when the request names a test file the tests commit does not hold", async () => {
-      const { seen } = await run("web/other.test.ts is wrong");
-      expect(seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan?.only_tests).toBeUndefined();
+    it("asks for the full re-plan when the request names a test file the tests commit does not hold, and says why", async () => {
+      const { seen, task } = await run("web/other.test.ts is wrong");
+      const replan = seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan;
+      expect(replan?.only_tests).toBeUndefined();
+      expect(replan?.narrow_refused).toBe("the request names no scenario of the approved plan");
+      const refused = (await pipeline.events(task.id)).filter((e) => e.kind === "plan.narrow_refused");
+      expect(refused.map((e) => e.payload)).toEqual([{ why: "the request names no scenario of the approved plan" }]);
+    });
+
+    it("takes the narrow path for a request that names a locked scenario, an id the plan does not have and a file the tests commit does not hold", async () => {
+      const { seen, task } = await run("web/add.test.ts: the S1 test asserted a cart that is retired. I replaced S1 with tests tagged S53 and S54. web/extra.test.ts: I only added cases.");
+      const replan = seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan;
+      expect(replan?.only_tests?.scenarios.map((s) => s.id)).toEqual(["S1"]);
+      expect(replan?.only_tests?.tests).toEqual(["web/add.test.ts", "web/extra.test.ts"]);
+      expect(replan?.narrow_refused).toBeUndefined();
+      expect((await pipeline.events(task.id)).filter((e) => e.kind === "plan.narrow_refused")).toEqual([]);
     });
 
     it("unlocks the test of a scenario the request names by id, once the plan is approved", async () => {

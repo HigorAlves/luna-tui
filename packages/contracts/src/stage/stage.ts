@@ -1284,6 +1284,8 @@ export const PlanContext = z.object({
       requests: z.array(z.string()).optional(),
       /** A narrow test change: Build named locked tests, and the test designer answers only for these scenarios (`replaces` names the one each answer takes the place of). Everything else is locked. */
       only_tests: OnlyTests.optional(),
+      /** Why the machine refused the narrow path for a test change (no scenario of the approved plan resolved): the full re-plan runs, and the plan stage logs this and flags it at the gate. */
+      narrow_refused: z.string().optional(),
     })
     .optional(),
   /** For the code mapper: where the graph says the goal lives (the machine's lexical match), to confirm and give roles to. */
