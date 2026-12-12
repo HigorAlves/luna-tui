@@ -312,6 +312,21 @@ describe("ci_watch", () => {
     expect(String(result.detail?.note)).toContain("no CI checks");
   });
 
+  it("does not wait for a job that waits for a person's approval in GitHub, and names it", async () => {
+    // A job behind an environment's protection rule stays `waiting` until a person approves it: no wait of the machine's ends it (DISC-987 waited 45 minutes, twice).
+    const { run, context, github, sleeps } = setup({ polls: [checks(["lint", "SUCCESS"], ["Plan (envs/prod)", "WAITING"])] });
+    const result = await run(context);
+    expect(result).toMatchObject({ outcome: "pass", detail: { step: "checks", waiting: ["Plan (envs/prod)"] } });
+    expect(String(result.detail?.note)).toContain("waits for an approval in GitHub: Plan (envs/prod)");
+    expect(github.prChecks).toHaveBeenCalledTimes(1);
+    expect(sleeps).toEqual([]);
+  });
+
+  it("still reads a red check beside a job that waits for approval", async () => {
+    const { run, context } = setup({ polls: [checks(["lint", "FAILURE"], ["Plan (envs/prod)", "WAITING"])], pack: pack({ verdict: "fixable", summary: "lint broke", findings: [finding] }) });
+    expect((await run(context)).outcome).toBe("fail");
+  });
+
   it("polls while checks are pending", async () => {
     const { run, context, github, sleeps } = setup({
       polls: [checks(["lint", "PENDING"]), checks(["lint", "IN_PROGRESS"]), checks(["lint", "SUCCESS"])],
@@ -796,5 +811,87 @@ describe("the CI watch, stopped on the way (another account, or turned off)", ()
     const abort = new AbortController();
     const { run, context } = setup({ fence, polls: [checks(["lint", "FAILURE"])], classOf: "flake", onDecide: () => (fence.renew(), abort.abort()) });
     expect(await run({ ...context, signal: abort.signal })).toMatchObject({ outcome: "fail", detail: { error: "aborted" } });
+  });
+});
+
+describe("ci_watch acts on the first failed check", () => {
+  it("ends the first wait at once when one check is red and others are still pending, and sends the card to Build", async () => {
+    const { run, context, github, sleeps } = setup({
+      polls: [checks(["lint", "FAILURE"], ["test", "PENDING"]), checks(["lint", "FAILURE"], ["test", "PENDING"])],
+      classOf: "real",
+      pack: pack({ verdict: "fixable", summary: "lint broke", findings: [finding] }),
+    });
+    const result = await run(context);
+    expect(github.prChecks).toHaveBeenCalledTimes(1);
+    expect(sleeps).toEqual([]);
+    expect(result).toMatchObject({ outcome: "fail", detail: { verdict: "fixable", class: "real" }, findings: [finding] });
+  });
+
+  it("waits for the run to finish before it re-runs a flake that failed while other jobs were pending, then re-runs once", async () => {
+    let checksReadAtRerun = -1;
+    const s = setup({
+      polls: [
+        checks(["lint", "FAILURE"], ["test", "PENDING"]),
+        checks(["lint", "FAILURE"], ["test", "PENDING"]),
+        checks(["lint", "FAILURE"], ["test", "SUCCESS"]),
+        checks(["lint", "SUCCESS"], ["test", "SUCCESS"]),
+      ],
+      classOf: "flake",
+      onRerun: () => {
+        checksReadAtRerun = s.github.prChecks.mock.calls.length;
+      },
+    });
+    const result = await s.run(s.context);
+    // The first wait read once; the full settle read twice more (still pending, then done); only then was the re-run asked for.
+    expect(checksReadAtRerun).toBe(3);
+    expect(s.github.rerunFailedJobs).toHaveBeenCalledTimes(1);
+    expect(s.github.rerunFailedJobs).toHaveBeenCalledWith("a/b", "111");
+    expect(s.runPack).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ outcome: "pass", detail: { note: "flake, re-run passed" } });
+  });
+
+  it("waits for the run to finish before it re-runs for an infrastructure failure or the investigator's flake", async () => {
+    for (const via of ["infra", "investigator"] as const) {
+      let checksReadAtRerun = -1;
+      const s = setup({
+        polls: [checks(["lint", "FAILURE"], ["test", "PENDING"]), checks(["lint", "FAILURE"], ["test", "SUCCESS"]), checks(["lint", "SUCCESS"], ["test", "SUCCESS"])],
+        classOf: via === "infra" ? "infra" : "unclear",
+        pack: pack({ verdict: "flake", summary: "timing" }),
+        onRerun: () => {
+          checksReadAtRerun = s.github.prChecks.mock.calls.length;
+        },
+      });
+      expect((await s.run(s.context)).outcome).toBe("pass");
+      expect(checksReadAtRerun).toBe(2);
+      expect(s.github.rerunFailedJobs).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("still waits for every check after a re-run: an old or new red among pending checks is not an answer yet", async () => {
+    const { run, context, github } = setup({
+      polls: [
+        checks(["lint", "FAILURE"], ["test", "PENDING"]),
+        checks(["lint", "FAILURE"], ["test", "SUCCESS"]),
+        // After the re-run: the job is red again on its new link, but `test` has not finished.
+        checks(["lint", "FAILURE"], ["test", "PENDING"]),
+        checks(["lint", "FAILURE"], ["test", "SUCCESS"]),
+      ],
+      classOf: "flake",
+      pack: pack({ verdict: "fixable", summary: "x", findings: [finding] }),
+    });
+    const result = await run(context);
+    expect(github.rerunFailedJobs).toHaveBeenCalledTimes(1);
+    expect(github.prChecks).toHaveBeenCalledTimes(4);
+    expect(result).toMatchObject({ outcome: "fail", detail: { verdict: "fixable" } });
+  });
+
+  it("names the job that failed to the classifier, never a sibling the matrix cancelled", async () => {
+    const { run, context, decide } = setup({
+      polls: [checks(["test", "CANCELLED"], ["lint", "FAILURE"])],
+      classOf: "real",
+      pack: pack({ verdict: "fixable", summary: "s", findings: [finding] }),
+    });
+    await run(context);
+    expect(decide.mock.calls[0]![1]).toMatchObject({ kind: "ci", ci: { job: "lint" } });
   });
 });

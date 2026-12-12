@@ -30,12 +30,12 @@ describe("what a base commit answered for a check, and how long it holds", () =>
     expect(stillFresh({ red: true, at: now - STEADY_TTL_MS - MIN, steady: true })).toBe(false);
   });
 
-  it("lasts half an hour green and two minutes red for any other check", () => {
+  it("lasts half an hour, green or red, for any other check", () => {
     const now = Date.now();
     expect(stillFresh({ red: false, at: now - 29 * MIN })).toBe(true);
     expect(stillFresh({ red: false, at: now - 31 * MIN })).toBe(false);
-    expect(stillFresh({ red: true, at: now - 1 * MIN })).toBe(true);
-    expect(stillFresh({ red: true, at: now - 3 * MIN })).toBe(false);
+    expect(stillFresh({ red: true, at: now - 29 * MIN })).toBe(true);
+    expect(stillFresh({ red: true, at: now - 31 * MIN })).toBe(false);
     expect(stillFresh(undefined)).toBe(false);
   });
 });

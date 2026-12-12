@@ -1100,6 +1100,18 @@ describe("agent stages through packs", () => {
       expect(result.detail).toMatchObject({ lockedFiles: ["test/cart.test.js"], lockedTestsReplayed: true });
     });
 
+    it("runs the replay with LUNA_BASE_SHA, the commit the card forked from", async () => {
+      seedTests();
+      const forked = git(repo, "rev-parse", "HEAD");
+      const run = withTestCommand(["sh", "-c", "printf '%s' \"$LUNA_BASE_SHA\" > ../base.txt"], fakeSandbox(output(), (r) => {
+        writeFileSync(join(r.worktree, "test", "cart.test.js"), "old\nplus a new case\n");
+        commitIn(r.worktree);
+      }));
+      const result = await run.implementing!(context("implementing"));
+      expect(result.outcome).toBe("pass");
+      expect(readFileSync(join(seen!.worktree, "..", "base.txt"), "utf8")).toBe(forked);
+    });
+
     it("still fails and undoes the commit when the tests that were there no longer pass", async () => {
       seedTests();
       const before = git(repo, "rev-parse", "HEAD");

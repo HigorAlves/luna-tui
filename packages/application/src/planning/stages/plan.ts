@@ -300,6 +300,12 @@ export function planStage(deps: PlanDeps): StageRunner {
       narrowRefused = narrow.why;
       log(`plan stage: narrow test change refused for task ${task.id}: ${narrow.why}`);
       context = { ...context, replan: rest };
+    } else if (context.replan?.narrow_refused) {
+      // The machine refused the narrow path before this stage ran (no scenario of the approved plan resolved): same log, same flag.
+      const { narrow_refused: why, ...rest } = context.replan;
+      narrowRefused = why;
+      log(`plan stage: narrow test change refused for task ${task.id}: ${why}`);
+      context = { ...context, replan: rest };
     }
 
     const judge = async (pack: DecisionPackName, plan: PlanContext): Promise<Judged> => {
