@@ -1306,13 +1306,13 @@ describe("a failing check asked again on the base", () => {
     }
   });
 
-  it("asks again once a red answer is a couple of minutes old: the environment it blamed may have been fixed since", async () => {
+  it("asks again once a red answer is half an hour old: the environment it blamed may have been fixed since", async () => {
     const cache = new Map<string, never>();
     const first = rig({ head: () => fail(RED), base: () => fail(RED), cache });
     await first.runner(first.context);
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      vi.setSystemTime(Date.now() + 3 * 60_000);
+      vi.setSystemTime(Date.now() + 31 * 60_000);
       const second = rig({ head: () => fail(RED), base: () => ok, cache });
       expect((await second.runner(second.context)).outcome).toBe("fail");
       expect(second.ran.filter((r) => r.where === "base")).toHaveLength(1);
