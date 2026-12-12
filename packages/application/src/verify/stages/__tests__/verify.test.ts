@@ -58,6 +58,8 @@ function setup(opts: {
   session?: () => Promise<{ exec: (command: string, args: string[], options?: unknown) => Promise<ExecResult>; close: () => Promise<void> }>;
   /** The tests commit's files the repo's formatter alone changed since, and the tests commit the context names. */
   reformatted?: string[];
+  /** The commit the card's change starts from, as the git port names it; absent, it is unknown. */
+  base?: string | null;
 }) {
   const stateDir = mkdtempSync(join(tmpdir(), "verify-"));
   const calls: string[][] = [];
@@ -66,7 +68,7 @@ function setup(opts: {
     return opts.checks?.[[command, ...args].join(" ")] ?? { code: 0, stdout: "ok\n", stderr: "" };
   }), opts.session ? { session: opts.session } : {});
   const runPack = vi.fn(async () => opts.pack ?? { outcome: "pass" as const, detail: { answer: { verdict: "pass", summary: "fine", findings: [] } } });
-  const run = verifyRunner({ git: gitPort, fs: fsPort,
+  const run = verifyRunner({ git: { ...gitPort, branchBase: async () => opts.base ?? null }, fs: fsPort,
     exec,
     runPack: opts.noPack ? null : runPack,
     ...(opts.compliance ? { compliance: opts.compliance } : {}),
@@ -289,6 +291,17 @@ describe("verifying stage", () => {
     await run(context);
     const env = exec.mock.calls[0]![2]!.env!;
     expect(env).toMatchObject({ GIT_AUTHOR_NAME: "Ada L", GIT_AUTHOR_EMAIL: "ada@x.dev", GIT_COMMITTER_NAME: "Ada L", GIT_COMMITTER_EMAIL: "ada@x.dev" });
+  });
+
+  it("gives every check the commit the card's change starts from as LUNA_BASE_SHA, and no check gets it when that commit is unknown", async () => {
+    const known = setup({ base: "b".repeat(40) });
+    await known.run(known.context);
+    expect(known.exec).toHaveBeenCalledTimes(2);
+    for (const [, , options] of known.exec.mock.calls) expect(options?.env).toMatchObject({ LUNA_BASE_SHA: "b".repeat(40), HARDNESS_STAGE: "verifying" });
+    const unknown = setup({ base: null });
+    await unknown.run(unknown.context);
+    expect(unknown.exec).toHaveBeenCalledTimes(2);
+    for (const [, , options] of unknown.exec.mock.calls) expect(options?.env).not.toHaveProperty("LUNA_BASE_SHA");
   });
 
   it("escalates before running anything when the repo has no git identity: a suite that commits would fail as nobody", async () => {
@@ -537,6 +550,14 @@ describe("verifying stage", () => {
       expect(result.outcome).toBe("pass");
       expect(result.findings).toEqual([expect.objectContaining({ severity: "should_fix", category: "tests", title: "mutation score 40% is below the 60% the repository asks for" })]);
       expect(result.detail).toMatchObject({ mutation: { score: 0.4 } });
+    });
+
+    it("runs the mutation command with the base commit too, as every check", async () => {
+      const { run, context, exec } = setup({ base: "c".repeat(40), lunaChecks, verify: mutation("pnpm stryker run"), checks: { "sh -c pnpm stryker run": { code: 0, stdout: "mutation score: 0.9\n", stderr: "" } } });
+      await run(context);
+      const mutate = exec.mock.calls.filter(([, args]) => (args as string[]).includes("pnpm stryker run"));
+      expect(mutate).toHaveLength(1);
+      expect(mutate[0]![2]?.env).toMatchObject({ LUNA_BASE_SHA: "c".repeat(40) });
     });
 
     it("gives no score for a mutation run that exits non-zero, whatever it printed", async () => {
@@ -1117,7 +1138,7 @@ describe("a failing check asked again on the base", () => {
   /** One verifyRunner whose checks run as `head` answers in the card's folder and as `base` answers in the throwaway clone at the base. */
   function rig(opts: { head: (script: string) => ExecResult; base: (script: string) => ExecResult; cloneMs?: number; also?: { sha: string; answer: (script: string) => ExecResult }; checks?: Array<{ name: string; run: string }>; cache?: Map<string, never>; withBaseline?: boolean; checksBudgetMs?: number; slow?: string }) {
     const stateDir = mkdtempSync(join(tmpdir(), "verify-base-"));
-    const ran: Array<{ where: "head" | "base" | "also"; script: string; image?: string; services?: unknown; identity?: string }> = [];
+    const ran: Array<{ where: "head" | "base" | "also"; script: string; image?: string; services?: unknown; identity?: string; baseSha?: string }> = [];
     const clone = vi.fn(async (_card: string, _branch: string, _run: string, sha: string) => {
       // A clone and its install take time of their own; the clock is moved, not slept.
       if (opts.cloneMs) vi.setSystemTime(Date.now() + opts.cloneMs);
@@ -1130,7 +1151,7 @@ describe("a failing check asked again on the base", () => {
       exec: async (_command, args, options) => {
         const where = options.cwd === "/base-clone" ? "base" : options.cwd === "/also-clone" ? "also" : "head";
         const script = args[args.length - 1]!;
-        ran.push({ where, script, image: options.image, services: options.services, identity: options.env?.GIT_AUTHOR_NAME });
+        ran.push({ where, script, image: options.image, services: options.services, identity: options.env?.GIT_AUTHOR_NAME, baseSha: options.env?.LUNA_BASE_SHA });
         // A check that eats the budget: it outlasts it and fails, as a killed run does.
         if (where === "head" && opts.slow && script.includes(opts.slow)) await new Promise((r) => setTimeout(r, (opts.checksBudgetMs ?? 0) + 30));
         return (where === "base" ? opts.base : where === "also" ? opts.also!.answer : opts.head)(script);
@@ -1159,6 +1180,14 @@ describe("a failing check asked again on the base", () => {
     expect(onBase[0]).toMatchObject({ script: "pnpm --filter @hardness/machine test 'src/clone.test.ts'", image: "sha256:image", services: { db: { image: "postgres" } }, identity: "Ada L" });
     expect(clone).toHaveBeenCalledWith("/card", "task/x", "run-1-base", BASE);
     expect(remove).toHaveBeenCalledWith("/base-clone");
+  });
+
+  it("hands the card's own runs the base commit and the base clone's run none: a whole answer on the base is what the comparison needs", async () => {
+    const { runner, context, ran } = rig({ head: () => fail(RED), base: () => fail(RED) });
+    await runner(context);
+    expect(ran.filter((r) => r.where === "head").map((r) => r.baseSha)).not.toHaveLength(0);
+    for (const r of ran.filter((r) => r.where === "head")) expect(r.baseSha).toBe(BASE);
+    expect(ran.filter((r) => r.where === "base").map((r) => r.baseSha)).toEqual([undefined]);
   });
 
   it("fails as before, with the check as a finding, when the base passes: the change did cause it", async () => {

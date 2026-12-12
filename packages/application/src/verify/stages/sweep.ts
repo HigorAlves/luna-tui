@@ -6,7 +6,7 @@ import picomatch from "picomatch";
 
 import type { BlockedRow } from "@application/shared/ports/sandbox.ts";
 import type { ExecResult } from "@application/shared/ports/process.ts";
-import { type CheckCommand, checkCommand, reachOf } from "@hardness/domain/verify";
+import { type CheckCommand, baseShaEnv, checkCommand, reachOf } from "@hardness/domain/verify";
 import { envBrokenDetail, noIdentityDetail } from "../env-broken.ts";
 import type { Trust } from "@hardness/domain/shared";
 import { type SessionExec, openChecksSession } from "./checks-session.ts";
@@ -275,6 +275,8 @@ export interface SweepDeps {
   /** The identity git resolves for the repository. A suite that commits needs one and the check container has no gitconfig: it gets this one, and with none the sweep escalates (as Verify does) rather than run as nobody. */
   gitIdentity?: (repoPath: string) => Promise<{ name: string; email: string } | null>;
   timeoutMs?: number;
+  /** The commit the card's change starts from; each check gets it as `LUNA_BASE_SHA`, and none gets it when this is absent or answers null. */
+  base?: (worktree: string, repoPath: string) => Promise<string | null>;
   /** What the Docker host has; a retry after a memory death gets more memory only when it is known. */
   host?: () => { cpus: number; memoryGb: number } | null;
 }
@@ -324,7 +326,8 @@ export async function runSweep(deps: SweepDeps, input: { worktree: string; repoP
   if (remembered) return { ...remembered, reused: true, ...(key ? { key } : {}) };
   const identity = deps.gitIdentity ? await deps.gitIdentity(input.repoPath) : undefined;
   if (identity === null) return { status: "failed", ran: [], failed: [], escalated: noIdentityDetail(input.repoPath) };
-  const env = identity ? { ...input.env, GIT_AUTHOR_NAME: identity.name, GIT_AUTHOR_EMAIL: identity.email, GIT_COMMITTER_NAME: identity.name, GIT_COMMITTER_EMAIL: identity.email } : input.env;
+  const withBase = { ...input.env, ...baseShaEnv(deps.base ? await deps.base(input.worktree, input.repoPath).catch(() => null) : null) };
+  const env = identity ? { ...withBase, GIT_AUTHOR_NAME: identity.name, GIT_AUTHOR_EMAIL: identity.email, GIT_COMMITTER_NAME: identity.name, GIT_COMMITTER_EMAIL: identity.email } : withBase;
   const commands = selected.map(checkCommand);
   const pass = (list: typeof commands, moreMemory?: ReadonlySet<string>) => runChecks({ ...(moreMemory?.size ? { moreMemory } : {}), commands: list, exec: deps.exec, cwd: input.worktree, ...(input.signal ? { signal: input.signal } : {}), env, services, repoPath: input.repoPath, ...(input.trust ? { trust: input.trust } : {}), stage: "implementing", timeoutMs: deps.timeoutMs ?? SWEEP_TIMEOUT_MS, ...(input.onBlocked ? { onBlocked: input.onBlocked } : {}) });
   const signatureOf = (run: CheckRun, name: string): string | null => {
