@@ -28,7 +28,7 @@ import { type DedupAnswer, checkDuplicates } from "@application/github/intake-de
 import type { Candidate } from "@hardness/domain/shared";
 import { type DepFact, holdText, schedulable } from "@hardness/domain/pipeline";
 import { type CardFieldsInput, MAX_FOLLOWERS, MAX_LINKS, appendSource, cardFieldsOf, cardOf, channelOf, mergeFields, stackFieldsOf, unmergeFields, withDemand } from "@hardness/domain/shared";
-import { splitFacts } from "@hardness/domain/pipeline";
+import { childRepoOf, splitFacts, validateChildRepos } from "@hardness/domain/pipeline";
 import { namesSlack } from "@hardness/domain/slack";
 import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "@hardness/domain/pipeline";
 import { triageVerdicts } from "@hardness/domain/planning";
@@ -2583,8 +2583,11 @@ export class Pipeline {
     if (!parsed.success) throw new SplitNotValidError(id);
     const limits = sizeLimits((await this.policyFor(task.repoPath)).factory.size);
     const facts = splitFacts(parsed.data, { criteria: criteriaOf(task.criteria) }, { hard: limits.hard, maxChildren: limits.maxChildren });
-    if (facts.issues.length > 0) throw new SplitNotValidError(id);
-    const via = await this.splitVia(task);
+    // A split across repositories names its parts' checkouts on the gate, as the machine resolved them: never a path a model wrote.
+    const repos = z.array(z.object({ slug: z.string(), path: z.string().nullable() })).catch([]).parse((proposed as { repos?: unknown }).repos ?? []);
+    const slugs = repos.map((r) => r.slug);
+    if (facts.issues.length > 0 || (repos.length > 0 && validateChildRepos(parsed.data, slugs).length > 0)) throw new SplitNotValidError(id);
+    const via = repos.length > 0 ? "cards" : await this.splitVia(task);
     if (proposed.via !== via) throw new SplitChangedError(id, String(proposed.via), via);
     const kids = facts.children;
     const record = { decision: "approved" as const, ...(how.named !== undefined ? { gate: how.named } : {}), ...(how.reason ? { reason: how.reason } : {}), response: { ...(how.approver ? { approver: how.approver } : {}), ...(how.approvers ? { approvers: how.approvers } : {}) } };
@@ -2599,17 +2602,22 @@ export class Pipeline {
       return this.get(id);
     }
     const made = new Map<number, string>();
+    const waitsForClone = new Set<number>();
     const topological = kids.map((_, i) => i).sort((a, b) => kids[a]!.order - kids[b]!.order || a - b);
     for (const i of topological) {
       const kid = kids[i]!;
       const n = i + 1;
       const files = kid.files_hint.length > 0 ? `\n\nFiles:\n${kid.files_hint.map((f) => `- ${f}`).join("\n")}` : "";
+      const own = kid.repo ? repos.find((r) => r.slug === childRepoOf(kid, slugs)) : undefined;
+      const repoPath = kid.repo ? (own?.path ?? null) : task.repoPath;
+      const clone = kid.repo && !repoPath ? `\n\nThis part changes ${own?.slug ?? kid.repo}. The machine has no checkout of it: clone ${own?.slug ?? kid.repo}, then start this card.` : "";
+      if (kid.repo && !repoPath) waitsForClone.add(i);
       const { task: child, created } = await this.createTaskOnce(
         {
           title: kid.title,
-          description: `Part ${n} of ${kids.length} of card ${id.slice(0, 8)}.\n\n${kid.goal}${files}`,
+          description: `Part ${n} of ${kids.length} of card ${id.slice(0, 8)}${own ? `, in ${own.slug}` : ""}.\n\n${kid.goal}${files}${clone}`,
           criteria: kid.acceptance_criteria,
-          repoPath: task.repoPath,
+          repoPath,
           stages: task.stages,
           noJiraDetection: true,
           // A child of an untrusted card (a stranger's, or a released one) carries text from it. The child runs untrusted too, though it has no ticket of its own.
@@ -2629,9 +2637,10 @@ export class Pipeline {
     await this.archive(id, "split", { onlyFrom: new Set<TaskState>(["awaiting_approval"]), decision: record });
     if (how.gate) await this.learnFromGate(id, how.gate, "approved", {});
     // The children with nothing to wait for start now; the others stay drafts that start when ready.
-    for (const child of ids) {
+    for (const [i, child] of ids.entries()) {
       const row = await this.get(child);
-      if ((cardOf(row).dependsOn ?? []).length > 0) continue;
+      // A part in a repository with no checkout waits for a person to clone it.
+      if ((cardOf(row).dependsOn ?? []).length > 0 || waitsForClone.has(i)) continue;
       await this.start(child).catch((error: unknown) => console.error(`could not start part ${child} of ${id}`, error));
     }
     return this.get(id);

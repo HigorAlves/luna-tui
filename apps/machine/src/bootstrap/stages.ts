@@ -183,7 +183,7 @@ export async function buildRealStages(
   /** Triage's first read of a ticket with no signals; `classify` is bound late, once PackRuns exists. */
   triageSignals?: TriageSignalDeps,
   /** The plan stage's decisions (coverage, plan check, risk): `decide` is bound late, once PackRuns exists; null runs the stage without them. */
-  planDecisions?: { decide: PlanDeps["decide"]; size?: { decide: NonNullable<PlanDeps["size"]>["decide"]; similar?: NonNullable<PlanDeps["size"]>["similar"] }; split?: { decompose: NonNullable<PlanDeps["split"]>["decompose"]; check: NonNullable<PlanDeps["split"]>["check"]; depthOf?: NonNullable<PlanDeps["split"]>["depthOf"]; via?: NonNullable<PlanDeps["split"]>["via"] } },
+  planDecisions?: { decide: PlanDeps["decide"]; size?: { decide: NonNullable<PlanDeps["size"]>["decide"]; similar?: NonNullable<PlanDeps["size"]>["similar"] }; split?: { decompose: NonNullable<PlanDeps["split"]>["decompose"]; check: NonNullable<PlanDeps["split"]>["check"]; depthOf?: NonNullable<PlanDeps["split"]>["depthOf"]; via?: NonNullable<PlanDeps["split"]>["via"] }; repos?: PlanDeps["repos"] },
   /** The machine's code graphs, mounted read-only in every stage; `ensure` asks for a first build of a repo with none. */
   graphs?: { graph: Graph; ensure: (repoPath: string) => void; rebuild?: (repoPath: string) => void },
   /** Build's checks (red_check, scope_check): `decide` is bound late, once PackRuns exists; null runs Build without them. */
@@ -670,6 +670,8 @@ export async function buildRealStages(
         depthOf: (task) => (planDecisions?.split?.depthOf ? planDecisions.split.depthOf(task) : Promise.resolve(1)),
         via: (task) => (planDecisions?.split?.via ? planDecisions.split.via(task) : Promise.resolve("cards")),
       },
+      // The ticket's repositories when its Jira project spans several: bound once the Jira mapping exists.
+      repos: { candidates: (task) => (planDecisions?.repos ? planDecisions.repos.candidates(task) : Promise.resolve([])) },
       policies: { for: (repoPath) => policies.for(repoPath) },
       // The e2e stage's two skips known before the change (FT-001): luna.yaml `qa: none`, or no web surface in the user's checkout.
       browserChecks: async (repoPath) => {

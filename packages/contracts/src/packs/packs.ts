@@ -220,6 +220,8 @@ export const PlanAnswer = z.object({
   migration: z.string().optional(),
   flags: z.array(z.string()).optional(),
   questions: z.array(Question).max(3).optional(),
+  /** The ticket's repositories (`owner/name`, from the context's `repos`) this plan changes. Two or more make the machine split the card, one part per repository. */
+  repos: z.array(z.string().max(200)).max(10).optional(),
 });
 export type PlanAnswer = z.infer<typeof PlanAnswer>;
 

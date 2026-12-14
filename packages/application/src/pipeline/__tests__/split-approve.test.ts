@@ -92,6 +92,28 @@ describe("approving a split", () => {
     expect(await p.approvals(first!)).toEqual([expect.objectContaining({ decision: null })]);
   });
 
+  it("puts each part of a split across repositories in its own repository's checkout; a part with no checkout stays a draft that says to clone it", async () => {
+    const g = gate([part(1, { repo: "acme/backend" }), part(2, { depends_on: [1], repo: "acme/app" }), part(3, { covers: [], repo: "acme/infra" })]);
+    (g.detail!.split as Record<string, unknown>).repos = [{ slug: "acme/app", path: "/r/app" }, { slug: "acme/backend", path: "/r/backend" }, { slug: "acme/infra", path: null }];
+    stubs.plan("test_design", g);
+    const id = await origin();
+    await approve(pipeline, id);
+    const [backend, app, infra] = await Promise.all((await children(id)).map((k: string) => pipeline.get(k)));
+    expect(backend).toMatchObject({ repoPath: "/r/backend", jira: null });
+    expect(app).toMatchObject({ repoPath: "/r/app" });
+    expect(cardOf(app!)).toMatchObject({ dependsOn: [backend!.id] });
+    expect(infra).toMatchObject({ repoPath: null, state: "draft" });
+    expect(infra!.description).toContain("clone acme/infra");
+  });
+
+  it("refuses a part that names a repository the gate did not list", async () => {
+    const g = gate([part(1, { repo: "acme/backend" }), part(2, { repo: "evil/other" })]);
+    (g.detail!.split as Record<string, unknown>).repos = [{ slug: "acme/backend", path: "/r/backend" }];
+    stubs.plan("test_design", g);
+    const id = await origin();
+    await expect(approve(pipeline, id)).rejects.toBeInstanceOf(SplitNotValidError);
+  });
+
   it("makes the child cards of an untrusted card that nobody released untrusted too, with no ticket of their own", async () => {
     stubs.plan("test_design", gate([part(1), part(2, { depends_on: [1] })]));
     const source = { kind: "github", repo: "o/a", number: 7, url: "https://github.com/o/a/issues/7", authorAssociation: "NONE" } as const;
