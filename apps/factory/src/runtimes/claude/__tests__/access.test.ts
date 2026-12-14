@@ -22,6 +22,14 @@ describe("access as Claude tools", () => {
     expect(sorted(tools)).toEqual(sorted(golden[id]!.tools));
   });
 
+  it("adds a command the machine granted for this run, and nothing when none was granted", () => {
+    const access = { ...NO_ACCESS, read: true, commands: ["npm"] };
+    expect(claudeTools(access, "/work", [], ["bash"]).allowedTools).toContain("Bash(bash:*)");
+    expect(claudeTools(access, "/work", []).allowedTools).not.toContain("Bash(bash:*)");
+    // A grant to a pack that runs no shell gives it the shell for that command only.
+    expect(claudeTools(NO_ACCESS, "/work", [], ["make"])).toEqual({ tools: ["Bash"], allowedTools: ["Bash(make:*)"] });
+  });
+
   it("gives `tools` bare names only: a scoped rule such as Bash(git add:*) would drop Bash", () => {
     expect(claudeTools({ ...NO_ACCESS, read: true, commands: ["git add", "npm"] })).toEqual({ tools: ["Read", "Glob", "Grep", "Bash"], allowedTools: ["Read", "Glob", "Grep", "Bash(git add:*)", "Bash(git -C /work add:*)", "Bash(npm:*)"] });
     expect(claudeTools(NO_ACCESS)).toEqual({ tools: [], allowedTools: [] });

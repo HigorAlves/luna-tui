@@ -30,6 +30,8 @@ const RUNS_IN: Partial<Record<PackId, TaskState[]>> = {
   scope_check: [],
   // A decision on why Build escalated, run on demand by the pipeline.
   escalation_reason: [],
+  // A decision on what to do with a stop the machine may answer, run on demand by the pipeline.
+  gate_resolve: [],
   // Decisions on Verify's work, run on demand by the verify and e2e stages.
   finding_classify: [],
   // A decision on a helper's review finding, run on demand by the PR review.

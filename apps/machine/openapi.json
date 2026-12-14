@@ -863,6 +863,7 @@
               "red_check",
               "scope_check",
               "escalation_reason",
+              "gate_resolve",
               "finding_classify",
               "finding_confirm",
               "thread_settle",
@@ -1537,6 +1538,7 @@
                             "red_check",
                             "scope_check",
                             "escalation_reason",
+                            "gate_resolve",
                             "finding_classify",
                             "finding_confirm",
                             "thread_settle",
@@ -1932,6 +1934,7 @@
                       "red_check",
                       "scope_check",
                       "escalation_reason",
+                      "gate_resolve",
                       "finding_classify",
                       "finding_confirm",
                       "thread_settle",
@@ -6008,6 +6011,19 @@
                 ]
               },
               "escalation_reason": {
+                "type": "string",
+                "enum": [
+                  "claude:opus",
+                  "claude:sonnet",
+                  "claude:haiku",
+                  "codex:sol",
+                  "codex:luna",
+                  "openai:sol",
+                  "openai:luna",
+                  "jev"
+                ]
+              },
+              "gate_resolve": {
                 "type": "string",
                 "enum": [
                   "claude:opus",
@@ -10830,6 +10846,7 @@
                     "red_check",
                     "scope_check",
                     "escalation_reason",
+                    "gate_resolve",
                     "finding_classify",
                     "finding_confirm",
                     "thread_settle",
@@ -10948,6 +10965,7 @@
               "red_check",
               "scope_check",
               "escalation_reason",
+              "gate_resolve",
               "finding_classify",
               "finding_confirm",
               "thread_settle",
@@ -14285,6 +14303,7 @@
               "red_check",
               "scope_check",
               "escalation_reason",
+              "gate_resolve",
               "finding_classify",
               "finding_confirm",
               "thread_settle",
@@ -22670,6 +22689,7 @@
                       "red_check",
                       "scope_check",
                       "escalation_reason",
+                      "gate_resolve",
                       "finding_classify",
                       "finding_confirm",
                       "thread_settle",
@@ -25724,6 +25744,71 @@
                         }
                       },
                       "escalation_reason": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "engine": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "effort": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                null
+                              ]
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "quality": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "costPerCase": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "at": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "engine",
+                            "effort",
+                            "n",
+                            "quality",
+                            "costPerCase",
+                            "at"
+                          ]
+                        }
+                      },
+                      "gate_resolve": {
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -30896,6 +30981,7 @@
                       "red_check",
                       "scope_check",
                       "escalation_reason",
+                      "gate_resolve",
                       "finding_classify",
                       "finding_confirm",
                       "thread_settle",
@@ -31094,6 +31180,7 @@
                       "red_check",
                       "scope_check",
                       "escalation_reason",
+                      "gate_resolve",
                       "finding_classify",
                       "finding_confirm",
                       "thread_settle",
@@ -32051,6 +32138,19 @@
                         ]
                       },
                       "escalation_reason": {
+                        "type": "string",
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev"
+                        ]
+                      },
+                      "gate_resolve": {
                         "type": "string",
                         "enum": [
                           "claude:opus",
@@ -35642,6 +35742,23 @@
                         ]
                       },
                       "escalation_reason": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev",
+                          null
+                        ]
+                      },
+                      "gate_resolve": {
                         "type": [
                           "string",
                           "null"
@@ -57822,6 +57939,19 @@
                               ]
                             },
                             "escalation_reason": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "gate_resolve": {
                               "type": "string",
                               "enum": [
                                 "claude:opus",

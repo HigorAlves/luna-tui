@@ -36,6 +36,8 @@ export interface Policy {
   maxConcurrent: number | null;
   /** Keep test_design's cases away from the implementer, so it cannot overfit to them. */
   holdoutCases: boolean;
+  /** What the gate_resolve decision may do at a stop: nothing (`off`), retry or grant one command for one run (`safe`), or also plan again (`wide`). */
+  autoResolve: "off" | "safe" | "wide";
   /** Keep a Graphify code graph of this repo for its stages (luna.yaml `policy.graph`, default on). */
   graph: boolean;
   /** Where the e2e stage may drive the app, besides the dev server it boots itself. */
@@ -99,6 +101,7 @@ export const DEFAULT_POLICY: Policy = {
   autoApprovePlanMinutes: DEFAULT_AUTO_APPROVE_PLAN_MINUTES,
   maxConcurrent: null,
   holdoutCases: false,
+  autoResolve: "safe",
   graph: true,
   qaTargets: [],
   checks: null,

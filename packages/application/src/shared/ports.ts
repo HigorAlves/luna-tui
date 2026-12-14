@@ -41,6 +41,8 @@ export interface StageContext {
   planChangedSinceTests?: boolean;
   /** For implementing: locked test files a person approved changing (the plan approved after the implementer's test change named them). */
   unlockedTests?: string[];
+  /** For implementing: the commands the gate_resolve decision granted for this one run. */
+  grantedCommands?: string[];
   /** For implementing: files outside the plan that earlier Build runs of the card declared, in runs whose scope did not fail: still declared now. */
   acceptedOutOfMap?: string[];
   /** The commit the card's last passed Build run ended on: its scope check passed there. */

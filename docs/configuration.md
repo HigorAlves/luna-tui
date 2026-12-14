@@ -219,6 +219,7 @@ policy:
   auto_approve_plan_minutes: 15           # default 10; `off` keeps every plan waiting for you. A plan whose risk is low (or a medium or high one that the council passed) and whose checks (coverage, plan, risk) all proceeded is approved by itself after this long
   max_concurrent: 1                       # running tasks this repo may hold at once (over MACHINE_MAX_PER_REPO)
   holdout_cases: false                    # true keeps test_design's cases away from the implementer; verifying still judges by them
+  auto_resolve: safe                      # what the gate_resolve decision may do at a stop: off, safe (retry, or allow one command of the check list for one run), wide (also send the card back to Plan)
   graph: on                               # off keeps the machine from building a code graph of this repo (default on; see MACHINE_GRAPH_INTERVAL)
   auto_merge: off                         # DEPRECATED spelling, read when `ship.auto_merge` is not set; what the machine may merge by itself once a shipped PR is ready: off (default: never), low, or medium (low and medium); a high-risk PR is merged only when this is not off and a ship approver approved the release (someone who is none of the plan's approvers when `plan.approvers.high` is above 1)
   decisions:                              # per decision pack, per question: when an answer is acted on (proceed) and when a person decides (below flag)

@@ -71,14 +71,14 @@ import { type Economy, type Propose, noEconomy } from "@application/economy/econ
 import { NO_PROGRESS } from "@hardness/domain/build";
 import { applyCeilingInput, grantOf, limitOf, viewOf } from "@hardness/domain/pipeline";
 import { type LoopStop, loopStop } from "@hardness/domain/economy";
-import { type Decide } from "@application/verify/stages/check-decide.ts";
+import { type Decide, judgeCheck } from "@application/verify/stages/check-decide.ts";
 import { holdSlackText, withSlackText, withTask } from "./task-scope.ts";
 import { buildEntryOf } from "@hardness/domain/pipeline";
 import { replanOf } from "@hardness/domain/pipeline";
 import { type LockedTest, onlyTestsOf } from "@hardness/domain/planning";
 import { approvedScenarios } from "@hardness/domain/pipeline";
 import { controlPlaneFiles } from "@hardness/domain/pipeline";
-import { NoGateToHoldError, type StopFacts, autoAnswerRecord, autoPlan, clockOf, machineAnswers, openGate, stopSignature, suggestionOf } from "@hardness/domain/pipeline";
+import { NoGateToHoldError, RESOLVABLE_STOPS, type Resolution, type StopFacts, autoAnswerRecord, autoPlan, clockOf, machineAnswers, openGate, resolveGate, stopKindOf, stopSignature, suggestionOf } from "@hardness/domain/pipeline";
 export { NoGateToHoldError };
 import { TRANSIENT_BACKOFF_MS, TRANSIENT_RETRIES, transientCause, transientError } from "@hardness/domain/pipeline";
 import { wait } from "@hardness/domain/pipeline";
@@ -4040,22 +4040,33 @@ export class Pipeline {
     const approvals = await this.store.listApprovals(id);
     const open = approvals.find((a) => a.id === approvalId && a.kind === "escalated" && a.decision === null);
     if (!open) return false;
+    // gate_resolve left this stop to a person: the gate waits for one.
+    if (objectOf(open.requested.resolve)?.action === "person") return false;
     const { facts, planned, signature } = await this.autoVerdict(task, open, approvals);
     if (!("auto" in planned) || planned.auto.held === true || now.getTime() < Date.parse(planned.auto.at)) return false;
     const { auto } = planned;
+    const resolution = await this.resolveStop(task, facts, signature, approvals);
+    if (resolution?.action === "person") {
+      await this.leaveToPerson(id, approvalId, resolution.why);
+      return false;
+    }
     // The plan's pick, which does not repeat what already failed; a row planned before it had one falls back to the stop's first option.
-    const suggestion = auto.suggestion ?? suggestionOf(facts);
+    const picked = auto.suggestion ?? suggestionOf(facts);
+    const granted = resolution?.action === "grant" ? resolution.commands : [];
+    const suggestion = granted.length ? `The machine allowed ${granted.map((c) => `\`${c}\``).join(", ")} for this run. ${picked}`.trim() : picked;
+    const resolve = resolution ? { action: resolution.action, ...(granted.length ? { commands: granted } : {}) } : null;
     const payload = { approval: approvalId, attempt: auto.attempt, of: auto.of, action: auto.action, suggestion, signature };
+    const replan = resolution?.action === "replan";
     try {
-      await this.dispatch(id, { type: "approved" }, {
-        decision: { decision: "approved", ...(suggestion ? { reason: suggestion } : {}), response: { by: "machine", auto: true, attempt: auto.attempt, of: auto.of, action: auto.action, suggestion, signature } },
+      await this.dispatch(id, { type: replan ? "sent_back" : "approved" }, {
+        decision: { decision: replan ? "sent_back" : "approved", ...(suggestion && !replan ? { reason: suggestion } : {}), ...(replan ? { reason: "The machine sent the card back to Plan: the stop says the plan is wrong." } : {}), response: { by: "machine", auto: true, attempt: auto.attempt, of: auto.of, action: auto.action, suggestion, signature, ...(resolve ? { resolve } : {}) } },
         onlyFrom: new Set<TaskState>(["escalated"]),
         clock: true,
         guard: async (gate) => {
           const held = (gate?.requested.auto as { held?: unknown } | null | undefined)?.held === true;
           if (!gate || gate.id !== approvalId || gate.kind !== "escalated" || gate.decision !== null || held) throw new TaskMovedError(id, "escalated", ["escalated"]);
         },
-        record: [{ kind: "gate.auto_answered", payload }],
+        record: [{ kind: "gate.auto_answered", payload }, ...(resolve ? [{ kind: "gate.resolved", payload: { approval: approvalId, signature, ...resolve } }] : [])],
       });
       return true;
     } catch (error) {
@@ -4063,6 +4074,63 @@ export class Pipeline {
       if (error instanceof TaskMovedError || error instanceof TransitionError) return false;
       throw error;
     }
+  }
+
+  /**
+   * What the gate_resolve decision makes of a stop: null keeps the table's answer (resolving is off, no decision can run, the kind is not one it
+   * answers, or the decision failed). The decision proposes; `resolveGate` checks it. A stop that comes back after a resolution goes to a person.
+   */
+  private async resolveStop(task: TaskRow, facts: StopFacts, signature: string, approvals: ApprovalRow[]): Promise<Resolution | null> {
+    const policy = await this.policyFor(task.repoPath);
+    const mode = policy.autoResolve ?? "safe";
+    const kind = stopKindOf(facts);
+    const decide = this.escalationDecide?.decide ?? null;
+    if (mode === "off" || decide === null || !RESOLVABLE_STOPS.has(kind)) return null;
+    const resolvedBefore = approvals.some((a) => a.kind === "escalated" && a.response?.by === "machine" && a.response.signature === signature && objectOf(a.response.resolve) !== null);
+    if (resolvedBefore) return resolveGate({ mode, kind, answer: null, verdict: "skipped", resolvedBefore });
+    const cap = (value: unknown, max: number) => safe(typeof value === "string" ? value : "").slice(0, max);
+    const { verdict, answer, recordId } = await judgeCheck(
+      decide,
+      "gate_resolve",
+      {
+        kind: "escalation",
+        escalation: {
+          stage: cap(facts.requested.stage, 40) || task.resumeTo || "implementing",
+          summary: cap(facts.requested.summary, 500),
+          agentWord: cap(facts.reason, 500),
+          output: cap(facts.requested.outputTail ?? facts.requested.failing, 2000),
+          facts: [`the stop is of kind ${kind}`, `the machine answered stops on this card ${machineAnswers(approvals).total} times`],
+        },
+      },
+      task.repoPath,
+      policy.decisions,
+    );
+    if (verdict === "skipped") return null;
+    const resolution = resolveGate({ mode, kind, answer, verdict, resolvedBefore });
+    if (recordId) await this.log(task.id, "gate.resolve_decided", { action: resolution.action, recordId });
+    return resolution;
+  }
+
+  /** gate_resolve left the stop to a person: the gate drops its automatic answer and says why. */
+  private async leaveToPerson(id: string, approvalId: string, why: string): Promise<void> {
+    const recorded = await this.store.withTaskLock(id, async (_task, tx) => {
+      const open = await tx.findOpenApproval(id);
+      if (!open || open.id !== approvalId || open.kind !== "escalated") return null;
+      await tx.updateApprovalRequested(open, { ...open.requested, auto: null, autoOff: why, resolve: { action: "person", why } });
+      return tx.recordEvent({ taskId: id, kind: "gate.resolved", stageRunId: null, payload: { approval: approvalId, action: "person", why } });
+    });
+    if (recorded) this.onEvent(recorded);
+  }
+
+  /** The commands the last gate's resolution granted, for the one run that follows it: taking them marks the grant used. */
+  private async takeGrant(id: string): Promise<string[]> {
+    const last = (await this.store.listApprovals(id)).at(-1);
+    const resolve = objectOf(last?.response?.resolve);
+    if (!last || last.kind !== "escalated" || last.response?.by !== "machine" || resolve?.action !== "grant" || !Array.isArray(resolve.commands)) return [];
+    if ((await this.events(id)).some((e) => e.kind === "gate.grant_used" && e.payload.approval === last.id)) return [];
+    const commands = resolve.commands.filter((c): c is string => typeof c === "string");
+    await this.log(id, "gate.grant_used", { approval: last.id, commands });
+    return commands;
   }
 
   /** The ceiling in money in force for a card: the machine's, or its own, with what approves granted; exempt when lifted. */
@@ -4609,6 +4677,7 @@ export class Pipeline {
       const testsHoldsToday = testsCommit && stage === "implementing" ? await this.testsHoldsTodayOf(id) : [];
       const planChangedSinceTests = testsCommit && stage === "implementing" ? await this.planChangedSinceTestsOf(id) : false;
       const unlockedTests = stage === "implementing" ? await this.unlockedTestsOf(id) : [];
+      const grantedCommands = stage === "implementing" ? await this.takeGrant(id) : [];
       const acceptedOutOfMap = stage === "implementing" ? await this.acceptedOutOfMapOf(id) : [];
       const passedBuildCommit = stage === "implementing" ? (await this.store.listStageRuns(id)).findLast((r) => r.stage === "implementing" && r.outcome === "pass" && r.outputCommit)?.outputCommit : undefined;
       const firstInputCommit = stage === "implementing" && task.route === "feature" ? await this.firstInputCommitOf(id) : undefined;
@@ -4633,6 +4702,7 @@ export class Pipeline {
         ...(testsHoldsToday.length ? { testsHoldsToday } : {}),
         ...(planChangedSinceTests ? { planChangedSinceTests } : {}),
         ...(unlockedTests.length ? { unlockedTests } : {}),
+        ...(grantedCommands.length ? { grantedCommands } : {}),
         ...(acceptedOutOfMap.length ? { acceptedOutOfMap } : {}),
         ...(passedBuildCommit ? { passedBuildCommit } : {}),
         ...(firstInputCommit ? { firstInputCommit } : {}),

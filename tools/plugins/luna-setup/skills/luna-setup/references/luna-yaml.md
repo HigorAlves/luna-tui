@@ -48,6 +48,7 @@ policy:
   auto_approve_plan_minutes: 15   # default 10, or `off`: a low-risk plan whose checks all passed is approved by itself after this long
   max_concurrent: 1            # tasks this repo may run at once
   holdout_cases: false         # true keeps the scenarios away from the implementer
+  auto_resolve: safe           # default; off, or wide: what the machine may do by itself at a stop
 plan:
   approvers: { low: 1, medium: 1, high: 1, outside_owning_team: true }
 ship:

@@ -71,6 +71,7 @@ describe("parseLunaConfig", () => {
       autoApprovePlanMinutes: 15,
       maxConcurrent: 1,
       holdoutCases: true,
+      autoResolve: "safe",
       graph: true,
       // A target is re-entrant unless luna.yaml says it must not be driven twice (the video recording drives it again).
       qaTargets: [
@@ -578,5 +579,13 @@ describe("policy.auto_approve_plan_minutes in a luna.yaml", () => {
     expect(parseLunaConfig("checks: []\n").autoApprovePlanMinutes).toBe(10);
     expect(parseLunaConfig("policy:\n  auto_approve_plan_minutes: off\n").autoApprovePlanMinutes).toBeNull();
     expect(parseLunaConfig("policy:\n  auto_approve_plan_minutes: 20\n").autoApprovePlanMinutes).toBe(20);
+  });
+});
+
+describe("policy.auto_resolve in a luna.yaml", () => {
+  it("is safe when the file says nothing; off and wide are read as they are", () => {
+    expect(parseLunaConfig("checks: []\n").autoResolve).toBe("safe");
+    expect(parseLunaConfig("policy:\n  auto_resolve: off\n").autoResolve).toBe("off");
+    expect(parseLunaConfig("policy:\n  auto_resolve: wide\n").autoResolve).toBe("wide");
   });
 });
