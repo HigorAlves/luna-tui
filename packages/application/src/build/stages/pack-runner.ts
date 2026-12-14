@@ -323,7 +323,8 @@ const SCOPE_ADVICE: Partial<Record<ScopeIssue["kind"], string>> = {
 const OutOfMap = z.array(z.object({ path: z.string(), reason: z.string() }));
 
 /** The packs whose run, ended on its turn cap, is run once more with the next step of its limits before it fails: one under-estimate is not a gate. */
-const RETRY_ON_TURN_CAP: ReadonlySet<PackId> = new Set<PackId>(["plan", "verifying"]);
+// Triage too: a turn cap there escalated the card, and the machine's automatic answer then ran the same failing run (DISCOVER-300).
+const RETRY_ON_TURN_CAP: ReadonlySet<PackId> = new Set<PackId>(["plan", "verifying", "triage"]);
 const TURN_CAP = /maximum number of turns|max(?:imum)? turns/i;
 
 export async function runAgent(deps: AgentDeps, context: StageContext, pack: PackId, extra: AgentExtra = {}): Promise<StageResult> {

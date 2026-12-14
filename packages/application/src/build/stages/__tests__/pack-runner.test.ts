@@ -1820,10 +1820,10 @@ describe("the engine a stage runs on", () => {
       return { sandbox, caps, calls: () => calls };
     };
 
-    for (const pack of ["plan", "verifying"] as const) {
+    for (const pack of ["plan", "verifying", "triage"] as const) {
       it(`runs a ${pack} run once more with the next step of its limits, and records the retry as an event`, async () => {
         const t = twice(output());
-        const result = await runAgent(deps(t.sandbox), context(pack === "plan" ? "triage" : "verifying"), pack);
+        const result = await runAgent(deps(t.sandbox), context(pack === "verifying" ? "verifying" : "triage"), pack);
         expect(t.calls()).toBe(2);
         expect(t.caps).toEqual([PACKS[pack].maxTurns, PACKS[pack].maxTurns * 2]);
         expect(result.outcome).toBe("pass");
