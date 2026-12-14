@@ -1,6 +1,6 @@
 // A pull request as the inbox shows it: the GraphQL node the host fetched, mapped to the
 // board's shape and placed in one split. Pure: no I/O, so every rule is unit tested.
-import type { ChecksState, PrActionState, PrCheck, PrFacts, PrMenuAction, PrSplit, PullRequest } from "@hardness/contracts";
+import type { ChecksState, PrActionState, PrCheck, PrFacts, PrMenuAction, PrReview, PrSplit, PullRequest } from "@hardness/contracts";
 
 export type { PrFacts };
 
@@ -13,7 +13,7 @@ export interface PrFieldLimits {
 
 /** The fields of a PR the inbox needs, shared by the per-PR query and the bulk one so both map through `fromGraphQl` alike. */
 export const prFields = ({ requests, threads, contexts }: PrFieldLimits): string => `id number title body url isDraft createdAt updatedAt baseRefName headRefName
-    author{login} authorAssociation headRepository{nameWithOwner}
+    author{login} authorAssociation headRepository{nameWithOwner} viewerLatestReview{state submittedAt}
     reviewDecision mergeable mergeStateStatus
     reviewRequests(first:${requests}){nodes{requestedReviewer{__typename ... on User{login} ... on Team{slug}}}}
     timelineItems(itemTypes:[REVIEW_REQUESTED_EVENT],last:10){nodes{... on ReviewRequestedEvent{createdAt requestedReviewer{__typename ... on User{login} ... on Team{slug}}}}}
@@ -67,6 +67,8 @@ export interface PrNode {
   mergeable: PullRequest["mergeable"];
   /** Absent from older fixtures. */
   mergeStateStatus?: PullRequest["mergeState"] | null;
+  /** The latest review by the account that read the PR; absent from older fixtures. */
+  viewerLatestReview?: { state: string; submittedAt: string | null } | null;
   reviewRequests: { nodes: Array<{ requestedReviewer: { login?: string; slug?: string } | null }> };
   /** When a review was asked of whom; absent from older fixtures. */
   timelineItems?: { nodes: Array<{ createdAt?: string; requestedReviewer?: { login?: string; slug?: string } | null }> } | null;
@@ -114,6 +116,20 @@ export function summarizeChecks(nodes: Array<CheckRunNode | StatusContextNode>):
   return { state, passed, total: nodes.length, failed, all };
 }
 
+/** The reader reviewed the PR and a commit came after: a draft or your own PR never counts. */
+export function updatedSinceReview(pr: Pick<PrFacts, "myReview" | "mine" | "isDraft" | "headCommittedAt">): boolean {
+  if (!pr.myReview || pr.mine || pr.isDraft || !pr.headCommittedAt) return false;
+  return Date.parse(pr.headCommittedAt) > Date.parse(pr.myReview.submittedAt);
+}
+
+const REVIEW_STATES = new Set<string>(["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"]);
+
+/** The submitted review of the node; a pending one has no `submittedAt` and does not count. */
+function reviewOf(node: PrNode): PrReview | null {
+  const r = node.viewerLatestReview;
+  return r?.submittedAt && REVIEW_STATES.has(r.state) ? { state: r.state as PrReview["state"], submittedAt: r.submittedAt } : null;
+}
+
 /** Maps the node `PR_QUERY` answered for `repo` (`owner/name`) to the inbox's facts about it. */
 export function fromGraphQl(node: PrNode, repo: string, me: string, teams: string[]): PrFacts {
   const author = node.author?.login ?? "ghost";
@@ -130,6 +146,9 @@ export function fromGraphQl(node: PrNode, repo: string, me: string, teams: strin
     .sort();
   const threads = node.reviewThreads;
   const head = node.headRepository?.nameWithOwner ?? null;
+  const mine = author.toLowerCase() === me.toLowerCase();
+  const myReview = reviewOf(node);
+  const headCommittedAt = node.commits.nodes[0]?.commit.committedDate ?? null;
   return {
     repo,
     number: node.number,
@@ -137,7 +156,7 @@ export function fromGraphQl(node: PrNode, repo: string, me: string, teams: strin
     url: node.url,
     author,
     ...(node.authorAssociation ? { authorAssociation: node.authorAssociation } : {}),
-    mine: author.toLowerCase() === me.toLowerCase(),
+    mine,
     reviewRequested,
     isDraft: node.isDraft,
     headRef: node.headRefName,
@@ -153,7 +172,9 @@ export function fromGraphQl(node: PrNode, repo: string, me: string, teams: strin
     reviewRequestedAt: askedAt.at(-1) ?? null,
     threadsComplete: threads.totalCount === undefined || threads.nodes.length >= threads.totalCount,
     headSha: node.commits.nodes[0]?.commit.oid ?? null,
-    headCommittedAt: node.commits.nodes[0]?.commit.committedDate ?? null,
+    headCommittedAt,
+    myReview,
+    updatedSinceMyReview: updatedSinceReview({ myReview, mine, isDraft: node.isDraft, headCommittedAt }),
     nodeId: node.id ?? null,
     body: node.body ?? null,
   };

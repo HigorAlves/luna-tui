@@ -9195,6 +9195,35 @@
               "null"
             ]
           },
+          "myReview": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "APPROVED",
+                  "CHANGES_REQUESTED",
+                  "COMMENTED",
+                  "DISMISSED"
+                ]
+              },
+              "submittedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "submittedAt"
+            ],
+            "description": "The latest submitted review by the account that reads the PR; null when it has none"
+          },
+          "updatedSinceMyReview": {
+            "type": "boolean",
+            "description": "You reviewed it and its head commit is newer than that review; never true for your own PR or a draft"
+          },
           "nodeId": {
             "type": [
               "string",
@@ -9235,6 +9264,8 @@
           "actions",
           "headSha",
           "headCommittedAt",
+          "myReview",
+          "updatedSinceMyReview",
           "nodeId",
           "body"
         ]
@@ -17059,6 +17090,35 @@
               "null"
             ]
           },
+          "myReview": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "APPROVED",
+                  "CHANGES_REQUESTED",
+                  "COMMENTED",
+                  "DISMISSED"
+                ]
+              },
+              "submittedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "submittedAt"
+            ],
+            "description": "The latest submitted review by the account that reads the PR; null when it has none"
+          },
+          "updatedSinceMyReview": {
+            "type": "boolean",
+            "description": "You reviewed it and its head commit is newer than that review; never true for your own PR or a draft"
+          },
           "nodeId": {
             "type": [
               "string",
@@ -17095,6 +17155,8 @@
           "threadsComplete",
           "headSha",
           "headCommittedAt",
+          "myReview",
+          "updatedSinceMyReview",
           "nodeId",
           "body"
         ]

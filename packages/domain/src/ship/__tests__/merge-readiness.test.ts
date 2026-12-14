@@ -29,6 +29,8 @@ const pr = (over: Partial<PrFacts> = {}): PrFacts => ({
   threadsComplete: true,
   headSha: HEAD,
   headCommittedAt: "2026-11-03T10:00:00Z",
+  myReview: null,
+  updatedSinceMyReview: false,
   nodeId: "PR_1",
   body: null,
   ...over,

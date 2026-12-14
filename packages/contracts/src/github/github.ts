@@ -34,6 +34,13 @@ export interface PrActionState {
   needsClone: boolean;
 }
 
+/** A submitted review of a PR. */
+export interface PrReview {
+  state: "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED" | "DISMISSED";
+  /** ISO time. */
+  submittedAt: string;
+}
+
 /** One open PR involving you. */
 export interface PullRequest {
   /** `owner/name` */
@@ -82,6 +89,10 @@ export interface PullRequest {
   /** The head commit and its date; null from sources that do not say (older fixtures). */
   headSha: string | null;
   headCommittedAt: string | null;
+  /** The latest submitted (not pending) review by the account that reads the PR; null when it has none. */
+  myReview: PrReview | null;
+  /** You reviewed it and its head commit is newer than that review. Never true for your own PR or a draft. */
+  updatedSinceMyReview: boolean;
   /** The GraphQL node id, for the merge queue. */
   nodeId: string | null;
   /** The PR's description; Ship reads `Depends on #N` from it. */
