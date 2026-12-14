@@ -8,7 +8,7 @@ import { trustOf } from "@hardness/domain/shared";
 import { cardFactsOf } from "@hardness/domain/tasks";
 import { z } from "zod";
 
-import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, limitOrErrorWord, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskCardFacts, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, type TriageSuggestion, type SuggestedField, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
+import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, limitOrErrorWord, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type RequestedAction, type ReviewEdits, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskCardFacts, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, type TriageSuggestion, type SuggestedField, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
 
 import type { ShipGateProbe } from "@application/ship/ship-gate-probe.ts";
 import { type BudgetStore, TODAY } from "@application/tickets/budget-store.ts";
@@ -20,7 +20,7 @@ import { Refusal } from "@application/tickets/refusal.ts";
 import { HeldSafetyError } from "@application/tickets/ticket-refusals.ts";
 import type { BatchRow, NewTaskRow, StreamChange, TaskStore, TaskTx } from "@application/tasks/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "@hardness/domain/tasks";
-import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runErrorText, wellFormedText, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "@hardness/domain/tasks";
+import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, ReviewEditError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runErrorText, wellFormedText, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "@hardness/domain/tasks";
 import { type LunaConfig, NO_PLAN, NO_REFS, PLAN_FIELDS, type PlanFields, type PlanFieldsInput, type TaskHold } from "@hardness/contracts";
 import { type BudgetInput, type CardFields, type TaskBudget, type ContextMissing, type DedupContext, type ReviewLinks, contextComplete } from "@hardness/contracts";
 import { type ContextDeps, contextSetup, correctionsOf } from "./context-setup.ts";
@@ -90,7 +90,7 @@ import { triagedCriteria } from "./triage-criteria.ts";
 import { canonicalJson } from "@hardness/domain/shared";
 export { canonicalJson };
 
-export { ApproverRequiredError, CoverageGapsError, FindingNotFoundError, NoEvidenceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, WorktreeUnpushedError } from "@hardness/domain/tasks";
+export { ApproverRequiredError, CoverageGapsError, FindingNotFoundError, NoEvidenceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, ReviewEditError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, WorktreeUnpushedError } from "@hardness/domain/tasks";
 
 /** A reset time as epoch seconds: the runner writes a number; older runners wrote a string (epoch or ISO). */
 export function resetSeconds(value: unknown): number | null {
@@ -2290,7 +2290,7 @@ export class Pipeline {
     wanted: "approved" | "changes_requested" | "rejected" | "sent_back",
     reason?: string,
     response?: Record<string, unknown>,
-    options: { approver?: string; auto?: boolean; gate?: string } = {},
+    options: { approver?: string; auto?: boolean; gate?: string; edits?: ReviewEdits } = {},
   ): Promise<TaskRow> {
     // A ticket a session holds has no gate, whatever the answer names.
     const asked = await this.get(id);
@@ -2300,6 +2300,10 @@ export class Pipeline {
       await this.get(id);
       const open = (await this.approvals(id)).find((a) => a.decision === null);
       if (open?.id !== options.gate) throw new StaleGateError(id, open !== undefined);
+    }
+    if (options.edits) {
+      if (wanted !== "approved") throw new ReviewEditError("edits_need_approval", "edits go only with an approval");
+      await this.editReview(id, options.edits, options.gate);
     }
     // A person resuming an escalated card: what they do on the branch from here is ground truth for the reason that was decided.
     const before = await this.get(id);
@@ -2339,6 +2343,32 @@ export class Pipeline {
     if (escalated) await this.keepEscalationTruth(moved, escalated.id);
     if (escalated) await this.confirmEscalationReason(id, escalated);
     return moved;
+  }
+
+  /** Merges a person's edits over the open gate's drafted review, under the lock that checks the gate is still the open one. `headSha`, `acknowledged` and a thread's own marks stay as drafted. */
+  private async editReview(id: string, edits: ReviewEdits, gate: string | undefined): Promise<void> {
+    await this.store.withTaskLock(id, async (_task, tx) => {
+      const fresh = await tx.findOpenApproval(id);
+      if (gate !== undefined && fresh?.id !== gate) throw new StaleGateError(id, fresh !== null);
+      const actions = Array.isArray(fresh?.requested.actions) ? (fresh!.requested.actions as RequestedAction[]) : [];
+      const at = actions.findIndex((a) => a.kind === "pr_review_post");
+      if (!fresh || at < 0) throw new ReviewEditError("no_review_to_edit", "this gate carries no drafted review to edit");
+      const drafted = actions[at]!.payload;
+      const replies = Array.isArray(drafted.threadReplies) ? (drafted.threadReplies as Array<Record<string, unknown>>) : [];
+      const payload: Record<string, unknown> = { ...drafted };
+      if (edits.event !== undefined) payload.event = edits.event;
+      if (edits.body !== undefined) payload.body = edits.body;
+      if (edits.comments !== undefined) payload.comments = edits.comments.map((c) => ({ ...c, side: c.side ?? "RIGHT" }));
+      if (edits.threadReplies !== undefined) {
+        payload.threadReplies = edits.threadReplies.map((edit) => {
+          const own = replies.find((r) => r.threadId === edit.threadId);
+          if (!own) throw new ReviewEditError("unknown_thread", `the draft has no reply for thread ${edit.threadId}`);
+          return { ...own, body: edit.body, resolve: edit.resolve };
+        });
+      }
+      await tx.updateApprovalRequested(fresh, { ...fresh.requested, actions: actions.map((a, i) => (i === at ? { ...a, payload } : a)) });
+    });
+    await this.log(id, "review.edited", { parts: (["event", "body", "comments", "threadReplies"] as const).filter((part) => edits[part] !== undefined) });
   }
 
   private async decideNow(
