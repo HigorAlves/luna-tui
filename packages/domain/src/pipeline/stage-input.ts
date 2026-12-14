@@ -311,6 +311,8 @@ export function buildStageInput(opts: {
   unlockedTests?: string[];
   /** implementing: the commands the gate_resolve decision granted for this one run. Only CHECK_COMMANDS pass. */
   grantedCommands?: string[];
+  /** The parts of the same ticket in other repositories this card depends on, with an open PR: implementing and build_tests read them. */
+  dependencyChanges?: { repo: string; pr: string; summary: string; diff: string }[];
   /** verifying: the tests commit the machine made, and its files. */
   testsCommit?: { sha: string; files: string[] };
   /** For e2e: the repo's QA targets from luna.yaml. */
@@ -444,6 +446,7 @@ export function buildStageInput(opts: {
       ...(pack === "verifying" && opts.testsCommit ? { testsCommit: opts.testsCommit } : {}),
       ...(pack === "implementing" && opts.unlockedTests?.length ? { unlockedTests: opts.unlockedTests } : {}),
       ...(pack === "implementing" && grantable(opts.grantedCommands).length ? { grantedCommands: grantable(opts.grantedCommands) } : {}),
+      ...((pack === "implementing" || pack === "build_tests") && opts.dependencyChanges?.length ? { dependencyChanges: opts.dependencyChanges } : {}),
       // Verify is told the browser scenarios are run after it, so a criterion that names a browser does not send it looking for one.
       ...(pack === "verifying" && approvedCases(approvals).length !== withoutBrowserCases(approvedCases(approvals)).length ? { browserScenarios: approvedCases(approvals).length - withoutBrowserCases(approvedCases(approvals)).length } : {}),
       ...(pack === "triage" ? { intake: intakeOf(task) } : {}),

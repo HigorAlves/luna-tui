@@ -1909,6 +1909,9 @@ export const StageInput = z.object({
     unlockedTests: z.array(z.string()).optional(),
     /** implementing: the commands the gate_resolve decision granted for this one run (CHECK_COMMANDS only). The runtime adds them to the run's shell allowlist. */
     grantedCommands: z.array(z.enum(CHECK_COMMANDS)).max(10).optional(),
+    /** implementing and build_tests: the parts of the same ticket in other repositories that this card depends on and that have an open PR: the repository,
+     *  the PR, what the part does and its diff (capped). The PR may still change. */
+    dependencyChanges: z.array(z.object({ repo: z.string().max(200), pr: z.string().max(500), summary: z.string().max(2000), diff: z.string().max(24_000) })).max(10).optional(),
     /** implementing and verifying: the machine's fact that the approved plan touches only documentation (packages/domain/src/shared/docs-only.ts): no test is written for it. */
     docsOnly: z.boolean().optional(),
     /** verifying: the commit the machine itself made for the scenario tests (Build's tests step) and its files. They are the harness's, not the change the ticket asks for. */

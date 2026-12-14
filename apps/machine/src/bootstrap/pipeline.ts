@@ -125,6 +125,11 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
 
   m.pipeline = new Pipeline(runnerFor, {
     ...stores.pipelineOptions,
+    // A part of a ticket in another repository reads its dependency's open PR (Pipeline.dependencyChanges).
+    dependencyDiff: async (repoPath, number) => {
+      const repo = await repoAddressOf(repoPath).catch(() => null);
+      return repo ? github.prDiff(repo.split("/").slice(-2).join("/"), number) : "";
+    },
     store: stores.tasks,
     git: Container.get(GIT),
     sandbox: Container.get(SANDBOX),

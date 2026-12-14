@@ -28,7 +28,7 @@ import { type DedupAnswer, checkDuplicates } from "@application/github/intake-de
 import type { Candidate } from "@hardness/domain/shared";
 import { type DepFact, holdText, schedulable } from "@hardness/domain/pipeline";
 import { type CardFieldsInput, MAX_FOLLOWERS, MAX_LINKS, appendSource, cardFieldsOf, cardOf, channelOf, mergeFields, stackFieldsOf, unmergeFields, withDemand } from "@hardness/domain/shared";
-import { childRepoOf, splitFacts, validateChildRepos } from "@hardness/domain/pipeline";
+import { approvedPlan, childRepoOf, splitFacts, validateChildRepos } from "@hardness/domain/pipeline";
 import { namesSlack } from "@hardness/domain/slack";
 import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "@hardness/domain/pipeline";
 import { triageVerdicts } from "@hardness/domain/planning";
@@ -269,6 +269,9 @@ export interface NewTask extends Omit<CardFieldsInput, "source">, PlanFieldsInpu
 export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings">;
 
 export interface PipelineOptions {
+  /** The diff of a PR the machine opened for a card, read from GitHub by the card's checkout and the PR's number (the GitHub port's `prDiff`). A part of a ticket in
+   *  another repository reads its dependency's change through it. Absent, the part sees the dependency's PR and summary only. */
+  dependencyDiff?: (repoPath: string, number: number) => Promise<string>;
   /** The second line of the ticket safety screen. It answers true when the safety screen holds the ticket behind a source, so the pipeline makes no card from it. It answers `site_required` for a bare Jira key that two sites hold. */
   sourceHeld?: (source: TaskSource | null) => Promise<boolean | "site_required">;
   /** True when a person released the ticket behind a source from the safety hold. The pipeline stores every card made from it with `safetyReleased` on its source, so the card runs untrusted, whatever made it. */
@@ -621,6 +624,7 @@ export class Pipeline {
   private readonly jiraSites: () => readonly string[];
   private readonly splitTickets: PipelineOptions["splitTickets"] | null;
   private readonly sourceHeld: PipelineOptions["sourceHeld"] | null;
+  private readonly dependencyDiff: PipelineOptions["dependencyDiff"] | null;
   private readonly sourceReleased: PipelineOptions["sourceReleased"] | null;
   private readonly screenText: PipelineOptions["screenText"] | null;
   /** The highest threshold already raised per scope key (`task:<id>`, `repo:<path>:<month>`, `day:<date>`). */
@@ -702,6 +706,7 @@ export class Pipeline {
     this.jiraSites = options.jiraSites ?? (() => (oneSite ? [oneSite] : []));
     this.splitTickets = options.splitTickets ?? null;
     this.sourceHeld = options.sourceHeld ?? null;
+    this.dependencyDiff = options.dependencyDiff ?? null;
     this.sourceReleased = options.sourceReleased ?? null;
     this.screenText = options.screenText ?? null;
     this.credentials = options.credentials ?? { check: () => Promise.resolve({ available: true }) };
@@ -4263,6 +4268,29 @@ export class Pipeline {
     }
   }
 
+  /** The cards this card depends on in another repository that have an open PR: what each one changes, for Build. A part of a ticket across repositories
+   *  starts once its dependency's PR is open (stack.ts), so it reads that PR's diff, not code its own checkout has. */
+  async dependencyChanges(id: string): Promise<{ repo: string; pr: string; summary: string; diff: string }[]> {
+    const task = await this.get(id);
+    const out: { repo: string; pr: string; summary: string; diff: string }[] = [];
+    for (const depId of cardOf(task).dependsOn ?? []) {
+      const dep = await this.store.getTask(depId);
+      if (!dep?.repoPath || dep.repoPath === task.repoPath) continue;
+      const opened = (await this.store.listEvents(depId)).findLast((e) => e.kind === "stage.pr.opened" && Number.isInteger(e.payload.number));
+      if (!opened) continue;
+      const number = opened.payload.number as number;
+      const brief = approvedPlan(await this.approvals(depId))?.brief;
+      const diff = this.dependencyDiff ? await this.dependencyDiff(dep.repoPath, number).catch(() => "") : "";
+      out.push({
+        repo: dep.repo ?? dep.repoPath,
+        pr: typeof opened.payload.url === "string" ? opened.payload.url : `#${number}`,
+        summary: `${dep.title}\n\n${brief || dep.description}`.slice(0, 2000),
+        diff: diff.slice(0, 24_000),
+      });
+    }
+    return out;
+  }
+
   /** The numbers of the PRs the machine opened for the card (its `pr.opened` rows), oldest first, so a stage can tell that one of them merged. */
   private async recordedPrs(id: string): Promise<number[]> {
     const numbers = (await this.store.listEvents(id)).flatMap((e) => (e.kind === "stage.pr.opened" && Number.isInteger(e.payload.number) ? [e.payload.number as number] : []));
@@ -4272,7 +4300,29 @@ export class Pipeline {
   /** What the draft PR's body is fed: the rows of the stages that ran before Deliver. */
   private async prFacts(id: string): Promise<NonNullable<StageContext["prFacts"]>> {
     const [task, runs, events] = await Promise.all([this.get(id), this.store.listStageRuns(id), this.store.listEvents(id)]);
-    return prFactsOf(task, runs, events, await this.store.listApprovals(id));
+    const parts = await this.partsOf(id);
+    return { ...prFactsOf(task, runs, events, await this.store.listApprovals(id)), ...(parts ? { parts } : {}) };
+  }
+
+  /** A part of a ticket split across repositories: its position, its origin's Jira key and the other parts' open PRs, for its PR's body.
+   *  Undefined for a card that is no part, or a part of a split whose parts all live in one repository. */
+  async partsOf(id: string): Promise<{ n: number; of: number; ticket: string | null; others: Array<{ repo: string; pr: string }> } | undefined> {
+    const task = await this.get(id);
+    const card = cardOf(task);
+    if (!card.splitFrom || !card.splitPart) return undefined;
+    const origin = await this.store.getTask(card.splitFrom);
+    if (!origin) return undefined;
+    const others: Array<{ repo: string; pr: string }> = [];
+    let across = false;
+    for (const sibling of cardOf(origin).splitInto ?? []) {
+      if (sibling === id) continue;
+      const row = await this.store.getTask(sibling);
+      if (!row) continue;
+      if (row.repoPath !== task.repoPath) across = true;
+      const opened = (await this.store.listEvents(sibling)).findLast((e) => e.kind === "stage.pr.opened" && typeof e.payload.url === "string");
+      if (opened) others.push({ repo: row.repo ?? row.repoPath ?? "", pr: opened.payload.url as string });
+    }
+    return across ? { n: card.splitPart.n, of: card.splitPart.of, ticket: origin.jira?.key ?? null, others } : undefined;
   }
 
   /** The failures the browser run's or CI's loop may have before a person is asked: the repository's `verify.e2e_rounds` or `verify.ci_rounds`. */
@@ -4687,6 +4737,7 @@ export class Pipeline {
       const planChangedSinceTests = testsCommit && stage === "implementing" ? await this.planChangedSinceTestsOf(id) : false;
       const unlockedTests = stage === "implementing" ? await this.unlockedTestsOf(id) : [];
       const grantedCommands = stage === "implementing" ? await this.takeGrant(id) : [];
+      const dependencyChanges = stage === "implementing" ? await this.dependencyChanges(id).catch(() => []) : [];
       const acceptedOutOfMap = stage === "implementing" ? await this.acceptedOutOfMapOf(id) : [];
       const passedBuildCommit = stage === "implementing" ? (await this.store.listStageRuns(id)).findLast((r) => r.stage === "implementing" && r.outcome === "pass" && r.outputCommit)?.outputCommit : undefined;
       const firstInputCommit = stage === "implementing" && task.route === "feature" ? await this.firstInputCommitOf(id) : undefined;
@@ -4712,6 +4763,7 @@ export class Pipeline {
         ...(planChangedSinceTests ? { planChangedSinceTests } : {}),
         ...(unlockedTests.length ? { unlockedTests } : {}),
         ...(grantedCommands.length ? { grantedCommands } : {}),
+        ...(dependencyChanges.length ? { dependencyChanges } : {}),
         ...(acceptedOutOfMap.length ? { acceptedOutOfMap } : {}),
         ...(passedBuildCommit ? { passedBuildCommit } : {}),
         ...(firstInputCommit ? { firstInputCommit } : {}),

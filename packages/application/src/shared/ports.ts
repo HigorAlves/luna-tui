@@ -43,6 +43,8 @@ export interface StageContext {
   unlockedTests?: string[];
   /** For implementing: the commands the gate_resolve decision granted for this one run. */
   grantedCommands?: string[];
+  /** For implementing: the parts of the same ticket in other repositories this card depends on, with an open PR (`Pipeline.dependencyChanges`). */
+  dependencyChanges?: { repo: string; pr: string; summary: string; diff: string }[];
   /** For implementing: files outside the plan that earlier Build runs of the card declared, in runs whose scope did not fail: still declared now. */
   acceptedOutOfMap?: string[];
   /** The commit the card's last passed Build run ended on: its scope check passed there. */
@@ -50,7 +52,7 @@ export interface StageContext {
   /** For implementing: the minutes Build's budget has left; a run's time limit is the smaller of its own and this. */
   budgetMinutes?: number;
   /** For delivering: what the draft PR's body is fed, from the rows of the stages before it (the open findings, the files outside the map, each scenario's test file). */
-  prFacts?: { findings: Finding[]; outOfMap: Array<{ path: string; reason: string }>; tests: Map<string, string>; /** The last browser run's design block with the sign-off's waivers, and the findings kept at sign-off. */ design?: { report: VerifyDesignReport; kept: number } };
+  prFacts?: { findings: Finding[]; outOfMap: Array<{ path: string; reason: string }>; tests: Map<string, string>; /** One part of a ticket across repositories: its position, the ticket and the other parts' open PRs. */ parts?: { n: number; of: number; ticket: string | null; others: Array<{ repo: string; pr: string }> }; /** The last browser run's design block with the sign-off's waivers, and the findings kept at sign-off. */ design?: { report: VerifyDesignReport; kept: number } };
   /** For delivering and ci_watch: the numbers of the PRs the machine opened for this card, oldest first (its `pr.opened` rows). A merged one means the card shipped. */
   recordedPrs?: number[];
   /** Findings from the latest verifying run, fed to the next implementing attempt. */

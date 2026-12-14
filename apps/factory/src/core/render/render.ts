@@ -722,6 +722,12 @@ const mapFileText = (f: string | { path: string; role?: string }): string => (ty
 const mapLead = (map: NonNullable<StageInput["context"]["plan"]>["map"]): string => (map?.stale ? "The code map is stale: treat it as a lead, and check the files that it names." : "");
 
 /** The code map the plan stage opens with, as the planner reads it. */
+/** The parts in other repositories this card builds on: each with its PR, what it does and its diff. */
+function dependencyChangesText(parts: StageInput["context"]["dependencyChanges"]): string {
+  if (!parts?.length) return NONE;
+  return parts.map((p) => [`#### ${p.repo} (${p.pr})`, p.summary, "```diff", p.diff || "(the diff could not be read)", "```"].join("\n")).join("\n\n");
+}
+
 /** The ticket's repositories, one line each with its top-level folders; none for a one-repository ticket. */
 function reposText(repos: NonNullable<StageInput["context"]["plan"]>["repos"]): string {
   if (!repos?.length) return NONE;
@@ -1064,6 +1070,7 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.questions.answers}}": questions.answers,
     "{{context.plan.map}}": mapText(input.context.plan?.map),
     "{{context.plan.repos}}": reposText(input.context.plan?.repos),
+    "{{context.dependencyChanges}}": dependencyChangesText(input.context.dependencyChanges),
     // The approved plan's code map (the plan the run builds), for build_tests: context.plan is only a review there.
     "{{plan.map}}": mapText(input.plan?.map),
     "{{context.plan.shortlist}}": shortlistText(input.context.plan?.shortlist),

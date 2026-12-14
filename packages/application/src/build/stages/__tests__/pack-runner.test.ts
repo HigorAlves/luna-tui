@@ -829,6 +829,14 @@ describe("agent stages through packs", () => {
     expect(input.context.baseCommit).toBe(git(repo, "rev-parse", "HEAD"));
   });
 
+  it("hands implementing the parts in other repositories it depends on, and no other pack", async () => {
+    const dependencyChanges = [{ repo: "github.com/acme/backend", pr: "https://github.com/acme/backend/pull/12", summary: "API", diff: "+route" }];
+    await runAgent(deps(fakeSandbox(output())), { ...context("implementing"), dependencyChanges }, "implementing", {});
+    expect((seen!.input as unknown as StageInput).context.dependencyChanges).toEqual(dependencyChanges);
+    await runAgent(deps(fakeSandbox(output())), { ...context("verifying"), dependencyChanges }, "verifying", {});
+    expect((seen!.input as unknown as StageInput).context.dependencyChanges).toBeUndefined();
+  });
+
   it("lets the caller name the base commit a pack reads its diff against (a fix round's verifying: only the delta)", async () => {
     const before = git(repo, "rev-parse", "HEAD");
     writeFileSync(join(repo, "later.txt"), "x\n");
