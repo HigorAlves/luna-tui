@@ -232,6 +232,7 @@ qa_targets:                               # where e2e may drive the app; the cre
   - { name: staging, url: https://stg.example.com, credential: env:QA_PASSWORD, reentrant: false }   # reentrant: false = never drive it twice; the video recording is skipped there (default true)
 jira:                                     # how this repo's tasks talk to Jira (needs MACHINE_JIRA_SITE/EMAIL/TOKEN)
   project: PLAT                           # where `J` creates issues; also the default for intake
+                                          # two repositories with the same site and project: a ticket of it may be split into one part per repository (architecture.md)
   intake:
     jql: 'project = PLAT AND labels = luna AND status = Ready'
     every: 5m                             # the poll; each new issue goes through the jira_intake pack first

@@ -19,7 +19,8 @@ import { safe } from "@hardness/domain/shared";
 import { type ScreenFields, screenFields } from "@hardness/domain/jira";
 import { jiraOf } from "@hardness/domain/jira";
 import { siteOfLink } from "@hardness/domain/shared";
-import { archivedNotice } from "@hardness/domain/pipeline";
+import { type UmbrellaPart, type UmbrellaState, archivedNotice, umbrellaState } from "@hardness/domain/pipeline";
+import { cardOf } from "@hardness/domain/shared";
 import { carriesSecret, isMachineNotice, postable } from "@hardness/domain/shared";
 import type { JiraPolicy, Policy } from "@hardness/domain/projects";
 import type { ArtifactRow, EventRow, StageRunRow, TaskRow } from "@hardness/domain/tasks";
@@ -60,6 +61,9 @@ const ASKS: Partial<Record<TaskState, string>> = {
   awaiting_ship: "choose how to ship",
   reviewing_memory: "review the memory proposal",
 };
+
+/** The task state whose declared Jira status stands for where a ticket split across repositories is, as a whole. */
+const UMBRELLA_STATE: Record<UmbrellaState, TaskState> = { in_progress: "implementing", in_review: "awaiting_ship", done: "closed", blocked: "escalated" };
 
 const same = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -155,6 +159,9 @@ export class JiraSync {
     if (event.kind !== "transition" && event.kind !== "stage.finished" && event.kind !== "sla.reminder" && event.kind !== "task.reply" && event.kind !== "task.questions" && !isShippedKind(event.kind)) return;
     loop.check();
     const task = await this.options.pipeline.get(event.taskId);
+    // A part of a ticket split across repositories has no issue of its own: it speaks on its origin's, in the origin's chain, so two parts never race on one issue.
+    const umbrella = await this.umbrellaOf(task);
+    if (umbrella) return this.enqueue(umbrella.origin.id, () => this.reactAsPart(event, task, umbrella, loop));
     const link = jiraOf(task);
     if (!link) return;
     const site = this.options.sites.forLink(link);
@@ -213,11 +220,74 @@ export class JiraSync {
       }
     }
     const wanted = policy.on[to];
+    // The origin of a split across repositories follows its parts (reactAsPart): its own end as `split` moves nothing.
+    if (to === "archived" && event.payload.archiveReason === "split" && (await this.spansRepos(task))) return;
     if (wanted) await this.move(task, link, jira, policy, to, wanted, pass);
   }
 
+  /** Whether a card's split children live in more than one repository. */
+  private async spansRepos(task: TaskRow): Promise<boolean> {
+    const rows = await Promise.all((cardOf(task).splitInto ?? []).map((id) => this.options.pipeline.get(id).catch(() => null)));
+    return new Set(rows.flatMap((r) => (r ? [r.repoPath] : []))).size > 1;
+  }
+
+  /** The origin with a Jira link of a part of a ticket split across repositories, and all its parts; null for any other card. */
+  private async umbrellaOf(task: TaskRow): Promise<{ origin: TaskRow; parts: TaskRow[] } | null> {
+    const from = cardOf(task).splitFrom;
+    if (!from) return null;
+    const origin = await this.options.pipeline.get(from).catch(() => null);
+    if (!origin || !jiraOf(origin)) return null;
+    const parts = (await Promise.all((cardOf(origin).splitInto ?? []).map((id) => this.options.pipeline.get(id).catch(() => null)))).filter((p): p is TaskRow => p !== null);
+    return new Set(parts.map((p) => p.repoPath)).size > 1 ? { origin, parts } : null;
+  }
+
+  /** A part's event, on its origin's issue: its PR and its merge as comments naming its repository, and the issue moved by where all the parts are. */
+  private async reactAsPart(event: EventRow, part: TaskRow, umbrella: { origin: TaskRow; parts: TaskRow[] }, loop: Pass): Promise<void> {
+    const { pipeline } = this.options;
+    const origin = await pipeline.get(umbrella.origin.id);
+    const link = jiraOf(origin);
+    if (!link) return;
+    const site = this.options.sites.forLink(link);
+    const policy = (await pipeline.policyFor(origin.repoPath)).jira;
+    if (!policy || !site) return;
+    const pass = site.pass([loop]);
+    const jira = pass.guard(site.jira);
+    const where = part.repo ?? part.repoPath ?? "another repository";
+
+    if (event.kind === "stage.finished") {
+      const detail = event.payload.detail as { prUrl?: unknown } | undefined;
+      const url = typeof detail?.prUrl === "string" ? detail.prUrl : null;
+      if (!url || policy.comments === "none") return;
+      if ((await pipeline.events(origin.id)).some((e) => e.kind === "jira.commented" && e.payload.url === url)) return;
+      if (await this.comment(jira, link, `PR opened in ${where}: ${url}`)) await pipeline.record(origin.id, "jira.commented", { url, part: part.id });
+      return;
+    }
+    if (isShippedKind(event.kind)) {
+      const parsed = ShippedEvent.safeParse(event.payload);
+      if (!parsed.success || policy.comments === "none") return;
+      if ((await pipeline.events(origin.id)).some((e) => e.kind === "jira.commented" && e.payload.kind === "shipped" && e.payload.part === part.id)) return;
+      if (await this.comment(jira, link, `Merged in ${where}. ${shippedSummary(parsed.data)}`)) await pipeline.record(origin.id, "jira.commented", { kind: "shipped", part: part.id, number: parsed.data.number });
+      return;
+    }
+    if (event.kind !== "transition") return;
+    const facts: UmbrellaPart[] = await Promise.all(
+      umbrella.parts.map(async (p) => {
+        const fresh = await pipeline.get(p.id);
+        const merged = fresh.state === "closed" || fresh.state === "reviewing_memory";
+        const opened = (await pipeline.events(p.id)).some((e) => e.kind === "stage.pr.opened");
+        return { state: fresh.state, pr: merged ? "merged" : opened ? "open" : "none", waiting: fresh.state === "escalated" || (fresh.state.startsWith("awaiting_") && fresh.state !== "awaiting_ship") };
+      }),
+    );
+    const whole = umbrellaState(facts);
+    if (!whole) return;
+    const state = UMBRELLA_STATE[whole];
+    const wanted = policy.on[state];
+    if (wanted) await this.move(origin, link, jira, policy, state, wanted, pass, false);
+  }
+
   /** Moves the issue to `wanted`, or marks the link blocked saying why. */
-  private async move(task: TaskRow, link: JiraLink, jira: Jira, policy: JiraPolicy, state: TaskState, wanted: string, pass: Pass): Promise<void> {
+  /** `followLatest` false: the move stands for the parts of a split, not for the task's own state, so a newer state of the task does not skip it. */
+  private async move(task: TaskRow, link: JiraLink, jira: Jira, policy: JiraPolicy, state: TaskState, wanted: string, pass: Pass, followLatest = true): Promise<void> {
     const { pipeline } = this.options;
     let current: string | null = link.status;
     try {
@@ -233,7 +303,7 @@ export class JiraSync {
       // another status that the issue can reach directly, this one is a stepping stone nobody needs.
       const latest = await pipeline.get(task.id);
       const newer = policy.on[latest.state];
-      if (latest.state !== state && newer && !same(newer, wanted) && transitions.some((t) => same(t.to.name, newer))) return;
+      if (followLatest && latest.state !== state && newer && !same(newer, wanted) && transitions.some((t) => same(t.to.name, newer))) return;
       const { values, problems } = await this.fields(task, policy.fields[state], match);
       const asked = Object.values(problems);
       if (asked.length > 0) return this.blocked(task, link, wanted, current, pass, asked.join("; "));
