@@ -26,6 +26,26 @@ describe("JiraMapping", () => {
     expect(await wire([ACME], { "github.com/acme/app": { site: BETA, project: "OPS" } }).siteOf("/r/app")).toEqual({ site: null, why: "unknown_site" });
   });
 
+  it("with several sites and none named, takes the one site that has the repository's project, and never guesses between two", async () => {
+    const keys = (list: string[]) => list.map((key) => ({ id: key, key, name: key }));
+    const on = (acme: string[], beta: string[], betaDown = false) =>
+      new JiraMapping({
+        sites: siteSet({ [ACME]: { projects: keys(acme) }, [BETA]: { projects: keys(beta), ...(betaDown ? { failing: { projects: new Error("down") } } : {}) } }).sites,
+        settings: () => JiraSettings.parse({}),
+        repoOf: async () => "github.com/acme/ops",
+        policies: { for: async () => ({ ...DEFAULT_POLICY, jira: { project: "PLAT", intake: null, on: {}, comments: "milestones", fields: {}, branch: "{type}/{key}" } }) },
+      });
+    expect((await on(["PLAT"], ["OPS"]).siteOf("/r/ops")).site?.site).toBe(ACME);
+    expect(await on(["PLAT"], ["PLAT"]).siteOf("/r/ops")).toEqual({ site: null, why: "site_required" });
+    expect(await on(["X"], ["OPS"]).siteOf("/r/ops")).toEqual({ site: null, why: "site_required" });
+    // A site whose project list cannot be read has no project here.
+    expect((await on(["PLAT"], ["PLAT"], true).siteOf("/r/ops")).site?.site).toBe(ACME);
+    // The lists are read once, not on every check.
+    const cached = on(["PLAT"], ["OPS"]);
+    await cached.siteOf("/r/ops");
+    expect((await cached.siteOf("/r/ops")).site?.site).toBe(ACME);
+  });
+
   it("hands out the repo's policy with the mapping over luna.yaml, for that repository alone", async () => {
     const mapping = wire([ACME], { "github.com/acme/app": { site: ACME, project: "OPS", on: { closed: "Shipped" } } });
     expect((await mapping.for("/r/app")).jira).toMatchObject({ project: "OPS", on: { closed: "Shipped" } });

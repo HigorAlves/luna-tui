@@ -231,6 +231,7 @@ freeze:                                   # windows in which the machine merges 
 qa_targets:                               # where e2e may drive the app; the credential is a reference, never a value
   - { name: staging, url: https://stg.example.com, credential: env:QA_PASSWORD, reentrant: false }   # reentrant: false = never drive it twice; the video recording is skipped there (default true)
 jira:                                     # how this repo's tasks talk to Jira (needs MACHINE_JIRA_SITE/EMAIL/TOKEN)
+  site: acme.atlassian.net                # which connected site; left out: the only one, else the one site that has `project` (two that have it: none, set it)
   project: PLAT                           # where `J` creates issues; also the default for intake
                                           # two repositories with the same site and project: a ticket of it may be split into one part per repository (architecture.md)
   intake:
