@@ -42,7 +42,8 @@ export function resolveGate(input: ResolveInput): Resolution {
   if (input.mode === "off") return person("automatic resolving is off (policy.auto_resolve: off)");
   if (!RESOLVABLE_STOPS.has(input.kind)) return person("only a person answers this kind of stop");
   if (input.resolvedBefore) return person("the same stop came back after the machine resolved it: a person looks at why");
-  if (input.verdict !== "proceed" || input.answer === null) return person("the decision was not sure what would fix the stop");
+  // Every kind here has the table's own automatic answer: an unsure decision keeps it, so the decision never answers less than the machine did before.
+  if (input.verdict !== "proceed" || input.answer === null) return { action: "retry" };
   switch (choiceOf(input.answer, "action")) {
     case "retry":
       return { action: "retry" };

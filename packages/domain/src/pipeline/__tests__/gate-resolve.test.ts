@@ -37,12 +37,15 @@ describe("resolveGate", () => {
     }
   });
 
-  it("asks a person when it is off, unsure, or the decision says so", () => {
+  it("asks a person when it is off, or the decision says so", () => {
     expect(resolveGate(input({ mode: "off" })).action).toBe("person");
-    expect(resolveGate(input({ verdict: "flag" })).action).toBe("person");
-    expect(resolveGate(input({ verdict: "skipped" })).action).toBe("person");
     expect(resolveGate(input({ answer: answer("person") })).action).toBe("person");
-    expect(resolveGate(input({ answer: null })).action).toBe("person");
+  });
+
+  it("falls back to the table's own retry when the decision is unsure or did not run: it never answers less than the machine did before", () => {
+    expect(resolveGate(input({ verdict: "flag" })).action).toBe("retry");
+    expect(resolveGate(input({ verdict: "skipped" })).action).toBe("retry");
+    expect(resolveGate(input({ answer: null })).action).toBe("retry");
   });
 
   it("asks a person when the same stop came back after a resolution: never a third identical try", () => {
