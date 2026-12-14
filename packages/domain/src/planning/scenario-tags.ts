@@ -24,6 +24,9 @@ export interface ScenarioTagFacts {
 
 const FIXTURE_DIR = /(^|\/)(__fixtures__|__snapshots__|fixtures?|testdata|__mocks__|mocks?)\//i;
 const SOURCE_EXT = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|cs|php)$/i;
+// Repos keep shell tests beside their scripts (`scripts/db/refresh-db.test.sh`). Only the file's own name makes one a test:
+// a script that merely sits in a test folder (`tests/run.sh`) runs things, and stays production code.
+const SHELL_TEST = /(^|\/)(?:[^/]*[._](?:test|spec)\.(?:sh|bash)|test_[^/]*\.(?:sh|bash)|[^/]+\.bats)$/i;
 const TAG = /@scenario:([A-Za-z0-9_-]+)/g;
 const BARE_TEST = /(^|\/)(test|spec)\.[^./]+$/i;
 const SYMLINK = "120000";
@@ -40,7 +43,7 @@ export function scenarioTags(input: { nameStatus: string; diff: string; scenario
   const modes = input.modes ?? {};
   const plain = (path: string) => !controlPlaneAnywhere(path) && modes[path] !== SYMLINK && modes[path] !== GITLINK;
   // A bare `test.<ext>` or `spec.<ext>` is a test only inside a test directory; any other test-named file needs a source extension.
-  const isTest = (path: string) => plain(path) && (mapTests.has(path) || (looksLikeTestPath(path) && SOURCE_EXT.test(path) && (!BARE_TEST.test(path) || inTestDir(path))));
+  const isTest = (path: string) => plain(path) && (mapTests.has(path) || SHELL_TEST.test(path) || (looksLikeTestPath(path) && SOURCE_EXT.test(path) && (!BARE_TEST.test(path) || inTestDir(path))));
   const tagged: Record<string, string> = {};
   const ambiguous: string[] = [];
   const regions = input.testRegions ?? {};

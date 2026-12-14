@@ -26,6 +26,12 @@ describe("scenarioTags", () => {
     expect(facts.ok).toBe(false);
   });
 
+  it("takes a shell test (a repo's `*.test.sh`, a bats file) as a test file, its tag in a comment", () => {
+    const text = [diff("scripts/db/refresh-db.test.sh", "# @scenario:S1", "check_mirror_counts"), diff("scripts/sync.test.bats", `@test "copies files @scenario:S2" {`)].join("\n");
+    const facts = scenarioTags({ nameStatus: "M\tscripts/db/refresh-db.test.sh\nA\tscripts/sync.test.bats", diff: text, scenarios });
+    expect(facts).toMatchObject({ ok: true, missing: [], nonTest: [], tagged: { S1: "scripts/db/refresh-db.test.sh", S2: "scripts/sync.test.bats" } });
+  });
+
   it("takes the map's test files as test files", () => {
     const text = diff("checks/cart.check.ts", `it("a @scenario:S1", () => {`, `it("b @scenario:S2", () => {`);
     expect(scenarioTags({ nameStatus: "A\tchecks/cart.check.ts", diff: text, scenarios, testFiles: ["checks/cart.check.ts"] }).ok).toBe(true);
