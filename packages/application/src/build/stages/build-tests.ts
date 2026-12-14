@@ -251,6 +251,8 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       const noTest = [...commandChecks, ...browserChecks];
       const written = await deps.runWriter(round, { ...(review ? { plan: reviewContext(review) } : {}), ...(noTest.length ? { noTestScenarios: noTest, machineChecks: noTest } : {}) });
       writerUsage = addUsage(writerUsage, written.usage);
+      // A writer that stops after an earlier round passed leaves that round's staged files in the folder, on purpose: the next run's writer adds to them, and a reset would lose a round that cost money.
+      // The clean-up steps (install, prepare) read the folder's state before they run, so the staged files do not break them.
       if (written.outcome !== "pass") return withUsage(written, writerUsage);
       const where = written.workspace?.worktreePath ?? worktree;
       if (!where) return { outcome: "fail", detail: { error: "the tests step has no worktree to read" } };
