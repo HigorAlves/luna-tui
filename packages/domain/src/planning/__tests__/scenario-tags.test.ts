@@ -32,6 +32,16 @@ describe("scenarioTags", () => {
     expect(facts).toMatchObject({ ok: true, missing: [], nonTest: [], tagged: { S1: "scripts/db/refresh-db.test.sh", S2: "scripts/sync.test.bats" } });
   });
 
+  it("takes a test file under .github/ only when the approved plan names it, and never a workflow or an action", () => {
+    const text = [diff(".github/scripts/notify.test.sh", "# @scenario:S1"), diff("web/cart.test.ts", `it("b @scenario:S2", () => {`)].join("\n");
+    const nameStatus = "A\t.github/scripts/notify.test.sh\nA\tweb/cart.test.ts";
+    expect(scenarioTags({ nameStatus, diff: text, scenarios }).nonTest).toEqual([".github/scripts/notify.test.sh"]);
+    expect(scenarioTags({ nameStatus, diff: text, scenarios, planned: [".github/scripts/notify.test.sh"] })).toMatchObject({ ok: true, nonTest: [], tagged: { S1: ".github/scripts/notify.test.sh" } });
+    // Named by the plan, but not test-named, or where CI runs it: still the control plane.
+    const others = ".github/scripts/notify.sh\n.github/workflows/ci.test.sh\n.github/actions/setup/run.test.sh".split("\n");
+    expect(scenarioTags({ nameStatus: others.map((p) => `A\t${p}`).join("\n"), diff: text, scenarios, planned: others }).nonTest).toEqual(others);
+  });
+
   it("takes the map's test files as test files", () => {
     const text = diff("checks/cart.check.ts", `it("a @scenario:S1", () => {`, `it("b @scenario:S2", () => {`);
     expect(scenarioTags({ nameStatus: "A\tchecks/cart.check.ts", diff: text, scenarios, testFiles: ["checks/cart.check.ts"] }).ok).toBe(true);
