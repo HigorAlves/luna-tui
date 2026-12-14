@@ -26,7 +26,7 @@ const checkout = (yaml: string | null) => {
   return dir;
 };
 
-function world(paths: Record<string, string> = {}, over: { machinePolicy?: ReturnType<typeof MachinePolicySchema.parse>; remembered?: string[]; clone?: (repo: string) => Promise<void>; noClone?: boolean } = {}) {
+function world(paths: Record<string, string> = {}, over: { machinePolicy?: ReturnType<typeof MachinePolicySchema.parse>; remembered?: string[]; found?: Record<string, string>; clone?: (repo: string) => Promise<void>; noClone?: boolean } = {}) {
   const store = new FakePlannerStore();
   const planner = new Planner(store);
   const addressOf = Object.fromEntries(Object.entries(paths).map(([repo, path]) => [path, repo]));
@@ -41,7 +41,7 @@ function world(paths: Record<string, string> = {}, over: { machinePolicy?: Retur
     settings,
     machinePolicy: over.machinePolicy ?? null,
     checkouts: async () => Object.entries(paths).map(([repo, path]) => ({ repo, path })),
-    checkoutOf: async (repo) => paths[repo.toLowerCase()] ?? null,
+    checkoutOf: async (repo) => paths[repo.toLowerCase()] ?? over.found?.[repo.toLowerCase()] ?? null,
     remembered: async () => over.remembered ?? [],
     ...(over.noClone ? {} : { clone: over.clone ?? (async (repo: string) => void cloned.push(repo)) }),
     secrets: {
@@ -65,6 +65,14 @@ describe("Projects", () => {
     const again = await w.projects.list();
     expect(again.map((p) => p.id)).toEqual(first.map((p) => p.id));
     expect((await w.store.list("project")).rows).toHaveLength(2);
+  });
+
+  it("links a project to a checkout the scan finds, though no link or map entry names it", async () => {
+    const found = checkout(null);
+    const w = world({}, { found: { "github.com/acme/scanned": found } });
+    await w.projects.add({ repo: "acme/scanned" });
+    const [project] = await w.projects.list();
+    expect(project).toMatchObject({ repo: "github.com/acme/scanned", checkout: { linked: true, cloned: false }, problems: [] });
   });
 
   it("takes the planner project already named for a repository, and gives a new one a prefix nobody has", async () => {

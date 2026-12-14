@@ -154,7 +154,8 @@ export class Projects {
     const out: Project[] = [];
     for (const repo of [...repos].sort()) {
       const item = rows.find((row) => typeof row.repo === "string" && row.repo.toLowerCase() === repo)!;
-      out.push(await this.view(item, paths.get(repo) ?? null, remembered));
+      // A checkout only the scan of the repositories folder knows is not in `checkouts` (links and the map): ask for it by address, as `where` does.
+      out.push(await this.view(item, paths.get(repo) ?? (await this.deps.checkoutOf(repo)), remembered));
     }
     return out;
   }
