@@ -25,7 +25,7 @@ interface World {
 
 const review = (over: Partial<PrReview> = {}): PrReview => ({ author: ME, state: "COMMENTED", commitId: "sha1", at: at(0), association: null, ...over });
 
-function setup(world: World = {}, options: { cards?: WatchedCard[]; policy?: { auto_rereview: "on" | "off"; quiet_minutes: number }; minutes?: number; sync?: (card: WatchedCard) => Promise<void>; merged?: (card: WatchedCard) => Promise<void> } = {}) {
+function setup(world: World = {}, options: { cards?: WatchedCard[]; policy?: { auto_rereview: "on" | "off"; quiet_minutes: number }; minutes?: number; sync?: (card: WatchedCard) => Promise<void>; merged?: (card: WatchedCard) => Promise<void>; active?: (repoPath: string | null) => Promise<boolean> } = {}) {
   const sent: Array<{ id: string; what: string; key?: string }> = [];
   const github = fakeGitHub({
     viewer: async () => ({ login: ME, teams: [] }),
@@ -46,10 +46,20 @@ function setup(world: World = {}, options: { cards?: WatchedCard[]; policy?: { a
     now: nowAt(options.minutes ?? 60),
     warn: () => {},
     ...(options.sync ? { sync: options.sync } : {}),
+    ...(options.active ? { active: options.active } : {}),
     ...(options.merged ? { onMerged: options.merged } : {}),
   });
   return { watch, sent, github };
 }
+
+describe("a card of a project that is off", () => {
+  it("is not read: its PR is left alone until the project is on again", async () => {
+    const { watch, sent, github } = setup({ merged: true, state: "closed" }, { cards: [card({ repoPath: "/r/off" }), card({ id: "t2", repoPath: "/r/on" })], active: async (path) => path !== "/r/off" });
+    await watch.tick();
+    expect(github.prMerged).toHaveBeenCalledTimes(1);
+    expect(sent.every((s) => s.id === "t2")).toBe(true);
+  });
+});
 
 describe("a review card that waits for the PR's checks", () => {
   const parked = (over: Partial<WatchedCard> = {}) => card({ watchKey: "ci-wait", ...over });

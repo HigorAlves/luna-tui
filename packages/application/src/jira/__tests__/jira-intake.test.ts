@@ -265,6 +265,7 @@ describe("JiraIntake", () => {
       return intakeOf[path] ?? null;
     });
     expect(repos).toEqual(["/r/a", "/r/c"]);
+    expect(await intakeCandidates(["/r/a", "/r/c"], async (path) => intakeOf[path] ?? null, async (path) => path !== "/r/a")).toEqual(["/r/c"]);
     expect(briefComment({ verdict: "needs_brief", reason: "the issue names a service this repo does not have" })).toContain("- the issue names a service this repo does not have");
   });
 });

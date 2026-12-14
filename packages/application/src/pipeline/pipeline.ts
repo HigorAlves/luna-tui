@@ -309,6 +309,8 @@ export interface PipelineOptions {
   /** The checkout of `host/owner/name`, and the address of a checkout; absent, neither is known. */
   checkoutOf?: (repo: string) => Promise<string | null>;
   repoOf?: (repoPath: string) => Promise<string | null>;
+  /** Whether the project of a checkout is on; a held draft of one that is off is not released. Absent, always. */
+  repoActive?: (repoPath: string | null) => Promise<boolean>;
   /** The planner project a ticket of `host/owner/name` belongs to (made the first time); null where the repository has none. Absent, a ticket keeps the project its creator gave, if any. */
   projectOf?: (repo: string) => Promise<string | null>;
   /** Looks at an open release question (the ship approval) against GitHub: `merged` closes it as an automatic approval, `{ approvedBy, head }` names the reviewers whose approving review of the PR counts (the first the approver rules allow approves the release), `withdraw` takes it back so the watch asks again, `keep` leaves it. Nothing polls while a person is asked, so `tick` calls it at most once per `shipProbeMs`. */
@@ -576,6 +578,7 @@ export class Pipeline {
   private readonly hints: HintSource | null;
   private readonly checkoutOf: (repo: string) => Promise<string | null>;
   private readonly repoOf: (repoPath: string) => Promise<string | null>;
+  private readonly repoActive: ((repoPath: string | null) => Promise<boolean>) | undefined;
   private readonly projectOf: (repo: string) => Promise<string | null>;
   private readonly economy: Economy;
   private readonly proposer: { run: Propose | null } | undefined;
@@ -652,6 +655,7 @@ export class Pipeline {
     this.hints = options.hints ?? null;
     this.checkoutOf = options.checkoutOf ?? (async () => null);
     this.repoOf = options.repoOf ?? (async () => null);
+    this.repoActive = options.repoActive;
     this.projectOf = options.projectOf ?? (async () => null);
     this.economy = options.economy ?? noEconomy();
     this.proposer = options.proposer;
@@ -1997,6 +2001,7 @@ export class Pipeline {
           const card = cardOf(row);
           const handedOff = row.handoff?.pending === true;
           if (row.state !== "draft" || (!handedOff && (card.startWhenReady !== true || (card.dependsOn?.length ?? 0) === 0))) continue;
+          if (this.repoActive && !(await this.repoActive(row.repoPath).catch(() => true))) continue;
           await (handedOff ? this.startHandedOff(row.id) : this.start(row.id)).catch((error: unknown) => console.error(`could not release held card ${row.id}`, error));
         }
       } while (this.releaseAgain && !this.stopping);

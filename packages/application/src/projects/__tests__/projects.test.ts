@@ -127,6 +127,16 @@ describe("Projects", () => {
     await expect(w.projects.edit(p!.id, { name: "Other" }, p!.rev)).rejects.toMatchObject({ name: "StaleSeqError" });
   });
 
+  it("is active by default, and turns off and on at its rev", async () => {
+    const w = world({ "github.com/acme/app": checkout(null) });
+    const [p] = await w.projects.list();
+    expect(p!.active).toBe(true);
+    const off = await w.projects.edit(p!.id, { active: false }, p!.rev);
+    expect(off.active).toBe(false);
+    await expect(w.projects.edit(p!.id, { active: true }, p!.rev)).rejects.toMatchObject({ name: "StaleSeqError" });
+    expect((await w.projects.edit(p!.id, { active: true }, off.rev)).active).toBe(true);
+  });
+
   it("answers the settings with the defaults and the machine's sandbox policy laid over them, and the secrets by name only", async () => {
     const app = checkout("checks:\n  - { name: unit, run: make test, secrets: [NPM_TOKEN] }\nsandbox: { cpu: 16 }\n");
     const w = world({ "github.com/acme/app": app }, { machinePolicy: MachinePolicySchema.parse({ limits: { max_cpu: 4 } }) });

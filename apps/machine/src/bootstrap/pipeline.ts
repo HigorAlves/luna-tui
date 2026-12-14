@@ -42,7 +42,7 @@ import { repliesAllowed } from "./replies.ts";
 import type { Machine } from "./machine.ts";
 
 /** Sets `pipeline`, `replies`, `jira` and `slaClocks` on the machine as it goes: what it recovers is already streamed and answered by them. */
-export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "serialize" | "ticketStores" | "projectDirectory" | "checkoutOf" | "addressedRepos" | "repoRefs">> {
+export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "serialize" | "ticketStores" | "projectDirectory" | "repoActive" | "checkoutOf" | "addressedRepos" | "repoRefs">> {
   const { config, db, policies, telemetry, decisionTruth, github, bus, watcher, factProposer, economy, graph, raiseAlert, engineBudgets, buildDecisions, repoMap, agentDeps, shipGateProbe, runnerFor } = m;
 
   const METRICS_DEBOUNCE_MS = 2_000;
@@ -113,6 +113,11 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   };
 
   const projectDirectory = new ProjectDirectory(new Planner(stores.planner));
+  /** Whether the project of a checkout is on; a checkout with no known repository is. */
+  const repoActive = async (repoPath: string | null): Promise<boolean> => {
+    const repo = repoPath ? await repoAddressOf(repoPath).catch(() => null) : null;
+    return repo ? projectDirectory.isActive(repo) : true;
+  };
   // Once: the tickets that have a repository and no project (made before a ticket took its repository's project) join it.
   await backfillProjects({ store: stores.planner, directory: projectDirectory });
 
@@ -123,6 +128,7 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     sandbox: Container.get(SANDBOX),
     checkoutOf,
     repoOf: repoAddressOf,
+    repoActive,
     // A ticket that has a repository belongs to its project: the one there is, or one made from the address.
     projectOf: (repo) => projectDirectory.projectOf(repo),
     economy,
@@ -260,5 +266,5 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   if (recovered > 0) console.log(`escalated ${recovered} task(s) left mid-stage by the last run`);
   m.pipeline.startSupervisor(SUPERVISOR_MS);
   const serialize: Machine["serialize"] = async (row) => toTask(row, await m.pipeline.taskUsage(row.id), await m.slaClocks.for(row), await m.pipeline.glance(row.id), m.pipeline.budgetOf(row));
-  return { channelClaims, serialize, ticketStores: stores, projectDirectory, checkoutOf, addressedRepos, repoRefs: repoRefs({ resolve: (slug) => repoMap.resolve(slug), originOf: originSlugOf }) };
+  return { channelClaims, serialize, ticketStores: stores, projectDirectory, repoActive, checkoutOf, addressedRepos, repoRefs: repoRefs({ resolve: (slug) => repoMap.resolve(slug), originOf: originSlugOf }) };
 }

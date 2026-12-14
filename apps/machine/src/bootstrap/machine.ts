@@ -150,6 +150,7 @@ export interface Machine {
   ticketStores: ReturnType<typeof ticketStores>;
   /** The planner's project of each repository: found, or made the first time a ticket or a person names the repository. */
   projectDirectory: ProjectDirectory;
+  repoActive: (repoPath: string | null) => Promise<boolean>;
   /** `host/owner/name` of a checkout; null when its origin is not on GitHub. */
   repoAddressOf: (repoPath: string) => Promise<string | null>;
   /** A repository as a client names it, and as the wire names it. */

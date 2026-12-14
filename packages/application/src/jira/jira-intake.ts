@@ -448,8 +448,8 @@ export async function intakeCheckouts(options: { repoMap: readonly string[]; rep
 }
 
 /** The checkouts intake looks at: those whose project settings ask for a Jira intake, each once. A checkout whose settings cannot be read is left out. */
-export async function intakeCandidates(paths: readonly string[], intakeOf: (repoPath: string) => Promise<unknown>): Promise<string[]> {
+export async function intakeCandidates(paths: readonly string[], intakeOf: (repoPath: string) => Promise<unknown>, active?: (repoPath: string) => Promise<boolean>): Promise<string[]> {
   const unique = [...new Set(paths)];
-  const asks = await Promise.all(unique.map((path) => intakeOf(path).then((intake) => intake !== null && intake !== undefined, () => false)));
+  const asks = await Promise.all(unique.map((path) => intakeOf(path).then(async (intake) => intake !== null && intake !== undefined && (!active || (await active(path).catch(() => true))), () => false)));
   return unique.filter((_, i) => asks[i]);
 }

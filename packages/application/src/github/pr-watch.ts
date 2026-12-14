@@ -41,6 +41,8 @@ export interface PrWatchOptions {
   onMerged?: (card: WatchedCard, source: { repo: string; number: number }) => Promise<void>;
   /** The repository's `review.*` keys. */
   policy: (repoPath: string | null) => Promise<PrWatchPolicy>;
+  /** Whether the card's project is on; a card of one that is off is left alone. Absent, always. */
+  active?: (repoPath: string | null) => Promise<boolean>;
   intervalMs?: number;
   now?: () => Date;
   warn?: (message: string, error?: unknown) => void;
@@ -127,6 +129,7 @@ export class PrWatch {
     for (const card of await options.watching()) {
       if (pass.ended) return;
       if (!card.source) continue;
+      if (options.active && !(await options.active(card.repoPath).catch(() => true))) continue;
       try {
         await this.watch(card, card.source, through);
       } catch (error) {

@@ -53,7 +53,7 @@ export const editProjectRoute = createRoute({
   path: "/projects/{id}",
   tags: TAGS,
   summary: "Change a project's own fields",
-  description: "Its name, prefix, hue, recipe and Luna's own `client` data (never read by the machine). `If-Match: <rev>` (the project's `rev`) is required: 428 without it, 409 `stale_rev` with `current` when a field it names changed since. 409 `prefix_taken` for a prefix another live project has.",
+  description: "Its name, prefix, hue, recipe, `active` and Luna's own `client` data (never read by the machine). `If-Match: <rev>` (the project's `rev`) is required: 428 without it, 409 `stale_rev` with `current` when a field it names changed since. 409 `prefix_taken` for a prefix another live project has. `active: false` turns the project off: the machine starts no new work for it (no Jira or GitHub intake, no held card released, no PR watch). Its tickets stay, and a person's own actions still work.",
   request: { params: IdParams, headers: RevHeader, ...jsonBody(ProjectEditInput) },
   responses: { 200: jsonContent(ProjectSchema, "The project"), ...errorResponses(400, 404, 409, 428) },
 });

@@ -40,6 +40,7 @@ export function buildJira(m: Machine): JiraArea {
       // The repo map, the immediate children of the repos dir, and the repos of existing tasks; intake looks at those whose settings ask for one.
       checkouts: async () => intakeCheckouts({ repoMap: Object.values(config.repoMap), reposDir: config.reposDir, taskPaths: (await m.pipeline.list()).flatMap((task) => (task.repoPath ? [task.repoPath] : [])), readdir }),
       repoOf: (repoPath) => m.repoAddressOf(repoPath),
+      active: (repoPath) => m.repoActive(repoPath),
       resolve: (repo) => m.checkoutOf(repo),
     },
     publish: { task: publish, changed: (site) => bus.publish({ type: "jira.changed", site }) },

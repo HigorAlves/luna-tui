@@ -151,10 +151,10 @@ A project is one GitHub repository; its id is its planner project's (one per rep
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects` | Every repository the machine knows, with its checkout (`linked`, `cloned`), its settings' `rev` and `source`, and its problems. |
+| GET | `/projects` | Every repository the machine knows, with its `active` switch, its checkout (`linked`, `cloned`), its settings' `rev` and `source`, and its problems. |
 | POST | `/projects` | Links `owner/name`, or clones it with `clone: true`. Needs an `Idempotency-Key`. A repository that has a project answers that one. |
 | GET | `/projects/{id}` | One project. |
-| PATCH | `/projects/{id}` | Its name, prefix, hue, recipe and Luna's `client` object. Needs `If-Match: <rev>`. |
+| PATCH | `/projects/{id}` | Its name, prefix, hue, recipe, `active` and Luna's `client` object. Needs `If-Match: <rev>`. `active` is true by default. When false, the machine starts no new work for the project: no Jira or GitHub intake, no held card released, no PR watch. Its tickets stay. A person's own actions still work. |
 | GET | `/projects/{id}/settings` | `values` (luna.yaml's keys), `effective` (the defaults with them, the sandbox held within the machine's policy), `source` and the secrets by name. |
 | PATCH | `/projects/{id}/settings` | A JSON merge patch over `values`. Needs `If-Match: <settings rev>`. 422 `invalid` with every `issues` entry when the result does not validate. |
 | POST | `/projects/{id}/settings/check` | Checks `values` without saving them. |
