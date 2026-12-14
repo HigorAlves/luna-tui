@@ -45,7 +45,7 @@ Names the machine keeps for itself: no service and no check may be called `luna-
 policy:
   qa: web                      # web: the browser check runs when a change renders; none: never
   monthly_budget_usd: 40       # this repo's tasks park once the month has cost this much
-  auto_approve_plan_minutes: 15   # a low-risk plan whose checks all passed is approved by itself after this long
+  auto_approve_plan_minutes: 15   # default 10, or `off`: a low-risk plan whose checks all passed is approved by itself after this long
   max_concurrent: 1            # tasks this repo may run at once
   holdout_cases: false         # true keeps the scenarios away from the implementer
 plan:

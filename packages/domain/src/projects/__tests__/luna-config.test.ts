@@ -572,3 +572,11 @@ describe("checkLunaConfigText: the setup skill's check of a file", () => {
     expect(checkLunaConfigText("")).toEqual({ ok: true, problems: [], warnings: [], unknownKeys: [] });
   });
 });
+
+describe("policy.auto_approve_plan_minutes in a luna.yaml", () => {
+  it("is 10 when the file says nothing, `off` turns it off, a number sets it", () => {
+    expect(parseLunaConfig("checks: []\n").autoApprovePlanMinutes).toBe(10);
+    expect(parseLunaConfig("policy:\n  auto_approve_plan_minutes: off\n").autoApprovePlanMinutes).toBeNull();
+    expect(parseLunaConfig("policy:\n  auto_approve_plan_minutes: 20\n").autoApprovePlanMinutes).toBe(20);
+  });
+});

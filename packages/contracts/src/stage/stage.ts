@@ -945,7 +945,7 @@ export const LunaConfig = z.object({
     .object({
       qa: z.enum(["web", "none"]).optional(),
       monthly_budget_usd: z.number().positive().optional(),
-      auto_approve_plan_minutes: z.number().int().positive().optional(),
+      auto_approve_plan_minutes: z.union([z.number().int().positive(), z.literal("off")]).optional(),
       max_concurrent: z.number().int().positive().optional(),
       holdout_cases: z.boolean().optional(),
       // Whether the machine keeps a code graph of this repo for its stages (default on).

@@ -238,7 +238,7 @@ export function policyOf(config: LunaConfig, warn: Warn = quiet): Policy {
   return {
     qa: policy.qa ?? DEFAULT_POLICY.qa,
     monthlyBudgetUsd: policy.monthly_budget_usd ?? null,
-    autoApprovePlanMinutes: policy.auto_approve_plan_minutes ?? null,
+    autoApprovePlanMinutes: policy.auto_approve_plan_minutes === "off" ? null : (policy.auto_approve_plan_minutes ?? DEFAULT_POLICY.autoApprovePlanMinutes),
     maxConcurrent: policy.max_concurrent ?? null,
     holdoutCases: policy.holdout_cases ?? false,
     graph: policy.graph !== "off",

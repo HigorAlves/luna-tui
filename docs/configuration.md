@@ -216,7 +216,7 @@ toolchains: { node: "24", rust: "1.99" }  # what the repo builds with; checked a
 policy:
   qa: web                                 # web (default) runs e2e when the change renders; none never does
   monthly_budget_usd: 40                  # this repo's tasks park once the calendar month has cost this much
-  auto_approve_plan_minutes: 15           # a plan whose risk is low (or a medium or high one that the council passed) and whose checks (coverage, plan, risk) all proceeded is approved by itself after this long
+  auto_approve_plan_minutes: 15           # default 10; `off` keeps every plan waiting for you. A plan whose risk is low (or a medium or high one that the council passed) and whose checks (coverage, plan, risk) all proceeded is approved by itself after this long
   max_concurrent: 1                       # running tasks this repo may hold at once (over MACHINE_MAX_PER_REPO)
   holdout_cases: false                    # true keeps test_design's cases away from the implementer; verifying still judges by them
   graph: on                               # off keeps the machine from building a code graph of this repo (default on; see MACHINE_GRAPH_INTERVAL)

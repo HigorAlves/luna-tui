@@ -32,6 +32,14 @@ describe("parsePolicy", () => {
     });
   });
 
+  it("approves a plan by itself after 10 minutes unless the file says `off` or another number", () => {
+    expect(parsePolicy("").autoApprovePlanMinutes).toBe(10);
+    expect(parsePolicy(file("auto_approve_plan_minutes: off")).autoApprovePlanMinutes).toBeNull();
+    expect(parsePolicy(file("auto_approve_plan_minutes: 3")).autoApprovePlanMinutes).toBe(3);
+    expect(settingsOfPolicyFile(file("auto_approve_plan_minutes: off"))).toEqual({ policy: { auto_approve_plan_minutes: "off" } });
+    expect(settingsOfPolicyFile(file("auto_approve_plan_minutes: 10"))).toEqual({});
+  });
+
   it("is all defaults for an empty file, no front matter, or prose only", () => {
     expect(parsePolicy("")).toEqual(DEFAULT_POLICY);
     expect(parsePolicy("# Just notes\n")).toEqual(DEFAULT_POLICY);
@@ -39,7 +47,7 @@ describe("parsePolicy", () => {
     expect(DEFAULT_POLICY).toEqual({
       qa: "web",
       monthlyBudgetUsd: null,
-      autoApprovePlanMinutes: null,
+      autoApprovePlanMinutes: 10,
       maxConcurrent: null,
       holdoutCases: false,
       graph: true,
@@ -85,8 +93,8 @@ describe("parsePolicy", () => {
 
 describe("settingsOfPolicyFile", () => {
   it("is a PIPELINE.md's keys as settings, only what the file sets", () => {
-    expect(settingsOfPolicyFile(file("qa: none\nmax_concurrent: 2\nmonthly_budget_usd: 40\nauto_approve_plan_minutes: 10\nholdout_cases: true\nqa_target: staging https://stg.example.com env:QA_PASSWORD"))).toEqual({
-      policy: { qa: "none", max_concurrent: 2, monthly_budget_usd: 40, auto_approve_plan_minutes: 10, holdout_cases: true },
+    expect(settingsOfPolicyFile(file("qa: none\nmax_concurrent: 2\nmonthly_budget_usd: 40\nauto_approve_plan_minutes: 15\nholdout_cases: true\nqa_target: staging https://stg.example.com env:QA_PASSWORD"))).toEqual({
+      policy: { qa: "none", max_concurrent: 2, monthly_budget_usd: 40, auto_approve_plan_minutes: 15, holdout_cases: true },
       qa_targets: [{ name: "staging", url: "https://stg.example.com", credential: "env:QA_PASSWORD" }],
     });
     expect(settingsOfPolicyFile("")).toEqual({});
