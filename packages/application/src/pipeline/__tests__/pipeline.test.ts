@@ -564,6 +564,20 @@ describe("the commit the card's first implementing run started from", () => {
     expect(seen[1]).toBe("a".repeat(40));
     expect(seen[2]).toBe("a".repeat(40));
   });
+
+  it("follows a card the machine moved to the latest default branch before it had commits of its own: the newest run base under the branch's base", async () => {
+    const seen: Array<string | undefined> = [];
+    const [old, moved] = ["a".repeat(40), "b".repeat(40)];
+    // The branch's base is the moved-to commit; the old base is its ancestor.
+    const git = { ...gitPort, branchBase: async () => moved, isAncestor: async (_path: string, ancestor: string, descendant: string) => ancestor === old && descendant === moved };
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async (context) => (seen.push(context.firstInputCommit), await context.started?.({ container: "c", inputCommit: seen.length === 1 ? old : moved }), { outcome: "fail" as const, detail: { error: `different ${seen.length}` } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, git });
+    const task = await p.createTask({ title: "Login" });
+    await new PgTaskStore(db).updateTask(task.id, { worktreePath: "/wt/card", repoPath: "/repos/app" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen[1]).toBe(old);
+    expect(seen[2]).toBe(moved);
+  });
 });
 
 describe("the base commit of a run that starts several containers", () => {

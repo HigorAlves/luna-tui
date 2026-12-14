@@ -1907,6 +1907,57 @@ describe("the engine a stage runs on", () => {
   });
 });
 
+describe("a Build run on a card with no commits of its own", () => {
+  let old: string;
+  let latest: string;
+  // Two real commits: the base the card's first run started from, and the default branch's newer tip.
+  beforeEach(() => {
+    old = git(repo, "rev-parse", "HEAD").trim();
+    writeFileSync(join(repo, "b.txt"), "b\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "a fix merged since");
+    latest = git(repo, "rev-parse", "HEAD").trim();
+  });
+  /** The real git port, with the card's head, its dirty files and the move to the default branch faked. */
+  const moving = (opts: { dirty?: string[] } = {}) => {
+    let head = old;
+    const moves: string[] = [];
+    const git = {
+      ...gitPort,
+      headCommit: async () => head,
+      dirtyFiles: async () => opts.dirty ?? [],
+      stackOf: async () => ({ sha: null, branch: null }),
+      rebaseOntoDefault: async (_run: unknown, path: string) => (moves.push(path), (head = latest), { ok: true as const, resolved: [] as string[] }),
+    };
+    return { git, moves };
+  };
+  const building = (over: Partial<StageContext> = {}): StageContext => ({ ...context("implementing"), firstInputCommit: old, ...over });
+
+  it("moves it to the latest default branch first, and the rest of the stage starts from there", async () => {
+    const { git, moves } = moving();
+    const ctx = building();
+    await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, ctx, "implementing");
+    expect(moves).toHaveLength(1);
+    expect(ctx.firstInputCommit).toBe(latest);
+  });
+
+  it("leaves a card with a tests commit where it is", async () => {
+    const { git, moves } = moving();
+    const ctx = building({ testsCommit: "c".repeat(40) });
+    await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, ctx, "implementing");
+    expect(moves).toEqual([]);
+    expect(ctx.firstInputCommit).toBe(old);
+  });
+
+  it("leaves a card with uncommitted work where it is", async () => {
+    const { git, moves } = moving({ dirty: ["A  scripts/db/new.test.sh"] });
+    const ctx = building();
+    await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, ctx, "implementing");
+    expect(moves).toEqual([]);
+    expect(ctx.firstInputCommit).toBe(old);
+  });
+});
+
 describe("a stage's own list of hosts", () => {
   const spec = { allow: ["github.com:443"], allowPrivate: [], proxyImage: "img" };
   const withEgress = (sandbox: ReturnType<typeof fakeSandbox>) => {

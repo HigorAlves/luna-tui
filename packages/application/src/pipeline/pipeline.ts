@@ -266,7 +266,7 @@ export interface NewTask extends Omit<CardFieldsInput, "source">, PlanFieldsInpu
 }
 
 /** What the pipeline asks of git: the workspace's state, its removal, the PR head sync, the diff and the revert. */
-export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings">;
+export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings"> & Partial<Pick<GitPort, "branchBase" | "isAncestor">>;
 
 export interface PipelineOptions {
   /** The diff of a PR the machine opened for a card, read from GitHub by the card's checkout and the PR's number (the GitHub port's `prDiff`). A part of a ticket in
@@ -4491,10 +4491,21 @@ export class Pipeline {
   }
 
   /** The commit the card's first implementing run started from, from the machine's own `stage_runs` rows (the host read it before the container ran); undefined before any run has one. */
-  private async firstInputCommitOf(id: string): Promise<string | undefined> {
+  private async firstInputCommitOf(id: string, task?: TaskRow): Promise<string | undefined> {
     const runs = (await this.stageRuns(id)).filter((r) => r.stage === "implementing" && (r.baseCommit ?? r.inputCommit) && /^[0-9a-f]{7,64}$/.test((r.baseCommit ?? r.inputCommit)!)).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
     // The run's base is the commit its first container started from; `inputCommit` alone would be the tests commit once the implementer began on it.
-    return runs[0] ? (runs[0].baseCommit ?? runs[0].inputCommit ?? undefined) : undefined;
+    const bases = runs.map((r) => (r.baseCommit ?? r.inputCommit)!);
+    if (bases.length === 0) return undefined;
+    // A card the machine moved to the latest default branch before it had commits of its own (pack-runner) starts again from there: the newest run
+    // base at or under the branch's base. A tests commit or a card commit is never under it, so a card that was not moved keeps its first base.
+    const { worktreePath, repoPath } = task ?? {};
+    const under = worktreePath && repoPath && this.git.branchBase && this.git.isAncestor ? await this.git.branchBase(worktreePath, repoPath).catch(() => null) : null;
+    if (under && worktreePath) {
+      for (const base of [...bases].reverse()) {
+        if (base === under || (await this.git.isAncestor!(worktreePath, base, under).catch(() => false))) return base;
+      }
+    }
+    return bases[0];
   }
 
   /** The sha of the tests commit the machine itself made, from the newest implementing finish row that kept one (a sha, nothing else); undefined when there is none. */
@@ -4740,7 +4751,7 @@ export class Pipeline {
       const dependencyChanges = stage === "implementing" ? await this.dependencyChanges(id).catch(() => []) : [];
       const acceptedOutOfMap = stage === "implementing" ? await this.acceptedOutOfMapOf(id) : [];
       const passedBuildCommit = stage === "implementing" ? (await this.store.listStageRuns(id)).findLast((r) => r.stage === "implementing" && r.outcome === "pass" && r.outputCommit)?.outputCommit : undefined;
-      const firstInputCommit = stage === "implementing" && task.route === "feature" ? await this.firstInputCommitOf(id) : undefined;
+      const firstInputCommit = stage === "implementing" && task.route === "feature" ? await this.firstInputCommitOf(id, task) : undefined;
       // The entry contract of Build: the feature route builds only from what Plan hands over; what is missing goes back to the planner (once per card), then to a person.
       const entry = stage === "implementing" && task.route === "feature" && !resume ? buildEntryOf(approvals, task.record) : null;
       if (entry && !entry.ok) {

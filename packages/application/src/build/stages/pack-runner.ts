@@ -556,6 +556,26 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // After a restart, the container the last machine started may still be running: its name and
   // the commit it started from come from the run row, and the sandbox waits on it instead.
   const resume = context.resume;
+  // A card with no commits of its own (no tests commit, the head still the first run's base) starts its Build run from the latest default branch,
+  // so a fix merged since its first run is in (DISCOVER-299 ran on a develop from before one). Uncommitted work is never moved.
+  if ((pack === "implementing" || pack === "build_tests") && limits.writable && !extra.checkout && !own && !isolated && !resume && !stackedOn && !context.testsCommit && context.firstInputCommit) {
+    const head = await deps.git.headCommit(workspace.path).catch(() => null);
+    if (head === context.firstInputCommit && !(await deps.git.stackOf(workspace.path).catch(() => ({ sha: "unknown" }))).sha) {
+      const dirty = await deps.git.dirtyFiles(workspace.path).catch(() => null);
+      if (dirty === null || dirty.length > 0) {
+        await context.note?.("the card stays on its base: it has uncommitted work, so it is not moved to the latest default branch").catch(() => {});
+      } else {
+        const moved = await deps.git.rebaseOntoDefault((command, args, options) => deps.process.exec(command, args, options), workspace.path, task.repoPath);
+        const now = moved.ok ? await deps.git.headCommit(workspace.path).catch(() => head) : head;
+        if (!moved.ok) await context.note?.(`the card stays on its base: moving it to the latest default branch failed: ${moved.error.slice(0, 200)}`).catch(() => {});
+        else if (now !== head) {
+          // The rest of this stage counts the card's changes from the new base; later stages read it from the run rows (Pipeline.firstInputCommitOf).
+          context.firstInputCommit = now;
+          await context.note?.(`the card moved to the latest default branch before Build: ${head.slice(0, 8)} → ${now.slice(0, 8)}`).catch(() => {});
+        }
+      }
+    }
+  }
   const inputCommit = resume?.inputCommit ?? (await (extra.checkout ? deps.git.repoHead(workspace.path) : deps.git.headCommit(workspace.path)));
   // A card's workspace is a folder: its repository is the machine's and is never mounted. Only a checkout run reads the user's
   // repository directly, through its git dir, read-only.
