@@ -1,6 +1,7 @@
 // Change size and splits (wave 15): what the two decisions `size_estimate` and `split_check` read,
 // and the shape of a child the decomposer proposes. A child is model-written, so it has no key for
-// a repository, a branch, a base, an engine or an owner: it names other children by position only.
+// a branch, a base, an engine or an owner: it names other children by position only. It may name a
+// repository (`repo`), and the machine takes it only when it is one of the ticket's own repositories.
 import { z } from "zod";
 
 /** One child of a split, as the decomposer wrote it. Strict: nothing the machine would act on but these keys. */
@@ -15,6 +16,8 @@ export const SplitChild = z.strictObject({
   /** 1-based positions of other children. */
   depends_on: z.array(z.number().int()).max(19),
   order: z.number().int().min(1).max(20),
+  /** `owner/name` of the repository this child changes, when the ticket spans several; absent means the origin's repository. */
+  repo: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).max(200).optional(),
 });
 export type SplitChild = z.infer<typeof SplitChild>;
 
