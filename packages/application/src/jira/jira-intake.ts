@@ -439,12 +439,13 @@ export function issueContext(issue: JiraIssue): IssueContext {
   return { title: issue.summary, description: issue.description, labels: issue.labels, source: `jira:${issue.key}` };
 }
 
-/** The checkouts intake may look at, as it always did: the repository map, the immediate children of the repos folder (a folder one level down is not looked into) and the
- *  repos of existing tasks, each once. Whether one asks for an intake is the project settings' (`intakeCandidates`). */
-export async function intakeCheckouts(options: { repoMap: readonly string[]; reposDir: string; taskPaths: readonly string[]; readdir: (dir: string) => Promise<string[]> }): Promise<string[]> {
+/** The checkouts intake may look at: the repository map, the immediate children of the repos folder, the repos of existing tasks and the checkouts the machine's own
+ *  scan found (`RepoMap.checkouts`, three levels down, so `work/orchid/gatherapp` is seen before any task uses it), each once. Whether one asks for an intake is the
+ *  project settings' (`intakeCandidates`). */
+export async function intakeCheckouts(options: { repoMap: readonly string[]; reposDir: string; taskPaths: readonly string[]; scanned?: readonly string[]; readdir: (dir: string) => Promise<string[]> }): Promise<string[]> {
   const names = await options.readdir(options.reposDir).catch(() => [] as string[]);
   const children = names.map((name) => `${options.reposDir.replace(/\/+$/, "")}/${name}`);
-  return [...new Set([...options.repoMap, ...children, ...options.taskPaths])];
+  return [...new Set([...options.repoMap, ...children, ...options.taskPaths, ...(options.scanned ?? [])])];
 }
 
 /** The checkouts intake looks at: those whose project settings ask for a Jira intake, each once. A checkout whose settings cannot be read is left out. */

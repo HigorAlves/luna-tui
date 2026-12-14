@@ -295,6 +295,12 @@ describe("the checkouts intake looks at", () => {
     rmSync(root, { recursive: true, force: true });
     rmSync(mapped, { recursive: true, force: true });
   });
+
+  it("adds the checkouts the machine's own scan found, however deep (work/orchid/gatherapp), each once", async () => {
+    const deep = "/repos/work/orchid/gatherapp";
+    const paths = await intakeCheckouts({ repoMap: [], reposDir: "/repos", taskPaths: ["/repos/discover"], scanned: [deep, "/repos/discover"], readdir: async () => ["discover"] });
+    expect(paths.sort()).toEqual(["/repos/discover", deep].sort());
+  });
 });
 
 describe("JiraIntake with the safety screen", () => {
