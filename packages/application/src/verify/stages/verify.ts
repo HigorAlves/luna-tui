@@ -35,6 +35,8 @@ import { type ComplianceDeps, runCompliance } from "@application/review/stages/c
 import { type DocsDriftDeps, runDocsDrift } from "./docs-drift.ts";
 import { verifySteps } from "@hardness/domain/verify";
 import { type CheckStatus, tieToChecks } from "@hardness/domain/verify";
+import { checkBudgetMs, checksBudget } from "@hardness/domain/verify";
+import { type CheckDurations, fileCheckDurations } from "./check-durations.ts";
 import { type DetectedChecks } from "@hardness/domain/build";
 import { detectChecksOnDisk } from "@application/shared/detect-disk.ts";
 import { noIdentityDetail } from "../env-broken.ts";
@@ -58,7 +60,7 @@ export interface VerifyDeps {
   exec: SessionExec<(
     command: string,
     args: string[],
-    options: { verifyCache?: { names: readonly string[]; card: string; role: "change" | "base" }; env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; image?: string; trust?: Trust; share?: { cpu: number; memory: number } },
+    options: { verifyCache?: { names: readonly string[]; card: string; role: "change" | "base" }; env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; idleTimeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; image?: string; trust?: Trust; share?: { cpu: number; memory: number } },
   ) => Promise<ExecResult>> | null;
   /** The commit a clone is at now; default: git's. Read after the review, to tell whether the reviewer committed. */
   headOf?: (path: string) => Promise<string>;
@@ -69,6 +71,8 @@ export interface VerifyDeps {
   /** The docs-drift note beside the review pack, when the repo has docs (`slugOf` names the repo for the pack); its sections join the report as nits and never change the verdict. */
   docsDrift?: DocsDriftDeps & { slugOf: (repoPath: string) => Promise<string | null> };
   stateDir: string;
+  /** Each check's last successful run times (default: a file per repository under stateDir). */
+  durations?: CheckDurations;
   detect?: (worktreePath: string) => Promise<DetectedChecks>;
   /** A fresh clone of the card's clone at its head commit, where the checks and the review run; absent, they run in the card's own folder. */
   fresh?: {
@@ -88,7 +92,7 @@ export interface VerifyDeps {
   gitIdentity?: (repoPath: string) => Promise<{ name: string; email: string } | null>;
   /** The repo's luna.yaml: its own checks (null means detect them from the tree) and the
    *  services to run beside each one. */
-  policy?: (repoPath: string | null) => Promise<{ checks: CheckSpec[] | null; services: Record<string, ServiceSpec>; decisions?: Record<string, DecisionOverrides>; /** The repository's `size` section (the hard limit). */ size?: FactoryConfig["size"]; /** The repository's `verify` section: the coverage bar and the mutation hook; the defaults of `FACTORY_DEFAULTS.verify` when absent. */ verify?: { coverage_drop_max?: number; cache_env?: string[]; mutation?: { command: string | null; min_score: number } } }>;
+  policy?: (repoPath: string | null) => Promise<{ checks: CheckSpec[] | null; services: Record<string, ServiceSpec>; decisions?: Record<string, DecisionOverrides>; /** The repository's `size` section (the hard limit). */ size?: FactoryConfig["size"]; /** The repository's `verify` section: the coverage bar and the mutation hook; the defaults of `FACTORY_DEFAULTS.verify` when absent. */ verify?: { coverage_drop_max?: number; cache_env?: string[]; mutation?: { command: string | null; min_score: number }; silence_minutes?: number; checks_ceiling_minutes?: number } }>;
   /** The files the branch changed, worktree-relative; null when unknown (then every check runs). */
   changedPaths?: (worktreePath: string, repoPath: string) => Promise<string[] | null>;
   /** The machine's code graphs: when the repo has one, the files that depend on the change widen the checks and steer the review. */
@@ -298,6 +302,16 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       commands = CHECK_NAMES.flatMap((name) => (found[name] ? [{ name, cmd: found[name]!.join(" "), argv: found[name]! }] : []));
       noTests = !found.test;
     }
+    // Each check gets the time the repository declares for it, or twice its slowest recent run (check-budget.ts); a check that prints nothing for
+    // silence_minutes is stopped as hung, and one ceiling holds the whole run. A fixed budget cut healthy suites (gatherapi's pytest: 31 minutes in CI).
+    const durations = deps.durations ?? fileCheckDurations(deps.stateDir);
+    const silenceMinutes = verifyConfig?.silence_minutes ?? FACTORY_DEFAULTS.verify.silence_minutes;
+    const ceilingMinutes = verifyConfig?.checks_ceiling_minutes ?? FACTORY_DEFAULTS.verify.checks_ceiling_minutes;
+    const book = task.repoPath ? await durations.read(task.repoPath).catch(() => ({}) as Record<string, readonly number[]>) : {};
+    const declaredMinutes = new Map((declared ?? []).map((c) => [c.name, c.minutes ?? null] as const));
+    const planned = deps.checksBudgetMs
+      ? { budgetMs: deps.checksBudgetMs(context.approvals), capped: false }
+      : checksBudget({ perCheckMs: commands.map((c) => checkBudgetMs({ declaredMinutes: declaredMinutes.get(c.name) ?? null, recentMs: book[c.name] ?? [] })), sizeFloorMs: checksBudgetOf(context.approvals), ceilingMs: ceilingMinutes * MINUTE });
     // The review's result as the stage returns it: its verdict, results and cases, with whatever else the stage found.
     const assemble = (pack: StageResult, findings: Finding[], extra: Record<string, unknown>): StageResult => {
       const answer = answerOf(pack.detail);
@@ -360,7 +374,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         make: () => fresh.make(card, branch, `${context.runId}-steady`),
         remove: fresh.remove,
         signal,
-        budgetMs: deps.checksBudgetMs ? deps.checksBudgetMs(context.approvals) : checksBudgetOf(context.approvals, declared),
+        budgetMs: planned.budgetMs,
         env: changeEnv,
         trust: trustOf(task),
         ...(cacheFor("change").verifyCache ? { verifyCache: cacheFor("change").verifyCache! } : {}),
@@ -447,8 +461,8 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
 
     const log: string[] = [];
     /** What each check ran and printed, for asking the base about the ones that fail. */
-    const attempts = new Map<string, { argv: string[]; secrets: string[]; text: string; timedOut: boolean; ms: number }>();
-    const budgetMs = deps.checksBudgetMs ? deps.checksBudgetMs(context.approvals) : checksBudgetOf(context.approvals, declared);
+    const attempts = new Map<string, { argv: string[]; secrets: string[]; text: string; timedOut: boolean; ms: number; silenced?: boolean }>();
+    const budgetMs = planned.budgetMs;
     const budgetSaid = `${Math.round(budgetMs / MINUTE)} minute`;
     const deadline = Date.now() + budgetMs;
     // The repo's services start once for every check, not once per check, and come down however the loop ends.
@@ -470,6 +484,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         const remaining = deadline - Date.now();
         let result: ExecResult;
         let timedOut = false;
+        let silenced = false;
         if (early) {
           result = early.result;
         } else if (remaining <= 0) {
@@ -481,6 +496,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
               cwd,
               signal,
               timeoutMs: Math.max(1, deadline - Date.now()),
+              idleTimeoutMs: silenceMinutes * MINUTE,
               env: changeEnv,
               services,
               trust: trustOf(task),
@@ -494,7 +510,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
             result = await runOnce();
             // A check whose process or task a signal killed (exit 137, or a runner's task that exited 128 + signal) runs once more with twice the
             // memory, as Build's sweep does; the docker adapter holds it to what the host has. What it says the second time stands.
-            if (!signal.aborted && Date.now() < deadline && diedOfMemory(result.code, `${result.stdout}\n${result.stderr}`)) {
+            if (!signal.aborted && !result.idle && Date.now() < deadline && diedOfMemory(result.code, `${result.stdout}\n${result.stderr}`)) {
               result = await runOnce({ cpu: 1, memory: MEMORY_RETRY_FACTOR });
             }
           } catch (error) {
@@ -502,7 +518,8 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
             if (escalated) return escalated;
             throw error;
           }
-          timedOut = result.code !== 0 && Date.now() >= deadline;
+          silenced = result.idle === true;
+          timedOut = silenced || (result.code !== 0 && Date.now() >= deadline);
           for (const payload of blockedPayloads((result as { blocked?: Parameters<typeof blockedPayloads>[0] }).blocked, "check")) await Promise.resolve(context.emit?.("sandbox.egress_blocked", payload)).catch(() => {});
         }
         if (signal.aborted) return aborted();
@@ -519,15 +536,18 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           };
         }
         const text = `${result.stdout}${result.stderr ? `\n${result.stderr}` : ""}`;
-        const tail = tailOf(timedOut ? `${text}\ntimed out: the ${budgetSaid} checks budget ran out` : text);
+        const stopNote = silenced ? `stopped: no output for ${silenceMinutes} minutes, taken as hung` : planned.capped ? `stopped: over the ${ceilingMinutes}-minute ceiling` : `timed out: the ${budgetSaid} checks budget ran out`;
+        const tail = tailOf(timedOut ? `${text}\n${stopNote}` : text);
         const ms = Math.max(0, Date.now() - began);
         log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n(took ${seconds(ms)})\n`);
         reports.push({ name, cmd, ok: result.code === 0, tail, ms });
-        attempts.set(name, { argv, secrets: declaredSecrets ?? [], text, timedOut, ms });
+        attempts.set(name, { argv, secrets: declaredSecrets ?? [], text, timedOut, ms, ...(silenced ? { silenced: true } : {}) });
       }
     } finally {
       await pass.close();
     }
+    // What passed is how long these checks take: the next run's budgets learn from it.
+    if (task.repoPath) await durations.record(task.repoPath, reports.filter((r) => r.ok === true && r.name && typeof r.ms === "number" && !attempts.get(r.name)?.timedOut).map((r) => ({ name: r.name!, ms: Math.max(1, r.ms!) }))).catch(() => {});
     reports.push(...skipped);
     // No test command (a docs, shell or markdown-only repo): the pack still proves each
     // scenario by direct check, so the stage goes on with a note instead of failing here.
@@ -737,13 +757,34 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     if (notRun.length > 0) {
       failed = failed.filter((r) => !notRun.includes(r.name ?? ""));
       if (failed.length === 0) {
+        const silent = notRun.filter((n) => attempts.get(n)?.silenced);
+        const outOfTime = notRun.filter((n) => !attempts.get(n)?.silenced);
+        // The ceiling is the one hard limit: past it a person decides (a `budget` stop is never answered by the machine).
+        if (planned.capped && outOfTime.length > 0) {
+          return {
+            outcome: "escalated",
+            detail: {
+              escalation: "budget",
+              step: "checks",
+              reason: `the checks went over the ${ceilingMinutes}-minute ceiling before ${outOfTime.join(", ")} finished, so they say nothing about the change`,
+              notRun,
+              checks: reports,
+              ...baseNote,
+              options: ["raise verify.checks_ceiling_minutes for this repository", "narrow or speed up the repository's checks (filters, --concurrency)"],
+            },
+            run: { transcriptPath },
+          };
+        }
         return {
           outcome: "escalated",
           detail: {
             escalation: "env_broken",
             envBroken: true,
             step: "checks",
-            reason: `the ${budgetSaid} checks budget ran out before ${notRun.join(", ")} finished, so they say nothing about the change`,
+            reason:
+              outOfTime.length === 0
+                ? `${silent.join(", ")} printed nothing for ${silenceMinutes} minutes, so ${silent.length === 1 ? "it was" : "they were"} stopped as hung and say nothing about the change`
+                : `the ${budgetSaid} checks budget ran out before ${notRun.join(", ")} finished, so they say nothing about the change`,
             notRun,
             checks: reports,
             ...baseNote,

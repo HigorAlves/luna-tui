@@ -67,3 +67,22 @@ describe("exec", () => {
     expect(result.stdout).toBe("é\n");
   });
 });
+
+describe("exec's silence watchdog (idleTimeoutMs)", () => {
+  it("stops a command that prints nothing for that long, and says it was idle", async () => {
+    const started = Date.now();
+    const result = await exec("sh", ["-c", "echo start; sleep 5; echo never"], { idleTimeoutMs: 400 });
+    expect(result.idle).toBe(true);
+    expect(result.code).not.toBe(0);
+    expect(result.stdout).toContain("start");
+    expect(result.stdout).not.toContain("never");
+    expect(Date.now() - started).toBeLessThan(4000);
+  });
+
+  it("lets a slow command run that keeps printing, however long it takes", async () => {
+    const result = await exec("sh", ["-c", "for i in 1 2 3 4 5 6; do echo tick $i; sleep 0.2; done"], { idleTimeoutMs: 500 });
+    expect(result.idle).toBeUndefined();
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("tick 6");
+  });
+});

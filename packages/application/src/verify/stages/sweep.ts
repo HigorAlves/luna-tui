@@ -6,7 +6,7 @@ import picomatch from "picomatch";
 
 import type { BlockedRow } from "@application/shared/ports/sandbox.ts";
 import type { ExecResult } from "@application/shared/ports/process.ts";
-import { type CheckCommand, baseShaEnv, checkCommand, reachOf } from "@hardness/domain/verify";
+import { type CheckCommand, baseShaEnv, checkBudgetMs, checkCommand, checksBudget, reachOf } from "@hardness/domain/verify";
 import { envBrokenDetail, noIdentityDetail } from "../env-broken.ts";
 import type { Trust } from "@hardness/domain/shared";
 import { type SessionExec, openChecksSession } from "./checks-session.ts";
@@ -217,7 +217,7 @@ export function sweepMemoryFor(): SweepMemory {
   };
 }
 
-type Exec = SessionExec<(command: string, args: string[], options: { share?: { cpu: number; memory: number }; cwd?: string; signal?: AbortSignal; timeoutMs?: number; env?: NodeJS.ProcessEnv; services?: Record<string, ServiceSpec>; repoPath?: string; secrets?: string[]; trust?: Trust }) => Promise<ExecResult & { blocked?: BlockedRow[] }>>;
+type Exec = SessionExec<(command: string, args: string[], options: { share?: { cpu: number; memory: number }; cwd?: string; signal?: AbortSignal; timeoutMs?: number; idleTimeoutMs?: number; env?: NodeJS.ProcessEnv; services?: Record<string, ServiceSpec>; repoPath?: string; secrets?: string[]; trust?: Trust }) => Promise<ExecResult & { blocked?: BlockedRow[] }>>;
 
 /** How much more memory the one retry of a check that died of memory gets (the docker adapter holds it to what the host has). */
 export const MEMORY_RETRY_FACTOR = 2;
@@ -226,7 +226,7 @@ const OUT_OF_MEMORY = /heap out of memory|JavaScript heap|Reached heap limit|Can
 // A task a signal killed is treated as a memory death too: in a container at its memory limit the kill comes as SIGKILL or SIGHUP alike.
 export const diedOfMemory = (code: number, text: string): boolean => code !== 0 && (code === 137 || OUT_OF_MEMORY.test(text) || killedTaskExit(text) !== null);
 
-type RunChecksOptions = { /** Names of checks that run with `MEMORY_RETRY_FACTOR` times the memory. */ moreMemory?: ReadonlySet<string>; commands: readonly CheckCommand[]; exec: Exec; cwd: string; signal?: AbortSignal; env: NodeJS.ProcessEnv; services?: Record<string, ServiceSpec>; repoPath?: string; trust?: Trust; stage: string; timeoutMs: number; onBlocked?: (check: string, rows: BlockedRow[]) => void };
+type RunChecksOptions = { /** Names of checks that run with `MEMORY_RETRY_FACTOR` times the memory. */ moreMemory?: ReadonlySet<string>; commands: readonly CheckCommand[]; exec: Exec; cwd: string; signal?: AbortSignal; env: NodeJS.ProcessEnv; services?: Record<string, ServiceSpec>; repoPath?: string; trust?: Trust; stage: string; timeoutMs: number; /** A check that prints nothing for this long is stopped as hung (an environment stop). */ idleTimeoutMs?: number; onBlocked?: (check: string, rows: BlockedRow[]) => void };
 
 /** Runs the commands in order inside one budget of `timeoutMs`; a command that finds the budget spent is reported as failed and skipped.
  *  The repository's services start once for the whole pass (when the exec can open a session) and are removed when it ends, however it ends. */
@@ -254,8 +254,8 @@ async function runCommands(opts: RunChecksOptions): Promise<CheckRun> {
       result = { code: 1, stdout: "", stderr: "skipped: the checks budget ran out" };
       timedOut = true;
     } else {
-      result = await opts.exec(argv[0]!, argv.slice(1), { cwd: opts.cwd, ...(opts.signal ? { signal: opts.signal } : {}), timeoutMs: remaining, ...(opts.moreMemory?.has(name) ? { share: { cpu: 1, memory: MEMORY_RETRY_FACTOR } } : {}), env: { ...opts.env, HARDNESS_STAGE: opts.stage }, ...(opts.services ? { services: opts.services } : {}), ...(opts.repoPath ? { repoPath: opts.repoPath } : {}), ...(opts.trust ? { trust: opts.trust } : {}), ...(secrets && secrets.length > 0 ? { secrets } : {}) });
-      timedOut = result.code !== 0 && Date.now() >= deadline;
+      result = await opts.exec(argv[0]!, argv.slice(1), { cwd: opts.cwd, ...(opts.signal ? { signal: opts.signal } : {}), timeoutMs: remaining, ...(opts.idleTimeoutMs ? { idleTimeoutMs: opts.idleTimeoutMs } : {}), ...(opts.moreMemory?.has(name) ? { share: { cpu: 1, memory: MEMORY_RETRY_FACTOR } } : {}), env: { ...opts.env, HARDNESS_STAGE: opts.stage }, ...(opts.services ? { services: opts.services } : {}), ...(opts.repoPath ? { repoPath: opts.repoPath } : {}), ...(opts.trust ? { trust: opts.trust } : {}), ...(secrets && secrets.length > 0 ? { secrets } : {}) });
+      timedOut = result.idle === true || (result.code !== 0 && Date.now() >= deadline);
     }
     const ms = Math.max(0, Date.now() - began);
     if (result.blocked?.length) opts.onBlocked?.(name, result.blocked);
@@ -271,7 +271,8 @@ async function runCommands(opts: RunChecksOptions): Promise<CheckRun> {
     log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n(took ${seconds(ms)})\n`);
     // A check that failed having printed nothing still says how it ended (DISC-53: three unit-test checks failed with empty tails).
     const said = text || (result.code === 0 ? "" : `(the check printed nothing and exited ${result.code}${EXIT_MEANING[result.code] ? `: ${EXIT_MEANING[result.code]}` : ""})`);
-    reports.push({ name, cmd, ok: result.code === 0, tail: tailOf(timedOut ? `${said}\ntimed out: the checks budget ran out` : said), ms });
+    const stopNote = result.idle ? `stopped: no output for ${Math.round((opts.idleTimeoutMs ?? 0) / 60_000)} minutes, taken as hung` : "timed out: the checks budget ran out";
+    reports.push({ name, cmd, ok: result.code === 0, tail: tailOf(timedOut ? `${said}\n${stopNote}` : said), ms });
   }
   return { reports, log, aborted: false, ended, ...(missingTool ? { missingTool } : {}) };
 }
@@ -285,6 +286,8 @@ export interface SweepDeps {
   /** The identity git resolves for the repository. A suite that commits needs one and the check container has no gitconfig: it gets this one, and with none the sweep escalates (as Verify does) rather than run as nobody. */
   gitIdentity?: (repoPath: string) => Promise<{ name: string; email: string } | null>;
   timeoutMs?: number;
+  /** How long a sweep check may print nothing before it is stopped as hung (default 10 minutes). */
+  silenceMs?: number;
   /** The commit the card's change starts from; each check gets it as `LUNA_BASE_SHA`, and none gets it when this is absent or answers null. */
   base?: (worktree: string, repoPath: string) => Promise<string | null>;
   /** What the Docker host has; a retry after a memory death gets more memory only when it is known. */
@@ -320,6 +323,11 @@ export interface SweepOutcome {
 }
 
 const SWEEP_TIMEOUT_MS = 30 * 60_000;
+/** How long a sweep check may print nothing before it is stopped as hung (verify.silence_minutes' default). */
+const SWEEP_SILENCE_MS = 10 * 60_000;
+/** The sweep's checks get at least 30 minutes, and the time the repository declares for them (check-budget.ts), never past the 180-minute ceiling. */
+const sweepBudgetMs = (checks: readonly CheckSpec[]): number =>
+  checksBudget({ perCheckMs: checks.map((c) => checkBudgetMs({ declaredMinutes: c.minutes ?? null })), sizeFloorMs: SWEEP_TIMEOUT_MS, ceilingMs: 180 * 60_000 }).budgetMs;
 /** What an exit code says when a check printed nothing. */
 const EXIT_MEANING: Record<number, string> = { 129: "hung up (SIGHUP)", 137: "killed (SIGKILL), most likely out of memory", 143: "terminated (SIGTERM)", 139: "crashed (SIGSEGV)", 134: "aborted (SIGABRT)" };
 
@@ -339,7 +347,7 @@ export async function runSweep(deps: SweepDeps, input: { worktree: string; repoP
   const withBase = { ...input.env, ...baseShaEnv(deps.base ? await deps.base(input.worktree, input.repoPath).catch(() => null) : null) };
   const env = identity ? { ...withBase, GIT_AUTHOR_NAME: identity.name, GIT_AUTHOR_EMAIL: identity.email, GIT_COMMITTER_NAME: identity.name, GIT_COMMITTER_EMAIL: identity.email } : withBase;
   const commands = selected.map(checkCommand);
-  const pass = (list: typeof commands, moreMemory?: ReadonlySet<string>) => runChecks({ ...(moreMemory?.size ? { moreMemory } : {}), commands: list, exec: deps.exec, cwd: input.worktree, ...(input.signal ? { signal: input.signal } : {}), env, services, repoPath: input.repoPath, ...(input.trust ? { trust: input.trust } : {}), stage: "implementing", timeoutMs: deps.timeoutMs ?? SWEEP_TIMEOUT_MS, ...(input.onBlocked ? { onBlocked: input.onBlocked } : {}) });
+  const pass = (list: typeof commands, moreMemory?: ReadonlySet<string>) => runChecks({ ...(moreMemory?.size ? { moreMemory } : {}), commands: list, exec: deps.exec, cwd: input.worktree, ...(input.signal ? { signal: input.signal } : {}), env, services, repoPath: input.repoPath, ...(input.trust ? { trust: input.trust } : {}), stage: "implementing", timeoutMs: deps.timeoutMs ?? sweepBudgetMs(selected), idleTimeoutMs: deps.silenceMs ?? SWEEP_SILENCE_MS, ...(input.onBlocked ? { onBlocked: input.onBlocked } : {}) });
   const signatureOf = (run: CheckRun, name: string): string | null => {
     const end = run.ended?.[name];
     return end ? environmentalSignature(end.code, end.text, end.timedOut) : null;

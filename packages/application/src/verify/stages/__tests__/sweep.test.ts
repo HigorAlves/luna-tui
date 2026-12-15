@@ -83,6 +83,23 @@ describe("runChecks", () => {
     expect(out.reports[1]!.tail).toMatch(/printed nothing and exited 1\b/);
   });
 
+  it("hands each check the silence watchdog, and takes a check stopped for silence as timed out, saying it was hung (an environment stop)", async () => {
+    const asked: Array<number | undefined> = [];
+    const out = await runChecks({
+      commands: [{ name: "pytest", cmd: "pytest", argv: ["pytest"] }],
+      exec: async (_c, _a, options) => (asked.push(options.idleTimeoutMs), { code: 1, stdout: "collected 700 items", stderr: "", idle: true }),
+      cwd: "/w",
+      env: {},
+      stage: "implementing",
+      timeoutMs: 60_000,
+      idleTimeoutMs: 600_000,
+    });
+    expect(asked).toEqual([600_000]);
+    expect(out.ended?.pytest).toMatchObject({ timedOut: true });
+    expect(out.reports[0]!.tail).toMatch(/stopped: no output for 10 minutes, taken as hung/);
+    expect(environmentalSignature(1, "collected 700 items", true)).not.toBeNull();
+  });
+
   it("times each check: its wall time is in the report, in the check's end and in the log", async () => {
     let clock = 1_000;
     const real = Date.now;

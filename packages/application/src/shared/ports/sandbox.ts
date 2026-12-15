@@ -209,7 +209,7 @@ export interface SessionOptions {
   egressAllow?: readonly string[];
 }
 
-export type CheckExecOptions = { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; secrets?: string[]; image?: string; egressAllow?: readonly string[]; trust?: "trusted" | "untrusted"; /** Fractions (0 to 1) of the repository's CPUs and memory this check may take, for one that runs beside another container. */ share?: { cpu: number; memory: number }; /** Verify's own check cache: the names of the variables the repository's tools read for a cache folder, the card's folder (the volume's owner) and which role of Verify's checks this is. */ verifyCache?: { names: readonly string[]; card: string; role: VerifyCacheRole } };
+export type CheckExecOptions = { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; idleTimeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; secrets?: string[]; image?: string; egressAllow?: readonly string[]; trust?: "trusted" | "untrusted"; /** Fractions (0 to 1) of the repository's CPUs and memory this check may take, for one that runs beside another container. */ share?: { cpu: number; memory: number }; /** Verify's own check cache: the names of the variables the repository's tools read for a cache folder, the card's folder (the volume's owner) and which role of Verify's checks this is. */ verifyCache?: { names: readonly string[]; card: string; role: VerifyCacheRole } };
 
 export type VerifyCacheRole = "change" | "base";
 
@@ -357,7 +357,7 @@ export interface SandboxPort {
   /** Runs one stage in a fresh container and deletes it afterwards; the worktree is mounted at /work, the input at /in, the results come back in /out. */
   runSandbox(run: SandboxRun, given?: Partial<RunDeps>): Promise<SandboxResult>;
   /** Runs one command in a check container beside the stage's services. */
-  execInSandbox(run: SandboxExec, options?: { signal?: AbortSignal; timeoutMs?: number }, given?: Partial<RunDeps>): Promise<ExecResult & { blocked?: BlockedRow[] }>;
+  execInSandbox(run: SandboxExec, options?: { signal?: AbortSignal; timeoutMs?: number; idleTimeoutMs?: number }, given?: Partial<RunDeps>): Promise<ExecResult & { blocked?: BlockedRow[] }>;
   /** Starts every service on a fresh network and waits until each one's `ready` line exits 0. */
   startServices(runName: string, services: Record<string, ServiceSpec>, options?: StartOptions): Promise<ServiceSet>;
   /** Makes a run's card network and, when its list has an entry, the proxy on it. Throws `EgressUnsupportedError` when the daemon cannot make the isolated network. */

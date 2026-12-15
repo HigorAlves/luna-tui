@@ -500,7 +500,7 @@ export function sandboxExecArgs(run: SandboxExec): string[] {
  *  docker client; the container is then removed by name, so it never outlives the call. */
 export async function execInSandbox(
   run: SandboxExec,
-  options: { signal?: AbortSignal; timeoutMs?: number } = {},
+  options: { signal?: AbortSignal; timeoutMs?: number; idleTimeoutMs?: number } = {},
   given: Partial<RunDeps> = {},
 ): Promise<ExecResult & { blocked?: BlockedRow[] }> {
   const deps: RunDeps = { ...HOST_DEPS, ...given };
@@ -609,7 +609,7 @@ export function sandboxExecutor(
         ...(verifyCache ? { verifyCache } : {}),
         ...(shared ? { ...(shared.card ? { cardNetwork: shared.card } : {}), servicesUp: true, network: shared.services.network, serviceEnv: shared.services.env, serviceHosts: shared.services.hosts } : {}),
       },
-      { signal: options.signal, timeoutMs: options.timeoutMs },
+      { signal: options.signal, timeoutMs: options.timeoutMs, ...(options.idleTimeoutMs ? { idleTimeoutMs: options.idleTimeoutMs } : {}) },
     );
     return shared ? { ...result, blocked: await shared.fresh(hostRedactor(secrets ?? {})) } : result;
   };
