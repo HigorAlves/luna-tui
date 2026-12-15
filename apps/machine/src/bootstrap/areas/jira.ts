@@ -46,6 +46,8 @@ export interface JiraAreaDeps {
     active?(repoPath: string): Promise<boolean>;
     /** A repository's checkout by `host/owner/name`. */
     resolve(repo: string): Promise<string | null>;
+    /** The repository (`host/owner/name`) of a planner project; null when it has none. */
+    projectRepoOf?(projectId: string): Promise<string | null>;
   };
   publish: {
     /** A ticket whose link was written. */
@@ -124,6 +126,7 @@ export function jiraArea(deps: JiraAreaDeps): JiraArea {
     pipeline,
     start: (id) => deps.pipeline.start(id),
     resolveRepo: deps.repos.resolve,
+    ...(deps.repos.projectRepoOf ? { projectRepoOf: deps.repos.projectRepoOf } : {}),
     checkouts: deps.repos.checkouts,
     repoOf: deps.repos.repoOf,
     locks,

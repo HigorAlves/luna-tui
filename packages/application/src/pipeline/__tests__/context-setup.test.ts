@@ -85,8 +85,8 @@ describe("the repository a Jira project names", () => {
   it("is the one known repository whose luna.yaml names the project", async () => {
     expect(await uniqueRepoForProject("OPS", ["/a", "/b", "/d"], projectOf)).toBe("/b");
   });
-  it("is none when two repositories name it, or none does", async () => {
-    expect(await uniqueRepoForProject("PAY", ["/a", "/b", "/c"], projectOf)).toBeNull();
+  it("is the first of several when one board spans them (an API and its app), and none when none names it", async () => {
+    expect(await uniqueRepoForProject("PAY", ["/a", "/b", "/c"], projectOf)).toBe("/a");
     expect(await uniqueRepoForProject("NOPE", ["/a"], projectOf)).toBeNull();
     expect(await uniqueRepoForProject("PAY", ["/a", "/a"], projectOf)).toBe("/a");
   });

@@ -114,6 +114,8 @@ export interface JiraIssuesOptions {
   start(taskId: string): Promise<{ state: TaskState }>;
   /** A repository's checkout by `host/owner/name`; null when there is none. */
   resolveRepo(repo: string): Promise<string | null>;
+  /** The repository (`host/owner/name`) of a planner project; null when it has none. Without it, an import's project gives no home. */
+  projectRepoOf?(projectId: string): Promise<string | null>;
   /** Every checkout the machine knows, and each one's repository. */
   checkouts(): Promise<string[]>;
   repoOf(repoPath: string): Promise<string | null>;
@@ -299,13 +301,25 @@ export class JiraIssues {
     return [...out.values()].sort((a, b) => a.repo.localeCompare(b.repo));
   }
 
+  /** The home of an issue whose board maps to `mapped`. One board may span several repositories (an API and its app): the card still needs
+   *  one checkout to start in, so it takes the import's project's repository when the board maps it, else the first one with a checkout. The
+   *  plan splits a change that needs several, and triage moves a card whose change belongs to another. Null only when none has a checkout. */
+  private async homeOf(mapped: readonly string[], projectId: string | undefined): Promise<string | null> {
+    if (mapped.length <= 1) return mapped[0] ?? null;
+    const fromProject = projectId ? await this.options.projectRepoOf?.(projectId).catch(() => null) : null;
+    const named = fromProject ? mapped.find((r) => r.toLowerCase() === fromProject.toLowerCase()) : undefined;
+    if (named) return named;
+    for (const repo of mapped) if (await this.options.resolveRepo(repo).catch(() => null)) return repo;
+    return null;
+  }
+
   private async importOne(on: JiraSite, key: string, input: JiraImportInput): Promise<{ task: TaskRow; created: boolean } | { error: string; message: string }> {
     const holder = await this.options.pipeline.findByJiraKey(key, on.site);
     if (holder && !isTerminal(holder.state)) return { task: holder, created: false };
     const pass = on.pass();
     const fetched = await this.issue(on, key);
     const mapped = await this.options.mapping.reposOf(on.site, projectOf(key));
-    const repo = input.repo ?? (mapped.length === 1 ? mapped[0]! : null);
+    const repo = input.repo ?? (await this.homeOf(mapped, input.projectId));
     const repoPath = repo ? await this.options.resolveRepo(repo) : null;
     if (input.repo && !repoPath) return { error: "no_checkout", message: `${input.repo} has no checkout on this machine` };
     // Read with a credential that is not in use any more: no ticket is made of it.

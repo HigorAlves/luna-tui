@@ -42,6 +42,10 @@ export function buildJira(m: Machine): JiraArea {
       repoOf: (repoPath) => m.repoAddressOf(repoPath),
       active: (repoPath) => m.repoActive(repoPath),
       resolve: (repo) => m.checkoutOf(repo),
+      projectRepoOf: async (projectId) => {
+        const row = (await m.projectDirectory.rows()).find((r) => r.id === projectId);
+        return typeof row?.repo === "string" ? row.repo : null;
+      },
     },
     publish: { task: publish, changed: (site) => bus.publish({ type: "jira.changed", site }) },
     intake: {
