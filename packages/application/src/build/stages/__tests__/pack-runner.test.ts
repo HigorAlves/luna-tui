@@ -1631,6 +1631,22 @@ describe("the engine a stage runs on", () => {
       expect(second).toMatchObject({ outcome: "fail", detail: { scopeRed: true, scope: { facts: { undeclared: ["extra.txt"] } } } });
     });
 
+    it("measures the scope from the new base when the sweep moves the card onto the default branch during the run: the default branch's own files are not the card's (DISCOVER-300)", async () => {
+      const ctx = planned();
+      const result = await runners(
+        fakeSandbox(output(), (r) => {
+          // The default branch's commit the card was rebased onto (its luna.yaml, its test setup), then the card's own change on top.
+          writeFileSync(join(r.worktree, "extra.txt"), "x\n");
+          agent(r.worktree, "add", "-A");
+          agent(r.worktree, "commit", "-q", "-m", "develop");
+          ctx.firstInputCommit = agent(r.worktree, "rev-parse", "HEAD");
+          commitFiles("b.txt")(r);
+        }),
+      ).implementing!(ctx);
+      expect(result.detail).not.toHaveProperty("scopeRed");
+      expect(JSON.stringify(result.detail?.scope ?? {})).not.toContain("extra.txt");
+    });
+
     it("never measures the scope from a ref or from a later run's own commit: with no tests commit and no recorded first input commit, a second run fails closed", async () => {
       const first = await runners(fakeSandbox(output(), commitFiles("b.txt", "extra.txt"))).implementing!(planned());
       const again = { ...planned(), runId: "run-2", attempt: 2, task: { ...planned().task, branch: first.workspace!.branch, worktreePath: first.workspace!.worktreePath } } as StageContext;

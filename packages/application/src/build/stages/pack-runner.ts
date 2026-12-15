@@ -878,7 +878,12 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           worktree: workspace.path,
           // The feature route measures the scope over the card's whole change, so a fix run that changes nothing still sees what an earlier run committed: from the vetted tests commit, else the commit the card's first implementing run started from (the machine's own stage_runs row; the first run's own start, read by the host before the container ran). Never from a ref or a later run's commit: with none of them the check fails closed. A route with no plan keeps the run's own commit.
           // The helper is measured from the base it started at, over its one slice's files, and holds none of the implementer's.
-          inputCommit: helperRun ? extra.helper!.base : scopeStart,
+          // Read at each check: the sweep may rebase the card onto the default branch during the run (base red too) and move
+          // context.firstInputCommit; from then on the scope counts from the new base, so the default branch's own files are never the card's.
+          get inputCommit() {
+            if (helperRun) return extra.helper!.base;
+            return !extra.scopeBase && context.firstInputCommit && context.firstInputCommit !== scopeFrom ? context.firstInputCommit : scopeStart;
+          },
           slices: input.plan?.slices ?? [],
           planned: helperRun ? [...extra.helper!.slice.touchpoints] : plannedFiles(input.plan),
           planPresent: helperRun || input.plan != null,
