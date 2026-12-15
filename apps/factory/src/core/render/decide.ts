@@ -76,6 +76,21 @@ export function renderSize(size: SizeContext): string {
 }
 
 /** The split context as text: the origin and its criteria, then each proposed child numbered, then the script's findings. */
+/** The ticket's repositories when the split spans several: with their stack and folders when the machine knows them. Without this list the
+ *  decomposer cannot name a child's `repo`, and every child lands in the card's own repository (GATHERAPP-6). */
+function reposLines(split: SplitContext): string[] {
+  if (!split.repos?.length) return [];
+  const facts = new Map((split.repoFacts ?? []).map((f) => [f.slug.toLowerCase(), f]));
+  return [
+    "The ticket's repositories (each child sets `repo` to one of them):",
+    ...split.repos.map((slug) => {
+      const f = facts.get(slug.toLowerCase());
+      const kind = f?.kind ? ` (${flatLine(f.kind, 200)})` : "";
+      return `- ${flatLine(slug, 200)}${kind}${f?.folders.length ? `: ${f.folders.map((d) => flatLine(d, 200)).join(", ")}` : ""}`;
+    }),
+  ];
+}
+
 export function renderSplit(split: SplitContext): string {
   return [
     `Original: ${flatLine(split.origin.title, 500)}`,
@@ -85,11 +100,14 @@ export function renderSplit(split: SplitContext): string {
     `Files the code map names: ${split.files.map(fileLine).join(", ") || "none"}`,
     `A child is aimed at ${split.limit.target[0]} to ${split.limit.target[1]} changed lines; ${split.limit.hard} is the hard limit; at most ${split.limit.maxChildren} children. Round ${split.round}.`,
     ...(split.planSteps?.length ? ["The plan that was over the limit, step by step:", ...split.planSteps.map((s, i) => `- Step ${i + 1}: ${flatLine(s.description, 300)} (files: ${s.files.map((f) => flatLine(f, 300)).join(", ") || "none"}; about ${s.est_loc} lines)`)] : []),
+    ...reposLines(split),
     "Children:",
     ...split.children.flatMap((c, i) => [
       `Child ${i + 1}: ${flatLine(c.title, 200)}`,
+      ...(split.repos?.length ? [`  repo: ${c.repo ? flatLine(c.repo, 200) : "none"}`] : []),
       `  goal: ${flatLine(c.goal, 1000)}`,
       `  criteria: ${c.acceptance_criteria.map((a) => flatLine(a, 300)).join(" | ")}`,
+      ...(c.files_hint.length ? [`  files: ${c.files_hint.map((f) => flatLine(f, 300)).join(", ")}`] : []),
       `  covers: ${c.covers.join(", ") || "none"}`,
       `  est_loc: ${c.est_loc}`,
       `  depends_on: ${c.depends_on.join(", ") || "none"}`,

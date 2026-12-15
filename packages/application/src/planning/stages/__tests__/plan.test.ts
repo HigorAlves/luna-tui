@@ -1022,7 +1022,7 @@ describe("planStage's split exit", () => {
   });
 
   describe("a ticket whose Jira project spans repositories", () => {
-    const candidates = [{ slug: "acme/app", path: "/dev/app", folders: ["web"] }, { slug: "acme/backend", path: null, folders: [] }];
+    const candidates = [{ slug: "acme/app", path: "/dev/app", folders: ["web"], kind: "Node: next" }, { slug: "acme/backend", path: null, folders: [], kind: "" }];
     const perRepo = { children: [part({ covers: ["C1"], order: 1, repo: "acme/backend" }), part({ covers: ["C2"], depends_on: [1], order: 2, repo: "acme/app" })] };
 
     it("shows the planner the repositories, and splits a plan that changes two of them whatever its size, one part per repository", async () => {
@@ -1030,6 +1030,14 @@ describe("planStage's split exit", () => {
       const result = await t.run(context({ task: twoCriteria }));
       expect(t.decomposed[0]!.context.repos).toEqual(["acme/app", "acme/backend"]);
       expect(result.detail).toMatchObject({ outcome: "split", split: { via: "cards", repos: [{ slug: "acme/app", path: "/dev/app" }, { slug: "acme/backend", path: null }], children: [{ repo: "acme/backend" }, { repo: "acme/app" }] } });
+    });
+
+    it("gives the decomposer each repository's folders and stack, and puts a part with no repo in the repository its folders name (GATHERAPP-6)", async () => {
+      const unnamed = { children: [part({ covers: ["C1"], order: 1, repo: "acme/backend" }), part({ covers: ["C2"], depends_on: [1], order: 2, files_hint: ["web/billing/Modal.tsx"] })] };
+      const t = withSplit({ size: sizeAnswer(2), plan: planned({ repos: ["acme/app", "acme/backend"] }), split: unnamed, repos: board });
+      const result = await t.run(context({ task: { ...twoCriteria, repoPath: "/dev/backend" } as unknown as TaskRow }));
+      expect(t.decomposed[0]!.context.repoFacts).toEqual([{ slug: "acme/app", folders: ["web"], kind: "Node: next" }, { slug: "acme/backend", folders: ["routes"], kind: "Python: flask" }]);
+      expect(result.detail).toMatchObject({ outcome: "split", split: { children: [{ repo: "acme/backend" }, { repo: "acme/app" }], repos: [{ slug: "acme/app", path: "/dev/app", folders: ["web"], kind: "Node: next" }, { slug: "acme/backend" }] } });
     });
 
     it("splits one plan whose steps reach another repository although the planner named no `repos` (GR-1606)", async () => {
@@ -1055,7 +1063,7 @@ describe("planStage's split exit", () => {
       expect(result.detail).toMatchObject({ home: "acme/backend" });
     });
 
-    const board = [{ slug: "acme/app", path: "/dev/app", folders: ["web"] }, { slug: "acme/backend", path: "/dev/backend", folders: ["routes"] }];
+    const board = [{ slug: "acme/app", path: "/dev/app", folders: ["web"], kind: "Node: next" }, { slug: "acme/backend", path: "/dev/backend", folders: ["routes"], kind: "Python: flask" }];
     const onApp = { ...twoCriteria, repoPath: "/dev/app" } as unknown as TaskRow;
     const whichRepo: StageResult = {
       outcome: "needs_input",

@@ -728,10 +728,10 @@ function dependencyChangesText(parts: StageInput["context"]["dependencyChanges"]
   return parts.map((p) => [`#### ${p.repo} (${p.pr})`, p.summary, "```diff", p.diff || "(the diff could not be read)", "```"].join("\n")).join("\n\n");
 }
 
-/** The ticket's repositories, one line each with its top-level folders; none for a one-repository ticket. */
+/** The ticket's repositories, one line each with its stack and top-level folders; none for a one-repository ticket. */
 function reposText(repos: NonNullable<StageInput["context"]["plan"]>["repos"]): string {
   if (!repos?.length) return NONE;
-  return repos.map((r) => `- ${r.slug}: ${r.folders.length ? r.folders.join(", ") : "(no checkout on the machine)"}`).join("\n");
+  return repos.map((r) => `- ${r.slug}${r.kind ? ` (${r.kind})` : ""}: ${r.folders.length ? r.folders.join(", ") : "(no checkout on the machine)"}`).join("\n");
 }
 
 function mapText(map: NonNullable<StageInput["context"]["plan"]>["map"]): string {

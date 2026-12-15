@@ -445,7 +445,7 @@ export async function buildRealStages(
   agents.triage = async (context: StageContext) => {
     const repos = planDecisions?.repos ? await planDecisions.repos.candidates(context.task).catch(() => []) : [];
     if (repos.length < 2) return runAgent(deps, context, "triage");
-    const plan = { record: context.task.record ?? null, brief: "", criteria: context.task.criteria, assumptions: [], slices: [], repos: repos.map(({ slug, folders }) => ({ slug, folders })) };
+    const plan = { record: context.task.record ?? null, brief: "", criteria: context.task.criteria, assumptions: [], slices: [], repos: repos.map(({ slug, folders, kind }) => ({ slug, folders, ...(kind ? { kind } : {}) })) };
     return runAgent(deps, context, "triage", { plan });
   };
   const publishByPolicy = publishChosen(async (repoPath) => (await policies.for(repoPath)).factory.evidence.storage, { fs: Container.get(FS), evidenceStorage: Container.get(EVIDENCE_STORAGE) });

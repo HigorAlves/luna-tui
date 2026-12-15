@@ -1,5 +1,5 @@
 // The pipeline and what listens to it: the event stream, the replies on a card's thread, the Jira sync and the clocks.
-import { readdir } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { ENTITY_NAMES, FACTORY_DEFAULTS, SlackSettings, patchSlackSettings } from "@hardness/contracts";
 import { removeRunNetwork } from "@hardness/adapters/docker";
 import { sweepRunSecrets } from "@hardness/adapters/docker";
@@ -37,6 +37,7 @@ import { SlaClocks } from "@hardness/application/inbox";
 import { ThreadReplies } from "@hardness/application/slack";
 import type { EventRow } from "@hardness/domain/tasks";
 import { GITHUB_HOST } from "@hardness/domain/projects";
+import { repoKindOf } from "@hardness/domain/pipeline";
 import { ticketStores } from "./areas/tickets.ts";
 import { buildJira } from "./jira.ts";
 import { slackItemId } from "@hardness/domain/slack";
@@ -263,6 +264,13 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
           .filter((d) => d.isDirectory() && !d.name.startsWith(".") && d.name !== "node_modules")
           .map((d) => d.name)
           .sort(),
+      // What the repository is built with, from its root, so the planner can tell the backend from the frontend (GATHERAPP-6).
+      kind: async (path) => {
+        const files = (await readdir(path, { withFileTypes: true })).filter((d) => d.isFile()).map((d) => d.name);
+        const read = (name: string) => readFile(join(path, name), "utf8").catch(() => "");
+        const python = files.some((f) => ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"].includes(f)) ? (await Promise.all(["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"].map(read))).join("\n") : null;
+        return repoKindOf({ files, packageJson: files.includes("package.json") ? await read("package.json") : null, python });
+      },
     }),
   };
   // The same candidates move a card triage finds out of scope for its repository, instead of archiving it.

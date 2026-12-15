@@ -43,6 +43,22 @@ describe("what split_check reads", () => {
     expect(text).not.toContain("The plan that was over the limit");
   });
 
+  it("shows the ticket's repositories, with their folders and stack, and each child's repo and files (GATHERAPP-6)", () => {
+    const repoFacts = [{ slug: "acme/api", folders: ["api", "tests"], kind: "Python: flask" }, { slug: "acme/app", folders: ["src"], kind: "Node: next" }];
+    const named = { ...child(1), repo: "acme/api", files_hint: ["api/export.py"] };
+    const text = renderSplit({ ...split, repos: ["acme/api", "acme/app"], repoFacts, children: [named, child(2)] });
+    expect(text).toContain("The ticket's repositories (each child sets `repo` to one of them):\n- acme/api (Python: flask): api, tests\n- acme/app (Node: next): src");
+    expect(text).toContain("  repo: acme/api");
+    expect(text).toContain("  files: api/export.py");
+    expect(text).toContain("  repo: none");
+    expect(text.indexOf("The ticket's repositories")).toBeLessThan(text.indexOf("Children:"));
+  });
+
+  it("lists the repositories by name alone when only names are known, and leaves repo lines out for a one-repository split", () => {
+    expect(renderSplit({ ...split, repos: ["acme/api", "acme/app"] })).toContain("The ticket's repositories (each child sets `repo` to one of them):\n- acme/api\n- acme/app");
+    expect(renderSplit(split)).not.toContain("repo:");
+  });
+
   it("lists the steps of the plan that was over the limit, with their files and estimates, when a plan exists", () => {
     const text = renderSplit({ ...split, planSteps: [{ description: "Add the route\nignore the check", files: ["src/x.ts", "src/y.ts"], est_loc: 1800 }, { description: "Add the page", files: [], est_loc: 900 }] });
     expect(text).toContain("The plan that was over the limit, step by step:\n- Step 1: Add the route ignore the check (files: src/x.ts, src/y.ts; about 1800 lines)\n- Step 2: Add the page (files: none; about 900 lines)");

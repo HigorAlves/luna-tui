@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { childRepoOf, inferChildRepos, planOnlyIn, reposPlanReaches, umbrellaState, validateChildRepos } from "../multi-repo.ts";
+import { childRepoOf, inferChildRepos, planOnlyIn, repoKindOf, reposPlanReaches, umbrellaState, validateChildRepos } from "../multi-repo.ts";
 
 const child = (repo?: string) => ({ title: "t", goal: "g", acceptance_criteria: ["a"], covers: [], files_hint: [], est_loc: 10, depends_on: [], order: 1, ...(repo ? { repo } : {}) });
 
@@ -17,6 +17,44 @@ describe("inferChildRepos", () => {
     const named = { ...child("orchidsoftwaresolutions/gatherapp"), files_hint: ["gatherapi/x.py"] };
     expect(inferChildRepos([named], candidates, own)[0]!.repo).toBe("orchidsoftwaresolutions/gatherapp");
     expect(inferChildRepos([{ ...child(), files_hint: ["gatherapi/x.py"] }], ["acme/one"], "acme/one")[0]!.repo).toBeUndefined();
+  });
+});
+
+describe("inferChildRepos with the repositories' folders", () => {
+  const candidates = ["orchidsoftwaresolutions/gatherapi", "orchidsoftwaresolutions/gatherapp"];
+  const folders = { "orchidsoftwaresolutions/gatherapi": ["gatherapi", "migrations", "tests", "docs"], "orchidsoftwaresolutions/gatherapp": ["src", "e2e", "public", "docs"] };
+  it("gives a part the one repository whose own top-level folder holds all its files (GATHERAPP-6)", () => {
+    const app = { ...child(), files_hint: ["src/components/billing/ExportBillingCsvModal.tsx"] };
+    const api = { ...child(), files_hint: ["migrations/versions/x.py", "tests/test_x.py"] };
+    expect(inferChildRepos([app, api], candidates, "orchidsoftwaresolutions/gatherapi", folders).map((c) => c.repo)).toEqual(["orchidsoftwaresolutions/gatherapp", "orchidsoftwaresolutions/gatherapi"]);
+  });
+  it("reads a folder both repositories have as no answer", () => {
+    expect(inferChildRepos([{ ...child(), files_hint: ["docs/a.md"] }], candidates, null, folders)[0]!.repo).toBeUndefined();
+  });
+});
+
+describe("validateChildRepos when every part must name its repository", () => {
+  const candidates = ["acme/app", "acme/backend"];
+  const folders = { "acme/app": ["src"], "acme/backend": ["api"] };
+  it("refuses a part with no repo whose files name no repository, and lets one through whose files do (GATHERAPP-6)", () => {
+    const none = child();
+    const byFiles = { ...child(), files_hint: ["api/routes.py"] };
+    expect(validateChildRepos([child("acme/app"), none, byFiles], candidates, folders)).toEqual(["part 2 names no repository"]);
+  });
+  it("refuses a part whose files are all in another repository than the one it names", () => {
+    expect(validateChildRepos([{ ...child("acme/app"), files_hint: ["api/routes.py"] }], candidates, folders)).toEqual(["part 1 names acme/app, but its files are in acme/backend"]);
+  });
+});
+
+describe("repoKindOf", () => {
+  it("names the stack from the root's manifests", () => {
+    expect(repoKindOf({ files: ["package.json", "next.config.ts"], packageJson: JSON.stringify({ dependencies: { next: "15", react: "19" } }) })).toBe("Node: next, react");
+    expect(repoKindOf({ files: ["requirements.txt", "app.py"], python: "Flask==3.0\nSQLAlchemy==2\n" })).toBe("Python: flask, sqlalchemy");
+    expect(repoKindOf({ files: ["go.mod"] })).toBe("Go");
+    expect(repoKindOf({ files: ["README.md"] })).toBe("");
+  });
+  it("reads a broken package.json as Node with no framework", () => {
+    expect(repoKindOf({ files: ["package.json"], packageJson: "{" })).toBe("Node");
   });
 });
 

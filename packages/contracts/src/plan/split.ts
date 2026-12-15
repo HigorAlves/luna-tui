@@ -49,5 +49,8 @@ export const SplitContext = z.object({
   planSteps: z.array(z.object({ description: z.string().max(500), files: z.array(z.string().max(300)).max(20), est_loc: z.number() })).max(30).optional(),
   /** The ticket's repositories (`owner/name`) when it spans several: each child names the one it changes in `repo`. */
   repos: z.array(z.string().max(200)).max(10).optional(),
+  /** What each of those repositories is: its top-level folders and the stack its root names (`Python: flask`), so the decomposer can tell a
+   *  backend part from a frontend one (GATHERAPP-6). */
+  repoFacts: z.array(z.object({ slug: z.string().max(200), folders: z.array(z.string().max(200)).max(40), kind: z.string().max(200).optional() })).max(10).optional(),
 });
 export type SplitContext = z.infer<typeof SplitContext>;

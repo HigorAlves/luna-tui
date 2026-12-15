@@ -400,7 +400,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     };
     const mapPart = () => (map ? { map } : {});
     const candidates = (await deps.repos?.candidates(task).catch(() => [])) ?? [];
-    const reposPart = () => (candidates.length > 1 ? { repos: candidates.map((c) => ({ slug: c.slug, folders: c.folders })) } : {});
+    const reposPart = () => (candidates.length > 1 ? { repos: candidates.map((c) => ({ slug: c.slug, folders: c.folders, ...(c.kind ? { kind: c.kind } : {}) })) } : {});
     /** One retry per stage run for a planner or designer that asks which repository of the board the ticket belongs in (GATHERAPP-6). */
     let repoRetried = false;
     /** The note for the planner when a pack's questions ask which repository to use; null keeps the question for the person. */
@@ -492,7 +492,7 @@ export function planStage(deps: PlanDeps): StageRunner {
                 limits: sizeLimit,
                 ...(sentBackNote ? { note: sentBackNote } : {}),
                 ...(planSteps.length > 0 ? { planSteps } : {}),
-                ...(repos.length > 0 ? { repos: repos.map((r) => r.slug) } : {}),
+                ...(repos.length > 0 ? { repos: repos.map((r) => r.slug), repoFacts: repos.map((r) => ({ slug: r.slug, folders: r.folders, ...(r.kind ? { kind: r.kind } : {}) })) } : {}),
               },
             )
           : null;
@@ -511,7 +511,7 @@ export function planStage(deps: PlanDeps): StageRunner {
         }${ok && objections.length > 0 ? ". The split check objects: read why before you approve" : ""}`,
         ...(!ok ? { reason: reason ?? (looked as { reason: string }).reason } : {}),
         ...(looked
-          ? { split: { ...(looked.ok ? { children: inferChildRepos(looked.children, repos.map((r) => r.slug), repos.find((r) => r.path === task.repoPath)?.slug ?? null), rounds: looked.rounds, judged: looked.judged, ...(objections.length > 0 ? { issues: objections } : {}), via: repos.length > 0 ? "cards" : ((await split.via?.(task).catch(() => "cards" as const)) ?? "cards") } : { children: looked.children, issues: looked.issues, rounds: looked.rounds }), ...(repos.length > 0 ? { repos: repos.map(({ slug, path }) => ({ slug, path })) } : {}) } }
+          ? { split: { ...(looked.ok ? { children: inferChildRepos(looked.children, repos.map((r) => r.slug), repos.find((r) => r.path === task.repoPath)?.slug ?? null, Object.fromEntries(repos.map((r) => [r.slug, r.folders]))), rounds: looked.rounds, judged: looked.judged, ...(objections.length > 0 ? { issues: objections } : {}), via: repos.length > 0 ? "cards" : ((await split.via?.(task).catch(() => "cards" as const)) ?? "cards") } : { children: looked.children, issues: looked.issues, rounds: looked.rounds }), ...(repos.length > 0 ? { repos: repos.map(({ slug, path, folders, kind }) => ({ slug, path, folders, ...(kind ? { kind } : {}) })) } : {}) } }
           : { split: { children: [], issues: [], rounds: 0 } }),
         size,
         risk,
