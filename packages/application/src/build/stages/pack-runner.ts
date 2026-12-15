@@ -1556,6 +1556,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         criteria: list(answer?.criteria, task.criteria),
         ...(typeof answer?.reply === "string" ? { reply: answer.reply } : {}),
         ...(typeof answer?.archiveReason === "string" ? { archiveReason: answer.archiveReason } : {}),
+        ...(Array.isArray(answer?.repos) ? { repos: answer.repos.filter((r: unknown): r is string => typeof r === "string").slice(0, 10) } : {}),
       },
     });
   }

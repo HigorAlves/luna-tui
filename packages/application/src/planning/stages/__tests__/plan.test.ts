@@ -1043,6 +1043,18 @@ describe("planStage's split exit", () => {
       expect(result.detail).toMatchObject({ outcome: "split", split: { via: "cards" } });
     });
 
+    it("does not split a plan entirely for the board's other repository: it names that one as the card's home (GATHERAPP-6)", async () => {
+      const steps = [
+        { title: "backend: add the QuickBooks columns", est_loc: 30, touchpoints: ["backend/routes/billing.py"], acceptance: ["a"] },
+        { title: "Test the export", est_loc: 20, touchpoints: ["backend/tests/test_export.py"], acceptance: ["b"] },
+      ];
+      const t = withSplit({ size: sizeAnswer(2), plan: planned({ steps }), split: perRepo, repos: candidates });
+      const result = await t.run(context({ task: { ...twoCriteria, repoPath: "/dev/app" } as unknown as TaskRow }));
+      expect(t.decomposed).toHaveLength(0);
+      expect(result.detail).not.toMatchObject({ outcome: "split" });
+      expect(result.detail).toMatchObject({ home: "acme/backend" });
+    });
+
     it("plans as before when the plan changes one repository, or the ticket has no candidates", async () => {
       expect((await withSplit({ size: sizeAnswer(2), plan: planned({ repos: ["acme/app"] }), repos: candidates }).run(context({ task: twoCriteria }))).detail).not.toMatchObject({ outcome: "split" });
       expect((await withSplit({ size: sizeAnswer(2), plan: planned({ repos: ["acme/app", "acme/backend"] }) }).run(context({ task: twoCriteria }))).detail).not.toMatchObject({ outcome: "split" });

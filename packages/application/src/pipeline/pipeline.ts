@@ -31,7 +31,7 @@ import { type CardFieldsInput, MAX_FOLLOWERS, MAX_LINKS, appendSource, cardField
 import { approvedPlan, childRepoOf, inferChildRepos, splitFacts, splitOutline, validateChildRepos } from "@hardness/domain/pipeline";
 import { namesSlack } from "@hardness/domain/slack";
 import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "@hardness/domain/pipeline";
-import { type RerouteCandidate, rerouteChoice, triageVerdicts } from "@hardness/domain/planning";
+import { type RerouteCandidate, homeFromTriage, rerouteChoice, triageVerdicts } from "@hardness/domain/planning";
 import { RerouteChoiceError } from "@hardness/domain/tasks";
 import { packForState, packStates } from "@hardness/domain/agents";
 import { LocalSessionError, type PipelineEvent, type Step, TransitionError, transition } from "@hardness/domain/tasks";
@@ -1828,6 +1828,27 @@ export class Pipeline {
     await this.store.updateTask(task.id, { repoPath: to, repo: await this.addressOf(to), branch: null, worktreePath: null });
     await this.log(task.id, "card.rerouted", { from: task.repoPath, to, slug: choice.to.slug, why: "out of scope for its repository" });
     return this.dispatch(task.id, { type: "sent_back", from: "triage" }, { decision: { ...record, response: { ...record.response, reroutedTo: choice.to.slug } } });
+  }
+
+  /** A card whose Jira board spans several repositories goes, before its plan, to the one other repository triage names (`repos`,
+   *  homeFromTriage); several stay for the plan to split. Its triage checkout belongs to the old repository and goes. */
+  private async homeFromTriage(id: string, result: StageResult): Promise<void> {
+    const named = Array.isArray(result.detail?.repos) ? result.detail.repos.filter((r): r is string => typeof r === "string") : [];
+    const outcome = typeof result.detail?.outcome === "string" ? result.detail.outcome : "plan";
+    if (named.length === 0 || outcome !== "plan") return;
+    await this.moveHome(id, named, "triage names it as the repository the change belongs to");
+  }
+
+  /** Moves a card with no commits of its own to the one other repository of its board that `named` names (homeFromTriage); anything else stays. */
+  private async moveHome(id: string, named: string[], why: string): Promise<void> {
+    if (!this.reroute) return;
+    const task = await this.get(id);
+    const candidates = await this.reroute.candidates(task).catch(() => [] as RerouteCandidate[]);
+    const to = homeFromTriage({ current: task.repoPath, candidates, named });
+    if (!to) return;
+    if (task.worktreePath) await this.removeWorktree(task.id);
+    await this.store.updateTask(id, { repoPath: to.path, repo: await this.addressOf(to.path!), branch: null, worktreePath: null });
+    await this.log(id, "card.rerouted", { from: task.repoPath, to: to.path, slug: to.slug, why });
   }
 
   /** Context setup: the repository, project, owners and history of the card, by script, stored on it. A failure leaves the card as it was. */
@@ -3754,6 +3775,10 @@ export class Pipeline {
           if (fallback) continue;
         }
         tried.clear();
+        // Triage named the one repository of the card's board the change belongs to, and it is another: the card moves there before its plan.
+        if (stage === "triage" && result.outcome === "pass") await this.homeFromTriage(id, result);
+        // The plan is entirely for one other repository of the board: the card moves there before its gate.
+        if (stage === "test_design" && result.outcome === "pass" && typeof result.detail?.home === "string") await this.moveHome(id, [result.detail.home], "the plan is entirely for that repository");
         // A second scope red on the same card escalates with the reason the machine knows (undeclared_scope); the first got one fix pass.
         const secondScopeRed = stage === "implementing" && result.outcome === "fail" && result.detail?.scopeRed === true && (await this.scopeReds(id)) >= 2;
         // The watch ended the run for want of progress (RFC 0014): like the loop guard's stop, a retry would be the same run again, so it goes to the gate now, with its own suggestion.

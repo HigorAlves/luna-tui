@@ -234,6 +234,7 @@ jira:                                     # how this repo's tasks talk to Jira (
   site: acme.atlassian.net                # which connected site; left out: the only one, else the one site that has `project` (two that have it: none, set it)
   project: PLAT                           # where `J` creates issues; also the default for intake
                                           # two repositories with the same site and project: a ticket of it may be split into one part per repository (architecture.md)
+                                          # one board may span several repositories: an issue gets a home (the import project's repository, else the first mapped one), and triage or the plan moves it
   intake:
     jql: 'project = PLAT AND labels = luna AND status = Ready'
     every: 5m                             # the poll; each new issue goes through the jira_intake pack first

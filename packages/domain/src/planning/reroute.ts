@@ -20,4 +20,14 @@ export function rerouteChoice(input: { current: string | null; candidates: reado
   return named.length === 1 ? { kind: "move", to: named[0]! } : { kind: "ask", choices: others.map((c) => c.slug) };
 }
 
+/** The repository a card moves to before its plan: the one repository triage names in `repos`, when its board spans several and that one is
+ *  another with a checkout (GATHERAPP-6). Its own, several (the plan splits them), none, an unknown one or one with no checkout keep the card. */
+export function homeFromTriage(input: { current: string | null; candidates: readonly RerouteCandidate[]; named: readonly string[] }): RerouteCandidate | null {
+  const shortOf = (slug: string) => (slug.split("/").at(-1) ?? slug).toLowerCase();
+  const hits = input.candidates.filter((c) => input.named.some((n) => n.toLowerCase() === c.slug.toLowerCase() || shortOf(n) === shortOf(c.slug)));
+  if (hits.length !== 1 || input.named.length !== 1) return null;
+  const to = hits[0]!;
+  return to.path !== null && to.path !== input.current ? to : null;
+}
+
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

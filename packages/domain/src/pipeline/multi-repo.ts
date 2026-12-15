@@ -9,6 +9,23 @@ export function childRepoOf(child: Pick<SplitChild, "repo">, candidates: readonl
   return candidates.find((c) => c.toLowerCase() === wanted) ?? null;
 }
 
+/** The one other repository a plan is entirely for: every step reaches it (a title `gatherapi: …` or a file under `gatherapi/`) and none stays
+ *  in the card's own (a step that names no repository counts as the card's own). The card moves there instead of being split. Null otherwise. */
+export function planOnlyIn(steps: readonly PlanStepFiles[], candidates: readonly string[], own: string | null): string | null {
+  if (candidates.length < 2 || !own || steps.length === 0) return null;
+  const shortOf = (slug: string) => (slug.split("/").at(-1) ?? slug).toLowerCase();
+  const others = candidates.filter((c) => shortOf(c) !== shortOf(own));
+  const reachOf = (step: PlanStepFiles): string | null => {
+    const head = (step.title ?? step.description ?? "").trim().toLowerCase().replace(/^`/, "");
+    const files = [...(step.touchpoints ?? []), ...(step.files ?? [])].map((f) => f.replace(/^(\.\/)+/, "").toLowerCase());
+    return others.find((o) => head.startsWith(`${shortOf(o)}:`) || head.startsWith(`${shortOf(o)}\`:`) || (files.length > 0 && files.every((f) => f.startsWith(`${shortOf(o)}/`)))) ?? null;
+  };
+  const reached = steps.map(reachOf);
+  if (reached.some((r) => r === null)) return null;
+  const distinct = [...new Set(reached)];
+  return distinct.length === 1 ? distinct[0]! : null;
+}
+
 /** A split across repositories whose parts name no `repo`: each such part gets the candidate its files start with (`gatherapi/routes/…` in
  *  gatherapi), else the card's own repository, so no part lands in the wrong checkout. A part that names one keeps it; a split over one
  *  repository is left as it is. */

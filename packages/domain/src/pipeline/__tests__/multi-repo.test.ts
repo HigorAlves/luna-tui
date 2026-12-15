@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { childRepoOf, inferChildRepos, reposPlanReaches, umbrellaState, validateChildRepos } from "../multi-repo.ts";
+import { childRepoOf, inferChildRepos, planOnlyIn, reposPlanReaches, umbrellaState, validateChildRepos } from "../multi-repo.ts";
 
 const child = (repo?: string) => ({ title: "t", goal: "g", acceptance_criteria: ["a"], covers: [], files_hint: [], est_loc: 10, depends_on: [], order: 1, ...(repo ? { repo } : {}) });
 
@@ -81,5 +81,20 @@ describe("reposPlanReaches", () => {
 
   it("finds nothing for a ticket with one repository", () => {
     expect(reposPlanReaches([{ title: "gatherapi: x", touchpoints: ["gatherapi/a.py"] }], [own], own)).toEqual([]);
+  });
+});
+
+describe("planOnlyIn", () => {
+  const candidates = ["orchidsoftwaresolutions/gatherapi", "orchidsoftwaresolutions/gatherapp"];
+  const own = "orchidsoftwaresolutions/gatherapp";
+  it("is the other repository when every step reaches it and none is the card's own (GATHERAPP-6: a backend change taken in on the app)", () => {
+    const steps = [{ title: "gatherapi: add the QuickBooks columns", touchpoints: ["gatherapi/routes/billing.py"] }, { title: "Test the export", touchpoints: ["gatherapi/tests/test_export.py"] }];
+    expect(planOnlyIn(steps, candidates, own)).toBe("orchidsoftwaresolutions/gatherapi");
+  });
+
+  it("is none when a step stays in the card's own repository, or a step names no repository at all", () => {
+    expect(planOnlyIn([{ title: "gatherapi: send source", touchpoints: ["gatherapi/x.py"] }, { title: "gatherapp: show it", touchpoints: ["src/x.ts"] }], candidates, own)).toBeNull();
+    expect(planOnlyIn([{ title: "Show the source", touchpoints: ["src/x.ts"] }], candidates, own)).toBeNull();
+    expect(planOnlyIn([{ title: "gatherapi: x", touchpoints: ["gatherapi/x.py"] }], ["acme/one"], "acme/one")).toBeNull();
   });
 });

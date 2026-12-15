@@ -441,6 +441,13 @@ export async function buildRealStages(
   const verifyPack = (context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string; detectedChecks?: CheckSpec[] }) =>
     runAgent(deps, context, "verifying", { ...(extra?.blastRadius?.length ? { blastRadius: extra.blastRadius } : {}), ...(extra?.coverage ? { coverage: extra.coverage } : {}), ...(extra?.image ? { image: extra.image } : {}), ...(extra?.detectedChecks?.length ? { detectedChecks: extra.detectedChecks } : {}) });
   const agents = agentRunners(deps);
+  // Triage reads the ticket's repositories when its Jira board spans several, and names the ones the change belongs to.
+  agents.triage = async (context: StageContext) => {
+    const repos = planDecisions?.repos ? await planDecisions.repos.candidates(context.task).catch(() => []) : [];
+    if (repos.length < 2) return runAgent(deps, context, "triage");
+    const plan = { record: context.task.record ?? null, brief: "", criteria: context.task.criteria, assumptions: [], slices: [], repos: repos.map(({ slug, folders }) => ({ slug, folders })) };
+    return runAgent(deps, context, "triage", { plan });
+  };
   const publishByPolicy = publishChosen(async (repoPath) => (await policies.for(repoPath)).factory.evidence.storage, { fs: Container.get(FS), evidenceStorage: Container.get(EVIDENCE_STORAGE) });
   const saveEvidence = (taskId: string, pack: EvidencePack) => evidenceDeps.save(taskId, { evidence: pack });
   const evidenceStore = new EvidenceStore(config.stateDir, Container.get(FS));

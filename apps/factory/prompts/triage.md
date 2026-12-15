@@ -51,6 +51,11 @@ If the block lists related tickets from the duplicate check, name them in `reaso
 
 {{> project-context}}
 
+### The ticket's repositories
+{{context.plan.repos}}
+
+When this list is not `(none)`, the ticket's Jira board spans these repositories (an API and its app, for example), each with its top-level folders. The worktree is only the card's own repository. Name in `repos` the ones the change belongs to.
+
 ## Procedure
 1. Read only what you need to say where the change goes and how the repository tests it.
 2. Search for related tickets with the `card_search` tool. It returns the ids, titles and states of tickets from the same source, never their text. When one is related, write `related to ticket <id>` in `record.reason`.
@@ -78,6 +83,7 @@ If the block lists related tickets from the duplicate check, name them in `reaso
 - `outcome`: `plan`, `conversation` or `archive`. Leave it out for `plan`.
 - `reply`: for `conversation`, the text of the reply.
 - `archiveReason`: for `archive`, one of `duplicate`, `out_of_scope`, `stale` or `not_actionable`.
+- `repos[]`: only when the ticket's repositories are listed. Give the `owner/name` of each one the change belongs to: one, or several when the change needs each of them. A change that belongs only to another repository is not `archive`: name that repository.
 
 The suggestions are for the person. The machine does not apply them.
 - `suggestEstimateMinutes`: the effort for one engineer in minutes, with the code review. Give a whole number from 15 to 2400. Use the size and the code that you read. Leave it out when you cannot estimate.

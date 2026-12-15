@@ -192,6 +192,9 @@ export const TriageAnswer = z.object({
   reply: z.string().optional(),
   /** For `archive`. */
   archiveReason: z.enum(["duplicate", "out_of_scope", "stale", "not_actionable"]).optional(),
+  /** When the stage lists the ticket's repositories (its Jira board spans several): the ones (`owner/name`) the change belongs to. One other
+   *  than the card's own moves the card there before the plan; several are planned as a split. */
+  repos: z.array(z.string().max(200)).max(10).optional(),
   /** A realistic effort for ONE engineer, review included, in minutes (15 to 2400), grounded in the size bucket and the code map. Information only: the machine range-checks it and never fails the stage over it. */
   suggestEstimateMinutes: z.number().optional(),
   /** Up to three labels, chosen only from the project's labels the stage lists; the machine drops any other and never creates one. */

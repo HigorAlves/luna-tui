@@ -145,6 +145,27 @@ describe("a card out of scope for its repository moves to another repository of 
     expect((await pipeline.decide(task.id, "approved", "move it to gatherweb")).state).not.toBe("archived");
     expect((await pipeline.get(task.id)).repoPath).toBe(web);
   });
+
+  it("moves a card of a board that spans several repositories to the one triage names, before its plan (GATHERAPP-6)", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }] });
+    stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", repos: ["orchid/gatherapi"] } });
+    const task = await pipeline.createTask({ title: "Billing CSV export", criteria: ["the export matches QuickBooks"], repoPath: app });
+    await pipeline.start(task.id);
+    expect((await pipeline.get(task.id)).repoPath).toBe(api);
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "card.rerouted")?.payload).toMatchObject({ from: app, to: api });
+    expect((await stagesRun(task.id)).slice(0, 2)).toEqual(["triage", "test_design"]);
+  });
+
+  it("keeps the card where it is when triage names several of its board's repositories: the plan splits them", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }] });
+    stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", repos: ["orchid/gatherapi", "orchid/gatherapp"] } });
+    const task = await pipeline.createTask({ title: "Release forms source", criteria: ["each row shows its source"], repoPath: app });
+    await pipeline.start(task.id);
+    expect((await pipeline.get(task.id)).repoPath).toBe(app);
+    expect((await pipeline.events(task.id)).some((e) => e.kind === "card.rerouted")).toBe(false);
+  });
 });
 
 describe("creating and starting", () => {

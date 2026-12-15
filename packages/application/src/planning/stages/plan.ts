@@ -55,7 +55,7 @@ import type { DesignBudget } from "@hardness/domain/e2e";
 import { designSpecDue } from "@hardness/domain/planning";
 import { type DecomposeInput, decompositionLoop } from "./decompose.ts";
 import type { CandidateRepo } from "../candidate-repos.ts";
-import { childRepoOf, inferChildRepos, type PlanStepFiles, reposPlanReaches } from "@hardness/domain/pipeline";
+import { childRepoOf, inferChildRepos, type PlanStepFiles, planOnlyIn, reposPlanReaches } from "@hardness/domain/pipeline";
 import { designRun } from "@application/e2e/stages/design-run.ts";
 import { type SizeDecision, sizeAssessment, sizeContextOf, sizeDecisionOf } from "../size-estimate.ts";
 import type { GraphLocation } from "@application/graph/graph.ts";
@@ -866,7 +866,10 @@ export function planStage(deps: PlanDeps): StageRunner {
     // `repos`. The card works in its own checkout only, so the machine cuts such a plan per repository too, never shows it whole.
     const ownSlug = candidates.find((c) => c.path !== null && c.path === task.repoPath)?.slug ?? null;
     const changedRepos = named.size > 1 ? named : new Set(reposPlanReaches((extras.steps ?? plan!.slices) as PlanStepFiles[], candidates.map((c) => c.slug), ownSlug));
-    if (deps.split && !keptWhole && changedRepos.size > 1) return splitExit(size, sizeFlags, planSteps, candidates);
+    // A plan entirely for one other repository of the board moves the card there (GATHERAPP-6) instead of being split into one part.
+    const onlyNamed = named.size === 1 ? [...named][0]! : null;
+    const home = planOnlyIn((extras.steps ?? plan!.slices) as PlanStepFiles[], candidates.map((c) => c.slug), ownSlug) ?? (onlyNamed && ownSlug && onlyNamed.toLowerCase() !== ownSlug.toLowerCase() ? onlyNamed : null);
+    if (deps.split && !keptWhole && changedRepos.size > 1 && !home) return splitExit(size, sizeFlags, planSteps, candidates);
     if (deps.split && !keptWhole && size.verdict === "over") return splitExit(size, sizeFlags, planSteps);
     if (keptWhole && size.verdict === "over") flagged.add("over the size limit: kept whole by a person");
     const verdicts = { coverage: coverage.verdict, plan: planCheck.verdict, risk: riskJudged.verdict };
@@ -900,6 +903,8 @@ export function planStage(deps: PlanDeps): StageRunner {
         ...(plan!.rollback !== undefined ? { rollback: plan!.rollback } : {}),
         // The v2.2 Plan, beside the keys an open gate from before this wave carries. Its version is the planner's run count.
         plan: finalPlan!,
+        // The one other repository of the board the plan is entirely for: the pipeline moves the card there.
+        ...(home ? { home } : {}),
         // What the plan check's script found wrong with the plan, still open when the planner's re-runs ran out.
         planIssues,
         ...(planNotes.length ? { planNotes } : {}),
