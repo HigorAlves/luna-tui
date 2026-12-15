@@ -56,7 +56,7 @@ The test designer wrote these scenarios. They show what the finished change must
 ### The parts this card builds on in other repositories
 {{context.dependencyChanges}}
 
-When this is not `(none)`, the ticket spans several repositories and this card is one part of it. Each entry is another part that this card depends on: its repository, its open PR, what it does and its diff. That code is not in your checkout.
+When this is not `(none)`, the ticket spans several repositories and this ticket is one part of it. Each entry is another part that this ticket depends on: its repository, its open PR, what it does and its diff. That code is not in your worktree.
 - Use the contract that the entry shows (the endpoint, the payload, the names) exactly as it is written there.
 - Do not copy that code into this repository. The PR can still change: when the contract in the diff and the plan disagree, follow the diff and say so in your answer.
 

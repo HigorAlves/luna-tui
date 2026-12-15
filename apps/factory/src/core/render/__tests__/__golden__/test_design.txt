@@ -46,7 +46,7 @@ When the block lists "Scenarios that may change", it is a narrow change. The imp
 (none)
 
 When this list is not `(none)`, the ticket's Jira project spans these repositories, each with its top-level folders. You design in this repository only.
-- Do not ask which repository to use. If the code that the criteria need is not in this repository, answer `kind: "questions"` and name in `summary` the listed repository whose folders fit that code. The machine gives that to the planner, which moves the card there.
+- Do not ask which repository to use. The code that the criteria need can be in another repository. Then answer `kind: "questions"`, and name in `summary` the listed repository whose folders fit that code. The machine gives that to the planner, which moves the ticket there.
 
 ### Design frames
 (none)

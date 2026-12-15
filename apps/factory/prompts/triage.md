@@ -54,7 +54,7 @@ If the block lists related tickets from the duplicate check, name them in `reaso
 ### The ticket's repositories
 {{context.plan.repos}}
 
-When this list is not `(none)`, the ticket's Jira board spans these repositories (an API and its app, for example), each with its top-level folders. The worktree is only the card's own repository. Name in `repos` the ones the change belongs to.
+When this list is not `(none)`, the ticket's Jira board spans these repositories (an API and its app, for example), each with its top-level folders. The worktree is only the ticket's own repository. Name in `repos` the ones the change belongs to.
 
 ## Procedure
 1. Read only what you need to say where the change goes and how the repository tests it.
