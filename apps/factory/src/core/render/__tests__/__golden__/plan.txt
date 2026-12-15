@@ -79,6 +79,7 @@ The map names the components and the files of the goal, from the code graph of t
 
 When this list is not `(none)`, the ticket's Jira project spans these repositories, each with its top-level folders. The code map covers only the card's own repository.
 - Name in `repos[]` each repository that the change must touch. A plan that names two or more is cut by the machine into one part per repository.
+- When the code a criterion needs is not in this repository and the folders of another listed repository fit it, name that repository in `repos[]`. Do not ask which repository to use. A plan for another repository only moves the card there, and it is planned again in that repository.
 - When one repository provides what another uses (an API, a type, an event), write the contract in `brief` and in the criteria: the endpoint, the payload, the names. Each part reads only its own repository.
 
 ### Design spec

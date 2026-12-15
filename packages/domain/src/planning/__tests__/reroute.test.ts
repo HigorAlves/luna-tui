@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { homeFromTriage, rerouteChoice } from "../reroute.ts";
+import { answerNamesRepository, asksWhichRepository, homeFromTriage, rerouteChoice } from "../reroute.ts";
 
 const api = { slug: "orchid/gatherapi", path: "/repos/gatherapi" };
 const app = { slug: "orchid/gatherapp", path: "/repos/gatherapp" };
@@ -36,5 +36,45 @@ describe("homeFromTriage", () => {
     expect(homeFromTriage({ current: app.path, candidates: [api, app], named: [] })).toBeNull();
     expect(homeFromTriage({ current: app.path, candidates: [{ ...api, path: null }, app], named: ["orchid/gatherapi"] })).toBeNull();
     expect(homeFromTriage({ current: app.path, candidates: [api, app], named: ["orchid/unknown"] })).toBeNull();
+  });
+});
+
+describe("asksWhichRepository", () => {
+  const gatherapp6 =
+    "The repo at /work is a Next.js/Vitest frontend with no billing export backend. Is the target backend repository the one to design and test in, or should the criteria be reworded for the frontend?";
+
+  it("finds a planning question about which repository to use (GATHERAPP-6)", () => {
+    expect(asksWhichRepository({ current: app.path, candidates: [api, app], text: gatherapp6 })).toBe(true);
+  });
+
+  it("finds a question that names another repository of the board", () => {
+    expect(asksWhichRepository({ current: app.path, candidates: [api, app], text: "Should this change go to gatherapi?" })).toBe(true);
+  });
+
+  it("finds nothing on a card whose board has one repository, or in a question about the code", () => {
+    expect(asksWhichRepository({ current: app.path, candidates: [app], text: gatherapp6 })).toBe(false);
+    expect(asksWhichRepository({ current: app.path, candidates: [api, app], text: "Should an empty export return 204 or an empty CSV?" })).toBe(false);
+    expect(asksWhichRepository({ current: app.path, candidates: [api, app], text: "Which frontend route shows the export button?" })).toBe(false);
+  });
+});
+
+describe("answerNamesRepository", () => {
+  it("names the one other repository of the board the answer names, by name or by slug", () => {
+    expect(answerNamesRepository({ current: app.path, candidates: [api, app, web], text: "Plan it in GatherAPI.", asked: "" })).toEqual(api);
+    expect(answerNamesRepository({ current: app.path, candidates: [api, app, web], text: "use orchid/gatherweb", asked: "" })).toEqual(web);
+  });
+
+  it("takes the one other repository when a which-repository question gets an answer that points away from this one (GATHERAPP-6)", () => {
+    const asked = "Is the target backend repository the one to design and test in?";
+    const text = "Re-run this ticket against the backend repository that serves /api/v1/admin/billing/export.csv. Keep C1–C21 as written.";
+    expect(answerNamesRepository({ current: app.path, candidates: [api, app], text, asked })).toEqual(api);
+  });
+
+  it("names none when the answer names several, only this one, one with no checkout, or answers a question about the code", () => {
+    expect(answerNamesRepository({ current: app.path, candidates: [api, app, web], text: "gatherapi and gatherweb", asked: "" })).toBeNull();
+    expect(answerNamesRepository({ current: app.path, candidates: [api, app], text: "stay in gatherapp", asked: "Which repository?" })).toBeNull();
+    expect(answerNamesRepository({ current: app.path, candidates: [{ slug: api.slug, path: null }, app], text: "gatherapi", asked: "" })).toBeNull();
+    expect(answerNamesRepository({ current: app.path, candidates: [api, app], text: "return an empty CSV from the backend repository", asked: "Should an empty export return 204?" })).toBeNull();
+    expect(answerNamesRepository({ current: app.path, candidates: [api, app, web], text: "the backend repository", asked: "Which repository?" })).toBeNull();
   });
 });

@@ -66,7 +66,7 @@ import { approvedScenarios, designSpecOf } from "@hardness/domain/pipeline";
 import { approvedBaseline, carryScenarios, foldRound, lostCriteria } from "@hardness/domain/planning";
 import { mergeTestChange } from "@hardness/domain/planning";
 import { groupsOf, groupsView } from "@hardness/domain/planning";
-import { triageVerdicts } from "@hardness/domain/planning";
+import { asksWhichRepository, triageVerdicts } from "@hardness/domain/planning";
 import { recordIdOf } from "@application/agents/decision-truth.ts";
 import type { StageContext, StageResult, StageRunner } from "@application/shared/ports.ts";
 import { isGuardBlocked } from "@application/shared/guard-blocked.ts";
@@ -401,6 +401,16 @@ export function planStage(deps: PlanDeps): StageRunner {
     const mapPart = () => (map ? { map } : {});
     const candidates = (await deps.repos?.candidates(task).catch(() => [])) ?? [];
     const reposPart = () => (candidates.length > 1 ? { repos: candidates.map((c) => ({ slug: c.slug, folders: c.folders })) } : {});
+    /** One retry per stage run for a planner or designer that asks which repository of the board the ticket belongs in (GATHERAPP-6). */
+    let repoRetried = false;
+    /** The note for the planner when a pack's questions ask which repository to use; null keeps the question for the person. */
+    const repoQuestion = (pack: string, result: StageResult): string | null => {
+      if (repoRetried || result.outcome !== "needs_input" || candidates.length < 2) return null;
+      const text = questionText(result.detail);
+      if (!asksWhichRepository({ current: task.repoPath, candidates: candidates.map(({ slug, path }) => ({ slug, path })), text })) return null;
+      repoRetried = true;
+      return `${pack} asked which repository the ticket belongs in: "${flatNote(text)}". Do not ask that. Read "The ticket's repositories" and name in repos[] each repository whose code the criteria need. When that code is only in another listed repository, name only that one: the machine moves the card there and plans it again.`;
+    };
 
     // risk_score runs before the plan, on the record and the code map: the planner writes for the risk it is given.
     const riskJudged = await judge("risk_score", { record: task.record ?? null, brief: "", criteria: task.criteria, assumptions: [], slices: [], ...mapPart() });
@@ -594,6 +604,15 @@ export function planStage(deps: PlanDeps): StageRunner {
         ...(typeof d.summary === "string" ? { summary: d.summary } : {}),
       };
     };
+    /** The one other repository of the board the current plan is entirely for: its steps reach only that one, or it is the only one named. */
+    const homeOf = (): string | null => {
+      if (candidates.length < 2 || !plan) return null;
+      const slugs = candidates.map((c) => c.slug);
+      const own = candidates.find((c) => c.path !== null && c.path === task.repoPath)?.slug ?? null;
+      const named = new Set((extras.repos ?? []).map((r) => childRepoOf({ repo: r }, slugs)).filter((r): r is string => r !== null));
+      const onlyNamed = named.size === 1 ? [...named][0]! : null;
+      return planOnlyIn((extras.steps ?? plan.slices) as PlanStepFiles[], slugs, own) ?? (onlyNamed && own && onlyNamed.toLowerCase() !== own.toLowerCase() ? onlyNamed : null);
+    };
     /** The facts by script, then the two things a script cannot judge, asked of the record, the scenarios, the map, the risk and the steps: never the plan's own brief, assumptions or rollback. */
     const checkPlan = async (current: NonNullable<typeof plan>) => {
       const planDoc = planOf({ brief: current.brief, criteria: current.criteria, assumptions: current.assumptions, slices: extras.steps ?? current.slices, rollback: current.rollback, outOfScope: extras.outOfScope, version: planRuns, ...(extras.migration !== undefined ? { migration: extras.migration } : {}), ...(extras.flags !== undefined ? { flags: extras.flags } : {}) });
@@ -615,7 +634,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     let designedFor: { cases: TestCase[]; criteria: ReturnType<typeof criteriaOf>; gone: Set<string> } | null = null;
     /** Criteria with no scenario now that an approved plan of the card had one for: the gate says they were lost, not that they cannot be tested. */
     let lost: string[] = [];
-    for (;;) {
+    planning: for (;;) {
       // The planner: the first run, or a re-run with what plan_check found.
       planRuns += 1;
       planRunsOnLane += 1;
@@ -626,7 +645,12 @@ export function planStage(deps: PlanDeps): StageRunner {
             ? { plan: { record: task.record ?? null, ...sentBackPlan, round: planRuns, review: [sentBackWhy], ...mapPart(), ...reposPart(), ...riskPart, ...replanPart, ...specPart } }
             : { plan: { record: task.record ?? null, brief: "", criteria: task.criteria, assumptions: [], slices: [], ...(review ? { review } : {}), ...mapPart(), ...reposPart(), ...riskPart, ...replanPart, ...specPart } }),
       });
-      if (planned.outcome !== "pass") return ended(planned);
+      if (planned.outcome !== "pass") {
+        const note = repoQuestion("the planner", planned);
+        if (!note) return ended(planned);
+        review = [note];
+        continue;
+      }
       results.push(planned);
       const d = planned.detail ?? {};
       if (lane === "fast" && d.needsFullPlan === true) {
@@ -636,6 +660,9 @@ export function planStage(deps: PlanDeps): StageRunner {
         continue;
       }
       plan = adopt(d);
+      // A plan entirely for one other repository of the board moves the card there now: scenarios designed here would test the wrong code.
+      const early = homeOf();
+      if (early) return { outcome: "pass", ...combine(results), detail: { summary: plan.summary ?? plan.brief, home: early, rehome: true } };
 
       // The fast lane's owners are asked about again from the plan's own files, never the ticket's words: more than one owning team leaves the lane.
       if (lane === "fast" && deps.graph) {
@@ -687,9 +714,14 @@ export function planStage(deps: PlanDeps): StageRunner {
         testRuns += 1;
         const designed = await deps.runPack(lane === "fast" ? "test_design_fast" : "test_design", sub(`tests-${testRuns}`), {
           // The designer reads the criteria and the goal only: no steps, brief, assumptions, map or risk.
-          plan: { ...(isDocsOnly(plan.slices.flatMap((s) => s.touchpoints ?? [])) ? { docsOnly: true } : {}), ...((await noBrowser()) ? { browser: "none" as const } : {}), record: task.record ?? null, brief: "", criteria: plan.criteria, assumptions: [], slices: [], ...(cases.length ? { cases } : {}), ...(notes.length ? { coverage_notes: notes } : {}), ...(approvedBefore.length && context.replan ? { replan: context.replan } : {}), round: roundsOnThisPlan, ...framesPart },
+          plan: { ...(isDocsOnly(plan.slices.flatMap((s) => s.touchpoints ?? [])) ? { docsOnly: true } : {}), ...((await noBrowser()) ? { browser: "none" as const } : {}), record: task.record ?? null, brief: "", criteria: plan.criteria, assumptions: [], slices: [], ...(cases.length ? { cases } : {}), ...(notes.length ? { coverage_notes: notes } : {}), ...(approvedBefore.length && context.replan ? { replan: context.replan } : {}), round: roundsOnThisPlan, ...framesPart, ...reposPart() },
         });
-        if (designed.outcome !== "pass") return ended(designed);
+        if (designed.outcome !== "pass") {
+          const note = repoQuestion("the test designer", designed);
+          if (!note) return ended(designed);
+          review = [note];
+          continue planning;
+        }
         results.push(designed);
         const answered = ((designed.detail?.cases as TestCase[] | undefined) ?? []).filter((c) => c && typeof c === "object");
         const drops = (Array.isArray(designed.detail?.drops) ? (designed.detail.drops as Array<{ id?: unknown; reason?: unknown }>) : []).flatMap((d) => (typeof d?.id === "string" && typeof d.reason === "string" ? [{ id: d.id, reason: d.reason }] : []));
@@ -867,8 +899,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     const ownSlug = candidates.find((c) => c.path !== null && c.path === task.repoPath)?.slug ?? null;
     const changedRepos = named.size > 1 ? named : new Set(reposPlanReaches((extras.steps ?? plan!.slices) as PlanStepFiles[], candidates.map((c) => c.slug), ownSlug));
     // A plan entirely for one other repository of the board moves the card there (GATHERAPP-6) instead of being split into one part.
-    const onlyNamed = named.size === 1 ? [...named][0]! : null;
-    const home = planOnlyIn((extras.steps ?? plan!.slices) as PlanStepFiles[], candidates.map((c) => c.slug), ownSlug) ?? (onlyNamed && ownSlug && onlyNamed.toLowerCase() !== ownSlug.toLowerCase() ? onlyNamed : null);
+    const home = homeOf();
     if (deps.split && !keptWhole && changedRepos.size > 1 && !home) return splitExit(size, sizeFlags, planSteps, candidates);
     if (deps.split && !keptWhole && size.verdict === "over") return splitExit(size, sizeFlags, planSteps);
     if (keptWhole && size.verdict === "over") flagged.add("over the size limit: kept whole by a person");
@@ -934,4 +965,11 @@ export function planStage(deps: PlanDeps): StageRunner {
       },
     };
   };
+}
+
+/** The words of a pack's questions: the summary, each question and its recommended answer. */
+function questionText(detail: Record<string, unknown> | undefined): string {
+  const answer = (detail?.answer && typeof detail.answer === "object" ? detail.answer : detail ?? {}) as { summary?: unknown; questions?: unknown };
+  const asked = Array.isArray(answer.questions) ? (answer.questions as Array<Record<string, unknown>>) : [];
+  return [answer.summary, ...asked.flatMap((q) => [q?.question, q?.text, q?.recommended])].filter((t): t is string => typeof t === "string" && t.length > 0).join(" ");
 }

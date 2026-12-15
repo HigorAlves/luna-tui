@@ -31,7 +31,7 @@ import { type CardFieldsInput, MAX_FOLLOWERS, MAX_LINKS, appendSource, cardField
 import { approvedPlan, childRepoOf, inferChildRepos, splitFacts, splitOutline, validateChildRepos } from "@hardness/domain/pipeline";
 import { namesSlack } from "@hardness/domain/slack";
 import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "@hardness/domain/pipeline";
-import { type RerouteCandidate, homeFromTriage, rerouteChoice, triageVerdicts } from "@hardness/domain/planning";
+import { type RerouteCandidate, answerNamesRepository, homeFromTriage, rerouteChoice, triageVerdicts } from "@hardness/domain/planning";
 import { RerouteChoiceError } from "@hardness/domain/tasks";
 import { packForState, packStates } from "@hardness/domain/agents";
 import { LocalSessionError, type PipelineEvent, type Step, TransitionError, transition } from "@hardness/domain/tasks";
@@ -1840,12 +1840,12 @@ export class Pipeline {
   }
 
   /** Moves a card with no commits of its own to the one other repository of its board that `named` names (homeFromTriage); anything else stays. */
-  private async moveHome(id: string, named: string[], why: string): Promise<void> {
-    if (!this.reroute) return;
+  private async moveHome(id: string, named: string[], why: string): Promise<boolean> {
+    if (!this.reroute) return false;
     const task = await this.get(id);
     const candidates = await this.reroute.candidates(task).catch(() => [] as RerouteCandidate[]);
     const to = homeFromTriage({ current: task.repoPath, candidates, named });
-    if (!to) return;
+    if (!to) return false;
     // The stage that named the repository has ended but the card is still in its state, so the API's removeWorktree (which refuses a card in a
     // stage) is not the way: the checkout holds no commit of the card's own, and the git port removes it directly (GATHERAPP-6 crashed).
     if (task.worktreePath && task.repoPath) {
@@ -1854,6 +1854,20 @@ export class Pipeline {
     }
     await this.store.updateTask(id, { repoPath: to.path, repo: await this.addressOf(to.path!), branch: null, worktreePath: null });
     await this.log(id, "card.rerouted", { from: task.repoPath, to: to.path, slug: to.slug, why });
+    return true;
+  }
+
+  /** A person's answer to a planning question that points to another repository of the card's board moves the card there before the plan
+   *  runs again (GATHERAPP-6: "re-run against the backend repository" re-ran the plan in the frontend). */
+  private async homeFromAnswer(id: string, answers: Record<string, string>): Promise<void> {
+    if (!this.reroute) return;
+    const task = await this.get(id);
+    if (task.state !== "awaiting_answers" || task.resumeTo !== "test_design") return;
+    const candidates = await this.reroute.candidates(task).catch(() => [] as RerouteCandidate[]);
+    const open = (await this.approvals(id)).find((a) => a.kind === "awaiting_answers" && a.decision === null);
+    const asked = [...Object.keys(answers), JSON.stringify(open?.requested ?? {})].join(" ");
+    const to = answerNamesRepository({ current: task.repoPath, candidates, text: Object.values(answers).join(" "), asked });
+    if (to) await this.moveHome(id, [to.slug], `the answer names ${to.slug}`);
   }
 
   /** Context setup: the repository, project, owners and history of the card, by script, stored on it. A failure leaves the card as it was. */
@@ -2366,7 +2380,8 @@ export class Pipeline {
     return this.get(id);
   }
 
-  answer(id: string, answers: Record<string, string>): Promise<TaskRow> {
+  async answer(id: string, answers: Record<string, string>): Promise<TaskRow> {
+    await this.homeFromAnswer(id, answers);
     return this.dispatch(
       id,
       { type: "answered" },
@@ -3695,6 +3710,8 @@ export class Pipeline {
       let stage: TaskState | null = first;
       /** The engines that hit their usage limit on this stage, this time round; and the next one to try. */
       const tried = new Set<EngineId>();
+      /** The plan moved the card to another repository once in this loop: a second move is a question, never a ping-pong. */
+      let rehomed = false;
       let fallback: { engine: EngineId; reason: string } | undefined;
       while (stage) {
         this.stages.set(id, stage);
@@ -3783,7 +3800,18 @@ export class Pipeline {
         // Triage named the one repository of the card's board the change belongs to, and it is another: the card moves there before its plan.
         if (stage === "triage" && result.outcome === "pass") await this.homeFromTriage(id, result);
         // The plan is entirely for one other repository of the board: the card moves there before its gate.
-        if (stage === "test_design" && result.outcome === "pass" && typeof result.detail?.home === "string") await this.moveHome(id, [result.detail.home], "the plan is entirely for that repository");
+        if (stage === "test_design" && result.outcome === "pass" && typeof result.detail?.home === "string") {
+          const home = result.detail.home;
+          // A plan cut short to move (`rehome`) is planned again in its repository, at once; one that cannot move asks the person where to plan.
+          if (result.detail.rehome === true) {
+            if (!rehomed && (await this.moveHome(id, [home], "the plan is entirely for that repository"))) {
+              rehomed = true;
+              continue;
+            }
+            const why = rehomed ? "the card moved once already in this run" : "that repository has no checkout on this machine";
+            result = { ...result, outcome: "needs_input", detail: { answer: { kind: "questions", summary: `The plan is entirely for ${home}, but the card cannot move there: ${why}.`, questions: [{ question: `The plan is entirely for ${home}, and the card cannot move there (${why}). Which repository should it be planned in?` }] } } };
+          } else await this.moveHome(id, [home], "the plan is entirely for that repository");
+        }
         // A second scope red on the same card escalates with the reason the machine knows (undeclared_scope); the first got one fix pass.
         const secondScopeRed = stage === "implementing" && result.outcome === "fail" && result.detail?.scopeRed === true && (await this.scopeReds(id)) >= 2;
         // The watch ended the run for want of progress (RFC 0014): like the loop guard's stop, a retry would be the same run again, so it goes to the gate now, with its own suggestion.

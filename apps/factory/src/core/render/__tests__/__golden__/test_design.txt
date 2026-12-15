@@ -42,6 +42,12 @@ When the block lists "Scenarios that may change", it is a narrow change. The imp
 - A narrow change cannot drop a scenario. If a listed scenario must go away, list only that scenario in `drops[]` with the reason. The machine then runs the full re-plan, where a drop is allowed.
 - Do not answer for a scenario that is not listed. The machine refuses that answer and runs the full re-plan.
 
+### The ticket's repositories
+(none)
+
+When this list is not `(none)`, the ticket's Jira project spans these repositories, each with its top-level folders. You design in this repository only.
+- Do not ask which repository to use. If the code that the criteria need is not in this repository, answer `kind: "questions"` and name in `summary` the listed repository whose folders fit that code. The machine gives that to the planner, which moves the card there.
+
 ### Design frames
 (none)
 

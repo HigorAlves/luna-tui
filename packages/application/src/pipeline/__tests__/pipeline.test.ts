@@ -169,6 +169,54 @@ describe("a card out of scope for its repository moves to another repository of 
     expect(moved.state).not.toBe("escalated");
   });
 
+  const both = (api: string, app: string) => async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }];
+  const triageBoth = () => stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", repos: ["orchid/gatherapi", "orchid/gatherapp"] } });
+  const rehome = (home: string): StageResult => ({ outcome: "pass", detail: { summary: "the plan is for the backend", home, rehome: true } });
+
+  it("moves a card whose plan is entirely for the board's other repository, and plans it again there before any gate (GATHERAPP-6)", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: both(api, app) });
+    triageBoth();
+    stubs.plan("test_design", rehome("orchid/gatherapi"), { outcome: "pass", detail: { summary: "planned in the backend" } });
+    const task = await pipeline.createTask({ title: "Billing CSV export", criteria: ["the export matches QuickBooks"], repoPath: app });
+    await pipeline.start(task.id);
+    const moved = await pipeline.get(task.id);
+    expect(moved).toMatchObject({ repoPath: api, state: "awaiting_approval" });
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "card.rerouted")?.payload).toMatchObject({ from: app, to: api });
+    expect((await stagesRun(task.id)).slice(0, 3)).toEqual(["triage", "test_design", "test_design"]);
+  });
+
+  it("asks the person when the plan's repository cannot be reached, or the plan moves the card a second time", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: null }, { slug: "orchid/gatherapp", path: app }] });
+    triageBoth();
+    stubs.plan("test_design", rehome("orchid/gatherapi"));
+    const task = await pipeline.createTask({ title: "Billing CSV export", criteria: ["the export matches QuickBooks"], repoPath: app });
+    await pipeline.start(task.id);
+    expect(await pipeline.get(task.id)).toMatchObject({ repoPath: app, state: "awaiting_answers" });
+
+    pipeline.setReroute({ candidates: both(api, app) });
+    triageBoth();
+    stubs.plan("test_design", rehome("orchid/gatherapi"), rehome("orchid/gatherapp"));
+    const second = await pipeline.createTask({ title: "Billing CSV export", criteria: ["the export matches QuickBooks"], repoPath: app });
+    await pipeline.start(second.id);
+    expect(await pipeline.get(second.id)).toMatchObject({ repoPath: api, state: "awaiting_answers" });
+  });
+
+  it("moves the card when the person's answer to a which-repository question points to the board's other repository (GATHERAPP-6)", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: both(api, app) });
+    triageBoth();
+    const question = "Is the target backend repository the one to design and test in?";
+    stubs.plan("test_design", { outcome: "needs_input", detail: { answer: { kind: "questions", summary: "/work is the frontend", questions: [{ question }] } } }, { outcome: "pass", detail: { summary: "planned in the backend" } });
+    const task = await pipeline.createTask({ title: "Billing CSV export", criteria: ["the export matches QuickBooks"], repoPath: app });
+    await pipeline.start(task.id);
+    expect((await pipeline.get(task.id)).state).toBe("awaiting_answers");
+    await pipeline.answer(task.id, { [question]: "Re-run this ticket against the backend repository. Keep C1–C21 as written." });
+    expect(await pipeline.get(task.id)).toMatchObject({ repoPath: api });
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "card.rerouted")?.payload).toMatchObject({ from: app, to: api, why: "the answer names orchid/gatherapi" });
+  });
+
   it("keeps the card where it is when triage names several of its board's repositories: the plan splits them", async () => {
     const { api, app } = dirs();
     pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }] });
