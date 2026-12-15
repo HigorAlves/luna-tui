@@ -155,8 +155,20 @@ export function prExtraOf(context: StageContext, commits: { base: string | null;
     scenarios: approvedScenarios(context.approvals).map((sc) => ({ id: sc.id ?? "", title: sc.title, criterion: sc.criterion_ref ?? null, test: context.prFacts?.tests.get(sc.id ?? "") ?? null })),
     findings: context.prFacts?.findings ?? [],
     outOfMap: context.prFacts?.outOfMap ?? [],
+    ...(context.prFacts?.parts ? { parts: context.prFacts.parts } : {}),
     ...(commits ?? {}),
   };
+}
+
+/** A part of a ticket across repositories that just opened its PR says so on the other parts' open PRs, so each PR's reviewers see the whole change. */
+async function noteOtherParts(github: Pick<GitHub, "commentOnIssue">, context: StageContext, slug: string, url: string): Promise<void> {
+  const parts = context.prFacts?.parts;
+  if (!parts) return;
+  for (const other of parts.others) {
+    const pr = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/.exec(other.pr);
+    if (!pr) continue;
+    await github.commentOnIssue(pr[1]!, Number(pr[2]), `Part ${parts.n} of ${parts.of}${parts.ticket ? ` of ${parts.ticket}` : ""} opened its PR in ${slug}: ${url}`).catch(() => {});
+  }
 }
 
 /** Opens the PR for a task's branch with the caveman body. */
@@ -400,6 +412,7 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
       const published = await (deps.designPublished?.(task) ?? Promise.resolve(false)).catch(() => false);
       const extra = { ...prExtraOf(context, commits, template, published), ...(stackedOn?.number ? { stack: { number: stackedOn.number } } : {}) };
       const ref = existing ?? (await openTaskPr(deps.github, slug, context, true, extra, stackedOn?.branch));
+      if (!existing) await noteOtherParts(deps.github, context, slug, ref.url);
       // A PR that exists keeps whatever a person wrote: only the machine's own section is replaced.
       if (existing) {
         const current = await deps.github.prFacts(slug, ref.number).catch(() => null);

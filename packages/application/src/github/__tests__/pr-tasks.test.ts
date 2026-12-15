@@ -36,6 +36,8 @@ const pr = (over: Partial<PullRequest> = {}): PullRequest => ({
   actions: [],
   headSha: null,
   headCommittedAt: null,
+  myReview: null,
+  updatedSinceMyReview: false,
   nodeId: null,
   body: null,
   ...over,

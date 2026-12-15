@@ -11,3 +11,4 @@ export * from "./test-excerpt.ts";
 export * from "./triage-policy.ts";
 export * from "./triage-record.ts";
 export * from "./triage-suggestion.ts";
+export * from "./reroute.ts";

@@ -981,8 +981,9 @@ describe("planStage's split exit", () => {
   const big = planned({ slices: [{ title: "everything", est_loc: 3000, touchpoints: ["a.ts"], acceptance: ["x"] }] });
   const twoCriteria = { ...task, criteria: ["csv downloads", "pdf downloads"] } as unknown as TaskRow;
 
-  function withSplit(opts: { size?: Record<string, unknown>; plan?: StageResult; split?: Record<string, unknown> | Error; depth?: number; config?: Record<string, unknown> } = {}) {
+  function withSplit(opts: { size?: Record<string, unknown>; plan?: StageResult; split?: Record<string, unknown> | Error; depth?: number; config?: Record<string, unknown>; repos?: import("../../candidate-repos.ts").CandidateRepo[] } = {}) {
     const base = setup({ plan: [opts.plan ?? planned()] });
+    if (opts.repos) base.deps.repos = { candidates: async () => opts.repos! };
     const calls: string[] = [];
     const runPack = base.deps.runPack;
     base.deps.runPack = async (pack, ctx, extra) => (calls.push(pack), runPack(pack, ctx, extra));
@@ -1018,6 +1019,23 @@ describe("planStage's split exit", () => {
     expect(result.detail).toMatchObject({ approvalRule: { needed: level === "high" ? 2 : 1 } });
     expect(result.detail).toHaveProperty("risk");
     expect(result.detail).toHaveProperty("decisions");
+  });
+
+  describe("a ticket whose Jira project spans repositories", () => {
+    const candidates = [{ slug: "acme/app", path: "/dev/app", folders: ["web"] }, { slug: "acme/backend", path: null, folders: [] }];
+    const perRepo = { children: [part({ covers: ["C1"], order: 1, repo: "acme/backend" }), part({ covers: ["C2"], depends_on: [1], order: 2, repo: "acme/app" })] };
+
+    it("shows the planner the repositories, and splits a plan that changes two of them whatever its size, one part per repository", async () => {
+      const t = withSplit({ size: sizeAnswer(2), plan: planned({ repos: ["acme/app", "ACME/backend"] }), split: perRepo, repos: candidates });
+      const result = await t.run(context({ task: twoCriteria }));
+      expect(t.decomposed[0]!.context.repos).toEqual(["acme/app", "acme/backend"]);
+      expect(result.detail).toMatchObject({ outcome: "split", split: { via: "cards", repos: [{ slug: "acme/app", path: "/dev/app" }, { slug: "acme/backend", path: null }], children: [{ repo: "acme/backend" }, { repo: "acme/app" }] } });
+    });
+
+    it("plans as before when the plan changes one repository, or the ticket has no candidates", async () => {
+      expect((await withSplit({ size: sizeAnswer(2), plan: planned({ repos: ["acme/app"] }), repos: candidates }).run(context({ task: twoCriteria }))).detail).not.toMatchObject({ outcome: "split" });
+      expect((await withSplit({ size: sizeAnswer(2), plan: planned({ repos: ["acme/app", "acme/backend"] }) }).run(context({ task: twoCriteria }))).detail).not.toMatchObject({ outcome: "split" });
+    });
   });
 
   it("when the plan's own steps add up over the limit, drops that plan and proposes the split", async () => {

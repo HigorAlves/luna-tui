@@ -863,6 +863,7 @@
               "red_check",
               "scope_check",
               "escalation_reason",
+              "gate_resolve",
               "finding_classify",
               "finding_confirm",
               "thread_settle",
@@ -1537,6 +1538,7 @@
                             "red_check",
                             "scope_check",
                             "escalation_reason",
+                            "gate_resolve",
                             "finding_classify",
                             "finding_confirm",
                             "thread_settle",
@@ -1932,6 +1934,7 @@
                       "red_check",
                       "scope_check",
                       "escalation_reason",
+                      "gate_resolve",
                       "finding_classify",
                       "finding_confirm",
                       "thread_settle",
@@ -6027,6 +6030,19 @@
                   "jev"
                 ]
               },
+              "gate_resolve": {
+                "type": "string",
+                "enum": [
+                  "claude:opus",
+                  "claude:sonnet",
+                  "claude:haiku",
+                  "codex:sol",
+                  "codex:luna",
+                  "openai:sol",
+                  "openai:luna",
+                  "jev"
+                ]
+              },
               "finding_classify": {
                 "type": "string",
                 "enum": [
@@ -9202,6 +9218,35 @@
               "null"
             ]
           },
+          "myReview": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "APPROVED",
+                  "CHANGES_REQUESTED",
+                  "COMMENTED",
+                  "DISMISSED"
+                ]
+              },
+              "submittedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "submittedAt"
+            ],
+            "description": "The latest submitted review by the account that reads the PR; null when it has none"
+          },
+          "updatedSinceMyReview": {
+            "type": "boolean",
+            "description": "You reviewed it and its head commit is newer than that review; never true for your own PR or a draft"
+          },
           "nodeId": {
             "type": [
               "string",
@@ -9242,6 +9287,8 @@
           "actions",
           "headSha",
           "headCommittedAt",
+          "myReview",
+          "updatedSinceMyReview",
           "nodeId",
           "body"
         ]
@@ -10806,6 +10853,7 @@
                     "red_check",
                     "scope_check",
                     "escalation_reason",
+                    "gate_resolve",
                     "finding_classify",
                     "finding_confirm",
                     "thread_settle",
@@ -10924,6 +10972,7 @@
               "red_check",
               "scope_check",
               "escalation_reason",
+              "gate_resolve",
               "finding_classify",
               "finding_confirm",
               "thread_settle",
@@ -14261,6 +14310,7 @@
               "red_check",
               "scope_check",
               "escalation_reason",
+              "gate_resolve",
               "finding_classify",
               "finding_confirm",
               "thread_settle",
@@ -16627,6 +16677,11 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 20
+                },
+                "repo": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "pattern": "^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$"
                 }
               },
               "required": [
@@ -17066,6 +17121,35 @@
               "null"
             ]
           },
+          "myReview": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "APPROVED",
+                  "CHANGES_REQUESTED",
+                  "COMMENTED",
+                  "DISMISSED"
+                ]
+              },
+              "submittedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "submittedAt"
+            ],
+            "description": "The latest submitted review by the account that reads the PR; null when it has none"
+          },
+          "updatedSinceMyReview": {
+            "type": "boolean",
+            "description": "You reviewed it and its head commit is newer than that review; never true for your own PR or a draft"
+          },
           "nodeId": {
             "type": [
               "string",
@@ -17102,6 +17186,8 @@
           "threadsComplete",
           "headSha",
           "headCommittedAt",
+          "myReview",
+          "updatedSinceMyReview",
           "nodeId",
           "body"
         ]
@@ -20904,6 +20990,9 @@
               "null"
             ]
           },
+          "active": {
+            "type": "boolean"
+          },
           "rev": {
             "type": "integer"
           },
@@ -20984,6 +21073,7 @@
           "prefix",
           "hue",
           "recipeId",
+          "active",
           "rev",
           "checkout",
           "settings",
@@ -22611,6 +22701,7 @@
                       "red_check",
                       "scope_check",
                       "escalation_reason",
+                      "gate_resolve",
                       "finding_classify",
                       "finding_confirm",
                       "thread_settle",
@@ -25665,6 +25756,71 @@
                         }
                       },
                       "escalation_reason": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "engine": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "effort": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "low",
+                                "medium",
+                                "high",
+                                null
+                              ]
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "quality": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "costPerCase": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "at": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "engine",
+                            "effort",
+                            "n",
+                            "quality",
+                            "costPerCase",
+                            "at"
+                          ]
+                        }
+                      },
+                      "gate_resolve": {
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -30837,6 +30993,7 @@
                       "red_check",
                       "scope_check",
                       "escalation_reason",
+                      "gate_resolve",
                       "finding_classify",
                       "finding_confirm",
                       "thread_settle",
@@ -31035,6 +31192,7 @@
                       "red_check",
                       "scope_check",
                       "escalation_reason",
+                      "gate_resolve",
                       "finding_classify",
                       "finding_confirm",
                       "thread_settle",
@@ -31992,6 +32150,19 @@
                         ]
                       },
                       "escalation_reason": {
+                        "type": "string",
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev"
+                        ]
+                      },
+                      "gate_resolve": {
                         "type": "string",
                         "enum": [
                           "claude:opus",
@@ -35599,6 +35770,23 @@
                           null
                         ]
                       },
+                      "gate_resolve": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev",
+                          null
+                        ]
+                      },
                       "finding_classify": {
                         "type": [
                           "string",
@@ -37197,7 +37385,7 @@
           "Tasks"
         ],
         "summary": "Decide the gate",
-        "description": "Approves or sends back whatever the task is waiting on, including an escalation. With `gate` (the task's `gate.id`), 409 `stale_gate` when that is no longer the open gate. A review task `escalated` because its verdict was not posted (`gate.requested.escalation` is `head_moved` when the PR moved) takes `sent_back`, comment optional: it reviews the PR's current head again and posts nothing.",
+        "description": "Approves or sends back whatever the task is waiting on, including an escalation. With `gate` (the task's `gate.id`), 409 `stale_gate` when that is no longer the open gate. A review task `escalated` because its verdict was not posted (`gate.requested.escalation` is `head_moved` when the PR moved) takes `sent_back`, comment optional: it reviews the PR's current head again and posts nothing. `edits` (with `approved` only) changes the drafted PR review before it is posted: `{ event?, body?, comments?: [{ path, line, side?, body }], threadReplies?: [{ threadId, body, resolve }] }`. A part sent replaces the drafted one whole; a part left out stays. `headSha` and the machine's own marks are not editable. 400 `edits_need_approval` with any other decision, 400 `unknown_thread`, 409 `no_review_to_edit` at a gate with no drafted review. The edit is logged as `review.edited`.",
         "parameters": [
           {
             "schema": {
@@ -37269,6 +37457,88 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
+                  },
+                  "edits": {
+                    "type": "object",
+                    "properties": {
+                      "event": {
+                        "type": "string",
+                        "enum": [
+                          "APPROVE",
+                          "REQUEST_CHANGES",
+                          "COMMENT"
+                        ]
+                      },
+                      "body": {
+                        "type": "string",
+                        "maxLength": 65536
+                      },
+                      "comments": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "line": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000000
+                            },
+                            "side": {
+                              "type": "string",
+                              "enum": [
+                                "LEFT",
+                                "RIGHT"
+                              ]
+                            },
+                            "body": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 65536
+                            }
+                          },
+                          "required": [
+                            "path",
+                            "line",
+                            "body"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 15
+                      },
+                      "threadReplies": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "threadId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "body": {
+                              "type": "string",
+                              "maxLength": 65536
+                            },
+                            "resolve": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "threadId",
+                            "body",
+                            "resolve"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 100
+                      }
+                    },
+                    "additionalProperties": false
                   },
                   "approver": {
                     "type": "string",
@@ -53969,7 +54239,7 @@
           "Projects"
         ],
         "summary": "Change a project's own fields",
-        "description": "Its name, prefix, hue, recipe and Luna's own `client` data (never read by the machine). `If-Match: <rev>` (the project's `rev`) is required: 428 without it, 409 `stale_rev` with `current` when a field it names changed since. 409 `prefix_taken` for a prefix another live project has.",
+        "description": "Its name, prefix, hue, recipe, `active` and Luna's own `client` data (never read by the machine). `If-Match: <rev>` (the project's `rev`) is required: 428 without it, 409 `stale_rev` with `current` when a field it names changed since. 409 `prefix_taken` for a prefix another live project has. `active: false` turns the project off: the machine starts no new work for it (no Jira or GitHub intake, no held card released, no PR watch). Its tickets stay, and a person's own actions still work.",
         "parameters": [
           {
             "schema": {
@@ -54021,6 +54291,9 @@
                       "null"
                     ],
                     "format": "uuid"
+                  },
+                  "active": {
+                    "type": "boolean"
                   },
                   "client": {
                     "type": [
@@ -57678,6 +57951,19 @@
                               ]
                             },
                             "escalation_reason": {
+                              "type": "string",
+                              "enum": [
+                                "claude:opus",
+                                "claude:sonnet",
+                                "claude:haiku",
+                                "codex:sol",
+                                "codex:luna",
+                                "openai:sol",
+                                "openai:luna",
+                                "jev"
+                              ]
+                            },
+                            "gate_resolve": {
                               "type": "string",
                               "enum": [
                                 "claude:opus",

@@ -325,6 +325,17 @@ export class StaleGateError extends Error {
   }
 }
 
+/** An edit of the drafted PR review that cannot be applied: `edits_need_approval` (not an approval), `no_review_to_edit` (the gate carries no review), `unknown_thread` (a reply to a thread the draft has none for). */
+export class ReviewEditError extends Error {
+  constructor(
+    readonly code: "edits_need_approval" | "no_review_to_edit" | "unknown_thread",
+    message: string,
+  ) {
+    super(message);
+    this.name = "ReviewEditError";
+  }
+}
+
 /** A rejection anywhere but the plan gate: only a plan is rejected, and only while it waits. */
 export class RejectNotAllowedError extends Error {
   constructor(id: string, state: string) {
@@ -389,6 +400,14 @@ export class SourceImmutableError extends Error {
   constructor(id: string) {
     super(`task ${id}'s source cannot change after it is created`);
     this.name = "SourceImmutableError";
+  }
+}
+
+/** Triage found a card out of scope for its repository, its Jira project has several other repositories and the answer named none of them (409 `reroute_choice`). */
+export class RerouteChoiceError extends Error {
+  constructor(id: string, readonly choices: string[]) {
+    super(`task ${id} belongs in another repository of its Jira project: name one of ${choices.join(", ")} in the answer`);
+    this.name = "RerouteChoiceError";
   }
 }
 

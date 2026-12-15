@@ -118,7 +118,7 @@ async function run(ctx: RunContext, transport?: Transport): Promise<RunOutcome> 
   });
   const slotPost = slots ? postToolUseSlots(slots) : { PostToolUse: [], PostToolUseFailure: [] };
   // `delegate` rides on the luna server when the pack hands work to a helper on another runtime.
-  const { tools, allowedTools } = claudeTools(pack.access, paths.work, bridgeNames(input.bridge));
+  const { tools, allowedTools } = claudeTools(pack.access, paths.work, bridgeNames(input.bridge), input.context.grantedCommands ?? []);
   const delegating = ctx.delegate ? [`mcp__luna__${DELEGATE}`] : [];
   const options = {
     cwd: paths.work,

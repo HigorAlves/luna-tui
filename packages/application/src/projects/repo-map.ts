@@ -114,6 +114,8 @@ export class RepoMap {
       for (const entry of entries) {
         if (!entry.isDirectory() || entry.name.startsWith(".") || SKIP.has(entry.name)) continue;
         const path = join(dir, entry.name);
+        // A linked worktree has a `.git` file that points at its checkout: it shares that checkout's origin but is never where the repository lives.
+        if ((await stat(join(path, ".git")).catch(() => null))?.isFile()) continue;
         const origin = await this.exec("git", ["-C", path, "remote", "get-url", "origin"]);
         if (origin.code === 0) {
           const slug = originSlug(origin.stdout);

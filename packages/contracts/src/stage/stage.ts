@@ -21,6 +21,10 @@ import { ConfidencePolicySchema } from "../decisions/questions.ts";
 import { TicketChatTurn, TicketDraft } from "../ticket/ticket-chat.ts";
 
 /** What a stage run decided. Lives here, not in api.ts, so the two files do not import each other in a loop. */
+/** The commands a build stage runs a repo's checks with. `bash` runs a repo's shell tests (`bash scripts/x.test.sh`): the sandbox is the boundary,
+ *  and the guard still reads `bash -c` strings. They are also the only commands the gate_resolve decision may grant for one run. */
+export const CHECK_COMMANDS = ["npm", "pnpm", "yarn", "npx", "go", "cargo", "pip", "pytest", "make", "bash"] as const;
+
 export const StageOutcome = z.enum(["pass", "fail", "needs_input", "test_change", "escalated"]);
 export type StageOutcome = z.infer<typeof StageOutcome>;
 
@@ -173,6 +177,8 @@ export const PackId = z.enum([
   "scope_check",
   // A decision on why a Build escalated (an escalation context, run on demand): the reason, with a confidence.
   "escalation_reason",
+  // A decision on what to do with a stop the machine may answer (an escalation context, run on demand): retry, grant a command for one run, plan again, or a person.
+  "gate_resolve",
   // Decisions on Verify's own work (a check context, run on demand): how severe a review finding is, why a browser run failed.
   "finding_classify",
   // Confirms a finding a review helper made that the main reviewer did not.
@@ -945,9 +951,11 @@ export const LunaConfig = z.object({
     .object({
       qa: z.enum(["web", "none"]).optional(),
       monthly_budget_usd: z.number().positive().optional(),
-      auto_approve_plan_minutes: z.number().int().positive().optional(),
+      auto_approve_plan_minutes: z.union([z.number().int().positive(), z.literal("off")]).optional(),
       max_concurrent: z.number().int().positive().optional(),
       holdout_cases: z.boolean().optional(),
+      // What the gate_resolve decision may do at a stop (default safe): off, safe (retry, or grant one command for one run), wide (also plan again).
+      auto_resolve: z.enum(["off", "safe", "wide"]).optional(),
       // Whether the machine keeps a code graph of this repo for its stages (default on).
       graph: z.enum(["on", "off"]).optional(),
       // What the machine may merge by itself once a shipped PR is ready: nothing (default), low risk, or low and medium.
@@ -1267,6 +1275,8 @@ export const PlanContext = z.object({
   fixes: z.array(z.string()).optional(),
   /** The code map the plan stage opened with, for the planner and the decisions; null when the repo has no graph. */
   map: CodeMapAnswer.nullable().optional(),
+  /** The ticket's repositories when its Jira project spans several (`owner/name`, each with its top-level folders): the planner names in `repos` the ones its plan changes. Absent for a one-repository ticket. */
+  repos: z.array(z.object({ slug: z.string().max(200), folders: z.array(z.string().max(200)).max(40) })).max(10).optional(),
   /** The risk scored before the plan, which the planner writes for. */
   risk: PlanRisk.optional(),
   /** A plan found wrong in Build, Verify or review is back with the planner: who raised it, why and the evidence (all data: flattened and capped by the machine).
@@ -1898,6 +1908,11 @@ export const StageInput = z.object({
     machineChecks: z.array(z.string().max(40)).max(200).optional(),
     /** implementing: locked test files a person approved changing, after the implementer's test-change request named them. */
     unlockedTests: z.array(z.string()).optional(),
+    /** implementing: the commands the gate_resolve decision granted for this one run (CHECK_COMMANDS only). The runtime adds them to the run's shell allowlist. */
+    grantedCommands: z.array(z.enum(CHECK_COMMANDS)).max(10).optional(),
+    /** implementing and build_tests: the parts of the same ticket in other repositories that this card depends on and that have an open PR: the repository,
+     *  the PR, what the part does and its diff (capped). The PR may still change. */
+    dependencyChanges: z.array(z.object({ repo: z.string().max(200), pr: z.string().max(500), summary: z.string().max(2000), diff: z.string().max(24_000) })).max(10).optional(),
     /** implementing and verifying: the machine's fact that the approved plan touches only documentation (packages/domain/src/shared/docs-only.ts): no test is written for it. */
     docsOnly: z.boolean().optional(),
     /** verifying: the commit the machine itself made for the scenario tests (Build's tests step) and its files. They are the harness's, not the change the ticket asks for. */

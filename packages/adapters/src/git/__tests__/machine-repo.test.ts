@@ -1,6 +1,6 @@
 import { gitPort } from "@adapters/git/index.ts";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -203,5 +203,20 @@ describe("a nested repository in the work folder never reaches host git", () => 
     execFileSync("git", [...HOST_GIT, ...at(workspace.path), "update-index", "--add", "--cacheinfo", `160000,${await headCommit(workspace.path)},sub`]);
     await expect(refuseGitlinks(workspace.path, await headCommit(workspace.path))).rejects.toThrow(/nested repository/);
     expect(execFileSync("git", [...HOST_GIT, ...at(workspace.path), "ls-files", "--stage"], { encoding: "utf8" })).not.toContain("160000");
+  });
+});
+
+describe("restoreFiles", () => {
+  it("skips a path that is not at the ref and keeps a staged new file, so a clean-up after a tests step cannot throw", async () => {
+    const { workspace } = await card();
+    const base = await headCommit(workspace.path);
+    writeFileSync(join(workspace.path, "a.txt"), "changed\n");
+    writeFileSync(join(workspace.path, "new.test.sh"), "echo hi\n");
+    await stagePending(workspace.path, base);
+    await expect(restoreFiles(workspace.path, base, ["a.txt", "new.test.sh"])).resolves.toBeUndefined();
+    expect(readFileSync(join(workspace.path, "a.txt"), "utf8")).toBe("a\n");
+    expect(readFileSync(join(workspace.path, "new.test.sh"), "utf8")).toBe("echo hi\n");
+    expect((await dirtyFiles(workspace.path)).join("\n")).toContain("A  new.test.sh");
+    await expect(restoreFiles(workspace.path, base, ["new.test.sh"])).resolves.toBeUndefined();
   });
 });

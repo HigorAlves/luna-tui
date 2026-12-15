@@ -638,6 +638,14 @@ export async function adoptParent(
   return { ok: true, onto: `origin/${parent}` };
 }
 
+/** The commit the regression sweep asks a failing check on: the card's start (its first run's input commit) as its scope reads it, else the
+ *  branch's base. `branchBase` alone follows the branch the person has checked out: one cut from an older default branch put the base below
+ *  fixes the card started on, and the card's sweep was blamed for failures the base only lacked the fix for (DISCOVER-301). */
+export async function sweepBaseOf(worktreePath: string, repoPath: string, start: string | undefined): Promise<string | null> {
+  if (start && /^[0-9a-f]{7,64}$/.test(start)) return scopeStartOf(worktreePath, repoPath, start);
+  return branchBase(worktreePath, repoPath);
+}
+
 /** The card is no longer stacked: the name of the parent's branch it followed is dropped, as `unstack` drops it (its base ref stays). */
 export async function leaveStack(run: GitExec, worktreePath: string): Promise<void> {
   await run("git", [...HOST_GIT, ...at(worktreePath), "config", "--local", "--unset", BASE_KEY]);
@@ -775,10 +783,13 @@ export async function revertCommit(path: string, sha: string): Promise<void> {
   await execOrThrow("git", [...HOST_GIT, ...at(path), "-c", "commit.gpgsign=false", "revert", "--no-edit", sha]);
 }
 
-/** Puts `files` back as they are at `ref`, leaving HEAD alone (undo with resetWorktree). */
+/** Puts `files` back as they are at `ref`, leaving HEAD alone (undo with resetWorktree). A path that is not at `ref` (a new file) has nothing to go back to: it stays. */
 export async function restoreFiles(path: string, ref: string, files: string[]): Promise<void> {
   assertNoNestedRepository(path);
-  await execOrThrow("git", [...HOST_GIT, ...at(path), "checkout", ref, "--", ...files]);
+  if (files.length === 0) return;
+  const present = (await execOrThrow("git", [...HOST_GIT, ...at(path), "ls-tree", "-r", "--name-only", "-z", ref, "--", ...files])).split("\0").filter(Boolean);
+  if (present.length === 0) return;
+  await execOrThrow("git", [...HOST_GIT, ...at(path), "checkout", ref, "--", ...present]);
 }
 
 /** What files nobody ignored may weigh together before the machine will stage them: 200 MiB. A package manager's store, a build's output or a download in a folder the repo does not ignore is

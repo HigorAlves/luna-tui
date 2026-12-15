@@ -30,13 +30,14 @@ export interface Policy {
   qa: "web" | "none";
   /** Spend ceiling for this repo over the calendar month; null means none. */
   monthlyBudgetUsd: number | null;
-  /** Approve a triage plan by itself after this many minutes, when triage reports high
-   *  confidence and no risk; null keeps every plan waiting for you. */
+  /** Approve a plan by itself after this many minutes, when it is low risk and every check proceeded; null (`off`) keeps every plan waiting for you. */
   autoApprovePlanMinutes: number | null;
   /** Running tasks this repo may hold at once; null defers to MACHINE_MAX_PER_REPO. */
   maxConcurrent: number | null;
   /** Keep test_design's cases away from the implementer, so it cannot overfit to them. */
   holdoutCases: boolean;
+  /** What the gate_resolve decision may do at a stop: nothing (`off`), retry or grant one command for one run (`safe`), or also plan again (`wide`). */
+  autoResolve: "off" | "safe" | "wide";
   /** Keep a Graphify code graph of this repo for its stages (luna.yaml `policy.graph`, default on). */
   graph: boolean;
   /** Where the e2e stage may drive the app, besides the dev server it boots itself. */
@@ -91,12 +92,16 @@ export interface QaTarget {
   reentrant?: boolean;
 }
 
+/** A repo that says nothing about `auto_approve_plan_minutes` gets this. */
+export const DEFAULT_AUTO_APPROVE_PLAN_MINUTES = 10;
+
 export const DEFAULT_POLICY: Policy = {
   qa: "web",
   monthlyBudgetUsd: null,
-  autoApprovePlanMinutes: null,
+  autoApprovePlanMinutes: DEFAULT_AUTO_APPROVE_PLAN_MINUTES,
   maxConcurrent: null,
   holdoutCases: false,
+  autoResolve: "safe",
   graph: true,
   qaTargets: [],
   checks: null,
@@ -175,7 +180,7 @@ export function parsePolicy(text: string): Policy {
         policy.monthlyBudgetUsd = positiveUsd(key, value);
         break;
       case "auto_approve_plan_minutes":
-        policy.autoApprovePlanMinutes = positiveInt(key, value);
+        policy.autoApprovePlanMinutes = value === "off" ? null : positiveInt(key, value);
         break;
       case "max_concurrent":
         policy.maxConcurrent = positiveInt(key, value);
@@ -199,7 +204,7 @@ export function settingsOfPolicyFile(text: string): Record<string, unknown> {
   const policy: Record<string, unknown> = {};
   if (parsed.qa !== DEFAULT_POLICY.qa) policy.qa = parsed.qa;
   if (parsed.monthlyBudgetUsd !== null) policy.monthly_budget_usd = parsed.monthlyBudgetUsd;
-  if (parsed.autoApprovePlanMinutes !== null) policy.auto_approve_plan_minutes = parsed.autoApprovePlanMinutes;
+  if (parsed.autoApprovePlanMinutes !== DEFAULT_POLICY.autoApprovePlanMinutes) policy.auto_approve_plan_minutes = parsed.autoApprovePlanMinutes ?? "off";
   if (parsed.maxConcurrent !== null) policy.max_concurrent = parsed.maxConcurrent;
   if (parsed.holdoutCases) policy.holdout_cases = true;
   const out: Record<string, unknown> = {};

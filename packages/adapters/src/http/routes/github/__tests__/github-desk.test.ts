@@ -58,6 +58,8 @@ const detail: PrDetail = {
     threadsComplete: true,
     headSha: null,
     headCommittedAt: null,
+    myReview: null,
+    updatedSinceMyReview: false,
     nodeId: null,
     body: null,
   },

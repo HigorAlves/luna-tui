@@ -257,7 +257,7 @@ describe("withTriageSignals and the bounds on asking", () => {
     const result = await withTriageSignals(async () => agentPass(), { classify: async () => lowAll, save: async () => {} })(context());
     expect(result.outcome).toBe("needs_input");
     expect(result.needsInput).toHaveLength(3);
-    expect((result.detail?.asked as Array<{ field: string }>).map((a) => a.field)).toEqual(["size", "kind", "urgency"]);
+    expect((result.detail?.asked as Array<{ field: string }>).map((a) => a.field)).toEqual(["size", "kind", "risk"]);
     expect(result.detail).toMatchObject({ askedBy: "triage" });
   });
 
@@ -444,19 +444,20 @@ describe("withTriageSignals and the question council", () => {
     expect(result.outcome).toBe("pass");
   });
 
-  it("never sends an urgency or an archive question: they always reach the person", async () => {
+  it("never sends an archive question to the council: it always reaches the person; urgency is never asked", async () => {
     const seen: Asked[] = [];
     const open = reading({ kind: { answer: "bug", confidence: 0.5 }, who: { answer: 1, confidence: 0.3 }, archive: { answer: true, confidence: 0.5 } });
     const result = await withTriageSignals(async () => agentPass(), { classify: async () => open, council: councilOf({}, seen), save: async () => {} })(context());
     expect(seen[0]!.questions.map((q) => q.field)).toEqual(["kind"]);
-    expect(result.needsInput?.map((q) => q.question)).toEqual(expect.arrayContaining([expect.stringContaining("urgent"), expect.stringContaining("archived")]));
+    expect(result.needsInput?.map((q) => q.question)).toEqual(expect.arrayContaining([expect.stringContaining("archived")]));
+    expect(result.needsInput?.some((q) => q.question.includes("urgent"))).toBe(false);
     const onlyPerson = await withTriageSignals(async () => agentPass(), { classify: async () => reading({ who: { answer: 1, confidence: 0.3 } }), council: councilOf({}, seen), save: async () => {} })(context());
     expect(seen).toHaveLength(1);
-    expect(onlyPerson.outcome).toBe("needs_input");
+    expect(onlyPerson.outcome).toBe("pass");
   });
 
-  it("asks the machine's questions the council did not settle when the re-run's classifier fails: urgency still reaches the person", async () => {
-    const open = reading({ kind: { answer: "bug", confidence: 0.5 }, who: { answer: 1, confidence: 0.3 } });
+  it("asks the machine's questions the council did not settle when the re-run's classifier fails: archive still reaches the person", async () => {
+    const open = reading({ kind: { answer: "bug", confidence: 0.5 }, archive: { answer: true, confidence: 0.5 } });
     let calls = 0;
     const classify = async () => {
       if (++calls > 1) throw new Error("classifier down");
@@ -466,7 +467,7 @@ describe("withTriageSignals and the question council", () => {
     const result = await withTriageSignals(async () => agentPass(), { classify: classify as never, council, save: async () => {} })(context());
     expect(calls).toBe(2);
     expect(result.outcome).toBe("needs_input");
-    expect(result.needsInput?.map((q) => q.question)).toEqual([expect.stringContaining("urgent")]);
+    expect(result.needsInput?.map((q) => q.question)).toEqual([expect.stringContaining("archived")]);
     expect(result.detail).toMatchObject({ settledByCouncil: [{ question: KIND }] });
   });
 

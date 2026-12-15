@@ -126,6 +126,8 @@ export interface GitPort {
   stackOf(path: string): Promise<{ sha: string | null; branch: string | null }>;
   rebaseOntoBase(run: GitExec, worktreePath: string, repoPath: string, defaultBranchOf?: (repoPath: string) => Promise<string | null>, options?: RebaseOptions): Promise<RebaseResult>;
   rebaseOntoDefault(run: GitExec, worktreePath: string, repoPath: string, defaultBranchOf?: (repoPath: string) => Promise<string | null>, options?: RebaseOptions): Promise<RebaseResult>;
+  /** The default branch's tip, fetched, and whether merging it into the card conflicts; null when it cannot be read. */
+  probeBaseConflict?(run: GitExec, worktreePath: string, repoPath: string, defaultBranchOf?: (repoPath: string) => Promise<string | null>): Promise<{ tip: string; name: string; conflicts: boolean } | null>;
   replayAfter(run: GitExec, worktreePath: string, since: string, base: string, options?: RebaseOptions): Promise<RebaseResult>;
   forgetBase(run: GitExec, worktreePath: string, repoPath: string, defaultBranchOf?: (repoPath: string) => Promise<string | null>): Promise<RebaseResult>;
   /** Records that the card now follows `parent`'s branch (and, for a card cut from the default branch, where its own commits start). Moves no commit. */

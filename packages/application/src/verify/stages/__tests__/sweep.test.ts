@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SecretsMissingError } from "@application/shared/ports/sandbox.ts";
 import { EgressUnsupportedError } from "@application/shared/ports/sandbox.ts";
 import { InstallFailedError } from "@application/sandbox/install.ts";
-import { MEMORY_RETRY_FACTOR, diedOfMemory, runChecks, runSweep, selectSweep, tailOf } from "../sweep.ts";
+import { MEMORY_RETRY_FACTOR, diedOfMemory, environmentalSignature, runChecks, runSweep, selectSweep, tailOf } from "../sweep.ts";
 
 const check = (name: string, over: Partial<CheckSpec> = {}): CheckSpec => ({ name, run: `run-${name}`, ...over });
 const names = (list: CheckSpec[]) => list.map((c) => c.name);
@@ -164,6 +164,16 @@ describe("the one retry after a check died of memory", () => {
     expect(diedOfMemory(134, "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory")).toBe(true);
     expect(diedOfMemory(1, "expected 1 to be 2")).toBe(false);
     expect(diedOfMemory(0, "heap out of memory")).toBe(false);
+  });
+
+  // turbo exits 1 when a task dies; the task's own signal exit is only in its text (DISCOVER-301: check-types killed, a rerun passed 55/55).
+  const killedTask = "Failed:    @discover/application#check-types\n@discover/application#check-types:  ERROR  command (/work/packages/application) /usr/local/bin/yarn run check-types exited (129)\n ERROR  run failed: command  exited (129)";
+  it("knows a task a runner reports killed by a signal (exit 128 + signal), when no task failed on its own", () => {
+    expect(environmentalSignature(1, killedTask, false)).toMatch(/signal/);
+    expect(diedOfMemory(1, killedTask)).toBe(true);
+    const alsoRed = `${killedTask}\n@discover/web#test:  ERROR  command (/work/web) /usr/local/bin/yarn run test exited (1)`;
+    expect(environmentalSignature(1, alsoRed, false)).toBeNull();
+    expect(diedOfMemory(1, alsoRed)).toBe(false);
   });
 
   const base = (exec: (c: string, args: string[], o: { share?: { cpu: number; memory: number } }) => Promise<{ code: number; stdout: string; stderr: string }>, host: (() => { cpus: number; memoryGb: number } | null) | undefined) => ({

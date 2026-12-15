@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import type { PlannerItem } from "@hardness/contracts";
 
+import { isProjectActive } from "@hardness/domain/projects";
 import { parseRepo } from "@hardness/domain/github";
 import type { Planner } from "@application/tickets/planner.ts";
 
@@ -48,6 +49,13 @@ export class ProjectDirectory {
     if (repo.length > MAX_REPO || parseRepo(repo)?.host !== "github.com") return null;
     const item = await this.ensure(repo);
     return item.archived === true ? null : item.id;
+  }
+
+  /** Whether the machine may start work for `repo`: false only when its live project is off. Makes no project. */
+  async isActive(repo: string): Promise<boolean> {
+    const wanted = repo.toLowerCase();
+    const there = (await this.rows()).filter((row) => typeof row.repo === "string" && row.repo.toLowerCase() === wanted);
+    return isProjectActive(there.find((row) => row.archived !== true) ?? there[0]);
   }
 
   /** A planner project for `repo`, named after it, with a prefix no live project has. A project made meanwhile by another call is answered. */

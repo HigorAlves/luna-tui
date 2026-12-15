@@ -307,4 +307,9 @@ describe("the mapping in force", () => {
     ]);
     expect(JSON.stringify(out)).not.toContain("/r/");
   });
+
+  it("reports the site of a repository that names only its project, when one site has that project", async () => {
+    const { issues } = wire({ options: { [ACME]: { projects: [{ id: "1", key: "PLAT", name: "Platform" }] }, [BETA]: { projects: [{ id: "2", key: "OPS", name: "Ops" }] } } });
+    expect(await issues.mappings()).toContainEqual(expect.objectContaining({ repo: "github.com/acme/ops", site: ACME, problem: null, project: "PLAT" }));
+  });
 });

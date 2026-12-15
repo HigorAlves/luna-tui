@@ -125,7 +125,7 @@ export interface Machine {
   engineBudgets: EngineBudgetWatch;
   credentials: Credentials;
   triageSignals: TriageSignalDeps;
-  planDecisions: { decide: PlanDeps["decide"]; size: { decide: NonNullable<PlanDeps["size"]>["decide"]; similar?: NonNullable<PlanDeps["size"]>["similar"] }; split: { decompose: NonNullable<PlanDeps["split"]>["decompose"]; check: NonNullable<PlanDeps["split"]>["check"]; depthOf?: NonNullable<PlanDeps["split"]>["depthOf"]; via?: NonNullable<PlanDeps["split"]>["via"] } };
+  planDecisions: { decide: PlanDeps["decide"]; size: { decide: NonNullable<PlanDeps["size"]>["decide"]; similar?: NonNullable<PlanDeps["size"]>["similar"] }; split: { decompose: NonNullable<PlanDeps["split"]>["decompose"]; check: NonNullable<PlanDeps["split"]>["check"]; depthOf?: NonNullable<PlanDeps["split"]>["depthOf"]; via?: NonNullable<PlanDeps["split"]>["via"] }; repos?: PlanDeps["repos"] };
   designDecisions: DesignDecisions;
   buildDecisions: { decide: Decide | null; budget?: (taskId: string) => Promise<{ spent: boolean; minutesLeft: number }> };
   verifyDecisions: { decide: Decide | null; lastRed?: (taskId: string) => Promise<{ recordId: string; job: string } | null> };
@@ -150,6 +150,7 @@ export interface Machine {
   ticketStores: ReturnType<typeof ticketStores>;
   /** The planner's project of each repository: found, or made the first time a ticket or a person names the repository. */
   projectDirectory: ProjectDirectory;
+  repoActive: (repoPath: string | null) => Promise<boolean>;
   /** `host/owner/name` of a checkout; null when its origin is not on GitHub. */
   repoAddressOf: (repoPath: string) => Promise<string | null>;
   /** A repository as a client names it, and as the wire names it. */

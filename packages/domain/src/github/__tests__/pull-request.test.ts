@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PullRequest } from "@hardness/contracts";
 
-import { type PrNode, actionsOf, canPush, firstOnPr, fromGraphQl, needsMe, prFields, splitOf, worksOnPr } from "../pull-request.ts";
+import { type PrNode, actionsOf, canPush, firstOnPr, fromGraphQl, needsMe, prFields, splitOf, updatedSinceReview, worksOnPr } from "../pull-request.ts";
 
 const checkRun = (name: string, status: string, conclusion: string | null) => ({
   __typename: "CheckRun",
@@ -43,6 +43,22 @@ const red = [checkRun("build", "COMPLETED", "SUCCESS"), checkRun("lint", "COMPLE
 const running = [checkRun("build", "IN_PROGRESS", null)];
 
 describe("fromGraphQl", () => {
+  it("keeps the reader's latest submitted review, and none for a pending one or an older node", () => {
+    const review = { state: "APPROVED" as const, submittedAt: "2026-10-27T09:00:00Z" };
+    expect(facts({ viewerLatestReview: review }).myReview).toEqual(review);
+    expect(facts({ viewerLatestReview: { state: "PENDING" as never, submittedAt: null } }).myReview).toBeNull();
+    expect(facts({}).myReview).toBeNull();
+    expect(prFields({ requests: 1, threads: 1, contexts: 1 })).toContain("viewerLatestReview{state submittedAt}");
+  });
+
+  it("flags a PR with a commit after the reader's review", () => {
+    const viewerLatestReview = { state: "COMMENTED" as const, submittedAt: "2026-10-27T09:00:00Z" };
+    const commits = (committedDate: string) => ({ nodes: [{ commit: { committedDate, statusCheckRollup: null } }] });
+    const them = { author: { login: "them" } };
+    expect(facts({ ...them, viewerLatestReview, commits: commits("2026-10-27T10:00:00Z") }).updatedSinceMyReview).toBe(true);
+    expect(facts({ ...them, commits: commits("2026-10-27T10:00:00Z") }).updatedSinceMyReview).toBe(false);
+  });
+
   it("keeps GitHub's author association of the PR, and none when the node has none", () => {
     expect(facts({ authorAssociation: "FIRST_TIME_CONTRIBUTOR" }).authorAssociation).toBe("FIRST_TIME_CONTRIBUTOR");
     expect(facts({}).authorAssociation).toBeUndefined();
@@ -273,5 +289,20 @@ describe("the task shown on a PR's row", () => {
     expect(of("in_session", "pr_watch")).toBe("in_session");
     expect(of()).toBeUndefined();
     expect([worksOnPr("ci_watch"), worksOnPr("pr_watch"), worksOnPr("in_session")]).toEqual([true, false, false]);
+  });
+});
+
+describe("updatedSinceReview", () => {
+  const base = { myReview: { state: "APPROVED" as const, submittedAt: "2026-10-27T09:00:00Z" }, mine: false, isDraft: false, headCommittedAt: "2026-10-27T10:00:00Z" };
+  it("is true for a commit later than the review", () => expect(updatedSinceReview(base)).toBe(true));
+  it("is false without a review, on your own PR, on a draft, or without a head date", () => {
+    expect(updatedSinceReview({ ...base, myReview: null })).toBe(false);
+    expect(updatedSinceReview({ ...base, mine: true })).toBe(false);
+    expect(updatedSinceReview({ ...base, isDraft: true })).toBe(false);
+    expect(updatedSinceReview({ ...base, headCommittedAt: null })).toBe(false);
+  });
+  it("is false for a commit as old as or older than the review", () => {
+    expect(updatedSinceReview({ ...base, headCommittedAt: "2026-10-27T09:00:00Z" })).toBe(false);
+    expect(updatedSinceReview({ ...base, headCommittedAt: "2026-10-27T08:00:00Z" })).toBe(false);
   });
 });

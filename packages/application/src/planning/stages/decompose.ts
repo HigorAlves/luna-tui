@@ -5,7 +5,7 @@
 import { type DecisionOverrides, DecomposeAnswer, PACKS, type SizeLimits, type SplitChild, type SplitContext, applyPolicy } from "@hardness/contracts";
 
 import { safe } from "@hardness/domain/shared";
-import { splitFacts } from "@hardness/domain/pipeline";
+import { splitFacts, validateChildRepos } from "@hardness/domain/pipeline";
 import { recordIdOf } from "@application/agents/decision-truth.ts";
 
 export interface DecomposeDeps {
@@ -27,6 +27,8 @@ export interface DecomposeInput {
   note?: string;
   /** The steps of the plan that was over the limit, when the split follows a plan. */
   planSteps?: { description: string; files: string[]; est_loc: number }[];
+  /** The ticket's repositories (`owner/name`) when it spans several: each child names the one it changes. */
+  repos?: string[];
 }
 
 export type DecomposeResult =
@@ -65,12 +67,14 @@ export async function decompositionLoop(deps: DecomposeDeps, input: DecomposeInp
   const limit = { target: limits.target, hard: limits.hard, maxChildren: limits.maxChildren };
   const planSteps = (input.planSteps ?? []).slice(0, 30).map((s) => ({ description: cap(s.description, 500), files: s.files.slice(0, 20).map((f) => cap(f, 300)), est_loc: Number.isFinite(s.est_loc) ? s.est_loc : 0 }));
 
+  const repos = (input.repos ?? []).slice(0, 10).map((r) => cap(r, 200));
+
   let children: SplitChild[] = [];
   let issues: string[] = [];
   /** The last split the script passed and split_check objected to. */
   let objected: { children: SplitChild[]; objections: string[] } | null = null;
   for (let round = 1; round <= limits.maxRounds; round++) {
-    const context: SplitContext = { origin, files, limit, children, round, ...(issues.length ? { issues } : {}), ...(note ? { note } : {}), ...(planSteps.length ? { planSteps } : {}) };
+    const context: SplitContext = { origin, files, limit, children, round, ...(issues.length ? { issues } : {}), ...(note ? { note } : {}), ...(planSteps.length ? { planSteps } : {}), ...(repos.length ? { repos } : {}) };
     let parsed: ReturnType<typeof DecomposeAnswer.safeParse> | null = null;
     let why = "";
     try {
@@ -87,7 +91,7 @@ export async function decompositionLoop(deps: DecomposeDeps, input: DecomposeInp
     }
     const facts = splitFacts(parsed.data.children, origin, { hard: limits.hard, maxChildren: limits.maxChildren });
     children = facts.children;
-    issues = facts.issues;
+    issues = [...facts.issues, ...(repos.length ? validateChildRepos(children, repos) : [])];
     if (issues.length > 0) continue;
     if (!deps.check) return { ok: true, children, rounds: round, judged: false };
 

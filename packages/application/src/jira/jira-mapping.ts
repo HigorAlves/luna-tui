@@ -1,6 +1,7 @@
 // Which Jira site and project a repository is tied to, and its policy. A repository's own `jira` settings (its project settings, RFC 0015 B9) say it; a
 // `settings/jira` entry that has not moved into them yet (it waits for its checkout or its luna.yaml) is laid over, as it always was. The site is the one named,
-// else the only configured one. With several and none named there is none: a wrong site's issue is never read or written by a guess.
+// else the only configured one, else the one site that has the repository's project. With several and none of these there is none: a wrong site's issue is
+// never read or written by a guess.
 import type { JiraRepoMapping, JiraSettings } from "@hardness/contracts";
 
 import { mappedJira } from "@hardness/domain/jira";
@@ -22,8 +23,22 @@ export interface JiraMappingOptions {
 /** A repository's site, or why there is none. */
 export type RepoSite = { site: JiraSite } | { site: null; why: "no_site" | "site_required" | "unknown_site" };
 
+/** How long a site's project keys are kept: `siteOf` is asked on every intake round and every report. */
+const PROJECT_KEYS_MS = 10 * 60_000;
+
 export class JiraMapping {
+  private readonly keys = new Map<string, { at: number; keys: Promise<Set<string> | null> }>();
+
   constructor(private readonly options: JiraMappingOptions) {}
+
+  /** A site's project keys, read at most once per PROJECT_KEYS_MS; null when the list cannot be read. */
+  private projectKeys(site: JiraSite): Promise<Set<string> | null> {
+    const kept = this.keys.get(site.site);
+    if (kept && Date.now() - kept.at < PROJECT_KEYS_MS) return kept.keys;
+    const keys = site.jira.projects().then((list) => new Set(list.map((p) => p.key)), () => null);
+    this.keys.set(site.site, { at: Date.now(), keys });
+    return keys;
+  }
 
   /** The entry of `settings/jira` that has not moved, for a checkout; a repository's name does not depend on case. */
   async entry(repoPath: string | null): Promise<JiraRepoMapping | null> {
@@ -47,7 +62,14 @@ export class JiraMapping {
       return site ? { site } : { site: null, why: "unknown_site" };
     }
     if (sites.length === 1) return { site: sites[0]! };
-    return { site: null, why: sites.length === 0 ? "no_site" : "site_required" };
+    if (sites.length === 0) return { site: null, why: "no_site" };
+    // A second site must not unmap a repository that named only its project: the one site that has that project is its site. Two that have it is never a guess.
+    const project = repoPath ? ((await this.for(repoPath).catch(() => null))?.jira?.project ?? null) : null;
+    if (project) {
+      const holders = (await Promise.all(sites.map(async (s) => ((await this.projectKeys(s))?.has(project) ? s : null)))).filter((s): s is JiraSite => s !== null);
+      if (holders.length === 1) return { site: holders[0]! };
+    }
+    return { site: null, why: "site_required" };
   }
 
   /** The repositories whose Jira is a site's project: the entries that have not moved, even for a repository with no checkout, and the repositories whose settings say so. */

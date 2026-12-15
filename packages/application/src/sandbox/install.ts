@@ -46,12 +46,6 @@ export interface InstallDeps {
   restoreFiles(path: string, ref: string, files: string[]): Promise<void>;
 }
 
-/**
- * The files of a `git status --porcelain` that the card's commit holds, so can be put back from it. Not an untracked one, nor one added to the index:
- * a run that stopped after `git add` leaves those, and asking the commit for them failed every later run of the card.
- */
-export const restorable = (status: readonly string[]): string[] => status.filter((line) => !line.startsWith("??") && !line.startsWith("A")).map((line) => line.slice(3));
-
 export interface InstallInput {
   taskId: string;
   repoPath: string;
@@ -145,6 +139,7 @@ export async function ensureInstalled(deps: InstallDeps, input: InstallInput): P
   const timings: StepTiming[] = [];
   const containerEnv = (await deps.containerEnvOf?.(input.repoPath)) ?? {};
   const limits = sandboxSizeOf(policy, input.trust);
+  const dirtyBefore = await deps.dirtyFiles(input.workspace).catch(() => []);
   for (const step of steps) {
     const began = Date.now();
     // No `secrets`, no credential, no /in, /out, /session or /graph: the spec has nothing of the run's.
@@ -188,12 +183,20 @@ export async function ensureInstalled(deps: InstallDeps, input: InstallInput): P
   // An install cannot change the card's code: a nested repository is removed, a tracked file it touched is put back.
   const leftRepos = deps.removeNested(input.workspace);
   if (leftRepos.length > 0) notes.push(`the install left a nested repository (${leftRepos.join(", ")}); it was removed`);
-  const changed = restorable(await deps.dirtyFiles(input.workspace));
+  const changed = changedSince(dirtyBefore, await deps.dirtyFiles(input.workspace));
+  // The stamp comes first: a clean-up that throws must not make every later run install again and fail the same way.
+  await mkdir(join(stamp, ".."), { recursive: true });
+  await writeFile(stamp, JSON.stringify({ key }));
   if (changed.length > 0) {
     await deps.restoreFiles(input.workspace, input.commit, changed);
     notes.push(`restored tracked files the install changed (${changed.slice(0, 10).join(", ")})`);
   }
-  await mkdir(join(stamp, ".."), { recursive: true });
-  await writeFile(stamp, JSON.stringify({ key }));
   return { ok: true, ran, notes, blocked, ...(timings.length > 0 ? { timings } : {}) };
+}
+
+/** The tracked files that a step changed: the `git status --porcelain` lines that are new since `before`, without untracked files and without a path
+ *  that is not at the commit (a staged new file, a rename). A file that a tests step staged or edited before the step ran is the card's own work. */
+export function changedSince(before: readonly string[], after: readonly string[]): string[] {
+  const had = new Set(before);
+  return after.filter((line) => !had.has(line) && !line.startsWith("??") && !/[ARC]/.test(line.slice(0, 2))).map((line) => line.slice(3));
 }

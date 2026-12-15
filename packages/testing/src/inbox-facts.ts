@@ -38,7 +38,7 @@ export function pr(split: PrSplit, over: Partial<PullRequest> = {}): PullRequest
   return {
     repo: "acme/app", number: 12, title: "Export CSV", url: "u", author: "them", mine: false, reviewRequested: true, isDraft: false, headRef: "h", baseRef: "main", fromFork: false,
     reviewDecision: null, mergeable: "MERGEABLE", mergeState: "CLEAN", checks: { state: "none", passed: 0, total: 0, failed: [], all: [] }, unresolvedThreads: 0, split, localPath: null, task: null,
-    updatedAt: "2026-10-27T09:00:00Z", createdAt: "2026-10-26T09:00:00Z", reviewRequestedAt: "2026-10-27T08:00:00Z", threadsComplete: true, actions: [], headSha: null, headCommittedAt: null, nodeId: null, body: null,
+    updatedAt: "2026-10-27T09:00:00Z", createdAt: "2026-10-26T09:00:00Z", reviewRequestedAt: "2026-10-27T08:00:00Z", threadsComplete: true, actions: [], headSha: null, headCommittedAt: null, myReview: null, updatedSinceMyReview: false, nodeId: null, body: null,
     ...over,
   };
 }

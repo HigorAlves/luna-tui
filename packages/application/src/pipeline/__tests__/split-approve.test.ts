@@ -102,6 +102,28 @@ describe("approving a split", () => {
     );
   });
 
+  it("puts each part of a split across repositories in its own repository's checkout; a part with no checkout stays a draft that says to clone it", async () => {
+    const g = gate([part(1, { repo: "acme/backend" }), part(2, { depends_on: [1], repo: "acme/app" }), part(3, { covers: [], repo: "acme/infra" })]);
+    (g.detail!.split as Record<string, unknown>).repos = [{ slug: "acme/app", path: "/r/app" }, { slug: "acme/backend", path: "/r/backend" }, { slug: "acme/infra", path: null }];
+    stubs.plan("test_design", g);
+    const id = await origin();
+    await approve(pipeline, id);
+    const [backend, app, infra] = await Promise.all((await children(id)).map((k: string) => pipeline.get(k)));
+    expect(backend).toMatchObject({ repoPath: "/r/backend", jira: null });
+    expect(app).toMatchObject({ repoPath: "/r/app" });
+    expect(cardOf(app!)).toMatchObject({ dependsOn: [backend!.id] });
+    expect(infra).toMatchObject({ repoPath: null, state: "draft" });
+    expect(infra!.description).toContain("clone acme/infra");
+  });
+
+  it("refuses a part that names a repository the gate did not list", async () => {
+    const g = gate([part(1, { repo: "acme/backend" }), part(2, { repo: "evil/other" })]);
+    (g.detail!.split as Record<string, unknown>).repos = [{ slug: "acme/backend", path: "/r/backend" }];
+    stubs.plan("test_design", g);
+    const id = await origin();
+    await expect(approve(pipeline, id)).rejects.toBeInstanceOf(SplitNotValidError);
+  });
+
   it("makes the child cards of an untrusted card that nobody released untrusted too, with no ticket of their own", async () => {
     stubs.plan("test_design", gate([part(1), part(2, { depends_on: [1] })]));
     const source = { kind: "github", repo: "o/a", number: 7, url: "https://github.com/o/a/issues/7", authorAssociation: "NONE" } as const;
@@ -386,5 +408,51 @@ describe("who may approve a split", () => {
     const id = await origin();
     expect(await pipeline.decide(id, "approved")).toMatchObject({ archiveReason: "split" });
     expect(await count()).toBe(3);
+  });
+});
+
+describe("a part that depends on a part in another repository", () => {
+  it("sees that part's open PR, its plan and its diff; a dependency in its own repository, or with no PR, adds nothing", async () => {
+    const { PgTaskStore } = await import("@hardness/adapters/persistence");
+    const store = new PgTaskStore(db);
+    const asked: Array<[string, number]> = [];
+    const p = make({ dependencyDiff: async (repoPath: string, n: number) => (asked.push([repoPath, n]), "+export const route = '/api/x';") });
+    pipeline = p;
+    const backend = await p.createTask({ title: "API", description: "the backend part", criteria: ["api"], repoPath: "/r/backend" });
+    const same = await p.createTask({ title: "Same repo", description: "x", criteria: ["x"], repoPath: "/r/app" });
+    const app = await p.createTask({ title: "Screen", description: "the app part", criteria: ["screen"], repoPath: "/r/app", stack: { dependsOn: [backend.id, same.id] } } as never);
+    expect(await p.dependencyChanges(app.id)).toEqual([]);
+    await store.recordEvent({ taskId: backend.id, kind: "stage.pr.opened", payload: { url: "https://github.com/acme/backend/pull/12", number: 12 }, stageRunId: null });
+    await store.recordEvent({ taskId: same.id, kind: "stage.pr.opened", payload: { url: "https://github.com/acme/app/pull/3", number: 3 }, stageRunId: null });
+    expect(await p.dependencyChanges(app.id)).toEqual([{ repo: "/r/backend", pr: "https://github.com/acme/backend/pull/12", summary: "API\n\nthe backend part", diff: "+export const route = '/api/x';" }]);
+    expect(asked).toEqual([["/r/backend", 12]]);
+  });
+});
+
+describe("the parts of a ticket across repositories, for a part's PR", () => {
+  it("are its position, the origin's Jira key and the other parts' open PRs; a split inside one repository has none", async () => {
+    const { PgTaskStore } = await import("@hardness/adapters/persistence");
+    const store = new PgTaskStore(db);
+    const g = gate([part(1, { repo: "acme/backend" }), part(2, { depends_on: [1], repo: "acme/app" })]);
+    (g.detail!.split as Record<string, unknown>).repos = [{ slug: "acme/app", path: "/r/app" }, { slug: "acme/backend", path: "/r/backend" }];
+    stubs.plan("test_design", g);
+    const jira = { key: "ORCH-12", url: "https://acme.atlassian.net/browse/ORCH-12", issueType: null, status: null, priority: null, dueAt: null, syncedAt: null };
+    const p = make({ jiraSite: "https://acme.atlassian.net" });
+    pipeline = p;
+    const id = await origin(p, { jira });
+    await approve(p, id);
+    const [backend, app] = await children(id);
+    expect(await p.partsOf(app!)).toEqual({ n: 2, of: 2, ticket: "ORCH-12", others: [] });
+    await store.recordEvent({ taskId: backend!, kind: "stage.pr.opened", payload: { url: "https://github.com/acme/backend/pull/4", number: 4 }, stageRunId: null });
+    expect(await p.partsOf(app!)).toEqual({ n: 2, of: 2, ticket: "ORCH-12", others: [{ repo: "/r/backend", pr: "https://github.com/acme/backend/pull/4" }] });
+  });
+
+  it("are none for a card that is no part, or a part of a split inside one repository", async () => {
+    stubs.plan("test_design", gate([part(1), part(2, { depends_on: [1] })]));
+    const id = await origin();
+    await approve(pipeline, id);
+    const [first] = await children(id);
+    expect(await pipeline.partsOf(first!)).toBeUndefined();
+    expect(await pipeline.partsOf(id)).toBeUndefined();
   });
 });

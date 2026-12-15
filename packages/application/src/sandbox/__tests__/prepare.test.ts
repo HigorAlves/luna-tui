@@ -15,10 +15,11 @@ const root = mkdtempSync(join(tmpdir(), "prepare-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 let n = 0;
 
-function setup(over: { prepare?: string[]; exitFor?: (argv: string[]) => number; dirty?: string[]; nested?: string[] } = {}) {
+function setup(over: { prepare?: string[]; exitFor?: (argv: string[]) => number; dirty?: string[]; dirtyBefore?: string[]; nested?: string[] } = {}) {
   const runs: SandboxExec[] = [];
   const asked: unknown[] = [];
   const restored: Array<[string, string[]]> = [];
+  let reads = 0;
   const policy = new PolicyStore({ warn: () => {} });
   const deps: PrepareDeps = {
     stateDir: join(root, `state-${++n}`),
@@ -32,7 +33,7 @@ function setup(over: { prepare?: string[]; exitFor?: (argv: string[]) => number;
     },
     egress: { for: async (request) => (asked.push(request), { allow: ["registry.npmjs.org:443"], allowPrivate: [], proxyImage: "machine:dev" }) },
     removeNested: () => over.nested ?? [],
-    dirtyFiles: async () => over.dirty ?? [],
+    dirtyFiles: async () => (reads++ === 0 ? (over.dirtyBefore ?? []) : (over.dirty ?? [])),
     restoreFiles: async (_path, ref, files) => void restored.push([ref, files]),
   };
   const input = { taskId: "_checks", repoPath: "/user/repo", workspace: "/ws/repo/card-1.verify-run1", commit: "a".repeat(40) };
@@ -116,6 +117,22 @@ describe("ensurePrepared", () => {
     const out = await ensurePrepared(deps, input);
     expect(restored).toEqual([[input.commit, ["src/generated.ts"]]]);
     expect(out).toMatchObject({ ok: true, notes: expect.arrayContaining([expect.stringMatching(/nested repository \(vendor\/x\)/), expect.stringMatching(/restored tracked files.*src\/generated\.ts/)]) });
+  });
+
+  it("leaves the files a tests step staged or changed before the commands, and writes the stamp", async () => {
+    const before = ["A  new.test.ts", " M old.test.ts"];
+    const { deps, runs, restored, input } = setup({ prepare: ["pnpm build:libs"], dirtyBefore: before, dirty: before });
+    const out = await ensurePrepared(deps, input);
+    expect(restored).toEqual([]);
+    expect(out.ok).toBe(true);
+    await ensurePrepared(deps, input);
+    expect(runs).toHaveLength(1);
+  });
+
+  it("puts back only the files that the commands themselves changed, and never a staged new file", async () => {
+    const { deps, restored, input } = setup({ prepare: ["pnpm build:libs"], dirtyBefore: [" M old.test.ts"], dirty: [" M old.test.ts", " M src/generated.ts", "A  made.ts"] });
+    await ensurePrepared(deps, input);
+    expect(restored).toEqual([[input.commit, ["src/generated.ts"]]]);
   });
 });
 

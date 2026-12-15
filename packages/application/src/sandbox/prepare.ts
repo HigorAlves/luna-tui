@@ -7,7 +7,6 @@
 // It is a function of its own, called after `ensureInstalled` (`withPrepare`): the install step does not know it. Its result is kept in the install's
 // stamp (`<state>/tasks/<task>/install/<sha1 of the clone>.json`, field `prepared`), so a reused clone does not run it again; an install that runs
 // rewrites the stamp, and the commands run again over the new dependencies.
-import { restorable } from "./install.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -18,7 +17,7 @@ import type { ExecResult } from "@application/shared/ports/process.ts";
 import { safe } from "@hardness/domain/shared";
 import { sandboxSizeOf } from "@hardness/domain/shared";
 import type { EgressPolicy } from "./egress-policy.ts";
-import type { InstallDeps, InstallInput, InstallOutcome, StepTiming } from "./install.ts";
+import { type InstallDeps, type InstallInput, type InstallOutcome, type StepTiming, changedSince } from "./install.ts";
 
 const STEP_TIMEOUT_MS = 30 * 60_000;
 const TAIL_LINES = 40;
@@ -60,6 +59,7 @@ export async function ensurePrepared(deps: PrepareDeps, input: InstallInput): Pr
   const ran: string[] = [];
   const timings: StepTiming[] = [];
   let failed: string | null = null;
+  const dirtyBefore = await deps.dirtyFiles(input.workspace).catch(() => []);
   for (const command of commands) {
     const began = Date.now();
     const result: ExecResult & { blocked?: BlockedRow[] } = await deps.exec(
@@ -80,15 +80,15 @@ export async function ensurePrepared(deps: PrepareDeps, input: InstallInput): Pr
   // As after an install: what the commands left cannot change the card's code. A nested repository is removed, a tracked file they touched is put back.
   const leftRepos = deps.removeNested(input.workspace);
   if (leftRepos.length > 0) notes.push(`the prepare commands left a nested repository (${leftRepos.join(", ")}); it was removed`);
-  const changed = restorable(await deps.dirtyFiles(input.workspace));
-  if (changed.length > 0) {
-    await deps.restoreFiles(input.workspace, input.commit, changed);
-    notes.push(`restored tracked files the prepare commands changed (${changed.slice(0, 10).join(", ")})`);
-  }
-  // A failed one leaves no stamp: the next run tries again.
+  const changed = changedSince(dirtyBefore, await deps.dirtyFiles(input.workspace));
+  // A failed one leaves no stamp: the next run tries again. The stamp comes before the clean-up, which must not make every later run fail the same way.
   if (!failed) {
     await mkdir(join(stamp, ".."), { recursive: true });
     await writeFile(stamp, JSON.stringify({ ...stamped, prepared: key }));
+  }
+  if (changed.length > 0) {
+    await deps.restoreFiles(input.workspace, input.commit, changed);
+    notes.push(`restored tracked files the prepare commands changed (${changed.slice(0, 10).join(", ")})`);
   }
   return { ok: true, ran, notes, blocked, ...(timings.length > 0 ? { timings } : {}) };
 }

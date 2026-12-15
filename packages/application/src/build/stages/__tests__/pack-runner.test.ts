@@ -829,6 +829,14 @@ describe("agent stages through packs", () => {
     expect(input.context.baseCommit).toBe(git(repo, "rev-parse", "HEAD"));
   });
 
+  it("hands implementing the parts in other repositories it depends on, and no other pack", async () => {
+    const dependencyChanges = [{ repo: "github.com/acme/backend", pr: "https://github.com/acme/backend/pull/12", summary: "API", diff: "+route" }];
+    await runAgent(deps(fakeSandbox(output())), { ...context("implementing"), dependencyChanges }, "implementing", {});
+    expect((seen!.input as unknown as StageInput).context.dependencyChanges).toEqual(dependencyChanges);
+    await runAgent(deps(fakeSandbox(output())), { ...context("verifying"), dependencyChanges }, "verifying", {});
+    expect((seen!.input as unknown as StageInput).context.dependencyChanges).toBeUndefined();
+  });
+
   it("lets the caller name the base commit a pack reads its diff against (a fix round's verifying: only the delta)", async () => {
     const before = git(repo, "rev-parse", "HEAD");
     writeFileSync(join(repo, "later.txt"), "x\n");
@@ -1623,6 +1631,22 @@ describe("the engine a stage runs on", () => {
       expect(second).toMatchObject({ outcome: "fail", detail: { scopeRed: true, scope: { facts: { undeclared: ["extra.txt"] } } } });
     });
 
+    it("measures the scope from the new base when the sweep moves the card onto the default branch during the run: the default branch's own files are not the card's (DISCOVER-300)", async () => {
+      const ctx = planned();
+      const result = await runners(
+        fakeSandbox(output(), (r) => {
+          // The default branch's commit the card was rebased onto (its luna.yaml, its test setup), then the card's own change on top.
+          writeFileSync(join(r.worktree, "extra.txt"), "x\n");
+          agent(r.worktree, "add", "-A");
+          agent(r.worktree, "commit", "-q", "-m", "develop");
+          ctx.firstInputCommit = agent(r.worktree, "rev-parse", "HEAD");
+          commitFiles("b.txt")(r);
+        }),
+      ).implementing!(ctx);
+      expect(result.detail).not.toHaveProperty("scopeRed");
+      expect(JSON.stringify(result.detail?.scope ?? {})).not.toContain("extra.txt");
+    });
+
     it("never measures the scope from a ref or from a later run's own commit: with no tests commit and no recorded first input commit, a second run fails closed", async () => {
       const first = await runners(fakeSandbox(output(), commitFiles("b.txt", "extra.txt"))).implementing!(planned());
       const again = { ...planned(), runId: "run-2", attempt: 2, task: { ...planned().task, branch: first.workspace!.branch, worktreePath: first.workspace!.worktreePath } } as StageContext;
@@ -1812,10 +1836,10 @@ describe("the engine a stage runs on", () => {
       return { sandbox, caps, calls: () => calls };
     };
 
-    for (const pack of ["plan", "verifying"] as const) {
+    for (const pack of ["plan", "verifying", "triage"] as const) {
       it(`runs a ${pack} run once more with the next step of its limits, and records the retry as an event`, async () => {
         const t = twice(output());
-        const result = await runAgent(deps(t.sandbox), context(pack === "plan" ? "triage" : "verifying"), pack);
+        const result = await runAgent(deps(t.sandbox), context(pack === "verifying" ? "verifying" : "triage"), pack);
         expect(t.calls()).toBe(2);
         expect(t.caps).toEqual([PACKS[pack].maxTurns, PACKS[pack].maxTurns * 2]);
         expect(result.outcome).toBe("pass");
@@ -1896,6 +1920,82 @@ describe("the engine a stage runs on", () => {
       // The first try and one retry after each of 1 s, 5 s and 25 s.
       expect(hostExec).toHaveBeenCalledTimes(4);
     });
+  });
+});
+
+describe("a writable run starts from the latest default branch", () => {
+  let old: string;
+  let latest: string;
+  // Two real commits: the base the card's first run started from, and the default branch's newer tip.
+  beforeEach(() => {
+    old = git(repo, "rev-parse", "HEAD").trim();
+    writeFileSync(join(repo, "b.txt"), "b\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "a fix merged since");
+    latest = git(repo, "rev-parse", "HEAD").trim();
+  });
+  const replayedTests = "e".repeat(40);
+  /** The real git port, with the card's head, its dirty files, the default branch's tip and the move to it faked. */
+  const moving = (opts: { dirty?: string[]; conflicts?: boolean; stacked?: string } = {}) => {
+    let head = old;
+    const moves: string[] = [];
+    const git = {
+      ...gitPort,
+      headCommit: async () => head,
+      dirtyFiles: async () => opts.dirty ?? [],
+      stackOf: async () => ({ sha: opts.stacked ?? null, branch: opts.stacked ? "task/parent" : null }),
+      probeBaseConflict: async () => ({ tip: latest, name: "main", conflicts: opts.conflicts ?? false }),
+      isAncestor: async (_path: string, ancestor: string, descendant: string) => ancestor === descendant,
+      commitFiles: async () => [{ sha: replayedTests, files: [] }],
+      rebaseOntoDefault: async (_run: unknown, path: string) => (moves.push(path), (head = latest), { ok: true as const, onto: "origin/main", resolved: [] as string[] }),
+    };
+    return { git, moves };
+  };
+  const rows: Array<[string, Record<string, unknown>]> = [];
+  const building = (over: Partial<StageContext> = {}): StageContext => ({ ...context("implementing"), firstInputCommit: old, emit: async (kind: string, payload: Record<string, unknown>) => void rows.push([kind, payload]), ...over });
+  beforeEach(() => void (rows.length = 0));
+
+  it("moves a card with no commits of its own to the latest default branch, and the rest of the stage starts from there", async () => {
+    const { git, moves } = moving();
+    const ctx = building();
+    await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, ctx, "implementing");
+    expect(moves).toHaveLength(1);
+    expect(ctx.firstInputCommit).toBe(latest);
+    expect(rows).toContainEqual(["card.on_latest_default", { from: old, to: latest, base: latest }]);
+  });
+
+  it("replays a card with commits of its own onto the latest default branch, and its tests commit follows", async () => {
+    const { git, moves } = moving();
+    const ctx = building({ testsCommit: "c".repeat(40) });
+    await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, ctx, "implementing");
+    expect(moves).toHaveLength(1);
+    expect(ctx.firstInputCommit).toBe(latest);
+    expect(ctx.testsCommit).toBe(replayedTests);
+  });
+
+  it("does the same on the first run, before the machine has recorded where the card started", async () => {
+    const { git, moves } = moving();
+    const ctx = building({ firstInputCommit: undefined });
+    await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, ctx, "build_tests");
+    expect(moves).toHaveLength(1);
+  });
+
+  it("leaves a card with uncommitted work or a conflict where it is, and says why", async () => {
+    for (const opts of [{ dirty: ["A  scripts/db/new.test.sh"] }, { conflicts: true }]) {
+      rows.length = 0;
+      const { git, moves } = moving(opts);
+      const ctx = building();
+      await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, ctx, "implementing");
+      expect(moves).toEqual([]);
+      expect(ctx.firstInputCommit).toBe(old);
+      expect(rows).toContainEqual(["card.base_stays", { why: expect.any(String) }]);
+    }
+  });
+
+  it("leaves a stacked card on its parent's branch", async () => {
+    const { git, moves } = moving({ stacked: "f".repeat(40) });
+    await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, building(), "implementing");
+    expect(moves).toEqual([]);
   });
 });
 

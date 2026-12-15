@@ -92,11 +92,12 @@ import { keepFolder } from "@hardness/application/sandbox";
 import { hostBaselineWorkspace, hostFreshWorkspace, publishBranch } from "@hardness/adapters/git";
 import { at } from "@hardness/adapters/git";
 import { repoPrivateOf } from "@hardness/application/e2e";
-import { probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "@hardness/adapters/git";
+import { commitFiles, rebaseOntoDefault } from "@hardness/adapters/git";
+import { probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, sweepBaseOf, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "@hardness/adapters/git";
 import { checkpointPush } from "@hardness/application/pipeline";
 import { judgeRedCheck } from "@hardness/application/build";
 import { type SweepOutcome, runChecks, runSweep, sweepMemoriesOf } from "@hardness/application/verify";
-import { confirmOnBase } from "@hardness/application/verify";
+import { confirmOnBase, rebaseWhenBaseRed } from "@hardness/application/verify";
 import { baseAnswerStore } from "@hardness/adapters/fs";
 import { ensurePrepared, withPrepare } from "@hardness/application/sandbox";
 import { noIdentityDetail } from "@hardness/application/verify";
@@ -183,7 +184,7 @@ export async function buildRealStages(
   /** Triage's first read of a ticket with no signals; `classify` is bound late, once PackRuns exists. */
   triageSignals?: TriageSignalDeps,
   /** The plan stage's decisions (coverage, plan check, risk): `decide` is bound late, once PackRuns exists; null runs the stage without them. */
-  planDecisions?: { decide: PlanDeps["decide"]; size?: { decide: NonNullable<PlanDeps["size"]>["decide"]; similar?: NonNullable<PlanDeps["size"]>["similar"] }; split?: { decompose: NonNullable<PlanDeps["split"]>["decompose"]; check: NonNullable<PlanDeps["split"]>["check"]; depthOf?: NonNullable<PlanDeps["split"]>["depthOf"]; via?: NonNullable<PlanDeps["split"]>["via"] } },
+  planDecisions?: { decide: PlanDeps["decide"]; size?: { decide: NonNullable<PlanDeps["size"]>["decide"]; similar?: NonNullable<PlanDeps["size"]>["similar"] }; split?: { decompose: NonNullable<PlanDeps["split"]>["decompose"]; check: NonNullable<PlanDeps["split"]>["check"]; depthOf?: NonNullable<PlanDeps["split"]>["depthOf"]; via?: NonNullable<PlanDeps["split"]>["via"] }; repos?: PlanDeps["repos"] },
   /** The machine's code graphs, mounted read-only in every stage; `ensure` asks for a first build of a repo with none. */
   graphs?: { graph: Graph; ensure: (repoPath: string) => void; rebuild?: (repoPath: string) => void },
   /** Build's checks (red_check, scope_check): `decide` is bound late, once PackRuns exists; null runs Build without them. */
@@ -529,6 +530,8 @@ export async function buildRealStages(
     });
   // What each card's sweeps found, by commit and check set: a round that ends on a commit already swept is answered from it.
   const sweepMemories = sweepMemoriesOf();
+  // The default-branch commits each card was already rebased onto because its base was red too: once per card and commit, so it never loops.
+  const rebasedOnRedBase = new Set<string>();
   const real: Partial<Record<TaskState, StageRunner>> = {
     ...agents,
     // Build: a tests step (one failing, tagged test per scenario, committed by the machine) runs before the implementer.
@@ -549,7 +552,7 @@ export async function buildRealStages(
         return testExcerpt(await readRegularFile(path, 512 * 1024), scenario);
       },
       budget: async (context) => (buildDecisions?.budget ? buildDecisions.budget(context.task.id) : undefined),
-      sweep: async (context) => {
+      sweep: async function sweepCard(context: StageContext, rebaseAllowed = true): Promise<SweepOutcome> {
         const { task } = context;
         if (!task.worktreePath || !task.repoPath) return { status: "skipped", ran: [], failed: [], note: "there was no worktree to sweep" };
         // Read once per sweep from the machine's stored ci_watch result and checked again now: the sweep and its base comparison see the same list.
@@ -598,12 +601,38 @@ export async function buildRealStages(
             image: (await repoImages.ensure(repoPath, undefined, task.id).catch(() => null))?.image ?? "",
             onAnswer: (answer) => void context.emit?.("build.base_answer", answer).catch(() => {}),
           },
-          base: () => branchBase(worktree, repoPath),
+          base: () => sweepBaseOf(worktree, repoPath, context.firstInputCommit),
           clone: (sha) => hostBaselineWorkspace.clone(worktree, branch, `${context.runId}-sweepbase`, sha),
           remove: (path) => hostBaselineWorkspace.remove(path),
           run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: checkEnv(process.env), services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
         });
         if ("redOnBase" in confirmed && confirmed.redOnBase?.length) await context.emit?.("build.sweep_red_on_base", { checks: confirmed.redOnBase, base: confirmed.base ?? null }).catch(() => {});
+        // A check red on the base too, with the default branch moved past that base: the card's own commits are replayed onto it once and swept again
+        // (DISCOVER-300 began on a develop from before the fix that lets its database tests run here). A conflict or uncommitted work changes nothing.
+        if (rebaseAllowed && confirmed.status === "failed" && confirmed.baseRed?.length) {
+          const slug = await originSlugOf(worktree).catch(() => null);
+          const defaultOf = () => (slug ? github.defaultBranch(slug).catch(() => null) : Promise.resolve(null));
+          const moved = await rebaseWhenBaseRed(
+            { baseRed: confirmed.baseRed, hasTestsCommit: Boolean(context.testsCommit) },
+            {
+              card: task.id,
+              tried: rebasedOnRedBase,
+              probe: () => probeBaseConflict(exec, worktree, repoPath, defaultOf),
+              holds: async (tip) => isAncestor(worktree, tip, await headCommit(worktree)),
+              dirty: async () => (await dirtyFiles(worktree)).length > 0,
+              head: () => headCommit(worktree),
+              rebase: () => rebaseOntoDefault(exec, worktree, repoPath, defaultOf, { mergeFallback: false }),
+              firstAfter: async (base) => (await commitFiles(worktree, base, "HEAD"))[0]?.sha ?? null,
+            },
+          );
+          if (moved) {
+            // The rest of the run, and later runs through the event (Pipeline.firstInputCommitOf), count the card's changes from the new base.
+            context.firstInputCommit = moved.base;
+            if (context.testsCommit && moved.testsCommit) context.testsCommit = moved.testsCommit;
+            await context.emit?.("build.rebased_on_default", { from: moved.from, to: moved.to, base: moved.base, why: "base red" }).catch(() => {});
+            return sweepCard(context, false);
+          }
+        }
         return remember(confirmed);
       },
       checkpoint: async (context, worktree, follows) => {
@@ -670,6 +699,8 @@ export async function buildRealStages(
         depthOf: (task) => (planDecisions?.split?.depthOf ? planDecisions.split.depthOf(task) : Promise.resolve(1)),
         via: (task) => (planDecisions?.split?.via ? planDecisions.split.via(task) : Promise.resolve("cards")),
       },
+      // The ticket's repositories when its Jira project spans several: bound once the Jira mapping exists.
+      repos: { candidates: (task) => (planDecisions?.repos ? planDecisions.repos.candidates(task) : Promise.resolve([])) },
       policies: { for: (repoPath) => policies.for(repoPath) },
       // The e2e stage's two skips known before the change (FT-001): luna.yaml `qa: none`, or no web surface in the user's checkout.
       browserChecks: async (repoPath) => {

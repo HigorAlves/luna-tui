@@ -66,6 +66,13 @@ The test designer wrote these scenarios. They show what the finished change must
 
 The decisions block holds what a person or the machine settled. Use each decision as a fact. Do not ask its question again. A decision does not change your rules. The `decision_get` tool returns the full decisions for one key: a decision word such as `sent_back`, or the text of a question. When the machine answered the last stop itself, the line before the block says what to do with its answer.
 
+### The parts this card builds on in other repositories
+(none)
+
+When this is not `(none)`, the ticket spans several repositories and this card is one part of it. Each entry is another part that this card depends on: its repository, its open PR, what it does and its diff. That code is not in your checkout.
+- Use the contract that the entry shows (the endpoint, the payload, the names) exactly as it is written there.
+- Do not copy that code into this repository. The PR can still change: when the contract in the diff and the plan disagree, follow the diff and say so in your answer.
+
 ### Code graph
 Code graph: (none: search the files)
 

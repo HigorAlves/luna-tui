@@ -489,7 +489,7 @@ export const decisionRoute = createRoute({
   path: "/tasks/{id}/decision",
   tags: TAGS,
   summary: "Decide the gate",
-  description: "Approves or sends back whatever the task is waiting on, including an escalation. With `gate` (the task's `gate.id`), 409 `stale_gate` when that is no longer the open gate. A review task `escalated` because its verdict was not posted (`gate.requested.escalation` is `head_moved` when the PR moved) takes `sent_back`, comment optional: it reviews the PR's current head again and posts nothing.",
+  description: "Approves or sends back whatever the task is waiting on, including an escalation. With `gate` (the task's `gate.id`), 409 `stale_gate` when that is no longer the open gate. A review task `escalated` because its verdict was not posted (`gate.requested.escalation` is `head_moved` when the PR moved) takes `sent_back`, comment optional: it reviews the PR's current head again and posts nothing. `edits` (with `approved` only) changes the drafted PR review before it is posted: `{ event?, body?, comments?: [{ path, line, side?, body }], threadReplies?: [{ threadId, body, resolve }] }`. A part sent replaces the drafted one whole; a part left out stays. `headSha` and the machine's own marks are not editable. 400 `edits_need_approval` with any other decision, 400 `unknown_thread`, 409 `no_review_to_edit` at a gate with no drafted review. The edit is logged as `review.edited`.",
   request: { params: TaskIdParams, ...jsonBody(DecisionInput) },
   responses: { 200: taskResponse("The task after the decision"), ...changes },
 });

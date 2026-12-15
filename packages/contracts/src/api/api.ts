@@ -303,6 +303,18 @@ export type EvidenceFeedbackInput = z.infer<typeof EvidenceFeedbackInput>;
 export const ArchiveInput = z.object({ reason: ArchiveReason.exclude(["split", "cancelled", "alert_closed"]) });
 export type ArchiveInput = z.infer<typeof ArchiveInput>;
 
+/** What a person may change in the review the machine drafted (`pr_review_post`), at the gate that carries it. Each part is optional and replaces the drafted one whole; `headSha` and the machine's own marks are not editable. */
+export const ReviewEdits = z.strictObject({
+  event: z.enum(["APPROVE", "REQUEST_CHANGES", "COMMENT"]).optional(),
+  /** GitHub's review body limit. */
+  body: z.string().max(65_536).optional(),
+  /** At most as many as a draft holds (`MAX_INLINE_COMMENTS`). */
+  comments: z.array(z.strictObject({ path: z.string().min(1).max(500), line: z.number().int().min(1).max(1_000_000), side: z.enum(["LEFT", "RIGHT"]).optional(), body: z.string().min(1).max(65_536) })).max(15).optional(),
+  /** Only threads the draft already replies to. */
+  threadReplies: z.array(z.strictObject({ threadId: z.string().min(1).max(200), body: z.string().max(65_536), resolve: z.boolean() })).max(100).optional(),
+});
+export type ReviewEdits = z.infer<typeof ReviewEdits>;
+
 export const DecisionInput = z.object({
   /** `changes_requested` is `sent_back` under its diagram name (both are kept); `rejected` ends the card and is the plan gate's alone. */
   decision: z.enum(["approved", "changes_requested", "rejected", "sent_back"]),
@@ -322,6 +334,8 @@ export const DecisionInput = z.object({
   design: z.literal("off").optional(),
   /** The id of the gate the person was looking at. When it is not the card's open gate the machine answers 409 `stale_gate` and changes nothing; left out, the decision answers whatever gate is open (older clients). */
   approval: z.string().min(1).max(100).optional(),
+  /** At a gate that carries a drafted PR review: the person's changes to it, posted instead of the draft. Only with `approved` (else 400 `edits_need_approval`); 409 `no_review_to_edit` at any other gate; 400 `unknown_thread` for a reply to a thread the draft has none for. */
+  edits: ReviewEdits.optional(),
   /** Who is deciding, by name. A plan of High risk needs two distinct names; any decision keeps its own. */
   approver: z
     .string()

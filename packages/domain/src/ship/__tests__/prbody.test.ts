@@ -158,6 +158,16 @@ describe("a ticket cannot forge the machine's section", () => {
   });
 });
 
+describe("a PR of one part of a ticket across repositories", () => {
+  const task = { id: "11111111-2222-3333-4444-555555555555", title: "Screen", description: "", criteria: ["works"], source: null, jira: null } as never;
+  it("names its part, the ticket and the other parts' PRs first in the notes; a part with no other PR yet names none", () => {
+    const parts = { n: 2, of: 2, ticket: "ORCH-12", others: [{ repo: "acme/backend", pr: "https://github.com/acme/backend/pull/7" }] };
+    const body = buildPr({ task, plan: null, repoSlug: "acme/app", extra: { parts } }).body;
+    expect(body).toContain("## Notes\n- Part 2 of 2 of ORCH-12. The other parts: acme/backend https://github.com/acme/backend/pull/7.");
+    expect(buildPr({ task, plan: null, repoSlug: "acme/app", extra: { parts: { ...parts, ticket: null, others: [] } } }).body).toContain("- Part 2 of 2. The other parts have no PR yet.");
+  });
+});
+
 describe("a stacked card's PR body", () => {
   const task = { id: "11111111-2222-3333-4444-555555555555", title: "Part two", description: "", criteria: ["works"], source: null, jira: null } as never;
   it("says in fixed words what it is stacked on, and the body of any other card is unchanged", () => {

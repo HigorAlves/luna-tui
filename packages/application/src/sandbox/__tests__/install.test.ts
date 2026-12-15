@@ -12,10 +12,11 @@ const root = mkdtempSync(join(tmpdir(), "install-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 let n = 0;
 
-function setup(over: { stderr?: string; changed?: string[]; lockfiles?: Record<string, string>; exit?: number; modules?: boolean; scripts?: boolean; run?: "on" | "off"; dirty?: string[]; nested?: string[]; sub?: Record<string, string>; exitFor?: (argv: string[]) => number; modulesAt?: (dir: string) => boolean; changedFor?: (dirs: readonly string[]) => string[] } = {}) {
+function setup(over: { stderr?: string; changed?: string[]; lockfiles?: Record<string, string>; exit?: number; modules?: boolean; scripts?: boolean; run?: "on" | "off"; dirty?: string[]; dirtyBefore?: string[]; nested?: string[]; sub?: Record<string, string>; exitFor?: (argv: string[]) => number; modulesAt?: (dir: string) => boolean; changedFor?: (dirs: readonly string[]) => string[] } = {}) {
   const runs: SandboxExec[] = [];
   const asked: unknown[] = [];
   const restored: Array<[string, string[]]> = [];
+  let reads = 0;
   const state = { lockfiles: over.lockfiles ?? { "pnpm-lock.yaml": "blob1" }, modules: over.modules ?? true, imageId: "sha256:img" };
   const policy = new PolicyStore({ warn: () => {} });
   const deps: InstallDeps = {
@@ -36,7 +37,8 @@ function setup(over: { stderr?: string; changed?: string[]; lockfiles?: Record<s
     configChanged: async (i) => (over.changedFor ? over.changedFor(i.dirs ?? []) : (over.changed ?? [])),
     hasNodeModules: async (dir) => (over.modulesAt ? over.modulesAt(dir) : state.modules),
     removeNested: () => over.nested ?? [],
-    dirtyFiles: async () => over.dirty ?? [],
+    // The first read is before the install steps, the later ones after: a clone the card's own tests step left dirty is not the install's doing.
+    dirtyFiles: async () => (reads++ === 0 ? (over.dirtyBefore ?? []) : (over.dirty ?? [])),
     restoreFiles: async (path, ref, files) => void restored.push([ref, files]),
   };
   const input = { taskId: "task-1", repoPath: "/user/repo", workspace: "/ws/repo/card-1", commit: "a".repeat(40) };
@@ -165,6 +167,22 @@ describe("ensureInstalled", () => {
   it("leaves a new file that a stopped run left staged: the commit does not hold it, so there is nothing to put back", async () => {
     const { deps, restored, input } = setup({ dirty: ["A  src/new.test.ts", "AM src/other.test.ts", " M package.json"] });
     expect((await ensureInstalled(deps, input)).ok).toBe(true);
+    expect(restored).toEqual([[input.commit, ["package.json"]]]);
+  });
+
+  it("leaves the files a tests step staged or changed before the install, and writes the stamp", async () => {
+    const before = ["A  new.test.ts", " M old.test.ts"];
+    const { deps, runs, restored, input } = setup({ dirtyBefore: before, dirty: before });
+    const out = await ensureInstalled(deps, input);
+    expect(restored).toEqual([]);
+    expect(out.ok).toBe(true);
+    await ensureInstalled(deps, input);
+    expect(runs).toHaveLength(1);
+  });
+
+  it("puts back only the files that the install itself changed, and never a staged new file", async () => {
+    const { deps, restored, input } = setup({ dirtyBefore: [" M old.test.ts"], dirty: [" M old.test.ts", " M package.json", "A  made.ts", "R  a.ts -> b.ts"] });
+    await ensureInstalled(deps, input);
     expect(restored).toEqual([[input.commit, ["package.json"]]]);
   });
 });
