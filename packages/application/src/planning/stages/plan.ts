@@ -55,7 +55,7 @@ import type { DesignBudget } from "@hardness/domain/e2e";
 import { designSpecDue } from "@hardness/domain/planning";
 import { type DecomposeInput, decompositionLoop } from "./decompose.ts";
 import type { CandidateRepo } from "../candidate-repos.ts";
-import { childRepoOf, type PlanStepFiles, reposPlanReaches } from "@hardness/domain/pipeline";
+import { childRepoOf, inferChildRepos, type PlanStepFiles, reposPlanReaches } from "@hardness/domain/pipeline";
 import { designRun } from "@application/e2e/stages/design-run.ts";
 import { type SizeDecision, sizeAssessment, sizeContextOf, sizeDecisionOf } from "../size-estimate.ts";
 import type { GraphLocation } from "@application/graph/graph.ts";
@@ -501,7 +501,7 @@ export function planStage(deps: PlanDeps): StageRunner {
         }${ok && objections.length > 0 ? ". The split check objects: read why before you approve" : ""}`,
         ...(!ok ? { reason: reason ?? (looked as { reason: string }).reason } : {}),
         ...(looked
-          ? { split: { ...(looked.ok ? { children: looked.children, rounds: looked.rounds, judged: looked.judged, ...(objections.length > 0 ? { issues: objections } : {}), via: repos.length > 0 ? "cards" : ((await split.via?.(task).catch(() => "cards" as const)) ?? "cards") } : { children: looked.children, issues: looked.issues, rounds: looked.rounds }), ...(repos.length > 0 ? { repos: repos.map(({ slug, path }) => ({ slug, path })) } : {}) } }
+          ? { split: { ...(looked.ok ? { children: inferChildRepos(looked.children, repos.map((r) => r.slug), repos.find((r) => r.path === task.repoPath)?.slug ?? null), rounds: looked.rounds, judged: looked.judged, ...(objections.length > 0 ? { issues: objections } : {}), via: repos.length > 0 ? "cards" : ((await split.via?.(task).catch(() => "cards" as const)) ?? "cards") } : { children: looked.children, issues: looked.issues, rounds: looked.rounds }), ...(repos.length > 0 ? { repos: repos.map(({ slug, path }) => ({ slug, path })) } : {}) } }
           : { split: { children: [], issues: [], rounds: 0 } }),
         size,
         risk,

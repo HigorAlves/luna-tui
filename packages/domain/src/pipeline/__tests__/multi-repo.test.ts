@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { childRepoOf, reposPlanReaches, umbrellaState, validateChildRepos } from "../multi-repo.ts";
+import { childRepoOf, inferChildRepos, reposPlanReaches, umbrellaState, validateChildRepos } from "../multi-repo.ts";
 
 const child = (repo?: string) => ({ title: "t", goal: "g", acceptance_criteria: ["a"], covers: [], files_hint: [], est_loc: 10, depends_on: [], order: 1, ...(repo ? { repo } : {}) });
+
+describe("inferChildRepos", () => {
+  const candidates = ["orchidsoftwaresolutions/gatherapi", "orchidsoftwaresolutions/gatherapp"];
+  const own = "orchidsoftwaresolutions/gatherapp";
+  it("gives a part with no repo the repository its files name, and the card's own repository otherwise (GATHERAPP-4)", () => {
+    const api = { ...child(), files_hint: ["gatherapi/routes/v1/agency/cases.py", "tests/test_release_forms_source.py"] };
+    const app = { ...child(), files_hint: ["src/features/documents/case-records/lib/records-view.ts"] };
+    expect(inferChildRepos([api, app], candidates, own).map((c) => c.repo)).toEqual(["orchidsoftwaresolutions/gatherapi", own]);
+  });
+
+  it("keeps a repo the decomposer named, and leaves a single-repository split alone", () => {
+    const named = { ...child("orchidsoftwaresolutions/gatherapp"), files_hint: ["gatherapi/x.py"] };
+    expect(inferChildRepos([named], candidates, own)[0]!.repo).toBe("orchidsoftwaresolutions/gatherapp");
+    expect(inferChildRepos([{ ...child(), files_hint: ["gatherapi/x.py"] }], ["acme/one"], "acme/one")[0]!.repo).toBeUndefined();
+  });
+});
 
 describe("validateChildRepos", () => {
   it("takes a child with no repo, or one of the ticket's repositories in any case", () => {

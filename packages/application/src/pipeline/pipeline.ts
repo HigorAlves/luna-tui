@@ -28,7 +28,7 @@ import { type DedupAnswer, checkDuplicates } from "@application/github/intake-de
 import type { Candidate } from "@hardness/domain/shared";
 import { type DepFact, holdText, restackMove, schedulable } from "@hardness/domain/pipeline";
 import { type CardFieldsInput, MAX_FOLLOWERS, MAX_LINKS, appendSource, cardFieldsOf, cardOf, channelOf, mergeFields, stackFieldsOf, unmergeFields, withDemand } from "@hardness/domain/shared";
-import { approvedPlan, childRepoOf, splitFacts, splitOutline, validateChildRepos } from "@hardness/domain/pipeline";
+import { approvedPlan, childRepoOf, inferChildRepos, splitFacts, splitOutline, validateChildRepos } from "@hardness/domain/pipeline";
 import { namesSlack } from "@hardness/domain/slack";
 import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "@hardness/domain/pipeline";
 import { type RerouteCandidate, rerouteChoice, triageVerdicts } from "@hardness/domain/planning";
@@ -2652,12 +2652,14 @@ export class Pipeline {
     const proposed = (open.requested.split ?? {}) as { children?: unknown; via?: unknown };
     const parsed = z.array(SplitChild).safeParse(proposed.children);
     if (!parsed.success) throw new SplitNotValidError(id);
-    const limits = sizeLimits((await this.policyFor(task.repoPath)).factory.size);
-    const facts = splitFacts(parsed.data, { criteria: criteriaOf(task.criteria) }, { hard: limits.hard, maxChildren: limits.maxChildren });
     // A split across repositories names its parts' checkouts on the gate, as the machine resolved them: never a path a model wrote.
     const repos = z.array(z.object({ slug: z.string(), path: z.string().nullable() })).catch([]).parse((proposed as { repos?: unknown }).repos ?? []);
     const slugs = repos.map((r) => r.slug);
-    if (facts.issues.length > 0 || (repos.length > 0 && validateChildRepos(parsed.data, slugs).length > 0)) throw new SplitNotValidError(id);
+    // A part the decomposer left without a repository goes where its files are, else to this card's own (GATHERAPP-4): never by default to this card's.
+    const children = inferChildRepos(parsed.data, slugs, repos.find((r) => r.path === task.repoPath)?.slug ?? null);
+    const limits = sizeLimits((await this.policyFor(task.repoPath)).factory.size);
+    const facts = splitFacts(children, { criteria: criteriaOf(task.criteria) }, { hard: limits.hard, maxChildren: limits.maxChildren });
+    if (facts.issues.length > 0 || (repos.length > 0 && validateChildRepos(children, slugs).length > 0)) throw new SplitNotValidError(id);
     const via = repos.length > 0 ? "cards" : await this.splitVia(task);
     if (proposed.via !== via) throw new SplitChangedError(id, String(proposed.via), via);
     const kids = facts.children;

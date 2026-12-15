@@ -9,6 +9,20 @@ export function childRepoOf(child: Pick<SplitChild, "repo">, candidates: readonl
   return candidates.find((c) => c.toLowerCase() === wanted) ?? null;
 }
 
+/** A split across repositories whose parts name no `repo`: each such part gets the candidate its files start with (`gatherapi/routes/…` in
+ *  gatherapi), else the card's own repository, so no part lands in the wrong checkout. A part that names one keeps it; a split over one
+ *  repository is left as it is. */
+export function inferChildRepos<T extends Pick<SplitChild, "repo" | "files_hint">>(children: readonly T[], candidates: readonly string[], own: string | null): T[] {
+  if (candidates.length < 2) return [...children];
+  const shortOf = (slug: string) => (slug.split("/").at(-1) ?? slug).toLowerCase();
+  return children.map((c) => {
+    if (c.repo) return c;
+    const named = candidates.find((slug) => c.files_hint.some((f) => f.toLowerCase().startsWith(`${shortOf(slug)}/`)));
+    const repo = named ?? own ?? undefined;
+    return repo ? { ...c, repo } : c;
+  });
+}
+
 /** What is wrong with the children's repositories. The issue never repeats the model's words: they go back to the model and to a person. */
 export function validateChildRepos(children: readonly Pick<SplitChild, "repo">[], candidates: readonly string[]): string[] {
   return children.flatMap((c, i) => (c.repo && childRepoOf(c, candidates) === null ? [`child ${i + 1} names a repository that is not one of this ticket's repositories`] : []));
