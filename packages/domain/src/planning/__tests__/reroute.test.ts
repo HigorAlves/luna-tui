@@ -47,6 +47,16 @@ describe("asksWhichRepository", () => {
     expect(asksWhichRepository({ current: app.path, candidates: [api, app], text: gatherapp6 })).toBe(true);
   });
 
+  it("finds a test designer's question that proposes moving criteria to another repository of the board (GATHERAPP-6, second round)", () => {
+    const api = { slug: "orchidsoftwaresolutions/gatherapi", path: "/repos/gatherapi" };
+    const app = { slug: "orchidsoftwaresolutions/gatherapp", path: "/repos/gatherapp" };
+    const text = [
+      "C1–C18 are backend behaviour (export.csv route, Stripe fees, CSV rows) that belongs in orchidsoftwaresolutions/gatherapi (pytest); /work is gatherapp (Next.js, vitest), where only C19 can be tested, and S1–S3 already cover it.",
+      "Should C1–C18 be moved to a gatherapi part of the ticket, so that this gatherapp part keeps only C19 (already covered by S1–S3)?",
+    ].join("\n");
+    expect(asksWhichRepository({ current: app.path, candidates: [api, app], text })).toBe(true);
+  });
+
   it("finds a question that names another repository of the board", () => {
     expect(asksWhichRepository({ current: app.path, candidates: [api, app], text: "Should this change go to gatherapi?" })).toBe(true);
   });

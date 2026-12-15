@@ -981,8 +981,8 @@ describe("planStage's split exit", () => {
   const big = planned({ slices: [{ title: "everything", est_loc: 3000, touchpoints: ["a.ts"], acceptance: ["x"] }] });
   const twoCriteria = { ...task, criteria: ["csv downloads", "pdf downloads"] } as unknown as TaskRow;
 
-  function withSplit(opts: { size?: Record<string, unknown>; plan?: StageResult; split?: Record<string, unknown> | Error; depth?: number; config?: Record<string, unknown>; repos?: import("../../candidate-repos.ts").CandidateRepo[] } = {}) {
-    const base = setup({ plan: [opts.plan ?? planned()] });
+  function withSplit(opts: { size?: Record<string, unknown>; plan?: StageResult; split?: Record<string, unknown> | Error; depth?: number; config?: Record<string, unknown>; repos?: import("../../candidate-repos.ts").CandidateRepo[]; test_design?: StageResult[] } = {}) {
+    const base = setup({ plan: [opts.plan ?? planned()], ...(opts.test_design ? { test_design: opts.test_design } : {}) });
     if (opts.repos) base.deps.repos = { candidates: async () => opts.repos! };
     const calls: string[] = [];
     const runPack = base.deps.runPack;
@@ -1030,6 +1030,20 @@ describe("planStage's split exit", () => {
       const result = await t.run(context({ task: twoCriteria }));
       expect(t.decomposed[0]!.context.repos).toEqual(["acme/app", "acme/backend"]);
       expect(result.detail).toMatchObject({ outcome: "split", split: { via: "cards", repos: [{ slug: "acme/app", path: "/dev/app" }, { slug: "acme/backend", path: null }], children: [{ repo: "acme/backend" }, { repo: "acme/app" }] } });
+    });
+
+    it("splits a plan that names two repositories before test design, after a split was sent back: a test designer in one repository cannot stop it (GATHERAPP-6)", async () => {
+      const elsewhere: StageResult = {
+        outcome: "needs_input",
+        detail: { answer: { kind: "questions", summary: "C1 is backend behaviour that belongs in acme/backend.", questions: [{ question: "Should C1 be moved to a backend part of the ticket?" }] } },
+        events: [],
+      };
+      const t = withSplit({ size: sizeAnswer(2), plan: planned({ repos: ["acme/app", "acme/backend"] }), split: perRepo, repos: candidates, test_design: [elsewhere] });
+      const result = await t.run(context({ task: { ...twoCriteria, repoPath: "/dev/app" } as unknown as TaskRow, approvals: [sentBack("Split again. Set repo on every part.")] }));
+      expect(t.calls).not.toContain("test_design");
+      expect(result.outcome).toBe("pass");
+      expect(result.detail).toMatchObject({ outcome: "split", split: { children: [{ repo: "acme/backend" }, { repo: "acme/app" }] } });
+      expect(t.decomposed[0]!.context.note).toMatch(/Split again/);
     });
 
     it("gives the decomposer each repository's folders and stack, and puts a part with no repo in the repository its folders name (GATHERAPP-6)", async () => {

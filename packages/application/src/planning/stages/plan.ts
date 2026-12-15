@@ -613,6 +613,28 @@ export function planStage(deps: PlanDeps): StageRunner {
       const onlyNamed = named.size === 1 ? [...named][0]! : null;
       return planOnlyIn((extras.steps ?? plan.slices) as PlanStepFiles[], slugs, own) ?? (onlyNamed && own && onlyNamed.toLowerCase() !== own.toLowerCase() ? onlyNamed : null);
     };
+    /** The decomposer cuts along the plan's own steps when it can: they are passed with their files and estimates. */
+    const splitStepsOf = (): NonNullable<DecomposeInput["planSteps"]> =>
+      (extras.steps ?? plan?.slices ?? []).map((st) => {
+        const step = st as { description?: string; title?: string; files?: string[]; touchpoints?: string[]; est_loc?: number };
+        return { description: step.description ?? step.title ?? "(untitled)", files: step.files ?? step.touchpoints ?? [], est_loc: step.est_loc ?? 0 };
+      });
+    /** A plan that changes two or more of the ticket's repositories is cut into one part per repository, whatever its size. The planner can
+     *  also write steps that reach another repository (a file under `gatherapi/`) without naming it in `repos`: the card works in its own
+     *  checkout only, so such a plan is cut too. It runs before test design: a test designer in the card's own repository sees only part of
+     *  the plan and would stop the stage with a question first (GATHERAPP-6). A plan entirely for one other repository moves the card
+     *  instead (`homeOf`), and a person who kept the card whole keeps it whole. Null: no cut. */
+    const repoSplit = (): Promise<StageResult> | null => {
+      if (!deps.split || keptWhole || candidates.length < 2 || !plan) return null;
+      const slugs = candidates.map((c) => c.slug);
+      const named = new Set((extras.repos ?? []).map((r) => childRepoOf({ repo: r }, slugs)).filter((r): r is string => r !== null));
+      const ownSlug = candidates.find((c) => c.path !== null && c.path === task.repoPath)?.slug ?? null;
+      const changedRepos = named.size > 1 ? named : new Set(reposPlanReaches((extras.steps ?? plan.slices) as PlanStepFiles[], slugs, ownSlug));
+      if (changedRepos.size < 2 || homeOf()) return null;
+      const plannedLoc = (extras.steps ?? plan.slices).reduce((sum, st) => sum + (Number.isFinite(st.est_loc) ? st.est_loc : 0), 0);
+      const { size, flags } = sizeAssessment({ decision: sizeDecision, planned: plannedLoc, limits: sizeLimit });
+      return splitExit(size, flags, splitStepsOf(), candidates);
+    };
     /** The facts by script, then the two things a script cannot judge, asked of the record, the scenarios, the map, the risk and the steps: never the plan's own brief, assumptions or rollback. */
     const checkPlan = async (current: NonNullable<typeof plan>) => {
       const planDoc = planOf({ brief: current.brief, criteria: current.criteria, assumptions: current.assumptions, slices: extras.steps ?? current.slices, rollback: current.rollback, outOfScope: extras.outOfScope, version: planRuns, ...(extras.migration !== undefined ? { migration: extras.migration } : {}), ...(extras.flags !== undefined ? { flags: extras.flags } : {}) });
@@ -663,6 +685,8 @@ export function planStage(deps: PlanDeps): StageRunner {
       // A plan entirely for one other repository of the board moves the card there now: scenarios designed here would test the wrong code.
       const early = homeOf();
       if (early) return { outcome: "pass", ...combine(results), detail: { summary: plan.summary ?? plan.brief, home: early, rehome: true } };
+      const cut = repoSplit();
+      if (cut) return cut;
 
       // The fast lane's owners are asked about again from the plan's own files, never the ticket's words: more than one owning team leaves the lane.
       if (lane === "fast" && deps.graph) {
@@ -887,20 +911,12 @@ export function planStage(deps: PlanDeps): StageRunner {
     const plannedLoc = (extras.steps ?? plan!.slices).reduce((sum, st) => sum + (Number.isFinite(st.est_loc) ? st.est_loc : 0), 0);
     const { size, flags: sizeFlags } = sizeAssessment({ decision: sizeDecision, planned: plannedLoc, limits: sizeLimit });
     for (const f of sizeFlags) flagged.add(f);
-    // The decomposer cuts along the plan's own steps when it can: they are passed with their files and estimates.
-    const planSteps = (extras.steps ?? plan!.slices).map((st) => {
-      const step = st as { description?: string; title?: string; files?: string[]; touchpoints?: string[]; est_loc?: number };
-      return { description: step.description ?? step.title ?? "(untitled)", files: step.files ?? step.touchpoints ?? [], est_loc: step.est_loc ?? 0 };
-    });
-    // A plan that changes two or more of the ticket's repositories is cut into one part per repository, whatever its size.
-    const named = new Set((extras.repos ?? []).map((r) => childRepoOf({ repo: r }, candidates.map((c) => c.slug))).filter((r): r is string => r !== null));
-    // A planner can write one plan whose steps reach another repository (a `gatherapi:` step, a file under `gatherapi/`) without naming it in
-    // `repos`. The card works in its own checkout only, so the machine cuts such a plan per repository too, never shows it whole.
-    const ownSlug = candidates.find((c) => c.path !== null && c.path === task.repoPath)?.slug ?? null;
-    const changedRepos = named.size > 1 ? named : new Set(reposPlanReaches((extras.steps ?? plan!.slices) as PlanStepFiles[], candidates.map((c) => c.slug), ownSlug));
+    const planSteps = splitStepsOf();
     // A plan entirely for one other repository of the board moves the card there (GATHERAPP-6) instead of being split into one part.
     const home = homeOf();
-    if (deps.split && !keptWhole && changedRepos.size > 1 && !home) return splitExit(size, sizeFlags, planSteps, candidates);
+    // A re-plan in the rounds above can reach a second repository: it is cut per repository here too.
+    const repoCut = repoSplit();
+    if (repoCut) return repoCut;
     if (deps.split && !keptWhole && size.verdict === "over") return splitExit(size, sizeFlags, planSteps);
     if (keptWhole && size.verdict === "over") flagged.add("over the size limit: kept whole by a person");
     const verdicts = { coverage: coverage.verdict, plan: planCheck.verdict, risk: riskJudged.verdict };
