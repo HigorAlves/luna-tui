@@ -92,11 +92,12 @@ import { keepFolder } from "@hardness/application/sandbox";
 import { hostBaselineWorkspace, hostFreshWorkspace, publishBranch } from "@hardness/adapters/git";
 import { at } from "@hardness/adapters/git";
 import { repoPrivateOf } from "@hardness/application/e2e";
+import { commitFiles, rebaseOntoDefault } from "@hardness/adapters/git";
 import { probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, sweepBaseOf, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "@hardness/adapters/git";
 import { checkpointPush } from "@hardness/application/pipeline";
 import { judgeRedCheck } from "@hardness/application/build";
 import { type SweepOutcome, runChecks, runSweep, sweepMemoriesOf } from "@hardness/application/verify";
-import { confirmOnBase } from "@hardness/application/verify";
+import { confirmOnBase, rebaseWhenBaseRed } from "@hardness/application/verify";
 import { baseAnswerStore } from "@hardness/adapters/fs";
 import { ensurePrepared, withPrepare } from "@hardness/application/sandbox";
 import { noIdentityDetail } from "@hardness/application/verify";
@@ -529,6 +530,8 @@ export async function buildRealStages(
     });
   // What each card's sweeps found, by commit and check set: a round that ends on a commit already swept is answered from it.
   const sweepMemories = sweepMemoriesOf();
+  // The default-branch commits each card was already rebased onto because its base was red too: once per card and commit, so it never loops.
+  const rebasedOnRedBase = new Set<string>();
   const real: Partial<Record<TaskState, StageRunner>> = {
     ...agents,
     // Build: a tests step (one failing, tagged test per scenario, committed by the machine) runs before the implementer.
@@ -549,7 +552,7 @@ export async function buildRealStages(
         return testExcerpt(await readRegularFile(path, 512 * 1024), scenario);
       },
       budget: async (context) => (buildDecisions?.budget ? buildDecisions.budget(context.task.id) : undefined),
-      sweep: async (context) => {
+      sweep: async function sweepCard(context: StageContext, rebaseAllowed = true): Promise<SweepOutcome> {
         const { task } = context;
         if (!task.worktreePath || !task.repoPath) return { status: "skipped", ran: [], failed: [], note: "there was no worktree to sweep" };
         // Read once per sweep from the machine's stored ci_watch result and checked again now: the sweep and its base comparison see the same list.
@@ -604,6 +607,32 @@ export async function buildRealStages(
           run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: checkEnv(process.env), services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
         });
         if ("redOnBase" in confirmed && confirmed.redOnBase?.length) await context.emit?.("build.sweep_red_on_base", { checks: confirmed.redOnBase, base: confirmed.base ?? null }).catch(() => {});
+        // A check red on the base too, with the default branch moved past that base: the card's own commits are replayed onto it once and swept again
+        // (DISCOVER-300 began on a develop from before the fix that lets its database tests run here). A conflict or uncommitted work changes nothing.
+        if (rebaseAllowed && confirmed.status === "failed" && confirmed.baseRed?.length) {
+          const slug = await originSlugOf(worktree).catch(() => null);
+          const defaultOf = () => (slug ? github.defaultBranch(slug).catch(() => null) : Promise.resolve(null));
+          const moved = await rebaseWhenBaseRed(
+            { baseRed: confirmed.baseRed, hasTestsCommit: Boolean(context.testsCommit) },
+            {
+              card: task.id,
+              tried: rebasedOnRedBase,
+              probe: () => probeBaseConflict(exec, worktree, repoPath, defaultOf),
+              holds: async (tip) => isAncestor(worktree, tip, await headCommit(worktree)),
+              dirty: async () => (await dirtyFiles(worktree)).length > 0,
+              head: () => headCommit(worktree),
+              rebase: () => rebaseOntoDefault(exec, worktree, repoPath, defaultOf, { mergeFallback: false }),
+              firstAfter: async (base) => (await commitFiles(worktree, base, "HEAD"))[0]?.sha ?? null,
+            },
+          );
+          if (moved) {
+            // The rest of the run, and later runs through the event (Pipeline.firstInputCommitOf), count the card's changes from the new base.
+            context.firstInputCommit = moved.base;
+            if (context.testsCommit && moved.testsCommit) context.testsCommit = moved.testsCommit;
+            await context.emit?.("build.rebased_on_default", { from: moved.from, to: moved.to, base: moved.base, why: "base red" }).catch(() => {});
+            return sweepCard(context, false);
+          }
+        }
         return remember(confirmed);
       },
       checkpoint: async (context, worktree, follows) => {

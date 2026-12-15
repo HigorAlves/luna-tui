@@ -624,6 +624,31 @@ describe("the commit the card's first implementing run started from", () => {
     expect(seen[1]).toBe(old);
     expect(seen[2]).toBe(moved);
   });
+
+  it("follows a card the sweep rebased onto the latest default branch because its base was red too: the event's new base, while the branch holds it", async () => {
+    const seen: Array<string | undefined> = [];
+    const [old, rebased, head] = ["a".repeat(40), "c".repeat(40), "d".repeat(40)];
+    // The card's commits sit on the new base after the rebase; the old run base is still an ancestor of it.
+    const git = { ...gitPort, headCommit: async () => head, branchBase: async () => rebased, isAncestor: async (_path: string, ancestor: string, descendant: string) => (ancestor === rebased && descendant === head) || (ancestor === old && descendant === rebased) };
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => {
+              seen.push(context.firstInputCommit);
+              await context.started?.({ container: "c", inputCommit: old });
+              if (seen.length === 1) await context.emit?.("build.rebased_on_default", { from: "b".repeat(40), to: "d".repeat(40), base: rebased, why: "base red" });
+              return { outcome: "fail" as const, detail: { error: `different ${seen.length}` } };
+            }
+          : stubs.runnerFor(stage),
+      { inline: true, policies: previewOn, hasConfig: () => true, git },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await new PgTaskStore(db).updateTask(task.id, { worktreePath: "/wt/card", repoPath: "/repos/app" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen[1]).toBe(rebased);
+  });
 });
 
 describe("the base commit of a run that starts several containers", () => {

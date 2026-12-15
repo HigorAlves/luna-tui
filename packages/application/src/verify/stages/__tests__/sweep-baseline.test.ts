@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { alsoOnBase, confirmOnBase, failingLinesOf } from "../sweep-baseline.ts";
+import { alsoOnBase, confirmOnBase, failingLinesOf, rebaseWhenBaseRed } from "../sweep-baseline.ts";
 import { tailOf } from "../sweep.ts";
 
 // DISC-53: develop's own lint has 24 errors in files the card never touched; its unit tests fail in the sandbox on lambdas it does not touch.
@@ -132,5 +132,68 @@ describe("confirmOnBase: the base's whole output is what is kept and compared, n
     const { result } = await ask(whole, (text) => text.replaceAll("×", "\u001b[31m×\u001b[39m"));
     expect(result.redOnBase).toEqual(["lint"]);
     expect(result).not.toHaveProperty("outputs");
+  });
+});
+
+describe("rebaseWhenBaseRed: a card whose base is red too moves to the latest default branch once (DISCOVER-300)", () => {
+  const [oldBase, tip, head, moved, tests] = ["a", "b", "c", "d", "e"].map((c) => c.repeat(40)) as [string, string, string, string, string];
+  const deps = (over: Partial<Parameters<typeof rebaseWhenBaseRed>[1]> = {}) => {
+    const calls: string[] = [];
+    let at = head;
+    const d: Parameters<typeof rebaseWhenBaseRed>[1] = {
+      card: "card-1",
+      tried: new Set<string>(),
+      probe: async () => ({ tip, conflicts: false }),
+      holds: async () => false,
+      dirty: async () => false,
+      head: async () => at,
+      rebase: async () => (calls.push("rebase"), (at = moved), { ok: true }),
+      firstAfter: async (base) => (base === tip ? tests : null),
+      ...over,
+    };
+    return { d, calls };
+  };
+
+  it("rebases when a check is red on the base too and the default branch moved past it, and names the new base and tests commit", async () => {
+    const { d, calls } = deps();
+    expect(await rebaseWhenBaseRed({ baseRed: ["integration"], hasTestsCommit: true }, d)).toEqual({ from: head, to: moved, base: tip, testsCommit: tests });
+    expect(calls).toEqual(["rebase"]);
+  });
+
+  it("keeps today's behaviour when no failing check is red on the base, or the default branch did not move past it", async () => {
+    expect(await rebaseWhenBaseRed({ baseRed: [], hasTestsCommit: true }, deps().d)).toBeNull();
+    const held = deps({ holds: async () => true });
+    expect(await rebaseWhenBaseRed({ baseRed: ["integration"], hasTestsCommit: true }, held.d)).toBeNull();
+    expect(held.calls).toEqual([]);
+  });
+
+  it("changes nothing on a conflict, a dirty tree or a rebase that stops", async () => {
+    for (const over of [{ probe: async () => ({ tip, conflicts: true }) }, { dirty: async () => true }, { rebase: async () => ({ ok: false }) }]) {
+      const { d } = deps(over);
+      expect(await rebaseWhenBaseRed({ baseRed: ["integration"], hasTestsCommit: true }, d)).toBeNull();
+    }
+  });
+
+  it("tries once per card and default-branch commit: no loop", async () => {
+    const { d, calls } = deps();
+    await rebaseWhenBaseRed({ baseRed: ["integration"], hasTestsCommit: false }, d);
+    expect(await rebaseWhenBaseRed({ baseRed: ["integration"], hasTestsCommit: false }, d)).toBeNull();
+    expect(calls).toEqual(["rebase"]);
+    void oldBase;
+  });
+});
+
+describe("confirmOnBase names the checks red on the base, excused or not", () => {
+  it("lists a check the base fails in other lines as baseRed, while it still blocks the card", async () => {
+    const outcome = { status: "failed" as const, ran: ["integration"], failed: [{ name: "integration", tail: " FAIL  src/new.integration.test.ts > card's own" }] };
+    const result = await confirmOnBase(outcome, {
+      checks: [{ name: "integration", run: "yarn test:integration" }],
+      base: async () => "a".repeat(40),
+      clone: async () => ({ path: "/clones/base" }),
+      remove: async () => {},
+      run: async (commands) => ({ reports: commands.map((c) => ({ name: c.name, ok: false, tail: " FAIL  src/old.integration.test.ts > the base's" })) }),
+    });
+    expect(result.failed.map((f) => f.name)).toEqual(["integration"]);
+    expect(result.baseRed).toEqual(["integration"]);
   });
 });

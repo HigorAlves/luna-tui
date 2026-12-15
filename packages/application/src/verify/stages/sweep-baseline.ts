@@ -73,7 +73,7 @@ const CUT_SHORT = /the checks budget ran out/;
 
 /** The sweep's outcome once its failing checks were asked on the base: those failing there the same way are noted in `redOnBase` and leave
  *  `failed`. Anything that cannot be asked (no base, no clone, a run that throws) leaves the outcome as it was. */
-export async function confirmOnBase(swept: SweepOutcome, deps: SweepBaselineDeps): Promise<SweepOutcome & { redOnBase?: string[]; base?: string }> {
+export async function confirmOnBase(swept: SweepOutcome, deps: SweepBaselineDeps): Promise<SweepOutcome & { redOnBase?: string[]; base?: string; baseRed?: string[] }> {
   // The whole outputs are only for this comparison: what Build is handed and what is remembered carries the tails.
   const { outputs, ...outcome } = swept;
   const whole = (f: { name: string; tail: string }) => outputs?.[f.name] ?? f.tail;
@@ -111,6 +111,8 @@ export async function confirmOnBase(swept: SweepOutcome, deps: SweepBaselineDeps
       }
     }
     const ran = { reports };
+    // Every failing check the base fails too, excused or not: a base that is red itself may be out of date (rebaseWhenBaseRed).
+    const baseRed = outcome.failed.filter((f) => ran.reports.some((r) => r.name === f.name && !r.ok)).map((f) => f.name);
     const red = outcome.failed.filter((f) => {
       const there = ran.reports.find((r) => r.name === f.name);
       return there !== undefined && !there.ok && alsoOnBase(whole(f), there.tail);
@@ -125,13 +127,52 @@ export async function confirmOnBase(swept: SweepOutcome, deps: SweepBaselineDeps
       if (own.length === 0) return f;
       return { ...f, own: [...new Set(own)], base: base.slice(0, 8) };
     });
-    if (red.length === 0) return { ...outcome, failed: marked };
+    if (red.length === 0) return { ...outcome, failed: marked, ...(baseRed.length ? { baseRed } : {}) };
     const failed = marked;
     const note = `already failing on the base (${base.slice(0, 8)}) the same way, so not the change's: ${red.join(", ")}`;
-    return { ...outcome, failed, status: failed.length > 0 ? "failed" : "passed", note: outcome.note ? `${outcome.note}; ${note}` : note, redOnBase: red, base };
+    return { ...outcome, failed, status: failed.length > 0 ? "failed" : "passed", note: outcome.note ? `${outcome.note}; ${note}` : note, redOnBase: red, base, ...(baseRed.length ? { baseRed } : {}) };
   } catch {
     return outcome;
   } finally {
     if (clone) await deps.remove(clone.path).catch(() => {});
   }
+}
+
+export interface RebaseOnRedBaseDeps {
+  /** The card: what was tried is kept per card and default-branch commit. */
+  card: string;
+  /** `card:tip` pairs already tried, so a card never loops on the same default-branch commit. */
+  tried: Set<string>;
+  /** The default branch's tip, fetched, and whether merging it into the card conflicts; null when it cannot be read. */
+  probe(): Promise<{ tip: string; conflicts: boolean } | null>;
+  /** Whether the card's branch already holds `tip`. */
+  holds(tip: string): Promise<boolean>;
+  dirty(): Promise<boolean>;
+  head(): Promise<string>;
+  /** Replays the card's own commits onto the default branch; a stop is aborted and changes nothing. */
+  rebase(): Promise<{ ok: boolean }>;
+  /** The first commit after `base` on the card's branch: its tests commit, when it has one. */
+  firstAfter(base: string): Promise<string | null>;
+}
+
+/** A sweep check that fails on the card's base too may fail there only because the base is old: DISCOVER-300 started on a develop from before the
+ *  fix that lets its database tests run in the sandbox, so its own new tests could never pass. When the default branch has moved past the base,
+ *  the card's own commits are replayed onto it once (a clean rebase, nothing on a conflict or uncommitted work), and the caller sweeps again from
+ *  there. Null means nothing changed: today's behaviour. */
+export async function rebaseWhenBaseRed(
+  input: { baseRed?: readonly string[]; hasTestsCommit: boolean },
+  deps: RebaseOnRedBaseDeps,
+): Promise<{ from: string; to: string; base: string; testsCommit?: string } | null> {
+  if (!input.baseRed?.length) return null;
+  const probed = await deps.probe().catch(() => null);
+  if (!probed || probed.conflicts || (await deps.holds(probed.tip).catch(() => true))) return null;
+  const key = `${deps.card}:${probed.tip}`;
+  if (deps.tried.has(key)) return null;
+  deps.tried.add(key);
+  if (await deps.dirty().catch(() => true)) return null;
+  const from = await deps.head();
+  if (!(await deps.rebase().catch(() => ({ ok: false }))).ok) return null;
+  const to = await deps.head();
+  const testsCommit = input.hasTestsCommit ? await deps.firstAfter(probed.tip).catch(() => null) : null;
+  return { from, to, base: probed.tip, ...(testsCommit ? { testsCommit } : {}) };
 }

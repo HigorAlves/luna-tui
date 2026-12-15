@@ -267,7 +267,7 @@ export interface NewTask extends Omit<CardFieldsInput, "source">, PlanFieldsInpu
 }
 
 /** What the pipeline asks of git: the workspace's state, its removal, the PR head sync, the diff and the revert. */
-export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings"> & Partial<Pick<GitPort, "branchBase" | "isAncestor">>;
+export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings"> & Partial<Pick<GitPort, "branchBase" | "isAncestor" | "headCommit">>;
 
 export interface PipelineOptions {
   /** The diff of a PR the machine opened for a card, read from GitHub by the card's checkout and the PR's number (the GitHub port's `prDiff`). A part of a ticket in
@@ -4530,6 +4530,10 @@ export class Pipeline {
     // A card the machine moved to the latest default branch before it had commits of its own (pack-runner) starts again from there: the newest run
     // base at or under the branch's base. A tests commit or a card commit is never under it, so a card that was not moved keeps its first base.
     const { worktreePath, repoPath } = task ?? {};
+    // A card the sweep rebased onto the latest default branch (its base was red too) starts from that new base while its branch still holds it.
+    const rebased = (await this.events(id)).filter((e) => e.kind === "build.rebased_on_default").map((e) => e.payload.base).filter((b): b is string => typeof b === "string" && /^[0-9a-f]{7,64}$/.test(b)).at(-1);
+    const head = rebased && worktreePath && this.git.headCommit ? await this.git.headCommit(worktreePath).catch(() => null) : null;
+    if (rebased && head && worktreePath && this.git.isAncestor && (rebased === head || (await this.git.isAncestor(worktreePath, rebased, head).catch(() => false)))) return rebased;
     const under = worktreePath && repoPath && this.git.branchBase && this.git.isAncestor ? await this.git.branchBase(worktreePath, repoPath).catch(() => null) : null;
     if (under && worktreePath) {
       for (const base of [...bases].reverse()) {
