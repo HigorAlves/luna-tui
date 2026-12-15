@@ -424,7 +424,7 @@ describe("who may approve a split", () => {
 
 describe("a part that depends on a part in another repository", () => {
   it("sees that part's open PR, its plan and its diff; a dependency in its own repository, or with no PR, adds nothing", async () => {
-    const { PgTaskStore } = await import("@hardness/adapters/persistence");
+    const { PgTaskStore } = await import("@hardness/testing/adapters/persistence");
     const store = new PgTaskStore(db);
     const asked: Array<[string, number]> = [];
     const p = make({ dependencyDiff: async (repoPath: string, n: number) => (asked.push([repoPath, n]), "+export const route = '/api/x';") });
@@ -442,7 +442,7 @@ describe("a part that depends on a part in another repository", () => {
 
 describe("the parts of a ticket across repositories, for a part's PR", () => {
   it("are its position, the origin's Jira key and the other parts' open PRs; a split inside one repository has none", async () => {
-    const { PgTaskStore } = await import("@hardness/adapters/persistence");
+    const { PgTaskStore } = await import("@hardness/testing/adapters/persistence");
     const store = new PgTaskStore(db);
     const g = gate([part(1, { repo: "acme/backend" }), part(2, { depends_on: [1], repo: "acme/app" })]);
     (g.detail!.split as Record<string, unknown>).repos = [{ slug: "acme/app", path: "/r/app" }, { slug: "acme/backend", path: "/r/backend" }];
