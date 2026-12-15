@@ -1,5 +1,5 @@
 // The ops area (RFC 0015, B7): the floor over the answers the machine already gives, and the jobs over the routes it already has.
-import { EngineId, isTerminal } from "@hardness/contracts";
+import { type DockerSettings, EngineId, isTerminal } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
 import type { Bus } from "@hardness/adapters/http";
@@ -14,6 +14,7 @@ import { computeMetrics } from "@hardness/adapters/persistence";
 import type { FloorDeps } from "@hardness/application/ops";
 import type { JobKeys, JobStore } from "@hardness/application/ops";
 import { Jobs, type JobsDeps } from "@hardness/application/ops";
+import { DockerCleanup, DockerCleanupSchedule, type DockerHostPort, dockerUsage } from "@hardness/application/ops";
 import type { Pipeline } from "@hardness/application/pipeline";
 import { Poke } from "@hardness/application/ops";
 import type { RepoRefs } from "@hardness/application/projects";
@@ -32,9 +33,14 @@ export interface OpsAreaDeps extends Pick<RouteDeps, "credentials" | "engineBudg
   /** The stream's idempotency store. */
   keys: JobKeys;
   jobStore?: JobStore;
+  /** The Docker cleanup: absent, `GET /docker/usage` answers 503 and no cleanup runs. */
+  docker?: { host: DockerHostPort; settings(): Promise<DockerSettings>; openCacheVolumes(): Promise<string[]> };
   now?: () => Date;
   pokeMs?: number;
 }
+
+/** The cleanup jobs the usage and the schedule read: as long as a job row is kept. */
+const CLEANUP_HISTORY_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** What moves a number of the floor. */
 const FLOOR: ReadonlySet<string> = new Set(["task.updated", "task.deleted", "run.started", "run.ended", "stage.started", "budget.alert", "repos.changed", "economy.changed", "slack.items", "slack.changed"]);
@@ -80,17 +86,35 @@ export function floorDeps(deps: OpsAreaDeps): FloorDeps {
 }
 
 export function opsArea(deps: OpsAreaDeps) {
+  const store = deps.jobStore ?? new PgJobStore(deps.db);
+  const docker = deps.docker;
+  const cleanup = docker ? new DockerCleanup(docker) : null;
   const jobs = new Jobs({
-    store: deps.jobStore ?? new PgJobStore(deps.db),
+    store,
     keys: deps.keys,
-    runners: jobRunners({ design: deps.design, refs: deps.refs, ...(deps.compliance ? { compliance: deps.compliance } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }),
+    runners: {
+      ...jobRunners({ design: deps.design, refs: deps.refs, ...(deps.compliance ? { compliance: deps.compliance } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }),
+      ...(cleanup ? { docker_cleanup: cleanup.jobRunner() } : {}),
+    },
     changed: (id, state) => deps.news.job(id, state),
     ...(deps.now ? { now: deps.now } : {}),
   });
+  const now = deps.now ?? (() => new Date());
+  const cleanupJobs = () => store.list(new Date(now().getTime() - CLEANUP_HISTORY_MS));
+  const schedule = docker
+    ? new DockerCleanupSchedule({
+        settings: docker.settings,
+        host: docker.host,
+        jobs: cleanupJobs,
+        start: async (trigger) => void (await jobs.start({ kind: "docker_cleanup", input: { dryRun: false, trigger } }, `docker-cleanup:${trigger}:${now().toISOString()}`)),
+        now,
+      })
+    : null;
   const poke = new Poke<"floor">(async () => deps.news.floor(), deps.pokeMs ?? 2000, (error) => console.warn("floor", error));
   let off: (() => void) | null = null;
   const loops = [
     { name: "jobs", start: () => jobs.open(), stop: () => jobs.close() },
+    ...(schedule ? [{ name: "docker cleanup", start: () => schedule.start(), stop: () => schedule.stop() }] : []),
     {
       name: "floor",
       start: (): void => void (off ??= deps.bus.subscribe((message) => FLOOR.has(message.type) && poke.poke("floor"))),
@@ -101,5 +125,5 @@ export function opsArea(deps: OpsAreaDeps) {
       },
     },
   ];
-  return { id: "ops", jobs, routes: opsRoutes({ floor: floorDeps(deps), jobs }), loops, onError: opsErrors };
+  return { id: "ops", jobs, routes: opsRoutes({ floor: floorDeps(deps), jobs, ...(docker ? { docker: { usage: () => dockerUsage({ host: docker.host, jobs: cleanupJobs }) } } : {}) }), loops, onError: opsErrors };
 }

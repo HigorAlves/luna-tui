@@ -11,3 +11,5 @@ export * from "./send-once-kept.ts";
 export { PendingKeyError, ReusedKeyError, memorySendOnce, refusedBeforeSending, requestHash as requestHash_from_send_once } from "./send-once.ts";
 export type { SendOnce, SendOnceInput } from "./send-once.ts";
 export * from "./sweep.ts";
+export * from "./docker-cleanup.ts";
+export { DOCKER_HOST, type DockerHostPort } from "./ports.ts";

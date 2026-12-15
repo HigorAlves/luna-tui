@@ -18331,7 +18331,8 @@
               "planner",
               "budgets",
               "inbox",
-              "machine"
+              "machine",
+              "docker"
             ]
           },
           "rev": {
@@ -20895,7 +20896,8 @@
               "access_review",
               "design_spec",
               "design_audit",
-              "economy_import"
+              "economy_import",
+              "docker_cleanup"
             ]
           },
           "state": {
@@ -20955,6 +20957,275 @@
           "finishedAt",
           "error"
         ]
+      },
+      "DockerUsage": {
+        "type": "object",
+        "properties": {
+          "kinds": {
+            "type": "object",
+            "properties": {
+              "images": {
+                "type": "object",
+                "properties": {
+                  "totalBytes": {
+                    "type": "number"
+                  },
+                  "reclaimableBytes": {
+                    "type": "number"
+                  },
+                  "machineBytes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "totalBytes",
+                  "reclaimableBytes",
+                  "machineBytes"
+                ]
+              },
+              "buildCache": {
+                "type": "object",
+                "properties": {
+                  "totalBytes": {
+                    "type": "number"
+                  },
+                  "reclaimableBytes": {
+                    "type": "number"
+                  },
+                  "machineBytes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "totalBytes",
+                  "reclaimableBytes",
+                  "machineBytes"
+                ]
+              },
+              "volumes": {
+                "type": "object",
+                "properties": {
+                  "totalBytes": {
+                    "type": "number"
+                  },
+                  "reclaimableBytes": {
+                    "type": "number"
+                  },
+                  "machineBytes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "totalBytes",
+                  "reclaimableBytes",
+                  "machineBytes"
+                ]
+              },
+              "containers": {
+                "type": "object",
+                "properties": {
+                  "totalBytes": {
+                    "type": "number"
+                  },
+                  "reclaimableBytes": {
+                    "type": "number"
+                  },
+                  "machineBytes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "totalBytes",
+                  "reclaimableBytes",
+                  "machineBytes"
+                ]
+              }
+            },
+            "required": [
+              "images",
+              "buildCache",
+              "volumes",
+              "containers"
+            ]
+          },
+          "totalBytes": {
+            "type": "number"
+          },
+          "lastRun": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "jobId": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "done",
+                  "failed",
+                  "cancelled"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "finishedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "result": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "dryRun": {
+                    "type": "boolean"
+                  },
+                  "trigger": {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "schedule",
+                      "disk"
+                    ]
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "image",
+                            "container",
+                            "volume",
+                            "network",
+                            "build_cache"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "bytes": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name",
+                        "bytes"
+                      ]
+                    }
+                  },
+                  "freedBytes": {
+                    "type": "number"
+                  },
+                  "failed": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "image",
+                            "container",
+                            "volume",
+                            "network",
+                            "build_cache"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "bytes": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name",
+                        "bytes"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "dryRun",
+                  "trigger",
+                  "items",
+                  "freedBytes",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "error": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "error",
+                  "message"
+                ]
+              }
+            },
+            "required": [
+              "jobId",
+              "state",
+              "createdAt",
+              "finishedAt",
+              "result",
+              "error"
+            ]
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kinds",
+          "totalBytes",
+          "lastRun",
+          "running"
+        ]
+      },
+      "DockerCleanupInput": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false
       },
       "Project": {
         "type": "object",
@@ -53596,7 +53867,8 @@
                       "access_review",
                       "design_spec",
                       "design_audit",
-                      "economy_import"
+                      "economy_import",
+                      "docker_cleanup"
                     ]
                   },
                   "input": {
@@ -53941,6 +54213,202 @@
           },
           "500": {
             "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/docker/usage": {
+      "get": {
+        "operationId": "getDockerUsage",
+        "tags": [
+          "Docker"
+        ],
+        "summary": "What Docker holds",
+        "description": "Each kind's size and unused part as `docker system df` says them, and the part the machine made (null for the build cache, which cannot tell). `lastRun` is the newest cleanup that ended and was no dry run; `running` is true while one is queued or running. The schedule and the limits are `settings/docker`.",
+        "responses": {
+          "200": {
+            "description": "What Docker holds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerUsage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The feature is off on this machine (no agents, no sandbox, no compliance…)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/docker/cleanup": {
+      "post": {
+        "operationId": "startDockerCleanup",
+        "tags": [
+          "Docker"
+        ],
+        "summary": "Start a Docker cleanup",
+        "description": "Starts a `docker_cleanup` job, as `POST /jobs` does: its result (`GET /jobs/{id}`) lists each item removed with its bytes, the bytes freed and what Docker refused. `dryRun` removes nothing and lists what a real run would remove. It removes the machine's stopped containers, its repositories' older images (the two newest, every one in use and the one before it stay), the Verify caches of cards that ended, the networks of runs that ended, and the build cache older than a week above `keepBuildCacheGb`. With `includeOther`, also dangling images and anonymous volumes no container uses. `Idempotency-Key` is required.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "1 to 200 characters. Without it: 428 `precondition_required`"
+            },
+            "required": false,
+            "description": "1 to 200 characters. Without it: 428 `precondition_required`",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DockerCleanupInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The feature is off on this machine (no agents, no sandbox, no compliance…)",
             "content": {
               "application/json": {
                 "schema": {

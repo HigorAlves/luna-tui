@@ -85,6 +85,17 @@ A boot turns on the areas that a credential in the environment served before. `g
 
 A credential that you store over the API turns nothing on. To turn an area on, send `PATCH /settings/<area>` with `{"enabled": true}` and `If-Match: <rev>`. Each change raises `rev` by one. `decided` is false while an area is undecided. Values alone decide nothing.
 
+**The Docker cleanup (`settings/docker`).** The area is on from the first boot; its `schedule` says whether the cleanup runs by itself. Change it with `PATCH /settings/docker` (`{"values": {...}}`, `If-Match: <rev>`):
+
+| Value | Default | What it does |
+|---|---|---|
+| `schedule` | `daily` | `daily` or `weekly` runs a cleanup that long after the last one. `off` runs none by itself; `POST /docker/cleanup` still starts one. |
+| `diskLimitGb` | `80` | Above this much Docker data, a cleanup runs before its time (at most once an hour). |
+| `keepBuildCacheGb` | `20` | The build cache a cleanup keeps. It removes only cache older than 7 days, above this amount. |
+| `includeOther` | `false` | Also removes dangling images and anonymous volumes no container uses. Docker cannot tell the machine's apart from yours, so this is off by default. |
+
+A cleanup runs only when no container of the machine runs; a busy machine is asked again 30 minutes later. It removes the machine's stopped containers, the older images of each repository (the two newest, every image a container uses and the one before it stay), the Verify cache volumes of cards that ended, and the networks of runs that ended. It never removes the `hardness-dev_*` volumes, a running container or an image a container uses. `GET /docker/usage` shows each kind's size and the last cleanup. `POST /docker/cleanup` with `{"dryRun": true}` lists what a cleanup would remove and removes nothing.
+
 ## Environment
 
 See `apps/machine/.env.example`. The defaults match `compose.yaml`. You need a `.env` only to change them. `pnpm dev` and `pnpm start` both load it automatically if it exists. `pnpm dev` runs the machine from source with `tsx watch`. `pnpm start` runs the machine in Docker, from the built `dist/main.mjs`. Outside Docker, `pnpm --filter @hardness/machine build` and then `start` run the same bundle.

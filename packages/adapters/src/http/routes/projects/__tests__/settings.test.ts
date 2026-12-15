@@ -199,6 +199,7 @@ describe("GET /capabilities", () => {
         { id: "jira", enabled: false, sites: ["https://acme.atlassian.net"] },
         { id: "slack", enabled: true, workspaces: ["T9"] },
         { id: "tickets", enabled: false }, { id: "planner", enabled: false }, { id: "budgets", enabled: false }, { id: "inbox", enabled: false }, { id: "machine", enabled: false },
+        { id: "docker", enabled: false },
         { id: "jobs", enabled: true },
       ],
     });
