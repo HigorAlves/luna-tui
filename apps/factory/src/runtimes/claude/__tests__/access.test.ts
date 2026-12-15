@@ -22,6 +22,11 @@ describe("access as Claude tools", () => {
     expect(sorted(tools)).toEqual(sorted(golden[id]!.tools));
   });
 
+  it("lets the build stage run a Python repo's checks", () => {
+    const { allowedTools } = claudeTools(AGENT_PACKS.find((p) => p.id === "implementing")!.access);
+    expect(allowedTools).toEqual(expect.arrayContaining(["Bash(python:*)", "Bash(python3:*)", "Bash(ruff:*)", "Bash(uv:*)", "Bash(poetry:*)"]));
+  });
+
   it("adds a command the machine granted for this run, and nothing when none was granted", () => {
     const access = { ...NO_ACCESS, read: true, commands: ["npm"] };
     expect(claudeTools(access, "/work", [], ["bash"]).allowedTools).toContain("Bash(bash:*)");

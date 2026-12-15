@@ -22,8 +22,9 @@ import { TicketChatTurn, TicketDraft } from "../ticket/ticket-chat.ts";
 
 /** What a stage run decided. Lives here, not in api.ts, so the two files do not import each other in a loop. */
 /** The commands a build stage runs a repo's checks with. `bash` runs a repo's shell tests (`bash scripts/x.test.sh`): the sandbox is the boundary,
- *  and the guard still reads `bash -c` strings. They are also the only commands the gate_resolve decision may grant for one run. */
-export const CHECK_COMMANDS = ["npm", "pnpm", "yarn", "npx", "go", "cargo", "pip", "pytest", "make", "bash"] as const;
+ *  and the guard still reads `bash -c` strings. A Python repo's checks start with `python3 -m`, `ruff`, `uv run` or `poetry run`, not `pytest`.
+ *  They are also the only commands the gate_resolve decision may grant for one run. */
+export const CHECK_COMMANDS = ["npm", "pnpm", "yarn", "npx", "go", "cargo", "pip", "pytest", "python", "python3", "ruff", "uv", "poetry", "make", "bash"] as const;
 
 export const StageOutcome = z.enum(["pass", "fail", "needs_input", "test_change", "escalated"]);
 export type StageOutcome = z.infer<typeof StageOutcome>;
