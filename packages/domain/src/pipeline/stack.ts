@@ -1,5 +1,6 @@
 // The dependency rule (RFC 0006 wave 15): a card starts when every card it depends on has merged or has an open PR, and it
-// stacks on the one open dependency whose branch holds the others. Pure: the pipeline reads the facts, this decides.
+// stacks on the one open dependency whose branch holds the others. When none does, `restackMove` says which card goes on top
+// of which so that one will. Pure: the pipeline reads the facts, this decides.
 import type { ArchiveReason, TaskState } from "@hardness/contracts";
 
 /** What the rule needs to know of a dependency (the pipeline reads it from the card's own rows and events). */
@@ -13,12 +14,13 @@ export interface DepFact {
   hasOpenPr: boolean;
   /** The card is `closed`, or at `reviewing_memory` with a merge on record. */
   merged: boolean;
-  base: { card: string; branch: string } | null;
+  /** `pending`: the card was put on this parent and its branch has not been rebased onto it yet. */
+  base: { card: string; branch: string; pending?: true } | null;
   /** The card this one was merged into as a duplicate. */
   mergedInto: string | null;
 }
 
-export type NotReady = "waiting" | "dependency_archived" | "diverging" | "too_deep" | "missing" | "cycle";
+export type NotReady = "waiting" | "dependency_archived" | "diverging" | "restacking" | "too_deep" | "missing" | "cycle";
 export type Schedulable = { ok: true; base: { card: string; branch: string } | null } | { ok: false; reason: NotReady; waitingOn: string[] };
 
 const ended = (state: TaskState): boolean => state === "closed" || state === "archived";
@@ -82,8 +84,24 @@ export function schedulable(card: { id: string; repoPath: string | null; depends
     return candidates.every((o) => held.has(o.id));
   });
   if (!chosen) return { ok: false, reason: "diverging", waitingOn: candidates.map((c) => c.id) };
+  // A branch that is still to be rebased does not hold its new parent's work yet.
+  const moving = chainOf(chosen.id, deps).ids.find((id) => deps.get(id)?.base?.pending);
+  if (moving) return { ok: false, reason: "restacking", waitingOn: [moving] };
   if (chainOf(chosen.id, deps).ids.length + 1 > rule.maxDepth) return { ok: false, reason: "too_deep", waitingOn: [chosen.id] };
   return { ok: true, base: { card: chosen.id, branch: chosen.branch! } };
+}
+
+/**
+ * For dependencies on branches that do not hold each other: the one move that brings two of their lines into one. The second line's lowest card
+ * that the first lacks goes on top of the first line's tip, so none of that line's commits are left behind. Null when one line already holds all.
+ */
+export function restackMove(apart: readonly string[], deps: ReadonlyMap<string, DepFact>): { card: string; onto: string } | null {
+  const chains = apart.map((id) => chainOf(id, deps).ids);
+  const [onto, other] = apart.filter((id) => !chains.some((chain) => chain[0] !== id && chain.includes(id)));
+  if (!onto || !other) return null;
+  const held = new Set(chainOf(onto, deps).ids);
+  const card = chainOf(other, deps).ids.filter((id) => !held.has(id) && !deps.get(id)?.merged).at(-1);
+  return card ? { card, onto } : null;
 }
 
 /** The words a person reads for why a card is held: fixed sentences, ids shortened, nothing a model wrote. A parent stopped with a person (escalated) is said so. */
@@ -96,6 +114,8 @@ export function holdText(verdict: { reason: NotReady; waitingOn: readonly string
       return verdict.waitingOn.map((id) => `${short(id)} was archived (${deps.get(id)?.archiveReason ?? "no reason"}); a person decides`).join("; ");
     case "missing":
       return verdict.waitingOn.map((id) => `${short(id)} is not a card`).join("; ");
+    case "restacking":
+      return verdict.waitingOn.map((id) => `waiting for ${short(id)} to be rebased onto the card it now sits on`).join("; ");
     case "diverging":
       return "its dependencies are on branches that do not hold each other: it waits until all but one has merged";
     case "too_deep":

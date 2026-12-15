@@ -79,6 +79,9 @@ export interface ShipMonitorDeps {
     /** What the watch does when the parent changed or merged (slice 9); absent, the watch only reports the checklist's `stack` item. */
     /** The commit the card's workspace records as its base (default: `stackOf`). */
     recordedBase?: (worktreePath: string) => Promise<string | null>;
+    /** Records a new parent for the card's branch (default: `adoptParent`), and tells the pipeline once the branch is on it. */
+    adopt?: GitPort["adoptParent"];
+    restacked?: (taskId: string) => Promise<void>;
     /** The card left its stack: the pipeline drops its `card.base`. */
     clearBase?: (taskId: string) => Promise<void>;
     /** Whether another open card is stacked on this one: its branch is not deleted then. */
@@ -132,7 +135,7 @@ export interface ShipFacts {
   /** The classes GitHub's facts decided at this poll (`shipEvents`). */
   events: ShipEventClass[];
   /** A stacked card's parent and the commit the card was last cut from; null for a card with no stack. */
-  stack: { parent: StackFacts["parent"]; defaultBranch: string | null; recordedBase: string | null } | null;
+  stack: { parent: StackFacts["parent"]; defaultBranch: string | null; recordedBase: string | null; pending?: true } | null;
   /** The logins whose approval of the PR counts at this head (an owner, member or collaborator, never the machine's own login); the release approval the ship gate probe may take. */
   approvers: string[];
   /** Who answers the release question: `ship.release_owners`, else the CODEOWNERS owners of the PR's paths at the base ref. Facts, never a model's word. */
@@ -243,7 +246,7 @@ export async function readShipFacts(deps: ShipFactsDeps, context: StageContext, 
     const facts = await deps.stack.facts(slug, task).catch((): "unreadable" => "unreadable");
     if (facts && facts !== "unreadable") {
       const recordedBase = task.worktreePath ? await (deps.stack.recordedBase ?? (async (path: string) => (await deps.git.stackOf(path)).sha))(task.worktreePath).catch(() => null) : null;
-      stackFacts = { parent: facts.parent, defaultBranch: facts.defaultBranch, recordedBase };
+      stackFacts = { parent: facts.parent, defaultBranch: facts.defaultBranch, recordedBase, ...(facts.pending ? { pending: true as const } : {}) };
     }
     const defaultBranch = facts !== "unreadable" && facts ? facts.defaultBranch : task.repoPath ? await deps.stack.defaultBranch(task.repoPath, slug).catch(() => null) : null;
     stack = { stacked: facts === "unreadable" || facts !== null, baseRef: pr.baseRef, defaultBranch };
@@ -865,7 +868,8 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     /**
      * A stacked card's parent, read from facts (never a model): a parent that changed rebases the card onto its new tip (at most `STACK_REBASES_MAX`
      * times); a parent that merged moves the card onto the default branch and retargets its PR; a parent that is gone is a person's call. A rebase that
-     * stops pushes nothing and asks a person, and the next run tries again.
+     * stops pushes nothing and asks a person, and the next run tries again. A parent the card was just given (`pending`) is rebased onto the same way, and the
+     * PR is retargeted to it once the branch is pushed.
      */
     const watchStack = async (sf: NonNullable<ShipFacts["stack"]>, prBase: string, head: string, pack: EvidencePack | null, classes: ShipEventClass[]): Promise<Outcome> => {
       const stack = deps.stack!;
@@ -874,6 +878,12 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const wt = task.worktreePath;
       const branch = task.branch;
       const defaultOf = async (repoPath: string) => defaultBranch ?? (await stack.defaultBranch(repoPath, slug));
+      // A parent that merged or went before the branch was ever rebased onto it: the branch holds none of its commits, so there is nothing to move.
+      if (sf.pending && sf.parent.state !== "open" && sf.recordedBase === null) {
+        await stack.clearBase?.(task.id);
+        await note("the card it was to sit on is no longer open: it stays on the default branch");
+        return {};
+      }
       if (sf.parent.state === "gone") {
         // A person retargeted the PR to the default branch: the card has left its stack, and its diff is what the PR shows.
         if (defaultBranch && prBase === defaultBranch && wt && task.repoPath) {
@@ -893,7 +903,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         return { result: escalated("the card this one is stacked on was archived or its PR closed unmerged; its commits are in this branch", "other", { options: ["archive this card", `rebase it by hand, retarget its PR to ${defaultBranch ?? "the default branch"} and approve`] }) };
       }
       if (!wt || !branch || !task.repoPath) return stuck("the task has no worktree to rebase");
-      const settled = async (run: ReturnType<typeof runOf>, local: string, what: string): Promise<Outcome & { head?: string }> => {
+      const settled = async (run: ReturnType<typeof runOf>, local: string, what: string): Promise<Outcome & { head?: string; pushed?: boolean }> => {
         const pushError = await pushBranch(deps.git, run, branch, wt, { force: true, lease: local });
         if (pushError) {
           await resetTo(deps.git, run, wt, local).catch(() => {});
@@ -902,7 +912,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         const now2 = await headOfWorktree(deps.git, run, wt);
         if (pack && now2) {
           const stamped = await restampPack(fixDeps(), task.id, slug, number, pack, now2, null, { repoPath: task.repoPath ?? null, emit: context.emit });
-          if (!stamped.ok) return { result: escalated(`${what} (${now2.slice(0, 7)}); ${stamped.reason}, so Evidence runs again`, "head_moved") };
+          if (!stamped.ok) return { result: escalated(`${what} (${now2.slice(0, 7)}); ${stamped.reason}, so Evidence runs again`, "head_moved"), pushed: true };
         }
         cursor.published = now2 ? { sha: now2 } : cursor.published;
         return { moved: true, ...(now2 ? { head: now2 } : {}) };
@@ -946,22 +956,39 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         await note(`the parent merged: the branch is on the default branch${done.head ? ` (${done.head.slice(0, 7)})` : ""} and its PR targets it`);
         return { moved: true };
       }
-      if (classes.includes("parent_changed")) {
+      if (sf.pending || classes.includes("parent_changed")) {
         if ((cursor.stackRebases ?? 0) >= STACK_REBASES_MAX) return stuck(`the parent changed again after the branch was rebased onto it ${STACK_REBASES_MAX} times`);
         const run = runOf();
         const local = await headOfWorktree(deps.git, run, wt);
         if (!local || local !== head) return { result: escalated("the worktree is not at the PR's head; the branch is not rebased", "head_moved") };
         cursor.stackRebases = (cursor.stackRebases ?? 0) + 1;
         await saveCursor(deps.stateDir, task.id, cursor);
+        if (sf.pending) {
+          const adopted = await (stack.adopt ?? deps.git.adoptParent)(run, wt, task.repoPath, sf.parent.branch, defaultOf);
+          if (!adopted.ok) return stuck(`the branch could not be put on its new parent: ${plain(adopted.error, 200)}`);
+        }
+        // For a parent just given: only once the branch is on it and pushed does the PR aim there, and may what waited for it start.
+        const landed = async (): Promise<void> => {
+          if (!sf.pending) return;
+          if (prBase !== sf.parent.branch) await gh.retargetPr(slug, number, sf.parent.branch);
+          await stack.restacked?.(task.id);
+        };
         const result = await (stack.rebase ?? deps.git.rebaseOntoBase)(run, wt, task.repoPath, defaultOf);
         if (!result.ok && result.conflicts.length > 0) {
           const merged = await mergeInstead(sf.parent.branch, result.conflicts, pack, "the parent changed and the rebase stopped on a conflict");
-          if (merged && !("failed" in merged)) return merged;
+          if (merged && !("failed" in merged)) {
+            if (!merged.result || merged.result.detail?.escalation === "head_moved") await landed();
+            return merged;
+          }
           return stuck(afterMerge(`the parent changed and the rebase stops on: ${result.conflicts.join(", ")}`, merged));
         }
         if (!result.ok) return stuck(result.conflicts.length > 0 ? `the parent changed and the rebase stops on: ${result.conflicts.join(", ")}` : `the parent changed and the branch could not be rebased: ${plain(result.error, 200)}`);
         const done = await settled(run, local, "the branch is rebased onto its parent");
-        if (done.result) return done;
+        if (done.result) {
+          if (done.pushed) await landed();
+          return done;
+        }
+        await landed();
         await note(`rebased onto the parent's new tip${done.head ? ` (${done.head.slice(0, 7)})` : ""}`);
         return { moved: true };
       }

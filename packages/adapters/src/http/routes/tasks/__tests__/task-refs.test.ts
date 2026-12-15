@@ -113,6 +113,19 @@ describe("a task's references", () => {
     expect(detail.criteriaStatus.filter((c: { verdict: string }) => c.verdict === "pass")).toHaveLength(1);
   });
 
+  it("count none done once a newer build has started, on the card as in the detail", async () => {
+    const t = await w.ticket({ criteria: ["c1"] });
+    await plan(t.id, { brief: "b", criteria: ["c1"], cases: [{ title: "t1", criterion: "c1" }] });
+    await run(t.id, "implementing");
+    await run(t.id, "verifying", [{ title: "t1", ok: true }]);
+    expect(await w.task(t.id)).toMatchObject({ criteriaDone: 1 });
+    await run(t.id, "implementing");
+    const detail = (await w.call("GET", `/tasks/${t.id}`)).body;
+    const listed = (await w.call("GET", "/tasks")).body.find((row: { id: string }) => row.id === t.id);
+    for (const task of [detail.task, listed]) expect(task).toMatchObject({ criteriaDone: 0, criteriaTotal: 1 });
+    expect(detail.tests.totals).toEqual({ passed: 0, failed: 0, pending: 1 });
+  });
+
   it("count the ticket's own criteria with none done before any plan", async () => {
     const t = await w.ticket({ criteria: ["a", "b"] });
     expect((await w.task(t.id))).toMatchObject({ criteriaDone: 0, criteriaTotal: 2, buildPhase: null, evidenceSummary: null });
@@ -186,8 +199,8 @@ describe("a task's references", () => {
     const make = async () => {
       const t = await w.ticket({ criteria: ["c1"] });
       await plan(t.id, { brief: "b", criteria: ["c1"], cases: [{ title: "t1", criterion: "c1" }], plan: { steps: [{ description: "Parse" }] } });
-      await run(t.id, "verifying", [{ title: "t1", ok: true }]);
       await run(t.id, "implementing");
+      await run(t.id, "verifying", [{ title: "t1", ok: true }]);
       await event(t.id, "stage.slice.committed", { id: 1, title: "Parse" });
       await pack(t.id, "abcdef1234", 2);
       await event(t.id, "evidence.feedback", { useful: true, format: "text", sha: "abcdef1" });

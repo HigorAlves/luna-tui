@@ -10,6 +10,8 @@ export const STACK_REBASES_MAX = 20;
 export interface StackFacts {
   parent: { id: string; branch: string; number: number | null; state: "open" | "merged" | "gone"; head: string | null };
   defaultBranch: string | null;
+  /** The card was put on this parent while its PR was open, and its branch is still to be rebased onto it. */
+  pending?: true;
 }
 
 export interface StackDeps {
@@ -35,7 +37,7 @@ export async function stackFactsOf(deps: StackDeps, slug: string, task: TaskRow)
   const parent = await deps.getTask(base.card);
   const defaultBranch = task.repoPath ? await deps.defaultBranch(task.repoPath, slug).catch(() => null) : null;
   const branch = parent?.branch ?? base.branch;
-  const out = (state: "open" | "merged" | "gone", number: number | null, head: string | null): StackFacts => ({ parent: { id: base.card, branch, number, state, head }, defaultBranch });
+  const out = (state: "open" | "merged" | "gone", number: number | null, head: string | null): StackFacts => ({ parent: { id: base.card, branch, number, state, head }, defaultBranch, ...(base.pending ? { pending: true as const } : {}) });
   if (!parent || parent.state === "archived") return out("gone", null, null);
   if (parent.state === "closed" && (await deps.merged(base.card))) return out("merged", null, null);
   const found = await deps.github.findPr(slug, branch);

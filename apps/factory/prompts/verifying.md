@@ -85,6 +85,9 @@ The machine runs these after your review, on the whole worktree, and only when y
 
 ## Rules
 
+### Scope
+- {{> one-part}}
+
 ### Tests
 - {{> locked-tests}}
 - Do not change source code.

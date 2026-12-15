@@ -104,6 +104,9 @@ Commit rule: {{> commit-rule}}
 
 ## Rules
 
+### Scope
+- {{> one-part}}
+
 ### Locked tests
 {{> locked-tests}}
 {{context.unlockedTests.note}}

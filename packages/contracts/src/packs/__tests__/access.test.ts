@@ -86,3 +86,10 @@ describe("pack grants that the text uses (SK-007, BV-081, PQ-040, PL-077, SK-072
     expect(PACKS.ticket_chat.kind === "agent" && PACKS.ticket_chat.skills).not.toContain("code-discovery");
   });
 });
+
+describe("a repository's shell tests", () => {
+  it.each(["build_tests", "implementing", "ui_design", "verifying", "addressing"] as const)("%s may run them: bash is one of the commands that run a project's checks", (id) => {
+    const pack = PACKS[id];
+    expect(pack.kind === "agent" && pack.access.commands).toContain("bash");
+  });
+});

@@ -1598,6 +1598,18 @@ describe("{{context.checks}} and secrets", () => {
   });
 });
 
+describe("the prompts of a card that can be one part of a split", () => {
+  for (const id of ["verifying", "implementing"] as const) {
+    it(`${id} keeps to its own part and does not report the work of the other parts as missing`, () => {
+      const template = readFileSync(new URL(`../../../../prompts/${id}.md`, import.meta.url), "utf8");
+      const prompt = renderQuoted({ pack: PACKS[id], input: { ...input, stage: id, pack: id, context: { projectContext: null } } as unknown as StageInput, template });
+      expect(prompt).toContain("Part n of N");
+      expect(prompt).toContain("Keep to this part.");
+      expect(prompt).toContain("do not report it as missing");
+    });
+  }
+});
+
 describe("renderPrompt for decompose", () => {
   const template = readFileSync(new URL("../../../../prompts/decompose.md", import.meta.url), "utf8");
   const split = (over: Record<string, unknown> = {}) => ({
@@ -1614,6 +1626,19 @@ describe("renderPrompt for decompose", () => {
     const prompt = run(split());
     expect(prompt).not.toContain("{{");
     for (const part of ["Export reports", "C1: CSV downloads", "C2: PDF downloads", "src/reports/export.ts", "1000 to 2000", "2500", "at most 8 children"]) expect(prompt).toContain(part);
+  });
+
+  it("asks for the whole list on every round, so a round that corrects one child does not answer with that child alone", () => {
+    const prompt = run(split({ round: 2 }));
+    expect(prompt).toContain("Answer with the whole list on every round");
+    expect(prompt).toContain("An answer that holds only the child you changed is refused");
+  });
+
+  it("says in which order the parts go: safeguards first, the switch-on last, and what needs a real environment in the last part", () => {
+    const prompt = run(split());
+    expect(prompt).toContain("A safeguard merges before the thing that it guards against.");
+    expect(prompt).toContain("The child that switches the change on");
+    expect(prompt).toContain("A check that needs a real environment is in the last child.");
   });
 
   it("names the rules: 2 to maxChildren children inside the target, each covering ids once, depends_on by position, no repository or branch", () => {

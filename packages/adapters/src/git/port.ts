@@ -7,7 +7,7 @@ import { at, configureMachineRepos, machineGitDir, removeNestedRepositories } fr
 import { pushRemote } from "./push-remote.ts";
 import {
   branchBase, branchDiffStat, changedPaths, commitAll, commitFiles, commonGitDir, defaultBranch, defaultBranchFile, defaultHead, diffNameStatus, diffText, dirtyFiles, ensureCleanCheckout,
-  ensureWorktree, forgetBase, gitIdentity, headCommit, intakeCheckoutPath, leaveStack, lockfilesAt, onDefaultBranch, originSlugOf, ownedWorkspace, prWorktreePath, probeBaseConflict, readCommitDiff, rebaseOntoBase,
+  adoptParent, ensureWorktree, forgetBase, gitIdentity, headCommit, intakeCheckoutPath, leaveStack, lockfilesAt, onDefaultBranch, originSlugOf, ownedWorkspace, prWorktreePath, probeBaseConflict, readCommitDiff, rebaseOntoBase,
   rebaseOntoDefault, removeWorktree, replayAfter, repoHead, resetWorktree, restoreFiles, revertCommit, scopeStartOf, stackOf, unstack, workspaceFor,
 } from "./worktree.ts";
 
@@ -64,6 +64,7 @@ export const gitPort: GitPort = {
   probeBaseConflict,
   replayAfter,
   forgetBase,
+  adoptParent,
   unstack,
   leaveStack,
   advanceBranch,
