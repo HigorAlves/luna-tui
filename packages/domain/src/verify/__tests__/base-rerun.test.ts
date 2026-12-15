@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { failingTestFiles, narrowedArgv } from "../base-rerun.ts";
+import { failingTestFiles, failingTurboTasks, narrowedArgv, narrowedTurboTasks } from "../base-rerun.ts";
 
 describe("failingTestFiles", () => {
   it("names each test file of a FAIL line once, stripping colour and a project label", () => {
@@ -32,7 +32,9 @@ describe("failingTestFiles", () => {
     expect(narrowedArgv(["sh", "-c", "pnpm turbo run test --filter=web"], ["web:src/a.test.ts"])).toEqual(["sh", "-c", "pnpm turbo run test --output-logs=errors-only --filter='web' -- 'src/a.test.ts'"]);
     // A file with no package beside a turbo command, or a runner turbo is not run through, is not narrowed.
     expect(narrowedArgv(["sh", "-c", turbo], ["src/a.test.ts"])).toBeNull();
-    expect(narrowedArgv(["sh", "-c", "npx turbo run test"], ["web:src/a.test.ts"])).toBeNull();
+    // npx runs the repository's own turbo (node_modules/.bin), as yarn and pnpm do: Discover's checks are `npx turbo run …`.
+    expect(narrowedArgv(["sh", "-c", "npx turbo run test"], ["web:src/a.test.ts"])).toEqual(["sh", "-c", "npx turbo run test --output-logs=errors-only --filter='web' -- 'src/a.test.ts'"]);
+    expect(narrowedArgv(["sh", "-c", "bunx turbo run test"], ["web:src/a.test.ts"])).toBeNull();
   });
 
   it("is empty when the output names no test file, and when too many files failed to name them (an environment fault fails them all)", () => {
@@ -61,5 +63,37 @@ describe("narrowedArgv", () => {
     expect(narrowedArgv(["pnpm", "run", "test"], [])).toBeNull();
     expect(narrowedArgv(["pnpm", "run", "test"], ["it's.test.ts"])).toBeNull();
     expect(narrowedArgv(["pnpm", "run", "test"], ["--config=evil.test.ts"])).toBeNull();
+  });
+});
+
+describe("failingTurboTasks", () => {
+  it("names each failed turbo task once, from turbo's summary, colour stripped, a comma list too", () => {
+    const text = "\u001b[31m Tasks:    72 successful, 73 total\u001b[39m\nFailed:    @discover/ui#test:unit\n ERROR  run failed: command  exited (1)";
+    expect(failingTurboTasks(text)).toEqual(["@discover/ui#test:unit"]);
+    expect(failingTurboTasks("Failed:    web#test, @a/b#test\nFailed:    web#test")).toEqual(["web#test", "@a/b#test"]);
+  });
+
+  it("is empty when turbo named no failed task, and when too many failed to name them", () => {
+    expect(failingTurboTasks("Test Files  73 passed (73)")).toEqual([]);
+    const many = `Failed:    ${Array.from({ length: 40 }, (_, n) => `p${n}#test`).join(", ")}`;
+    expect(failingTurboTasks(many)).toEqual([]);
+  });
+});
+
+describe("narrowedTurboTasks", () => {
+  it("narrows a turbo check to the packages whose task failed, keeping the environment it set (a jsdom teardown error failed @discover/ui with every file passing)", () => {
+    expect(narrowedTurboTasks(["sh", "-c", "npx turbo run test:unit --concurrency=4"], ["@discover/ui#test:unit"])).toEqual([
+      "sh",
+      "-c",
+      "npx turbo run test:unit --output-logs=errors-only --filter='@discover/ui'",
+    ]);
+    expect(narrowedTurboTasks(["sh", "-c", "CI=1 pnpm turbo run test"], ["web#test", "@a/b#test"])).toEqual(["sh", "-c", "CI=1 pnpm turbo run test --output-logs=errors-only --filter='web' --filter='@a/b'"]);
+  });
+
+  it("gives up (null, so nothing is narrowed) for another task than the check's, a line that is not turbo's, an unsafe name, or no task", () => {
+    expect(narrowedTurboTasks(["sh", "-c", "npx turbo run test:unit"], ["@discover/ui#build"])).toBeNull();
+    expect(narrowedTurboTasks(["sh", "-c", "yarn test"], ["web#test"])).toBeNull();
+    expect(narrowedTurboTasks(["sh", "-c", "npx turbo run test"], ["we'b#test"])).toBeNull();
+    expect(narrowedTurboTasks(["sh", "-c", "npx turbo run test"], [])).toBeNull();
   });
 });
