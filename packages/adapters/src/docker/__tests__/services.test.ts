@@ -77,7 +77,7 @@ describe("startServices", () => {
     expect(calls.filter((c) => c[1] === "exec")).toEqual(Array(3).fill(["docker", "exec", "r1-svc-postgres", "sh", "-c", "pg_isready -U app"]));
     await set.teardown();
     expect(calls.slice(-2)).toEqual([
-      ["docker", "rm", "-f", "r1-svc-postgres"],
+      ["docker", "rm", "-f", "-v", "r1-svc-postgres"],
       ["docker", "network", "rm", "hardness-net-r1"],
     ]);
   });
@@ -119,14 +119,14 @@ describe("startServices on a card network it is given", () => {
     expect(run).toEqual(expect.arrayContaining(["--network", "hardness-card-r1", "--dns", "172.30.0.2", "--network-alias", "postgres"]));
     await set.teardown();
     expect(calls.some((c) => c[1] === "network")).toBe(false);
-    expect(calls.filter((c) => c[1] === "rm")).toEqual([["docker", "rm", "-f", "r1-svc-postgres"]]);
+    expect(calls.filter((c) => c[1] === "rm")).toEqual([["docker", "rm", "-f", "-v", "r1-svc-postgres"]]);
   });
 
   it("removes the services it started, and no network, when one does not come up", async () => {
     const { calls, exec } = dockerFake([1]);
     await expect(startServices("r1", { postgres: { ...postgres, ready: "false" } }, { exec, pollMs: 0, readyTimeoutMs: 0, network: given })).rejects.toThrow();
     expect(calls.some((c) => c[1] === "network")).toBe(false);
-    expect(calls).toContainEqual(["docker", "rm", "-f", "r1-svc-postgres"]);
+    expect(calls).toContainEqual(["docker", "rm", "-f", "-v", "r1-svc-postgres"]);
   });
 
   it("is what it was without one: its own network, made and removed", async () => {
@@ -164,7 +164,7 @@ describe("startServices hosts", () => {
   it("refuses an address that is not an IPv4 literal, and tears the run down", async () => {
     const { calls, exec } = dockerFake([0], { "r1-svc-postgres": "--privileged" });
     await expect(startServices("r1", { postgres }, { exec })).rejects.toThrow(/address/);
-    expect(calls).toContainEqual(["docker", "rm", "-f", "r1-svc-postgres"]);
+    expect(calls).toContainEqual(["docker", "rm", "-f", "-v", "r1-svc-postgres"]);
   });
 
   it("refuses a service name that could pass for an argument", async () => {

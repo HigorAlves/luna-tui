@@ -145,6 +145,87 @@ describe("a card out of scope for its repository moves to another repository of 
     expect((await pipeline.decide(task.id, "approved", "move it to gatherweb")).state).not.toBe("archived");
     expect((await pipeline.get(task.id)).repoPath).toBe(web);
   });
+
+  it("moves a card of a board that spans several repositories to the one triage names, before its plan (GATHERAPP-6)", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }] });
+    stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", repos: ["orchid/gatherapi"] } });
+    const task = await pipeline.createTask({ title: "Billing CSV export", criteria: ["the export matches QuickBooks"], repoPath: app });
+    await pipeline.start(task.id);
+    expect((await pipeline.get(task.id)).repoPath).toBe(api);
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "card.rerouted")?.payload).toMatchObject({ from: app, to: api });
+    expect((await stagesRun(task.id)).slice(0, 2)).toEqual(["triage", "test_design"]);
+  });
+
+  it("moves it the same way when triage left a checkout behind: the stage has ended, so the move does not wait on an abort (GATHERAPP-6 crashed)", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }] });
+    stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", repos: ["orchid/gatherapi"] } });
+    const task = await pipeline.createTask({ title: "Billing CSV export", criteria: ["the export matches QuickBooks"], repoPath: app });
+    await new PgTaskStore(db).updateTask(task.id, { worktreePath: join(app, ".wt", "triage") });
+    await pipeline.start(task.id);
+    const moved = await pipeline.get(task.id);
+    expect(moved).toMatchObject({ repoPath: api, worktreePath: null });
+    expect(moved.state).not.toBe("escalated");
+  });
+
+  const both = (api: string, app: string) => async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }];
+  const triageBoth = () => stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", repos: ["orchid/gatherapi", "orchid/gatherapp"] } });
+  const rehome = (home: string): StageResult => ({ outcome: "pass", detail: { summary: "the plan is for the backend", home, rehome: true } });
+
+  it("moves a card whose plan is entirely for the board's other repository, and plans it again there before any gate (GATHERAPP-6)", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: both(api, app) });
+    triageBoth();
+    stubs.plan("test_design", rehome("orchid/gatherapi"), { outcome: "pass", detail: { summary: "planned in the backend" } });
+    const task = await pipeline.createTask({ title: "Billing CSV export", criteria: ["the export matches QuickBooks"], repoPath: app });
+    await pipeline.start(task.id);
+    const moved = await pipeline.get(task.id);
+    expect(moved).toMatchObject({ repoPath: api, state: "awaiting_approval" });
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "card.rerouted")?.payload).toMatchObject({ from: app, to: api });
+    expect((await stagesRun(task.id)).slice(0, 3)).toEqual(["triage", "test_design", "test_design"]);
+  });
+
+  it("asks the person when the plan's repository cannot be reached, or the plan moves the card a second time", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: null }, { slug: "orchid/gatherapp", path: app }] });
+    triageBoth();
+    stubs.plan("test_design", rehome("orchid/gatherapi"));
+    const task = await pipeline.createTask({ title: "Billing CSV export", criteria: ["the export matches QuickBooks"], repoPath: app });
+    await pipeline.start(task.id);
+    expect(await pipeline.get(task.id)).toMatchObject({ repoPath: app, state: "awaiting_answers" });
+
+    pipeline.setReroute({ candidates: both(api, app) });
+    triageBoth();
+    stubs.plan("test_design", rehome("orchid/gatherapi"), rehome("orchid/gatherapp"));
+    const second = await pipeline.createTask({ title: "Billing CSV export", criteria: ["the export matches QuickBooks"], repoPath: app });
+    await pipeline.start(second.id);
+    expect(await pipeline.get(second.id)).toMatchObject({ repoPath: api, state: "awaiting_answers" });
+  });
+
+  it("moves the card when the person's answer to a which-repository question points to the board's other repository (GATHERAPP-6)", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: both(api, app) });
+    triageBoth();
+    const question = "Is the target backend repository the one to design and test in?";
+    stubs.plan("test_design", { outcome: "needs_input", detail: { answer: { kind: "questions", summary: "/work is the frontend", questions: [{ question }] } } }, { outcome: "pass", detail: { summary: "planned in the backend" } });
+    const task = await pipeline.createTask({ title: "Billing CSV export", criteria: ["the export matches QuickBooks"], repoPath: app });
+    await pipeline.start(task.id);
+    expect((await pipeline.get(task.id)).state).toBe("awaiting_answers");
+    await pipeline.answer(task.id, { [question]: "Re-run this ticket against the backend repository. Keep C1–C21 as written." });
+    expect(await pipeline.get(task.id)).toMatchObject({ repoPath: api });
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "card.rerouted")?.payload).toMatchObject({ from: app, to: api, why: "the answer names orchid/gatherapi" });
+  });
+
+  it("keeps the card where it is when triage names several of its board's repositories: the plan splits them", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }] });
+    stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", repos: ["orchid/gatherapi", "orchid/gatherapp"] } });
+    const task = await pipeline.createTask({ title: "Release forms source", criteria: ["each row shows its source"], repoPath: app });
+    await pipeline.start(task.id);
+    expect((await pipeline.get(task.id)).repoPath).toBe(app);
+    expect((await pipeline.events(task.id)).some((e) => e.kind === "card.rerouted")).toBe(false);
+  });
 });
 
 describe("creating and starting", () => {
@@ -596,6 +677,68 @@ describe("the tests commit a later run of the card may trust", () => {
     // The newest finish row with a sha wins; a malformed one is ignored.
     expect(seen[2]).toBe("abc1234def");
   });
+
+  it("counts a file the machine settled in a conflict with the default branch as declared for later runs, and no other file", async () => {
+    const seen: Array<string[] | undefined> = [];
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => {
+              seen.push(context.acceptedOutOfMap);
+              if (seen.length === 1) await context.emit?.("card.conflicts_settled", { files: ["apps/client/src/main.tsx"] });
+              return { outcome: "fail" as const, detail: { error: `different ${seen.length}` } };
+            }
+          : stubs.runnerFor(stage),
+      { inline: true, policies: previewOn, hasConfig: () => true },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen[1]).toEqual(["apps/client/src/main.tsx"]);
+    expect((await p.events(task.id)).find((e) => e.kind === "scope.conflict_files")?.payload).toMatchObject({ files: ["apps/client/src/main.tsx"] });
+  });
+
+  it("hands a run the tests commit and start its branch holds, over a stale record (DISCOVER-300: develop moved twice)", async () => {
+    const seen: Array<[string | undefined, string | undefined]> = [];
+    const [tests, start] = ["b".repeat(40), "c".repeat(40)];
+    const git = { ...gitPort, cardAnchor: async (_path: string, id8: string, hint: string | null) => (id8.length === 8 && hint === "abc1234def" ? { testsCommit: tests, start } : null) };
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => (seen.push([context.testsCommit, context.firstInputCommit]), { outcome: "fail" as const, detail: { testsStep: { status: "committed", commit: "abc1234def" } } })
+          : stubs.runnerFor(stage),
+      { inline: true, policies: previewOn, hasConfig: () => true, git },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await new PgTaskStore(db).updateTask(task.id, { worktreePath: "/wt/card", repoPath: "/repos/app" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen[1]).toEqual([tests, start]);
+  });
+
+  it("hands the next run the copy the machine's own rebase made of the tests commit, even when a later finish row still names the old sha (DISCOVER-301)", async () => {
+    const seen: Array<string | undefined> = [];
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => {
+              seen.push(context.testsCommit);
+              // The second run moves the card onto the latest default branch: its tests commit is replayed under a new sha.
+              if (seen.length === 2) await context.emit?.("card.on_latest_default", { from: "f".repeat(40), to: "e".repeat(40), base: "d".repeat(40), testsFrom: "abc1234def", testsCommit: "c0ffee1234" });
+              return { outcome: "fail" as const, detail: { testsStep: { status: "committed", commit: "abc1234def" } } };
+            }
+          : stubs.runnerFor(stage),
+      { inline: true, policies: previewOn, hasConfig: () => true },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen[1]).toBe("abc1234def");
+    expect(seen[2]).toBe("c0ffee1234");
+  });
 });
 
 describe("the commit the card's first implementing run started from", () => {
@@ -684,6 +827,34 @@ describe("the commit the card's first implementing run started from", () => {
     await p.start(task.id);
     await p.decide(task.id, "approved");
     expect(seen[1]).toBe(rebased);
+  });
+
+  it("follows the newest logged move that stuck, when a later logged move never reached the branch (DISCOVER-300: a run moved the card in its container, then stopped)", async () => {
+    const seen: Array<string | undefined> = [];
+    const [old, stuck, lost, head] = ["a".repeat(40), "c".repeat(40), "e".repeat(40), "d".repeat(40)];
+    // The branch holds the first move's base; the second move's base is not under the branch's head.
+    const git = { ...gitPort, headCommit: async () => head, branchBase: async () => old, isAncestor: async (_path: string, ancestor: string, descendant: string) => (ancestor === stuck && descendant === head) || (ancestor === old && descendant === stuck) };
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => {
+              seen.push(context.firstInputCommit);
+              await context.started?.({ container: "c", inputCommit: old });
+              if (seen.length === 1) {
+                await context.emit?.("build.rebased_on_default", { from: "b".repeat(40), to: head, base: stuck, why: "base red" });
+                await context.emit?.("card.on_latest_default", { from: head, to: "f".repeat(40), base: lost });
+              }
+              return { outcome: "fail" as const, detail: { error: `different ${seen.length}` } };
+            }
+          : stubs.runnerFor(stage),
+      { inline: true, policies: previewOn, hasConfig: () => true, git },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await new PgTaskStore(db).updateTask(task.id, { worktreePath: "/wt/card", repoPath: "/repos/app" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen[1]).toBe(stuck);
   });
 });
 

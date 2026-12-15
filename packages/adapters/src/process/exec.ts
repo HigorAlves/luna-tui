@@ -47,7 +47,7 @@ function collector(cap: number | undefined, limit: number, onOver: () => void): 
 export function exec(
   command: string,
   args: string[],
-  options: { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; outputCap?: number; maxBytes?: number } = {},
+  options: { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; idleTimeoutMs?: number; outputCap?: number; maxBytes?: number } = {},
 ): Promise<ExecResult> {
   return new Promise((resolve) => {
     // Its own process group, so a timeout or abort kills everything the command spawned
@@ -66,8 +66,16 @@ export function exec(
     const stdout = collector(options.outputCap, limit, () => killGroup());
     const stderr = collector(options.outputCap, limit, () => killGroup());
     let startError = "";
-    child.stdout.on("data", (chunk: Buffer) => stdout.add(chunk));
-    child.stderr.on("data", (chunk: Buffer) => stderr.add(chunk));
+    // The silence watchdog: a command that prints nothing for `idleTimeoutMs` is taken as hung and stopped, however long it has run.
+    let idle = false;
+    let idleTimer: NodeJS.Timeout | undefined;
+    const quiet = () => {
+      if (options.idleTimeoutMs === undefined) return;
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => ((idle = true), killGroup()), options.idleTimeoutMs);
+    };
+    child.stdout.on("data", (chunk: Buffer) => (stdout.add(chunk), quiet()));
+    child.stderr.on("data", (chunk: Buffer) => (stderr.add(chunk), quiet()));
     const killGroup = () => {
       killed = true;
       if (child.pid === undefined) return;
@@ -78,16 +86,18 @@ export function exec(
       }
     };
     const timer = options.timeoutMs === undefined ? undefined : setTimeout(killGroup, options.timeoutMs);
+    quiet();
     if (options.signal?.aborted) killGroup();
     else options.signal?.addEventListener("abort", killGroup, { once: true });
     const done = (code: number) => {
       clearTimeout(timer);
+      clearTimeout(idleTimer);
       options.signal?.removeEventListener("abort", killGroup);
       if (stdout.over() || stderr.over()) {
         resolve({ code: code || 1, stdout: "", stderr: `output over ${limit} bytes: the command was stopped` });
         return;
       }
-      resolve({ code, stdout: stdout.text(), stderr: stderr.text() || startError });
+      resolve({ code, stdout: stdout.text(), stderr: stderr.text() || startError, ...(idle ? { idle: true } : {}) });
     };
     child.on("error", (error) => {
       // Could not start (ENOENT and friends): report it where the caller reads failures.

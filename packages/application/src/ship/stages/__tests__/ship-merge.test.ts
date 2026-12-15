@@ -85,8 +85,12 @@ describe("mergeRound: a branch that no longer merges", () => {
   it("hands a conflict to the addressing pack and ships one clean merge commit: the markers' commit is never on the branch", async () => {
     const w = await world("conflict");
     const { d, context, runPack } = deps(w, (path) => writeFileSync(join(path, "doc.md"), "one\nTWO, the card's rewrite, and a new fact\nthree\n"));
+    const emitted: Array<[string, unknown]> = [];
+    (context as { emit?: (kind: string, payload: unknown) => Promise<void> }).emit = async (kind, payload) => void emitted.push([kind, payload]);
     const out = await mergeRound(d, context, input(w));
     expect(out).toMatchObject({ ok: true, resolved: ["doc.md"] });
+    // The settled files are recorded, so the card's later scope check never counts them as its own change.
+    expect(emitted).toContainEqual(["card.conflicts_settled", { files: ["doc.md"] }]);
     expect(runPack).toHaveBeenCalledTimes(1);
     const thread = (runPack.mock.calls[0]![2] as { threads: { threads: Array<{ comments: Array<{ body: string }> }> } }).threads.threads[0]!;
     expect(thread.comments[0]!.body).toContain("- doc.md");

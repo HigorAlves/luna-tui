@@ -415,6 +415,13 @@ describe("renderPrompt", () => {
     }
   });
 
+  it("renders the ticket's repositories with what each is built with and its top-level folders (GATHERAPP-6)", () => {
+    const plan = { record: null, brief: "b", criteria: [], assumptions: [], slices: [], repos: [{ slug: "acme/api", folders: ["api", "tests"], kind: "Python: flask" }, { slug: "acme/app", folders: [] }] };
+    const prompt = renderPrompt({ pack: PACKS.plan, input: { ...input, context: { ...input.context, plan } } as never, template: "{{context.plan.repos}}", projectContext: null });
+    expect(prompt).toContain("- acme/api (Python: flask): api, tests");
+    expect(prompt).toContain("- acme/app: (no checkout on the machine)");
+  });
+
   it("renders the code map the planner reads: components, files by role, entry points, owners, staleness and the note", () => {
     const template = "{{context.plan.map}}";
     const plan = { record: null, brief: "b", criteria: [], assumptions: [], slices: [] };

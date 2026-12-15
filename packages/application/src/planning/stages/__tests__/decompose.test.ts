@@ -184,4 +184,15 @@ describe("a ticket that spans repositories", () => {
     expect(seen[1]!.issues).toEqual(["child 2 names a repository that is not one of this ticket's repositories"]);
     expect(result).toMatchObject({ ok: true, children: [{ repo: "acme/backend" }, { repo: "acme/app" }] });
   });
+
+  it("shows the decomposer each repository's folders and stack, and sends back a part that names no repository (GATHERAPP-6)", async () => {
+    const repoFacts = [{ slug: "acme/app", folders: ["src"], kind: "Node: next" }, { slug: "acme/backend", folders: ["api"], kind: "Python: flask" }];
+    const unnamed = [child({ covers: ["C1"], order: 1, files_hint: ["api/export.py"] }), child({ covers: ["C2"], depends_on: [1], order: 2 })];
+    const right = [child({ covers: ["C1"], order: 1, files_hint: ["api/export.py"] }), child({ covers: ["C2"], depends_on: [1], order: 2, repo: "acme/app" })];
+    const { deps, seen } = setup({ decompose: [{ children: unnamed }, { children: right }] });
+    const result = await decompositionLoop(deps, input({ repos: ["acme/app", "acme/backend"], repoFacts }));
+    expect(seen[0]!.repoFacts).toEqual(repoFacts);
+    expect(seen[1]!.issues).toEqual(["part 2 names no repository"]);
+    expect(result).toMatchObject({ ok: true, children: [{ files_hint: ["api/export.py"] }, { repo: "acme/app" }] });
+  });
 });

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { ensureClone } from "../clone.ts";
 import { machineGitDir } from "../machine-repo.ts";
-import { sweepBaseOf, refuseHugeUntracked, UNTRACKED_LIMIT, changedSince, commitsSince, currentBranch, dirtyFiles, headCommit, stagePending, readCommitDiff, branchBase, commitAll, defaultHead, checkoutHead, ensureCleanCheckout, graphCheckoutPath, isAncestor,  intakeCheckoutPath, onDefaultBranch, commitFiles, ownedWorkspace, prWorktreePath, workspaceFor } from "../worktree.ts";
+import { cardAnchor, rebasedCopy, sweepBaseOf, refuseHugeUntracked, UNTRACKED_LIMIT, changedSince, commitsSince, currentBranch, dirtyFiles, headCommit, stagePending, readCommitDiff, branchBase, commitAll, defaultHead, checkoutHead, ensureCleanCheckout, graphCheckoutPath, isAncestor,  intakeCheckoutPath, onDefaultBranch, commitFiles, ownedWorkspace, prWorktreePath, workspaceFor } from "../worktree.ts";
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], {
@@ -597,5 +597,75 @@ describe("commitFiles", () => {
     wgit(root, "commit", "-q", "-m", "one");
     const one = wgit(root, "rev-parse", "HEAD");
     expect(await commitFiles(root, from, "HEAD")).toEqual([{ sha: one, files: ["plain.txt", "src/ui/Botão.tsx"] }]);
+  });
+});
+
+describe("rebasedCopy", () => {
+  it("finds the one commit a rebase replayed from a tests commit, by its change, and nothing for a commit the branch never replayed", async () => {
+    const root = workspaceWith("rebased-");
+    const start = wgit(root, "rev-parse", "HEAD");
+    writeFileSync(join(root, "cart.test.ts"), "it('S1', () => {})\n");
+    wgit(root, "add", "-A");
+    wgit(root, "commit", "-q", "-m", "test(abcdef12): scenarios");
+    const tests = wgit(root, "rev-parse", "HEAD");
+    writeFileSync(join(root, "cart.ts"), "export const cart = 1\n");
+    wgit(root, "add", "-A");
+    wgit(root, "commit", "-q", "-m", "feat: cart");
+    // The default branch moves; the card is replayed onto it, as the machine's move to the latest default branch does.
+    wgit(root, "checkout", "-q", "-b", "develop", start);
+    writeFileSync(join(root, "other.txt"), "someone else's work\n");
+    wgit(root, "add", "-A");
+    wgit(root, "commit", "-q", "-m", "develop moves");
+    const newBase = wgit(root, "rev-parse", "HEAD");
+    wgit(root, "checkout", "-q", "main");
+    wgit(root, "rebase", "-q", newBase);
+
+    const copy = await rebasedCopy(root, tests, newBase);
+    expect(copy).not.toBeNull();
+    expect(copy).not.toBe(tests);
+    expect(wgit(root, "rev-parse", `${copy}^`)).toBe(newBase);
+    // A commit with a change the branch does not hold has no copy.
+    expect(await rebasedCopy(root, start, newBase)).toBeNull();
+    rmSync(root, { recursive: true, force: true });
+  });
+});
+
+describe("cardAnchor", () => {
+  const commit = (root: string, file: string, text: string, message: string) => {
+    writeFileSync(join(root, file), text);
+    wgit(root, "add", "-A");
+    wgit(root, "commit", "-q", "-m", message);
+    return wgit(root, "rev-parse", "HEAD");
+  };
+
+  it("reads the card's tests commit and start from the branch, whatever stale record it is given (DISCOVER-300: develop moved twice, the card was replayed twice)", async () => {
+    const root = workspaceWith("anchor-");
+    const start = wgit(root, "rev-parse", "HEAD");
+    const firstTests = commit(root, "cart.test.ts", "it('S1', () => {})\n", "test(abcdef12): scenarios");
+    commit(root, "cart.ts", "export const cart = 1\n", "feat: cart");
+    // develop moves twice; each time the card is replayed onto its tip, and the tests commit gets a new sha.
+    wgit(root, "checkout", "-q", "-b", "develop", start);
+    commit(root, "main.tsx", "one\n", "develop moves");
+    wgit(root, "checkout", "-q", "main");
+    wgit(root, "rebase", "-q", "develop");
+    wgit(root, "checkout", "-q", "develop");
+    const tip = commit(root, "main.tsx", "two\n", "develop moves again");
+    wgit(root, "checkout", "-q", "main");
+    wgit(root, "rebase", "-q", "develop");
+    const anchor = await cardAnchor(root, "abcdef12", firstTests);
+    expect(anchor).not.toBeNull();
+    expect(anchor!.start).toBe(tip);
+    expect(wgit(root, "log", "-1", "--format=%s", anchor!.testsCommit)).toBe("test(abcdef12): scenarios");
+    expect(anchor!.testsCommit).not.toBe(firstTests);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("is none for a branch with no tests commit of the card's (no tests step yet, or a person's rewrite that dropped it)", async () => {
+    const root = workspaceWith("anchor-none-");
+    commit(root, "cart.ts", "export const cart = 1\n", "feat: cart");
+    expect(await cardAnchor(root, "abcdef12", null)).toBeNull();
+    commit(root, "x.test.ts", "it('x', () => {})\n", "test(99999999): scenarios");
+    expect(await cardAnchor(root, "abcdef12", null)).toBeNull();
+    rmSync(root, { recursive: true, force: true });
   });
 });

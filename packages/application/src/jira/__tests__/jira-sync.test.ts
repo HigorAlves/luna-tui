@@ -402,7 +402,7 @@ describe("JiraSync: a reply and the questions go to the card's own issue", () =>
 
 describe("JiraSync for a ticket split across repositories", () => {
   async function umbrella() {
-    const { PgTaskStore } = await import("@hardness/adapters/persistence");
+    const { PgTaskStore } = await import("@hardness/testing/adapters/persistence");
     const { cardOf } = await import("@hardness/domain/shared");
     const store = new PgTaskStore(db);
     const w = wire();

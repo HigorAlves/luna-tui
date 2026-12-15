@@ -981,8 +981,8 @@ describe("planStage's split exit", () => {
   const big = planned({ slices: [{ title: "everything", est_loc: 3000, touchpoints: ["a.ts"], acceptance: ["x"] }] });
   const twoCriteria = { ...task, criteria: ["csv downloads", "pdf downloads"] } as unknown as TaskRow;
 
-  function withSplit(opts: { size?: Record<string, unknown>; plan?: StageResult; split?: Record<string, unknown> | Error; depth?: number; config?: Record<string, unknown>; repos?: import("../../candidate-repos.ts").CandidateRepo[] } = {}) {
-    const base = setup({ plan: [opts.plan ?? planned()] });
+  function withSplit(opts: { size?: Record<string, unknown>; plan?: StageResult; split?: Record<string, unknown> | Error; depth?: number; config?: Record<string, unknown>; repos?: import("../../candidate-repos.ts").CandidateRepo[]; test_design?: StageResult[] } = {}) {
+    const base = setup({ plan: [opts.plan ?? planned()], ...(opts.test_design ? { test_design: opts.test_design } : {}) });
     if (opts.repos) base.deps.repos = { candidates: async () => opts.repos! };
     const calls: string[] = [];
     const runPack = base.deps.runPack;
@@ -1022,7 +1022,7 @@ describe("planStage's split exit", () => {
   });
 
   describe("a ticket whose Jira project spans repositories", () => {
-    const candidates = [{ slug: "acme/app", path: "/dev/app", folders: ["web"] }, { slug: "acme/backend", path: null, folders: [] }];
+    const candidates = [{ slug: "acme/app", path: "/dev/app", folders: ["web"], kind: "Node: next" }, { slug: "acme/backend", path: null, folders: [], kind: "" }];
     const perRepo = { children: [part({ covers: ["C1"], order: 1, repo: "acme/backend" }), part({ covers: ["C2"], depends_on: [1], order: 2, repo: "acme/app" })] };
 
     it("shows the planner the repositories, and splits a plan that changes two of them whatever its size, one part per repository", async () => {
@@ -1030,6 +1030,96 @@ describe("planStage's split exit", () => {
       const result = await t.run(context({ task: twoCriteria }));
       expect(t.decomposed[0]!.context.repos).toEqual(["acme/app", "acme/backend"]);
       expect(result.detail).toMatchObject({ outcome: "split", split: { via: "cards", repos: [{ slug: "acme/app", path: "/dev/app" }, { slug: "acme/backend", path: null }], children: [{ repo: "acme/backend" }, { repo: "acme/app" }] } });
+    });
+
+    it("splits a plan that names two repositories before test design, after a split was sent back: a test designer in one repository cannot stop it (GATHERAPP-6)", async () => {
+      const elsewhere: StageResult = {
+        outcome: "needs_input",
+        detail: { answer: { kind: "questions", summary: "C1 is backend behaviour that belongs in acme/backend.", questions: [{ question: "Should C1 be moved to a backend part of the ticket?" }] } },
+        events: [],
+      };
+      const t = withSplit({ size: sizeAnswer(2), plan: planned({ repos: ["acme/app", "acme/backend"] }), split: perRepo, repos: candidates, test_design: [elsewhere] });
+      const result = await t.run(context({ task: { ...twoCriteria, repoPath: "/dev/app" } as unknown as TaskRow, approvals: [sentBack("Split again. Set repo on every part.")] }));
+      expect(t.calls).not.toContain("test_design");
+      expect(result.outcome).toBe("pass");
+      expect(result.detail).toMatchObject({ outcome: "split", split: { children: [{ repo: "acme/backend" }, { repo: "acme/app" }] } });
+      expect(t.decomposed[0]!.context.note).toMatch(/Split again/);
+    });
+
+    it("gives the decomposer each repository's folders and stack, and puts a part with no repo in the repository its folders name (GATHERAPP-6)", async () => {
+      const unnamed = { children: [part({ covers: ["C1"], order: 1, repo: "acme/backend" }), part({ covers: ["C2"], depends_on: [1], order: 2, files_hint: ["web/billing/Modal.tsx"] })] };
+      const t = withSplit({ size: sizeAnswer(2), plan: planned({ repos: ["acme/app", "acme/backend"] }), split: unnamed, repos: board });
+      const result = await t.run(context({ task: { ...twoCriteria, repoPath: "/dev/backend" } as unknown as TaskRow }));
+      expect(t.decomposed[0]!.context.repoFacts).toEqual([{ slug: "acme/app", folders: ["web"], kind: "Node: next" }, { slug: "acme/backend", folders: ["routes"], kind: "Python: flask" }]);
+      expect(result.detail).toMatchObject({ outcome: "split", split: { children: [{ repo: "acme/backend" }, { repo: "acme/app" }], repos: [{ slug: "acme/app", path: "/dev/app", folders: ["web"], kind: "Node: next" }, { slug: "acme/backend" }] } });
+    });
+
+    it("splits one plan whose steps reach another repository although the planner named no `repos` (GR-1606)", async () => {
+      const steps = [
+        { title: "backend: send `source` on each document", est_loc: 30, touchpoints: ["backend/routes/cases.py"], acceptance: ["a"] },
+        { title: "app: show the source", est_loc: 40, touchpoints: ["web/records.tsx"], acceptance: ["b"] },
+      ];
+      const t = withSplit({ size: sizeAnswer(2), plan: planned({ steps }), split: perRepo, repos: candidates });
+      const result = await t.run(context({ task: { ...twoCriteria, repoPath: "/dev/app" } as unknown as TaskRow }));
+      expect(t.decomposed[0]!.context.repos).toEqual(["acme/app", "acme/backend"]);
+      expect(result.detail).toMatchObject({ outcome: "split", split: { via: "cards" } });
+    });
+
+    it("does not split a plan entirely for the board's other repository: it names that one as the card's home (GATHERAPP-6)", async () => {
+      const steps = [
+        { title: "backend: add the QuickBooks columns", est_loc: 30, touchpoints: ["backend/routes/billing.py"], acceptance: ["a"] },
+        { title: "Test the export", est_loc: 20, touchpoints: ["backend/tests/test_export.py"], acceptance: ["b"] },
+      ];
+      const t = withSplit({ size: sizeAnswer(2), plan: planned({ steps }), split: perRepo, repos: candidates });
+      const result = await t.run(context({ task: { ...twoCriteria, repoPath: "/dev/app" } as unknown as TaskRow }));
+      expect(t.decomposed).toHaveLength(0);
+      expect(result.detail).not.toMatchObject({ outcome: "split" });
+      expect(result.detail).toMatchObject({ home: "acme/backend" });
+    });
+
+    const board = [{ slug: "acme/app", path: "/dev/app", folders: ["web"], kind: "Node: next" }, { slug: "acme/backend", path: "/dev/backend", folders: ["routes"], kind: "Python: flask" }];
+    const onApp = { ...twoCriteria, repoPath: "/dev/app" } as unknown as TaskRow;
+    const whichRepo: StageResult = {
+      outcome: "needs_input",
+      detail: { answer: { kind: "questions", summary: "/work is the frontend; the export is not here.", questions: [{ question: "Is the target backend repository the one to design and test in?", recommended: "Re-run against the backend repository." }] } },
+      events: [],
+    };
+    const withBoard = (script: Parameters<typeof setup>[0]) => {
+      const base = setup(script);
+      base.deps.repos = { candidates: async () => board };
+      base.deps.size = { decide: async () => sizeAnswer(2) };
+      return base;
+    };
+
+    it("moves the card before test design when the plan is entirely for the board's other repository: no scenario is designed in the wrong one", async () => {
+      const { run, calls } = withBoard({ plan: [planned({ repos: ["acme/backend"] })] });
+      const result = await run(context({ task: onApp }));
+      expect(result.outcome).toBe("pass");
+      expect(result.detail).toMatchObject({ home: "acme/backend", rehome: true });
+      expect(calls.map((c) => c.pack)).not.toContain("test_design");
+    });
+
+    it("asks the planner again, once, when the test designer asks which repository: the planner names it and the card moves (GATHERAPP-6)", async () => {
+      const { run, calls } = withBoard({ plan: [planned(), planned({ repos: ["acme/backend"] })], test_design: [whichRepo] });
+      const result = await run(context({ task: onApp }));
+      expect(calls.filter((c) => c.pack === "plan")).toHaveLength(2);
+      expect(calls.filter((c) => c.pack === "test_design")).toHaveLength(1);
+      expect(calls.filter((c) => c.pack === "plan")[1]!.plan?.review?.join(" ")).toMatch(/repos\[\]/);
+      expect(result.detail).toMatchObject({ home: "acme/backend", rehome: true });
+    });
+
+    it("gives a second which-repository question to the person, as before", async () => {
+      const { run } = withBoard({ plan: [planned()], test_design: [whichRepo] });
+      const result = await run(context({ task: onApp }));
+      expect(result.outcome).toBe("needs_input");
+    });
+
+    it("gives a question about the code to the person at once, whatever the board", async () => {
+      const codeQuestion: StageResult = { outcome: "needs_input", detail: { answer: { kind: "questions", summary: "s", questions: [{ question: "Should an empty export return 204 or an empty CSV?" }] } }, events: [] };
+      const { run, calls } = withBoard({ plan: [planned()], test_design: [codeQuestion] });
+      const result = await run(context({ task: onApp }));
+      expect(result.outcome).toBe("needs_input");
+      expect(calls.filter((c) => c.pack === "plan")).toHaveLength(1);
     });
 
     it("plans as before when the plan changes one repository, or the ticket has no candidates", async () => {

@@ -72,9 +72,10 @@ The map names the components and the files of the goal, from the code graph of t
 ### The ticket's repositories
 {{context.plan.repos}}
 
-When this list is not `(none)`, the ticket's Jira project spans these repositories, each with its top-level folders. The code map covers only the card's own repository.
+When this list is not `(none)`, the ticket's Jira project spans these repositories, each with its top-level folders. The code map covers only the ticket's own repository.
 - Name in `repos[]` each repository that the change must touch. A plan that names two or more is cut by the machine into one part per repository.
-- When one repository provides what another uses (an API, a type, an event), write the contract in `brief` and in the criteria: the endpoint, the payload, the names. Each part reads only its own repository.
+- When the code a criterion needs is not in this repository and the folders of another listed repository fit it, name that repository in `repos[]`. Do not ask which repository to use. A plan for another repository only moves the ticket there, and it is planned again in that repository.
+- One repository can provide what another uses: an API, a type, an event. Then write the contract in `brief` and in the criteria: the endpoint, the payload, the names. Each part reads only its own repository.
 
 ### Design spec
 {{context.plan.designSpec}}
@@ -127,4 +128,4 @@ A step that builds a frame names the id of the frame in `done_when`. Do not inve
 - `rollback`: a paragraph that a person can follow to undo the change. Include what a revert does not undo.
 - `migration`: only when the change moves data or changes a schema. Say how, and in what order.
 - `flags[]`: only when the change ships behind a flag. Give the names of the flags.
-- `repos[]`: only when "The ticket's repositories" is not `(none)`. The `owner/name` of each repository that the change touches.
+- `repos[]`: only when "The ticket's repositories" is not `(none)`. The `owner/name` of each repository that the change has files in.

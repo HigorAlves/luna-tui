@@ -116,6 +116,17 @@ describe("approving a split", () => {
     expect(infra!.description).toContain("clone acme/infra");
   });
 
+  it("puts a part the decomposer left without a repository where its files are, else in this card's own (GATHERAPP-4)", async () => {
+    const g = gate([part(1, { files_hint: ["backend/routes/cases.py"] }), part(2, { depends_on: [1], files_hint: ["src/records-view.ts"] })]);
+    (g.detail!.split as Record<string, unknown>).repos = [{ slug: "acme/backend", path: "/r/backend" }, { slug: "acme/app", path: "/r/app" }];
+    stubs.plan("test_design", g);
+    const id = await origin();
+    await approve(pipeline, id);
+    const [backend, app] = await Promise.all((await children(id)).map((k: string) => pipeline.get(k)));
+    expect(backend).toMatchObject({ repoPath: "/r/backend" });
+    expect(app).toMatchObject({ repoPath: "/r/app" });
+  });
+
   it("refuses a part that names a repository the gate did not list", async () => {
     const g = gate([part(1, { repo: "acme/backend" }), part(2, { repo: "evil/other" })]);
     (g.detail!.split as Record<string, unknown>).repos = [{ slug: "acme/backend", path: "/r/backend" }];
@@ -413,7 +424,7 @@ describe("who may approve a split", () => {
 
 describe("a part that depends on a part in another repository", () => {
   it("sees that part's open PR, its plan and its diff; a dependency in its own repository, or with no PR, adds nothing", async () => {
-    const { PgTaskStore } = await import("@hardness/adapters/persistence");
+    const { PgTaskStore } = await import("@hardness/testing/adapters/persistence");
     const store = new PgTaskStore(db);
     const asked: Array<[string, number]> = [];
     const p = make({ dependencyDiff: async (repoPath: string, n: number) => (asked.push([repoPath, n]), "+export const route = '/api/x';") });
@@ -431,7 +442,7 @@ describe("a part that depends on a part in another repository", () => {
 
 describe("the parts of a ticket across repositories, for a part's PR", () => {
   it("are its position, the origin's Jira key and the other parts' open PRs; a split inside one repository has none", async () => {
-    const { PgTaskStore } = await import("@hardness/adapters/persistence");
+    const { PgTaskStore } = await import("@hardness/testing/adapters/persistence");
     const store = new PgTaskStore(db);
     const g = gate([part(1, { repo: "acme/backend" }), part(2, { depends_on: [1], repo: "acme/app" })]);
     (g.detail!.split as Record<string, unknown>).repos = [{ slug: "acme/app", path: "/r/app" }, { slug: "acme/backend", path: "/r/backend" }];

@@ -1,0 +1,41 @@
+{
+  "schema": 3,
+  "stage": "gate_resolve",
+  "pack": "gate_resolve",
+  "attempt": 1,
+  "task": {
+    "id": "gate-resolve",
+    "title": "Gate resolve",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "escalation",
+      "escalation": {
+        "stage": "implementing",
+        "summary": "The install step failed while it fetched packages.",
+        "agentWord": "The install failed with a network error. The same install passed on the run before.",
+        "output": "npm ERR! code ECONNRESET\nnpm ERR! network read ECONNRESET\nnpm ERR! network This is a problem related to network connectivity.",
+        "facts": [
+          "the stop is of kind env_broken",
+          "the machine answered stops on this card 1 times"
+        ]
+      }
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

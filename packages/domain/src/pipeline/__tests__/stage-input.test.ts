@@ -163,6 +163,12 @@ describe("buildStageInput's pack and plan", () => {
     }
   });
 
+  it("keeps the ticket's repositories in the designer's filtered context, so it can name the one that holds the code instead of asking (GATHERAPP-6)", () => {
+    const repos = [{ slug: "acme/app", folders: ["web"] }, { slug: "acme/backend", folders: ["routes"] }];
+    const input = buildStageInput({ task, stage: "test_design", pack: "test_design", attempt: 1, approvals: [], priorFindings: [], plan: { ...planContext, repos } });
+    expect(input.context.plan).toMatchObject({ brief: "", slices: [], repos });
+  });
+
   it("hands the question council the questions, the card and the answers so far as context.questions, and no other pack", () => {
     const questions = { questions: [{ id: "q1", question: "Which db?", recommended: null, field: null, guess: null, confidence: null }], card: { title: "t", description: "d" }, answers: [] };
     const input = buildStageInput({ task, stage: "triage", pack: "question_council", attempt: 1, approvals: [], priorFindings: [], questions });

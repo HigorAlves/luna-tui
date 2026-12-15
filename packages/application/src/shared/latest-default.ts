@@ -29,3 +29,15 @@ export async function onLatestDefault(input: { hasTestsCommit: boolean }, deps: 
   const testsCommit = input.hasTestsCommit ? await deps.firstAfter(probed.tip).catch(() => null) : null;
   return { moved: { from, to, base: probed.tip, ...(testsCommit ? { testsCommit } : {}) } };
 }
+
+/** The tests commit a card has now: the one a finished step recorded, followed through each rename the machine logged when it replayed the card
+ *  (`testsFrom` → `testsCommit` on a move, `from` → `to` on a remap). A rename that loops stops after one pass of the list. */
+export function followTestsCommit(commit: string, renames: ReadonlyArray<{ from: string; to: string }>): string {
+  let current = commit;
+  for (let i = 0; i < renames.length; i++) {
+    const next = renames.find((r) => r.from === current)?.to;
+    if (!next || next === current) break;
+    current = next;
+  }
+  return current;
+}

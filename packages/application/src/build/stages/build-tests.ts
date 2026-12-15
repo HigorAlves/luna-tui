@@ -60,6 +60,8 @@ export interface BuildTestsDeps {
     reset: (worktree: string, base: string) => Promise<void>;
     /** What the commit `sha` changed and its parent, when it is an ancestor of HEAD; null otherwise. The sha is the one the machine itself recorded, never one found by its subject. */
     readCommit: (worktree: string, sha: string) => Promise<(TestsDiff & { parent: string }) | null>;
+    /** The one commit after `base` on the branch with the same change as `sha`: the copy a rebase replayed. Null when none or several. */
+    rebasedCopy?: (worktree: string, sha: string, base: string) => Promise<string | null>;
     /** The branch the worktree is on now. */
     branch: (worktree: string) => Promise<string>;
   };
@@ -210,7 +212,20 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
     // Only the sha the machine itself committed (kept on a finish row the machine wrote) is the tests commit: it must still be on the branch, its parent must be the
     // commit the card's first run started from (a stage_runs row), and its own diff must pass the tag check. A resumed run reads it the same way.
     if (context.testsCommit && worktree) {
-      const read = await deps.git.readCommit(worktree, context.testsCommit);
+      let testsCommit = context.testsCommit;
+      let read = await deps.git.readCommit(worktree, testsCommit);
+      // The machine's own move onto the latest default branch replays the tests commit under a new sha: the old one is gone (DISCOVER-301) or still
+      // readable on the old start (DISCOVER-300). Its one copy whose parent is the card's start is the same commit; any other move of the branch is
+      // a person's, and stays head_moved.
+      if ((!read || read.parent !== context.firstInputCommit) && context.firstInputCommit && deps.git.rebasedCopy) {
+        const copy = await deps.git.rebasedCopy(worktree, testsCommit, context.firstInputCommit).catch(() => null);
+        const copied = copy ? await deps.git.readCommit(worktree, copy) : null;
+        if (copy && copied && copied.parent === context.firstInputCommit) {
+          await Promise.resolve(context.emit?.("build.tests_commit_remapped", { from: testsCommit, to: copy })).catch(() => {});
+          testsCommit = copy;
+          read = copied;
+        }
+      }
       if (!read) return headMoved("the tests commit the machine made is no longer on the branch: the branch was moved, so nothing is written on it");
       // What the step recorded as already holding has no tag in the commit, by design.
       const held = new Set(context.testsHoldsToday ?? []);
@@ -221,7 +236,7 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       const onlyAdded = facts.nonTest.length === 0 && facts.removed.length === 0 && facts.ambiguous.length === 0;
       if (!facts.ok && !(context.planChangedSinceTests && onlyAdded)) return headMoved(`the recorded tests commit no longer passes its own check: ${problemsOf(facts).join("; ")}`);
       const addedSinceTests = facts.ok ? [] : facts.missing;
-      return withStep(await implementSwept({ scenarioTests: testsOf(facts), scopeBase: context.testsCommit, testsFiles: protectedOf(read.nameStatus, facts), ...(facts.inline.length ? { inlineTests: facts.inline } : {}) }), { status: "committed", commit: context.testsCommit, resumed: true, ...checksNote, ...(addedSinceTests.length ? { addedSinceTests } : {}), ...(held.size ? { holdsToday: [...held].map((scenario) => ({ scenario, reason: "recorded by the tests step" })) } : {}), scenarioTests: testsOf(facts) });
+      return withStep(await implementSwept({ scenarioTests: testsOf(facts), scopeBase: testsCommit, testsFiles: protectedOf(read.nameStatus, facts), ...(facts.inline.length ? { inlineTests: facts.inline } : {}) }), { status: "committed", commit: testsCommit, resumed: true, ...checksNote, ...(addedSinceTests.length ? { addedSinceTests } : {}), ...(held.size ? { holdsToday: [...held].map((scenario) => ({ scenario, reason: "recorded by the tests step" })) } : {}), scenarioTests: testsOf(facts) });
     }
     if (context.resume) return implementSwept({});
     if (await deps.holdout(task.repoPath)) return withStep(await implementSwept({}), { status: "skipped", why: "holdout_cases" });

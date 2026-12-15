@@ -1,5 +1,8 @@
 // The inbox and the ops areas over the machine's parts: they read every other one, so they are built last.
-import { InboxSettings } from "@hardness/contracts";
+import { DockerSettings, InboxSettings, isTerminal } from "@hardness/contracts";
+import { verifyCacheVolume } from "@hardness/adapters/docker";
+import { DOCKER_HOST } from "@hardness/application/ops";
+import { Container } from "../container.ts";
 import { originSlugOf } from "@hardness/adapters/git";
 import { createMcpApi } from "@hardness/adapters/http";
 import { invalidations } from "@hardness/application/tasks";
@@ -61,5 +64,12 @@ export function opsOf(m: Machine) {
     refs: m.repoRefs,
     news: invalidations(m.bus),
     keys: m.idempotency,
+    docker: {
+      host: Container.get(DOCKER_HOST),
+      settings: async () => DockerSettings.parse(m.settings.get("docker").values),
+      // A card's Verify caches are named after its workspace; an open card keeps them.
+      openCacheVolumes: async () =>
+        (await m.pipeline.list()).flatMap((row) => (!isTerminal(row.state) && row.worktreePath ? [verifyCacheVolume(row.worktreePath, "change"), verifyCacheVolume(row.worktreePath, "base")] : [])),
+    },
   });
 }

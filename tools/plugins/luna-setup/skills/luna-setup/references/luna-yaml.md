@@ -12,16 +12,16 @@ checks:                        # what a maintainer runs before merging; fast to 
   - name: unit                 # the label the board shows
     run: pnpm test             # one shell line (sh -c), the non-watch form
     cwd: web                   # omit for the repo root
-    paths: ["web/**"]          # run only for a change under these; omit to always run
+    paths: ["web/**"]          # run only for a change under these; omit to always run. Also what a Verify fix round may skip: see check-splitting.md
     coverage: coverage/lcov.info   # optional: an lcov report the run writes, relative to cwd
-    minutes: 4                 # optional: how long it takes
+    minutes: 4                 # optional: how long it takes; feeds Verify's checks budget (the sum plus half again)
 services:                      # what the checks need beside them; the key is the hostname
   postgres:
     image: postgres:16
     env: { POSTGRES_USER: app, POSTGRES_PASSWORD: app, POSTGRES_DB: app }   # throwaway local values only
     ready: pg_isready -U app
-    exports: { DATABASE_URL: "postgres://app:app@postgres:5432/app" }
-toolchains: { node: "24", rust: "1.99" }
+    exports: { DATABASE_URL: "postgres://app:app@postgres:5432/app" }   # env the checks and stages get; a Testcontainers setup reads its URL from here
+toolchains: { node: "24", rust: "1.99" }   # compared with the image's versions; a difference is a note on GET /repos, never an install
 verify:
   e2e:
     start:                     # how the browser check starts the app from a card's branch (repos with pages only)
@@ -35,6 +35,9 @@ sandbox:
     allow: [fonts.googleapis.com]   # hosts beyond the lockfiles' registries and GitHub; `host`, `host:port` or `*.suffix`
   cpu: 2                       # per stage container; default 2
   memory_gb: 4                 # default 4
+  prepare:                     # at most 10 shell lines, run once after the install in every clone, no secret
+    - cp config/example.cfg config/local.cfg   # what CI writes before the tests and a gitignored file holds
+  # image: { base: "python:3.11-bookworm" }   # a base image to approve; leave it out to use .devcontainer/ (references/devcontainer.md)
 ```
 
 Names the machine keeps for itself: no service and no check may be called `luna-app`.

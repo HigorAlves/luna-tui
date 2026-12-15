@@ -36,6 +36,7 @@ Set `depends_on` so that the children can merge one at a time and nothing is uns
 - Each criterion id of the original is in the `covers` of exactly one child. Each part of the work is in exactly one child.
 - A child names no branch and no base: the machine decides those.
 - When the change gives `repos`, the change spans those repositories. Make one child for each repository that the change touches, and set its `repo` to that `owner/name`. A child changes only its own repository.
+  - Every child sets `repo`. Choose it from each repository's stack and folders in the list, and from the plan's files. A file under a folder that only one repository has is in that repository. The script sends back a child with no `repo` whose files name no repository. It also sends back a child whose files are all in another repository.
   - Put the shared contract (the endpoint, the payload, the names) in the goal and the criteria of each child that uses or provides it.
   - The child that uses a contract names the child that provides it in `depends_on`.
 - When the change gives no `repos`, leave `repo` out.

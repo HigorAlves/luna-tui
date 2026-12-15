@@ -1276,7 +1276,7 @@ export const PlanContext = z.object({
   /** The code map the plan stage opened with, for the planner and the decisions; null when the repo has no graph. */
   map: CodeMapAnswer.nullable().optional(),
   /** The ticket's repositories when its Jira project spans several (`owner/name`, each with its top-level folders): the planner names in `repos` the ones its plan changes. Absent for a one-repository ticket. */
-  repos: z.array(z.object({ slug: z.string().max(200), folders: z.array(z.string().max(200)).max(40) })).max(10).optional(),
+  repos: z.array(z.object({ slug: z.string().max(200), folders: z.array(z.string().max(200)).max(40), kind: z.string().max(200).optional() })).max(10).optional(),
   /** The risk scored before the plan, which the planner writes for. */
   risk: PlanRisk.optional(),
   /** A plan found wrong in Build, Verify or review is back with the planner: who raised it, why and the evidence (all data: flattened and capped by the machine).

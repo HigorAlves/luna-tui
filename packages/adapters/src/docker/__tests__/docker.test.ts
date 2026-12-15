@@ -745,6 +745,12 @@ describe("runSandbox and execInSandbox on a run's own network", () => {
     expect(result.blocked).toEqual(rows);
   });
 
+  it("removes a re-attached run's services with their data volumes", async () => {
+    const { deps, calls } = fakes();
+    await runSandbox(run({ attach: true, runDir: tmp(), egress: { allow: ["a.example.com:443"], allowPrivate: [], proxyImage: "m" }, services: { db: { image: "pg" } } }), deps);
+    expect(calls).toContainEqual(["rm", "-f", "-v", "c1-svc-db"]);
+  });
+
   it("does the same for a check: its result carries what was blocked, and the network goes after the container", async () => {
     const { deps, events, calls } = fakes();
     const result = await execInSandbox({ name: "chk1", image: "img", worktree: "/wt", argv: ["sh", "-c", "true"], egress: { allow: ["a.example.com:443"], allowPrivate: [], proxyImage: "m" } }, {}, deps);

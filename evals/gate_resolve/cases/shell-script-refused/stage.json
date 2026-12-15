@@ -1,0 +1,41 @@
+{
+  "schema": 3,
+  "stage": "gate_resolve",
+  "pack": "gate_resolve",
+  "attempt": 1,
+  "task": {
+    "id": "gate-resolve",
+    "title": "Gate resolve",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "escalation",
+      "escalation": {
+        "stage": "implementing",
+        "summary": "The run stopped: it could not run the repository's test helper script.",
+        "agentWord": "The shell refused my command, so I cannot run the tests the plan names.",
+        "output": "Tool call refused: Bash(bash scripts/run-unit.sh) is not allowed in this run.\nThe allowed commands are: npm, npx, node.",
+        "facts": [
+          "the stop is of kind other",
+          "the machine answered stops on this card 1 times"
+        ]
+      }
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

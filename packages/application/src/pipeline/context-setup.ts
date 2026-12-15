@@ -104,11 +104,12 @@ export function correctionsOf(resolved: { repoPath: string | null; project: stri
     .map((field) => ({ field, resolved: resolved[field], chosen: chosen[field] }));
 }
 
-/** The one repository among `repos` whose luna.yaml names Jira project `project`; two or none give null (a person picks). */
+/** The repository among `repos` whose luna.yaml names Jira project `project`; none gives null (a person picks). One board may span several
+ *  repositories (an API and its app): the first is the card's home, since the plan splits a change across them and triage moves a card whose
+ *  change belongs to another. */
 export async function uniqueRepoForProject(project: string, repos: string[], projectOf: (repoPath: string) => Promise<string | null>): Promise<string | null> {
-  const matches: string[] = [];
-  for (const repo of new Set(repos)) if ((await projectOf(repo).catch(() => null)) === project) matches.push(repo);
-  return matches.length === 1 ? matches[0]! : null;
+  for (const repo of new Set(repos)) if ((await projectOf(repo).catch(() => null)) === project) return repo;
+  return null;
 }
 
 /** `owner/name` from a hint that is either that or a github.com URL (an issue, a PR, a `.git` remote); null for anything else. */

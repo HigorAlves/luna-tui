@@ -585,8 +585,13 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         // The rest of this stage counts the card's changes from the new base; later stages read it from the event (Pipeline.firstInputCommitOf).
         const { from, to, base, testsCommit } = latest.moved;
         context.firstInputCommit = base;
+        const testsFrom = context.testsCommit;
         if (context.testsCommit && testsCommit) context.testsCommit = testsCommit;
-        await Promise.resolve(context.emit?.("card.on_latest_default", { from, to, base })).catch(() => {});
+        // The branch decides after the move too: the card's start is its tests commit's parent, never a stale record (DISCOVER-300).
+        const anchor = context.testsCommit ? await deps.git.cardAnchor?.(workspace.path, task.id.slice(0, 8), context.testsCommit).catch(() => null) : null;
+        if (anchor) [context.testsCommit, context.firstInputCommit] = [anchor.testsCommit, anchor.start];
+        // The rename of the tests commit is logged: a finish row of this run may still name the old sha, and the next run reads it (DISCOVER-301).
+        await Promise.resolve(context.emit?.("card.on_latest_default", { from, to, base, ...(testsFrom && testsCommit ? { testsFrom, testsCommit } : {}) })).catch(() => {});
         await context.note?.(`the card moved to the latest default branch: ${from.slice(0, 8)} → ${to.slice(0, 8)}`).catch(() => {});
       } else if (latest) {
         await Promise.resolve(context.emit?.("card.base_stays", { why: latest.stays })).catch(() => {});
@@ -1554,6 +1559,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         criteria: list(answer?.criteria, task.criteria),
         ...(typeof answer?.reply === "string" ? { reply: answer.reply } : {}),
         ...(typeof answer?.archiveReason === "string" ? { archiveReason: answer.archiveReason } : {}),
+        ...(Array.isArray(answer?.repos) ? { repos: answer.repos.filter((r: unknown): r is string => typeof r === "string").slice(0, 10) } : {}),
       },
     });
   }

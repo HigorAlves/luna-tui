@@ -890,6 +890,49 @@ export async function stagePending(path: string, base: string, options: { untrac
   return { nameStatus, diff, modes: modesOf(raw), testRegions: await rustRegionsOf(path, rustFilesOf(nameStatus, "after"), ""), testRegionsBefore: await rustRegionsOf(path, rustFilesOf(nameStatus, "before"), base) };
 }
 
+/** The change a commit made, with what a rebase moves left out (blob ids on `index` lines, hunk line numbers): two commits with the same text here
+ *  are the same change, as `git patch-id` would say. Null when `rev` is unknown. */
+async function changeOf(path: string, rev: string): Promise<string | null> {
+  const out = await exec("git", [...HOST_GIT, ...at(path), "show", "--no-color", "--no-ext-diff", "--format=", rev]);
+  if (out.code !== 0) return null;
+  return out.stdout.split("\n").filter((l) => !l.startsWith("index ")).map((l) => (l.startsWith("@@") ? "@@" : l)).join("\n");
+}
+
+/** The one commit in `base..HEAD` of `path` with the same change as `sha`: the copy a rebase replayed (the machine's own move onto the latest default
+ *  branch). Null when `sha` or `base` is not a sha, `sha` is unknown, or no commit or several match. */
+export async function rebasedCopy(path: string, sha: string, base: string): Promise<string | null> {
+  if (!/^[0-9a-f]{7,64}$/.test(sha) || !/^[0-9a-f]{7,64}$/.test(base)) return null;
+  const want = await changeOf(path, sha);
+  if (want === null || want.trim() === "") return null;
+  const listed = await exec("git", [...HOST_GIT, ...at(path), "rev-list", "--no-merges", `${base}..HEAD`]);
+  if (listed.code !== 0) return null;
+  const matches: string[] = [];
+  for (const commit of listed.stdout.split("\n").map((l) => l.trim()).filter(Boolean)) {
+    if ((await changeOf(path, commit)) === want) matches.push(commit);
+  }
+  return matches.length === 1 ? matches[0]! : null;
+}
+
+/** The card's anchor read from its branch: its tests commit (`test(<id8>): scenarios`) and that commit's parent, the card's start. Records of
+ *  either can be stale after the machine replays the card (DISCOVER-300), so the branch decides; a record is only a hint among several such
+ *  commits (the one with its change, else the newest). Null when the branch holds none: no tests step yet, or a person's rewrite dropped it. */
+export async function cardAnchor(path: string, id8: string, hint: string | null): Promise<{ testsCommit: string; start: string } | null> {
+  if (!/^[0-9a-f]{8}$/.test(id8)) return null;
+  const log = await exec("git", [...HOST_GIT, ...at(path), "log", "-n", "500", "--format=%H%x00%P%x00%s", "HEAD"]);
+  if (log.code !== 0) return null;
+  const subject = `test(${id8}): scenarios`;
+  const found = log.stdout.split("\n").map((l) => l.split("\0")).filter((p) => p.length === 3 && p[2] === subject && p[1]!.split(" ").length === 1).map((p) => ({ sha: p[0]!, parent: p[1]! }));
+  if (found.length === 0) return null;
+  const valid = (s: string | null): s is string => s !== null && /^[0-9a-f]{7,64}$/.test(s);
+  let pick = valid(hint) ? found.find((f) => f.sha.startsWith(hint)) : undefined;
+  if (!pick && found.length > 1 && valid(hint)) {
+    const want = await changeOf(path, hint);
+    if (want) for (const f of found) if ((await changeOf(path, f.sha)) === want) { pick = f; break; }
+  }
+  pick ??= found[0]!;
+  return { testsCommit: pick.sha, start: pick.parent };
+}
+
 /** What the commit `sha` changed, only when it is an ancestor of HEAD (the machine's own tests commit, never one found by its subject); null otherwise. */
 export async function readCommitDiff(path: string, sha: string): Promise<{ nameStatus: string; diff: string; modes: Record<string, string>; testRegions: Record<string, Array<[number, number]>>; testRegionsBefore: Record<string, Array<[number, number]>>; parent: string } | null> {
   if (!/^[0-9a-f]{7,64}$/.test(sha)) return null;

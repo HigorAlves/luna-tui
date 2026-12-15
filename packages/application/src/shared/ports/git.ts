@@ -141,6 +141,8 @@ export interface GitPort {
   /** Imports the bundles a run leaves in `dir` into the card's repository; `onAccepted` is called with the new tip each time the card's branch moved. */
   bundleImporter(options: { path: string; branch: string; runId: string; dir: string; maxBytes?: number; onAccepted?: (head: string) => Promise<void> }): BundleImporter;
   isAncestor(cardPath: string, ancestor: string, descendant: string): Promise<boolean>;
+  /** The card's tests commit and start (its parent) read from the branch, the record only a hint; null when the branch holds none. */
+  cardAnchor?(cardPath: string, id8: string, hint: string | null): Promise<{ testsCommit: string; start: string } | null>;
   helperWorkspace: HelperWorkspace;
   hostFreshWorkspace: FreshWorkspace;
   pickedRef(task: string, slice: number): string;

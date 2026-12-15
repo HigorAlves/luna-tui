@@ -28,10 +28,10 @@ import { type DedupAnswer, checkDuplicates } from "@application/github/intake-de
 import type { Candidate } from "@hardness/domain/shared";
 import { type DepFact, holdText, restackMove, schedulable } from "@hardness/domain/pipeline";
 import { type CardFieldsInput, MAX_FOLLOWERS, MAX_LINKS, appendSource, cardFieldsOf, cardOf, channelOf, mergeFields, stackFieldsOf, unmergeFields, withDemand } from "@hardness/domain/shared";
-import { approvedPlan, childRepoOf, splitFacts, splitOutline, validateChildRepos } from "@hardness/domain/pipeline";
+import { approvedPlan, childRepoOf, inferChildRepos, splitFacts, splitOutline, validateChildRepos } from "@hardness/domain/pipeline";
 import { namesSlack } from "@hardness/domain/slack";
 import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "@hardness/domain/pipeline";
-import { type RerouteCandidate, rerouteChoice, triageVerdicts } from "@hardness/domain/planning";
+import { type RerouteCandidate, answerNamesRepository, homeFromTriage, rerouteChoice, triageVerdicts } from "@hardness/domain/planning";
 import { RerouteChoiceError } from "@hardness/domain/tasks";
 import { packForState, packStates } from "@hardness/domain/agents";
 import { LocalSessionError, type PipelineEvent, type Step, TransitionError, transition } from "@hardness/domain/tasks";
@@ -39,6 +39,7 @@ import type { GitPort } from "@application/shared/ports/git.ts";
 import type { SandboxPort } from "@application/shared/ports/sandbox.ts";
 import { releaseWorktree } from "./worktree-release.ts";
 import type { Credentials } from "@application/shared/ports/credentials.ts";
+import { followTestsCommit } from "@application/shared/latest-default.ts";
 import { type RunSpan, type Telemetry, noTelemetry } from "@application/agents/telemetry.ts";
 import { type DecisionTruth, QUESTIONS_OF, escalationResumedTruth, findingTruth, planTruth, sizeTruth, triageConfirmTruth, triageEditTruth, triageOutcomeTruth, worthLearningTruth } from "@application/agents/decision-truth.ts";
 import { fallbackCandidates } from "@hardness/domain/agents";
@@ -268,7 +269,7 @@ export interface NewTask extends Omit<CardFieldsInput, "source">, PlanFieldsInpu
 }
 
 /** What the pipeline asks of git: the workspace's state, its removal, the PR head sync, the diff and the revert. */
-export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings"> & Partial<Pick<GitPort, "branchBase" | "isAncestor" | "headCommit">>;
+export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings"> & Partial<Pick<GitPort, "branchBase" | "isAncestor" | "headCommit" | "cardAnchor">>;
 
 export interface PipelineOptions {
   /** The diff of a PR the machine opened for a card, read from GitHub by the card's checkout and the PR's number (the GitHub port's `prDiff`). A part of a ticket in
@@ -1829,6 +1830,46 @@ export class Pipeline {
     return this.dispatch(task.id, { type: "sent_back", from: "triage" }, { decision: { ...record, response: { ...record.response, reroutedTo: choice.to.slug } } });
   }
 
+  /** A card whose Jira board spans several repositories goes, before its plan, to the one other repository triage names (`repos`,
+   *  homeFromTriage); several stay for the plan to split. Its triage checkout belongs to the old repository and goes. */
+  private async homeFromTriage(id: string, result: StageResult): Promise<void> {
+    const named = Array.isArray(result.detail?.repos) ? result.detail.repos.filter((r): r is string => typeof r === "string") : [];
+    const outcome = typeof result.detail?.outcome === "string" ? result.detail.outcome : "plan";
+    if (named.length === 0 || outcome !== "plan") return;
+    await this.moveHome(id, named, "triage names it as the repository the change belongs to");
+  }
+
+  /** Moves a card with no commits of its own to the one other repository of its board that `named` names (homeFromTriage); anything else stays. */
+  private async moveHome(id: string, named: string[], why: string): Promise<boolean> {
+    if (!this.reroute) return false;
+    const task = await this.get(id);
+    const candidates = await this.reroute.candidates(task).catch(() => [] as RerouteCandidate[]);
+    const to = homeFromTriage({ current: task.repoPath, candidates, named });
+    if (!to) return false;
+    // The stage that named the repository has ended but the card is still in its state, so the API's removeWorktree (which refuses a card in a
+    // stage) is not the way: the checkout holds no commit of the card's own, and the git port removes it directly (GATHERAPP-6 crashed).
+    if (task.worktreePath && task.repoPath) {
+      await this.git.removeWorktree(task.repoPath, task.worktreePath).catch((error: unknown) => console.warn(`reroute ${id}: could not remove ${task.worktreePath}: ${error instanceof Error ? error.message : String(error)}`));
+      await this.log(id, "worktree.removed", { path: task.worktreePath });
+    }
+    await this.store.updateTask(id, { repoPath: to.path, repo: await this.addressOf(to.path!), branch: null, worktreePath: null });
+    await this.log(id, "card.rerouted", { from: task.repoPath, to: to.path, slug: to.slug, why });
+    return true;
+  }
+
+  /** A person's answer to a planning question that points to another repository of the card's board moves the card there before the plan
+   *  runs again (GATHERAPP-6: "re-run against the backend repository" re-ran the plan in the frontend). */
+  private async homeFromAnswer(id: string, answers: Record<string, string>): Promise<void> {
+    if (!this.reroute) return;
+    const task = await this.get(id);
+    if (task.state !== "awaiting_answers" || task.resumeTo !== "test_design") return;
+    const candidates = await this.reroute.candidates(task).catch(() => [] as RerouteCandidate[]);
+    const open = (await this.approvals(id)).find((a) => a.kind === "awaiting_answers" && a.decision === null);
+    const asked = [...Object.keys(answers), JSON.stringify(open?.requested ?? {})].join(" ");
+    const to = answerNamesRepository({ current: task.repoPath, candidates, text: Object.values(answers).join(" "), asked });
+    if (to) await this.moveHome(id, [to.slug], `the answer names ${to.slug}`);
+  }
+
   /** Context setup: the repository, project, owners and history of the card, by script, stored on it. A failure leaves the card as it was. */
   private async resolveContext(id: string): Promise<void> {
     if (!this.contextDeps) return;
@@ -2339,7 +2380,8 @@ export class Pipeline {
     return this.get(id);
   }
 
-  answer(id: string, answers: Record<string, string>): Promise<TaskRow> {
+  async answer(id: string, answers: Record<string, string>): Promise<TaskRow> {
+    await this.homeFromAnswer(id, answers);
     return this.dispatch(
       id,
       { type: "answered" },
@@ -2651,12 +2693,14 @@ export class Pipeline {
     const proposed = (open.requested.split ?? {}) as { children?: unknown; via?: unknown };
     const parsed = z.array(SplitChild).safeParse(proposed.children);
     if (!parsed.success) throw new SplitNotValidError(id);
-    const limits = sizeLimits((await this.policyFor(task.repoPath)).factory.size);
-    const facts = splitFacts(parsed.data, { criteria: criteriaOf(task.criteria) }, { hard: limits.hard, maxChildren: limits.maxChildren });
     // A split across repositories names its parts' checkouts on the gate, as the machine resolved them: never a path a model wrote.
     const repos = z.array(z.object({ slug: z.string(), path: z.string().nullable() })).catch([]).parse((proposed as { repos?: unknown }).repos ?? []);
     const slugs = repos.map((r) => r.slug);
-    if (facts.issues.length > 0 || (repos.length > 0 && validateChildRepos(parsed.data, slugs).length > 0)) throw new SplitNotValidError(id);
+    // A part the decomposer left without a repository goes where its files are, else to this card's own (GATHERAPP-4): never by default to this card's.
+    const children = inferChildRepos(parsed.data, slugs, repos.find((r) => r.path === task.repoPath)?.slug ?? null);
+    const limits = sizeLimits((await this.policyFor(task.repoPath)).factory.size);
+    const facts = splitFacts(children, { criteria: criteriaOf(task.criteria) }, { hard: limits.hard, maxChildren: limits.maxChildren });
+    if (facts.issues.length > 0 || (repos.length > 0 && validateChildRepos(children, slugs).length > 0)) throw new SplitNotValidError(id);
     const via = repos.length > 0 ? "cards" : await this.splitVia(task);
     if (proposed.via !== via) throw new SplitChangedError(id, String(proposed.via), via);
     const kids = facts.children;
@@ -3666,6 +3710,8 @@ export class Pipeline {
       let stage: TaskState | null = first;
       /** The engines that hit their usage limit on this stage, this time round; and the next one to try. */
       const tried = new Set<EngineId>();
+      /** The plan moved the card to another repository once in this loop: a second move is a question, never a ping-pong. */
+      let rehomed = false;
       let fallback: { engine: EngineId; reason: string } | undefined;
       while (stage) {
         this.stages.set(id, stage);
@@ -3751,6 +3797,21 @@ export class Pipeline {
           if (fallback) continue;
         }
         tried.clear();
+        // Triage named the one repository of the card's board the change belongs to, and it is another: the card moves there before its plan.
+        if (stage === "triage" && result.outcome === "pass") await this.homeFromTriage(id, result);
+        // The plan is entirely for one other repository of the board: the card moves there before its gate.
+        if (stage === "test_design" && result.outcome === "pass" && typeof result.detail?.home === "string") {
+          const home = result.detail.home;
+          // A plan cut short to move (`rehome`) is planned again in its repository, at once; one that cannot move asks the person where to plan.
+          if (result.detail.rehome === true) {
+            if (!rehomed && (await this.moveHome(id, [home], "the plan is entirely for that repository"))) {
+              rehomed = true;
+              continue;
+            }
+            const why = rehomed ? "the card moved once already in this run" : "that repository has no checkout on this machine";
+            result = { ...result, outcome: "needs_input", detail: { answer: { kind: "questions", summary: `The plan is entirely for ${home}, but the card cannot move there: ${why}.`, questions: [{ question: `The plan is entirely for ${home}, and the card cannot move there (${why}). Which repository should it be planned in?` }] } } };
+          } else await this.moveHome(id, [home], "the plan is entirely for that repository");
+        }
         // A second scope red on the same card escalates with the reason the machine knows (undeclared_scope); the first got one fix pass.
         const secondScopeRed = stage === "implementing" && result.outcome === "fail" && result.detail?.scopeRed === true && (await this.scopeReds(id)) >= 2;
         // The watch ended the run for want of progress (RFC 0014): like the loop guard's stop, a retry would be the same run again, so it goes to the gate now, with its own suggestion.
@@ -4584,9 +4645,15 @@ export class Pipeline {
     // base at or under the branch's base. A tests commit or a card commit is never under it, so a card that was not moved keeps its first base.
     const { worktreePath, repoPath } = task ?? {};
     // A card the sweep rebased onto the latest default branch (its base was red too) starts from that new base while its branch still holds it.
-    const rebased = (await this.events(id)).filter((e) => e.kind === "build.rebased_on_default" || e.kind === "card.on_latest_default").map((e) => e.payload.base).filter((b): b is string => typeof b === "string" && /^[0-9a-f]{7,64}$/.test(b)).at(-1);
-    const head = rebased && worktreePath && this.git.headCommit ? await this.git.headCommit(worktreePath).catch(() => null) : null;
-    if (rebased && head && worktreePath && this.git.isAncestor && (rebased === head || (await this.git.isAncestor(worktreePath, rebased, head).catch(() => false)))) return rebased;
+    // A logged move whose base the branch does not hold never stuck (a run moved the card in its container, then stopped: DISCOVER-300), so the
+    // newest move the branch holds wins.
+    const moves = (await this.events(id)).filter((e) => e.kind === "build.rebased_on_default" || e.kind === "card.on_latest_default").map((e) => e.payload.base).filter((b): b is string => typeof b === "string" && /^[0-9a-f]{7,64}$/.test(b));
+    const head = moves.length > 0 && worktreePath && this.git.headCommit ? await this.git.headCommit(worktreePath).catch(() => null) : null;
+    if (head && worktreePath && this.git.isAncestor) {
+      for (const base of [...moves].reverse()) {
+        if (base === head || (await this.git.isAncestor(worktreePath, base, head).catch(() => false))) return base;
+      }
+    }
     const under = worktreePath && repoPath && this.git.branchBase && this.git.isAncestor ? await this.git.branchBase(worktreePath, repoPath).catch(() => null) : null;
     if (under && worktreePath) {
       for (const base of [...bases].reverse()) {
@@ -4627,6 +4694,10 @@ export class Pipeline {
     }
     // What a parallel writer declared, when its commits landed: no finish row of its own carries it.
     for (const payload of await this.landedRows(id)) for (const path of landedOutOfMap(payload)) paths.add(path);
+    // A file the machine settled in a conflict with the default branch (a merge round) is no change of the card's own: never out of scope.
+    const settled = [...new Set((await this.events(id)).filter((e) => e.kind === "card.conflicts_settled").flatMap((e) => (Array.isArray(e.payload.files) ? e.payload.files : [])).filter((f): f is string => typeof f === "string" && f !== ""))];
+    if (settled.some((f) => !paths.has(f))) await this.log(id, "scope.conflict_files", { files: settled.slice(0, 200), reason: "settled a conflict with the default branch" });
+    for (const path of settled) paths.add(path);
     return [...paths];
   }
 
@@ -4688,13 +4759,32 @@ export class Pipeline {
     return [];
   }
 
+  /** The card's tests commit and start as its branch holds them (GitPort.cardAnchor), with the recorded tests commit as a hint; null with no
+   *  worktree or no tests commit on the branch, where the records stay in force. */
+  private async anchorOf(task: TaskRow): Promise<{ testsCommit: string; start: string } | null> {
+    if (!task.worktreePath || !this.git.cardAnchor) return null;
+    const hint = (await this.testsCommitOf(task.id)) ?? null;
+    return this.git.cardAnchor(task.worktreePath, task.id.slice(0, 8), hint).catch(() => null);
+  }
+
   private async testsCommitOf(id: string): Promise<string | undefined> {
     for (const finished of await this.store.findFinishedEvents(id)) {
       if (finished.payload.stage !== "implementing") continue;
       const commit = objectOf(objectOf(finished.payload.detail)?.testsStep)?.commit;
-      if (typeof commit === "string" && /^[0-9a-f]{7,64}$/.test(commit)) return commit;
+      if (typeof commit === "string" && /^[0-9a-f]{7,64}$/.test(commit)) return followTestsCommit(commit, await this.testsRenamesOf(id));
     }
     return undefined;
+  }
+
+  /** The renames of the tests commit the machine logged when it replayed the card (a move onto the latest default branch, the sweep's rebase, a
+   *  remap in the tests step), oldest first. A finish row written during the run that moved may still name the old sha (DISCOVER-301). */
+  private async testsRenamesOf(id: string): Promise<Array<{ from: string; to: string }>> {
+    const sha = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{7,64}$/.test(v);
+    return (await this.events(id)).flatMap((e) => {
+      if (e.kind === "card.on_latest_default" || e.kind === "build.rebased_on_default") return sha(e.payload.testsFrom) && sha(e.payload.testsCommit) ? [{ from: e.payload.testsFrom, to: e.payload.testsCommit }] : [];
+      if (e.kind === "build.tests_commit_remapped") return sha(e.payload.from) && sha(e.payload.to) ? [{ from: e.payload.from, to: e.payload.to }] : [];
+      return [];
+    });
   }
 
   /** Build's budget now, counted from the last fresh budget: whether it is spent and the minutes left. Read between the fix runs of a failed sweep. */
@@ -4835,7 +4925,9 @@ export class Pipeline {
         holdSlackText();
       }
       const budgetMinutes = stage === "implementing" && task.route === "feature" ? await this.buildMinutesLeft(id, task.repoPath) : undefined;
-      const testsCommit = (stage === "implementing" || stage === "verifying") && task.route === "feature" ? await this.testsCommitOf(id) : undefined;
+      // The branch decides the card's tests commit and start; a record can be stale after the machine replays the card (DISCOVER-300).
+      const anchor = (stage === "implementing" || stage === "verifying" || stage === "e2e") && task.route === "feature" ? await this.anchorOf(task) : null;
+      const testsCommit = (stage === "implementing" || stage === "verifying") && task.route === "feature" ? (anchor?.testsCommit ?? (await this.testsCommitOf(id))) : undefined;
       const testsHoldsToday = testsCommit && stage === "implementing" ? await this.testsHoldsTodayOf(id) : [];
       const planChangedSinceTests = testsCommit && stage === "implementing" ? await this.planChangedSinceTestsOf(id) : false;
       const unlockedTests = stage === "implementing" ? await this.unlockedTestsOf(id) : [];
@@ -4845,7 +4937,7 @@ export class Pipeline {
       const passedBuildCommit = stage === "implementing" ? (await this.store.listStageRuns(id)).findLast((r) => r.stage === "implementing" && r.outcome === "pass" && r.outputCommit)?.outputCommit : undefined;
       // Verify and the browser stage need it too: they measure the card's change from its own start, never from the fork point of the user's
       // checkout, where the default branch's own commits read as the card's (DISCOVER-301).
-      const firstInputCommit = (stage === "implementing" || stage === "verifying" || stage === "e2e") && task.route === "feature" ? await this.firstInputCommitOf(id, task) : undefined;
+      const firstInputCommit = (stage === "implementing" || stage === "verifying" || stage === "e2e") && task.route === "feature" ? (anchor?.start ?? (await this.firstInputCommitOf(id, task))) : undefined;
       // The entry contract of Build: the feature route builds only from what Plan hands over; what is missing goes back to the planner (once per card), then to a person.
       const entry = stage === "implementing" && task.route === "feature" && !resume ? buildEntryOf(approvals, task.record) : null;
       if (entry && !entry.ok) {

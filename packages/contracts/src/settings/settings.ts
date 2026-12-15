@@ -2,7 +2,7 @@
 // No shape here can hold a secret: a credential is answered by its last four characters at most.
 import { z } from "zod";
 
-export const SETTINGS_AREAS = ["github", "jira", "slack", "tickets", "planner", "budgets", "inbox", "machine"] as const;
+export const SETTINGS_AREAS = ["github", "jira", "slack", "tickets", "planner", "budgets", "inbox", "machine", "docker"] as const;
 export const SettingsArea = z.enum(SETTINGS_AREAS);
 export type SettingsArea = z.infer<typeof SettingsArea>;
 

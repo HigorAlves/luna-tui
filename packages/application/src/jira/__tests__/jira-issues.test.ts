@@ -15,7 +15,7 @@ import type { NewTask } from "@application/pipeline/pipeline.ts";
 
 const PATHS: Record<string, string> = { "github.com/acme/app": "/r/app", "github.com/acme/ops": "/r/ops" };
 
-function wire(over: { options?: Record<string, FakeJiraOptions>; repos?: Record<string, unknown>; intake?: string; start?: (id: string) => Promise<{ state: TaskState }>; tickets?: JiraIssuesOptions["tickets"] } = {}) {
+function wire(over: { options?: Record<string, FakeJiraOptions>; repos?: Record<string, unknown>; intake?: string; projectRepoOf?: JiraIssuesOptions["projectRepoOf"]; start?: (id: string) => Promise<{ state: TaskState }>; tickets?: JiraIssuesOptions["tickets"] } = {}) {
   let now = new Date("2026-12-01T12:00:00Z");
   const set = siteSet(
     over.options ?? {
@@ -58,6 +58,7 @@ function wire(over: { options?: Record<string, FakeJiraOptions>; repos?: Record<
     locks: new KeyedLock(),
     publishChanged: (site) => void changed.push(site),
     ...(over.tickets ? { tickets: over.tickets } : {}),
+    ...(over.projectRepoOf ? { projectRepoOf: over.projectRepoOf } : {}),
     now: () => now,
   });
   return { ...set, issues, rows, created, events, changed, later: (ms: number) => (now = new Date(now.getTime() + ms)) };
@@ -217,6 +218,18 @@ describe("an import", () => {
     expect(out.map((r) => [r.site, r.ok && r.created, r.ok && r.taskId])).toEqual([[ACME, true, "task-1"], [BETA, true, "task-2"]]);
     expect(created.map((c) => [c.repoPath, c.title, (c.source as { site?: string }).site])).toEqual([["/r/app", "acme one", ACME], ["/r/ops", "beta one", BETA]]);
     expect(rows.get("task-2")!.jira).toMatchObject({ key: "PLAT-1", site: BETA, status: "To Do" });
+  });
+
+  it("gives an issue of a board that spans several repositories a home: the import's project's repository, else the first one with a checkout (GATHERAPP-6)", async () => {
+    const both = { "github.com/acme/app": { site: ACME, project: "PLAT" }, "github.com/acme/ops": { site: ACME, project: "PLAT" } };
+    const projectRepoOf = async (id: string) => (id === "p-ops" ? "github.com/acme/ops" : id === "p-other" ? "github.com/acme/elsewhere" : null);
+    const fromProject = wire({ repos: both, projectRepoOf });
+    await fromProject.issues.import(imported({ issues: [{ site: ACME, key: "PLAT-1" }], projectId: "p-ops" }));
+    expect(fromProject.created.map((c) => c.repoPath)).toEqual(["/r/ops"]);
+    // No project, or a project whose repository the board does not map: the first mapped repository with a checkout.
+    const first = wire({ repos: both, projectRepoOf });
+    await first.issues.import(imported({ issues: [{ site: ACME, key: "PLAT-1" }, { site: ACME, key: "PLAT-2" }], projectId: "p-other" }));
+    expect(first.created.map((c) => c.repoPath)).toEqual(["/r/app", "/r/app"]);
   });
 
   it("answers the open ticket an issue already has, and makes one when two imports come at once", async () => {

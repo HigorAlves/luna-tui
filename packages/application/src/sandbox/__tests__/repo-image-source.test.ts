@@ -65,6 +65,15 @@ describe("the repository's image source", () => {
       expect(got.dockerfile).toMatchObject({ contextRel: ".", path: ".devcontainer/Dockerfile" });
     });
 
+    it("reads the Dockerfile's own .dockerignore beside it, and its text is part of the key", async () => {
+      const map = { "/repo/.devcontainer/devcontainer.json": dc(',"context":".."'), "/repo/.devcontainer/Dockerfile": "FROM x\n" };
+      const without = await make(map).for("/repo");
+      const got = await make({ ...map, "/repo/.devcontainer/Dockerfile.dockerignore": "*\n!requirements-dev.txt\n" }).for("/repo");
+      expect(without.dockerfile!.ignore).toBeUndefined();
+      expect(got.dockerfile).toMatchObject({ ignore: "*\n!requirements-dev.txt\n" });
+      expect(got.dockerfile!.key).not.toBe(without.dockerfile!.key);
+    });
+
     it("gives a new key when the Dockerfile changes", async () => {
       const a = await make({ "/repo/.devcontainer.json": dc(), "/repo/Dockerfile": "FROM a\n" }).for("/repo");
       const b = await make({ "/repo/.devcontainer.json": dc(), "/repo/Dockerfile": "FROM b\n" }).for("/repo");

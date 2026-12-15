@@ -10,3 +10,5 @@ export * from "./machine-proof.ts";
 export * from "./rust-test-regions.ts";
 export * from "./second-opinion.ts";
 export * from "./verify-order.ts";
+export * from "./check-budget.ts";
+export * from "./check-reuse.ts";

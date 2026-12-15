@@ -93,7 +93,7 @@ import { hostBaselineWorkspace, hostFreshWorkspace, publishBranch } from "@hardn
 import { at } from "@hardness/adapters/git";
 import { repoPrivateOf } from "@hardness/application/e2e";
 import { commitFiles, rebaseOntoDefault } from "@hardness/adapters/git";
-import { probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, sweepBaseOf, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "@hardness/adapters/git";
+import { probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, sweepBaseOf, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, rebasedCopy, resetWorktree, stagePending } from "@hardness/adapters/git";
 import { checkpointPush } from "@hardness/application/pipeline";
 import { judgeRedCheck } from "@hardness/application/build";
 import { type SweepOutcome, runChecks, runSweep, sweepMemoriesOf } from "@hardness/application/verify";
@@ -441,6 +441,13 @@ export async function buildRealStages(
   const verifyPack = (context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string; detectedChecks?: CheckSpec[] }) =>
     runAgent(deps, context, "verifying", { ...(extra?.blastRadius?.length ? { blastRadius: extra.blastRadius } : {}), ...(extra?.coverage ? { coverage: extra.coverage } : {}), ...(extra?.image ? { image: extra.image } : {}), ...(extra?.detectedChecks?.length ? { detectedChecks: extra.detectedChecks } : {}) });
   const agents = agentRunners(deps);
+  // Triage reads the ticket's repositories when its Jira board spans several, and names the ones the change belongs to.
+  agents.triage = async (context: StageContext) => {
+    const repos = planDecisions?.repos ? await planDecisions.repos.candidates(context.task).catch(() => []) : [];
+    if (repos.length < 2) return runAgent(deps, context, "triage");
+    const plan = { record: context.task.record ?? null, brief: "", criteria: context.task.criteria, assumptions: [], slices: [], repos: repos.map(({ slug, folders, kind }) => ({ slug, folders, ...(kind ? { kind } : {}) })) };
+    return runAgent(deps, context, "triage", { plan });
+  };
   const publishByPolicy = publishChosen(async (repoPath) => (await policies.for(repoPath)).factory.evidence.storage, { fs: Container.get(FS), evidenceStorage: Container.get(EVIDENCE_STORAGE) });
   const saveEvidence = (taskId: string, pack: EvidencePack) => evidenceDeps.save(taskId, { evidence: pack });
   const evidenceStore = new EvidenceStore(config.stateDir, Container.get(FS));
@@ -630,8 +637,11 @@ export async function buildRealStages(
           if (moved) {
             // The rest of the run, and later runs through the event (Pipeline.firstInputCommitOf), count the card's changes from the new base.
             context.firstInputCommit = moved.base;
+            const testsFrom = context.testsCommit;
             if (context.testsCommit && moved.testsCommit) context.testsCommit = moved.testsCommit;
-            await context.emit?.("build.rebased_on_default", { from: moved.from, to: moved.to, base: moved.base, why: "base red" }).catch(() => {});
+            // The rename of the tests commit is logged, so a later run finds the copy (Pipeline.testsCommitOf).
+            const renamed = testsFrom && moved.testsCommit ? { testsFrom, testsCommit: moved.testsCommit } : {};
+            await context.emit?.("build.rebased_on_default", { from: moved.from, to: moved.to, base: moved.base, why: "base red", ...renamed }).catch(() => {});
             return sweepCard(context, false);
           }
         }
@@ -659,6 +669,7 @@ export async function buildRealStages(
         },
         reset: resetWorktree,
         readCommit: readCommitDiff,
+        rebasedCopy,
         branch: currentBranch,
       },
     }),

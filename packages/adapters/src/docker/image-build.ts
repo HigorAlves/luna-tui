@@ -78,6 +78,8 @@ export function dockerImages(deps: { exec?: Run } = {}): ImageDocker {
       try {
         const file = join(dir, "Dockerfile");
         await writeFile(file, spec.text, "utf8");
+        // BuildKit reads `<Dockerfile>.dockerignore` beside the -f file over the context's .dockerignore: the approved copy goes there too.
+        if (spec.ignore !== undefined) await writeFile(`${file}.dockerignore`, spec.ignore, "utf8");
         const args = Object.entries(spec.args).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).flatMap(([k, v]) => ["--build-arg", `${k}=${v}`]);
         const out = await run("docker", ["build", "--progress", "plain", "--label", `dev.hardness.dockerfile=${spec.key}`, ...args, "-t", spec.tag, "-f", file, spec.context], { timeoutMs: BUILD_TIMEOUT_MS, ...(spec.signal ? { signal: spec.signal } : {}) });
         const log = [out.stdout, out.stderr].filter(Boolean).join("\n");

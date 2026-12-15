@@ -6,6 +6,7 @@ import { InstallFailedError } from "@application/sandbox/install.ts";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileCheckDurations } from "../check-durations.ts";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TaskRow } from "@hardness/domain/tasks";
@@ -1163,7 +1164,7 @@ describe("a failing check asked again on the base", () => {
   const ok: ExecResult = { code: 0, stdout: "ok\n", stderr: "" };
 
   /** One verifyRunner whose checks run as `head` answers in the card's folder and as `base` answers in the throwaway clone at the base. */
-  function rig(opts: { head: (script: string) => ExecResult; base: (script: string) => ExecResult; cloneMs?: number; also?: { sha: string; answer: (script: string) => ExecResult }; checks?: Array<{ name: string; run: string }>; cache?: Map<string, never>; withBaseline?: boolean; checksBudgetMs?: number; slow?: string }) {
+  function rig(opts: { head: (script: string) => ExecResult; base: (script: string) => ExecResult; cloneMs?: number; also?: { sha: string; answer: (script: string) => ExecResult }; checks?: Array<{ name: string; run: string }>; verify?: Record<string, number>; cache?: Map<string, never>; withBaseline?: boolean; checksBudgetMs?: number; slow?: string }) {
     const stateDir = mkdtempSync(join(tmpdir(), "verify-base-"));
     const ran: Array<{ where: "head" | "base" | "also"; script: string; image?: string; services?: unknown; identity?: string; baseSha?: string }> = [];
     const clone = vi.fn(async (_card: string, _branch: string, _run: string, sha: string) => {
@@ -1187,7 +1188,7 @@ describe("a failing check asked again on the base", () => {
       runPack: pack,
       stateDir,
       gitIdentity: async () => ({ name: "Ada L", email: "ada@x.dev" }),
-      policy: async () => ({ checks: checks.map((c) => ({ ...c, minutes: 1 })) as never, services: { db: { image: "postgres" } } }),
+      policy: async () => ({ checks: checks.map((c) => ({ ...c, minutes: 1 })) as never, services: { db: { image: "postgres" } }, ...(opts.verify ? { verify: opts.verify } : {}) }),
       changedPaths: async () => null,
       imageOf: async () => "sha256:image",
       ...(opts.withBaseline === false ? {} : { baseline: { base: async () => BASE, ...(opts.also ? { also: async () => opts.also!.sha } : {}), clone, remove, cache: (opts.cache ?? new Map()) as never } }),
@@ -1289,6 +1290,32 @@ describe("a failing check asked again on the base", () => {
     expect(result.outcome).toBe("escalated");
     expect(String(result.detail?.reason)).toMatch(/checks budget.*ran out.*client unit tests/);
     expect(result.findings ?? []).toEqual([]);
+  });
+
+  it("stops a check that prints nothing for verify.silence_minutes as hung: an environment stop that says so, never the card's failure", async () => {
+    const checks = [{ name: "backend unit tests", run: "pnpm backend" }];
+    const { runner, context } = rig({ checks, head: () => ({ code: 1, stdout: "collected 700 items", stderr: "", idle: true }), base: () => ok, withBaseline: false });
+    const result = await runner(context);
+    expect(result.outcome).toBe("escalated");
+    expect(result.detail).toMatchObject({ escalation: "env_broken" });
+    expect(String(result.detail?.reason)).toMatch(/backend unit tests printed nothing for 10 minutes, so it was stopped as hung/);
+    expect(result.findings ?? []).toEqual([]);
+  });
+
+  it("stops at the ceiling and asks a person, saying the ceiling fired, when the checks need more than verify.checks_ceiling_minutes", async () => {
+    const checks = [{ name: "backend unit tests", run: "pnpm backend" }];
+    const { runner, context } = rig({ checks, head: (s) => (s.includes("backend") ? fail("killed") : ok), base: () => ok, slow: "backend", verify: { checks_ceiling_minutes: 0.0003 }, withBaseline: false });
+    const result = await runner(context);
+    expect(result.outcome).toBe("escalated");
+    expect(result.detail).toMatchObject({ escalation: "budget" });
+    expect(String(result.detail?.reason)).toMatch(/over the 0.0003-minute ceiling before backend unit tests finished/);
+  });
+
+  it("remembers how long a passing check took, so the next run's budget learns from it", async () => {
+    const { runner, context, stateDir } = rig({ head: () => ok, base: () => ok, withBaseline: false });
+    await runner(context);
+    const book = await fileCheckDurations(stateDir).read("/repo");
+    expect(book["machine tests"]).toHaveLength(1);
   });
 
   it("sends Build only the real failures when some checks failed and others ran out of budget", async () => {

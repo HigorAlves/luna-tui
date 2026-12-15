@@ -4,6 +4,8 @@ export interface ExecResult {
   code: number;
   stdout: string;
   stderr: string;
+  /** The command printed nothing for `idleTimeoutMs`, so it was stopped as hung. */
+  idle?: boolean;
 }
 
 /** What a caller may ask of `exec`: the environment, the folder, an abort, a time limit, and a cap on the output kept (the tail of each stream). */
@@ -12,6 +14,8 @@ export interface ExecOptions {
   cwd?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Stops the command when it prints nothing on stdout or stderr for this long (a hung command), however long it has run. */
+  idleTimeoutMs?: number;
   outputCap?: number;
   maxBytes?: number;
 }

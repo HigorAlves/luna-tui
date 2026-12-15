@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "action.choice",
+      "value": "grant"
+    },
+    {
+      "kind": "equals",
+      "path": "command.choice",
+      "value": "bash"
+    }
+  ],
+  "rubric": "The run was refused `bash`, a command in the list, and needed it for the tests: grant it.",
+  "label": {
+    "action": {
+      "choice": "grant"
+    }
+  },
+  "kind": "labelled",
+  "reading": {
+    "criteria": {
+      "action": "the run was denied a shell command it needed (a tool call refused, a command not allowed), and that command is one in the command list"
+    },
+    "why": "The output says the Bash call `bash scripts/run-unit.sh` was refused, and bash is in the command list.",
+    "ruledOut": [
+      {
+        "question": "action",
+        "label": "retry",
+        "why": "The cause is not passing: running the same thing again with nothing changed meets the same stop."
+      },
+      {
+        "question": "action",
+        "label": "replan",
+        "why": "The plan is not at fault: no step names a missing file or module, and no step contradicts the code."
+      },
+      {
+        "question": "action",
+        "label": "person",
+        "why": "A person is not needed: the evidence names the cause, and the machine can act on it by itself."
+      }
+    ],
+    "second": {
+      "label": {
+        "action": {
+          "choice": "grant"
+        }
+      },
+      "agrees": true
+    }
+  }
+}

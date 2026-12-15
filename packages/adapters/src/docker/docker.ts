@@ -350,7 +350,7 @@ export async function runSandbox(run: SandboxRun, given: Partial<RunDeps> = {}):
   try {
     // A re-attached run's services are still up from before; they are torn down with it below.
     const services = run.attach
-      ? { network: null, env: {}, hosts: [], teardown: async () => void (await Promise.all(Object.keys(run.services ?? {}).map((key) => deps.exec("docker", ["rm", "-f", serviceName(run.name, key)])))) }
+      ? { network: null, env: {}, hosts: [], teardown: async () => void (await Promise.all(Object.keys(run.services ?? {}).map((key) => deps.exec("docker", ["rm", "-f", "-v", serviceName(run.name, key)])))) }
       : await deps.startServices(run.name, run.services ?? {}, { harden: serviceHardeningOf(run.fullSize ?? run.limits), ...(card ? { network: { name: card.name, dns: card.dns } } : {}) });
     try {
       if (!run.attach) {
@@ -500,7 +500,7 @@ export function sandboxExecArgs(run: SandboxExec): string[] {
  *  docker client; the container is then removed by name, so it never outlives the call. */
 export async function execInSandbox(
   run: SandboxExec,
-  options: { signal?: AbortSignal; timeoutMs?: number } = {},
+  options: { signal?: AbortSignal; timeoutMs?: number; idleTimeoutMs?: number } = {},
   given: Partial<RunDeps> = {},
 ): Promise<ExecResult & { blocked?: BlockedRow[] }> {
   const deps: RunDeps = { ...HOST_DEPS, ...given };
@@ -609,7 +609,7 @@ export function sandboxExecutor(
         ...(verifyCache ? { verifyCache } : {}),
         ...(shared ? { ...(shared.card ? { cardNetwork: shared.card } : {}), servicesUp: true, network: shared.services.network, serviceEnv: shared.services.env, serviceHosts: shared.services.hosts } : {}),
       },
-      { signal: options.signal, timeoutMs: options.timeoutMs },
+      { signal: options.signal, timeoutMs: options.timeoutMs, ...(options.idleTimeoutMs ? { idleTimeoutMs: options.idleTimeoutMs } : {}) },
     );
     return shared ? { ...result, blocked: await shared.fresh(hostRedactor(secrets ?? {})) } : result;
   };
@@ -675,7 +675,8 @@ export async function removeLeftoverContainers(): Promise<number> {
   const statuses = ["exited", "created", "dead"].flatMap((status) => ["--filter", `status=${status}`]);
   const listed = await exec("docker", ["ps", "-aq", "--filter", `label=${CONTAINER_LABEL}=1`, ...statuses]);
   const ids = listed.stdout.split("\n").filter(Boolean);
-  if (ids.length > 0) await exec("docker", ["rm", "-f", ...ids]);
+  // Service containers carry the label too; `-v` takes the data volume their image declares.
+  if (ids.length > 0) await exec("docker", ["rm", "-f", "-v", ...ids]);
   return ids.length;
 }
 

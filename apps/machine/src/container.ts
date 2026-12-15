@@ -4,7 +4,8 @@
 import { Container } from "typedi";
 
 import { EVIDENCE_STORAGE, FREEZE, FS, GIT, IMAGE, PROCESS, SANDBOX } from "@hardness/application/shared";
-import { sandboxPort } from "@hardness/adapters/docker";
+import { DOCKER_HOST } from "@hardness/application/ops";
+import { DockerHost, sandboxPort } from "@hardness/adapters/docker";
 import { evidenceStoragePort } from "@hardness/adapters/evidence-storage";
 import { freezePort } from "@hardness/adapters/freeze";
 import { fsPort } from "@hardness/adapters/fs";
@@ -19,6 +20,7 @@ Container.set(SANDBOX, sandboxPort);
 Container.set(EVIDENCE_STORAGE, evidenceStoragePort);
 Container.set(FREEZE, freezePort);
 Container.set(IMAGE, imagePort);
+Container.set(DOCKER_HOST, new DockerHost());
 // CREDENTIALS has no default here: bootstrap/services.ts binds the gated loader (the engine relay, the runtime kill switch and the monthly caps).
 // An ungated default would hand a stage the real Claude token instead of the relay's placeholder, past both gates.
 

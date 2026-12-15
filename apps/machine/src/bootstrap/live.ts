@@ -46,6 +46,8 @@ export function decided(credentials: Pick<ServiceCredentials, "all">, area: Sett
   if (area === "tickets") return ran("github") || ran("jira") || null;
   // The machine-wide values have no loop of their own to hold back: decided, and on, at the first boot.
   if (area === "machine") return true;
+  // The Docker cleanup goes by its own `schedule` (`off` stops it): the switch is on from the first boot.
+  if (area === "docker") return true;
   return false;
 }
 

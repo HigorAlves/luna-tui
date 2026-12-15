@@ -21,6 +21,14 @@ describe("the key a person approves for a repository's Dockerfile", () => {
     expect(dockerfileKey({ ...base, context: "." })).not.toBe(k);
   });
 
+  it("changes with the Dockerfile's own .dockerignore, and is the same as before when there is none (approvals stay valid)", () => {
+    const k = dockerfileKey(base);
+    expect(dockerfileKey({ ...base, ignore: undefined })).toBe(k);
+    const withIgnore = dockerfileKey({ ...base, ignore: "*\n!requirements.txt\n" });
+    expect(withIgnore).not.toBe(k);
+    expect(dockerfileKey({ ...base, ignore: "*\n" })).not.toBe(withIgnore);
+  });
+
   it("cannot be forged by moving text between the Dockerfile, the args and the context", () => {
     expect(dockerfileKey({ text: "a", args: {}, context: "b" })).not.toBe(dockerfileKey({ text: "ab", args: {}, context: "" }));
     expect(dockerfileKey({ text: "x", args: { A: "1" }, context: "." })).not.toBe(dockerfileKey({ text: "x", args: { "A=1": "" }, context: "." }));

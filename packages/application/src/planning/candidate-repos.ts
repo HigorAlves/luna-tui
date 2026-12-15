@@ -11,6 +11,8 @@ export interface CandidateRepo {
   path: string | null;
   /** Its top-level folders, for the planner. */
   folders: string[];
+  /** What it is built with, from its root's manifests (`Python: flask`); empty when unknown. Tells a backend from a frontend (GATHERAPP-6). */
+  kind: string;
 }
 
 export interface CandidateRepoDeps {
@@ -20,6 +22,8 @@ export interface CandidateRepoDeps {
   checkoutOf(repo: string): Promise<string | null>;
   /** A checkout's top-level folders. */
   folders(path: string): Promise<string[]>;
+  /** A checkout's stack, from its root (repoKindOf). */
+  kind(path: string): Promise<string>;
 }
 
 const slugOf = (repo: string): string => repo.split("/").slice(-2).join("/");
@@ -34,7 +38,12 @@ export function candidateRepos(deps: CandidateRepoDeps): (task: { jira: JiraLink
     return Promise.all(
       repos.map(async (repo) => {
         const path = await deps.checkoutOf(repo).catch(() => null);
-        return { slug: slugOf(repo), path, folders: path ? (await deps.folders(path).catch(() => [])).slice(0, 40) : [] };
+        return {
+          slug: slugOf(repo),
+          path,
+          folders: path ? (await deps.folders(path).catch(() => [])).slice(0, 40) : [],
+          kind: path ? await deps.kind(path).catch(() => "") : "",
+        };
       }),
     );
   };
