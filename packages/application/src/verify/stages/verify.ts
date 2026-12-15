@@ -122,9 +122,13 @@ export interface VerifyDeps {
 
 /** The checks' budget grows with the card, as Build's limits do: a big plan's checks are a big repository's whole suite (DISC-53's client and
  *  admin checks were skipped when the backend's used the 30 minutes). */
-export function checksBudgetOf(approvals: StageContext["approvals"]): number {
+export function checksBudgetOf(approvals: StageContext["approvals"], checks?: ReadonlyArray<Partial<CheckSpec>> | null): number {
   const plan = approvedPlan(approvals as never);
-  return CHECKS_TIMEOUT_MS * sizeScale(sizeLinesOf(plan?.slices, approvals as never));
+  const bySize = CHECKS_TIMEOUT_MS * sizeScale(sizeLinesOf(plan?.slices, approvals as never));
+  // A repository says how long its own checks take (`minutes`): the budget never cuts a suite that is longer than the size rule allows
+  // (gatherapi's pytest takes 31 minutes in CI), with half again as headroom for a slower sandbox.
+  const declared = (checks ?? []).reduce((sum, c) => sum + (typeof c.minutes === "number" && c.minutes > 0 ? c.minutes : 0), 0);
+  return Math.max(bySize, Math.round(declared * 1.5) * MINUTE);
 }
 
 interface CheckReport {
@@ -356,7 +360,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         make: () => fresh.make(card, branch, `${context.runId}-steady`),
         remove: fresh.remove,
         signal,
-        budgetMs: (deps.checksBudgetMs ?? checksBudgetOf)(context.approvals),
+        budgetMs: deps.checksBudgetMs ? deps.checksBudgetMs(context.approvals) : checksBudgetOf(context.approvals, declared),
         env: changeEnv,
         trust: trustOf(task),
         ...(cacheFor("change").verifyCache ? { verifyCache: cacheFor("change").verifyCache! } : {}),
@@ -444,7 +448,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     const log: string[] = [];
     /** What each check ran and printed, for asking the base about the ones that fail. */
     const attempts = new Map<string, { argv: string[]; secrets: string[]; text: string; timedOut: boolean; ms: number }>();
-    const budgetMs = (deps.checksBudgetMs ?? checksBudgetOf)(context.approvals);
+    const budgetMs = deps.checksBudgetMs ? deps.checksBudgetMs(context.approvals) : checksBudgetOf(context.approvals, declared);
     const budgetSaid = `${Math.round(budgetMs / MINUTE)} minute`;
     const deadline = Date.now() + budgetMs;
     // The repo's services start once for every check, not once per check, and come down however the loop ends.

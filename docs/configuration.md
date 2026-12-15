@@ -205,7 +205,7 @@ checks:                                   # the repo's own checks; without this 
     cwd: machine
     paths: ["apps/machine/**", "packages/contracts/**"]
     coverage: coverage/lcov.info          # an lcov report the run writes, relative to cwd; Verify measures the change's added lines against it
-    minutes: 6                            # how long the check takes (optional): a check with no paths runs in Build's regression sweep when this is within build.regression_full_suite_minutes
+    minutes: 6                            # how long the check takes (optional): a check with no paths runs in Build's regression sweep when this is within build.regression_full_suite_minutes; Verify's checks budget is at least the sum of all checks' minutes plus half again
 services:                                 # run beside every stage and check container, reachable by key as hostname
   postgres:
     image: postgres:16
