@@ -36,6 +36,8 @@ function setup(opts: {
   controller?: AbortController;
   noPack?: boolean;
   identity?: { name: string; email: string } | null;
+  /** The size count, to see what it was asked. */
+  diffStat?: (worktreePath: string, repoPath: string | null, start?: string | null) => Promise<{ added: number; removed: number } | null>;
   /** The repo's own checks from luna.yaml; undefined means none declared. */
   lunaChecks?: Array<{ name: string; run: string; cwd?: string; paths?: string[]; coverage?: string }>;
   /** A real directory standing in for the task worktree (default /wt). */
@@ -79,6 +81,7 @@ function setup(opts: {
     gitIdentity: async () => ("identity" in opts ? opts.identity! : { name: "Ada L", email: "ada@x.dev" }),
     policy: async () => ({ checks: opts.lunaChecks ?? null, services: opts.services ?? {}, decisions: opts.decisions ?? {}, ...(opts.verify ? { verify: opts.verify } : {}), ...(opts.size ? { size: opts.size } : {}) }),
     ...("counted" in opts ? { diffStat: async () => opts.counted! } : {}),
+    ...(opts.diffStat ? { diffStat: opts.diffStat } : {}),
     ...("decide" in opts ? { decide: opts.decide } : {}),
     changedPaths: async () => ("changed" in opts ? opts.changed! : null),
     ...(opts.diffSince ? { diffSince: opts.diffSince } : {}),
@@ -1138,6 +1141,13 @@ describe("the counted size of the change", () => {
     }
     const kept = setup({ counted: { added: 3000, removed: 0 }, approvals: [{ kind: "awaiting_approval", decision: "approved", requested: { outcome: "split" }, response: { keepWhole: true } } as never] });
     expect(found(await kept.run(kept.context))).toEqual([]);
+  });
+
+  it("counts the change from the card's start, not from the fork point of the branch the person has checked out", async () => {
+    const asked: Array<string | null | undefined> = [];
+    const { run, context } = setup({ diffStat: async (_w, _r, start) => (asked.push(start), { added: 1, removed: 0 }) });
+    await run({ ...context, firstInputCommit: "a".repeat(40) });
+    expect(asked).toEqual(["a".repeat(40)]);
   });
 
   it("reads the limit from the repository's size section", async () => {

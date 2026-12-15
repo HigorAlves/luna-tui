@@ -19,6 +19,7 @@ import { designRefOf } from "@hardness/domain/e2e";
 import { webRoots } from "@application/e2e/stages/e2e.ts";
 import type { TaskRow } from "@hardness/domain/tasks";
 import type { StageOutcome } from "@hardness/domain/tasks";
+import { cardBaseOf } from "@application/shared/card-base.ts";
 import { type GitPort, type Workspace } from "@application/shared/ports/git.ts";
 import type { FsPort } from "@application/shared/ports/fs.ts";
 import type { ProcessPort } from "@application/shared/ports/process.ts";
@@ -645,7 +646,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   if (choice.note) await context.note?.(choice.note).catch(() => {});
 
   // The repo's code graph, read-only at /graph, with how current it is against where this task forked.
-  const baseCommit = extra.baseCommit ?? (await (extra.checkout ? deps.git.repoHead(workspace.path) : deps.git.branchBase(workspace.path, task.repoPath)));
+  // Measured from the card's start, as the sweep and Verify's checks are: the branch's fork point alone read the default branch's own commits as the card's change.
+  const baseCommit = extra.baseCommit ?? (extra.checkout ? await deps.git.repoHead(workspace.path) : await cardBaseOf(deps.git, workspace.path, task.repoPath, context.firstInputCommit));
   const graphStamp = deps.graph && policy.graph ? await deps.graph.stampOf(task.repoPath) : null;
   const graphDir = graphStamp ? deps.graph!.currentDir(task.repoPath) : null;
   if (deps.graph && policy.graph && !graphDir) deps.ensureGraph?.(task.repoPath);
