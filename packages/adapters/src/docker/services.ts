@@ -75,7 +75,8 @@ export async function startServices(runName: string, services: Record<string, Se
   const teardown = async () => {
     if (torn) return;
     torn = true;
-    for (const key of keys) await exec("docker", ["rm", "-f", serviceName(runName, key)]);
+    // `-v` removes the data volume a database image declares; without it each check pass left one behind.
+    for (const key of keys) await exec("docker", ["rm", "-f", "-v", serviceName(runName, key)]);
     if (!given) await exec("docker", ["network", "rm", network]);
   };
   const env: Record<string, string> = {};
