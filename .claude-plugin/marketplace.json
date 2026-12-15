@@ -10,8 +10,8 @@
     {
       "name": "luna-setup",
       "source": "./tools/plugins/luna-setup",
-      "description": "Set Luna up on a repository: draft its luna.yaml with you, check it, prove its checks in the machine's sandbox, and open it as a PR.",
-      "version": "0.1.0"
+      "description": "Set Luna up on a repository: draft its luna.yaml and, when needed, a .devcontainer with you, check it, import it into the project, prove its checks and an agent's test run in the machine's sandbox, and open it as a PR.",
+      "version": "0.2.0"
     }
   ]
 }
