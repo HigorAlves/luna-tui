@@ -2499,6 +2499,31 @@ describe("the verifying findings loop", () => {
     await startAndApprove(task.id);
     expect(seen).toEqual([[], ["first"], ["second"]]);
   });
+
+  it("hands the next round Verify's unmet cases too, as findings", async () => {
+    const seen: Array<string[] | undefined> = [];
+    const runner = (stage: TaskState): StageRunner =>
+      stage === "implementing" ? async (context) => (seen.push(context.priorFindings?.map((f) => f.title)), { outcome: "pass" }) : stubs.runnerFor(stage);
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    stubs.plan("verifying", { outcome: "fail", detail: { step: "review", findings: [], cases: [{ ok: false, title: "S2 returns no instance" }, { ok: true, title: "S1 holds" }] } });
+    const task = await newTask();
+    await startAndApprove(task.id);
+    expect(seen[1]).toEqual(["Unmet case: S2 returns no instance"]);
+  });
+
+  it("sends a card back while each round fixes something, and asks a person only after two rounds that fixed nothing", async () => {
+    const blocker = (title: string) => ({ path: "a.ts", line: 1, start_line: null, severity: "bug", title, body: "", suggestion_code: null, confidence: 1 });
+    const runner = (stage: TaskState): StageRunner => (stage === "implementing" ? async () => ({ outcome: "pass" }) : stubs.runnerFor(stage));
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    const fail = (...titles: string[]) => ({ outcome: "fail" as const, findings: titles.map(blocker), detail: { step: "review" } });
+    stubs.plan("verifying", fail("A", "B"), fail("B"), fail("B"), fail("B"));
+    const task = await newTask();
+    const end = await startAndApprove(task.id);
+    expect(end.state).toBe("escalated");
+    expect(end.reason).toMatch(/^verify found the same problems again after 2 rounds of Build: finding:F/);
+    const rounds = (await pipeline.events(task.id)).filter((e) => e.kind === "verify.round").map((e) => e.payload.progress);
+    expect(rounds).toEqual([true, true, false, false]);
+  });
 });
 
 describe("the ci_watch findings loop", () => {
@@ -2623,13 +2648,13 @@ describe("retries and escalation", () => {
     expect(await startAndApprove(task.id)).toMatchObject({ state: "escalated", reason: "e2e failed 2 times" });
   });
 
-  it("asks a person when Verify sends Build the same set of blocker findings twice (verify.build_rounds is 1)", async () => {
+  it("asks a person when the same blocker comes back after two rounds of Build that fixed nothing (verify.stall_rounds is 2)", async () => {
     const blocked = { outcome: "fail" as const, detail: {}, findings: [{ path: "a.ts", line: 3, severity: "blocker", title: "off by one", body: "b", confidence: 0.9 }] };
-    stubs.plan("verifying", blocked, blocked);
+    stubs.plan("verifying", blocked, blocked, blocked);
     const task = await newTask();
     const escalated = await startAndApprove(task.id);
-    expect(escalated).toMatchObject({ state: "escalated", reason: expect.stringMatching(/same findings came back after 1 round/) });
-    expect(escalated.retries).toMatchObject({ verify: 2 });
+    expect(escalated).toMatchObject({ state: "escalated", reason: expect.stringMatching(/^verify found the same problems again after 2 rounds of Build: finding:F/) });
+    expect(escalated.retries).toMatchObject({ verify: 3, verifyStalls: 2 });
   });
 
   it("names each failure behind a verify cap, and does not call a mixed set 'could not answer'", async () => {

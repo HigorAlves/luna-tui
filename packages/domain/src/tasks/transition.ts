@@ -2,6 +2,7 @@
 // state and what the machine should do next. No database, no I/O, so every path is
 // unit tested. The graph is documented in docs/architecture.md.
 import { nextRound, type FindingSetRounds } from "@domain/pipeline/finding-sets.ts";
+import { verifyProgress } from "@domain/pipeline/verify-progress.ts";
 import { type ArchiveReason, type EscalationReason, FACTORY_DEFAULTS, PACKS, RUNNING, RUN_OR_GATE, TERMINAL, type TaskRoute, type TaskState, type TriageOutcome, stronger } from "@hardness/contracts";
 
 /** Failures allowed in one retry loop (verify, e2e, ci) before asking you. */
@@ -42,6 +43,10 @@ export interface Retries {
   failures?: Partial<Record<Loop, Failure[]>>;
   /** The set of blocker findings Build was last sent from Verify, and the rounds it has had on it. */
   findingSet?: FindingSetRounds;
+  /** What Verify's last failure named (findings, failing check lines, unmet cases), as keys: the next failure is compared with it (`verifyProgress`). */
+  verifyItems?: string[];
+  /** Verify failures in a row that fixed nothing of the round before: `verify.stall_rounds` of them ask a person. */
+  verifyStalls?: number;
   /** The watch's last fire (head sha plus the last activity it saw): the same key is never acted on twice. Kept across loop-backs. */
   watchKey?: string;
 }
@@ -72,7 +77,7 @@ export type PipelineEvent =
   /** The card is a report of another card (or of a backlog item): it closes, with nothing left to run. */
   | { type: "merged" }
   /** `triage` is the outcome triage picked; absent means `plan`. */
-  | { type: "stage_done"; outcome: StageOutcome; /** Build stopped because its minutes, iterations or tokens are spent: the gate it ends at is the typed kind `budget`, whatever label the decision gave (that label still steers the retries before it). */ budgetSpent?: boolean; /** Verify itself failed without an answer (the run errored, nothing was found in the code): it runs again, and Build is not asked to fix what nobody found. */ unanswered?: boolean; /** What this failed run was, kept for the escalation that names the loop's failures. */ failure?: Failure; /** For delivering and ci_watch: the card's own PR is already merged, so the card shipped. */ merged?: boolean; /** Verify's blocker set (`blockerSetKey`) and `verify.build_rounds`: the same set back after that many rounds escalates. */ findingSet?: string; buildRounds?: number; /** For e2e: the design parity review leaves something for a person (open findings, or it was not sure), so the card waits at the design sign-off; `design` marks a failure that is a design blocker set. */ designGate?: boolean; design?: boolean; /** The failures the loop of this stage may have before a person is asked (`verify.e2e_rounds`, `verify.ci_rounds`); `LOOP_CAP` when absent. */ loopCap?: number; /** For evidence: the repository keeps the preview gate (`ship.preview: on`). */ preview?: boolean; /** For shipping: the merge did not happen because the PR is not ready; the watch runs again. */ notReady?: boolean; /** For reviewing_memory: the retro has proposals a person is asked about. */ proposals?: boolean; /** For a head_moved escalation: the media are made again from a new browser run. */ refresh?: "media" | "verify"; reason?: string; escalation?: EscalationReason; /** For an implementing escalation: the run committed at least one slice the run before it had not. */ progressed?: boolean; /** For an implementing too_complex escalation: the ledger shows no real attempts, the work was landing, or the failures were the environment's, so the stronger engine is not tried (`strongerVerdict`). */ noStronger?: boolean; triage?: TriageOutcome }
+  | { type: "stage_done"; outcome: StageOutcome; /** Build stopped because its minutes, iterations or tokens are spent: the gate it ends at is the typed kind `budget`, whatever label the decision gave (that label still steers the retries before it). */ budgetSpent?: boolean; /** Verify itself failed without an answer (the run errored, nothing was found in the code): it runs again, and Build is not asked to fix what nobody found. */ unanswered?: boolean; /** What this failed run was, kept for the escalation that names the loop's failures. */ failure?: Failure; /** For delivering and ci_watch: the card's own PR is already merged, so the card shipped. */ merged?: boolean; /** Verify's blocker set (`blockerSetKey`) and `verify.build_rounds`: the same set back after that many rounds escalates. */ findingSet?: string; buildRounds?: number; /** For verifying: what failed as keys (`verifyItems`). When present, only rounds with no progress count, `stallRounds` (verify.stall_rounds) of them in a row ask a person. */ items?: string[]; stallRounds?: number; /** For verifying: everything that failed was the environment (a killed check): Verify runs again on its own cap, and the round counts nothing. */ envOnly?: boolean; /** For e2e: the design parity review leaves something for a person (open findings, or it was not sure), so the card waits at the design sign-off; `design` marks a failure that is a design blocker set. */ designGate?: boolean; design?: boolean; /** The failures the loop of this stage may have before a person is asked (`verify.e2e_rounds`, `verify.ci_rounds`); `LOOP_CAP` when absent. */ loopCap?: number; /** For evidence: the repository keeps the preview gate (`ship.preview: on`). */ preview?: boolean; /** For shipping: the merge did not happen because the PR is not ready; the watch runs again. */ notReady?: boolean; /** For reviewing_memory: the retro has proposals a person is asked about. */ proposals?: boolean; /** For a head_moved escalation: the media are made again from a new browser run. */ refresh?: "media" | "verify"; reason?: string; escalation?: EscalationReason; /** For an implementing escalation: the run committed at least one slice the run before it had not. */ progressed?: boolean; /** For an implementing too_complex escalation: the ledger shows no real attempts, the work was landing, or the failures were the environment's, so the stronger engine is not tried (`strongerVerdict`). */ noStronger?: boolean; triage?: TriageOutcome }
   /** Ends the task without shipping or closing it: from any state that has not ended. */
   | { type: "archive"; reason: ArchiveReason }
   /** A card archived as `pr_closed` whose PR GitHub says is open: it watches its PR again (`Pipeline.restore` checks the PR and makes the workspace). */
@@ -205,6 +210,19 @@ function loopFailed(task: Snapshot, loop: Loop, set?: { key: string; buildRounds
     const failures = retries.failures?.[loop] ?? [];
     const named = failures.length > 0 ? `: ${failures.map((f) => `${f.kind} (${f.line})`).join("; ")}` : "";
     return { ...escalate(`${loop} failed ${Math.max(retries[loop], failures.length)} times${named}`, "implementing", retries), ...(failures.length > 0 ? { failures } : {}) };
+  }
+  return enterImplementing(retries);
+}
+
+/** A Verify failure that names what failed. Build gets every round it makes progress on (the implementer's run cap and the budget still stop it);
+ *  a person is asked only after `stallRounds` rounds in a row in which nothing of the round before was fixed. */
+function verifyFailed(task: Snapshot, items: readonly string[], stallRounds: number, failure?: Failure): Move {
+  const round = verifyProgress(task.retries.verifyItems, items);
+  const stalls = round.progress ? 0 : (task.retries.verifyStalls ?? 0) + 1;
+  const retries: Retries = { ...withFailure({ ...task.retries, verify: task.retries.verify + 1 }, "verify", failure), verifyItems: [...new Set(items)].sort(), verifyStalls: stalls };
+  if (stalls >= stallRounds) {
+    const named = round.still.slice(0, 5).join("; ") + (round.still.length > 5 ? `; and ${round.still.length - 5} more` : "");
+    return escalate(`verify found the same problems again after ${stalls} round${stalls === 1 ? "" : "s"} of Build: ${named}`, "implementing", retries);
   }
   return enterImplementing(retries);
 }
@@ -521,12 +539,14 @@ function stageDone(task: Snapshot, event: Extract<PipelineEvent, { type: "stage_
       break;
     case "verifying":
       if (outcome === "pass") return run("e2e", retries);
-      if (outcome === "fail" && event.unanswered) {
-        // Its own counter: a run that never answered is not one of the loop's failures, and the loop's failures are not unanswered runs.
+      if (outcome === "fail" && (event.unanswered || event.envOnly)) {
+        // Its own counter: a run that never answered, or failed only on the environment, is not one of the loop's failures, and Build has nothing to fix.
         const again: Retries = withFailure({ ...retries, unanswered: (retries.unanswered ?? 0) + 1 }, "verify", event.failure);
         const times = again.unanswered ?? 0;
-        return times >= LOOP_CAP ? escalate(`verifying could not answer ${times} times${event.failure ? `: ${event.failure.line}` : ""}`, "verifying", again) : run("verifying", again);
+        const what = event.envOnly ? `verify failed on the environment ${times} times` : `verifying could not answer ${times} times`;
+        return times >= LOOP_CAP ? escalate(`${what}${event.failure ? `: ${event.failure.line}` : ""}`, "verifying", again) : run("verifying", again);
       }
+      if (outcome === "fail" && event.items && event.items.length > 0) return verifyFailed(task, event.items, event.stallRounds ?? FACTORY_DEFAULTS.verify.stall_rounds, event.failure);
       if (outcome === "fail") return loopFailed(task, "verify", event.findingSet ? { key: event.findingSet, buildRounds: event.buildRounds ?? FACTORY_DEFAULTS.verify.build_rounds } : undefined, LOOP_CAP, event.failure);
       break;
     case "e2e":

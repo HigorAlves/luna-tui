@@ -47,7 +47,7 @@ import type { EngineBudgetWatch } from "@application/agents/engine-gates.ts";
 import { pickEngine } from "@application/agents/engine.ts";
 import type { TaskUsage } from "@application/tasks/task-store.ts";
 import { type CloseDeps, closeTask } from "./close-task.ts";
-import { blockerSetKey } from "@hardness/domain/pipeline";
+import { blockerSetKey, verifyProgress } from "@hardness/domain/pipeline";
 import { type Waiver, waiverHash } from "@hardness/domain/e2e";
 import { type RetroOutputs, acceptedMisses, appendAddedFinding, appendDismissedFinding, retroTruthOf, writeRetroTruth } from "./retro-outputs.ts";
 import { EMITTABLE, type StageContext, type StageResult, type StageRunner } from "@application/shared/ports.ts";
@@ -73,6 +73,7 @@ import { NO_PROGRESS } from "@hardness/domain/build";
 import { applyCeilingInput, grantOf, limitOf, viewOf } from "@hardness/domain/pipeline";
 import { type LoopStop, loopStop } from "@hardness/domain/economy";
 import { type Decide, judgeCheck } from "@application/verify/stages/check-decide.ts";
+import { unmetCaseFindings, verifyItemsOf } from "@application/verify/stages/verify-items.ts";
 import { holdSlackText, withSlackText, withTask } from "./task-scope.ts";
 import { buildEntryOf } from "@hardness/domain/pipeline";
 import { replanOf } from "@hardness/domain/pipeline";
@@ -3782,6 +3783,7 @@ export class Pipeline {
                 ...(stage === "verifying" && result.outcome === "fail" && result.detail?.runFailed === true && (result.findings ?? []).length === 0 ? { unanswered: true as const } : {}),
                 ...(result.outcome === "fail" ? failureOf(stage, result) : {}),
                 ...(await this.blockerSet(id, stage, result)),
+                ...(await this.verifyRound(id, stage, result)),
                 ...(await this.loopCap(id, stage, result)),
                 // The merge that did not happen because the PR is not ready; a fix that changed what a scenario shows (media from a new browser run).
                 ...(stage === "shipping" && result.detail?.notReady === true ? { notReady: true as const } : {}),
@@ -4436,6 +4438,22 @@ export class Pipeline {
     return { findingSet: key, buildRounds: (await this.policyFor((await this.get(id)).repoPath)).factory.verify.build_rounds, ...(design ? { design: true as const } : {}) };
   }
 
+  /** What a failed Verify run names (`verifyItemsOf`), for the transition's progress rule (`verify.stall_rounds`), and the round as a `verify.round` row:
+   *  what the fix round before it fixed, what failed again and what is new. A failure that was only the environment is `envOnly`; a run that never
+   *  answered keeps its own path. */
+  private async verifyRound(id: string, stage: TaskState, result: StageResult): Promise<{ items?: string[]; stallRounds?: number; envOnly?: true }> {
+    if (stage !== "verifying" || result.outcome !== "fail") return {};
+    if (result.detail?.runFailed === true && (result.findings ?? []).length === 0) return {};
+    const { items, envOnly } = verifyItemsOf(result);
+    if (envOnly) return { envOnly: true };
+    if (items.length === 0) return {};
+    const task = await this.get(id);
+    const round = verifyProgress(task.retries.verifyItems, items);
+    const cap = (list: string[]) => list.slice(0, 20);
+    await this.log(id, "verify.round", { progress: round.progress, fixed: cap(round.fixed), still: cap(round.still), new: cap(round.new) });
+    return { items, stallRounds: (await this.policyFor(task.repoPath)).factory.verify.stall_rounds };
+  }
+
   /** The stuck detector's attempt-level rule: a stage that just failed for the third time in a
    *  row with the very same error is going nowhere; a human is cheaper than the rest of the
    *  retry cap. Returns the escalation reason, or null when the failures differ. */
@@ -4483,7 +4501,9 @@ export class Pipeline {
     // may carry them inside detail.
     const detail = latest?.payload.detail as { findings?: unknown } | undefined;
     const findings = latest?.payload.findings ?? detail?.findings;
-    return Array.isArray(findings) ? (findings as Finding[]) : [];
+    // Verify's unmet cases ride along as findings: the fix round reads exactly which cases do not hold.
+    const unmet = latest?.payload.stage === "verifying" ? unmetCaseFindings(detail as Record<string, unknown> | undefined) : [];
+    return [...(Array.isArray(findings) ? (findings as Finding[]) : []), ...unmet];
   }
 
   /** The decided reason of a Build escalation, or null when this move is not one. The move is previewed through the pure `transition` so that

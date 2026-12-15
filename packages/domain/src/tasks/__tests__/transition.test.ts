@@ -307,6 +307,52 @@ describe("retry loops", () => {
     expect(step.resumeTo).toBe("implementing");
   });
 
+  describe("a Verify failure that names what failed: only rounds with no progress count", () => {
+    const failed = (items: string[], extra: Partial<Extract<PipelineEvent, { type: "stage_done" }>> = {}): PipelineEvent => ({ type: "stage_done", outcome: "fail", items, ...extra });
+    const rounds = (...lists: string[][]): Step => lists.reduce((s, items) => transition(at("verifying", { retries: s.retries }), failed(items)), { retries: NO_RETRIES } as Step);
+
+    it("sends a card that keeps fixing things back to Build however many rounds it takes, up to the implementer's own cap", () => {
+      const step = rounds(["finding:A", "finding:B"], ["finding:B", "case:C"], ["case:C", "check:unit:x"], ["check:unit:x", "check:typecheck:y"]);
+      expect(step.state).toBe("implementing");
+      expect(step.retries).toMatchObject({ verify: 4, verifyStalls: 0, verifyItems: ["check:typecheck:y", "check:unit:x"] });
+    });
+
+    it("counts a round where the same items fail again, and asks a person after two such rounds in a row", () => {
+      const once = rounds(["finding:A"], ["finding:A"]);
+      expect(once.state).toBe("implementing");
+      expect(once.retries.verifyStalls).toBe(1);
+      const twice = rounds(["finding:A"], ["finding:A"], ["finding:A", "case:new"]);
+      expect(twice.state).toBe("escalated");
+      expect(twice.resumeTo).toBe("implementing");
+      expect(twice.reason).toBe("verify found the same problems again after 2 rounds of Build: finding:A");
+    });
+
+    it("starts the count again after a round with progress", () => {
+      const step = rounds(["finding:A", "finding:B"], ["finding:A", "finding:B"], ["finding:A"], ["finding:A"]);
+      expect(step.state).toBe("implementing");
+      expect(step.retries.verifyStalls).toBe(1);
+    });
+
+    it("takes the number of rounds with no progress from the event (verify.stall_rounds)", () => {
+      const one = [["finding:A"], ["finding:A"]].reduce((s, items) => transition(at("verifying", { retries: s.retries }), failed(items, { stallRounds: 1 })), { retries: NO_RETRIES } as Step);
+      expect(one.state).toBe("escalated");
+    });
+
+    it("never counts a round that failed only on the environment: Verify runs again, on its own cap", () => {
+      const env = failed([], { envOnly: true, failure: { kind: "checks", line: "typecheck: a task was killed by a signal (exit 129)" } });
+      const first = transition(at("verifying", { retries: { ...NO_RETRIES, verifyItems: ["finding:A"], verifyStalls: 1 } }), env);
+      expect(first.state).toBe("verifying");
+      expect(first.retries).toMatchObject({ verify: 0, verifyStalls: 1, verifyItems: ["finding:A"], unanswered: 1 });
+      const third = [1, 2].reduce((s) => transition(at("verifying", { retries: s.retries }), env), first);
+      expect(third).toMatchObject({ state: "escalated", reason: "verify failed on the environment 3 times: typecheck: a task was killed by a signal (exit 129)" });
+    });
+
+    it("keeps the implementer's run cap as a hard limit", () => {
+      const step = transition(at("verifying", { retries: { ...NO_RETRIES, total: IMPLEMENTER_CAP, verifyItems: ["finding:A"] } }), failed(["finding:B"]));
+      expect(step).toMatchObject({ state: "escalated", reason: `implementer used all ${IMPLEMENTER_CAP} runs` });
+    });
+  });
+
   it("takes the browser run's and CI's caps from the event, three when it has none", () => {
     const e2e = (loopCap?: number): PipelineEvent => ({ type: "stage_done", outcome: "fail", ...(loopCap ? { loopCap } : {}) });
     const two = at("e2e", { retries: { ...NO_RETRIES, e2e: 1, total: 2 } });
