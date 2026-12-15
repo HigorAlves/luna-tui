@@ -493,13 +493,27 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       const out = await deps.git.diffNameStatus(path, from, to);
       return out.split("\n").filter((l) => l.trim()).map((l) => l.split("\t").at(-1) ?? "").filter(Boolean);
     });
+    // A move onto a newer default branch replays the card, so the commit a pass was kept at may be only in the card's own worktree, not in
+    // this clone: each diff is read from the first copy that has both commits.
+    const copies = [...new Set([cwd, task.worktreePath].filter((p): p is string => typeof p === "string" && p.length > 0))];
+    const changedIn = async (from: string, to: string): Promise<string[] | null> => {
+      for (const path of copies) {
+        const out = await changedBetween(path, from, to).catch(() => null);
+        if (out) return out;
+      }
+      return null;
+    };
     const sinceKept = new Map<string, string[] | null>();
+    const baseSince = new Map<string, string[] | null>();
     const reusedOf = new Map<string, string>();
     for (const { name } of commands) {
       const k = kept[name];
       if (!k || !cardHead) continue;
-      if (!sinceKept.has(k.commit)) sinceKept.set(k.commit, k.commit === cardHead ? [] : await changedBetween(cwd, k.commit, cardHead).catch(() => null));
-      const why = reusedCheck(selectedChecks.find((c) => c.name === name) ?? {}, k, cardBase, sinceKept.get(k.commit)!);
+      if (!sinceKept.has(k.commit)) sinceKept.set(k.commit, k.commit === cardHead ? [] : await changedIn(k.commit, cardHead));
+      // The card moved onto a newer default branch since that pass: what the branch itself changed between the two bases also decides
+      // (a base that moves on every run must not rerun the whole suite on every run).
+      if (k.base && cardBase && k.base !== cardBase && !baseSince.has(k.base)) baseSince.set(k.base, await changedIn(k.base, cardBase));
+      const why = reusedCheck(selectedChecks.find((c) => c.name === name) ?? {}, k, cardBase, sinceKept.get(k.commit)!, k.base && cardBase && k.base !== cardBase ? baseSince.get(k.base) : undefined);
       if (why) reusedOf.set(name, why);
     }
     try {

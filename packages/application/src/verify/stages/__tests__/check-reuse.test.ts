@@ -18,7 +18,7 @@ const checks = [
 ];
 
 /** One card run through Verify twice, with one state folder: what ran each time. */
-const twice = async (opts: { changedSince: string[]; base2?: string }) => {
+const twice = async (opts: { changedSince: string[]; base2?: string; baseChanged?: string[] }) => {
   const stateDir = mkdtempSync(join(tmpdir(), "verify-reuse-"));
   const calls: string[] = [];
   let head = FIRST;
@@ -32,7 +32,7 @@ const twice = async (opts: { changedSince: string[]; base2?: string }) => {
     policy: async () => ({ checks, services: {} }),
     changedPaths: async () => ["apps/api/a.ts", "apps/client/c.ts"],
     headOf: async () => head,
-    changedBetween: async (_path, from, to) => (from === FIRST && to === SECOND ? opts.changedSince : null),
+    changedBetween: async (_path, from, to) => (from === FIRST && to === SECOND ? opts.changedSince : opts.base2 && opts.baseChanged && from === BASE && to === opts.base2 ? opts.baseChanged : null),
   });
   const context = (base: string) => ({ task: { id: "t1", worktreePath: "/wt", repoPath: "/repo" }, stage: "verifying", attempt: 1, runId: `run-${head}`, approvals: [], firstInputCommit: base, signal: new AbortController().signal }) as unknown as StageContext;
   await run(context(BASE));
@@ -56,8 +56,24 @@ describe("Verify keeps a check that passed when the fix touched none of its path
     expect(second).toEqual([]);
   });
 
-  it("reruns every check once the card moved onto a new base", async () => {
+  it("reruns every check once the card moved onto a new base whose changes are unknown", async () => {
     const { second } = await twice({ changedSince: ["apps/client/src/viewer.ts"], base2: "d".repeat(40) });
     expect(second).toEqual(["yarn test:api", "yarn test:client", "yarn lint"]);
+  });
+
+  it("after a move, keeps a check that neither the fix nor the base's new commits reach, and reruns the rest", async () => {
+    const { second, result } = await twice({ changedSince: ["apps/client/src/viewer.ts"], base2: "d".repeat(40), baseChanged: ["apps/admin/src/main.tsx"] });
+    expect(second).toEqual(["yarn test:client", "yarn lint"]);
+    expect(result.detail).toMatchObject({ checks: expect.arrayContaining([expect.objectContaining({ name: "api unit", reused: `passed at ${FIRST.slice(0, 8)}; neither the fix nor the base's new commits touched its paths` })]) });
+  });
+
+  it("after a move, reruns every check when the base changed a lockfile", async () => {
+    const { second } = await twice({ changedSince: ["docs/api.md"], base2: "d".repeat(40), baseChanged: ["yarn.lock"] });
+    expect(second).toEqual(["yarn test:api", "yarn test:client", "yarn lint"]);
+  });
+
+  it("after a move, keeps every check when the fix and the base changed only documentation", async () => {
+    const { second } = await twice({ changedSince: ["docs/api.md"], base2: "d".repeat(40), baseChanged: ["README.md"] });
+    expect(second).toEqual([]);
   });
 });
