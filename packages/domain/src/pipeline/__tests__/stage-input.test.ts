@@ -712,7 +712,7 @@ describe("limitsFor: a card's size grows its stages' turns and time", () => {
   });
   it("never scales the fast lane, triage or the review packs", () => {
     expect(limitsFor({ pack: "plan_fast", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: 15, by: "default" });
-    expect(limitsFor({ pack: "triage", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: 12, by: "default" });
+    expect(limitsFor({ pack: "triage", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: 30, by: "default" });
   });
   it("gives a fix round that answers a whole review more turns and time, by how many requests it answers", () => {
     expect(limitsFor({ pack: "addressing", approvals: [] })).toMatchObject({ maxTurns: 60, timeoutMs: 25 * 60_000, by: "default" });
@@ -721,7 +721,7 @@ describe("limitsFor: a card's size grows its stages' turns and time", () => {
     expect(limitsFor({ pack: "addressing", approvals: [], requests: 16 })).toEqual({ maxTurns: 360, timeoutMs: 150 * 60_000, by: "requests×6" });
     // A cap, and only the pack that answers requests: nothing else reads the count.
     expect(limitsFor({ pack: "addressing", approvals: [], requests: 200 })).toMatchObject({ maxTurns: 360, by: "requests×6" });
-    expect(limitsFor({ pack: "triage", approvals: [], requests: 16 })).toMatchObject({ maxTurns: 12, by: "default" });
+    expect(limitsFor({ pack: "triage", approvals: [], requests: 16 })).toMatchObject({ maxTurns: 30, by: "default" });
     // A re-plan that carries a whole review: the planner and the test designer get the same steps.
     expect(limitsFor({ pack: "plan", approvals: [], requests: 17 })).toEqual({ maxTurns: 360, timeoutMs: 120 * 60_000, by: "requests×6" });
     expect(limitsFor({ pack: "test_design", approvals: [], requests: 4 })).toMatchObject({ by: "requests×2" });
