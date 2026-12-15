@@ -109,4 +109,37 @@ describe("a repository's image and graph health", () => {
     });
     expect(row!.bounds).toEqual(['sandbox.egress.allow: "x.pastebin.com" dropped', 'lockfile: "cdn.pastebin.com" dropped, it matches egress.deny "*.pastebin.com"']);
   });
+
+  it("adds the repository's activity, with a status decided from it", async () => {
+    const week = { runs: 4, firstPassRate: 0.5, escalationRate: null, costUsd: 1.5 };
+    const runs = { queued: 2, recent: ["passed", "failed", "failed", "failed"] as const, week, lastRunAt: new Date("2026-12-14T00:00:00Z") };
+    const deps = {
+      policy: async () => ({ graph: false }),
+      machineImage: "hardness-runner:dev",
+      images: { pending: async (r: string) => (r === "/a/wait" ? "x/y:1" : null), status: () => null },
+      graph: { stampOf: async () => null },
+      watch: { health: () => ({ building: false, lastFailure: null }) },
+      now: () => new Date("2026-12-15T00:00:00Z"),
+    };
+    const [fails, wait] = await repoHealthOf({ ...deps, repos: ["/a/fails", "/a/wait"], activity: async () => ({ ...runs, recent: [...runs.recent] }) });
+    expect(fails!.activity).toEqual({ status: "failing", queued: 2, recent: ["passed", "failed", "failed", "failed"], week });
+    expect(wait!.activity!.status).toBe("needs_you");
+    const [none] = await repoHealthOf({ ...deps, repos: ["/a/none"], activity: async () => ({ ...runs, recent: [], lastRunAt: null }) });
+    expect(none!.activity!.status).toBe("idle");
+  });
+
+  it("leaves activity out when it cannot be read", async () => {
+    const [row] = await repoHealthOf({
+      repos: ["/a/x"],
+      policy: async () => ({ graph: false }),
+      machineImage: "hardness-runner:dev",
+      images: { pending: async () => null, status: () => null },
+      graph: { stampOf: async () => null },
+      watch: { health: () => ({ building: false, lastFailure: null }) },
+      activity: async () => {
+        throw new Error("db down");
+      },
+    });
+    expect(row).not.toHaveProperty("activity");
+  });
 });

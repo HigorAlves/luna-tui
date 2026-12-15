@@ -111,6 +111,8 @@ export interface Economy {
   importRuns(repoPath: string, config: EconomyConfig): Promise<number>;
   /** `minSamples` is the repository's `economy.guard.envelope_min_samples` (the default, 5, when not given). */
   status(repoPath: string, minSamples?: number): Promise<EconomyStatus>;
+  /** The repository's ledger records, oldest first. */
+  ledger(repoPath: string): Promise<LedgerRecord[]>;
 }
 
 const GUARD_KEEP = 50;
@@ -128,7 +130,7 @@ const EMPTY: EconomyStatus = { envelopes: {}, guard: [], cost: { exec: 0, overhe
 
 /** The economy of a machine with it off: no input, nothing kept. */
 export function noEconomy(): Economy {
-  return { inputFor: async () => undefined, afterRun: async () => {}, recordOverhead: async () => {}, dropFact: async () => false, cardClosed: async () => {}, promotable: async () => [], promoted: async () => 0, pending: async () => 0, approveMask: async () => false, restore: async () => false, importRuns: async () => 0, status: async () => EMPTY };
+  return { inputFor: async () => undefined, afterRun: async () => {}, recordOverhead: async () => {}, dropFact: async () => false, cardClosed: async () => {}, promotable: async () => [], promoted: async () => 0, pending: async () => 0, approveMask: async () => false, restore: async () => false, importRuns: async () => 0, status: async () => EMPTY, ledger: async () => [] };
 }
 
 /** The text of the project context file on the repository's default branch; null when it has none. Bound by the machine, which reads the repository's object database. */
@@ -397,6 +399,7 @@ export function economy(store: EconomyStore, log: (line: string) => void = () =>
         },
         0,
       ),
+    ledger: (repoPath) => kept("ledger", () => store.ledger(repoPath), []),
     status: (repoPath, minSamples = 5) =>
       kept<EconomyStatus>(
         "status",

@@ -2,6 +2,7 @@ export * from "./address-rule.ts";
 export * from "./canonical-json.ts";
 export * from "./card-fields.ts";
 export * from "./codeowners.ts";
+export * from "./days.ts";
 export * from "./docs-only.ts";
 export * from "./env-hash.ts";
 export * from "./jira-site.ts";

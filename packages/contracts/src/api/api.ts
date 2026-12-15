@@ -1093,6 +1093,87 @@ export interface RepoHealth {
     building: boolean;
     lastFailure: string | null;
   };
+  /** How the repository's runs are going. Absent from older machines. */
+  activity?: RepoActivity;
+}
+
+/** How a finished stage run ended, for a chart: `needs_you` is a run that stopped to ask a person. */
+export type RunOutcome = "passed" | "needs_you" | "failed";
+
+/** A repository's state at a glance, in `RepoHealth.activity`. */
+export interface RepoActivity {
+  /** `needs_you`: a base image or Dockerfile waits for approval. `failing`: the image or graph build failed last, or the last 3 runs failed. `idle`: no run in 30 days. Else `ready`. */
+  status: "needs_you" | "failing" | "ready" | "idle";
+  /** Tasks of this repository that wait for a slot. */
+  queued: number;
+  /** The last 24 finished runs, oldest first. */
+  recent: RunOutcome[];
+  /** The last 7 days. Rates are null with no data. */
+  week: { runs: number; firstPassRate: number | null; escalationRate: number | null; costUsd: number };
+}
+
+/** One UTC day of `GET /metrics/series`. A day with no data is a row of zeros (the rate is null). */
+export interface MetricsSeriesDay {
+  /** `YYYY-MM-DD`, UTC. */
+  day: string;
+  /** Tasks that closed. */
+  closed: number;
+  /** Tasks that entered a state that waits on a person. */
+  waitingOnYou: number;
+  /** Tasks that escalated. */
+  escalated: number;
+  /** First attempts of verifying that passed, of those that passed or failed. */
+  firstPassRate: number | null;
+  costUsd: number;
+  byRepo: Array<{ repo: string | null; closed: number; costUsd: number }>;
+  byEngine: Array<{ engine: EngineId | null; stageRuns: number; costUsd: number }>;
+}
+
+/** `GET /metrics/series?since=<7d|30d|ISO>&repo=`: the window day by day, with no gaps. */
+export interface MetricsSeries {
+  since: string;
+  days: MetricsSeriesDay[];
+  /** Stage runs started in the window, by UTC weekday (0 is Monday, 6 is Sunday) and hour (0 to 23). Only cells above zero. */
+  hours: Array<{ weekday: number; hour: number; runs: number }>;
+}
+
+/** One finished stage run, for `GET /runs/recent`. */
+export interface RecentRun {
+  id: string;
+  taskId: string | null;
+  /** The checkout's path; null for a task with no repo. */
+  repo: string | null;
+  stage: string;
+  outcome: RunOutcome;
+  startedAt: string;
+  durationMs: number | null;
+  costUsd: number | null;
+}
+
+/** `GET /runs/recent?limit=&repo=`: the newest finished runs, newest last. */
+export interface RecentRuns {
+  runs: RecentRun[];
+}
+
+/** One UTC day of `GET /economy/series`. */
+export interface EconomySeriesDay {
+  day: string;
+  /** Null: the economy keeps no no-mask baseline, so nothing says what a day saved. */
+  tokensSaved: number | null;
+  /** Null: a fact keeps lifetime counts, not the day each one was confirmed. */
+  confirmed: number | null;
+  /** Null: see `confirmed`. */
+  contradicted: number | null;
+  /** The tokens the day's runs used, in effective tokens, from the ledger. */
+  execTokens: number;
+  /** The tokens the economy's own runs used that day. */
+  overheadTokens: number;
+}
+
+/** `GET /economy/series?repo=&since=`: the economy day by day. */
+export interface EconomySeries {
+  since: string;
+  days: EconomySeriesDay[];
 }
 
 /** One repo's slice of the window, for `GET /metrics?groupBy=repo`. */

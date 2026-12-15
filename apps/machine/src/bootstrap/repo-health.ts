@@ -1,6 +1,7 @@
 // Each repository's image and graph health, as `GET /repos`, the floor and the inbox read it.
 import type { RepoHealth } from "@hardness/contracts";
 
+import { repoRuns } from "@hardness/adapters/persistence";
 import { repoHealthOf } from "@hardness/application/sandbox";
 import type { Machine } from "./machine.ts";
 
@@ -16,6 +17,7 @@ export function repoHealth(m: Machine): () => Promise<RepoHealth[]> {
       machineImage: config.runnerImage,
       images: { warnings: (repoPath) => agentDeps?.repoImages.warnings(repoPath) ?? [], status: (repoPath) => agentDeps?.repoImages.status(repoPath) ?? null, pending: async (repoPath) => (await agentDeps?.repoImages.pending(repoPath)) ?? null, pendingDockerfile: async (repoPath) => (await agentDeps?.repoImages.pendingDockerfile(repoPath)) ?? null },
       graph,
+      activity: (repoPath) => repoRuns(m.db, repoPath),
       watch: { health: (repoPath) => m.graphWatch?.health(repoPath) ?? { building: false, lastFailure: null } },
     });
 }

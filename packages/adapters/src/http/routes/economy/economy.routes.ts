@@ -2,7 +2,9 @@
 import { EconomyRepoInput } from "@hardness/contracts";
 import { isAbsolute } from "node:path";
 import { createOpenApiRouter } from "../../openapi/router.ts";
-import { approveMaskRoute, dropFactRoute, economyStatusRoute, importRunsRoute, restoreMaskRoute } from "./economy.openapi.ts";
+import { approveMaskRoute, dropFactRoute, economySeriesRoute, economyStatusRoute, importRunsRoute, restoreMaskRoute } from "./economy.openapi.ts";
+import { ledgerDays } from "@hardness/domain/economy";
+import { InvalidSince, parseSince } from "../../metrics.ts";
 import { BadRequest, checkoutOf, type RouteDeps } from "../kit.ts";
 
 export function economyRoutes(deps: RouteDeps) {
@@ -19,6 +21,18 @@ export function economyRoutes(deps: RouteDeps) {
     app.openapi(economyStatusRoute, async (c) => {
       const repo = await known(EconomyRepoInput.parse({ repo: c.req.query("repo") }).repo);
       return c.json(await economy.port.status(repo, (await economy.configOf(repo)).guard.envelope_min_samples), 200);
+    });
+    app.openapi(economySeriesRoute, async (c) => {
+      const { repo: named, since: given } = c.req.valid("query");
+      const repo = await known(EconomyRepoInput.parse({ repo: named }).repo);
+      let since: Date;
+      try {
+        since = parseSince(given);
+      } catch (error) {
+        if (error instanceof InvalidSince) throw new BadRequest(error.message);
+        throw error;
+      }
+      return c.json({ since: since.toISOString(), days: ledgerDays(await economy.port.ledger(repo), since, new Date()) }, 200);
     });
     app.openapi(dropFactRoute, async (c) => {
       const { repo } = c.req.valid("json");
