@@ -27,7 +27,7 @@ import { TransitionError } from "@hardness/domain/tasks";
 import { type RepoSignals, noRepoSignals } from "@hardness/application/projects";
 import { type ConfigProofs, ConfigProofError } from "@hardness/application/projects";
 import type { Watcher } from "@hardness/application/shared";
-import { ApproverRequiredError, ConfigRebuildError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoGateToHoldError, MergeError, DedupAnswerError, UnknownRepositoryError, NoCasesToEditError, NoContextGateError, NoPlanToEditError, NoQuestionsToPostError, NotRestorableError, NotWatchingError, OutsideApproverRequiredError, PlanApprovedError, type Pipeline, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, ReviewEditError, StaleGateError, RepoPathLockedError, SplitAutoApprovalError, SplitChangedError, SplitNotValidError, SameApproverError, SourceImmutableError, StageStartedError, TaskBusyError, TaskNotFoundError, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "@hardness/application/pipeline";
+import { ApproverRequiredError, ConfigRebuildError, CoverageGapsError, RerouteChoiceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoGateToHoldError, MergeError, DedupAnswerError, UnknownRepositoryError, NoCasesToEditError, NoContextGateError, NoPlanToEditError, NoQuestionsToPostError, NotRestorableError, NotWatchingError, OutsideApproverRequiredError, PlanApprovedError, type Pipeline, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, ReviewEditError, StaleGateError, RepoPathLockedError, SplitAutoApprovalError, SplitChangedError, SplitNotValidError, SameApproverError, SourceImmutableError, StageStartedError, TaskBusyError, TaskNotFoundError, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "@hardness/application/pipeline";
 import { NoFileError, NoWorktreeError } from "@adapters/git/diff.ts";
 import { ForkError, NoCheckoutError, OwnPrError, PrBusyError } from "@hardness/application/github";
 import { CloneError, NoPullError, NotReadyError, type PullsPort, NotYoursError } from "@hardness/application/github";
@@ -213,6 +213,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     if (error instanceof NotReleaseOwnerError) return fail(c, 409, "not_release_owner", error.message);
     if (error instanceof OutsideApproverRequiredError) return fail(c, 409, "outside_approver_required", error.message);
     if (error instanceof CoverageGapsError) return fail(c, 409, "coverage_gaps", error.message, { gaps: error.gaps });
+    if (error instanceof RerouteChoiceError) return fail(c, 409, "reroute_choice", error.message, { choices: error.choices });
     if (error instanceof PlanApprovedError) return fail(c, 409, "plan_approved", error.message);
     if (error instanceof RejectNotAllowedError) return fail(c, 409, "reject_not_allowed", error.message);
     if (error instanceof SplitChangedError) return fail(c, 409, "split_changed", error.message);

@@ -403,6 +403,14 @@ export class SourceImmutableError extends Error {
   }
 }
 
+/** Triage found a card out of scope for its repository, its Jira project has several other repositories and the answer named none of them (409 `reroute_choice`). */
+export class RerouteChoiceError extends Error {
+  constructor(id: string, readonly choices: string[]) {
+    super(`task ${id} belongs in another repository of its Jira project: name one of ${choices.join(", ")} in the answer`);
+    this.name = "RerouteChoiceError";
+  }
+}
+
 /** `PATCH /tasks/:id` moving the checkout of a task that already has a worktree or branch (409 `has_worktree`). */
 export class RepoPathLockedError extends Error {
   constructor(id: string, branch: string | null) {

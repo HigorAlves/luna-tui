@@ -31,7 +31,8 @@ import { type CardFieldsInput, MAX_FOLLOWERS, MAX_LINKS, appendSource, cardField
 import { approvedPlan, childRepoOf, splitFacts, validateChildRepos } from "@hardness/domain/pipeline";
 import { namesSlack } from "@hardness/domain/slack";
 import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "@hardness/domain/pipeline";
-import { triageVerdicts } from "@hardness/domain/planning";
+import { type RerouteCandidate, rerouteChoice, triageVerdicts } from "@hardness/domain/planning";
+import { RerouteChoiceError } from "@hardness/domain/tasks";
 import { packForState, packStates } from "@hardness/domain/agents";
 import { LocalSessionError, type PipelineEvent, type Step, TransitionError, transition } from "@hardness/domain/tasks";
 import type { GitPort } from "@application/shared/ports/git.ts";
@@ -90,7 +91,7 @@ import { triagedCriteria } from "./triage-criteria.ts";
 import { canonicalJson } from "@hardness/domain/shared";
 export { canonicalJson };
 
-export { ApproverRequiredError, CoverageGapsError, FindingNotFoundError, NoEvidenceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, ReviewEditError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, WorktreeUnpushedError } from "@hardness/domain/tasks";
+export { ApproverRequiredError, CoverageGapsError, RerouteChoiceError, FindingNotFoundError, NoEvidenceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, ReviewEditError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, WorktreeUnpushedError } from "@hardness/domain/tasks";
 
 /** A reset time as epoch seconds: the runner writes a number; older runners wrote a string (epoch or ISO). */
 export function resetSeconds(value: unknown): number | null {
@@ -617,6 +618,8 @@ export class Pipeline {
   private readonly truth: DecisionTruth | undefined;
   private readonly shipGateProbe: PipelineOptions["shipGateProbe"];
   private shipProbeMs: number | null;
+  /** Where an out-of-scope card may move instead of being archived: the other repositories of its Jira project (`setReroute`). */
+  private reroute: { candidates(task: TaskRow): Promise<RerouteCandidate[]> } | null = null;
   readonly budget: Required<Budget>;
   private readonly restartPolicy: RestartPolicy;
   private readonly policies: Pick<PolicyStore, "for">;
@@ -1164,6 +1167,11 @@ export class Pipeline {
     this.budget.dailyUsd = limits.dailyUsd;
     if (limits.shipProbeMs !== undefined && this.shipGateProbe) this.shipProbeMs = limits.shipProbeMs;
     void this.fillSlots().catch((error: unknown) => console.error("could not fill slots after a change of limits", error));
+  }
+
+  /** The other repositories of a card's Jira project, for a card triage finds out of scope (`rerouteOutOfScope`). */
+  setReroute(reroute: { candidates(task: TaskRow): Promise<RerouteCandidate[]> }): void {
+    this.reroute = reroute;
   }
 
   /** Resizes the pool at run time; a bigger one fills from the queue at once, a smaller one
@@ -1801,6 +1809,23 @@ export class Pipeline {
     await this.store.updateTask(id, { worktreePath: null });
     await this.log(id, "worktree.removed", { path: task.worktreePath });
     return this.get(id);
+  }
+
+  /** Triage found the card out of scope for its repository. When its Jira project has another repository with a checkout, the card moves there and triage runs
+   *  again on the new repository (JiraSync tells the issue once, from `card.rerouted`); null keeps today's archive. Several others and an answer that names none: the person is asked. */
+  private async rerouteOutOfScope(task: TaskRow, open: ApprovalRow, record: { gate?: string; decision: "approved" | "sent_back"; reason?: string | undefined; response?: Record<string, unknown> }, reason: string | undefined): Promise<TaskRow | null> {
+    if (!this.reroute || String(open.requested.archiveReason) !== "out_of_scope") return null;
+    const candidates = await this.reroute.candidates(task).catch(() => [] as RerouteCandidate[]);
+    const said = [reason, task.record?.reason, open.requested.reason, open.requested.summary].filter((t): t is string => typeof t === "string").join("\n");
+    const choice = rerouteChoice({ current: task.repoPath, candidates, text: said });
+    if (choice.kind === "archive") return null;
+    if (choice.kind === "ask") throw new RerouteChoiceError(task.id, choice.choices);
+    const to = choice.to.path!;
+    // The checkout triage worked in belongs to the old repository: it goes, the branch with it (a new one is cut in the new repository).
+    if (task.worktreePath) await this.removeWorktree(task.id);
+    await this.store.updateTask(task.id, { repoPath: to, repo: await this.addressOf(to), branch: null, worktreePath: null });
+    await this.log(task.id, "card.rerouted", { from: task.repoPath, to, slug: choice.to.slug, why: "out of scope for its repository" });
+    return this.dispatch(task.id, { type: "sent_back", from: "triage" }, { decision: { ...record, response: { ...record.response, reroutedTo: choice.to.slug } } });
   }
 
   /** Context setup: the repository, project, owners and history of the card, by script, stored on it. A failure leaves the card as it was. */
@@ -2476,6 +2501,12 @@ export class Pipeline {
       return this.get(id);
     }
     if (decision === "approved" && outcome === "archive") {
+      // Out of scope here, but the Jira project has another repository: the card moves there and triage runs again (GR-1545).
+      const rerouted = await this.rerouteOutOfScope(task, open!, record, reason);
+      if (rerouted) {
+        if (gate) await this.learnFromGate(id, gate, decision, response);
+        return rerouted;
+      }
       // One click: an archive is final and neither plans nor posts.
       const archived = await this.archive(id, TRIAGE_ARCHIVE[String(open!.requested.archiveReason)] ?? "rejected", { decision: record });
       if (gate) await this.learnFromGate(id, gate, decision, response);

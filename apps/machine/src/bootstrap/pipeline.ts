@@ -265,6 +265,9 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
           .sort(),
     }),
   };
+  // The same candidates move a card triage finds out of scope for its repository, instead of archiving it.
+  const repos = m.planDecisions.repos;
+  m.pipeline.setReroute({ candidates: async (task) => (await repos.candidates(task)).map((c) => ({ slug: c.slug, path: c.path })) });
   /** The ticket clocks, computed whenever a task is serialized. */
   // Read at each use: settings/machine may change them.
   const slaDefaults = {

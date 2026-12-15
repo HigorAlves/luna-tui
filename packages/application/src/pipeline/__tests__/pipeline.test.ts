@@ -101,6 +101,52 @@ async function startAndApprove(id: string) {
 const stagesRun = async (id: string): Promise<TaskState[]> =>
   (await pipeline.stageRuns(id)).map((run) => run.stage);
 
+describe("a card out of scope for its repository moves to another repository of its Jira project", () => {
+  const dirs = () => {
+    const root = mkdtempSync(join(tmpdir(), "reroute-"));
+    const api = join(root, "gatherapi");
+    const app = join(root, "gatherapp");
+    const web = join(root, "gatherweb");
+    for (const dir of [api, app, web]) mkdirSync(dir);
+    return { api, app, web };
+  };
+  const outOfScope = () => stubs.plan("triage", { outcome: "pass", detail: { outcome: "archive", archiveReason: "out_of_scope" } });
+
+  it("moves it to the one other repository and runs triage there, instead of archiving it (GR-1545)", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }] });
+    outOfScope();
+    const task = await pipeline.createTask({ title: "Flags panel", criteria: ["a flag can be added"], repoPath: api });
+    await pipeline.start(task.id);
+    const moved = await pipeline.decide(task.id, "approved", "re-route the ticket to the frontend repo");
+    expect(moved.state).not.toBe("archived");
+    expect((await pipeline.get(task.id)).repoPath).toBe(app);
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "card.rerouted")?.payload).toMatchObject({ from: api, to: app });
+    expect((await stagesRun(task.id)).slice(0, 2)).toEqual(["triage", "triage"]);
+  });
+
+  it("archives it as before when its Jira project has no other repository", async () => {
+    const { api } = dirs();
+    pipeline.setReroute({ candidates: async () => [] });
+    outOfScope();
+    const task = await pipeline.createTask({ title: "Flags panel", criteria: ["a flag can be added"], repoPath: api });
+    await pipeline.start(task.id);
+    expect(await pipeline.decide(task.id, "approved")).toMatchObject({ state: "archived", archiveReason: "not_for_agent" });
+  });
+
+  it("asks which repository when there are several and the answer names none, and archives nothing", async () => {
+    const { api, app, web } = dirs();
+    pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }, { slug: "orchid/gatherweb", path: web }] });
+    outOfScope();
+    const task = await pipeline.createTask({ title: "Flags panel", criteria: ["a flag can be added"], repoPath: api });
+    await pipeline.start(task.id);
+    await expect(pipeline.decide(task.id, "approved", "the frontend repo")).rejects.toMatchObject({ name: "RerouteChoiceError", choices: ["orchid/gatherapp", "orchid/gatherweb"] });
+    expect((await pipeline.get(task.id)).state).toBe("awaiting_approval");
+    expect((await pipeline.decide(task.id, "approved", "move it to gatherweb")).state).not.toBe("archived");
+    expect((await pipeline.get(task.id)).repoPath).toBe(web);
+  });
+});
+
 describe("creating and starting", () => {
   it("creates a task in Intake with an empty retry budget", async () => {
     const task = await pipeline.createTask({ title: "Login page", criteria: ["Bad password shows an error"] });

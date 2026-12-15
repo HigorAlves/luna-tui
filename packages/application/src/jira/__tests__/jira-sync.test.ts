@@ -262,6 +262,17 @@ describe("JiraSync", () => {
     expect(jira.writes.filter((w) => w[0] === "transition").map((w) => w[2])).toEqual(["12"]);
   });
 
+  it("says once on the issue that the card moved to another repository (GR-1545), remembered as a jira.commented event", async () => {
+    const { pipeline, jira, sync } = wire();
+    const task = await pipeline.createTask({ title: "Flags", repoPath: "/r/a", source: { kind: "jira", key: "PLAT-123", url: `${SITE}/browse/PLAT-123`, issueType: "Story" } });
+    await pipeline.record(task.id, "card.rerouted", { from: "/r/api", to: "/r/a", slug: "orchid/gatherapp", why: "out of scope for its repository" });
+    await sync.idle();
+    expect(jira.comments["PLAT-123"]).toEqual(["Moved to orchid/gatherapp: out of scope for its first repository."]);
+    const again = new JiraSync({ pipeline, sites: oneSite(SITE, jira), enabled: () => true });
+    await again.handle((await pipeline.events(task.id)).find((e) => e.kind === "card.rerouted")!);
+    expect(jira.comments["PLAT-123"]).toHaveLength(1);
+  });
+
   it("comments PR opened once per url, remembered as a jira.commented event, and leaves Picked up to intake for an imported issue", async () => {
     const { pipeline, jira, sync } = wire();
     stubs.plan("delivering", { outcome: "pass", detail: { prUrl: "https://github.com/o/a/pull/7", prNumber: 7 } });

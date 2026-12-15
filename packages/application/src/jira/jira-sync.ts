@@ -156,7 +156,7 @@ export class JiraSync {
   }
 
   private async react(event: EventRow, loop: Pass): Promise<void> {
-    if (event.kind !== "transition" && event.kind !== "stage.finished" && event.kind !== "sla.reminder" && event.kind !== "task.reply" && event.kind !== "task.questions" && !isShippedKind(event.kind)) return;
+    if (event.kind !== "transition" && event.kind !== "stage.finished" && event.kind !== "sla.reminder" && event.kind !== "task.reply" && event.kind !== "task.questions" && event.kind !== "card.rerouted" && !isShippedKind(event.kind)) return;
     loop.check();
     const task = await this.options.pipeline.get(event.taskId);
     // A part of a ticket split across repositories has no issue of its own: it speaks on its origin's, in the origin's chain, so two parts never race on one issue.
@@ -188,6 +188,16 @@ export class JiraSync {
       // Onto the issue the card came from: its source's key, never a manual link that names another one.
       const from = task.source?.kind === "jira" ? this.options.sites.forSource(task.source) : null;
       if (policy.comments !== "none" && task.source?.kind === "jira" && from && body && !refused) await this.comment(from.pass([loop]).guard(from.jira), { key: task.source.key }, body);
+      return;
+    }
+
+    if (event.kind === "card.rerouted") {
+      // Once per move: the record, not memory, says whether it was said, so a restart does not repeat it.
+      const slug = typeof event.payload.slug === "string" ? event.payload.slug : null;
+      if (!slug || policy.comments === "none") return;
+      const events = await this.options.pipeline.events(task.id);
+      if (events.some((e) => e.kind === "jira.commented" && e.payload.kind === "rerouted" && e.payload.to === slug)) return;
+      if (await this.comment(jira, link, `Moved to ${slug}: out of scope for its first repository.`)) await this.options.pipeline.record(task.id, "jira.commented", { kind: "rerouted", to: slug });
       return;
     }
 
