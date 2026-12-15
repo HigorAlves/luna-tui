@@ -34,6 +34,8 @@ export interface DockerfileBuildSpec {
   key: string;
   /** The approved bytes; a build runs these, not what the checkout holds by then. */
   text: string;
+  /** The approved Dockerfile's own .dockerignore, written beside the built copy so BuildKit reads it. */
+  ignore?: string;
   /** A real folder inside the user's checkout. */
   context: string;
   args: Record<string, string>;
@@ -57,7 +59,7 @@ export type RepoImageEvent = { taskId?: string; repoPath: string } & (
 export interface RepoImagesDeps {
   machineImage: string;
   /** The repository's `sandbox.image`, from its own luna.yaml as the machine already reads policy. */
-  imageOf: (repoPath: string) => Promise<{ base?: string | null; dockerfile?: Pick<RepoDockerfile, "path" | "context" | "contextRel" | "args" | "text" | "key"> | null } | undefined>;
+  imageOf: (repoPath: string) => Promise<{ base?: string | null; dockerfile?: Pick<RepoDockerfile, "path" | "context" | "contextRel" | "args" | "text" | "ignore" | "key"> | null } | undefined>;
   /** The repository's `toolchains` from luna.yaml; the probe checks the image against them. */
   toolchainsOf?: (repoPath: string) => Promise<Record<string, string>>;
   slugOf: (repoPath: string) => string;
@@ -191,7 +193,7 @@ export function repoImages(deps: RepoImagesDeps): RepoImages {
             baseRef = `hardness-devcontainer-${deps.slugOf(repoPath)}:${df.key.slice("dockerfile=sha256:".length, "dockerfile=sha256:".length + 12)}`;
             if (!(await deps.docker.exists(baseRef))) {
               emit({ ...at, kind: "image.build_started", base: safe(label) });
-              const out = await deps.docker.buildDockerfile({ tag: baseRef, key: df.key, text: df.text, context: df.context, args: df.args, signal });
+              const out = await deps.docker.buildDockerfile({ tag: baseRef, key: df.key, text: df.text, ...(df.ignore !== undefined ? { ignore: df.ignore } : {}), context: df.context, args: df.args, signal });
               if (!out.ok) {
                 const reason = logTail(out.log);
                 memory.set(key, { at: now(), failure: reason });

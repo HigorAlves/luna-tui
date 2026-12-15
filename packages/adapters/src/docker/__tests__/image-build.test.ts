@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import type { ExecResult } from "@hardness/application/shared";
@@ -104,6 +104,18 @@ describe("a repository's approved Dockerfile", () => {
     expect(args.at(-1)).toBe("/repo/.devcontainer");
     expect(file).toBe(spec.text);
     expect(args.some((a) => /--network|--secret|--ssh|--allow|--add-host/.test(a))).toBe(false);
+  });
+
+  it("puts the Dockerfile's own .dockerignore beside the temp file, where BuildKit reads it, and none when there is none", async () => {
+    const seen: Array<string | null> = [];
+    const run = async (_c: string, args: string[]): Promise<ExecResult> => {
+      const beside = `${args[args.indexOf("-f") + 1]!}.dockerignore`;
+      seen.push(existsSync(beside) ? readFileSync(beside, "utf8") : null);
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    await dockerImages({ exec: run }).buildDockerfile({ ...spec, ignore: "*\n!requirements-dev.txt\n" });
+    await dockerImages({ exec: run }).buildDockerfile(spec);
+    expect(seen).toEqual(["*\n!requirements-dev.txt\n", null]);
   });
 
   it("returns the log on failure", async () => {

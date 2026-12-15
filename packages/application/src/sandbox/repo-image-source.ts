@@ -20,6 +20,8 @@ export interface RepoDockerfile {
   args: Record<string, string>;
   /** The Dockerfile's text as read now (UTF-8): the bytes the key covers, and the bytes a build runs. */
   text: string;
+  /** Its own `<Dockerfile>.dockerignore`, read beside it: BuildKit takes it over the context's .dockerignore. The key covers it too. */
+  ignore?: string;
   key: string;
 }
 
@@ -76,7 +78,9 @@ export function repoImageSource(deps: RepoImageSourceDeps): RepoImageSource {
     const text = await read(file.abs);
     if (text === null) return { ok: false, reason: `the Dockerfile ${file.rel} could not be read` };
     const args = Object.fromEntries(Object.entries(build.args).filter(([name]) => ARG_NAME.test(name)));
-    return { ok: true, dockerfile: { path: file.rel, context: context.abs, contextRel: context.rel, args, text, key: dockerfileKey({ text, args, context: context.rel }) } };
+    const ignoreFile = await inside(repoPath, `${file.rel}.dockerignore`);
+    const ignore = ignoreFile.ok ? ((await read(ignoreFile.abs)) ?? undefined) : undefined;
+    return { ok: true, dockerfile: { path: file.rel, context: context.abs, contextRel: context.rel, args, text, ...(ignore !== undefined ? { ignore } : {}), key: dockerfileKey({ text, args, context: context.rel, ignore }) } };
   };
   return {
     async for(repoPath) {
