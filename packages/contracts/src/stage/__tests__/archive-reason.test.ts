@@ -3,8 +3,12 @@ import { describe, expect, it } from "vitest";
 import { ArchiveInput, ArchiveReason } from "../../index.ts";
 
 describe("why a ticket was archived", () => {
-  it("keeps every reason it had, and adds a person's cancel of a draft", () => {
-    expect(ArchiveReason.options).toEqual(["duplicate", "sla_expired", "rejected", "not_for_agent", "pr_closed", "no_setup", "no_answer", "split", "cancelled"]);
+  it("keeps every reason it had, and adds a person's cancel of a draft and a closed security alert", () => {
+    expect(ArchiveReason.options).toEqual(["duplicate", "sla_expired", "rejected", "not_for_agent", "pr_closed", "no_setup", "no_answer", "split", "cancelled", "alert_closed"]);
+  });
+
+  it("takes `alert_closed` from the machine alone: only GitHub says an alert closed", () => {
+    expect(ArchiveInput.safeParse({ reason: "alert_closed" }).success).toBe(false);
   });
 
   it("takes `cancelled` only from the board's move out of Intake, never as an archive's reason from a client", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type DepFact, holdText, schedulable } from "../stack.ts";
+import { type DepFact, holdText, restackMove, schedulable } from "../stack.ts";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const fact = (n: number, over: Partial<DepFact> = {}): DepFact => ({ id: id(n), repoPath: "/r/app", branch: `task/${n}`, state: "awaiting_approval", archiveReason: null, hasOpenPr: false, merged: false, base: null, mergedInto: null, ...over });
@@ -79,5 +79,33 @@ describe("holdText", () => {
     expect(holdText({ reason: "diverging", waitingOn: [id(1), id(2)] }, set)).toMatch(/all but one has merged/);
     expect(holdText({ reason: "too_deep", waitingOn: [id(1)] }, set)).toMatch(/deeper than/);
     expect(holdText({ reason: "cycle", waitingOn: [id(1)] }, set)).toMatch(/lead back/);
+  });
+});
+
+describe("putting side-by-side dependencies in one line", () => {
+  const on = (n: number, pending = false) => ({ card: id(n), branch: `task/${n}`, ...(pending ? { pending: true as const } : {}) });
+  const open = (n: number, over: Partial<DepFact> = {}) => fact(n, { hasOpenPr: true, ...over });
+
+  it("puts the later of two cards on top of the earlier one", () => {
+    expect(restackMove([id(1), id(2)], facts(open(1), open(2)))).toEqual({ card: id(2), onto: id(1) });
+  });
+
+  it("moves one of two cards that share a parent on top of the other, and leaves the parent where it is", () => {
+    expect(restackMove([id(3), id(4), id(5)], facts(open(3), open(4, { base: on(3) }), open(5, { base: on(3) })))).toEqual({ card: id(5), onto: id(4) });
+  });
+
+  it("moves the lowest card of the other line, so none of its commits are left behind", () => {
+    expect(restackMove([id(1), id(3)], facts(open(1), open(2), open(3, { base: on(2) })))).toEqual({ card: id(2), onto: id(1) });
+  });
+
+  it("has nothing to move when one line already holds the rest", () => {
+    expect(restackMove([id(1), id(2)], facts(open(1), open(2, { base: on(1) })))).toBeNull();
+  });
+
+  it("holds a card until the branch it would start on has been moved onto its new parent", () => {
+    const set = facts(open(1), open(2, { base: on(1, true) }));
+    expect(schedulable(me(1, 2), set, rule)).toEqual({ ok: false, reason: "restacking", waitingOn: [id(2)] });
+    expect(holdText({ reason: "restacking", waitingOn: [id(2)] }, set)).toBe(`waiting for ${id(2).slice(0, 8)} to be rebased onto the card it now sits on`);
+    expect(schedulable(me(1, 2), facts(open(1), open(2, { base: on(1) })), rule)).toEqual({ ok: true, base: { card: id(2), branch: "task/2" } });
   });
 });

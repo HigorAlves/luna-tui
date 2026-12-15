@@ -74,7 +74,7 @@ describe("decompositionLoop", () => {
     const { deps, seen } = setup({ check: [{ ...yes, no_overlap: { value: true, p: 0.8 } }, yes] });
     await decompositionLoop({ ...deps, bars: { no_overlap: { proceed: 0.95, flag: 0.9 } } }, input());
     // An unsure "yes" is a doubt, not a defect: the decomposer is told the check was not sure, and which child to look at again.
-    expect(seen[1]!.issues).toEqual(["the split check was not sure that every piece of the work is in exactly one child. Check each child again; change only a child that fails."]);
+    expect(seen[1]!.issues).toEqual(["the split check was not sure that every piece of the work is in exactly one child. Check each child again; change only a child that fails, and answer with the whole list."]);
     const between = setup({ check: [{ ...yes, no_overlap: { value: true, p: 0.6 } }] });
     expect(await decompositionLoop(between.deps, input())).toMatchObject({ ok: true, rounds: 1 });
   });
@@ -85,7 +85,7 @@ describe("decompositionLoop", () => {
     expect(sure.seen[1]!.issues).toEqual(["a child cannot be merged and tested on its own"]);
     const unsure = setup({ check: [{ ...yes, covers: { value: false, p: 0.55 } }, yes] });
     await decompositionLoop({ ...unsure.deps, bars: { covers: { proceed: 0.9, flag: 0.8 } } }, input());
-    expect(unsure.seen[1]!.issues).toEqual(["the split check was not sure that the children together do everything the original asks. Check each child again; change only a child that fails."]);
+    expect(unsure.seen[1]!.issues).toEqual(["the split check was not sure that the children together do everything the original asks. Check each child again; change only a child that fails, and answer with the whole list."]);
   });
 
   it("hands the decomposer the steps of the plan that was over the limit, capped, and none when there is no plan", async () => {
@@ -115,6 +115,41 @@ describe("decompositionLoop", () => {
     expect(seen[2]!.issues).toEqual(["the last answer could not be read as a list of children"]);
     const never = setup({ decompose: [new Error("down")] });
     expect(await decompositionLoop(never.deps, input())).toMatchObject({ ok: false, rounds: 3, children: [] });
+  });
+
+  it("keeps what the check found when the next answer cannot be read, so a later round still corrects it", async () => {
+    const no = { ...yes, stand_alone: { value: false, p: 0.05 } };
+    const { deps, seen } = setup({ decompose: [{ children: valid() }, new Error("off the schema"), new Error("off the schema")], check: [no] });
+    const out = await decompositionLoop(deps, input());
+    const both = ["a child cannot be merged and tested on its own", "the last answer could not be read as a list of children"];
+    // Said once, however many answers in a row could not be read.
+    expect(seen[2]!.issues).toEqual(both);
+    // The split the script passed is not lost to the rounds after it: a person gets it, with the check's objection.
+    expect(out).toMatchObject({ ok: true, objections: ["a child cannot be merged and tested on its own"] });
+    expect(out.ok && out.children).toHaveLength(2);
+  });
+
+  it("when the script passes every round and only split_check objects, answers the split with the objections for a person to decide", async () => {
+    const no = { ...yes, stand_alone: { value: false, p: 0.05 }, no_overlap: { value: true, p: 0.8 } };
+    const { deps, seen } = setup({ check: [tagged({ answer: no, recordId: "rec-1" })] });
+    const out = await decompositionLoop({ ...deps, bars: { no_overlap: { proceed: 0.95, flag: 0.9 } } }, input());
+    expect(seen).toHaveLength(3);
+    expect(out).toMatchObject({ ok: true, rounds: 3, judged: true });
+    // Said to a person: no instruction meant for the decomposer in it.
+    expect(out.ok && out.objections).toEqual(["the split check was not sure that every piece of the work is in exactly one child", "a child cannot be merged and tested on its own"]);
+    // A person who approves it overrides the check: that approval must not count as the check being right.
+    expect(out).not.toHaveProperty("recordId");
+  });
+
+  it("logs why a round could not be read: the run's own error, or what the answer was missing", async () => {
+    const lines: string[] = [];
+    const { deps } = setup({ decompose: [new Error("Reached maximum number of turns (2)"), { title: "one child" }, { children: valid() }] });
+    await decompositionLoop({ ...deps, log: (line) => lines.push(line) }, input());
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("decompose round 1");
+    expect(lines[0]).toContain("Reached maximum number of turns (2)");
+    expect(lines[1]).toContain("decompose round 2");
+    expect(lines[1]).toContain("children");
   });
 
   it("keeps going with the script alone when the check cannot be asked", async () => {

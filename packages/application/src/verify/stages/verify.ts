@@ -29,7 +29,7 @@ import { failingTestFiles, narrowedArgv, touchesChange } from "@hardness/domain/
 import { checkCommand, reachOf, selectChecks, skippedReason } from "@hardness/domain/verify";
 import { type Trust, trustOf } from "@hardness/domain/shared";
 import { addedLineNumbers, coverageFinding, mutationFinding, parseLcov, parseMutationScore, patchCoverage } from "@hardness/domain/verify";
-import { checkEnv } from "@hardness/domain/verify";
+import { baseShaEnv, checkEnv } from "@hardness/domain/verify";
 import { type EnvRecord, compareEnv } from "@hardness/domain/shared";
 import { type ComplianceDeps, runCompliance } from "@application/review/stages/compliance-review.ts";
 import { type DocsDriftDeps, runDocsDrift } from "./docs-drift.ts";
@@ -261,6 +261,10 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       GIT_COMMITTER_NAME: identity.name,
       GIT_COMMITTER_EMAIL: identity.email,
     };
+    // The commit the card's change starts from, for every check that runs on the card's code (not the base's clone, where the answer must be the whole one):
+    // a repository scopes its own command by it. Unknown, and the variable is not set.
+    const startSha = task.repoPath ? await (deps.baseline?.base ?? deps.git.branchBase)(cwd, task.repoPath).catch(() => null) : null;
+    const changeEnv = checkEnv(process.env, { ...identityEnv, ...baseShaEnv(startSha), HARDNESS_STAGE: "verifying" });
     // Step A: the project's own checks: the luna.yaml list when the repo has one (those the
     // change calls for), else what the tree says.
     const { checks: declared, services, decisions = {}, verify: verifyConfig } = await repoPolicy(task.repoPath ?? null);
@@ -353,7 +357,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         remove: fresh.remove,
         signal,
         budgetMs: (deps.checksBudgetMs ?? checksBudgetOf)(context.approvals),
-        env: checkEnv(process.env, { ...identityEnv, HARDNESS_STAGE: "verifying" }),
+        env: changeEnv,
         trust: trustOf(task),
         ...(cacheFor("change").verifyCache ? { verifyCache: cacheFor("change").verifyCache! } : {}),
         ...(task.repoPath ? { repoPath: task.repoPath } : {}),
@@ -473,7 +477,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
               cwd,
               signal,
               timeoutMs: Math.max(1, deadline - Date.now()),
-              env: checkEnv(process.env, { ...identityEnv, HARDNESS_STAGE: "verifying" }),
+              env: changeEnv,
               services,
               trust: trustOf(task),
               ...cacheFor("change"),
@@ -592,7 +596,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
               cwd,
               signal,
               timeoutMs: Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5)),
-              env: checkEnv(process.env, { ...identityEnv, HARDNESS_STAGE: "verifying" }),
+              env: changeEnv,
               services,
               ...(task.repoPath ? { repoPath: task.repoPath } : {}),
               trust: trustOf(task),
@@ -821,7 +825,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       let ran: ExecResult;
       try {
         // As every check: the card's repository names its image, its list and its install; nothing runs on the machine's bare defaults.
-        ran = await checkExec("sh", ["-c", mutationConfig.command], { cwd, signal, timeoutMs: Math.max(deadline - Date.now(), MINUTE), env: checkEnv(process.env, { ...identityEnv, HARDNESS_STAGE: "verifying" }), services, trust: trustOf(task), ...(task.repoPath ? { repoPath: task.repoPath } : {}), ...(state.image ? { image: state.image } : {}) });
+        ran = await checkExec("sh", ["-c", mutationConfig.command], { cwd, signal, timeoutMs: Math.max(deadline - Date.now(), MINUTE), env: changeEnv, services, trust: trustOf(task), ...(task.repoPath ? { repoPath: task.repoPath } : {}), ...(state.image ? { image: state.image } : {}) });
       } catch (error) {
         const escalated = escalationOf(error);
         if (escalated) return escalated;

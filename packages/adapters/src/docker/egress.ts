@@ -182,6 +182,9 @@ export async function openCardNetwork(runName: string, spec: { allow: readonly s
           ["NO_PROXY", noProxy],
           ["no_proxy", noProxy],
           ["NODE_USE_ENV_PROXY", "1"],
+          // Turbo runs its tasks with only the variables turbo.json names, and no repository names these: without this a task has no proxy
+          // (Corepack then asks the registry directly and the sandbox refuses it).
+          ["TURBO_ENV_MODE", "loose"],
           ...(guard ? [["ANTHROPIC_BASE_URL", `http://${guard.address}:${guard.port}`] as [string, string]] : spec.relay ? [["ANTHROPIC_BASE_URL", `http://${address}:${RELAY_PORT}`] as [string, string]] : []),
         ];
         return [...args, ...env.flatMap(([name, value]) => ["-e", `${name}=${value}`])];

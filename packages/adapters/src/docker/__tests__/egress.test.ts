@@ -155,6 +155,8 @@ describe("openCardNetwork", () => {
     for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "YARN_HTTP_PROXY", "YARN_HTTPS_PROXY"]) expect(env[name], name).toBe("http://172.30.0.2:3128");
     for (const name of ["NO_PROXY", "no_proxy"]) expect(env[name]).toBe("localhost,127.0.0.1,::1,luna-app,postgres");
     expect(env.NODE_USE_ENV_PROXY).toBe("1");
+    // Turbo drops the proxy variables from its tasks unless told to keep the environment: a task then connects directly and is refused.
+    expect(env.TURBO_ENV_MODE).toBe("loose");
   });
 
   it("starts no proxy for an empty list: the network, a dead resolver and no proxy variable", async () => {

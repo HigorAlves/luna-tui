@@ -164,6 +164,12 @@ describe("ensureInstalled", () => {
     expect(out.ok && out.notes.join(" ")).toMatch(/restored.*package\.json/);
   });
 
+  it("leaves a new file that a stopped run left staged: the commit does not hold it, so there is nothing to put back", async () => {
+    const { deps, restored, input } = setup({ dirty: ["A  src/new.test.ts", "AM src/other.test.ts", " M package.json"] });
+    expect((await ensureInstalled(deps, input)).ok).toBe(true);
+    expect(restored).toEqual([[input.commit, ["package.json"]]]);
+  });
+
   it("leaves the files a tests step staged or changed before the install, and writes the stamp", async () => {
     const before = ["A  new.test.ts", " M old.test.ts"];
     const { deps, runs, restored, input } = setup({ dirtyBefore: before, dirty: before });

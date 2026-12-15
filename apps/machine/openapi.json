@@ -4887,6 +4887,12 @@
               },
               "branch": {
                 "type": "string"
+              },
+              "pending": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
               }
             },
             "required": [
@@ -5629,6 +5635,7 @@
               "no_answer",
               "split",
               "cancelled",
+              "alert_closed",
               null
             ]
           },

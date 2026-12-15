@@ -4,6 +4,7 @@ import type { TaskDiff, TaskDiffFile } from "@hardness/contracts";
 
 import type { ExecResult } from "@hardness/application/shared";
 import { at } from "./machine-repo.ts";
+import { branchBase } from "./worktree.ts";
 import { BASE_REF, HOST_GIT, isBranchName } from "@hardness/domain/shared";
 
 export type GitExec = (command: string, args: string[]) => Promise<ExecResult>;
@@ -60,7 +61,7 @@ function parseNameStatus(text: string): Array<{ path: string; status: TaskDiffFi
     });
 }
 
-/** The ref the branch is diffed against: origin's default branch, else `main`, else the repo's own HEAD. */
+/** The ref the branch is diffed against: origin's default branch, else `main`, else the branch's base in the repository. */
 async function baseRef(exec: GitExec, worktreePath: string, repoPath: string | null): Promise<string | null> {
   const work = (...args: string[]) => exec("git", [...HOST_GIT, ...at(worktreePath), ...args]);
   // A stacked card is shown against its parent's branch, as it was cut: its own change only.
@@ -76,13 +77,8 @@ async function baseRef(exec: GitExec, worktreePath: string, repoPath: string | n
   }
   const main = await work("rev-parse", "--verify", "--quiet", "main");
   if (main.code === 0) return "main";
-  if (!repoPath) return null;
-  const repoHead = await exec("git", [...HOST_GIT, "-C", repoPath, "rev-parse", "HEAD"]);
-  const sha = repoHead.code === 0 ? repoHead.stdout.trim() : "";
-  if (!sha) return null;
-  // The card's repository holds only its own history: bring the repository's HEAD over (a read of the repository).
-  if ((await work("cat-file", "-e", `${sha}^{commit}`)).code !== 0) await work("fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--end-of-options", repoPath, sha);
-  return sha;
+  // Else where the card left the repository, as Build and Verify read it: the repository's HEAD, or its remote's tip when that checkout is behind.
+  return repoPath ? branchBase(worktreePath, repoPath, exec) : null;
 }
 
 /**

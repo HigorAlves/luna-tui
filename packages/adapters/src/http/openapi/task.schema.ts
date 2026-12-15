@@ -121,7 +121,7 @@ const CardFieldsShape = {
       grants: z.array(z.object({ at: z.string(), usd: z.number(), spentUsd: z.number(), by: z.literal("person") })).optional(),
     })
     .optional(),
-  base: z.object({ card: z.string(), branch: z.string() }).optional(),
+  base: z.object({ card: z.string(), branch: z.string(), pending: z.literal(true).optional() }).optional(),
   related: z.array(z.string()).optional(),
   reviewLinks: ReviewLinksSchema.optional(),
   mergedInto: z.string().optional(),
