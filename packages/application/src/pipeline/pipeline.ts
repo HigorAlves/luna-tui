@@ -1846,7 +1846,12 @@ export class Pipeline {
     const candidates = await this.reroute.candidates(task).catch(() => [] as RerouteCandidate[]);
     const to = homeFromTriage({ current: task.repoPath, candidates, named });
     if (!to) return;
-    if (task.worktreePath) await this.removeWorktree(task.id);
+    // The stage that named the repository has ended but the card is still in its state, so the API's removeWorktree (which refuses a card in a
+    // stage) is not the way: the checkout holds no commit of the card's own, and the git port removes it directly (GATHERAPP-6 crashed).
+    if (task.worktreePath && task.repoPath) {
+      await this.git.removeWorktree(task.repoPath, task.worktreePath).catch((error: unknown) => console.warn(`reroute ${id}: could not remove ${task.worktreePath}: ${error instanceof Error ? error.message : String(error)}`));
+      await this.log(id, "worktree.removed", { path: task.worktreePath });
+    }
     await this.store.updateTask(id, { repoPath: to.path, repo: await this.addressOf(to.path!), branch: null, worktreePath: null });
     await this.log(id, "card.rerouted", { from: task.repoPath, to: to.path, slug: to.slug, why });
   }

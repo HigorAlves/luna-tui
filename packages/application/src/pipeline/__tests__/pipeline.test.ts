@@ -157,6 +157,18 @@ describe("a card out of scope for its repository moves to another repository of 
     expect((await stagesRun(task.id)).slice(0, 2)).toEqual(["triage", "test_design"]);
   });
 
+  it("moves it the same way when triage left a checkout behind: the stage has ended, so the move does not wait on an abort (GATHERAPP-6 crashed)", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }] });
+    stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", repos: ["orchid/gatherapi"] } });
+    const task = await pipeline.createTask({ title: "Billing CSV export", criteria: ["the export matches QuickBooks"], repoPath: app });
+    await new PgTaskStore(db).updateTask(task.id, { worktreePath: join(app, ".wt", "triage") });
+    await pipeline.start(task.id);
+    const moved = await pipeline.get(task.id);
+    expect(moved).toMatchObject({ repoPath: api, worktreePath: null });
+    expect(moved.state).not.toBe("escalated");
+  });
+
   it("keeps the card where it is when triage names several of its board's repositories: the plan splits them", async () => {
     const { api, app } = dirs();
     pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }] });
