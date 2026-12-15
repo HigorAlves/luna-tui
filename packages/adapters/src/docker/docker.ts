@@ -15,6 +15,7 @@ import type { ServiceSpec } from "@hardness/contracts";
 import { GUARD_ANSWERS_MOUNT, type CredentialMount, type RunCredential } from "@hardness/application/shared";
 import { hostRedactor, secretRedactor } from "@hardness/domain/shared";
 import { CACHE_DIR } from "@hardness/domain/sandbox";
+import { BASE_SHA_ENV } from "@hardness/domain/verify";
 import type { SecretStore } from "@hardness/application/projects";
 import { type HostCapacity, fitToHost } from "@hardness/domain/shared";
 import { findCardNetwork, openCardNetwork } from "./egress.ts";
@@ -532,7 +533,7 @@ export async function execInSandbox(
 }
 
 /** An `exec` for the stages that run a project's checks: same signature as the host one,
- *  `cwd` is the worktree, and only HARDNESS_* env and the git identity (GIT_AUTHOR_*,
+ *  `cwd` is the worktree, and only HARDNESS_* env, LUNA_BASE_SHA and the git identity (GIT_AUTHOR_*,
  *  GIT_COMMITTER_*) reach the container. The cache volume is the repo's: task worktrees live
  *  at `<worktreesDir>/<repo>/task-…`, so the parent names it. */
 /** An egress list with `extra` names added; none, the list as it was. */
@@ -567,10 +568,12 @@ export function sandboxExecutor(
     // A caller that already chose the image for its whole stage hands it in (`image`): it is not resolved a second time.
     const image = options.image ?? (options.repoPath ? await images.imageOf(options.repoPath) : images.machine);
     const env: Record<string, string> = options.repoPath && images.containerEnvOf ? { ...(await images.containerEnvOf(options.repoPath)) } : {};
+    // The base commit of the card's change is the machine's own value (`LUNA_` is reserved against a repository's secrets): the repository's container env never sets it.
+    delete env[BASE_SHA_ENV];
     const identity: Record<string, string> = {};
     for (const [key, value] of Object.entries(options.env ?? {})) {
       if (typeof value !== "string") continue;
-      if (key.startsWith("HARDNESS_")) env[key] = value;
+      if (key.startsWith("HARDNESS_") || key === BASE_SHA_ENV) env[key] = value;
       if (key.startsWith("GIT_AUTHOR_") || key.startsWith("GIT_COMMITTER_")) identity[key] = value;
     }
     const gitIdentity =
