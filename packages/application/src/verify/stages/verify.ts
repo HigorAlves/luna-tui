@@ -50,7 +50,7 @@ const CHECK_NAMES = ["test", "lint", "typecheck"] as const;
 
 export interface VerifyDeps {
   /** Host git: the branch's base, diff and changed files, the repo's identity, the head. */
-  git: Pick<GitPort, "branchBase" | "branchDiffStat" | "changedPaths" | "diffText" | "gitIdentity" | "headCommit">;
+  git: Pick<GitPort, "branchBase" | "branchDiffStat" | "changedPaths" | "diffText" | "gitIdentity" | "headCommit" | "scopeStartOf">;
   /** The machine's disk: where the base answers are kept. */
   fs: Pick<FsPort, "baseAnswerStore">;
   /** Runs a check command in the runner image; null when there is no sandbox, and then no check runs: the repository's commands never run on the host. */
@@ -597,7 +597,10 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     }
     failed = failed.filter((r) => !flaky.some((f) => f.name === r.name));
     if (failed.length > 0 && baseline && task.repoPath && task.branch) {
-      const base = await (baseline.base ?? deps.git.branchBase)(cwd, task.repoPath).catch(() => null);
+      // The card's own start, as Build's sweep asks it (`sweepBaseOf`): where the person's checkout branch left the repository is another commit (DISCOVER-301).
+      const start = context.firstInputCommit;
+      const atStart = start && SHA.test(start) ? (worktree: string, repo: string) => deps.git.scopeStartOf(worktree, repo, start) : null;
+      const base = await (baseline.base ?? atStart ?? deps.git.branchBase)(cwd, task.repoPath).catch(() => null);
       if (base && SHA.test(base)) {
         baseSha = base;
         const cache: BaseAnswerCache = baseline.cache ?? deps.fs.baseAnswerStore(deps.stateDir).forRepo(task.repoPath);
