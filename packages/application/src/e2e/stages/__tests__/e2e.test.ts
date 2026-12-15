@@ -11,7 +11,7 @@ import type { Learned } from "@application/agents/decision-truth.ts";
 import { tagged } from "@application/agents/decision-truth.ts";
 import { waiverHash } from "@hardness/domain/e2e";
 import type { Decide } from "@application/verify/stages/check-decide.ts";
-import { detectWeb, e2eRunner, missingQaImageRunner, touchesRenderedSurface, webRoots } from "../e2e.ts";
+import { changedFilesSinceBase, detectWeb, e2eRunner, missingQaImageRunner, touchesRenderedSurface, webRoots } from "../e2e.ts";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import type { OpenAppInput } from "../../app-session.ts";
 import { parseLunaConfig } from "@hardness/domain/projects";
@@ -929,5 +929,19 @@ describe("the design parity review after the browser run (RFC 0013)", () => {
     // The audit reads the budget before and after its run; the review's own read comes third.
     const h = harness({ budgets: [fine, fine, spent], review: reviewed({ findings: [designFinding("blocker")], spentAfter: true }) });
     expect(await h.run()).toMatchObject({ outcome: "escalated", detail: { escalation: "design_budget" } });
+  });
+});
+
+describe("changedFilesSinceBase", () => {
+  it("lists the card's files from its start, not from the fork point of the branch the person has checked out", async () => {
+    const from: string[] = [];
+    const git = {
+      branchBase: async () => "0".repeat(40),
+      scopeStartOf: async (_w: string, _r: string, start: string) => start,
+      diffNameStatus: async (_p: string, base: string) => (from.push(base), "M\tweb/page.tsx"),
+    };
+    expect(await changedFilesSinceBase(git, "/wt", "/repo", "a".repeat(40))).toEqual(["web/page.tsx"]);
+    expect(await changedFilesSinceBase(git, "/wt", "/repo")).toEqual(["web/page.tsx"]);
+    expect(from).toEqual(["a".repeat(40), "0".repeat(40)]);
   });
 });

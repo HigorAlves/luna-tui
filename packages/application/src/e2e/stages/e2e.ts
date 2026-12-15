@@ -5,6 +5,7 @@ import { lstat, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { FsPort } from "@application/shared/ports/fs.ts";
+import { cardBaseOf } from "@application/shared/card-base.ts";
 import type { GitPort } from "@application/shared/ports/git.ts";
 import { A11yAuditAnswer, type CapturePlan, type DecisionOverrides, type Finding, type VerifyDesignReport, mergeDuplicateFindings, severityOf } from "@hardness/contracts";
 
@@ -67,7 +68,7 @@ export type AfterBrowserStep = (input: AfterBrowserInput) => Promise<AfterBrowse
 
 export interface E2eDeps {
   fs: Pick<FsPort, "copyRegularFile" | "readRegularFile">;
-  git: Pick<GitPort, "branchBase" | "diffNameStatus" | "headCommit">;
+  git: Pick<GitPort, "branchBase" | "diffNameStatus" | "headCommit" | "scopeStartOf">;
   /** Runs the e2e pack; `extra` names the one target the machine chose (the app it started), the network to join and the names to reach directly. */
   runPack: (context: StageContext, extra?: BrowserExtra & Partial<Pick<AgentExtra, "a11yLevel" | "parityPlan">>, pack?: "e2e" | "a11y_audit") => Promise<StageResult>;
   /** The designer agents (RFC 0013): the repo's settings, whether a person turned design off for the card, and the design budget. Absent, no audit runs. */
@@ -94,7 +95,7 @@ export interface E2eDeps {
   /** The web package dirs, relative ("" is the root); their src/ counts as rendered surface. */
   webRoots?: (worktreePath: string) => Promise<string[]>;
   /** Paths the task branch changed; null when the base is unknown (then the pack runs). */
-  changedFiles?: (worktreePath: string, repoPath: string | null) => Promise<string[] | null>;
+  changedFiles?: (worktreePath: string, repoPath: string | null, start?: string | null) => Promise<string[] | null>;
   /** The repo's config: `qa: none` means this repo never gets a browser run. */
   policy?: (repoPath: string | null) => Promise<Pick<Policy, "qa"> & { qaTargets?: Policy["qaTargets"]; factory?: { verify: { env_flake_retries: number } & Partial<Pick<Policy["factory"]["verify"], "e2e">> } }>;
   /** Runs e2e_failure_cause on a failed run; null (or absent) leaves a failure as it is. Read at call time. */
@@ -176,10 +177,10 @@ export async function detectWeb(fs: Pick<FsPort, "readRegularFile">, worktreePat
 
 export { touchesRenderedSurface };
 
-/** What the task branch changed since it forked, from git; null when that is unknown. */
-export async function changedFilesSinceBase(git: Pick<GitPort, "branchBase" | "diffNameStatus">, worktreePath: string, repoPath: string | null): Promise<string[] | null> {
+/** What the card changed since its start (else since its branch forked), from git; null when that is unknown. */
+export async function changedFilesSinceBase(git: Pick<GitPort, "branchBase" | "diffNameStatus" | "scopeStartOf">, worktreePath: string, repoPath: string | null, start?: string | null): Promise<string[] | null> {
   if (!repoPath) return null;
-  const base = await git.branchBase(worktreePath, repoPath);
+  const base = await cardBaseOf(git, worktreePath, repoPath, start);
   if (!base) return null;
   return (await git.diffNameStatus(worktreePath, base, "HEAD"))
     .split("\n")
@@ -189,7 +190,7 @@ export async function changedFilesSinceBase(git: Pick<GitPort, "branchBase" | "d
 
 export function e2eRunner(deps: E2eDeps): StageRunner {
   const detect = deps.detectWeb ?? ((worktreePath: string) => detectWeb(deps.fs, worktreePath));
-  const changed = deps.changedFiles ?? ((worktreePath: string, repoPath: string | null) => changedFilesSinceBase(deps.git, worktreePath, repoPath));
+  const changed = deps.changedFiles ?? ((worktreePath: string, repoPath: string | null, start?: string | null) => changedFilesSinceBase(deps.git, worktreePath, repoPath, start));
   const roots = deps.webRoots ?? ((worktreePath: string) => webRoots(deps.fs, worktreePath));
   return async (context) => {
     const worktree = context.task.worktreePath;
@@ -204,7 +205,7 @@ export function e2eRunner(deps: E2eDeps): StageRunner {
     }
     // A browser can only show what the change touched: a pure library or docs change on a
     // web repo has nothing to drive, and used to cost a QA run per attempt.
-    const files = await changed(worktree, context.task.repoPath ?? null);
+    const files = await changed(worktree, context.task.repoPath ?? null, context.firstInputCommit);
     if (files !== null && !touchesRenderedSurface(files, await roots(worktree))) {
       return { outcome: "pass", detail: { step: "e2e", skipped: true, reason: "the change touches no rendered surface", files } };
     }

@@ -108,7 +108,8 @@ export interface GitPort {
   pushRemote(run: GitRun, path: string, env?: NodeJS.ProcessEnv): Promise<PushRemote>;
 
   branchBase(worktreePath: string, repoPath: string): Promise<string | null>;
-  branchDiffStat(worktreePath: string, repoPath: string | null): Promise<{ added: number; removed: number } | null>;
+  /** Added and removed lines since `since` (the card's start), else since the branch's fork point. */
+  branchDiffStat(worktreePath: string, repoPath: string | null, since?: string): Promise<{ added: number; removed: number } | null>;
   changedPaths(worktreePath: string, repoPath: string): Promise<string[] | null>;
   dirtyFiles(path: string): Promise<string[]>;
   diffText(path: string, from: string, to: string): Promise<string>;

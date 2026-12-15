@@ -837,6 +837,19 @@ describe("agent stages through packs", () => {
     expect((seen!.input as unknown as StageInput).context.dependencyChanges).toBeUndefined();
   });
 
+  it("hands a pack the card's start as its base, not the fork point of the branch the person has checked out", async () => {
+    const start = git(repo, "rev-parse", "HEAD");
+    const asked: string[] = [];
+    const d = deps(fakeSandbox(output()));
+    const git2 = { ...d.git, branchBase: async () => "0".repeat(40), scopeStartOf: async (_w: string, _r: string, s: string) => (asked.push(s), s) };
+    await runAgent({ ...d, git: git2 }, { ...context("verifying"), firstInputCommit: start }, "verifying", {});
+    expect((seen!.input as unknown as StageInput).context.baseCommit).toBe(start);
+    expect(asked).toEqual([start]);
+    // With no start recorded, the branch's fork point is the base, as before.
+    await runAgent({ ...d, git: git2 }, context("verifying"), "verifying", {});
+    expect((seen!.input as unknown as StageInput).context.baseCommit).toBe("0".repeat(40));
+  });
+
   it("lets the caller name the base commit a pack reads its diff against (a fix round's verifying: only the delta)", async () => {
     const before = git(repo, "rev-parse", "HEAD");
     writeFileSync(join(repo, "later.txt"), "x\n");

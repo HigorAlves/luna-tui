@@ -629,6 +629,24 @@ describe("the commit the card's first implementing run started from", () => {
     expect(atVerify[0]).toBe("a".repeat(40));
   });
 
+  it("is handed to the browser stage too, so it picks the card's own files and not the default branch's", async () => {
+    const atE2e: Array<string | undefined> = [];
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => (await context.started?.({ container: "c", inputCommit: "a".repeat(40) }), { outcome: "pass" as const, detail: {} })
+          : stage === "e2e"
+            ? async (context) => (atE2e.push(context.firstInputCommit), stubs.runnerFor(stage)(context))
+            : stubs.runnerFor(stage),
+      { inline: true },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(atE2e[0]).toBe("a".repeat(40));
+  });
+
   it("follows a card the machine moved to the latest default branch before it had commits of its own: the newest run base under the branch's base", async () => {
     const seen: Array<string | undefined> = [];
     const [old, moved] = ["a".repeat(40), "b".repeat(40)];
