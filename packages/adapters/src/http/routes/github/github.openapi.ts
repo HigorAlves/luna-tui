@@ -54,6 +54,11 @@ export const PullRequestSchema = z
     actions: z.array(PrActionStateSchema).openapi({ description: "Each menu action in its order (ci_fix, address, review, merge, close) and why it can't run" }),
     headSha: z.string().nullable(),
     headCommittedAt: z.string().nullable(),
+    myReview: z
+      .object({ state: z.enum(["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"]), submittedAt: z.string() })
+      .nullable()
+      .openapi({ description: "The latest submitted review by the account that reads the PR; null when it has none" }),
+    updatedSinceMyReview: z.boolean().openapi({ description: "You reviewed it and its head commit is newer than that review; never true for your own PR or a draft" }),
     nodeId: z.string().nullable(),
     body: z.string().nullable(),
   })

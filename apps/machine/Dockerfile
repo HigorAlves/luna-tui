@@ -47,6 +47,8 @@ RUN apt-get update \
  && npm install -g "pnpm@${PNPM_VERSION}"
 
 COPY --from=docker:29-cli /usr/local/bin/docker /usr/local/bin/docker
+# A repository's own image (a devcontainer Dockerfile, a base's layer) is built with `docker build --progress`, which only BuildKit's buildx plugin knows.
+COPY --from=docker:29-cli /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
 
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./

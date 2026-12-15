@@ -56,7 +56,7 @@ describe("the planner's entities", () => {
   it("fills what a create leaves out, takes a client's id, and tells the stream", async () => {
     const w = world();
     const made = await w.create("project", { id: ID, name: "Luna", prefix: "luna" });
-    expect(made).toEqual({ id: ID, seq: 1, name: "Luna", prefix: "LUNA", hue: 0, repo: null, recipeId: null, archived: false, budgetUsd: null, client: null });
+    expect(made).toEqual({ id: ID, seq: 1, name: "Luna", prefix: "LUNA", hue: 0, repo: null, recipeId: null, active: true, archived: false, budgetUsd: null, client: null });
     expect(w.sent).toEqual([{ type: "entity.updated", entity: "project", id: ID, seq: 1, value: made }]);
     expect((await w.create("label", { name: "bug" })).id).toMatch(/^[0-9a-f-]{36}$/);
   });

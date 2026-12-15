@@ -22,6 +22,14 @@ export const GateAuto = z.object({
 });
 export type GateAuto = z.infer<typeof GateAuto>;
 
+/** What the gate_resolve decision did at a stop: ran it again, granted commands for one run, sent the card back to Plan, or left it to a person (why). */
+export const GateResolve = z.object({
+  action: z.enum(["retry", "grant", "replan", "person"]),
+  commands: z.array(z.string()).optional(),
+  why: z.string().optional(),
+});
+export type GateResolve = z.infer<typeof GateResolve>;
+
 /**
  * The fields of an escalation's gate. `options[0]` is the machine's suggestion, an instruction the next run can act on by itself; it is empty only when
  * nothing but a person can help. `auto: null` (or absent) means the gate waits for a person, and `autoOff` says why in a few words.
@@ -37,6 +45,8 @@ export const GatePayload = z.object({
   tried: z.array(z.string()).optional(),
   auto: GateAuto.nullable().optional(),
   autoOff: z.string().optional(),
+  /** What the gate_resolve decision did with this stop. On an open gate it is only ever `person`, with why: the gate waits for one. */
+  resolve: GateResolve.optional(),
 });
 export type GatePayload = z.infer<typeof GatePayload>;
 

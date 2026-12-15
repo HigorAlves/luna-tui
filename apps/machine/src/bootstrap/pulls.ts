@@ -71,6 +71,7 @@ export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWa
     send: (id, what, key) => m.pipeline.prWatch(id, what, key),
     // A review's resolved threads still resolved at the merge confirm the decisions that resolved them.
     onMerged: (card, source) => (card.route === "review" ? learnAtMerge({ stateDir: config.stateDir, truth: decisionTruth, github }, card.id, source.repo, source.number) : Promise.resolve()),
+    active: (repoPath) => m.repoActive(repoPath),
     policy: async (repoPath) => (repoPath ? (await policies.for(repoPath)).factory.review : FACTORY_DEFAULTS.review),
   });
   const prTasks = {

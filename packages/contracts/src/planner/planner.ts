@@ -97,6 +97,8 @@ export const PLANNER_FIELDS = {
     repo: RepoAddress.nullable().default(null),
     recipeId: z.uuid().nullable().default(null),
     archived: z.boolean().default(false),
+    /** Off: the machine starts no new work for the project. A project stored before this has none, and is on. */
+    active: z.boolean().default(true),
     /** Read-only here: `PUT /budgets/project/{id}` is its only writer. */
     budgetUsd: z.null().default(null),
     /** Luna's own data for the project (its choices for the sessions it starts), stored and never read by the machine (RFC 0015, B9, Addendum 1). */

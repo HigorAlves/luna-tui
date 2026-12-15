@@ -104,6 +104,19 @@ describe("RepoMap three levels down", () => {
 });
 
 describe("RepoMap two levels down", () => {
+  it("does not take a linked worktree of a checkout for the checkout", async () => {
+    const root = reposDir();
+    mkdirSync(join(root, "work"));
+    const real = gitRepo(join(root, "work"), "app", "https://github.com/o/app.git");
+    execFileSync("git", ["-C", real, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init"]);
+    // Sorts after `work`, so a scan that took the last match would pick it.
+    mkdirSync(join(root, "worktrees"));
+    execFileSync("git", ["-C", real, "worktree", "add", "-q", "-b", "wt", join(root, "worktrees", "graph")]);
+    const map = new RepoMap({ exec: processPort.exec, map: {}, reposDir: root });
+    expect(await map.resolve("o/app")).toBe(real);
+    expect(await map.checkouts()).toEqual([real]);
+  });
+
   it("finds a checkout in a folder of checkouts (projects/orc) but does not descend into a checkout", async () => {
     const root = reposDir();
     mkdirSync(join(root, "projects"));

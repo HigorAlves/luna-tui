@@ -22,6 +22,8 @@ export const Project = z.object({
   prefix: z.string().nullable(),
   hue: z.number().nullable(),
   recipeId: z.string().nullable(),
+  /** Off: the machine starts no new work for the project (no intake, no automatic run, no PR watch); its tickets stay. A person's own action still works. */
+  active: z.boolean(),
   /** The project's own fields' rev (the planner entity's `seq`): the `If-Match` of `PATCH /projects/{id}`. */
   rev: z.number().int(),
   /** Never a path. `linked`: the machine has a checkout of it; `cloned`: that checkout is one the machine cloned or was linked to through the API. */
@@ -46,6 +48,7 @@ export const ProjectEditInput = z.strictObject({
   prefix: z.string().trim().toUpperCase().regex(/^[A-Z][A-Z0-9]{0,9}$/, "must be 1 to 10 letters or digits, a letter first").optional(),
   hue: z.number().int().min(0).max(1000).optional(),
   recipeId: z.uuid().nullable().optional(),
+  active: z.boolean().optional(),
   client: ClientData.nullable().optional(),
 });
 export type ProjectEditInput = z.infer<typeof ProjectEditInput>;

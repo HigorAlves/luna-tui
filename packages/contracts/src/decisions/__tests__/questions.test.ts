@@ -3,7 +3,7 @@
 import { decisionEngines } from "../decision-defaults.ts";
 import { describe, expect, it } from "vitest";
 
-import { ENGINES, PACKS, SHIP_EVENT_CLASSES, eventClassOf, PACK_LIMITS, PlanContext, StageInput, answerSchema, applyPolicy, classificationLine, classificationOf, coverageGaps, riskLevelOf } from "../../index.ts";
+import { CHECK_COMMANDS, ENGINES, PACKS, SHIP_EVENT_CLASSES, eventClassOf, PACK_LIMITS, PlanContext, StageInput, answerSchema, applyPolicy, classificationLine, classificationOf, coverageGaps, riskLevelOf } from "../../index.ts";
 
 describe("the answer schema of a question set", () => {
   const schema = answerSchema({
@@ -123,6 +123,16 @@ describe("the plan stage's decision packs", () => {
     expect(Object.keys(PACKS.escalation_reason.policy)).toEqual(["reason"]);
     expect(PACKS.escalation_reason.policy.reason).toMatchObject({ proceed: 0.7 });
     expect(PACKS.escalation_reason.engines).toEqual({ ...decisionEngines("escalation_reason"), allowed: ["jev", "claude:haiku", "codex:luna"] });
+  });
+
+  it("gate_resolve chooses one action and one grantable command, on the built-in engines", () => {
+    expect(Object.keys(PACKS.gate_resolve.questions)).toEqual(["action", "command"]);
+    const action = PACKS.gate_resolve.questions.action!;
+    const command = PACKS.gate_resolve.questions.command!;
+    expect(action.type === "choice" && Object.keys(action.criteria)).toEqual(["retry", "grant", "replan", "person"]);
+    expect(command.type === "choice" && Object.keys(command.criteria)).toEqual([...CHECK_COMMANDS]);
+    expect(PACKS.gate_resolve.policy.action).toMatchObject({ proceed: 0.7 });
+    expect(PACKS.gate_resolve.engines).toEqual({ ...decisionEngines("gate_resolve"), allowed: ["jev", "claude:haiku", "codex:luna"] });
   });
 
   it("red_check asks whether the red is for the right reason and the test asserts the behaviour; scope_check asks six yes/no questions over the facts", () => {

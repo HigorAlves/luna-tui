@@ -4,7 +4,7 @@
 import { FACTORY_DEFAULTS, LunaConfig, type MachinePolicy, type PlannerItem, type Project, type ProjectEditInput, type ProjectSettingsView, type SettingsCheckResult, type SettingsIssue, secretNameProblem } from "@hardness/contracts";
 
 import { parseRepo } from "@hardness/domain/github";
-import { mergePatch } from "@hardness/domain/projects";
+import { isProjectActive, mergePatch } from "@hardness/domain/projects";
 import { policyOf, unknownKeysOf, validateLunaConfig } from "@hardness/domain/projects";
 import { PolicyParseError } from "@hardness/domain/projects";
 import { boundSandbox } from "@hardness/domain/shared";
@@ -154,7 +154,8 @@ export class Projects {
     const out: Project[] = [];
     for (const repo of [...repos].sort()) {
       const item = rows.find((row) => typeof row.repo === "string" && row.repo.toLowerCase() === repo)!;
-      out.push(await this.view(item, paths.get(repo) ?? null, remembered));
+      // A checkout only the scan of the repositories folder knows is not in `checkouts` (links and the map): ask for it by address, as `where` does.
+      out.push(await this.view(item, paths.get(repo) ?? (await this.deps.checkoutOf(repo)), remembered));
     }
     return out;
   }
@@ -274,6 +275,7 @@ export class Projects {
       prefix: typeof item.prefix === "string" ? item.prefix : null,
       hue: typeof item.hue === "number" ? item.hue : null,
       recipeId: typeof item.recipeId === "string" ? item.recipeId : null,
+      active: isProjectActive(item),
       rev: item.seq,
       checkout: { linked: path !== null, cloned: path !== null && remembered.has(path) },
       settings: { rev: row?.rev ?? 0, source: row ? wireSource(row.source) : "none", importedAt: row?.importedAt ?? null },

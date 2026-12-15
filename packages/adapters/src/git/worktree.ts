@@ -747,10 +747,13 @@ export async function revertCommit(path: string, sha: string): Promise<void> {
   await execOrThrow("git", [...HOST_GIT, ...at(path), "-c", "commit.gpgsign=false", "revert", "--no-edit", sha]);
 }
 
-/** Puts `files` back as they are at `ref`, leaving HEAD alone (undo with resetWorktree). */
+/** Puts `files` back as they are at `ref`, leaving HEAD alone (undo with resetWorktree). A path that is not at `ref` (a new file) has nothing to go back to: it stays. */
 export async function restoreFiles(path: string, ref: string, files: string[]): Promise<void> {
   assertNoNestedRepository(path);
-  await execOrThrow("git", [...HOST_GIT, ...at(path), "checkout", ref, "--", ...files]);
+  if (files.length === 0) return;
+  const present = (await execOrThrow("git", [...HOST_GIT, ...at(path), "ls-tree", "-r", "--name-only", "-z", ref, "--", ...files])).split("\0").filter(Boolean);
+  if (present.length === 0) return;
+  await execOrThrow("git", [...HOST_GIT, ...at(path), "checkout", ref, "--", ...present]);
 }
 
 /** What files nobody ignored may weigh together before the machine will stage them: 200 MiB. A package manager's store, a build's output or a download in a folder the repo does not ignore is

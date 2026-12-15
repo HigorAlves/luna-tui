@@ -26,7 +26,7 @@ import { TicketChatAnswer } from "../ticket/ticket-chat.ts";
 import { FactProposal, ProjectContextSection } from "../economy/economy.ts";
 import { SlackCategory, SlackPriority } from "../slack/slack.ts";
 import { SplitChild } from "../plan/split.ts";
-import { AGENT_ESCALATION_REASONS, CodeMapAnswer, EscalationReason, Finding, LunaConfig, PackId, Risk, Slice, type TaskClassification, TestCase, VerifyResult } from "../stage/stage.ts";
+import { AGENT_ESCALATION_REASONS, CHECK_COMMANDS, CodeMapAnswer, EscalationReason, Finding, LunaConfig, PackId, Risk, Slice, type TaskClassification, TestCase, VerifyResult } from "../stage/stage.ts";
 
 /** The agent roles. A pack names one; the runner looks its definition up by this. */
 export const AgentRole = z.enum([
@@ -599,7 +599,6 @@ export type Pack = AgentPack | DecisionPack;
 // the repo's history (status, show, log, diff, ls-files): they only read, the guard refuses `--output`, and a
 // helper's read-only access keeps them, so a second opinion can compare against the base.
 const READ_ONLY: Partial<Access> = { read: true, skills: true, luna: ["step"], commands: ["cat", "ls", "head", "tail", "wc", "pwd", "echo", "git branch --show-current", "git rev-parse", "git status", "git show", "git log", "git diff", "git ls-files", "graphify query", "graphify explain", "graphify path", "graphify affected", "graphify god-nodes"] };
-const CHECK_COMMANDS = ["npm", "pnpm", "yarn", "npx", "go", "cargo", "pip", "pytest", "make"];
 const LEDGER_TOOLS: LunaTool[] = ["slice_init", "slice_set", "slice_list", "decision_get"];
 /** The implementer's commands: what a pack that builds code may run beside reading. */
 const BUILD_COMMANDS = ["git add", "git commit", "git mv", "git rm", "git restore", "mv", "rm", "git diff", "git status", "git log", ...CHECK_COMMANDS];
@@ -813,6 +812,26 @@ const ESCALATION_REASON_QUESTIONS: QuestionSet = {
         return [reason, judge[reason] ? `${text}, ${judge[reason]}` : text];
       }),
     ),
+  },
+};
+
+/** What gate_resolve asks of a stop the machine may answer: what to do next. The machine checks the answer (packages/domain/src/pipeline/gate-resolve.ts):
+ *  a grant names one command of CHECK_COMMANDS for one run, a new plan needs the repo's `wide`, and anything else goes to a person. */
+const GATE_RESOLVE_QUESTIONS: QuestionSet = {
+  action: {
+    type: "choice",
+    instructions: "A Build run stopped. Read the stop reason, the summary, the facts from the machine and the last failing output. Choose what lets the next run go on without a person.",
+    criteria: {
+      retry: "the cause was passing (a network blip, a flaky test, a run that ended early): the same run will likely pass",
+      grant: "the run was denied a shell command it needed (a tool call refused, a command not allowed), and that command is one in the command list",
+      replan: "the plan is wrong: a step names a file or module that does not exist, or the steps contradict the code",
+      person: "anything else: a credential, a host, a budget, a decision about the product, or the evidence does not say",
+    },
+  },
+  command: {
+    type: "choice",
+    instructions: "If the action is grant: which command did the run need? Otherwise choose the command the run used last.",
+    criteria: Object.fromEntries(CHECK_COMMANDS.map((command) => [command, `\`${command}\``])),
   },
 };
 
@@ -1193,11 +1212,11 @@ const CAPACITY_CHECK_QUESTIONS: QuestionSet = {
 };
 
 /** The packs a decision model answers; every other pack is a role's or a script's. */
-type DecisionPackId = "triage_signals" | "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "escalation_reason" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_safety" | "guard_judge" | "ticket_assess" | "ticket_recommend" | "conversation_assess" | "conversation_relation" | "loop_judge" | "pr_link" | "breach_assess" | "capacity_check" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised";
+type DecisionPackId = "triage_signals" | "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "escalation_reason" | "gate_resolve" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_safety" | "guard_judge" | "ticket_assess" | "ticket_recommend" | "conversation_assess" | "conversation_relation" | "loop_judge" | "pr_link" | "breach_assess" | "capacity_check" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised";
 
 // The engines of a decision pack come from decision-defaults.ts: the file the scorecard writes, else Jev with a small Claude model behind it.
 
-const planDecision = (id: "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "escalation_reason" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_safety" | "guard_judge" | "ticket_assess" | "ticket_recommend" | "conversation_assess" | "conversation_relation" | "loop_judge" | "pr_link" | "breach_assess" | "capacity_check" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised", questions: QuestionSet): DecisionPack => ({
+const planDecision = (id: "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "escalation_reason" | "gate_resolve" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_safety" | "guard_judge" | "ticket_assess" | "ticket_recommend" | "conversation_assess" | "conversation_relation" | "loop_judge" | "pr_link" | "breach_assess" | "capacity_check" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised", questions: QuestionSet): DecisionPack => ({
   id,
   kind: "decision",
   questions,
@@ -2215,6 +2234,7 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
   red_check: { ...planDecision("red_check", RED_CHECK_QUESTIONS) },
   scope_check: { ...planDecision("scope_check", SCOPE_CHECK_QUESTIONS) },
   escalation_reason: { ...planDecision("escalation_reason", ESCALATION_REASON_QUESTIONS) },
+  gate_resolve: { ...planDecision("gate_resolve", GATE_RESOLVE_QUESTIONS) },
   // Verify's decisions: each reads a check context, one call, no worktree.
   finding_classify: { ...planDecision("finding_classify", FINDING_CLASSIFY_QUESTIONS) },
   // The PR review's decision on a helper's finding the main reviewer did not make: real, or dropped.

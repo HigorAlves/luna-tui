@@ -30,6 +30,7 @@ export const CONTEXT_OF = {
   red_check: { key: "check", schema: CheckContext },
   scope_check: { key: "check", schema: CheckContext },
   escalation_reason: { key: "check", schema: CheckContext },
+  gate_resolve: { key: "check", schema: CheckContext },
   finding_classify: { key: "check", schema: CheckContext },
   finding_confirm: { key: "check", schema: CheckContext },
   thread_settle: { key: "check", schema: CheckContext },

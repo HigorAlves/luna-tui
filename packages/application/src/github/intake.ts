@@ -41,6 +41,8 @@ export interface GitHubIntakeOptions {
   /** The ticket machine. With it, unless `ticketsAuto` says the repo keeps the old behaviour, an issue is held as a ticket with drafts: no comment, no card, until a tap. */
   tickets?: TicketIntake | null;
   /** Whether the repo has `tickets.auto: on`; absent, off. */
+  /** Whether the repository's project is on (`owner/name`); one that is off is not read. Absent, always. */
+  active?: (repo: string) => Promise<boolean>;
   ticketsAuto?: (repoPath: string | null) => Promise<boolean>;
 }
 
@@ -106,6 +108,7 @@ export class GitHubIntake {
     for (const repo of this.options.repos) {
       if (pass.ended) return;
       try {
+        if (this.options.active && !(await this.options.active(repo).catch(() => true))) continue;
         await this.pollRepo(repo, pass, github);
       } catch (error) {
         if (isFenced(error)) return;

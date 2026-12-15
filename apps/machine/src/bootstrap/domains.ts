@@ -38,6 +38,7 @@ function githubLoops(m: Machine): { loops: DomainLoop[]; intake: GitHubIntake } 
     get intervalMs() {
       return poll.intervalMs;
     },
+    active: async (repo) => m.repoActive(await repoMap.resolve(repo)),
     resolveRepo: (repo) => repoMap.resolve(repo), classifier, tickets: ticketMachine, ticketsAuto: async (repoPath) => (await policies.for(repoPath)).factory.tickets.auto === "on" });
   const loops = [
     // With no credential the list says so: it is polled all the same.

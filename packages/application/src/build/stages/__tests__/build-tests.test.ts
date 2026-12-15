@@ -780,6 +780,28 @@ describe("a red that fails only because the code the plan creates is not there y
   });
 });
 
+describe("a test file under .github/ that the approved plan names", () => {
+  const path = ".github/scripts/notify.test.sh";
+  const shellTagged = { nameStatus: `A\t${path}`, diff: [`diff --git a/${path} b/${path}`, "--- /dev/null", `+++ b/${path}`, "@@ -0,0 +1 @@", "+# @scenario:S1"].join("\n") };
+  const planning = (touchpoints: string[]) =>
+    gate({
+      plan: { goal: "g", steps: [{ title: "Alert on a failed refresh", est_loc: 40, touchpoints, acceptance: ["a"] }], acceptance_criteria: [{ id: "C1", text: "c1" }], out_of_scope: [], assumptions: [], rollback: "r", version: 3 },
+      cases: [{ id: "S1", title: "one", criterion: "c1", criterion_ref: "C1", approach: "a" }],
+    });
+
+  it("is the scenario's test when the plan a person approved names it", async () => {
+    const f = fakes([shellTagged]);
+    await buildTestsStep(f.deps)(context([planning([".github/scripts/notify.sh", path])]));
+    expect(f.calls).toEqual(["writer", "commit", "checkpoint:red", "implement", "sweep"]);
+  });
+
+  it("is still the control plane when the plan does not name it", async () => {
+    const f = fakes([shellTagged, shellTagged, shellTagged]);
+    const result = await buildTestsStep(f.deps)(context([planning([".github/scripts/notify.sh"])]));
+    expect(result).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining(`not ${path}`) } });
+  });
+});
+
 describe("what the writer is told when a test is rejected", () => {
   const withThen = gate({
     plan: { goal: "g", steps: [{ title: "Search", est_loc: 80, touchpoints: ["web/search.ts"], acceptance: ["a"] }], acceptance_criteria: [{ id: "C1", text: "c1" }], out_of_scope: [], assumptions: [], rollback: "r", version: 3 },

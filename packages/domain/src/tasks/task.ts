@@ -325,6 +325,17 @@ export class StaleGateError extends Error {
   }
 }
 
+/** An edit of the drafted PR review that cannot be applied: `edits_need_approval` (not an approval), `no_review_to_edit` (the gate carries no review), `unknown_thread` (a reply to a thread the draft has none for). */
+export class ReviewEditError extends Error {
+  constructor(
+    readonly code: "edits_need_approval" | "no_review_to_edit" | "unknown_thread",
+    message: string,
+  ) {
+    super(message);
+    this.name = "ReviewEditError";
+  }
+}
+
 /** A rejection anywhere but the plan gate: only a plan is rejected, and only while it waits. */
 export class RejectNotAllowedError extends Error {
   constructor(id: string, state: string) {

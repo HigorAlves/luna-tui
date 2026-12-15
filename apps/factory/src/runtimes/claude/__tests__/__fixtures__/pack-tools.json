@@ -376,7 +376,8 @@
       "Bash(cargo:*)",
       "Bash(pip:*)",
       "Bash(pytest:*)",
-      "Bash(make:*)"
+      "Bash(make:*)",
+      "Bash(bash:*)"
     ]
   },
   "ui_design": {
@@ -437,7 +438,8 @@
       "Bash(cargo:*)",
       "Bash(pip:*)",
       "Bash(pytest:*)",
-      "Bash(make:*)"
+      "Bash(make:*)",
+      "Bash(bash:*)"
     ],
     "tools": [
       "Read",
@@ -507,7 +509,8 @@
       "Bash(cargo:*)",
       "Bash(pip:*)",
       "Bash(pytest:*)",
-      "Bash(make:*)"
+      "Bash(make:*)",
+      "Bash(bash:*)"
     ],
     "tools": [
       "Read",
@@ -830,6 +833,7 @@
       "Bash(pip:*)",
       "Bash(pytest:*)",
       "Bash(make:*)",
+      "Bash(bash:*)",
       "Bash(git rm:*)",
       "Bash(git -C /work rm:*)",
       "Bash(git mv:*)",
@@ -1317,6 +1321,7 @@
       "Bash(pip:*)",
       "Bash(pytest:*)",
       "Bash(make:*)",
+      "Bash(bash:*)",
       "mcp__luna__scenario_red"
     ],
     "tools": [
