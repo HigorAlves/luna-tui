@@ -631,6 +631,35 @@ describe("Build's tests step", () => {
     expect(f.implemented[0]).toMatchObject({ scopeBase: "def5678", scenarioTests: [{ scenario: "S1", file: "web/cart.test.ts" }] });
   });
 
+  it("follows a tests commit the machine's own rebase replayed (DISCOVER-301): the one copy on the card's start is used, logged and recorded, not head_moved", async () => {
+    const rows: Array<[string, Record<string, unknown>]> = [];
+    const git = { ...fakes([tagged("S1")]).deps.git, readCommit: async (_w: string, sha: string) => (sha === "abc0001" ? recordedCommit("base1") : null), rebasedCopy: async (_w: string, sha: string, base: string) => (sha === "def5678" && base === "base1" ? "abc0001" : null) };
+    const f = fakes([tagged("S1")], { git });
+    const result = await buildTestsStep(f.deps)(context([v2], { testsCommit: "def5678", firstInputCommit: "base1", emit: async (kind: string, payload: Record<string, unknown>) => void rows.push([kind, payload]) }));
+    expect(f.calls).toEqual(["implement", "sweep"]);
+    expect(f.implemented[0]).toMatchObject({ scopeBase: "abc0001" });
+    expect(result.detail).toMatchObject({ testsStep: { status: "committed", commit: "abc0001" } });
+    expect(rows).toContainEqual(["build.tests_commit_remapped", { from: "def5678", to: "abc0001" }]);
+  });
+
+  it("follows the copy too when the old tests commit can still be read but sits on the old start (DISCOVER-300)", async () => {
+    const rows: Array<[string, Record<string, unknown>]> = [];
+    const git = { ...fakes([tagged("S1")]).deps.git, readCommit: async (_w: string, sha: string) => (sha === "abc0001" ? recordedCommit("base1") : sha === "def5678" ? recordedCommit("base0") : null), rebasedCopy: async (_w: string, sha: string, base: string) => (sha === "def5678" && base === "base1" ? "abc0001" : null) };
+    const f = fakes([tagged("S1")], { git });
+    const result = await buildTestsStep(f.deps)(context([v2], { testsCommit: "def5678", firstInputCommit: "base1", emit: async (kind: string, payload: Record<string, unknown>) => void rows.push([kind, payload]) }));
+    expect(f.calls).toEqual(["implement", "sweep"]);
+    expect(result.detail).toMatchObject({ testsStep: { status: "committed", commit: "abc0001" } });
+    expect(rows).toContainEqual(["build.tests_commit_remapped", { from: "def5678", to: "abc0001" }]);
+  });
+
+  it("stays head_moved when the copy of the tests commit does not sit on the card's start: a person moved the branch", async () => {
+    const git = { ...fakes([tagged("S1")]).deps.git, readCommit: async (_w: string, sha: string) => (sha === "abc0001" ? recordedCommit("elsewhere") : null), rebasedCopy: async () => "abc0001" };
+    const f = fakes([tagged("S1")], { git });
+    const result = await buildTestsStep(f.deps)(context([v2], { testsCommit: "def5678", firstInputCommit: "base1" }));
+    expect(f.calls).toEqual([]);
+    expect(result).toMatchObject({ outcome: "escalated", detail: { escalation: "head_moved" } });
+  });
+
   it("escalates head_moved when the recorded tests commit is no longer on the branch: the writer never runs on a HEAD the container moved", async () => {
     const g = fakes([tagged("S1")], { git: { ...fakes([tagged("S1")]).deps.git, readCommit: async () => null } });
     const result = await buildTestsStep(g.deps)(context([v2], { testsCommit: "def5678", firstInputCommit: "base0" }));

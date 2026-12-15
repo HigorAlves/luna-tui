@@ -596,6 +596,28 @@ describe("the tests commit a later run of the card may trust", () => {
     // The newest finish row with a sha wins; a malformed one is ignored.
     expect(seen[2]).toBe("abc1234def");
   });
+
+  it("hands the next run the copy the machine's own rebase made of the tests commit, even when a later finish row still names the old sha (DISCOVER-301)", async () => {
+    const seen: Array<string | undefined> = [];
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => {
+              seen.push(context.testsCommit);
+              // The second run moves the card onto the latest default branch: its tests commit is replayed under a new sha.
+              if (seen.length === 2) await context.emit?.("card.on_latest_default", { from: "f".repeat(40), to: "e".repeat(40), base: "d".repeat(40), testsFrom: "abc1234def", testsCommit: "c0ffee1234" });
+              return { outcome: "fail" as const, detail: { testsStep: { status: "committed", commit: "abc1234def" } } };
+            }
+          : stubs.runnerFor(stage),
+      { inline: true, policies: previewOn, hasConfig: () => true },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen[1]).toBe("abc1234def");
+    expect(seen[2]).toBe("c0ffee1234");
+  });
 });
 
 describe("the commit the card's first implementing run started from", () => {

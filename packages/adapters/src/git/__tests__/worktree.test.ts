@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { ensureClone } from "../clone.ts";
 import { machineGitDir } from "../machine-repo.ts";
-import { sweepBaseOf, refuseHugeUntracked, UNTRACKED_LIMIT, changedSince, commitsSince, currentBranch, dirtyFiles, headCommit, stagePending, readCommitDiff, branchBase, commitAll, defaultHead, checkoutHead, ensureCleanCheckout, graphCheckoutPath, isAncestor,  intakeCheckoutPath, onDefaultBranch, commitFiles, ownedWorkspace, prWorktreePath, workspaceFor } from "../worktree.ts";
+import { rebasedCopy, sweepBaseOf, refuseHugeUntracked, UNTRACKED_LIMIT, changedSince, commitsSince, currentBranch, dirtyFiles, headCommit, stagePending, readCommitDiff, branchBase, commitAll, defaultHead, checkoutHead, ensureCleanCheckout, graphCheckoutPath, isAncestor,  intakeCheckoutPath, onDefaultBranch, commitFiles, ownedWorkspace, prWorktreePath, workspaceFor } from "../worktree.ts";
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], {
@@ -597,5 +597,35 @@ describe("commitFiles", () => {
     wgit(root, "commit", "-q", "-m", "one");
     const one = wgit(root, "rev-parse", "HEAD");
     expect(await commitFiles(root, from, "HEAD")).toEqual([{ sha: one, files: ["plain.txt", "src/ui/Botão.tsx"] }]);
+  });
+});
+
+describe("rebasedCopy", () => {
+  it("finds the one commit a rebase replayed from a tests commit, by its change, and nothing for a commit the branch never replayed", async () => {
+    const root = workspaceWith("rebased-");
+    const start = wgit(root, "rev-parse", "HEAD");
+    writeFileSync(join(root, "cart.test.ts"), "it('S1', () => {})\n");
+    wgit(root, "add", "-A");
+    wgit(root, "commit", "-q", "-m", "test(abcdef12): scenarios");
+    const tests = wgit(root, "rev-parse", "HEAD");
+    writeFileSync(join(root, "cart.ts"), "export const cart = 1\n");
+    wgit(root, "add", "-A");
+    wgit(root, "commit", "-q", "-m", "feat: cart");
+    // The default branch moves; the card is replayed onto it, as the machine's move to the latest default branch does.
+    wgit(root, "checkout", "-q", "-b", "develop", start);
+    writeFileSync(join(root, "other.txt"), "someone else's work\n");
+    wgit(root, "add", "-A");
+    wgit(root, "commit", "-q", "-m", "develop moves");
+    const newBase = wgit(root, "rev-parse", "HEAD");
+    wgit(root, "checkout", "-q", "main");
+    wgit(root, "rebase", "-q", newBase);
+
+    const copy = await rebasedCopy(root, tests, newBase);
+    expect(copy).not.toBeNull();
+    expect(copy).not.toBe(tests);
+    expect(wgit(root, "rev-parse", `${copy}^`)).toBe(newBase);
+    // A commit with a change the branch does not hold has no copy.
+    expect(await rebasedCopy(root, start, newBase)).toBeNull();
+    rmSync(root, { recursive: true, force: true });
   });
 });

@@ -1996,6 +1996,8 @@ describe("a writable run starts from the latest default branch", () => {
     expect(moves).toHaveLength(1);
     expect(ctx.firstInputCommit).toBe(latest);
     expect(ctx.testsCommit).toBe(replayedTests);
+    // Logged, so a later run that reads an older finish row still finds the copy (DISCOVER-301).
+    expect(rows).toContainEqual(["card.on_latest_default", expect.objectContaining({ base: latest, testsFrom: "c".repeat(40), testsCommit: replayedTests })]);
   });
 
   it("does the same on the first run, before the machine has recorded where the card started", async () => {

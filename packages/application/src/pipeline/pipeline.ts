@@ -39,6 +39,7 @@ import type { GitPort } from "@application/shared/ports/git.ts";
 import type { SandboxPort } from "@application/shared/ports/sandbox.ts";
 import { releaseWorktree } from "./worktree-release.ts";
 import type { Credentials } from "@application/shared/ports/credentials.ts";
+import { followTestsCommit } from "@application/shared/latest-default.ts";
 import { type RunSpan, type Telemetry, noTelemetry } from "@application/agents/telemetry.ts";
 import { type DecisionTruth, QUESTIONS_OF, escalationResumedTruth, findingTruth, planTruth, sizeTruth, triageConfirmTruth, triageEditTruth, triageOutcomeTruth, worthLearningTruth } from "@application/agents/decision-truth.ts";
 import { fallbackCandidates } from "@hardness/domain/agents";
@@ -4692,9 +4693,20 @@ export class Pipeline {
     for (const finished of await this.store.findFinishedEvents(id)) {
       if (finished.payload.stage !== "implementing") continue;
       const commit = objectOf(objectOf(finished.payload.detail)?.testsStep)?.commit;
-      if (typeof commit === "string" && /^[0-9a-f]{7,64}$/.test(commit)) return commit;
+      if (typeof commit === "string" && /^[0-9a-f]{7,64}$/.test(commit)) return followTestsCommit(commit, await this.testsRenamesOf(id));
     }
     return undefined;
+  }
+
+  /** The renames of the tests commit the machine logged when it replayed the card (a move onto the latest default branch, the sweep's rebase, a
+   *  remap in the tests step), oldest first. A finish row written during the run that moved may still name the old sha (DISCOVER-301). */
+  private async testsRenamesOf(id: string): Promise<Array<{ from: string; to: string }>> {
+    const sha = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{7,64}$/.test(v);
+    return (await this.events(id)).flatMap((e) => {
+      if (e.kind === "card.on_latest_default" || e.kind === "build.rebased_on_default") return sha(e.payload.testsFrom) && sha(e.payload.testsCommit) ? [{ from: e.payload.testsFrom, to: e.payload.testsCommit }] : [];
+      if (e.kind === "build.tests_commit_remapped") return sha(e.payload.from) && sha(e.payload.to) ? [{ from: e.payload.from, to: e.payload.to }] : [];
+      return [];
+    });
   }
 
   /** Build's budget now, counted from the last fresh budget: whether it is spent and the minutes left. Read between the fix runs of a failed sweep. */

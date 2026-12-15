@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { onLatestDefault, type LatestDefaultDeps } from "../latest-default.ts";
+import { followTestsCommit, onLatestDefault, type LatestDefaultDeps } from "../latest-default.ts";
 
 const OLD = "a".repeat(40);
 const TIP = "b".repeat(40);
@@ -53,5 +53,18 @@ describe("onLatestDefault", () => {
       const out = await onLatestDefault({ hasTestsCommit: false }, deps);
       expect(out).toEqual({ stays: expect.stringMatching(why) });
     }
+  });
+});
+
+describe("followTestsCommit", () => {
+  it("follows the recorded tests commit through every rename a move or a remap logged, in order", () => {
+    const renames = [{ from: "t1", to: "t2" }, { from: "x", to: "y" }, { from: "t2", to: "t3" }];
+    expect(followTestsCommit("t1", renames)).toBe("t3");
+    expect(followTestsCommit("t2", renames)).toBe("t3");
+  });
+
+  it("keeps a commit no rename names, and stops on a loop", () => {
+    expect(followTestsCommit("t9", [{ from: "t1", to: "t2" }])).toBe("t9");
+    expect(followTestsCommit("a", [{ from: "a", to: "b" }, { from: "b", to: "a" }])).toMatch(/^[ab]$/);
   });
 });

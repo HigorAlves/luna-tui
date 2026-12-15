@@ -93,7 +93,7 @@ import { hostBaselineWorkspace, hostFreshWorkspace, publishBranch } from "@hardn
 import { at } from "@hardness/adapters/git";
 import { repoPrivateOf } from "@hardness/application/e2e";
 import { commitFiles, rebaseOntoDefault } from "@hardness/adapters/git";
-import { probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, sweepBaseOf, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "@hardness/adapters/git";
+import { probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, sweepBaseOf, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, rebasedCopy, resetWorktree, stagePending } from "@hardness/adapters/git";
 import { checkpointPush } from "@hardness/application/pipeline";
 import { judgeRedCheck } from "@hardness/application/build";
 import { type SweepOutcome, runChecks, runSweep, sweepMemoriesOf } from "@hardness/application/verify";
@@ -630,8 +630,11 @@ export async function buildRealStages(
           if (moved) {
             // The rest of the run, and later runs through the event (Pipeline.firstInputCommitOf), count the card's changes from the new base.
             context.firstInputCommit = moved.base;
+            const testsFrom = context.testsCommit;
             if (context.testsCommit && moved.testsCommit) context.testsCommit = moved.testsCommit;
-            await context.emit?.("build.rebased_on_default", { from: moved.from, to: moved.to, base: moved.base, why: "base red" }).catch(() => {});
+            // The rename of the tests commit is logged, so a later run finds the copy (Pipeline.testsCommitOf).
+            const renamed = testsFrom && moved.testsCommit ? { testsFrom, testsCommit: moved.testsCommit } : {};
+            await context.emit?.("build.rebased_on_default", { from: moved.from, to: moved.to, base: moved.base, why: "base red", ...renamed }).catch(() => {});
             return sweepCard(context, false);
           }
         }
@@ -659,6 +662,7 @@ export async function buildRealStages(
         },
         reset: resetWorktree,
         readCommit: readCommitDiff,
+        rebasedCopy,
         branch: currentBranch,
       },
     }),

@@ -890,6 +890,29 @@ export async function stagePending(path: string, base: string, options: { untrac
   return { nameStatus, diff, modes: modesOf(raw), testRegions: await rustRegionsOf(path, rustFilesOf(nameStatus, "after"), ""), testRegionsBefore: await rustRegionsOf(path, rustFilesOf(nameStatus, "before"), base) };
 }
 
+/** The change a commit made, with what a rebase moves left out (blob ids on `index` lines, hunk line numbers): two commits with the same text here
+ *  are the same change, as `git patch-id` would say. Null when `rev` is unknown. */
+async function changeOf(path: string, rev: string): Promise<string | null> {
+  const out = await exec("git", [...HOST_GIT, ...at(path), "show", "--no-color", "--no-ext-diff", "--format=", rev]);
+  if (out.code !== 0) return null;
+  return out.stdout.split("\n").filter((l) => !l.startsWith("index ")).map((l) => (l.startsWith("@@") ? "@@" : l)).join("\n");
+}
+
+/** The one commit in `base..HEAD` of `path` with the same change as `sha`: the copy a rebase replayed (the machine's own move onto the latest default
+ *  branch). Null when `sha` or `base` is not a sha, `sha` is unknown, or no commit or several match. */
+export async function rebasedCopy(path: string, sha: string, base: string): Promise<string | null> {
+  if (!/^[0-9a-f]{7,64}$/.test(sha) || !/^[0-9a-f]{7,64}$/.test(base)) return null;
+  const want = await changeOf(path, sha);
+  if (want === null || want.trim() === "") return null;
+  const listed = await exec("git", [...HOST_GIT, ...at(path), "rev-list", "--no-merges", `${base}..HEAD`]);
+  if (listed.code !== 0) return null;
+  const matches: string[] = [];
+  for (const commit of listed.stdout.split("\n").map((l) => l.trim()).filter(Boolean)) {
+    if ((await changeOf(path, commit)) === want) matches.push(commit);
+  }
+  return matches.length === 1 ? matches[0]! : null;
+}
+
 /** What the commit `sha` changed, only when it is an ancestor of HEAD (the machine's own tests commit, never one found by its subject); null otherwise. */
 export async function readCommitDiff(path: string, sha: string): Promise<{ nameStatus: string; diff: string; modes: Record<string, string>; testRegions: Record<string, Array<[number, number]>>; testRegionsBefore: Record<string, Array<[number, number]>>; parent: string } | null> {
   if (!/^[0-9a-f]{7,64}$/.test(sha)) return null;
