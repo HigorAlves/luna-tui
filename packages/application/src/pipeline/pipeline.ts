@@ -26,9 +26,9 @@ import { type BudgetInput, type CardFields, type TaskBudget, type ContextMissing
 import { type ContextDeps, contextSetup, correctionsOf } from "./context-setup.ts";
 import { type DedupAnswer, checkDuplicates } from "@application/github/intake-dedup.ts";
 import type { Candidate } from "@hardness/domain/shared";
-import { type DepFact, holdText, schedulable } from "@hardness/domain/pipeline";
+import { type DepFact, holdText, restackMove, schedulable } from "@hardness/domain/pipeline";
 import { type CardFieldsInput, MAX_FOLLOWERS, MAX_LINKS, appendSource, cardFieldsOf, cardOf, channelOf, mergeFields, stackFieldsOf, unmergeFields, withDemand } from "@hardness/domain/shared";
-import { approvedPlan, childRepoOf, splitFacts, validateChildRepos } from "@hardness/domain/pipeline";
+import { approvedPlan, childRepoOf, splitFacts, splitOutline, validateChildRepos } from "@hardness/domain/pipeline";
 import { namesSlack } from "@hardness/domain/slack";
 import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "@hardness/domain/pipeline";
 import { type RerouteCandidate, rerouteChoice, triageVerdicts } from "@hardness/domain/planning";
@@ -2081,7 +2081,40 @@ export class Pipeline {
       await tx.recordEvent({ taskId: task.id, kind: "card.released", payload: { base: verdict.base }, stageRunId: null });
       return false;
     });
+    if (!verdict.ok && verdict.reason === "diverging") await this.lineUp(task, verdict.waitingOn, facts);
     return held ? this.get(task.id) : null;
+  }
+
+  /**
+   * A part needs two parts of its split whose branches are side by side: one goes on top of the other, so the part can start on it with nothing merged.
+   * Only the moved card's row changes here, with `pending`; its ship watch rebases the branch, pushes it and retargets its PR, then calls `restacked`.
+   * Only parts of one split: nobody asked for the branches of unrelated cards to be rewritten.
+   */
+  private async lineUp(waiting: TaskRow, apart: readonly string[], facts: ReadonlyMap<string, DepFact>): Promise<void> {
+    const split = cardOf(waiting).splitFrom;
+    const move = restackMove(apart, facts);
+    const branch = move ? facts.get(move.onto)?.branch : null;
+    if (!split || !move || !branch) return;
+    for (const id of [move.card, move.onto]) {
+      const row = await this.store.getTask(id);
+      if (!row || cardOf(row).splitFrom !== split) return;
+    }
+    await this.store.withTaskLock(move.card, async (now, tx) => {
+      const card = cardOf(now);
+      if (now.state === "closed" || now.state === "archived" || card.base?.card === move.onto) return;
+      await tx.updateTask(move.card, { card: { ...card, base: { card: move.onto, branch, pending: true } } });
+      await tx.recordEvent({ taskId: move.card, kind: "stack.retargeted", payload: { to: move.onto }, stageRunId: null });
+    });
+  }
+
+  /** The card's branch is on the parent `lineUp` gave it: whatever waited for that may start. */
+  async restacked(id: string): Promise<void> {
+    await this.store.withTaskLock(id, async (task, tx) => {
+      const { base, ...card } = cardOf(task);
+      if (!base?.pending) return;
+      await tx.updateTask(id, { card: { ...card, base: { card: base.card, branch: base.branch } } });
+    });
+    await this.releaseHeld();
   }
 
   /** A linked ticket\'s scope or priority changed: the card, before Build, keeps the field names and the time, and its open gate shows them ("the ticket changed since this was written"). The next gate it opens before Build carries them too. After Build a flag is the machine's business, not the gate\'s. */
@@ -2651,7 +2684,7 @@ export class Pipeline {
       const { task: child, created } = await this.createTaskOnce(
         {
           title: kid.title,
-          description: `Part ${n} of ${kids.length} of card ${id.slice(0, 8)}${own ? `, in ${own.slug}` : ""}.\n\n${kid.goal}${files}${clone}`,
+          description: `Part ${n} of ${kids.length} of card ${id.slice(0, 8)}${own ? `, in ${own.slug}` : ""}.\n\n${kid.goal}${files}${clone}\n\n${splitOutline(kids, n).join("\n")}`,
           criteria: kid.acceptance_criteria,
           repoPath,
           stages: task.stages,
@@ -4731,8 +4764,12 @@ export class Pipeline {
       // A request that names locked tests or scenarios that resolve against the approved plan is a narrow change: the designer answers for those scenarios only.
       const events = await this.events(id);
       const pairs = lockedPairsOf(events);
-      const only = typeof request === "string" ? onlyTestsOf({ request, paths: testPathsIn(request, [...new Set(pairs.map((t) => t.file))]), locked: pairs, approved: approvedScenarios(await this.approvals(id)) }) : null;
-      return only ? { ...replan, only_tests: only } : replan;
+      if (typeof request !== "string") return replan;
+      const narrow = onlyTestsOf({ request, paths: testPathsIn(request, [...new Set(pairs.map((t) => t.file))]), locked: pairs, approved: approvedScenarios(await this.approvals(id)) });
+      if (narrow.ok) return { ...replan, only_tests: narrow.only };
+      // The full re-plan runs, and the log says why: a refusal nobody could see cost a real card its fast path three times.
+      await this.log(id, "plan.narrow_refused", { why: narrow.why });
+      return { ...replan, narrow_refused: narrow.why };
     }
     if (!entry || entry.payload.escalation !== "plan_wrong" || typeof entry.payload.from !== "string") return null;
     const from = entry.payload.from;

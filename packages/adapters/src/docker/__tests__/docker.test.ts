@@ -374,6 +374,34 @@ describe("sandboxExecutor's container env", () => {
   });
 });
 
+describe("sandboxExecutor's LUNA_BASE_SHA: the machine's own value, never the repository's", () => {
+  const sha = "a".repeat(40);
+  const rig = (containerEnv: Record<string, string> = {}) => {
+    const envs: Array<Record<string, string>> = [];
+    const fake = (async (r: { env: Record<string, string> }) => (envs.push(r.env), { code: 0, stdout: "", stderr: "" })) as never;
+    const exec = sandboxExecutor({ machine: "m", imageOf: async () => "img", containerEnvOf: async () => containerEnv }, fake, NO_DAEMON);
+    return { envs, exec };
+  };
+
+  it("reaches the check container, beside HARDNESS_ variables, and no other LUNA_ name of the caller's does", async () => {
+    const { envs, exec } = rig();
+    await exec("true", [], { cwd: "/wt/shop/task-1", repoPath: "/a/shop", env: { LUNA_BASE_SHA: sha, HARDNESS_STAGE: "verifying", LUNA_GIT_CREDENTIAL_SOCKET: "/tmp/s" } });
+    expect(envs[0]).toEqual({ LUNA_BASE_SHA: sha, HARDNESS_STAGE: "verifying" });
+  });
+
+  it("is the machine's alone: a devcontainer's containerEnv cannot set it, whether the machine knows the base or not", async () => {
+    const { envs, exec } = rig({ LUNA_BASE_SHA: "from-repo", CI: "1" });
+    await exec("true", [], { cwd: "/wt/shop/task-1", repoPath: "/a/shop", env: { LUNA_BASE_SHA: sha } });
+    await exec("true", [], { cwd: "/wt/shop/task-1", repoPath: "/a/shop" });
+    expect(envs[0]).toEqual({ CI: "1", LUNA_BASE_SHA: sha });
+    expect(envs[1]).toEqual({ CI: "1" });
+  });
+
+  it("stays a name a repository's secret cannot take", () => {
+    expect(secretNameProblem("LUNA_BASE_SHA")).not.toBeNull();
+  });
+});
+
 describe("sandboxExecutor's list and size", () => {
   it("gives each check its repository's list and its own size, and the machine's defaults when no repository is named", async () => {
     const runs: Array<{ egress?: unknown; limits?: unknown }> = [];

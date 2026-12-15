@@ -1774,7 +1774,7 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     skills: [],
     access: NO_ACCESS,
     writable: false,
-    maxTurns: 2,
+    maxTurns: 10,
     timeoutMs: 5 * MINUTE,
     engines: { default: "claude:sonnet", allowed: ["claude:sonnet", "claude:opus", "codex:sol"] },
     effort: "medium",

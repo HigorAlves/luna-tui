@@ -117,8 +117,8 @@ export interface CardFields {
   startWhenReady?: boolean;
   /** The lowest risk this card may be scored: a child of a split is never riskier than its origin was, only the other way. */
   riskFloor?: "low" | "medium" | "high";
-  /** The card and branch this one is stacked on (filled from the dependency rule). */
-  base?: { card: string; branch: string };
+  /** The card and branch this one is stacked on (filled from the dependency rule). `pending`: it was put there while its PR was open, and its branch is still to be rebased onto it. */
+  base?: { card: string; branch: string; pending?: true };
   /** Cards linked as related to this one (ids). */
   related?: string[];
   /** For a review's card: what the PR was linked to (tickets and cards, and how), and a suggestion that stayed under the bar. */

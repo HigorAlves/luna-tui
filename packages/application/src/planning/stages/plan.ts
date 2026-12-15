@@ -304,6 +304,12 @@ export function planStage(deps: PlanDeps): StageRunner {
       narrowRefused = narrow.why;
       log(`plan stage: narrow test change refused for task ${task.id}: ${narrow.why}`);
       context = { ...context, replan: rest };
+    } else if (context.replan?.narrow_refused) {
+      // The machine refused the narrow path before this stage ran (no scenario of the approved plan resolved): same log, same flag.
+      const { narrow_refused: why, ...rest } = context.replan;
+      narrowRefused = why;
+      log(`plan stage: narrow test change refused for task ${task.id}: ${why}`);
+      context = { ...context, replan: rest };
     }
 
     const judge = async (pack: DecisionPackName, plan: PlanContext): Promise<Judged> => {
@@ -468,6 +474,7 @@ export function planStage(deps: PlanDeps): StageRunner {
                 decompose: (c) => split.decompose!(c, task.repoPath),
                 check: split.check ? (c) => split.check!(c, task.repoPath) : null,
                 bars: (await deps.policies.for(task.repoPath)).decisions.split_check,
+                log: (line) => log(`plan stage: task ${task.id}: ${line}`),
               },
               {
                 origin: { title: task.title, text: task.description, criteria: criteriaOf(task.criteria).map((c) => ({ id: c.id, text: c.text })) },
@@ -480,19 +487,21 @@ export function planStage(deps: PlanDeps): StageRunner {
             )
           : null;
       const ok = looked?.ok === true;
+      const objections = looked?.ok ? (looked.objections ?? []) : [];
       const detail: Record<string, unknown> = {
         outcome: ok ? "split" : "split_failed",
-        summary:
+        summary: `${
           repos.length > 0
             ? ok
               ? `this change spans ${repos.length} repositories: split into ${looked.children.length} changes`
               : "this change spans several repositories and no valid split was found"
             : ok
               ? `this change is over the size limit: split into ${looked.children.length} changes`
-              : "this change is over the size limit and no valid split was found",
+              : "this change is over the size limit and no valid split was found"
+        }${ok && objections.length > 0 ? ". The split check objects: read why before you approve" : ""}`,
         ...(!ok ? { reason: reason ?? (looked as { reason: string }).reason } : {}),
         ...(looked
-          ? { split: { ...(looked.ok ? { children: looked.children, rounds: looked.rounds, judged: looked.judged, via: repos.length > 0 ? "cards" : ((await split.via?.(task).catch(() => "cards" as const)) ?? "cards") } : { children: looked.children, issues: looked.issues, rounds: looked.rounds }), ...(repos.length > 0 ? { repos: repos.map(({ slug, path }) => ({ slug, path })) } : {}) } }
+          ? { split: { ...(looked.ok ? { children: looked.children, rounds: looked.rounds, judged: looked.judged, ...(objections.length > 0 ? { issues: objections } : {}), via: repos.length > 0 ? "cards" : ((await split.via?.(task).catch(() => "cards" as const)) ?? "cards") } : { children: looked.children, issues: looked.issues, rounds: looked.rounds }), ...(repos.length > 0 ? { repos: repos.map(({ slug, path }) => ({ slug, path })) } : {}) } }
           : { split: { children: [], issues: [], rounds: 0 } }),
         size,
         risk,
@@ -502,7 +511,7 @@ export function planStage(deps: PlanDeps): StageRunner {
         ...(mapNote ? { mapNote } : {}),
         decisions: sizeRecords({ split_check: looked?.ok ? looked.recordId : undefined }),
         ...(designPart ? { design: designPart } : {}),
-        flagged: flags,
+        flagged: [...flags, ...objections.map((o) => `The split check objects: ${o}`)],
         lane,
         rounds: { tests: testRuns, plan: planRuns },
       };

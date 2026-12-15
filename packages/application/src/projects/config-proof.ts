@@ -2,8 +2,7 @@
 // egress list on top of the machine's. The setup stage proves the setup pack's proposal with it; `POST /repos/config/prove` proves the file a
 // person (or the setup skill) wrote. What the egress proxy refused is collected by host, so the file can name the hosts a check needs.
 import type { ExecResult } from "@application/shared/ports/process.ts";
-import { checkEnv } from "@hardness/domain/verify";
-import { checkCommand } from "@hardness/domain/verify";
+import { baseShaEnv, checkCommand, checkEnv } from "@hardness/domain/verify";
 import { type LunaConfig, policyOf } from "@hardness/domain/projects";
 import type { Policy } from "@hardness/domain/projects";
 import type { AppDeps } from "@application/e2e/app-session.ts";
@@ -67,7 +66,7 @@ export interface AppProof {
 /** Where a proof runs: never in the person's own checkout, which a check's install would fill with another platform's binaries. */
 export interface ProofRig {
   /** A throwaway clone of the repository, made as a card's workspace is, and removed by `close`. */
-  workspace(repoPath: string): Promise<{ path: string; close(): Promise<void> }>;
+  workspace(repoPath: string): Promise<{ path: string; /** The clone's HEAD: a proof has no card, so every check gets it as the commit its change starts from (`LUNA_BASE_SHA`). */ head?: string; close(): Promise<void> }>;
   /** Starts the app the file names in that clone and stops it once it answered. */
   app(input: { repoPath: string; workspace: string; config: LunaConfig; signal: AbortSignal }): Promise<AppProof>;
 }
@@ -119,7 +118,7 @@ export async function proveConfig(
                 cwd,
                 signal: options.signal,
                 timeoutMs: remaining,
-                env: checkEnv(process.env, { ...options.env, HARDNESS_STAGE: options.stage }),
+                env: checkEnv(process.env, { ...options.env, ...baseShaEnv(space?.head), HARDNESS_STAGE: options.stage }),
                 services: config.services ?? {},
                 repoPath: options.repoPath,
                 ...(allow.length ? { egressAllow: allow } : {}),

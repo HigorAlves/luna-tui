@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkEnv } from "../check-env.ts";
+import { baseShaEnv, checkEnv } from "../check-env.ts";
 
 describe("checkEnv: what a repository's own command may inherit", () => {
   it("keeps the ordinary environment and drops every credential of the machine's", () => {
@@ -15,5 +15,19 @@ describe("checkEnv: what a repository's own command may inherit", () => {
 
   it("takes what the check itself adds, last", () => {
     expect(checkEnv({ PATH: "/bin", GH_TOKEN: "gh" }, { HARDNESS_STAGE: "verifying", GIT_AUTHOR_NAME: "Ada" })).toEqual({ PATH: "/bin", HARDNESS_STAGE: "verifying", GIT_AUTHOR_NAME: "Ada" });
+  });
+
+  it("never inherits a LUNA_BASE_SHA from the machine's own environment: only the base the machine computes for this check reaches it", () => {
+    expect(checkEnv({ PATH: "/bin", LUNA_BASE_SHA: "stale" }, { HARDNESS_STAGE: "verifying" })).toEqual({ PATH: "/bin", HARDNESS_STAGE: "verifying" });
+    expect(checkEnv({ PATH: "/bin", LUNA_BASE_SHA: "stale" }, baseShaEnv("a".repeat(40)))).toEqual({ PATH: "/bin", LUNA_BASE_SHA: "a".repeat(40) });
+  });
+});
+
+describe("baseShaEnv: the commit a card's change starts from", () => {
+  it("names the variable LUNA_BASE_SHA, and sets nothing when the base is unknown, so a command can test -n", () => {
+    expect(baseShaEnv("abc123")).toEqual({ LUNA_BASE_SHA: "abc123" });
+    expect(baseShaEnv(null)).toEqual({});
+    expect(baseShaEnv(undefined)).toEqual({});
+    expect(baseShaEnv("")).toEqual({});
   });
 });

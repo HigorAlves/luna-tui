@@ -207,7 +207,7 @@ export async function buildRealStages(
   /** The board search triage's agent may ask for; absent, `card_search` answers nothing. */
   cards?: AgentDeps["cards"],
   /** What a stacked card's workspace is cut from (`Pipeline.baseOf`) and the base it drops (`Pipeline.clearBase`). */
-  stack?: { baseFor: NonNullable<AgentDeps["baseFor"]>; clearBase: NonNullable<AgentDeps["clearBase"]>; /** The checklist's and the merge rule's view of the parent. */ facts: NonNullable<ShipMonitorDeps["stack"]>["facts"]; defaultBranch: NonNullable<ShipMonitorDeps["stack"]>["defaultBranch"]; /** Whether another open card is stacked on a card (its branch is kept). */ hasChildren?: (id: string) => Promise<boolean> },
+  stack?: { baseFor: NonNullable<AgentDeps["baseFor"]>; clearBase: NonNullable<AgentDeps["clearBase"]>; restacked?: NonNullable<ShipMonitorDeps["stack"]>["restacked"]; /** The checklist's and the merge rule's view of the parent. */ facts: NonNullable<ShipMonitorDeps["stack"]>["facts"]; defaultBranch: NonNullable<ShipMonitorDeps["stack"]>["defaultBranch"]; /** Whether another open card is stacked on a card (its branch is kept). */ hasChildren?: (id: string) => Promise<boolean> },
   /** The token economy: what each run starts with; absent, a run gets none. */
   economy?: AgentDeps["economy"],
   /** The Jira site of a repository (the review route reads the tickets a PR names); null or absent gives the reviewer none. */
@@ -363,7 +363,7 @@ export async function buildRealStages(
       const id = randomUUID().slice(0, 8);
       const path = join(config.worktreesDir, basename(repoPath), `luna-proof-${id}`);
       await ensureClone(repoPath, { path, branch: `luna-proof/${id}` });
-      return { path, close: async () => removeClone(path) };
+      return { path, head: await headCommit(path).catch(() => undefined), close: async () => removeClone(path) };
     },
     app: async ({ repoPath, workspace, config: file, signal }) => {
       const started = Date.now();
@@ -563,6 +563,7 @@ export async function buildRealStages(
             exec: checksExec,
             host: hostCapacity,
             gitIdentity,
+            base: branchBase,
             changedPaths: changedPaths,
             impact: async (repoPath, files) => {
               const found = graphs ? await graphs.graph.impact(repoPath, files) : null;
@@ -604,6 +605,7 @@ export async function buildRealStages(
           base: () => sweepBaseOf(worktree, repoPath, context.firstInputCommit),
           clone: (sha) => hostBaselineWorkspace.clone(worktree, branch, `${context.runId}-sweepbase`, sha),
           remove: (path) => hostBaselineWorkspace.remove(path),
+          // No LUNA_BASE_SHA here: a check asked again on the base must answer for the whole suite, not for a change that is not in this clone.
           run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: checkEnv(process.env), services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
         });
         if ("redOnBase" in confirmed && confirmed.redOnBase?.length) await context.emit?.("build.sweep_red_on_base", { checks: confirmed.redOnBase, base: confirmed.base ?? null }).catch(() => {});
@@ -919,7 +921,7 @@ export async function buildRealStages(
           freezePort: Container.get(FREEZE),
           github,
           ...githubWatch,
-          ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, clearBase: stack.clearBase, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}),
+          ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, clearBase: stack.clearBase, restacked: stack.restacked, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}),
           // A merged card's repository gets its graph rebuilt at once (D8).
           ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}),
           truth: truth ?? null,

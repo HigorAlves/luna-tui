@@ -22,9 +22,9 @@ export interface BaseAnswerCache {
   set(key: string, answer: BaseAnswer): unknown;
 }
 
-/** A green answer holds for a while (a base commit does not change). A red one is short-lived: the environment it names (a service that was down) is fixed without the image or the commit changing, and the retry must ask again. */
+/** A green answer holds for a while (a base commit does not change). A red one holds as long, not for hours: a red can be the environment's (a service that was down), fixed without the image or the commit changing, so a later retry must ask again. Half an hour is long enough that the checks that are always red on a base are not run again for every card and sweep. */
 export const GREEN_TTL_MS = 30 * 60_000;
-export const RED_TTL_MS = 2 * 60_000;
+export const RED_TTL_MS = 30 * 60_000;
 /** A lint, type or format check reads only the code: no service or network it could be waiting on, so its answer for a (base, image) holds for
  *  hours, red or green, and a later round asks nothing again. */
 export const STEADY_TTL_MS = 6 * 60 * 60_000;

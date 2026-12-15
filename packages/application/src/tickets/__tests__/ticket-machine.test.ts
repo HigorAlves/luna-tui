@@ -43,7 +43,7 @@ const ticket = (over: Partial<CanonicalTicket> = {}): CanonicalTicket => ({
   comments: [], attachments: [], sprint: null, dueAt: null, createdAt: null, updatedAt: "2026-11-05T10:00:00Z", permalink: "https://x/browse/PAY-12", ...over,
 });
 
-function setup(over: { screen?: { answer?: Record<string, { value: boolean; p: number }>; fail?: "throw" | "null"; recordId?: string }; validity?: ValidityAnswer; validityRecord?: string; recommend?: string; silent?: boolean; noRecord?: boolean; reply?: string; hold?: Promise<void>; split?: { children?: Array<Record<string, unknown>> | "none"; failAt?: number; failTimes?: number }; size?: { answer?: Record<string, unknown>; fail?: boolean; candidates?: Array<{ id: string; kind: "open" | "closed" | "backlog"; title: string; text: string; repo: string | null; closedAt: Date | null }>; counted?: Record<string, { added: number; removed: number }> } } = {}) {
+function setup(over: { screen?: { answer?: Record<string, { value: boolean; p: number }>; fail?: "throw" | "null"; recordId?: string }; validity?: ValidityAnswer; validityRecord?: string; recommend?: string; silent?: boolean; noRecord?: boolean; reply?: string; hold?: Promise<void>; split?: { children?: Array<Record<string, unknown>> | "none"; failAt?: number; failTimes?: number; check?: Record<string, unknown> }; size?: { answer?: Record<string, unknown>; fail?: boolean; candidates?: Array<{ id: string; kind: "open" | "closed" | "backlog"; title: string; text: string; repo: string | null; closedAt: Date | null }>; counted?: Record<string, { added: number; removed: number }> } } = {}) {
   const learned: Array<Record<string, any>> = [];
   const kept: Array<Record<string, any>> = [];
   const half = { score: 0.5, confidence: 1 };
@@ -81,7 +81,7 @@ function setup(over: { screen?: { answer?: Record<string, { value: boolean; p: n
     candidates: async () => over.size?.candidates ?? [],
     config: async () => FACTORY_DEFAULTS,
     ...(over.size ? { size: { decide: sizeDecide, counted: async (ids: string[]) => ids.flatMap((id) => (over.size!.counted?.[id] ? [{ id, ...over.size!.counted[id]! }] : [])) } } : {}),
-    ...(over.split ? { split: { decompose: async () => ({ children: over.split!.children === "none" ? [] : over.split!.children ?? SPLIT_KIDS }), check: null } } : {}),
+    ...(over.split ? { split: { decompose: async () => ({ children: over.split!.children === "none" ? [] : over.split!.children ?? SPLIT_KIDS }), check: over.split.check ? async () => over.split!.check! : null } } : {}),
     createCard: async (input, key) => (cards.push({ ...input, key }), { id: "card-1" }),
     validity: { decide: decide.validity }, assess: { decide: decide.assess }, recommend: { decide: decide.recommend }, reply: { write: decide.write },
     truth: { learned: async (f) => (learned.push(f), true), draft: async (e) => void kept.push(e) },
@@ -622,6 +622,14 @@ describe("a ticket's split (wave 15)", () => {
     expect(x.creates).toEqual([]);
   });
 
+  it("makes no one-tap draft from a split the check objects to: its objections are only shown on a card's gate", async () => {
+    const check = { covers: { value: true, p: 0.95 }, no_overlap: { value: true, p: 0.95 }, stand_alone: { value: false, p: 0.05 } };
+    const { row, draft } = await proposed({ split: { check } });
+    expect(draft).toBeUndefined();
+    expect(row.machineStatus).toBe("needs_decision");
+    expect(row.assessments.at(-1)).toMatchObject({ split: { failed: "no valid split after 3 rounds" } });
+  });
+
   it("the tap creates the children in dependency order, once each, in the origin's own project, then marks the origin epic and says so once", async () => {
     const { x, draft } = await proposed();
     await x.machine.approve("PAY-12", tap(draft));
@@ -629,6 +637,7 @@ describe("a ticket's split (wave 15)", () => {
     expect(x.creates.every((c) => c.origin === "PAY-12")).toBe(true);
     expect(x.creates[0]!.body).toContain("Part 1 of 2 of PAY-12");
     expect(x.creates[1]!.body).toContain("After: PAY-101");
+    expect(x.creates[1]!.body).toContain(["The whole change, split into parts. Build only part 2.", "1. Part A (done before yours)", "2. Part B (yours)"].join("\n"));
     const row = (await x.store.get("PAY-12"))!;
     expect(row.machineStatus).toBe("epic");
     expect(row.machineLinks.filter((l) => l.kind === "child").map((l) => l.target)).toEqual(["PAY-101", "PAY-102"]);

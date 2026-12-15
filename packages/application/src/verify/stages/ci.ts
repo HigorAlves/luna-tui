@@ -77,7 +77,10 @@ export interface CiDeps {
   sleep?: (ms: number) => Promise<void>;
 }
 
-const PENDING = PENDING_CHECK_STATES;
+/** A job behind an environment's protection rule stays `WAITING` until a person approves it in GitHub. It is not running, and no wait of the
+ *  machine's ends it, so it is never waited for: the result names it. */
+const AWAITING_APPROVAL = "WAITING";
+const PENDING: ReadonlySet<string> = new Set([...PENDING_CHECK_STATES].filter((state) => state !== AWAITING_APPROVAL));
 const FAILED = FAILED_CHECK_STATES;
 
 const parentOf = (host: Pick<GitPort, "at">, exec: ProcessPort["exec"]) => async (cwd: string): Promise<string | null> => {
@@ -258,7 +261,9 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
      *  jobs from the list and may still show the old red for a moment; reading either as settled would call the re-run green, or red, unseen. */
     /** With `watchConflict`, every poll that finds checks still pending also asks whether the PR conflicts with its base: one that started to
      *  (the base moved while CI ran) stops the wait at once, since a green run on a branch that does not merge says nothing about the merge. */
-    async function settle(waitMs: number, before?: readonly Check[], watchConflict = false): Promise<Settled> {
+    /** With `early`, the first wait of a watch (no `before`): a check that has failed ends it at once with the checks as read, however many others are still pending,
+     *  so Build is not kept waiting for the slow jobs of a run that is already red. A wait after a re-run never does: the old red would read as a new failure. */
+    async function settle(waitMs: number, before?: readonly Check[], watchConflict = false, early = false): Promise<Settled> {
       const deadline = Date.now() + waitMs;
       const wasRed = before ? failedOf([...before]) : [];
       let last: Check[] = [];
@@ -272,6 +277,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
           if (isFenced(error)) throw error;
           return { kind: "error", error: messageOf(error) };
         }
+        if (early && !before && failedOf(checks).length > 0) return { kind: "settled", checks };
         if (!checks.some((c) => PENDING.has(String(c.state).toUpperCase()))) {
           const have = new Set(checks.map((c) => c.name));
           const missing = Date.now() < graceEnds && (await expectedNames()).some((name) => !have.has(name));
@@ -300,7 +306,11 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
           : s.kind === "error"
             ? unsettled(`the checks could not be read: ${s.error}`, "environment", ["asked GitHub for the checks"])
             : null;
-    const failedOf = failedChecks;
+    /** The failed checks, a cancelled one last: a fail-fast matrix cancels the sibling jobs of the one that failed, and the classifier is asked about the first. */
+    const failedOf = (list: Check[]): Check[] => {
+      const failed = failedChecks(list);
+      return [...failed.filter((c) => String(c.state).toUpperCase() !== "CANCELLED"), ...failed.filter((c) => String(c.state).toUpperCase() === "CANCELLED")];
+    };
     const runIdOf = ciRunIdOf;
 
     /** The rounds of re-runs that ended red: a failure that survived them is not intermittent, whatever the classifier or the investigator first thought. */
@@ -393,7 +403,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
     // checks that will not come (DISC-53 waited on CI, then found the conflict). A PR that merges is watched until its checks settle.
     let conflictedNow = await conflicting();
     if (!conflictedNow) {
-      const first = await settle(maxWaitMs, soFar.before, true);
+      const first = await settle(maxWaitMs, soFar.before, true, true);
       const early = stopped(first);
       if (early) return early;
       checks = (first as { checks: Check[] }).checks;
@@ -419,6 +429,19 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       if (soFar.reruns > 0 && soFar.reruns >= allowed) return { kind: "red", rounds: soFar.reruns };
       if (allowed < 1) return { kind: "none", why: "not allowed" };
       if (!runId) return { kind: "none", why: "no run" };
+      // GitHub re-runs failed jobs only once the whole workflow run has completed. The first wait stops at the first red check, so jobs may still be
+      // pending: one full settle first, then the failed checks and the run are read again from what it found.
+      if (checks.some((c) => PENDING.has(String(c.state).toUpperCase()))) {
+        const done = await settle(maxWaitMs);
+        const stoppedDone = stopped(done);
+        if (stoppedDone) return { kind: "stopped", result: stoppedDone };
+        checks = (done as { checks: Check[] }).checks;
+        failed = failedOf(checks);
+        // Nothing is red once the run is over (a check that was red and is no longer): there is nothing to re-run.
+        if (failed.length === 0) return { kind: "green", rounds: soFar.reruns };
+        runId = failed.map(runIdOf).find(Boolean);
+        if (!runId) return { kind: "none", why: "no run" };
+      }
       for (let round = soFar.reruns; round < allowed; round++) {
         acted = true;
         const before = checks;
@@ -451,7 +474,8 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
         // Green after a Build fix: the red the last round named was a real failure, if it was the same job.
         const before = acted || rebased || !deps.lastRed ? null : await deps.lastRed(task.id).catch(() => null);
         if (before) await teach(before.recordId, "fixed");
-        return { outcome: "pass", detail: { step: "checks", checks } };
+        const waiting = checks.filter((c) => String(c.state).toUpperCase() === AWAITING_APPROVAL).map((c) => c.name);
+        return { outcome: "pass", detail: { step: "checks", checks, ...(waiting.length > 0 ? { waiting, note: `not waited for, each waits for an approval in GitHub: ${waiting.join(", ")}` } : {}) } };
       }
 
       // Red: what kind of red is a typed decision on the failing job and its log; only a real failure asks the investigator for the fix.
