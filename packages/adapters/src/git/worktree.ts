@@ -679,10 +679,10 @@ export async function diffShortstat(path: string, base: string): Promise<{ added
   return { added, removed };
 }
 
-/** The branch's diff against the repo's current HEAD base; null when the base is unknown. */
-export async function branchDiffStat(worktreePath: string, repoPath: string | null): Promise<{ added: number; removed: number } | null> {
+/** The branch's diff against `since` (the card's start) or, with none, the repo's current HEAD base; null when the base is unknown. */
+export async function branchDiffStat(worktreePath: string, repoPath: string | null, since?: string): Promise<{ added: number; removed: number } | null> {
   if (!repoPath) return null;
-  const base = await branchBase(worktreePath, repoPath);
+  const base = since ?? (await branchBase(worktreePath, repoPath));
   return base ? diffShortstat(worktreePath, base) : null;
 }
 

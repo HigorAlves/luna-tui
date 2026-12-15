@@ -10,6 +10,7 @@ import { alsoOnBase, failingLinesOnlyIn } from "./sweep-baseline.ts";
 import { rerunFailingFiles } from "./flaky-rerun.ts";
 import { MEMORY_RETRY_FACTOR, diedOfMemory, seconds } from "./sweep.ts";
 import type { FsPort } from "@application/shared/ports/fs.ts";
+import { cardBaseOf } from "@application/shared/card-base.ts";
 import type { GitPort } from "@application/shared/ports/git.ts";
 import { BASE_OUTPUT_CAP, type BaseAnswer, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "@hardness/domain/verify";
 
@@ -92,10 +93,10 @@ export interface VerifyDeps {
   changedPaths?: (worktreePath: string, repoPath: string) => Promise<string[] | null>;
   /** The machine's code graphs: when the repo has one, the files that depend on the change widen the checks and steer the review. */
   graph?: { currentDir(repoPath: string): string | null };
-  /** The branch's diff against where it forked, for the coverage of its added lines; null when unknown. */
-  diffSince?: (worktreePath: string, repoPath: string) => Promise<string | null>;
-  /** The counted diff of the card's own change (lines added and removed against where its branch forked); null when unknown. Absent, the size is not counted. */
-  diffStat?: (worktreePath: string, repoPath: string | null) => Promise<{ added: number; removed: number } | null>;
+  /** The card's diff since `start` (its first run's input commit), else since where its branch forked, for the coverage of its added lines; null when unknown. */
+  diffSince?: (worktreePath: string, repoPath: string, start?: string | null) => Promise<string | null>;
+  /** The counted diff of the card's own change (lines added and removed since `start`, else since where its branch forked); null when unknown. Absent, the size is not counted. */
+  diffStat?: (worktreePath: string, repoPath: string | null, start?: string | null) => Promise<{ added: number; removed: number } | null>;
   /** Where a failing check is asked again, on the commit the card's change is measured from, so that a failure the environment causes is not blamed on the change.
    *  Absent, a red check is the card's. */
   baseline?: {
@@ -158,10 +159,17 @@ async function readBounded(path: string, maxBytes: number): Promise<string | nul
   return readFile(path, "utf8").catch(() => null);
 }
 
-/** The default diff: the branch's changes since it forked from the repo's HEAD. */
-const branchDiff = (host: Pick<GitPort, "branchBase" | "diffText">) => async (worktreePath: string, repoPath: string): Promise<string | null> => {
-  const base = await host.branchBase(worktreePath, repoPath);
+/** The default diff: the card's changes since its start, else since its branch forked from the repo's HEAD. */
+const branchDiff = (host: Pick<GitPort, "branchBase" | "diffText" | "scopeStartOf">) => async (worktreePath: string, repoPath: string, start?: string | null): Promise<string | null> => {
+  const base = await cardBaseOf(host, worktreePath, repoPath, start);
   return base ? host.diffText(worktreePath, base, "HEAD") : null;
+};
+
+/** The default size count: the card's lines since its start, else since its branch forked. */
+const cardDiffStat = (host: Pick<GitPort, "branchBase" | "branchDiffStat" | "scopeStartOf">) => async (worktreePath: string, repoPath: string | null, start?: string | null) => {
+  if (!repoPath) return null;
+  const base = await cardBaseOf(host, worktreePath, repoPath, start);
+  return base ? host.branchDiffStat(worktreePath, repoPath, base) : null;
 };
 
 /** A path under the worktree, or null when it climbs out of it (by `..` or by a symlink), or cannot be resolved: closed, never lexical. */
@@ -218,7 +226,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
   const repoPolicy: NonNullable<VerifyDeps["policy"]> = deps.policy ?? (async () => ({ checks: null, services: {} }));
   const changed = deps.changedPaths ?? deps.git.changedPaths;
   const diffSince = deps.diffSince ?? branchDiff(deps.git);
-  const diffStat = deps.diffStat ?? deps.git.branchDiffStat;
+  const diffStat = deps.diffStat ?? cardDiffStat(deps.git);
   /** The files the graph says depend on the change; empty without a graph or a readable one. */
   const radiusOf = async (repoPath: string, changedFiles: string[] | null): Promise<string[]> => {
     const dir = changedFiles && deps.graph?.currentDir(repoPath);
@@ -800,7 +808,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         reports.push({ name: check.name, note: `coverage report ${check.coverage} not found` });
         continue;
       }
-      const diff = await diffSince(cwd, task.repoPath ?? cwd).catch(() => null);
+      const diff = await diffSince(cwd, task.repoPath ?? cwd, context.firstInputCommit).catch(() => null);
       if (!diff) {
         reports.push({ name: check.name, note: "coverage: the branch's diff is unknown" });
         continue;
@@ -851,7 +859,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     const kept = context.approvals.some((a) => a.kind === "awaiting_approval" && a.decision === "approved" && (a.response as { keepWhole?: unknown } | null)?.keepWhole === true);
     if (kept) return null;
     const limit = ((await deps.policy?.(repoPath))?.size ?? FACTORY_DEFAULTS.size).hard_limit_loc;
-    const counted = await diffStat(worktreePath, repoPath).catch(() => null);
+    const counted = await diffStat(worktreePath, repoPath, context.firstInputCommit).catch(() => null);
     if (!counted || counted.added + counted.removed <= limit) return null;
     return { path: "", line: 0, start_line: null, severity: "should_fix", category: "size", title: `the change is ${counted.added + counted.removed} lines, over the limit of ${limit}`, body: `${counted.added} lines added and ${counted.removed} removed; the limit is ${limit}. A change this size is hard to review as one pull request.`, suggestion_code: null, confidence: 1 };
   };
