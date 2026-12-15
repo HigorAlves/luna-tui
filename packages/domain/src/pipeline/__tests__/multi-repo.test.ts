@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { childRepoOf, umbrellaState, validateChildRepos } from "../multi-repo.ts";
+import { childRepoOf, reposPlanReaches, umbrellaState, validateChildRepos } from "../multi-repo.ts";
 
 const child = (repo?: string) => ({ title: "t", goal: "g", acceptance_criteria: ["a"], covers: [], files_hint: [], est_loc: 10, depends_on: [], order: 1, ...(repo ? { repo } : {}) });
 
@@ -39,5 +39,31 @@ describe("umbrellaState", () => {
     expect(umbrellaState([part("awaiting_ship", "open"), part("reviewing_memory", "merged")])).toBe("in_review");
     expect(umbrellaState([part("closed", "merged"), part("reviewing_memory", "merged")])).toBe("done");
     expect(umbrellaState([part("closed", "merged"), part("implementing")])).toBe("in_progress");
+  });
+});
+
+describe("reposPlanReaches", () => {
+  const candidates = ["OrchidSoftwareSolutions/gatherapi", "OrchidSoftwareSolutions/gatherapp"];
+  const own = "OrchidSoftwareSolutions/gatherapp";
+
+  it("finds another repository named by a step title (GR-1606: one plan with a `gatherapi:` step)", () => {
+    const steps = [
+      { title: "gatherapi: send `source` on each Release Forms document", touchpoints: ["gatherapi/routes/v1/agency/cases.py", "tests/test_release_forms_source.py"] },
+      { title: "gatherapp: make Particle detection ignore case", touchpoints: ["src/features/documents/case-records/lib/records-view.ts"] },
+    ];
+    expect(reposPlanReaches(steps, candidates, own)).toEqual(candidates);
+  });
+
+  it("finds another repository from a touchpoint under its folder name alone", () => {
+    const steps = [{ title: "Send the source", touchpoints: ["gatherapi/routes/v1/agency/cases.py"] }, { title: "Show it", files: ["src/app.tsx"] }];
+    expect(reposPlanReaches(steps, candidates, own)).toEqual(candidates);
+  });
+
+  it("finds nothing when every step stays in the card's own repository", () => {
+    expect(reposPlanReaches([{ title: "gatherapp: one change", touchpoints: ["src/a.ts"] }], candidates, own)).toEqual([]);
+  });
+
+  it("finds nothing for a ticket with one repository", () => {
+    expect(reposPlanReaches([{ title: "gatherapi: x", touchpoints: ["gatherapi/a.py"] }], [own], own)).toEqual([]);
   });
 });

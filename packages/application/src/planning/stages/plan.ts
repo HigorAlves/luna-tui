@@ -55,7 +55,7 @@ import type { DesignBudget } from "@hardness/domain/e2e";
 import { designSpecDue } from "@hardness/domain/planning";
 import { type DecomposeInput, decompositionLoop } from "./decompose.ts";
 import type { CandidateRepo } from "../candidate-repos.ts";
-import { childRepoOf } from "@hardness/domain/pipeline";
+import { childRepoOf, type PlanStepFiles, reposPlanReaches } from "@hardness/domain/pipeline";
 import { designRun } from "@application/e2e/stages/design-run.ts";
 import { type SizeDecision, sizeAssessment, sizeContextOf, sizeDecisionOf } from "../size-estimate.ts";
 import type { GraphLocation } from "@application/graph/graph.ts";
@@ -861,7 +861,11 @@ export function planStage(deps: PlanDeps): StageRunner {
       return { description: step.description ?? step.title ?? "(untitled)", files: step.files ?? step.touchpoints ?? [], est_loc: step.est_loc ?? 0 };
     });
     // A plan that changes two or more of the ticket's repositories is cut into one part per repository, whatever its size.
-    const changedRepos = new Set((extras.repos ?? []).map((r) => childRepoOf({ repo: r }, candidates.map((c) => c.slug))).filter((r): r is string => r !== null));
+    const named = new Set((extras.repos ?? []).map((r) => childRepoOf({ repo: r }, candidates.map((c) => c.slug))).filter((r): r is string => r !== null));
+    // A planner can write one plan whose steps reach another repository (a `gatherapi:` step, a file under `gatherapi/`) without naming it in
+    // `repos`. The card works in its own checkout only, so the machine cuts such a plan per repository too, never shows it whole.
+    const ownSlug = candidates.find((c) => c.path !== null && c.path === task.repoPath)?.slug ?? null;
+    const changedRepos = named.size > 1 ? named : new Set(reposPlanReaches((extras.steps ?? plan!.slices) as PlanStepFiles[], candidates.map((c) => c.slug), ownSlug));
     if (deps.split && !keptWhole && changedRepos.size > 1) return splitExit(size, sizeFlags, planSteps, candidates);
     if (deps.split && !keptWhole && size.verdict === "over") return splitExit(size, sizeFlags, planSteps);
     if (keptWhole && size.verdict === "over") flagged.add("over the size limit: kept whole by a person");

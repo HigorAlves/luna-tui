@@ -14,6 +14,34 @@ export function validateChildRepos(children: readonly Pick<SplitChild, "repo">[]
   return children.flatMap((c, i) => (c.repo && childRepoOf(c, candidates) === null ? [`child ${i + 1} names a repository that is not one of this ticket's repositories`] : []));
 }
 
+/** A plan step as far as this check reads it: its title or description, and the files it names. */
+export interface PlanStepFiles {
+  title?: string;
+  description?: string;
+  touchpoints?: readonly string[];
+  files?: readonly string[];
+}
+
+/** The ticket's repositories one plan reaches, its own first in the candidates' order, when it reaches another one; else none.
+ *  A planner can write one plan for two repositories (a step titled `gatherapi: …`, or a file under `gatherapi/`) instead of
+ *  naming them in `repos`: a card works in its own checkout only, so such a plan must be cut into one part per repository. */
+export function reposPlanReaches(steps: readonly PlanStepFiles[], candidates: readonly string[], own: string | null): string[] {
+  if (candidates.length < 2 || !own) return [];
+  const shortOf = (slug: string) => (slug.split("/").at(-1) ?? slug).toLowerCase();
+  const ownShort = shortOf(own);
+  const others = candidates.filter((c) => shortOf(c) !== ownShort);
+  const reached = others.filter((other) => {
+    const name = shortOf(other);
+    return steps.some((step) => {
+      const head = (step.title ?? step.description ?? "").trim().toLowerCase().replace(/^`/, "");
+      const files = [...(step.touchpoints ?? []), ...(step.files ?? [])].map((f) => f.replace(/^(\.\/)+/, "").toLowerCase());
+      return head.startsWith(`${name}:`) || head.startsWith(`${name}\`:`) || files.some((f) => f.startsWith(`${name}/`));
+    });
+  });
+  if (reached.length === 0) return [];
+  return candidates.filter((c) => shortOf(c) === ownShort || reached.includes(c));
+}
+
 export interface UmbrellaPart {
   state: string;
   /** The part's PR: none yet, open, or merged. */
