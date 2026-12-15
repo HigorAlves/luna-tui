@@ -1,7 +1,7 @@
 {
   "states": 26,
   "columns": 8,
-  "packs": 93,
+  "packs": 94,
   "images": 3,
   "decisionDefaults": {
     "already_raised": "jev",
@@ -23,6 +23,7 @@
     "finding_confirm": "codex:luna",
     "fix_scope": "jev",
     "frame_privacy": "jev",
+    "gate_resolve": "jev",
     "intake_dedup": "jev",
     "loop_judge": "codex:luna",
     "plan_check": "claude:haiku",
