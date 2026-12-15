@@ -236,6 +236,14 @@ describe("files earlier Build runs of the card declared", () => {
     expect((await checks(out, null, { planPresent: true }).finalFacts([])).undeclared).toEqual(["src/extra.ts"]);
     expect((await checks(out, null, { planPresent: true, accepted: ["src/extra.ts"] }).finalFacts([])).undeclared).toEqual([]);
   });
+
+  it("include a file the machine settled in a conflict with the default branch; another file outside the plan still stops (DISCOVER-300)", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const git = { nameStatus: async () => "M\tsrc/a.ts\nM\tapps/client/src/main.tsx\nA\tsrc/extra.ts", diff: async () => "" };
+    // Pipeline.acceptedOutOfMapOf adds the files of `card.conflicts_settled` to what the run is given as accepted.
+    const facts = await checks(out, null, { planPresent: true, git, accepted: ["apps/client/src/main.tsx"] }).finalFacts([]);
+    expect(facts.undeclared).toEqual(["src/extra.ts"]);
+  });
 });
 
 describe("a scenario's red check", () => {

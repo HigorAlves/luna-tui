@@ -587,6 +587,9 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         context.firstInputCommit = base;
         const testsFrom = context.testsCommit;
         if (context.testsCommit && testsCommit) context.testsCommit = testsCommit;
+        // The branch decides after the move too: the card's start is its tests commit's parent, never a stale record (DISCOVER-300).
+        const anchor = context.testsCommit ? await deps.git.cardAnchor?.(workspace.path, task.id.slice(0, 8), context.testsCommit).catch(() => null) : null;
+        if (anchor) [context.testsCommit, context.firstInputCommit] = [anchor.testsCommit, anchor.start];
         // The rename of the tests commit is logged: a finish row of this run may still name the old sha, and the next run reads it (DISCOVER-301).
         await Promise.resolve(context.emit?.("card.on_latest_default", { from, to, base, ...(testsFrom && testsCommit ? { testsFrom, testsCommit } : {}) })).catch(() => {});
         await context.note?.(`the card moved to the latest default branch: ${from.slice(0, 8)} → ${to.slice(0, 8)}`).catch(() => {});

@@ -618,6 +618,46 @@ describe("the tests commit a later run of the card may trust", () => {
     expect(seen[2]).toBe("abc1234def");
   });
 
+  it("counts a file the machine settled in a conflict with the default branch as declared for later runs, and no other file", async () => {
+    const seen: Array<string[] | undefined> = [];
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => {
+              seen.push(context.acceptedOutOfMap);
+              if (seen.length === 1) await context.emit?.("card.conflicts_settled", { files: ["apps/client/src/main.tsx"] });
+              return { outcome: "fail" as const, detail: { error: `different ${seen.length}` } };
+            }
+          : stubs.runnerFor(stage),
+      { inline: true, policies: previewOn, hasConfig: () => true },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen[1]).toEqual(["apps/client/src/main.tsx"]);
+    expect((await p.events(task.id)).find((e) => e.kind === "scope.conflict_files")?.payload).toMatchObject({ files: ["apps/client/src/main.tsx"] });
+  });
+
+  it("hands a run the tests commit and start its branch holds, over a stale record (DISCOVER-300: develop moved twice)", async () => {
+    const seen: Array<[string | undefined, string | undefined]> = [];
+    const [tests, start] = ["b".repeat(40), "c".repeat(40)];
+    const git = { ...gitPort, cardAnchor: async (_path: string, id8: string, hint: string | null) => (id8.length === 8 && hint === "abc1234def" ? { testsCommit: tests, start } : null) };
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => (seen.push([context.testsCommit, context.firstInputCommit]), { outcome: "fail" as const, detail: { testsStep: { status: "committed", commit: "abc1234def" } } })
+          : stubs.runnerFor(stage),
+      { inline: true, policies: previewOn, hasConfig: () => true, git },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await new PgTaskStore(db).updateTask(task.id, { worktreePath: "/wt/card", repoPath: "/repos/app" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen[1]).toEqual([tests, start]);
+  });
+
   it("hands the next run the copy the machine's own rebase made of the tests commit, even when a later finish row still names the old sha (DISCOVER-301)", async () => {
     const seen: Array<string | undefined> = [];
     const p = new TestPipeline(

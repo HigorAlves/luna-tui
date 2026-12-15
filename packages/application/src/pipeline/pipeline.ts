@@ -269,7 +269,7 @@ export interface NewTask extends Omit<CardFieldsInput, "source">, PlanFieldsInpu
 }
 
 /** What the pipeline asks of git: the workspace's state, its removal, the PR head sync, the diff and the revert. */
-export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings"> & Partial<Pick<GitPort, "branchBase" | "isAncestor" | "headCommit">>;
+export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings"> & Partial<Pick<GitPort, "branchBase" | "isAncestor" | "headCommit" | "cardAnchor">>;
 
 export interface PipelineOptions {
   /** The diff of a PR the machine opened for a card, read from GitHub by the card's checkout and the PR's number (the GitHub port's `prDiff`). A part of a ticket in
@@ -4661,6 +4661,10 @@ export class Pipeline {
     }
     // What a parallel writer declared, when its commits landed: no finish row of its own carries it.
     for (const payload of await this.landedRows(id)) for (const path of landedOutOfMap(payload)) paths.add(path);
+    // A file the machine settled in a conflict with the default branch (a merge round) is no change of the card's own: never out of scope.
+    const settled = [...new Set((await this.events(id)).filter((e) => e.kind === "card.conflicts_settled").flatMap((e) => (Array.isArray(e.payload.files) ? e.payload.files : [])).filter((f): f is string => typeof f === "string" && f !== ""))];
+    if (settled.some((f) => !paths.has(f))) await this.log(id, "scope.conflict_files", { files: settled.slice(0, 200), reason: "settled a conflict with the default branch" });
+    for (const path of settled) paths.add(path);
     return [...paths];
   }
 
@@ -4720,6 +4724,14 @@ export class Pipeline {
       return held.map((h) => objectOf(h)?.scenario).filter((s): s is string => typeof s === "string");
     }
     return [];
+  }
+
+  /** The card's tests commit and start as its branch holds them (GitPort.cardAnchor), with the recorded tests commit as a hint; null with no
+   *  worktree or no tests commit on the branch, where the records stay in force. */
+  private async anchorOf(task: TaskRow): Promise<{ testsCommit: string; start: string } | null> {
+    if (!task.worktreePath || !this.git.cardAnchor) return null;
+    const hint = (await this.testsCommitOf(task.id)) ?? null;
+    return this.git.cardAnchor(task.worktreePath, task.id.slice(0, 8), hint).catch(() => null);
   }
 
   private async testsCommitOf(id: string): Promise<string | undefined> {
@@ -4880,7 +4892,9 @@ export class Pipeline {
         holdSlackText();
       }
       const budgetMinutes = stage === "implementing" && task.route === "feature" ? await this.buildMinutesLeft(id, task.repoPath) : undefined;
-      const testsCommit = (stage === "implementing" || stage === "verifying") && task.route === "feature" ? await this.testsCommitOf(id) : undefined;
+      // The branch decides the card's tests commit and start; a record can be stale after the machine replays the card (DISCOVER-300).
+      const anchor = (stage === "implementing" || stage === "verifying" || stage === "e2e") && task.route === "feature" ? await this.anchorOf(task) : null;
+      const testsCommit = (stage === "implementing" || stage === "verifying") && task.route === "feature" ? (anchor?.testsCommit ?? (await this.testsCommitOf(id))) : undefined;
       const testsHoldsToday = testsCommit && stage === "implementing" ? await this.testsHoldsTodayOf(id) : [];
       const planChangedSinceTests = testsCommit && stage === "implementing" ? await this.planChangedSinceTestsOf(id) : false;
       const unlockedTests = stage === "implementing" ? await this.unlockedTestsOf(id) : [];
@@ -4890,7 +4904,7 @@ export class Pipeline {
       const passedBuildCommit = stage === "implementing" ? (await this.store.listStageRuns(id)).findLast((r) => r.stage === "implementing" && r.outcome === "pass" && r.outputCommit)?.outputCommit : undefined;
       // Verify and the browser stage need it too: they measure the card's change from its own start, never from the fork point of the user's
       // checkout, where the default branch's own commits read as the card's (DISCOVER-301).
-      const firstInputCommit = (stage === "implementing" || stage === "verifying" || stage === "e2e") && task.route === "feature" ? await this.firstInputCommitOf(id, task) : undefined;
+      const firstInputCommit = (stage === "implementing" || stage === "verifying" || stage === "e2e") && task.route === "feature" ? (anchor?.start ?? (await this.firstInputCommitOf(id, task))) : undefined;
       // The entry contract of Build: the feature route builds only from what Plan hands over; what is missing goes back to the planner (once per card), then to a person.
       const entry = stage === "implementing" && task.route === "feature" && !resume ? buildEntryOf(approvals, task.record) : null;
       if (entry && !entry.ok) {

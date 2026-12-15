@@ -271,6 +271,8 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
   await run("git", [...HOST_GIT, ...deps.git.at(wt), "update-ref", BASE_REF, input.base.sha]);
 
   const resolved = conflicted.slice(0, 10);
+  // The settled files are no change of the card's own: the scope check reads them back and never stops on them.
+  if (conflicted.length > 0) await context.emit?.("card.conflicts_settled", { files: conflicted.slice(0, 200) }).catch(() => {});
   const said = `merged ${input.base.name} into the branch (${final.slice(0, 7)})${resolved.length ? `, resolving the conflicts in ${resolved.join(", ")}` : ""}; Verify runs again`;
   return { ok: true, head: final, resolved, result: escalated(said, "head_moved", { refresh: "verify" }) };
 }
