@@ -611,6 +611,24 @@ describe("the commit the card's first implementing run started from", () => {
     expect(seen[2]).toBe("a".repeat(40));
   });
 
+  it("is handed to Verify too, so its red checks are asked at the card's own start and not at the checkout's fork point (DISCOVER-301)", async () => {
+    const atVerify: Array<string | undefined> = [];
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => (await context.started?.({ container: "c", inputCommit: "a".repeat(40) }), { outcome: "pass" as const, detail: {} })
+          : stage === "verifying"
+            ? async (context) => (atVerify.push(context.firstInputCommit), stubs.runnerFor(stage)(context))
+            : stubs.runnerFor(stage),
+      { inline: true },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(atVerify[0]).toBe("a".repeat(40));
+  });
+
   it("follows a card the machine moved to the latest default branch before it had commits of its own: the newest run base under the branch's base", async () => {
     const seen: Array<string | undefined> = [];
     const [old, moved] = ["a".repeat(40), "b".repeat(40)];

@@ -4786,7 +4786,8 @@ export class Pipeline {
       const dependencyChanges = stage === "implementing" ? await this.dependencyChanges(id).catch(() => []) : [];
       const acceptedOutOfMap = stage === "implementing" ? await this.acceptedOutOfMapOf(id) : [];
       const passedBuildCommit = stage === "implementing" ? (await this.store.listStageRuns(id)).findLast((r) => r.stage === "implementing" && r.outcome === "pass" && r.outputCommit)?.outputCommit : undefined;
-      const firstInputCommit = stage === "implementing" && task.route === "feature" ? await this.firstInputCommitOf(id, task) : undefined;
+      // Verify needs it too: its red checks are asked at the card's own start, never at the fork point of the user's checkout (DISCOVER-301).
+      const firstInputCommit = (stage === "implementing" || stage === "verifying") && task.route === "feature" ? await this.firstInputCommitOf(id, task) : undefined;
       // The entry contract of Build: the feature route builds only from what Plan hands over; what is missing goes back to the planner (once per card), then to a person.
       const entry = stage === "implementing" && task.route === "feature" && !resume ? buildEntryOf(approvals, task.record) : null;
       if (entry && !entry.ok) {
