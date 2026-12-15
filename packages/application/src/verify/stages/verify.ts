@@ -8,7 +8,7 @@ import { basename, join, resolve, sep } from "node:path";
 import { caseTitleOf, secondOpinionNote, secondOpinionOf } from "@hardness/domain/verify";
 import { alsoOnBase, failingLinesOnlyIn } from "./sweep-baseline.ts";
 import { rerunFailingFiles } from "./flaky-rerun.ts";
-import { seconds } from "./sweep.ts";
+import { MEMORY_RETRY_FACTOR, diedOfMemory, seconds } from "./sweep.ts";
 import type { FsPort } from "@application/shared/ports/fs.ts";
 import type { GitPort } from "@application/shared/ports/git.ts";
 import { BASE_OUTPUT_CAP, type BaseAnswer, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "@hardness/domain/verify";
@@ -446,7 +446,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     }
     try {
       for (const { name, cmd, argv, secrets: declaredSecrets } of commands) {
-        const early = reuse.get(name);
+        const steady = reuse.get(name);
+        // A steady check runs beside the reviewer on a share of the size (STEADY_SHARE): one a signal killed there runs again here at full size.
+        const early = steady && !diedOfMemory(steady.result.code, `${steady.result.stdout}\n${steady.result.stderr}`) ? steady : undefined;
         // A check the steady run already answered takes the time it took (the answer is read as if it ran here).
         const began = Date.now() - (early?.ms ?? 0);
         const remaining = deadline - Date.now();
@@ -458,11 +460,11 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           result = { code: 1, stdout: "", stderr: `skipped: the ${budgetSaid} checks budget ran out` };
           timedOut = true;
         } else {
-          try {
-            result = await pass.exec(argv[0]!, argv.slice(1), {
+          const runOnce = (share?: { cpu: number; memory: number }) =>
+            pass.exec(argv[0]!, argv.slice(1), {
               cwd,
               signal,
-              timeoutMs: remaining,
+              timeoutMs: Math.max(1, deadline - Date.now()),
               env: checkEnv(process.env, { ...identityEnv, HARDNESS_STAGE: "verifying" }),
               services,
               trust: trustOf(task),
@@ -470,7 +472,15 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
               ...(task.repoPath ? { repoPath: task.repoPath } : {}),
               ...(declaredSecrets && declaredSecrets.length > 0 ? { secrets: declaredSecrets } : {}),
               ...(state.image ? { image: state.image } : {}),
+              ...(share ? { share } : {}),
             });
+          try {
+            result = await runOnce();
+            // A check whose process or task a signal killed (exit 137, or a runner's task that exited 128 + signal) runs once more with twice the
+            // memory, as Build's sweep does; the docker adapter holds it to what the host has. What it says the second time stands.
+            if (!signal.aborted && Date.now() < deadline && diedOfMemory(result.code, `${result.stdout}\n${result.stderr}`)) {
+              result = await runOnce({ cpu: 1, memory: MEMORY_RETRY_FACTOR });
+            }
           } catch (error) {
             const escalated = escalationOf(error);
             if (escalated) return escalated;
