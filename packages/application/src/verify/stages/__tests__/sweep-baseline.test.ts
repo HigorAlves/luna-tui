@@ -30,6 +30,12 @@ describe("alsoOnBase: a failing check counts as already failing only when the ba
     expect(alsoOnBase("ERROR run failed", baseLint)).toBe(false);
   });
 
+  it("takes a timing test that fails on both with different measured values as the base's, and keeps exact numbers apart (DISCOVER-301)", () => {
+    const run = (ms: string) => ` FAIL  src/audit/redact.test.ts > redaction cost > scrubs a 200 KB string in under 50 ms\nAssertionError: expected ${ms} to be less than 50`;
+    expect(alsoOnBase(run("66.93116599999996"), run("58.402130000000014"))).toBe(true);
+    expect(alsoOnBase(" FAIL  src/a.test.ts > save\nAssertionError: expected 404 to be 200", " FAIL  src/a.test.ts > save\nAssertionError: expected 500 to be 200")).toBe(false);
+  });
+
   it("reads the failing lines of a test runner, durations and counts aside", () => {
     expect(failingLinesOf(" FAIL  src/a.test.ts > x 12ms\nok\n × b 3ms")).toEqual(["FAIL src/a.test.ts > x", "× b"]);
   });

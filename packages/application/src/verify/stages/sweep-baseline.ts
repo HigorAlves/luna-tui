@@ -14,6 +14,8 @@ const comparable = (line: string): string =>
     .replace(/\s+/g, " ")
     .replace(/\b\d+(?:\.\d+)?\s?(?:ms|s|m)\b/g, "")
     .replace(/\bin\s+\d+(?:\.\d+)?\s?(?:ms|s)\b/g, "")
+    // A measured value (a timing test's `expected 66.93116599999996 to be less than 50`) differs on every run; an exact number does not print so.
+    .replace(/\b\d+\.\d{4,}\b/g, "#")
     .replace(/\s+/g, " ")
     .trim();
 

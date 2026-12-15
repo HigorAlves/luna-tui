@@ -92,7 +92,7 @@ import { keepFolder } from "@hardness/application/sandbox";
 import { hostBaselineWorkspace, hostFreshWorkspace, publishBranch } from "@hardness/adapters/git";
 import { at } from "@hardness/adapters/git";
 import { repoPrivateOf } from "@hardness/application/e2e";
-import { probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "@hardness/adapters/git";
+import { probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, sweepBaseOf, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "@hardness/adapters/git";
 import { checkpointPush } from "@hardness/application/pipeline";
 import { judgeRedCheck } from "@hardness/application/build";
 import { type SweepOutcome, runChecks, runSweep, sweepMemoriesOf } from "@hardness/application/verify";
@@ -598,7 +598,7 @@ export async function buildRealStages(
             image: (await repoImages.ensure(repoPath, undefined, task.id).catch(() => null))?.image ?? "",
             onAnswer: (answer) => void context.emit?.("build.base_answer", answer).catch(() => {}),
           },
-          base: () => branchBase(worktree, repoPath),
+          base: () => sweepBaseOf(worktree, repoPath, context.firstInputCommit),
           clone: (sha) => hostBaselineWorkspace.clone(worktree, branch, `${context.runId}-sweepbase`, sha),
           remove: (path) => hostBaselineWorkspace.remove(path),
           run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: checkEnv(process.env), services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
