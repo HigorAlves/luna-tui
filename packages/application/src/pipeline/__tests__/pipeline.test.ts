@@ -707,6 +707,34 @@ describe("the commit the card's first implementing run started from", () => {
     await p.decide(task.id, "approved");
     expect(seen[1]).toBe(rebased);
   });
+
+  it("follows the newest logged move that stuck, when a later logged move never reached the branch (DISCOVER-300: a run moved the card in its container, then stopped)", async () => {
+    const seen: Array<string | undefined> = [];
+    const [old, stuck, lost, head] = ["a".repeat(40), "c".repeat(40), "e".repeat(40), "d".repeat(40)];
+    // The branch holds the first move's base; the second move's base is not under the branch's head.
+    const git = { ...gitPort, headCommit: async () => head, branchBase: async () => old, isAncestor: async (_path: string, ancestor: string, descendant: string) => (ancestor === stuck && descendant === head) || (ancestor === old && descendant === stuck) };
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => {
+              seen.push(context.firstInputCommit);
+              await context.started?.({ container: "c", inputCommit: old });
+              if (seen.length === 1) {
+                await context.emit?.("build.rebased_on_default", { from: "b".repeat(40), to: head, base: stuck, why: "base red" });
+                await context.emit?.("card.on_latest_default", { from: head, to: "f".repeat(40), base: lost });
+              }
+              return { outcome: "fail" as const, detail: { error: `different ${seen.length}` } };
+            }
+          : stubs.runnerFor(stage),
+      { inline: true, policies: previewOn, hasConfig: () => true, git },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await new PgTaskStore(db).updateTask(task.id, { worktreePath: "/wt/card", repoPath: "/repos/app" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen[1]).toBe(stuck);
+  });
 });
 
 describe("the base commit of a run that starts several containers", () => {

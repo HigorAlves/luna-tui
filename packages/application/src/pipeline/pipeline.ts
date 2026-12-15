@@ -4585,9 +4585,15 @@ export class Pipeline {
     // base at or under the branch's base. A tests commit or a card commit is never under it, so a card that was not moved keeps its first base.
     const { worktreePath, repoPath } = task ?? {};
     // A card the sweep rebased onto the latest default branch (its base was red too) starts from that new base while its branch still holds it.
-    const rebased = (await this.events(id)).filter((e) => e.kind === "build.rebased_on_default" || e.kind === "card.on_latest_default").map((e) => e.payload.base).filter((b): b is string => typeof b === "string" && /^[0-9a-f]{7,64}$/.test(b)).at(-1);
-    const head = rebased && worktreePath && this.git.headCommit ? await this.git.headCommit(worktreePath).catch(() => null) : null;
-    if (rebased && head && worktreePath && this.git.isAncestor && (rebased === head || (await this.git.isAncestor(worktreePath, rebased, head).catch(() => false)))) return rebased;
+    // A logged move whose base the branch does not hold never stuck (a run moved the card in its container, then stopped: DISCOVER-300), so the
+    // newest move the branch holds wins.
+    const moves = (await this.events(id)).filter((e) => e.kind === "build.rebased_on_default" || e.kind === "card.on_latest_default").map((e) => e.payload.base).filter((b): b is string => typeof b === "string" && /^[0-9a-f]{7,64}$/.test(b));
+    const head = moves.length > 0 && worktreePath && this.git.headCommit ? await this.git.headCommit(worktreePath).catch(() => null) : null;
+    if (head && worktreePath && this.git.isAncestor) {
+      for (const base of [...moves].reverse()) {
+        if (base === head || (await this.git.isAncestor(worktreePath, base, head).catch(() => false))) return base;
+      }
+    }
     const under = worktreePath && repoPath && this.git.branchBase && this.git.isAncestor ? await this.git.branchBase(worktreePath, repoPath).catch(() => null) : null;
     if (under && worktreePath) {
       for (const base of [...bases].reverse()) {
