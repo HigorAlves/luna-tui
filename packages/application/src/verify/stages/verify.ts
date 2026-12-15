@@ -25,7 +25,8 @@ import { InstallFailedError } from "@application/sandbox/install.ts";
 import { SecretsMissingError } from "@application/shared/ports/sandbox.ts";
 import type { ExecResult } from "@application/shared/ports/process.ts";
 import { type GraphJson, blastRadius } from "@hardness/domain/graph";
-import { failingTestFiles, narrowedArgv, touchesChange } from "@hardness/domain/verify";
+import { failingTestFiles, narrowedArgv, reusedCheck, touchesChange } from "@hardness/domain/verify";
+import { type CheckResults, fileCheckResults } from "./check-results.ts";
 import { checkCommand, reachOf, selectChecks, skippedReason } from "@hardness/domain/verify";
 import { type Trust, trustOf } from "@hardness/domain/shared";
 import { addedLineNumbers, coverageFinding, mutationFinding, parseLcov, parseMutationScore, patchCoverage } from "@hardness/domain/verify";
@@ -53,7 +54,7 @@ const CHECK_NAMES = ["test", "lint", "typecheck"] as const;
 
 export interface VerifyDeps {
   /** Host git: the branch's base, diff and changed files, the repo's identity, the head. */
-  git: Pick<GitPort, "branchBase" | "branchDiffStat" | "changedPaths" | "diffText" | "gitIdentity" | "headCommit" | "scopeStartOf">;
+  git: Pick<GitPort, "branchBase" | "branchDiffStat" | "changedPaths" | "diffNameStatus" | "diffText" | "gitIdentity" | "headCommit" | "scopeStartOf">;
   /** The machine's disk: where the base answers are kept. */
   fs: Pick<FsPort, "baseAnswerStore">;
   /** Runs a check command in the runner image; null when there is no sandbox, and then no check runs: the repository's commands never run on the host. */
@@ -73,6 +74,10 @@ export interface VerifyDeps {
   stateDir: string;
   /** Each check's last successful run times (default: a file per repository under stateDir). */
   durations?: CheckDurations;
+  /** What each of a card's checks last answered (default: a file per card under stateDir), so a later Verify keeps a pass the fix could not change. */
+  checkResults?: CheckResults;
+  /** The files changed between two commits of the card, repository-relative; null when unknown. Default: git's name-status. */
+  changedBetween?: (path: string, from: string, to: string) => Promise<string[] | null>;
   detect?: (worktreePath: string) => Promise<DetectedChecks>;
   /** A fresh clone of the card's clone at its head commit, where the checks and the review run; absent, they run in the card's own folder. */
   fresh?: {
@@ -146,6 +151,8 @@ interface CheckReport {
   note?: string;
   /** A luna.yaml check the change did not call for. */
   skipped?: string;
+  /** A check kept from an earlier Verify of the card: why it did not run again. */
+  reused?: string;
 }
 
 export type { BaseAnswer };
@@ -474,8 +481,35 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       if (escalated) return escalated;
       throw error;
     }
+    // A check that passed on an earlier Verify of this card, on the same base, and that the fix since could not reach, keeps that pass instead of
+    // running again (DISCOVER-300 ran Discover's whole hour-long suite on each of nine attempts for fix rounds of a few files). Only on the card's
+    // own commit: when the reviewer committed in this clone, every check runs.
+    const results = deps.checkResults ?? fileCheckResults(deps.stateDir);
+    const ranOn = await (deps.headOf ?? deps.git.headCommit)(cwd).catch(() => null);
+    const cardHead = state.freshCommit ?? ranOn;
+    const cardBase = context.firstInputCommit ?? startSha ?? null;
+    const kept = cardHead && ranOn === cardHead ? await results.read(task.id).catch(() => ({}) as Awaited<ReturnType<CheckResults["read"]>>) : {};
+    const changedBetween = deps.changedBetween ?? (async (path: string, from: string, to: string) => {
+      const out = await deps.git.diffNameStatus(path, from, to);
+      return out.split("\n").filter((l) => l.trim()).map((l) => l.split("\t").at(-1) ?? "").filter(Boolean);
+    });
+    const sinceKept = new Map<string, string[] | null>();
+    const reusedOf = new Map<string, string>();
+    for (const { name } of commands) {
+      const k = kept[name];
+      if (!k || !cardHead) continue;
+      if (!sinceKept.has(k.commit)) sinceKept.set(k.commit, k.commit === cardHead ? [] : await changedBetween(cwd, k.commit, cardHead).catch(() => null));
+      const why = reusedCheck(selectedChecks.find((c) => c.name === name) ?? {}, k, cardBase, sinceKept.get(k.commit)!);
+      if (why) reusedOf.set(name, why);
+    }
     try {
       for (const { name, cmd, argv, secrets: declaredSecrets } of commands) {
+        const kept = reusedOf.get(name);
+        if (kept) {
+          log.push(`$ ${cmd}\n(kept: ${kept})\n`);
+          reports.push({ name, cmd, ok: true, tail: kept, ms: 0, reused: kept });
+          continue;
+        }
         const steady = reuse.get(name);
         // A steady check runs beside the reviewer on a share of the size (STEADY_SHARE): one a signal killed there runs again here at full size.
         const early = steady && !diedOfMemory(steady.result.code, `${steady.result.stdout}\n${steady.result.stderr}`) ? steady : undefined;
@@ -547,7 +581,12 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       await pass.close();
     }
     // What passed is how long these checks take: the next run's budgets learn from it.
-    if (task.repoPath) await durations.record(task.repoPath, reports.filter((r) => r.ok === true && r.name && typeof r.ms === "number" && !attempts.get(r.name)?.timedOut).map((r) => ({ name: r.name!, ms: Math.max(1, r.ms!) }))).catch(() => {});
+    if (task.repoPath) await durations.record(task.repoPath, reports.filter((r) => r.ok === true && r.name && attempts.has(r.name) && typeof r.ms === "number" && !attempts.get(r.name)?.timedOut).map((r) => ({ name: r.name!, ms: Math.max(1, r.ms!) }))).catch(() => {});
+    // What ran on the card's own commit is kept for the next Verify: a pass with its commit and base, a failure forgotten (it always runs again).
+    if (cardHead && ranOn === cardHead) {
+      const ran = reports.filter((r) => r.name && attempts.has(r.name) && !attempts.get(r.name)?.timedOut);
+      await results.record(task.id, { passed: ran.filter((r) => r.ok === true).map((r) => ({ name: r.name!, commit: cardHead, base: cardBase })), failed: ran.filter((r) => r.ok === false).map((r) => r.name!) }).catch(() => {});
+    }
     reports.push(...skipped);
     // No test command (a docs, shell or markdown-only repo): the pack still proves each
     // scenario by direct check, so the stage goes on with a note instead of failing here.

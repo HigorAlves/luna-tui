@@ -199,7 +199,7 @@ checks:                                   # the repo's own checks; without this 
   - name: board tests
     run: cargo test                       # a shell line, run in cwd (default: the worktree root)
     cwd: board
-    paths: ["apps/board/**"]                   # only for a change touching one of these; no paths means always
+    paths: ["apps/board/**"]                   # only for a change touching one of these; no paths means always; after a Verify fix round, a check that passed before and whose paths the fix touched none of keeps that pass instead of running again (a check with no paths keeps it only after a docs-only fix)
   - name: machine tests
     run: pnpm test
     cwd: machine
