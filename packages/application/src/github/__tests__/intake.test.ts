@@ -40,6 +40,14 @@ describe("parseChecklist", () => {
 });
 
 describe("GitHubIntake.pollOnce", () => {
+  it("skips a repository whose project is off", async () => {
+    const github = found(issues);
+    const intake = new GitHubIntake({ pipeline, github, repos: ["o/a"], label: "ready-for-agent", intervalMs: 1000, active: async () => false });
+    await intake.pollOnce();
+    expect(github.listReadyIssues).not.toHaveBeenCalled();
+    expect(await pipeline.list()).toHaveLength(0);
+  });
+
   it("creates a task per new issue with source and criteria, once", async () => {
     const github = found(issues);
     const intake = new GitHubIntake({ pipeline, github, repos: ["o/a"], label: "ready-for-agent", intervalMs: 1000 });

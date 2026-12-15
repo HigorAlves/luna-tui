@@ -2,7 +2,8 @@
 // web, subagents, skills, shell commands and the luna server. A golden test pins the result.
 import type { Access } from "@hardness/contracts";
 
-export function claudeTools(access: Access, workRoot = "/work", bridged: readonly string[] = []): { tools: string[]; allowedTools: string[] } {
+/** `granted`: the commands the machine's gate_resolve decision granted for this one run (StageInput `context.grantedCommands`), beside the pack's own. */
+export function claudeTools(access: Access, workRoot = "/work", bridged: readonly string[] = [], granted: readonly string[] = []): { tools: string[]; allowedTools: string[] } {
   const allowedTools = [
     ...(access.read ? ["Read", "Glob", "Grep"] : []),
     ...(access.write ? ["Write", "Edit"] : []),
@@ -15,6 +16,7 @@ export function claudeTools(access: Access, workRoot = "/work", bridged: readonl
     // Models write `git -C /work log` as often as `git log`; the same command, so the same rule. The guard (apps/factory/src/core/guards/guards.ts)
     // drops a -C that names the worktree and refuses the rest.
     ...access.commands.flatMap((command) => [`Bash(${command}:*)`, ...(command.startsWith("git ") ? [`Bash(git -C ${workRoot} ${command.slice(4)}:*)`] : [])]),
+    ...granted.filter((command) => !access.commands.includes(command)).map((command) => `Bash(${command}:*)`),
   ];
   // `tools` takes bare names (a scoped rule such as `Bash(git add:*)` is not a name and would
   // drop Bash); the scoped rules go to `allowedTools`, which is what dontAsk consults.

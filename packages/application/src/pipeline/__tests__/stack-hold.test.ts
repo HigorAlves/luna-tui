@@ -136,6 +136,21 @@ describe("a card that depends on others", () => {
     expect((await pipeline.get(kid)).state).toBe("draft");
   });
 
+  it("leaves a held draft whose project is off, and starts it once the project is on", async () => {
+    let on = false;
+    const p = make({ repoActive: async () => on });
+    const parent = await parentCard(p);
+    const kid = await child([parent], p);
+    await p.start(kid);
+    await openPr(parent, p);
+    await p.releaseHeld();
+    expect((await p.get(kid)).state).toBe("draft");
+    on = true;
+    await p.releaseHeld();
+    expect((await p.get(kid)).state).not.toBe("draft");
+    await p.shutdown();
+  });
+
   it("goes through the pool like any card: three released children with a cap of one repository run one at a time", async () => {
     const holding: StageRunner = ({ signal }) =>
       new Promise<StageResult>((resolve) => {

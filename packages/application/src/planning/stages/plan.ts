@@ -54,6 +54,8 @@ import type { RequiredOwners } from "@hardness/domain/shared";
 import type { DesignBudget } from "@hardness/domain/e2e";
 import { designSpecDue } from "@hardness/domain/planning";
 import { type DecomposeInput, decompositionLoop } from "./decompose.ts";
+import type { CandidateRepo } from "../candidate-repos.ts";
+import { childRepoOf } from "@hardness/domain/pipeline";
 import { designRun } from "@application/e2e/stages/design-run.ts";
 import { type SizeDecision, sizeAssessment, sizeContextOf, sizeDecisionOf } from "../size-estimate.ts";
 import type { GraphLocation } from "@application/graph/graph.ts";
@@ -109,6 +111,8 @@ export interface PlanDeps {
     /** How an approval would make the children now: "tickets" when the card's ticket lives in a tracker the machine can write to, else "cards". Absent, "cards". */
     via?: (task: StageContext["task"]) => Promise<"cards" | "tickets">;
   };
+  /** The ticket's repositories when its Jira project spans several (candidate-repos.ts); absent or empty, the card is planned in its own repository. */
+  repos?: { candidates: (task: StageContext["task"]) => Promise<CandidateRepo[]> };
   /** Each repo's luna.yaml bars for the decisions. */
   /** Whether the repository can get a browser run at all: false when luna.yaml says `qa: none` or the checkout has no web surface, the two
    *  skips of the e2e stage that are known before the change exists. Absent, the designer is told nothing (FT-001). */
@@ -395,6 +399,8 @@ export function planStage(deps: PlanDeps): StageRunner {
       fastFirst = false;
     };
     const mapPart = () => (map ? { map } : {});
+    const candidates = (await deps.repos?.candidates(task).catch(() => [])) ?? [];
+    const reposPart = () => (candidates.length > 1 ? { repos: candidates.map((c) => ({ slug: c.slug, folders: c.folders })) } : {});
 
     // risk_score runs before the plan, on the record and the code map: the planner writes for the risk it is given.
     const riskJudged = await judge("risk_score", { record: task.record ?? null, brief: "", criteria: task.criteria, assumptions: [], slices: [], ...mapPart() });
@@ -453,7 +459,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     /** What the design spec step found, for the gate and for phase 3: the reference, the spec (null when planned without one) and why. */
     let designPart: { ref: DesignContext | null; spec: DesignSpec | null; note?: string } | undefined;
     /** The stage ends here: the change is over the hard limit, so the gate gets a split to read (or the reason there is none), and no plan. Nothing is made. */
-    const splitExit = async (size: ReturnType<typeof sizeAssessment>["size"], flags: string[], planSteps: NonNullable<DecomposeInput["planSteps"]> = []): Promise<StageResult> => {
+    const splitExit = async (size: ReturnType<typeof sizeAssessment>["size"], flags: string[], planSteps: NonNullable<DecomposeInput["planSteps"]> = [], repos: CandidateRepo[] = []): Promise<StageResult> => {
       const split = deps.split!;
       const depth = (await split.depthOf?.(task)) ?? 1;
       let reason: string | undefined;
@@ -476,6 +482,7 @@ export function planStage(deps: PlanDeps): StageRunner {
                 limits: sizeLimit,
                 ...(sentBackNote ? { note: sentBackNote } : {}),
                 ...(planSteps.length > 0 ? { planSteps } : {}),
+                ...(repos.length > 0 ? { repos: repos.map((r) => r.slug) } : {}),
               },
             )
           : null;
@@ -483,10 +490,18 @@ export function planStage(deps: PlanDeps): StageRunner {
       const objections = looked?.ok ? (looked.objections ?? []) : [];
       const detail: Record<string, unknown> = {
         outcome: ok ? "split" : "split_failed",
-        summary: ok ? `this change is over the size limit: split into ${looked.children.length} changes${objections.length > 0 ? ". The split check objects: read why before you approve" : ""}` : "this change is over the size limit and no valid split was found",
+        summary: `${
+          repos.length > 0
+            ? ok
+              ? `this change spans ${repos.length} repositories: split into ${looked.children.length} changes`
+              : "this change spans several repositories and no valid split was found"
+            : ok
+              ? `this change is over the size limit: split into ${looked.children.length} changes`
+              : "this change is over the size limit and no valid split was found"
+        }${ok && objections.length > 0 ? ". The split check objects: read why before you approve" : ""}`,
         ...(!ok ? { reason: reason ?? (looked as { reason: string }).reason } : {}),
         ...(looked
-          ? { split: looked.ok ? { children: looked.children, rounds: looked.rounds, judged: looked.judged, ...(objections.length > 0 ? { issues: objections } : {}), via: (await split.via?.(task).catch(() => "cards" as const)) ?? "cards" } : { children: looked.children, issues: looked.issues, rounds: looked.rounds } }
+          ? { split: { ...(looked.ok ? { children: looked.children, rounds: looked.rounds, judged: looked.judged, ...(objections.length > 0 ? { issues: objections } : {}), via: repos.length > 0 ? "cards" : ((await split.via?.(task).catch(() => "cards" as const)) ?? "cards") } : { children: looked.children, issues: looked.issues, rounds: looked.rounds }), ...(repos.length > 0 ? { repos: repos.map(({ slug, path }) => ({ slug, path })) } : {}) } }
           : { split: { children: [], issues: [], rounds: 0 } }),
         size,
         risk,
@@ -544,7 +559,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     let review: string[] | undefined;
     let plan: { brief: string; criteria: string[]; assumptions: string[]; slices: PlanContext["slices"]; rollback?: string; summary?: string } | undefined;
     /** What the v2.2 planner wrote beside the slices: the steps with their files and done-when, out of scope, migration, flags. */
-    let extras: { steps?: PlanStep[]; outOfScope: string[]; migration?: string; flags?: string[] } = { outOfScope: [] };
+    let extras: { steps?: PlanStep[]; outOfScope: string[]; migration?: string; flags?: string[]; repos?: string[] } = { outOfScope: [] };
     let cases: TestCase[] = [];
     let gaps: string[] = [];
     /** What coverage found wrong with the last scenarios, told to the designer's next round and shown at the gate when rounds ran out. */
@@ -568,6 +583,7 @@ export function planStage(deps: PlanDeps): StageRunner {
         outOfScope: strings(d.outOfScope),
         ...(typeof d.migration === "string" ? { migration: d.migration } : {}),
         ...(Array.isArray(d.flags) ? { flags: strings(d.flags) } : {}),
+        ...(Array.isArray(d.repos) ? { repos: strings(d.repos) } : {}),
       };
       return {
         brief: typeof d.brief === "string" && d.brief ? d.brief : String(d.summary ?? ""),
@@ -582,7 +598,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     const checkPlan = async (current: NonNullable<typeof plan>) => {
       const planDoc = planOf({ brief: current.brief, criteria: current.criteria, assumptions: current.assumptions, slices: extras.steps ?? current.slices, rollback: current.rollback, outOfScope: extras.outOfScope, version: planRuns, ...(extras.migration !== undefined ? { migration: extras.migration } : {}), ...(extras.flags !== undefined ? { flags: extras.flags } : {}) });
       const facts = planFacts(planDoc, cases, map);
-      const judgedCheck = await judge("plan_check", { record: task.record ?? null, brief: "", criteria: current.criteria, assumptions: [], slices: current.slices, migration: extras.migration ?? "", flags: extras.flags ?? [], cases, ...mapPart(), ...riskPart });
+      const judgedCheck = await judge("plan_check", { record: task.record ?? null, brief: "", criteria: current.criteria, assumptions: [], slices: current.slices, migration: extras.migration ?? "", flags: extras.flags ?? [], cases, ...mapPart(), ...reposPart(), ...riskPart });
       const problems = [...facts.issues, ...judgedCheck.problems];
       planCheck = { ...judgedCheck, problems, verdict: judgedCheck.verdict === "proceed" && facts.issues.length > 0 ? "flag" : judgedCheck.verdict };
       planIssues = facts.issues;
@@ -605,10 +621,10 @@ export function planStage(deps: PlanDeps): StageRunner {
       planRunsOnLane += 1;
       const planned = await deps.runPack(lane === "fast" ? "plan_fast" : "plan", sub(planRuns === 1 ? "plan" : `plan-${planRuns}`), {
         ...(plan
-          ? { plan: { record: task.record ?? null, ...plan, cases, round: planRuns, ...(review ? { review } : {}), ...mapPart(), ...riskPart, ...replanPart, ...specPart } }
+          ? { plan: { record: task.record ?? null, ...plan, cases, round: planRuns, ...(review ? { review } : {}), ...mapPart(), ...reposPart(), ...riskPart, ...replanPart, ...specPart } }
           : sentBackPlan
-            ? { plan: { record: task.record ?? null, ...sentBackPlan, round: planRuns, review: [sentBackWhy], ...mapPart(), ...riskPart, ...replanPart, ...specPart } }
-            : { plan: { record: task.record ?? null, brief: "", criteria: task.criteria, assumptions: [], slices: [], ...(review ? { review } : {}), ...mapPart(), ...riskPart, ...replanPart, ...specPart } }),
+            ? { plan: { record: task.record ?? null, ...sentBackPlan, round: planRuns, review: [sentBackWhy], ...mapPart(), ...reposPart(), ...riskPart, ...replanPart, ...specPart } }
+            : { plan: { record: task.record ?? null, brief: "", criteria: task.criteria, assumptions: [], slices: [], ...(review ? { review } : {}), ...mapPart(), ...reposPart(), ...riskPart, ...replanPart, ...specPart } }),
       });
       if (planned.outcome !== "pass") return ended(planned);
       results.push(planned);
@@ -787,7 +803,7 @@ export function planStage(deps: PlanDeps): StageRunner {
         // Findings, and another round to follow: the planner revises with them as its review, and plan_check reads the revision once.
         planRuns += 1;
         review = [...open.entries()].flatMap(([who, list]) => list.map((f) => `council ${who}${findingPlace(f) ? `, ${findingPlace(f)}` : ""}: ${f.title}: ${f.body}`));
-        const revised = await deps.runPack("plan", sub(`plan-${planRuns}`), { plan: { record: task.record ?? null, ...plan, cases, round: planRuns, review, ...mapPart(), ...riskPart, ...replanPart, ...specPart } });
+        const revised = await deps.runPack("plan", sub(`plan-${planRuns}`), { plan: { record: task.record ?? null, ...plan, cases, round: planRuns, review, ...mapPart(), ...reposPart(), ...riskPart, ...replanPart, ...specPart } });
         results.push(revised);
         // A question or a usage limit from the revision is the stage's own result: the planner is not done, so the council cannot be.
         if (revised.outcome === "needs_input" || revised.rateLimited) return ended(revised);
@@ -844,6 +860,9 @@ export function planStage(deps: PlanDeps): StageRunner {
       const step = st as { description?: string; title?: string; files?: string[]; touchpoints?: string[]; est_loc?: number };
       return { description: step.description ?? step.title ?? "(untitled)", files: step.files ?? step.touchpoints ?? [], est_loc: step.est_loc ?? 0 };
     });
+    // A plan that changes two or more of the ticket's repositories is cut into one part per repository, whatever its size.
+    const changedRepos = new Set((extras.repos ?? []).map((r) => childRepoOf({ repo: r }, candidates.map((c) => c.slug))).filter((r): r is string => r !== null));
+    if (deps.split && !keptWhole && changedRepos.size > 1) return splitExit(size, sizeFlags, planSteps, candidates);
     if (deps.split && !keptWhole && size.verdict === "over") return splitExit(size, sizeFlags, planSteps);
     if (keptWhole && size.verdict === "over") flagged.add("over the size limit: kept whole by a person");
     const verdicts = { coverage: coverage.verdict, plan: planCheck.verdict, risk: riskJudged.verdict };

@@ -214,7 +214,7 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       if (!read) return headMoved("the tests commit the machine made is no longer on the branch: the branch was moved, so nothing is written on it");
       // What the step recorded as already holding has no tag in the commit, by design.
       const held = new Set(context.testsHoldsToday ?? []);
-      const facts = scenarioTags({ ...read, scenarios: scenarios.filter((sc) => !held.has(sc.id!)) });
+      const facts = scenarioTags({ ...read, scenarios: scenarios.filter((sc) => !held.has(sc.id!)), planned: touchpoints });
       if (!context.firstInputCommit || read.parent !== context.firstInputCommit) return headMoved("the recorded tests commit does not check out against the commit the card's first run started from");
       // A plan approved after the commit (a re-plan) may add scenarios the commit has no tag for: Verify judges those. Anything else wrong with the
       // commit (a removed test, a file that is not a test, an ambiguous tag) still stops the card.
@@ -251,6 +251,8 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       const noTest = [...commandChecks, ...browserChecks];
       const written = await deps.runWriter(round, { ...(review ? { plan: reviewContext(review) } : {}), ...(noTest.length ? { noTestScenarios: noTest, machineChecks: noTest } : {}) });
       writerUsage = addUsage(writerUsage, written.usage);
+      // A writer that stops after an earlier round passed leaves that round's staged files in the folder, on purpose: the next run's writer adds to them, and a reset would lose a round that cost money.
+      // The clean-up steps (install, prepare) read the folder's state before they run, so the staged files do not break them.
       if (written.outcome !== "pass") return withUsage(written, writerUsage);
       const where = written.workspace?.worktreePath ?? worktree;
       if (!where) return { outcome: "fail", detail: { error: "the tests step has no worktree to read" } };
@@ -271,10 +273,10 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       // What the writer says already holds before the change (with its reason) gets no red: no test can fail for it yet. Verify judges it later.
       // A round answers for what it changed: what an earlier one said holds stays said, until a test is tagged for it.
       const said = new Map([...holdsToday, ...holdsTodayOf(written.detail?.answer, scenarios)].map((h) => [h.scenario, h]));
-      const taggedNow = scenarioTags({ ...pending, scenarios }).tagged;
+      const taggedNow = scenarioTags({ ...pending, scenarios, planned: touchpoints }).tagged;
       holdsToday = [...said.values()].filter((h) => !(h.scenario in taggedNow));
       const required = scenarios.filter((s) => !holdsToday.some((h) => h.scenario === s.id));
-      const facts = scenarioTags({ ...pending, scenarios: required });
+      const facts = scenarioTags({ ...pending, scenarios: required, planned: touchpoints });
       if (!facts.ok) {
         const tagProblems = problemsOf(facts);
         review = { fixes: fixesOf(facts), outcomes: [] };

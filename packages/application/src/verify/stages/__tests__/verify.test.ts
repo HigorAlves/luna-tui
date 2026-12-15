@@ -15,6 +15,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { findingId } from "@hardness/contracts";
 import type { Decide } from "../check-decide.ts";
 import { verifyRunner } from "../verify.ts";
+import { MEMORY_RETRY_FACTOR } from "../sweep.ts";
 
 const finding = (over: Record<string, unknown> = {}) => ({
   path: "a.ts",
@@ -273,6 +274,22 @@ describe("verifying stage", () => {
     ]);
     expect((result.detail as { findings: unknown[] }).findings).toEqual(result.findings);
     expect(readFileSync(join(stateDir, "runs", "run-1", "checks.log"), "utf8")).toContain("line 99");
+  });
+
+  it("runs a check whose task a signal killed once more with twice the memory, and keeps the second answer (DISCOVER-301: check-types exited 129)", async () => {
+    const { run, context, exec } = setup({});
+    let tries = 0;
+    exec.mockImplementation(async (command: string, args: string[]) => {
+      if ([command, ...args].join(" ") === "pnpm run test" && ++tries === 1) {
+        return { code: 1, stdout: "@x/app#check-types:  ERROR  command (/work/app) yarn run check-types exited (129)\n", stderr: "" };
+      }
+      return { code: 0, stdout: "ok\n", stderr: "" };
+    });
+    const result = await run(context);
+    const tests = exec.mock.calls.filter(([c, a]) => [c, ...a].join(" ") === "pnpm run test");
+    expect(tests).toHaveLength(2);
+    expect((tests[1]![2] as { share?: { memory: number } }).share?.memory).toBe(MEMORY_RETRY_FACTOR);
+    expect((result.detail as { failed?: unknown[] }).failed ?? []).toHaveLength(0);
   });
 
   it("escalates, never retrying, when the test command itself is missing from the runner image", async () => {

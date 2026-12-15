@@ -101,6 +101,52 @@ async function startAndApprove(id: string) {
 const stagesRun = async (id: string): Promise<TaskState[]> =>
   (await pipeline.stageRuns(id)).map((run) => run.stage);
 
+describe("a card out of scope for its repository moves to another repository of its Jira project", () => {
+  const dirs = () => {
+    const root = mkdtempSync(join(tmpdir(), "reroute-"));
+    const api = join(root, "gatherapi");
+    const app = join(root, "gatherapp");
+    const web = join(root, "gatherweb");
+    for (const dir of [api, app, web]) mkdirSync(dir);
+    return { api, app, web };
+  };
+  const outOfScope = () => stubs.plan("triage", { outcome: "pass", detail: { outcome: "archive", archiveReason: "out_of_scope" } });
+
+  it("moves it to the one other repository and runs triage there, instead of archiving it (GR-1545)", async () => {
+    const { api, app } = dirs();
+    pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }] });
+    outOfScope();
+    const task = await pipeline.createTask({ title: "Flags panel", criteria: ["a flag can be added"], repoPath: api });
+    await pipeline.start(task.id);
+    const moved = await pipeline.decide(task.id, "approved", "re-route the ticket to the frontend repo");
+    expect(moved.state).not.toBe("archived");
+    expect((await pipeline.get(task.id)).repoPath).toBe(app);
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "card.rerouted")?.payload).toMatchObject({ from: api, to: app });
+    expect((await stagesRun(task.id)).slice(0, 2)).toEqual(["triage", "triage"]);
+  });
+
+  it("archives it as before when its Jira project has no other repository", async () => {
+    const { api } = dirs();
+    pipeline.setReroute({ candidates: async () => [] });
+    outOfScope();
+    const task = await pipeline.createTask({ title: "Flags panel", criteria: ["a flag can be added"], repoPath: api });
+    await pipeline.start(task.id);
+    expect(await pipeline.decide(task.id, "approved")).toMatchObject({ state: "archived", archiveReason: "not_for_agent" });
+  });
+
+  it("asks which repository when there are several and the answer names none, and archives nothing", async () => {
+    const { api, app, web } = dirs();
+    pipeline.setReroute({ candidates: async () => [{ slug: "orchid/gatherapi", path: api }, { slug: "orchid/gatherapp", path: app }, { slug: "orchid/gatherweb", path: web }] });
+    outOfScope();
+    const task = await pipeline.createTask({ title: "Flags panel", criteria: ["a flag can be added"], repoPath: api });
+    await pipeline.start(task.id);
+    await expect(pipeline.decide(task.id, "approved", "the frontend repo")).rejects.toMatchObject({ name: "RerouteChoiceError", choices: ["orchid/gatherapp", "orchid/gatherweb"] });
+    expect((await pipeline.get(task.id)).state).toBe("awaiting_approval");
+    expect((await pipeline.decide(task.id, "approved", "move it to gatherweb")).state).not.toBe("archived");
+    expect((await pipeline.get(task.id)).repoPath).toBe(web);
+  });
+});
+
 describe("creating and starting", () => {
   it("creates a task in Intake with an empty retry budget", async () => {
     const task = await pipeline.createTask({ title: "Login page", criteria: ["Bad password shows an error"] });
@@ -563,6 +609,63 @@ describe("the commit the card's first implementing run started from", () => {
     expect(seen[0]).toBeUndefined();
     expect(seen[1]).toBe("a".repeat(40));
     expect(seen[2]).toBe("a".repeat(40));
+  });
+
+  it("is handed to Verify too, so its red checks are asked at the card's own start and not at the checkout's fork point (DISCOVER-301)", async () => {
+    const atVerify: Array<string | undefined> = [];
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => (await context.started?.({ container: "c", inputCommit: "a".repeat(40) }), { outcome: "pass" as const, detail: {} })
+          : stage === "verifying"
+            ? async (context) => (atVerify.push(context.firstInputCommit), stubs.runnerFor(stage)(context))
+            : stubs.runnerFor(stage),
+      { inline: true },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(atVerify[0]).toBe("a".repeat(40));
+  });
+
+  it("follows a card the machine moved to the latest default branch before it had commits of its own: the newest run base under the branch's base", async () => {
+    const seen: Array<string | undefined> = [];
+    const [old, moved] = ["a".repeat(40), "b".repeat(40)];
+    // The branch's base is the moved-to commit; the old base is its ancestor.
+    const git = { ...gitPort, branchBase: async () => moved, isAncestor: async (_path: string, ancestor: string, descendant: string) => ancestor === old && descendant === moved };
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async (context) => (seen.push(context.firstInputCommit), await context.started?.({ container: "c", inputCommit: seen.length === 1 ? old : moved }), { outcome: "fail" as const, detail: { error: `different ${seen.length}` } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, git });
+    const task = await p.createTask({ title: "Login" });
+    await new PgTaskStore(db).updateTask(task.id, { worktreePath: "/wt/card", repoPath: "/repos/app" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen[1]).toBe(old);
+    expect(seen[2]).toBe(moved);
+  });
+
+  it("follows a card the sweep rebased onto the latest default branch because its base was red too: the event's new base, while the branch holds it", async () => {
+    const seen: Array<string | undefined> = [];
+    const [old, rebased, head] = ["a".repeat(40), "c".repeat(40), "d".repeat(40)];
+    // The card's commits sit on the new base after the rebase; the old run base is still an ancestor of it.
+    const git = { ...gitPort, headCommit: async () => head, branchBase: async () => rebased, isAncestor: async (_path: string, ancestor: string, descendant: string) => (ancestor === rebased && descendant === head) || (ancestor === old && descendant === rebased) };
+    const p = new TestPipeline(
+      db,
+      (stage) =>
+        stage === "implementing"
+          ? async (context) => {
+              seen.push(context.firstInputCommit);
+              await context.started?.({ container: "c", inputCommit: old });
+              if (seen.length === 1) await context.emit?.("build.rebased_on_default", { from: "b".repeat(40), to: "d".repeat(40), base: rebased, why: "base red" });
+              return { outcome: "fail" as const, detail: { error: `different ${seen.length}` } };
+            }
+          : stubs.runnerFor(stage),
+      { inline: true, policies: previewOn, hasConfig: () => true, git },
+    );
+    const task = await p.createTask({ title: "Login" });
+    await new PgTaskStore(db).updateTask(task.id, { worktreePath: "/wt/card", repoPath: "/repos/app" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen[1]).toBe(rebased);
   });
 });
 

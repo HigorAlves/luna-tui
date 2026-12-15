@@ -42,6 +42,8 @@ export interface JiraAreaDeps {
     checkouts(): Promise<string[]>;
     /** A checkout's repository as `host/owner/name`. */
     repoOf(repoPath: string): Promise<string | null>;
+    /** Whether the checkout's project is on; absent, always. */
+    active?(repoPath: string): Promise<boolean>;
     /** A repository's checkout by `host/owner/name`. */
     resolve(repo: string): Promise<string | null>;
   };
@@ -113,7 +115,7 @@ export function jiraArea(deps: JiraAreaDeps): JiraArea {
   const sync = new JiraSync({ pipeline, sites, enabled: deps.settings.ticketsEnabled, publish: deps.publish.task, boardUrl: deps.boardUrl ?? null, ...now });
   const watch = new JiraWatch({ pipeline, sites, enabled, intervalMs: WATCH_EVERY_MS, publish: deps.publish.task, retryBlocked: (task) => sync.retry(task), ...(deps.ticketEvents ? { tickets: deps.ticketEvents } : {}), ...now });
   // The projects whose settings ask for a Jira intake.
-  const intakeRepos = async () => intakeCandidates(await deps.repos.checkouts(), async (repoPath) => (await mapping.for(repoPath)).jira?.intake ?? null);
+  const intakeRepos = async () => intakeCandidates(await deps.repos.checkouts(), async (repoPath) => (await mapping.for(repoPath)).jira?.intake ?? null, deps.repos.active);
   const intake = new JiraIntake({ ...deps.intake, pipeline, sites, mapping, enabled, locks, repos: intakeRepos, ...now });
   const tasks = new JiraTasks({ sites, pipeline, mapping, locks, ...now });
   const issues = new JiraIssues({

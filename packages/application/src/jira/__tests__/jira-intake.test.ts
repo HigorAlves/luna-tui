@@ -265,6 +265,7 @@ describe("JiraIntake", () => {
       return intakeOf[path] ?? null;
     });
     expect(repos).toEqual(["/r/a", "/r/c"]);
+    expect(await intakeCandidates(["/r/a", "/r/c"], async (path) => intakeOf[path] ?? null, async (path) => path !== "/r/a")).toEqual(["/r/c"]);
     expect(briefComment({ verdict: "needs_brief", reason: "the issue names a service this repo does not have" })).toContain("- the issue names a service this repo does not have");
   });
 });
@@ -293,6 +294,12 @@ describe("the checkouts intake looks at", () => {
     expect(asks).not.toContain(deep);
     rmSync(root, { recursive: true, force: true });
     rmSync(mapped, { recursive: true, force: true });
+  });
+
+  it("adds the checkouts the machine's own scan found, however deep (work/orchid/gatherapp), each once", async () => {
+    const deep = "/repos/work/orchid/gatherapp";
+    const paths = await intakeCheckouts({ repoMap: [], reposDir: "/repos", taskPaths: ["/repos/discover"], scanned: [deep, "/repos/discover"], readdir: async () => ["discover"] });
+    expect(paths.sort()).toEqual(["/repos/discover", deep].sort());
   });
 });
 

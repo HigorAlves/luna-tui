@@ -24,6 +24,9 @@ export interface ScenarioTagFacts {
 
 const FIXTURE_DIR = /(^|\/)(__fixtures__|__snapshots__|fixtures?|testdata|__mocks__|mocks?)\//i;
 const SOURCE_EXT = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|cs|php)$/i;
+// Repos keep shell tests beside their scripts (`scripts/db/refresh-db.test.sh`). Only the file's own name makes one a test:
+// a script that merely sits in a test folder (`tests/run.sh`) runs things, and stays production code.
+const SHELL_TEST = /(^|\/)(?:[^/]*[._](?:test|spec)\.(?:sh|bash)|test_[^/]*\.(?:sh|bash)|[^/]+\.bats)$/i;
 const TAG = /@scenario:([A-Za-z0-9_-]+)/g;
 const BARE_TEST = /(^|\/)(test|spec)\.[^./]+$/i;
 const SYMLINK = "120000";
@@ -35,12 +38,18 @@ function controlPlaneAnywhere(path: string): boolean {
   return parts.some((_, i) => isControlPlane(parts.slice(i).join("/")));
 }
 
-export function scenarioTags(input: { nameStatus: string; diff: string; scenarios: readonly { id?: string }[]; testFiles?: readonly string[]; /** The new mode of each added or changed path (`git diff --raw`); a symlink or a gitlink is never a test. */ modes?: Readonly<Record<string, string>>; /** Per `.rs` file the step changed, the line ranges of its `#[cfg(test)]` modules in the new file (rust-test-regions.ts): added lines inside one are test lines. */ testRegions?: Readonly<Record<string, ReadonlyArray<readonly [number, number]>>>; /** The same, in each file as it was before the change: a line removed inside one is a test line edited (a call updated, a test tagged). */ testRegionsBefore?: Readonly<Record<string, ReadonlyArray<readonly [number, number]>>> }): ScenarioTagFacts {
+export function scenarioTags(input: { nameStatus: string; diff: string; scenarios: readonly { id?: string }[]; testFiles?: readonly string[]; /** The files the approved plan names: a test-named one under `.github/` (not a workflow or an action) counts as a test, because a person approved it. */ planned?: readonly string[]; /** The new mode of each added or changed path (`git diff --raw`); a symlink or a gitlink is never a test. */ modes?: Readonly<Record<string, string>>; /** Per `.rs` file the step changed, the line ranges of its `#[cfg(test)]` modules in the new file (rust-test-regions.ts): added lines inside one are test lines. */ testRegions?: Readonly<Record<string, ReadonlyArray<readonly [number, number]>>>; /** The same, in each file as it was before the change: a line removed inside one is a test line edited (a call updated, a test tagged). */ testRegionsBefore?: Readonly<Record<string, ReadonlyArray<readonly [number, number]>>> }): ScenarioTagFacts {
   const mapTests = new Set(input.testFiles ?? []);
   const modes = input.modes ?? {};
-  const plain = (path: string) => !controlPlaneAnywhere(path) && modes[path] !== SYMLINK && modes[path] !== GITLINK;
+  const planned = new Set(input.planned ?? []);
+  const linked = (path: string) => modes[path] === SYMLINK || modes[path] === GITLINK;
+  // CI runs what is under workflows/ and actions/ by itself, so a person's plan never makes one a test.
+  const plannedGithubTest = (path: string) =>
+    planned.has(path) && path.startsWith(".github/") && !/^\.github\/(workflows|actions)\//.test(path) && !FIXTURE_DIR.test(path) &&
+    (SHELL_TEST.test(path) || (looksLikeTestPath(path) && SOURCE_EXT.test(path)));
+  const plain = (path: string) => !linked(path) && (!controlPlaneAnywhere(path) || plannedGithubTest(path));
   // A bare `test.<ext>` or `spec.<ext>` is a test only inside a test directory; any other test-named file needs a source extension.
-  const isTest = (path: string) => plain(path) && (mapTests.has(path) || (looksLikeTestPath(path) && SOURCE_EXT.test(path) && (!BARE_TEST.test(path) || inTestDir(path))));
+  const isTest = (path: string) => plain(path) && (mapTests.has(path) || SHELL_TEST.test(path) || (looksLikeTestPath(path) && SOURCE_EXT.test(path) && (!BARE_TEST.test(path) || inTestDir(path))));
   const tagged: Record<string, string> = {};
   const ambiguous: string[] = [];
   const regions = input.testRegions ?? {};

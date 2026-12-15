@@ -10,7 +10,7 @@ import type { CloneStatus, PrAction, PrActivity, PrSnapshot, PullRequest, Stream
 import { HOST_GIT } from "@hardness/domain/shared";
 import { type ExecResult, type ProcessPort } from "@application/shared/ports/process.ts";
 import { activityOf, digestOf, redAfter } from "@hardness/domain/github";
-import { type PrNode, actionsOf, carriedSplit, fromGraphQl, splitOf, summarizeChecks, worksOnPr } from "@hardness/domain/github";
+import { type PrNode, actionsOf, carriedSplit, fromGraphQl, splitOf, summarizeChecks, updatedSinceReview, worksOnPr } from "@hardness/domain/github";
 import { GITHUB_HOST, type Route } from "@hardness/domain/github";
 import { Fence, type Pass, isFenced } from "@application/ops/fence.ts";
 import type { ConnectedAccount } from "./github-accounts.ts";
@@ -549,7 +549,8 @@ export class GitHubPulls implements PullsPort {
   /** The PR the board shows for a node: its facts as the accounts that see it read them, split, checkout and task. */
   private async build(node: PrNode, seen: Seen<unknown>): Promise<PullRequest> {
     const [first, ...others] = seen.readers.flatMap((r) => (r.me ? [fromGraphQl(node, seen.repo, r.me.login, r.me.teams)] : []));
-    const facts = others.reduce((all, one) => ({ ...all, mine: all.mine || one.mine, reviewRequested: all.reviewRequested || one.reviewRequested, reviewRequestedAt: later(all.reviewRequestedAt, one.reviewRequestedAt) }), first!);
+    const merged = others.reduce((all, one) => ({ ...all, mine: all.mine || one.mine, reviewRequested: all.reviewRequested || one.reviewRequested, reviewRequestedAt: later(all.reviewRequestedAt, one.reviewRequestedAt) }), first!);
+    const facts = { ...merged, updatedSinceMyReview: updatedSinceReview(merged) };
     const [localPath, task] = await Promise.all([
       this.options.resolveRepo(seen.repo).catch(() => null),
       this.options.findTask(seen.repo, node.number).catch(() => null),

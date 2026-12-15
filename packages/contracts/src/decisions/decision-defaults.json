@@ -518,6 +518,14 @@
       }
     }
   },
+  "gate_resolve": {
+    "default": "jev",
+    "fallback": [
+      "claude:haiku"
+    ],
+    "reason": "jev: the built-in default, not measured yet; the scorecard replaces it once gate_resolve has cases",
+    "measuredAt": "2026-12-14"
+  },
   "escalation_reason": {
     "default": "jev",
     "fallback": [

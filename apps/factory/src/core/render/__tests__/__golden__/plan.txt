@@ -74,6 +74,13 @@ The map names the components and the files of the goal, from the code graph of t
 - The plan check reports every other file, and it reads no reason. If the change needs such a file, name it and give the reason in `assumptions`: the person at the plan gate reads it.
 - Do not declare a file `new` when it exists. If the plan check reports that file again, keep it.
 
+### The ticket's repositories
+(none)
+
+When this list is not `(none)`, the ticket's Jira project spans these repositories, each with its top-level folders. The code map covers only the card's own repository.
+- Name in `repos[]` each repository that the change must touch. A plan that names two or more is cut by the machine into one part per repository.
+- When one repository provides what another uses (an API, a type, an event), write the contract in `brief` and in the criteria: the endpoint, the payload, the names. Each part reads only its own repository.
+
 ### Design spec
 (none)
 
@@ -130,3 +137,4 @@ Do not write `slices` and do not write ids.
 - `rollback`: a paragraph that a person can follow to undo the change. Include what a revert does not undo.
 - `migration`: only when the change moves data or changes a schema. Say how, and in what order.
 - `flags[]`: only when the change ships behind a flag. Give the names of the flags.
+- `repos[]`: only when "The ticket's repositories" is not `(none)`. The `owner/name` of each repository that the change touches.

@@ -54,7 +54,7 @@ Draft from what you read:
 Use the AskUserQuestion tool, at most two rounds of up to four questions, each option with what it does; put your suggestion first.
 Ask only what the tree cannot answer:
 - **Spend and pace**: `policy.monthly_budget_usd`, `policy.max_concurrent`.
-- **How much the machine does alone**: `policy.auto_approve_plan_minutes` (off, or minutes), `ship.auto_merge` (`off`, `low`,
+- **How much the machine does alone**: `policy.auto_approve_plan_minutes` (default 10; `off`, or minutes), `ship.auto_merge` (`off`, `low`,
   `medium_when_review_required`, `medium`), `plan.approvers`.
 - **The browser check**: confirm the start command and port you found, or `policy.qa: none`; a deployed target (`qa_targets`) only if
   the person names one.

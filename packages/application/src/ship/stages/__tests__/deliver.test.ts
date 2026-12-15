@@ -48,6 +48,19 @@ describe("what the machine pushed", () => {
 });
 
 describe("delivering", () => {
+  it("opens a part's PR naming the ticket and the other parts, and says so on the other parts' open PRs; a PR that existed comments nothing", async () => {
+    const parts = { n: 2, of: 2, ticket: "ORCH-12", others: [{ repo: "acme/backend", pr: "https://github.com/acme/backend/pull/4" }] };
+    const github = fakeGitHub({ findPr: async () => null, openPr: async () => ({ url: "https://github.com/acme/widgets/pull/7", number: 7, isDraft: true }) });
+    const { run, context } = setup(github);
+    await run({ ...context, prFacts: { findings: [], outOfMap: [], tests: new Map(), parts } } as StageContext);
+    expect(github.openPr).toHaveBeenCalledWith("acme/widgets", expect.objectContaining({ body: expect.stringContaining("Part 2 of 2 of ORCH-12. The other parts: acme/backend https://github.com/acme/backend/pull/4.") }));
+    expect(github.commentOnIssue).toHaveBeenCalledWith("acme/backend", 4, "Part 2 of 2 of ORCH-12 opened its PR in acme/widgets: https://github.com/acme/widgets/pull/7");
+    const again = fakeGitHub({ findPr: async () => ({ url: "https://github.com/acme/widgets/pull/7", number: 7, isDraft: true }) });
+    const second = setup(again);
+    await second.run({ ...second.context, prFacts: { findings: [], outOfMap: [], tests: new Map(), parts } } as StageContext);
+    expect(again.commentOnIssue).not.toHaveBeenCalled();
+  });
+
   it("pushes with git, then opens a draft PR through GitHub, logging pr.opened", async () => {
     const github = fakeGitHub({
       findPr: async () => null,

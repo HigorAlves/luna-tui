@@ -173,3 +173,15 @@ describe("decompositionLoop", () => {
     expect(await decompositionLoop(deps, input())).toMatchObject({ ok: true, recordId: "rec-1" });
   });
 });
+
+describe("a ticket that spans repositories", () => {
+  it("shows the decomposer the ticket's repositories, and sends back a child that names another one", async () => {
+    const wrong = [child({ covers: ["C1"], order: 1, repo: "acme/backend" }), child({ covers: ["C2"], depends_on: [1], order: 2, repo: "evil/other" })];
+    const right = [child({ covers: ["C1"], order: 1, repo: "acme/backend" }), child({ covers: ["C2"], depends_on: [1], order: 2, repo: "acme/app" })];
+    const { deps, seen } = setup({ decompose: [{ children: wrong }, { children: right }] });
+    const result = await decompositionLoop(deps, input({ repos: ["acme/app", "acme/backend"] }));
+    expect(seen[0]!.repos).toEqual(["acme/app", "acme/backend"]);
+    expect(seen[1]!.issues).toEqual(["child 2 names a repository that is not one of this ticket's repositories"]);
+    expect(result).toMatchObject({ ok: true, children: [{ repo: "acme/backend" }, { repo: "acme/app" }] });
+  });
+});

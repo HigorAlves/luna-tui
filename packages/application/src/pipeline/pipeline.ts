@@ -8,7 +8,7 @@ import { trustOf } from "@hardness/domain/shared";
 import { cardFactsOf } from "@hardness/domain/tasks";
 import { z } from "zod";
 
-import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, limitOrErrorWord, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskCardFacts, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, type TriageSuggestion, type SuggestedField, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
+import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, limitOrErrorWord, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type RequestedAction, type ReviewEdits, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskCardFacts, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, type TriageSuggestion, type SuggestedField, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
 
 import type { ShipGateProbe } from "@application/ship/ship-gate-probe.ts";
 import { type BudgetStore, TODAY } from "@application/tickets/budget-store.ts";
@@ -20,7 +20,7 @@ import { Refusal } from "@application/tickets/refusal.ts";
 import { HeldSafetyError } from "@application/tickets/ticket-refusals.ts";
 import type { BatchRow, NewTaskRow, StreamChange, TaskStore, TaskTx } from "@application/tasks/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "@hardness/domain/tasks";
-import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runErrorText, wellFormedText, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "@hardness/domain/tasks";
+import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, ReviewEditError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runErrorText, wellFormedText, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "@hardness/domain/tasks";
 import { type LunaConfig, NO_PLAN, NO_REFS, PLAN_FIELDS, type PlanFields, type PlanFieldsInput, type TaskHold } from "@hardness/contracts";
 import { type BudgetInput, type CardFields, type TaskBudget, type ContextMissing, type DedupContext, type ReviewLinks, contextComplete } from "@hardness/contracts";
 import { type ContextDeps, contextSetup, correctionsOf } from "./context-setup.ts";
@@ -28,10 +28,11 @@ import { type DedupAnswer, checkDuplicates } from "@application/github/intake-de
 import type { Candidate } from "@hardness/domain/shared";
 import { type DepFact, holdText, restackMove, schedulable } from "@hardness/domain/pipeline";
 import { type CardFieldsInput, MAX_FOLLOWERS, MAX_LINKS, appendSource, cardFieldsOf, cardOf, channelOf, mergeFields, stackFieldsOf, unmergeFields, withDemand } from "@hardness/domain/shared";
-import { splitFacts, splitOutline } from "@hardness/domain/pipeline";
+import { approvedPlan, childRepoOf, splitFacts, splitOutline, validateChildRepos } from "@hardness/domain/pipeline";
 import { namesSlack } from "@hardness/domain/slack";
 import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "@hardness/domain/pipeline";
-import { triageVerdicts } from "@hardness/domain/planning";
+import { type RerouteCandidate, rerouteChoice, triageVerdicts } from "@hardness/domain/planning";
+import { RerouteChoiceError } from "@hardness/domain/tasks";
 import { packForState, packStates } from "@hardness/domain/agents";
 import { LocalSessionError, type PipelineEvent, type Step, TransitionError, transition } from "@hardness/domain/tasks";
 import type { GitPort } from "@application/shared/ports/git.ts";
@@ -71,14 +72,14 @@ import { type Economy, type Propose, noEconomy } from "@application/economy/econ
 import { NO_PROGRESS } from "@hardness/domain/build";
 import { applyCeilingInput, grantOf, limitOf, viewOf } from "@hardness/domain/pipeline";
 import { type LoopStop, loopStop } from "@hardness/domain/economy";
-import { type Decide } from "@application/verify/stages/check-decide.ts";
+import { type Decide, judgeCheck } from "@application/verify/stages/check-decide.ts";
 import { holdSlackText, withSlackText, withTask } from "./task-scope.ts";
 import { buildEntryOf } from "@hardness/domain/pipeline";
 import { replanOf } from "@hardness/domain/pipeline";
 import { type LockedTest, onlyTestsOf } from "@hardness/domain/planning";
 import { approvedScenarios } from "@hardness/domain/pipeline";
 import { controlPlaneFiles } from "@hardness/domain/pipeline";
-import { NoGateToHoldError, type StopFacts, autoAnswerRecord, autoPlan, clockOf, machineAnswers, openGate, stopSignature, suggestionOf } from "@hardness/domain/pipeline";
+import { NoGateToHoldError, RESOLVABLE_STOPS, type Resolution, type StopFacts, autoAnswerRecord, autoPlan, clockOf, machineAnswers, openGate, resolveGate, stopKindOf, stopSignature, suggestionOf } from "@hardness/domain/pipeline";
 export { NoGateToHoldError };
 import { TRANSIENT_BACKOFF_MS, TRANSIENT_RETRIES, transientCause, transientError } from "@hardness/domain/pipeline";
 import { wait } from "@hardness/domain/pipeline";
@@ -90,7 +91,7 @@ import { triagedCriteria } from "./triage-criteria.ts";
 import { canonicalJson } from "@hardness/domain/shared";
 export { canonicalJson };
 
-export { ApproverRequiredError, CoverageGapsError, FindingNotFoundError, NoEvidenceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, WorktreeUnpushedError } from "@hardness/domain/tasks";
+export { ApproverRequiredError, CoverageGapsError, RerouteChoiceError, FindingNotFoundError, NoEvidenceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, ReviewEditError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, WorktreeUnpushedError } from "@hardness/domain/tasks";
 
 /** A reset time as epoch seconds: the runner writes a number; older runners wrote a string (epoch or ISO). */
 export function resetSeconds(value: unknown): number | null {
@@ -266,9 +267,12 @@ export interface NewTask extends Omit<CardFieldsInput, "source">, PlanFieldsInpu
 }
 
 /** What the pipeline asks of git: the workspace's state, its removal, the PR head sync, the diff and the revert. */
-export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings">;
+export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings"> & Partial<Pick<GitPort, "branchBase" | "isAncestor" | "headCommit">>;
 
 export interface PipelineOptions {
+  /** The diff of a PR the machine opened for a card, read from GitHub by the card's checkout and the PR's number (the GitHub port's `prDiff`). A part of a ticket in
+   *  another repository reads its dependency's change through it. Absent, the part sees the dependency's PR and summary only. */
+  dependencyDiff?: (repoPath: string, number: number) => Promise<string>;
   /** The second line of the ticket safety screen. It answers true when the safety screen holds the ticket behind a source, so the pipeline makes no card from it. It answers `site_required` for a bare Jira key that two sites hold. */
   sourceHeld?: (source: TaskSource | null) => Promise<boolean | "site_required">;
   /** True when a person released the ticket behind a source from the safety hold. The pipeline stores every card made from it with `safetyReleased` on its source, so the card runs untrusted, whatever made it. */
@@ -309,6 +313,8 @@ export interface PipelineOptions {
   /** The checkout of `host/owner/name`, and the address of a checkout; absent, neither is known. */
   checkoutOf?: (repo: string) => Promise<string | null>;
   repoOf?: (repoPath: string) => Promise<string | null>;
+  /** Whether the project of a checkout is on; a held draft of one that is off is not released. Absent, always. */
+  repoActive?: (repoPath: string | null) => Promise<boolean>;
   /** The planner project a ticket of `host/owner/name` belongs to (made the first time); null where the repository has none. Absent, a ticket keeps the project its creator gave, if any. */
   projectOf?: (repo: string) => Promise<string | null>;
   /** Looks at an open release question (the ship approval) against GitHub: `merged` closes it as an automatic approval, `{ approvedBy, head }` names the reviewers whose approving review of the PR counts (the first the approver rules allow approves the release), `withdraw` takes it back so the watch asks again, `keep` leaves it. Nothing polls while a person is asked, so `tick` calls it at most once per `shipProbeMs`. */
@@ -576,6 +582,7 @@ export class Pipeline {
   private readonly hints: HintSource | null;
   private readonly checkoutOf: (repo: string) => Promise<string | null>;
   private readonly repoOf: (repoPath: string) => Promise<string | null>;
+  private readonly repoActive: ((repoPath: string | null) => Promise<boolean>) | undefined;
   private readonly projectOf: (repo: string) => Promise<string | null>;
   private readonly economy: Economy;
   private readonly proposer: { run: Propose | null } | undefined;
@@ -611,6 +618,8 @@ export class Pipeline {
   private readonly truth: DecisionTruth | undefined;
   private readonly shipGateProbe: PipelineOptions["shipGateProbe"];
   private shipProbeMs: number | null;
+  /** Where an out-of-scope card may move instead of being archived: the other repositories of its Jira project (`setReroute`). */
+  private reroute: { candidates(task: TaskRow): Promise<RerouteCandidate[]> } | null = null;
   readonly budget: Required<Budget>;
   private readonly restartPolicy: RestartPolicy;
   private readonly policies: Pick<PolicyStore, "for">;
@@ -618,6 +627,7 @@ export class Pipeline {
   private readonly jiraSites: () => readonly string[];
   private readonly splitTickets: PipelineOptions["splitTickets"] | null;
   private readonly sourceHeld: PipelineOptions["sourceHeld"] | null;
+  private readonly dependencyDiff: PipelineOptions["dependencyDiff"] | null;
   private readonly sourceReleased: PipelineOptions["sourceReleased"] | null;
   private readonly screenText: PipelineOptions["screenText"] | null;
   /** The highest threshold already raised per scope key (`task:<id>`, `repo:<path>:<month>`, `day:<date>`). */
@@ -652,6 +662,7 @@ export class Pipeline {
     this.hints = options.hints ?? null;
     this.checkoutOf = options.checkoutOf ?? (async () => null);
     this.repoOf = options.repoOf ?? (async () => null);
+    this.repoActive = options.repoActive;
     this.projectOf = options.projectOf ?? (async () => null);
     this.economy = options.economy ?? noEconomy();
     this.proposer = options.proposer;
@@ -698,6 +709,7 @@ export class Pipeline {
     this.jiraSites = options.jiraSites ?? (() => (oneSite ? [oneSite] : []));
     this.splitTickets = options.splitTickets ?? null;
     this.sourceHeld = options.sourceHeld ?? null;
+    this.dependencyDiff = options.dependencyDiff ?? null;
     this.sourceReleased = options.sourceReleased ?? null;
     this.screenText = options.screenText ?? null;
     this.credentials = options.credentials ?? { check: () => Promise.resolve({ available: true }) };
@@ -1155,6 +1167,11 @@ export class Pipeline {
     this.budget.dailyUsd = limits.dailyUsd;
     if (limits.shipProbeMs !== undefined && this.shipGateProbe) this.shipProbeMs = limits.shipProbeMs;
     void this.fillSlots().catch((error: unknown) => console.error("could not fill slots after a change of limits", error));
+  }
+
+  /** The other repositories of a card's Jira project, for a card triage finds out of scope (`rerouteOutOfScope`). */
+  setReroute(reroute: { candidates(task: TaskRow): Promise<RerouteCandidate[]> }): void {
+    this.reroute = reroute;
   }
 
   /** Resizes the pool at run time; a bigger one fills from the queue at once, a smaller one
@@ -1794,6 +1811,23 @@ export class Pipeline {
     return this.get(id);
   }
 
+  /** Triage found the card out of scope for its repository. When its Jira project has another repository with a checkout, the card moves there and triage runs
+   *  again on the new repository (JiraSync tells the issue once, from `card.rerouted`); null keeps today's archive. Several others and an answer that names none: the person is asked. */
+  private async rerouteOutOfScope(task: TaskRow, open: ApprovalRow, record: { gate?: string; decision: "approved" | "sent_back"; reason?: string | undefined; response?: Record<string, unknown> }, reason: string | undefined): Promise<TaskRow | null> {
+    if (!this.reroute || String(open.requested.archiveReason) !== "out_of_scope") return null;
+    const candidates = await this.reroute.candidates(task).catch(() => [] as RerouteCandidate[]);
+    const said = [reason, task.record?.reason, open.requested.reason, open.requested.summary].filter((t): t is string => typeof t === "string").join("\n");
+    const choice = rerouteChoice({ current: task.repoPath, candidates, text: said });
+    if (choice.kind === "archive") return null;
+    if (choice.kind === "ask") throw new RerouteChoiceError(task.id, choice.choices);
+    const to = choice.to.path!;
+    // The checkout triage worked in belongs to the old repository: it goes, the branch with it (a new one is cut in the new repository).
+    if (task.worktreePath) await this.removeWorktree(task.id);
+    await this.store.updateTask(task.id, { repoPath: to, repo: await this.addressOf(to), branch: null, worktreePath: null });
+    await this.log(task.id, "card.rerouted", { from: task.repoPath, to, slug: choice.to.slug, why: "out of scope for its repository" });
+    return this.dispatch(task.id, { type: "sent_back", from: "triage" }, { decision: { ...record, response: { ...record.response, reroutedTo: choice.to.slug } } });
+  }
+
   /** Context setup: the repository, project, owners and history of the card, by script, stored on it. A failure leaves the card as it was. */
   private async resolveContext(id: string): Promise<void> {
     if (!this.contextDeps) return;
@@ -1997,6 +2031,7 @@ export class Pipeline {
           const card = cardOf(row);
           const handedOff = row.handoff?.pending === true;
           if (row.state !== "draft" || (!handedOff && (card.startWhenReady !== true || (card.dependsOn?.length ?? 0) === 0))) continue;
+          if (this.repoActive && !(await this.repoActive(row.repoPath).catch(() => true))) continue;
           await (handedOff ? this.startHandedOff(row.id) : this.start(row.id)).catch((error: unknown) => console.error(`could not release held card ${row.id}`, error));
         }
       } while (this.releaseAgain && !this.stopping);
@@ -2318,7 +2353,7 @@ export class Pipeline {
     wanted: "approved" | "changes_requested" | "rejected" | "sent_back",
     reason?: string,
     response?: Record<string, unknown>,
-    options: { approver?: string; auto?: boolean; gate?: string } = {},
+    options: { approver?: string; auto?: boolean; gate?: string; edits?: ReviewEdits } = {},
   ): Promise<TaskRow> {
     // A ticket a session holds has no gate, whatever the answer names.
     const asked = await this.get(id);
@@ -2328,6 +2363,10 @@ export class Pipeline {
       await this.get(id);
       const open = (await this.approvals(id)).find((a) => a.decision === null);
       if (open?.id !== options.gate) throw new StaleGateError(id, open !== undefined);
+    }
+    if (options.edits) {
+      if (wanted !== "approved") throw new ReviewEditError("edits_need_approval", "edits go only with an approval");
+      await this.editReview(id, options.edits, options.gate);
     }
     // A person resuming an escalated card: what they do on the branch from here is ground truth for the reason that was decided.
     const before = await this.get(id);
@@ -2367,6 +2406,32 @@ export class Pipeline {
     if (escalated) await this.keepEscalationTruth(moved, escalated.id);
     if (escalated) await this.confirmEscalationReason(id, escalated);
     return moved;
+  }
+
+  /** Merges a person's edits over the open gate's drafted review, under the lock that checks the gate is still the open one. `headSha`, `acknowledged` and a thread's own marks stay as drafted. */
+  private async editReview(id: string, edits: ReviewEdits, gate: string | undefined): Promise<void> {
+    await this.store.withTaskLock(id, async (_task, tx) => {
+      const fresh = await tx.findOpenApproval(id);
+      if (gate !== undefined && fresh?.id !== gate) throw new StaleGateError(id, fresh !== null);
+      const actions = Array.isArray(fresh?.requested.actions) ? (fresh!.requested.actions as RequestedAction[]) : [];
+      const at = actions.findIndex((a) => a.kind === "pr_review_post");
+      if (!fresh || at < 0) throw new ReviewEditError("no_review_to_edit", "this gate carries no drafted review to edit");
+      const drafted = actions[at]!.payload;
+      const replies = Array.isArray(drafted.threadReplies) ? (drafted.threadReplies as Array<Record<string, unknown>>) : [];
+      const payload: Record<string, unknown> = { ...drafted };
+      if (edits.event !== undefined) payload.event = edits.event;
+      if (edits.body !== undefined) payload.body = edits.body;
+      if (edits.comments !== undefined) payload.comments = edits.comments.map((c) => ({ ...c, side: c.side ?? "RIGHT" }));
+      if (edits.threadReplies !== undefined) {
+        payload.threadReplies = edits.threadReplies.map((edit) => {
+          const own = replies.find((r) => r.threadId === edit.threadId);
+          if (!own) throw new ReviewEditError("unknown_thread", `the draft has no reply for thread ${edit.threadId}`);
+          return { ...own, body: edit.body, resolve: edit.resolve };
+        });
+      }
+      await tx.updateApprovalRequested(fresh, { ...fresh.requested, actions: actions.map((a, i) => (i === at ? { ...a, payload } : a)) });
+    });
+    await this.log(id, "review.edited", { parts: (["event", "body", "comments", "threadReplies"] as const).filter((part) => edits[part] !== undefined) });
   }
 
   private async decideNow(
@@ -2469,6 +2534,12 @@ export class Pipeline {
       return this.get(id);
     }
     if (decision === "approved" && outcome === "archive") {
+      // Out of scope here, but the Jira project has another repository: the card moves there and triage runs again (GR-1545).
+      const rerouted = await this.rerouteOutOfScope(task, open!, record, reason);
+      if (rerouted) {
+        if (gate) await this.learnFromGate(id, gate, decision, response);
+        return rerouted;
+      }
       // One click: an archive is final and neither plans nor posts.
       const archived = await this.archive(id, TRIAGE_ARCHIVE[String(open!.requested.archiveReason)] ?? "rejected", { decision: record });
       if (gate) await this.learnFromGate(id, gate, decision, response);
@@ -2581,8 +2652,11 @@ export class Pipeline {
     if (!parsed.success) throw new SplitNotValidError(id);
     const limits = sizeLimits((await this.policyFor(task.repoPath)).factory.size);
     const facts = splitFacts(parsed.data, { criteria: criteriaOf(task.criteria) }, { hard: limits.hard, maxChildren: limits.maxChildren });
-    if (facts.issues.length > 0) throw new SplitNotValidError(id);
-    const via = await this.splitVia(task);
+    // A split across repositories names its parts' checkouts on the gate, as the machine resolved them: never a path a model wrote.
+    const repos = z.array(z.object({ slug: z.string(), path: z.string().nullable() })).catch([]).parse((proposed as { repos?: unknown }).repos ?? []);
+    const slugs = repos.map((r) => r.slug);
+    if (facts.issues.length > 0 || (repos.length > 0 && validateChildRepos(parsed.data, slugs).length > 0)) throw new SplitNotValidError(id);
+    const via = repos.length > 0 ? "cards" : await this.splitVia(task);
     if (proposed.via !== via) throw new SplitChangedError(id, String(proposed.via), via);
     const kids = facts.children;
     const record = { decision: "approved" as const, ...(how.named !== undefined ? { gate: how.named } : {}), ...(how.reason ? { reason: how.reason } : {}), response: { ...(how.approver ? { approver: how.approver } : {}), ...(how.approvers ? { approvers: how.approvers } : {}) } };
@@ -2597,17 +2671,22 @@ export class Pipeline {
       return this.get(id);
     }
     const made = new Map<number, string>();
+    const waitsForClone = new Set<number>();
     const topological = kids.map((_, i) => i).sort((a, b) => kids[a]!.order - kids[b]!.order || a - b);
     for (const i of topological) {
       const kid = kids[i]!;
       const n = i + 1;
       const files = kid.files_hint.length > 0 ? `\n\nFiles:\n${kid.files_hint.map((f) => `- ${f}`).join("\n")}` : "";
+      const own = kid.repo ? repos.find((r) => r.slug === childRepoOf(kid, slugs)) : undefined;
+      const repoPath = kid.repo ? (own?.path ?? null) : task.repoPath;
+      const clone = kid.repo && !repoPath ? `\n\nThis part changes ${own?.slug ?? kid.repo}. The machine has no checkout of it: clone ${own?.slug ?? kid.repo}, then start this card.` : "";
+      if (kid.repo && !repoPath) waitsForClone.add(i);
       const { task: child, created } = await this.createTaskOnce(
         {
           title: kid.title,
-          description: `Part ${n} of ${kids.length} of card ${id.slice(0, 8)}.\n\n${kid.goal}${files}\n\n${splitOutline(kids, n).join("\n")}`,
+          description: `Part ${n} of ${kids.length} of card ${id.slice(0, 8)}${own ? `, in ${own.slug}` : ""}.\n\n${kid.goal}${files}${clone}\n\n${splitOutline(kids, n).join("\n")}`,
           criteria: kid.acceptance_criteria,
-          repoPath: task.repoPath,
+          repoPath,
           stages: task.stages,
           noJiraDetection: true,
           // A child of an untrusted card (a stranger's, or a released one) carries text from it. The child runs untrusted too, though it has no ticket of its own.
@@ -2627,9 +2706,10 @@ export class Pipeline {
     await this.archive(id, "split", { onlyFrom: new Set<TaskState>(["awaiting_approval"]), decision: record });
     if (how.gate) await this.learnFromGate(id, how.gate, "approved", {});
     // The children with nothing to wait for start now; the others stay drafts that start when ready.
-    for (const child of ids) {
+    for (const [i, child] of ids.entries()) {
       const row = await this.get(child);
-      if ((cardOf(row).dependsOn ?? []).length > 0) continue;
+      // A part in a repository with no checkout waits for a person to clone it.
+      if ((cardOf(row).dependsOn ?? []).length > 0 || waitsForClone.has(i)) continue;
       await this.start(child).catch((error: unknown) => console.error(`could not start part ${child} of ${id}`, error));
     }
     return this.get(id);
@@ -4038,22 +4118,33 @@ export class Pipeline {
     const approvals = await this.store.listApprovals(id);
     const open = approvals.find((a) => a.id === approvalId && a.kind === "escalated" && a.decision === null);
     if (!open) return false;
+    // gate_resolve left this stop to a person: the gate waits for one.
+    if (objectOf(open.requested.resolve)?.action === "person") return false;
     const { facts, planned, signature } = await this.autoVerdict(task, open, approvals);
     if (!("auto" in planned) || planned.auto.held === true || now.getTime() < Date.parse(planned.auto.at)) return false;
     const { auto } = planned;
+    const resolution = await this.resolveStop(task, facts, signature, approvals);
+    if (resolution?.action === "person") {
+      await this.leaveToPerson(id, approvalId, resolution.why);
+      return false;
+    }
     // The plan's pick, which does not repeat what already failed; a row planned before it had one falls back to the stop's first option.
-    const suggestion = auto.suggestion ?? suggestionOf(facts);
+    const picked = auto.suggestion ?? suggestionOf(facts);
+    const granted = resolution?.action === "grant" ? resolution.commands : [];
+    const suggestion = granted.length ? `The machine allowed ${granted.map((c) => `\`${c}\``).join(", ")} for this run. ${picked}`.trim() : picked;
+    const resolve = resolution ? { action: resolution.action, ...(granted.length ? { commands: granted } : {}) } : null;
     const payload = { approval: approvalId, attempt: auto.attempt, of: auto.of, action: auto.action, suggestion, signature };
+    const replan = resolution?.action === "replan";
     try {
-      await this.dispatch(id, { type: "approved" }, {
-        decision: { decision: "approved", ...(suggestion ? { reason: suggestion } : {}), response: { by: "machine", auto: true, attempt: auto.attempt, of: auto.of, action: auto.action, suggestion, signature } },
+      await this.dispatch(id, { type: replan ? "sent_back" : "approved" }, {
+        decision: { decision: replan ? "sent_back" : "approved", ...(suggestion && !replan ? { reason: suggestion } : {}), ...(replan ? { reason: "The machine sent the card back to Plan: the stop says the plan is wrong." } : {}), response: { by: "machine", auto: true, attempt: auto.attempt, of: auto.of, action: auto.action, suggestion, signature, ...(resolve ? { resolve } : {}) } },
         onlyFrom: new Set<TaskState>(["escalated"]),
         clock: true,
         guard: async (gate) => {
           const held = (gate?.requested.auto as { held?: unknown } | null | undefined)?.held === true;
           if (!gate || gate.id !== approvalId || gate.kind !== "escalated" || gate.decision !== null || held) throw new TaskMovedError(id, "escalated", ["escalated"]);
         },
-        record: [{ kind: "gate.auto_answered", payload }],
+        record: [{ kind: "gate.auto_answered", payload }, ...(resolve ? [{ kind: "gate.resolved", payload: { approval: approvalId, signature, ...resolve } }] : [])],
       });
       return true;
     } catch (error) {
@@ -4061,6 +4152,63 @@ export class Pipeline {
       if (error instanceof TaskMovedError || error instanceof TransitionError) return false;
       throw error;
     }
+  }
+
+  /**
+   * What the gate_resolve decision makes of a stop: null keeps the table's answer (resolving is off, no decision can run, the kind is not one it
+   * answers, or the decision failed). The decision proposes; `resolveGate` checks it. A stop that comes back after a resolution goes to a person.
+   */
+  private async resolveStop(task: TaskRow, facts: StopFacts, signature: string, approvals: ApprovalRow[]): Promise<Resolution | null> {
+    const policy = await this.policyFor(task.repoPath);
+    const mode = policy.autoResolve ?? "safe";
+    const kind = stopKindOf(facts);
+    const decide = this.escalationDecide?.decide ?? null;
+    if (mode === "off" || decide === null || !RESOLVABLE_STOPS.has(kind)) return null;
+    const resolvedBefore = approvals.some((a) => a.kind === "escalated" && a.response?.by === "machine" && a.response.signature === signature && objectOf(a.response.resolve) !== null);
+    if (resolvedBefore) return resolveGate({ mode, kind, answer: null, verdict: "skipped", resolvedBefore });
+    const cap = (value: unknown, max: number) => safe(typeof value === "string" ? value : "").slice(0, max);
+    const { verdict, answer, recordId } = await judgeCheck(
+      decide,
+      "gate_resolve",
+      {
+        kind: "escalation",
+        escalation: {
+          stage: cap(facts.requested.stage, 40) || task.resumeTo || "implementing",
+          summary: cap(facts.requested.summary, 500),
+          agentWord: cap(facts.reason, 500),
+          output: cap(facts.requested.outputTail ?? facts.requested.failing, 2000),
+          facts: [`the stop is of kind ${kind}`, `the machine answered stops on this card ${machineAnswers(approvals).total} times`],
+        },
+      },
+      task.repoPath,
+      policy.decisions,
+    );
+    if (verdict === "skipped") return null;
+    const resolution = resolveGate({ mode, kind, answer, verdict, resolvedBefore });
+    if (recordId) await this.log(task.id, "gate.resolve_decided", { action: resolution.action, recordId });
+    return resolution;
+  }
+
+  /** gate_resolve left the stop to a person: the gate drops its automatic answer and says why. */
+  private async leaveToPerson(id: string, approvalId: string, why: string): Promise<void> {
+    const recorded = await this.store.withTaskLock(id, async (_task, tx) => {
+      const open = await tx.findOpenApproval(id);
+      if (!open || open.id !== approvalId || open.kind !== "escalated") return null;
+      await tx.updateApprovalRequested(open, { ...open.requested, auto: null, autoOff: why, resolve: { action: "person", why } });
+      return tx.recordEvent({ taskId: id, kind: "gate.resolved", stageRunId: null, payload: { approval: approvalId, action: "person", why } });
+    });
+    if (recorded) this.onEvent(recorded);
+  }
+
+  /** The commands the last gate's resolution granted, for the one run that follows it: taking them marks the grant used. */
+  private async takeGrant(id: string): Promise<string[]> {
+    const last = (await this.store.listApprovals(id)).at(-1);
+    const resolve = objectOf(last?.response?.resolve);
+    if (!last || last.kind !== "escalated" || last.response?.by !== "machine" || resolve?.action !== "grant" || !Array.isArray(resolve.commands)) return [];
+    if ((await this.events(id)).some((e) => e.kind === "gate.grant_used" && e.payload.approval === last.id)) return [];
+    const commands = resolve.commands.filter((c): c is string => typeof c === "string");
+    await this.log(id, "gate.grant_used", { approval: last.id, commands });
+    return commands;
   }
 
   /** The ceiling in money in force for a card: the machine's, or its own, with what approves granted; exempt when lifted. */
@@ -4184,6 +4332,29 @@ export class Pipeline {
     }
   }
 
+  /** The cards this card depends on in another repository that have an open PR: what each one changes, for Build. A part of a ticket across repositories
+   *  starts once its dependency's PR is open (stack.ts), so it reads that PR's diff, not code its own checkout has. */
+  async dependencyChanges(id: string): Promise<{ repo: string; pr: string; summary: string; diff: string }[]> {
+    const task = await this.get(id);
+    const out: { repo: string; pr: string; summary: string; diff: string }[] = [];
+    for (const depId of cardOf(task).dependsOn ?? []) {
+      const dep = await this.store.getTask(depId);
+      if (!dep?.repoPath || dep.repoPath === task.repoPath) continue;
+      const opened = (await this.store.listEvents(depId)).findLast((e) => e.kind === "stage.pr.opened" && Number.isInteger(e.payload.number));
+      if (!opened) continue;
+      const number = opened.payload.number as number;
+      const brief = approvedPlan(await this.approvals(depId))?.brief;
+      const diff = this.dependencyDiff ? await this.dependencyDiff(dep.repoPath, number).catch(() => "") : "";
+      out.push({
+        repo: dep.repo ?? dep.repoPath,
+        pr: typeof opened.payload.url === "string" ? opened.payload.url : `#${number}`,
+        summary: `${dep.title}\n\n${brief || dep.description}`.slice(0, 2000),
+        diff: diff.slice(0, 24_000),
+      });
+    }
+    return out;
+  }
+
   /** The numbers of the PRs the machine opened for the card (its `pr.opened` rows), oldest first, so a stage can tell that one of them merged. */
   private async recordedPrs(id: string): Promise<number[]> {
     const numbers = (await this.store.listEvents(id)).flatMap((e) => (e.kind === "stage.pr.opened" && Number.isInteger(e.payload.number) ? [e.payload.number as number] : []));
@@ -4193,7 +4364,29 @@ export class Pipeline {
   /** What the draft PR's body is fed: the rows of the stages that ran before Deliver. */
   private async prFacts(id: string): Promise<NonNullable<StageContext["prFacts"]>> {
     const [task, runs, events] = await Promise.all([this.get(id), this.store.listStageRuns(id), this.store.listEvents(id)]);
-    return prFactsOf(task, runs, events, await this.store.listApprovals(id));
+    const parts = await this.partsOf(id);
+    return { ...prFactsOf(task, runs, events, await this.store.listApprovals(id)), ...(parts ? { parts } : {}) };
+  }
+
+  /** A part of a ticket split across repositories: its position, its origin's Jira key and the other parts' open PRs, for its PR's body.
+   *  Undefined for a card that is no part, or a part of a split whose parts all live in one repository. */
+  async partsOf(id: string): Promise<{ n: number; of: number; ticket: string | null; others: Array<{ repo: string; pr: string }> } | undefined> {
+    const task = await this.get(id);
+    const card = cardOf(task);
+    if (!card.splitFrom || !card.splitPart) return undefined;
+    const origin = await this.store.getTask(card.splitFrom);
+    if (!origin) return undefined;
+    const others: Array<{ repo: string; pr: string }> = [];
+    let across = false;
+    for (const sibling of cardOf(origin).splitInto ?? []) {
+      if (sibling === id) continue;
+      const row = await this.store.getTask(sibling);
+      if (!row) continue;
+      if (row.repoPath !== task.repoPath) across = true;
+      const opened = (await this.store.listEvents(sibling)).findLast((e) => e.kind === "stage.pr.opened" && typeof e.payload.url === "string");
+      if (opened) others.push({ repo: row.repo ?? row.repoPath ?? "", pr: opened.payload.url as string });
+    }
+    return across ? { n: card.splitPart.n, of: card.splitPart.of, ticket: origin.jira?.key ?? null, others } : undefined;
   }
 
   /** The failures the browser run's or CI's loop may have before a person is asked: the repository's `verify.e2e_rounds` or `verify.ci_rounds`. */
@@ -4362,10 +4555,25 @@ export class Pipeline {
   }
 
   /** The commit the card's first implementing run started from, from the machine's own `stage_runs` rows (the host read it before the container ran); undefined before any run has one. */
-  private async firstInputCommitOf(id: string): Promise<string | undefined> {
+  private async firstInputCommitOf(id: string, task?: TaskRow): Promise<string | undefined> {
     const runs = (await this.stageRuns(id)).filter((r) => r.stage === "implementing" && (r.baseCommit ?? r.inputCommit) && /^[0-9a-f]{7,64}$/.test((r.baseCommit ?? r.inputCommit)!)).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
     // The run's base is the commit its first container started from; `inputCommit` alone would be the tests commit once the implementer began on it.
-    return runs[0] ? (runs[0].baseCommit ?? runs[0].inputCommit ?? undefined) : undefined;
+    const bases = runs.map((r) => (r.baseCommit ?? r.inputCommit)!);
+    if (bases.length === 0) return undefined;
+    // A card the machine moved to the latest default branch before it had commits of its own (pack-runner) starts again from there: the newest run
+    // base at or under the branch's base. A tests commit or a card commit is never under it, so a card that was not moved keeps its first base.
+    const { worktreePath, repoPath } = task ?? {};
+    // A card the sweep rebased onto the latest default branch (its base was red too) starts from that new base while its branch still holds it.
+    const rebased = (await this.events(id)).filter((e) => e.kind === "build.rebased_on_default" || e.kind === "card.on_latest_default").map((e) => e.payload.base).filter((b): b is string => typeof b === "string" && /^[0-9a-f]{7,64}$/.test(b)).at(-1);
+    const head = rebased && worktreePath && this.git.headCommit ? await this.git.headCommit(worktreePath).catch(() => null) : null;
+    if (rebased && head && worktreePath && this.git.isAncestor && (rebased === head || (await this.git.isAncestor(worktreePath, rebased, head).catch(() => false)))) return rebased;
+    const under = worktreePath && repoPath && this.git.branchBase && this.git.isAncestor ? await this.git.branchBase(worktreePath, repoPath).catch(() => null) : null;
+    if (under && worktreePath) {
+      for (const base of [...bases].reverse()) {
+        if (base === under || (await this.git.isAncestor!(worktreePath, base, under).catch(() => false))) return base;
+      }
+    }
+    return bases[0];
   }
 
   /** The sha of the tests commit the machine itself made, from the newest implementing finish row that kept one (a sha, nothing else); undefined when there is none. */
@@ -4611,9 +4819,12 @@ export class Pipeline {
       const testsHoldsToday = testsCommit && stage === "implementing" ? await this.testsHoldsTodayOf(id) : [];
       const planChangedSinceTests = testsCommit && stage === "implementing" ? await this.planChangedSinceTestsOf(id) : false;
       const unlockedTests = stage === "implementing" ? await this.unlockedTestsOf(id) : [];
+      const grantedCommands = stage === "implementing" ? await this.takeGrant(id) : [];
+      const dependencyChanges = stage === "implementing" ? await this.dependencyChanges(id).catch(() => []) : [];
       const acceptedOutOfMap = stage === "implementing" ? await this.acceptedOutOfMapOf(id) : [];
       const passedBuildCommit = stage === "implementing" ? (await this.store.listStageRuns(id)).findLast((r) => r.stage === "implementing" && r.outcome === "pass" && r.outputCommit)?.outputCommit : undefined;
-      const firstInputCommit = stage === "implementing" && task.route === "feature" ? await this.firstInputCommitOf(id) : undefined;
+      // Verify needs it too: its red checks are asked at the card's own start, never at the fork point of the user's checkout (DISCOVER-301).
+      const firstInputCommit = (stage === "implementing" || stage === "verifying") && task.route === "feature" ? await this.firstInputCommitOf(id, task) : undefined;
       // The entry contract of Build: the feature route builds only from what Plan hands over; what is missing goes back to the planner (once per card), then to a person.
       const entry = stage === "implementing" && task.route === "feature" && !resume ? buildEntryOf(approvals, task.record) : null;
       if (entry && !entry.ok) {
@@ -4635,6 +4846,8 @@ export class Pipeline {
         ...(testsHoldsToday.length ? { testsHoldsToday } : {}),
         ...(planChangedSinceTests ? { planChangedSinceTests } : {}),
         ...(unlockedTests.length ? { unlockedTests } : {}),
+        ...(grantedCommands.length ? { grantedCommands } : {}),
+        ...(dependencyChanges.length ? { dependencyChanges } : {}),
         ...(acceptedOutOfMap.length ? { acceptedOutOfMap } : {}),
         ...(passedBuildCommit ? { passedBuildCommit } : {}),
         ...(firstInputCommit ? { firstInputCommit } : {}),

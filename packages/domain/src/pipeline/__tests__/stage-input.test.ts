@@ -414,9 +414,9 @@ describe("buildStageInput", () => {
     const input = buildStageInput({ task, stage: "triage", attempt: 1, approvals: [], priorFindings: [] });
     expect(input.plan).toBeNull();
     expect(Object.keys(PACK_LIMITS).sort()).toEqual(
-      ["addressing", "build_tests", "a11y_audit", "chat_triage", "design_spec", "design_parity", "ui_design", "ci_failure_class", "ci_watch", "code_map", "council_second", "council_security", "coverage_check", "e2e", "e2e_failure_cause", "escalation_reason", "eval_judge", "evidence", "evidence_format", "size_estimate", "split_check", "decompose", "finding_classify", "finding_confirm", "thread_settle", "rereview_worth", "pr_risk", "criteria_met", "description_met", "already_raised", "frame_privacy", "implementing", "jira_intake", "guard_judge", "loop_judge", "loop_redirect", "fact_propose", "plan", "plan_check", "plan_fast", "question_council", "red_check", "reviewing", "reviewing_memory", "risk_score", "scope_check", "setup", "slack_triage", "test_design", "test_design_fast", "triage", "triage_signals", "verifying", "video_fix", "video_qa", "video_script", "recording", "event_class", "comment_intent", "fix_scope", "evidence_valid", "worth_learning", "intake_dedup", "ticket_validity", "ticket_safety", "ticket_assess", "ticket_recommend", "ticket_reply", "pr_reply", "conversation_assess", "conversation_relation", "conversation_reply", "pr_link", "foreman", "ticket_chat", "change_exceptions", "compliance_review", "review_security", "review_migration", "review_iac", "review_second", "review_supply", "review_privacy", "review_patterns", "vuln_triage", "breach_assess", "capacity_check", "status_report", "release_notes", "access_review", "postmortem", "docs_drift", "questionnaire"].sort(),
+      ["addressing", "build_tests", "a11y_audit", "chat_triage", "design_spec", "design_parity", "ui_design", "ci_failure_class", "ci_watch", "code_map", "council_second", "council_security", "coverage_check", "e2e", "e2e_failure_cause", "escalation_reason", "gate_resolve", "eval_judge", "evidence", "evidence_format", "size_estimate", "split_check", "decompose", "finding_classify", "finding_confirm", "thread_settle", "rereview_worth", "pr_risk", "criteria_met", "description_met", "already_raised", "frame_privacy", "implementing", "jira_intake", "guard_judge", "loop_judge", "loop_redirect", "fact_propose", "plan", "plan_check", "plan_fast", "question_council", "red_check", "reviewing", "reviewing_memory", "risk_score", "scope_check", "setup", "slack_triage", "test_design", "test_design_fast", "triage", "triage_signals", "verifying", "video_fix", "video_qa", "video_script", "recording", "event_class", "comment_intent", "fix_scope", "evidence_valid", "worth_learning", "intake_dedup", "ticket_validity", "ticket_safety", "ticket_assess", "ticket_recommend", "ticket_reply", "pr_reply", "conversation_assess", "conversation_relation", "conversation_reply", "pr_link", "foreman", "ticket_chat", "change_exceptions", "compliance_review", "review_security", "review_migration", "review_iac", "review_second", "review_supply", "review_privacy", "review_patterns", "vuln_triage", "breach_assess", "capacity_check", "status_report", "release_notes", "access_review", "postmortem", "docs_drift", "questionnaire"].sort(),
     );
-    expect(Object.keys(PACK_LIMITS)).toHaveLength(93);
+    expect(Object.keys(PACK_LIMITS)).toHaveLength(94);
   });
 
   it("builds slack_triage's input around a synthetic task: the batch in context.slack, no plan, no branch, the pack's limits", () => {
@@ -498,7 +498,7 @@ describe("buildStageInput", () => {
 
   it("hands implementing and verifying the repo's checks from luna.yaml, and no other pack", () => {
     const checks = [{ name: "board tests", run: "cargo test", cwd: "board", paths: ["board/**"] }];
-    const build = (stage: Exclude<PackId, "escalation_reason" | "build_tests" | "plan" | "code_map" | "council_security" | "council_second" | "question_council" | "plan_fast" | "test_design_fast" | "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "decompose" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_safety" | "ticket_assess" | "ticket_recommend" | "ticket_reply" | "pr_link" | "guard_judge" | "loop_judge" | "loop_redirect" | "fact_propose" | "pr_reply" | "video_script" | "recording" | "video_qa" | "video_fix" | "slack_triage" | "jira_intake" | "triage_signals" | "eval_judge" | "chat_triage" | "conversation_assess" | "conversation_relation" | "conversation_reply" | "foreman" | "design_spec" | "design_parity" | "ui_design" | "a11y_audit" | "ticket_chat" | "change_exceptions" | "compliance_review" | "review_security" | "review_migration" | "review_iac" | "review_second" | "review_supply" | "review_privacy" | "review_patterns" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised" | "vuln_triage" | "breach_assess" | "capacity_check" | "status_report" | "release_notes" | "access_review" | "postmortem" | "docs_drift" | "questionnaire">) => buildStageInput({ task, stage, attempt: 1, approvals: [], priorFindings: [], checks });
+    const build = (stage: Exclude<PackId, "escalation_reason" | "build_tests" | "plan" | "code_map" | "council_security" | "council_second" | "question_council" | "plan_fast" | "test_design_fast" | "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "decompose" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_safety" | "ticket_assess" | "ticket_recommend" | "ticket_reply" | "pr_link" | "guard_judge" | "loop_judge" | "loop_redirect" | "fact_propose" | "pr_reply" | "video_script" | "recording" | "video_qa" | "video_fix" | "slack_triage" | "jira_intake" | "triage_signals" | "eval_judge" | "chat_triage" | "conversation_assess" | "conversation_relation" | "conversation_reply" | "foreman" | "design_spec" | "design_parity" | "ui_design" | "a11y_audit" | "ticket_chat" | "change_exceptions" | "compliance_review" | "review_security" | "review_migration" | "review_iac" | "review_second" | "review_supply" | "review_privacy" | "review_patterns" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised" | "gate_resolve" | "vuln_triage" | "breach_assess" | "capacity_check" | "status_report" | "release_notes" | "access_review" | "postmortem" | "docs_drift" | "questionnaire">) => buildStageInput({ task, stage, attempt: 1, approvals: [], priorFindings: [], checks });
     expect(build("implementing").context.checks).toEqual(checks);
     expect(build("verifying").context.checks).toEqual(checks);
     expect(build("triage").context.checks).toBeUndefined();
@@ -712,7 +712,7 @@ describe("limitsFor: a card's size grows its stages' turns and time", () => {
   });
   it("never scales the fast lane, triage or the review packs", () => {
     expect(limitsFor({ pack: "plan_fast", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: 15, by: "default" });
-    expect(limitsFor({ pack: "triage", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: 12, by: "default" });
+    expect(limitsFor({ pack: "triage", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: 30, by: "default" });
   });
   it("gives a fix round that answers a whole review more turns and time, by how many requests it answers", () => {
     expect(limitsFor({ pack: "addressing", approvals: [] })).toMatchObject({ maxTurns: 60, timeoutMs: 25 * 60_000, by: "default" });
@@ -721,7 +721,7 @@ describe("limitsFor: a card's size grows its stages' turns and time", () => {
     expect(limitsFor({ pack: "addressing", approvals: [], requests: 16 })).toEqual({ maxTurns: 360, timeoutMs: 150 * 60_000, by: "requests×6" });
     // A cap, and only the pack that answers requests: nothing else reads the count.
     expect(limitsFor({ pack: "addressing", approvals: [], requests: 200 })).toMatchObject({ maxTurns: 360, by: "requests×6" });
-    expect(limitsFor({ pack: "triage", approvals: [], requests: 16 })).toMatchObject({ maxTurns: 12, by: "default" });
+    expect(limitsFor({ pack: "triage", approvals: [], requests: 16 })).toMatchObject({ maxTurns: 30, by: "default" });
     // A re-plan that carries a whole review: the planner and the test designer get the same steps.
     expect(limitsFor({ pack: "plan", approvals: [], requests: 17 })).toEqual({ maxTurns: 360, timeoutMs: 120 * 60_000, by: "requests×6" });
     expect(limitsFor({ pack: "test_design", approvals: [], requests: 4 })).toMatchObject({ by: "requests×2" });
@@ -757,5 +757,18 @@ describe("the ticket's comments and the project's labels", () => {
     expect(context("test_design", "plan").labels).toBeUndefined();
     const bare = context("triage", undefined, {});
     expect([bare.comments, bare.labels]).toEqual([undefined, undefined]);
+  });
+});
+
+describe("the commands the machine granted for one run", () => {
+  it("reach implementing as context, only the grantable ones", () => {
+    const input = buildStageInput({ task, stage: "implementing", attempt: 2, approvals: [], priorFindings: [], grantedCommands: ["bash", "git push", "docker"] });
+    expect(input.context.grantedCommands).toEqual(["bash"]);
+    expect(StageInput.parse(input).context.grantedCommands).toEqual(["bash"]);
+  });
+
+  it("are absent when nothing was granted, and for any other stage", () => {
+    expect(buildStageInput({ task, stage: "implementing", attempt: 1, approvals: [], priorFindings: [] }).context).not.toHaveProperty("grantedCommands");
+    expect(buildStageInput({ task, stage: "verifying", attempt: 1, approvals: [], priorFindings: [], grantedCommands: ["bash"] }).context).not.toHaveProperty("grantedCommands");
   });
 });

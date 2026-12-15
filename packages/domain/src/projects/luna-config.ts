@@ -238,9 +238,10 @@ export function policyOf(config: LunaConfig, warn: Warn = quiet): Policy {
   return {
     qa: policy.qa ?? DEFAULT_POLICY.qa,
     monthlyBudgetUsd: policy.monthly_budget_usd ?? null,
-    autoApprovePlanMinutes: policy.auto_approve_plan_minutes ?? null,
+    autoApprovePlanMinutes: policy.auto_approve_plan_minutes === "off" ? null : (policy.auto_approve_plan_minutes ?? DEFAULT_POLICY.autoApprovePlanMinutes),
     maxConcurrent: policy.max_concurrent ?? null,
     holdoutCases: policy.holdout_cases ?? false,
+    autoResolve: policy.auto_resolve ?? DEFAULT_POLICY.autoResolve,
     graph: policy.graph !== "off",
     qaTargets: qa_targets.map((target) => ({ name: target.name, baseUrl: target.url, credential: target.credential ?? null, reentrant: target.reentrant ?? true })),
     checks: checks ?? null,

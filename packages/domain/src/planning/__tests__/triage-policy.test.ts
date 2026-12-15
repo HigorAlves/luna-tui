@@ -33,8 +33,26 @@ describe("triageVerdicts", () => {
 
   it("reads urgency by the lowest of its five sub-scores' confidences", () => {
     const v = triageVerdicts(classification({}, { time: sub(0.5) }), config);
-    expect(v.urgency).toMatchObject({ verdict: "ask", confidence: 0.5 });
+    expect(v.urgency).toMatchObject({ verdict: "flag", confidence: 0.5 });
     expect(triageVerdicts(classification({}, { demand: sub(0.6) }), config).urgency).toMatchObject({ verdict: "flag", confidence: 0.6 });
+  });
+
+  it("never asks on a cautious guess or on urgency alone: it goes on with the guess, marked unsure", () => {
+    // DISCOVER-300: urgency P2 at 0.40 and risk high at 0.69 asked two questions.
+    const ticket = triageVerdicts(classification({ priority: "P2", riskPrelim: "high" }, { who: sub(0.4), risk_prelim: { answer: "high", confidence: 0.69 } }), config);
+    expect(ticket.urgency.verdict).toBe("flag");
+    expect(ticket.risk.verdict).toBe("flag");
+    expect(askedQuestions(ticket)).toEqual([]);
+    expect(triageVerdicts(classification({ riskPrelim: "high" }, { risk_prelim: { answer: "high", confidence: 0.1 } }), config).risk.verdict).toBe("flag");
+    expect(triageVerdicts(classification({ sizeBucket: "XL" }, { size: { answer: "XL", confidence: 0.3 } }), config).size.verdict).toBe("flag");
+    expect(triageVerdicts(classification({ sizeBucket: "L" }, { size: { answer: "L", confidence: 0.3 } }), config).size.verdict).toBe("flag");
+  });
+
+  it("still asks when the guess is the risky side", () => {
+    expect(triageVerdicts(classification({ riskPrelim: "low" }, { risk_prelim: { answer: "low", confidence: 0.5 } }), config).risk.verdict).toBe("ask");
+    expect(triageVerdicts(classification({ riskPrelim: "medium" }, { risk_prelim: { answer: "medium", confidence: 0.5 } }), config).risk.verdict).toBe("ask");
+    expect(triageVerdicts(classification({ sizeBucket: "XS" }, { size: { answer: "XS", confidence: 0.3 } }), config).size.verdict).toBe("ask");
+    expect(triageVerdicts(classification({ archive: true }, { archive: { answer: true, confidence: 0.5 } }), config).archive.verdict).toBe("ask");
   });
 
   it("names the model's guess for each field", () => {
