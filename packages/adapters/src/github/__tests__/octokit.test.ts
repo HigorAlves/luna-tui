@@ -619,6 +619,12 @@ describe("OctokitGitHub: shipping", () => {
     expect(String((calls[0]![1] as { query: string }).query)).toContain("authorAssociation");
   });
 
+  it("names a bot's thread comment as REST does, with its [bot] suffix", async () => {
+    const { github, calls } = stub({ graphql: { repository: { pullRequest: { reviewThreads: { nodes: [{ id: "T1", isResolved: false, path: "a.ts", line: 3, opener: { nodes: [{ author: { __typename: "Bot", login: "coderabbitai" }, authorAssociation: "NONE", body: "x", createdAt: "t" }] }, recent: { nodes: [{ author: { __typename: "User", login: "bo" }, authorAssociation: "MEMBER", body: "y", createdAt: "t2" }] } }] } } } } });
+    expect((await github.prThreads("o/a", 3))[0]!.comments.map((c) => c.author)).toEqual(["coderabbitai[bot]", "bo"]);
+    expect(String((calls[0]![1] as { query: string }).query)).toContain("author{__typename login}");
+  });
+
   it("keeps the opener first and the newest replies of a thread longer than fifty comments, each once", async () => {
     const c = (id: number) => ({ databaseId: id, author: { login: "bo" }, body: `c${id}`, createdAt: `t${id}` });
     const { github, calls } = stub({ graphql: { repository: { pullRequest: { reviewThreads: { nodes: [{ id: "T1", isResolved: false, path: "a.ts", line: 3, opener: { nodes: [c(1)] }, recent: { nodes: [c(1), c(80), c(81)] } }] } } } } });

@@ -1,4 +1,5 @@
 export * from "./github-accounts.ts";
+export * from "./github-settings.ts";
 export * from "./intake-dedup.ts";
 export * from "./intake.ts";
 export * from "./pr-desk.ts";

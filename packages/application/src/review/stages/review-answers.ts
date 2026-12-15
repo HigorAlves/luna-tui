@@ -3,7 +3,7 @@
 import type { ThreadsContext } from "@hardness/contracts";
 
 import { type Self, isSelf } from "@hardness/domain/shared";
-import { TRUSTED_ASSOCIATIONS } from "@hardness/domain/shared";
+import { TRUSTED_ASSOCIATIONS, isTrustedBot } from "@hardness/domain/shared";
 
 /** What a stop that only a person can clear asks of them. */
 export const BY_HAND = "answer the reviewer by hand on GitHub and resolve the thread, then approve: the comment is not dropped, it is read again";
@@ -11,15 +11,16 @@ export const BY_HAND = "answer the reviewer by hand on GitHub and resolve the th
 /** Only these may drive a reply or a fix: GitHub's own word for who the author is to the repo. */
 export const TRUSTED = TRUSTED_ASSOCIATIONS;
 
-/** Whether a comment may instruct: ours, or one of the repository's people's. */
-export const isTrustedComment = (c: { author: string; association?: string | null }, me: Self): boolean => isSelf(me, c.author) || TRUSTED.has(c.association ?? "");
+/** Whether a comment may instruct: ours, one of the repository's people's, or a review bot's that `settings/github` `trustedBots` names. */
+export const isTrustedComment = (c: { author: string; association?: string | null }, me: Self, trustedBots: readonly string[] = []): boolean =>
+  isSelf(me, c.author) || TRUSTED.has(c.association ?? "") || isTrustedBot(c.author, trustedBots);
 
 type Thread = ThreadsContext["threads"][number];
 
-/** The threads waiting for an answer, each with only the comments that may instruct (ours and the repository's people's). */
-export function awaitingAnswer<T extends Thread>(threads: readonly T[], me: Self): T[] {
+/** The threads waiting for an answer, each with only the comments that may instruct (ours, the repository's people's and the trusted bots'). */
+export function awaitingAnswer<T extends Thread>(threads: readonly T[], me: Self, trustedBots: readonly string[] = []): T[] {
   const mine = (author: string) => isSelf(me, author);
-  const trusted = (c: Thread["comments"][number]) => isTrustedComment(c, me);
+  const trusted = (c: Thread["comments"][number]) => isTrustedComment(c, me, trustedBots);
   return threads.flatMap((t) => {
     const kept = t.comments.filter(trusted);
     const lastMine = kept.findLastIndex((c) => mine(c.author));

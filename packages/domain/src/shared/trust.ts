@@ -7,6 +7,15 @@ export type Trust = "trusted" | "untrusted";
 /** GitHub's `author_association` values that name the repository's own people. */
 export const TRUSTED_ASSOCIATIONS: ReadonlySet<string> = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 
+/**
+ * True for a review bot that `settings/github` `trustedBots` names. GitHub gives a bot no association, so its review comments are a stranger's
+ * unless a person names it. Only a `[bot]` login matches: a person cannot have one, so a person's account with the bot's name stays a stranger.
+ */
+export function isTrustedBot(login: string, trustedBots: readonly string[]): boolean {
+  const name = login.toLowerCase();
+  return name.endsWith("[bot]") && trustedBots.some((bot) => bot.toLowerCase() === name);
+}
+
 /** The task note for an untrusted card: what sets it apart (its own cache; the runtime when the policy names one). */
 export function untrustedNote(size: { cacheTrust?: Trust; runtime?: string; released?: boolean; untrustedOrigin?: boolean }): string {
   const parts = [size.cacheTrust === "untrusted" ? "its own cache volume" : "the shared cache volume (cache.split_by_trust is off)", `the ${size.runtime ?? "runc"} container runtime`];

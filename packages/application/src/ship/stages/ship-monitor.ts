@@ -11,7 +11,7 @@ import { BY_HAND, TRUSTED, awaitingAnswer, isTrustedComment, noReplyReason } fro
 import { PrReplyAnswer, type EvidencePack, type Risk, type ShipContext, type ShipEventClass, type TaskState, eventClassOf } from "@hardness/contracts";
 
 import { type GitPort, type RebaseResult } from "@application/shared/ports/git.ts";
-import { HOST_GIT, isBranchName } from "@hardness/domain/shared";
+import { HOST_GIT, isBranchName, isTrustedBot } from "@hardness/domain/shared";
 import { mergeRound } from "./ship-merge.ts";
 import type { ProcessPort } from "@application/shared/ports/process.ts";
 
@@ -116,6 +116,8 @@ export interface ShipMonitorDeps {
   /** The freeze calendar; default: the repository's `luna.yaml` `freeze[]`. */
   freeze?: FreezeSource;
   log?: (message: string) => void;
+  /** The review bots whose comments are handled like a collaborator's (`settings/github` `trustedBots`). Absent, no bot is. */
+  trustedBots?: () => Promise<readonly string[]>;
 }
 
 export type ShipMonitor = (context: StageContext, pr: { slug: string; number: number; url: string }) => Promise<StageResult>;
@@ -308,6 +310,8 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       await context.note?.(text).catch(() => {});
     };
     const fence = deps.fence ?? new Fence();
+    // Read at each use: a change in the settings applies on the next comment, without a restart. Unreadable settings trust no bot.
+    const trustedBots = async (): Promise<readonly string[]> => (deps.trustedBots ? await deps.trustedBots().catch(() => []) : []);
     /** The poll under way: every call that leaves the machine goes through it, so one that was stopped reaches nothing more. Each poll begins its own. */
     let tracked = new TrackedPass(fence.pass());
     let gh: GitHub = deps.github;
@@ -466,7 +470,8 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       found ??= { id: a.id, path: null, line: null, comments: [{ author: a.actor ?? "ghost", body: a.body, at: a.at, association: a.association }] };
       // Only the repository's own people (and the machine's own replies) can instruct: a comment from anyone else, or with an association GitHub did
       // not give, never reaches the fix agent or the re-plan, and reaches the reader and the decisions only inside a block marked as untrusted data.
-      const trustedComment = (c: { author: string; association?: string | null }) => isTrustedComment(c, mine);
+      const bots = await trustedBots();
+      const trustedComment = (c: { author: string; association?: string | null }) => isTrustedComment(c, mine, bots);
       const instructable = { ...found, comments: found.comments.filter(trustedComment) };
       const thread: Thread = { id: found.id, path: found.path, line: found.line, comments: instructable.comments.slice(-50).map((c) => ({ author: c.author, body: c.body.slice(0, 4000), at: c.at })) };
       const shown: Thread = {
@@ -654,7 +659,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         return messageOf(error);
       });
       if (typeof mine === "string") return { result: selfUnknownStop(mine, "review comments with no reply"), unread: true };
-      const owed = awaitingAnswer(open.filter((t) => candidates.includes(t.id)), mine);
+      const owed = awaitingAnswer(open.filter((t) => candidates.includes(t.id)), mine, await trustedBots());
       const tries = cursor.answerTries ?? {};
       const left = owed.filter((t) => (tries[t.id] ?? 0) > 0);
       if (left.length > 0) {
@@ -698,8 +703,8 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       });
       if (typeof mine === "string") return { result: selfUnknownStop(mine, `${a.actor ?? "ghost"} ${a.kind}`), unread: true };
       if (isSelf(mine, a.actor)) return {};
-      // Only the repo's own people drive a reply or a fix; a stranger's comment is noted and left, never an escalation (it must not page anyone).
-      if (!TRUSTED.has(a.association ?? "")) {
+      // Only the repo's own people, and the review bots a person trusted, drive a reply or a fix; a stranger's comment is noted and left, never an escalation (it must not page anyone).
+      if (!TRUSTED.has(a.association ?? "") && !isTrustedBot(a.actor ?? "", await trustedBots())) {
         await note(`skipped a ${a.kind} from ${a.actor ?? "ghost"}: not a collaborator`);
         return {};
       }

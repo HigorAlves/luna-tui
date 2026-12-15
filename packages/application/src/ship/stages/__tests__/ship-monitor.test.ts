@@ -73,7 +73,7 @@ function policyWith(over: (Partial<Policy> & { autoMerge?: "off" | "low" | "medi
 
 function setup(
   answers: Partial<Given> = {},
-  over: { policy?: Partial<Policy> & { autoMerge?: "off" | "low" | "medium_when_review_required" | "medium" }; pack?: EvidencePack | null; approvals?: StageContext["approvals"]; maxWaitMs?: number; pollMs?: number | null; codeowners?: string | null; abort?: AbortController; loop?: ShipMonitorDeps["loop"]; truth?: ShipMonitorDeps["truth"]; evidence?: Partial<ShipMonitorDeps["evidence"]>; viewer?: boolean; latestFinish?: ShipMonitorDeps["latestFinish"]; freezeSource?: ShipMonitorDeps["freeze"]; buildTests?: ShipMonitorDeps["buildTests"]; onMerged?: ShipMonitorDeps["onMerged"]; stack?: ShipMonitorDeps["stack"]; task?: Record<string, unknown>; fence?: Fence } = {},
+  over: { policy?: Partial<Policy> & { autoMerge?: "off" | "low" | "medium_when_review_required" | "medium" }; pack?: EvidencePack | null; approvals?: StageContext["approvals"]; maxWaitMs?: number; pollMs?: number | null; codeowners?: string | null; abort?: AbortController; loop?: ShipMonitorDeps["loop"]; truth?: ShipMonitorDeps["truth"]; evidence?: Partial<ShipMonitorDeps["evidence"]>; viewer?: boolean; latestFinish?: ShipMonitorDeps["latestFinish"]; freezeSource?: ShipMonitorDeps["freeze"]; buildTests?: ShipMonitorDeps["buildTests"]; onMerged?: ShipMonitorDeps["onMerged"]; stack?: ShipMonitorDeps["stack"]; task?: Record<string, unknown>; fence?: Fence; trustedBots?: string[] } = {},
 ) {
   const github = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), reviewRule: async () => ({ source: "ruleset" as const, approvals: 1, codeOwners: false }), prReviews: async () => [{ author: "ana", state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }], prMerged: async () => open, prFacts: async () => node(), prHeadSha: async () => HEAD, prActivity: async () => [], prFiles: async () => [], mergePr: async () => ({ merged: true as const, sha: null }), ...answers });
   let clock = START.getTime();
@@ -105,6 +105,7 @@ function setup(
     ...(over.buildTests ? { buildTests: over.buildTests } : {}),
     ...(over.stack ? { stack: over.stack } : {}),
     ...(over.fence ? { fence: over.fence } : {}),
+    ...(over.trustedBots ? { trustedBots: async () => over.trustedBots! } : {}),
   };
   const context = {
     task: { id: "t1", repoPath: "/repo", worktreePath: "/wt", branch: "hardness/t1", ...over.task },
@@ -1176,6 +1177,30 @@ describe("the review loop: fixes", () => {
     const cursor = (await loadCursor(stateDir, "t1"))!;
     expect(cursor.fixRounds).toBe(1);
     expect(cursor.publishedSection).toBe(hash(section("what the machine wrote after the fix")));
+  });
+
+  describe("a review bot's comment", () => {
+    const BOT = "coderabbitai[bot]";
+    const botAct = () => commentAct({ actor: BOT, isBot: true, association: "NONE", body: "guard the empty list" });
+    const botThread = () => threadOf({ comments: [{ author: BOT, body: "guard the empty list", at: ACTIVITY_AT, association: "NONE" }] });
+    const addressedBy = async (trustedBots?: string[]) => {
+      const world = loopWorld({ choices: { comment_intent: "change_request" } });
+      const { run, notes } = review(world, { prThreads: async () => [botThread()] }, [botAct()], trustedBots ? { trustedBots } : {});
+      await run();
+      return { addressing: world.runPack.mock.calls.find((c) => c[0] === "addressing"), notes };
+    };
+
+    it("is skipped when the machine's settings do not name the bot", async () => {
+      const { addressing, notes } = await addressedBy();
+      expect(addressing).toBeUndefined();
+      expect(notes).toContain(`skipped a review_comment from ${BOT}: not a collaborator`);
+    });
+
+    it("is fixed like a collaborator's when the machine's settings name the bot", async () => {
+      const { addressing } = await addressedBy([BOT]);
+      expect(addressing).toBeDefined();
+      expect(JSON.stringify(addressing![2])).toContain("guard the empty list");
+    });
   });
 
   describe("a top-level change request (no thread)", () => {

@@ -91,6 +91,9 @@ export interface OctokitLike {
 /** How many pages of a hundred review threads a PR is read to; past it, its facts say the threads are not all read. */
 const THREAD_PAGES = 20;
 /** The opener followed by the newest comments of a thread, each once: GraphQL `first:50` would drop the newest replies of a long thread. */
+/** An author's login as REST gives it: GraphQL drops a bot's `[bot]` suffix, which the trust check and the match with `prActivity` read. */
+const loginOf = (author: { __typename?: string; login: string } | null): string => (!author ? "ghost" : author.__typename === "Bot" ? `${author.login}[bot]` : author.login);
+
 function threadComments<T extends { databaseId?: number | null }>(t: { opener: { nodes: T[] }; recent: { nodes: T[] } }): T[] {
   const seen = new Set<number>();
   return [...t.opener.nodes, ...t.recent.nodes].filter((c) => {
@@ -106,7 +109,7 @@ const MORE_THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$aft
 const THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){
   repository(owner:$owner,name:$name){ pullRequest(number:$number){
     reviewThreads(first:100, after:$after){pageInfo{hasNextPage endCursor} nodes{ id isResolved isOutdated path line originalLine
-      opener: comments(first:1){nodes{databaseId author{login} authorAssociation body createdAt originalCommit{oid}}} recent: comments(last:49){nodes{databaseId author{login} authorAssociation body createdAt originalCommit{oid}}} }} } } }`;
+      opener: comments(first:1){nodes{databaseId author{__typename login} authorAssociation body createdAt originalCommit{oid}}} recent: comments(last:49){nodes{databaseId author{__typename login} authorAssociation body createdAt originalCommit{oid}}} }} } } }`;
 const REPLY_MUTATION = `mutation($threadId:ID!,$body:String!){
   addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$threadId,body:$body}){comment{id databaseId url}} }`;
 const THREAD_PR_QUERY = `query($threadId:ID!){ node(id:$threadId){ ... on PullRequestReviewThread{pullRequest{number repository{nameWithOwner}}} } }`;
@@ -499,8 +502,8 @@ export class OctokitGitHub implements GitHub {
       path: string | null;
       line: number | null;
       originalLine?: number | null;
-      opener: { nodes: Array<{ databaseId?: number | null; author: { login: string } | null; authorAssociation?: string | null; body: string; createdAt: string; originalCommit?: { oid: string } | null }> };
-      recent: { nodes: Array<{ databaseId?: number | null; author: { login: string } | null; authorAssociation?: string | null; body: string; createdAt: string; originalCommit?: { oid: string } | null }> };
+      opener: { nodes: Array<{ databaseId?: number | null; author: { __typename?: string; login: string } | null; authorAssociation?: string | null; body: string; createdAt: string; originalCommit?: { oid: string } | null }> };
+      recent: { nodes: Array<{ databaseId?: number | null; author: { __typename?: string; login: string } | null; authorAssociation?: string | null; body: string; createdAt: string; originalCommit?: { oid: string } | null }> };
     }
     const read = async (after: string | null): Promise<ThreadPage<ThreadNode> | undefined> => {
       const data = await call(`reading the threads of ${slug}#${number}`, () =>
@@ -522,7 +525,7 @@ export class OctokitGitHub implements GitHub {
         // The commit the thread was opened on is its first comment's: GitHub keeps no originalCommit on the thread itself.
         originalCommit: t.opener.nodes[0]?.originalCommit?.oid ?? null,
         // The comment that opened the thread first (consumers read comments[0] as the request), then the newest ones; a short thread has each once.
-        comments: threadComments(t).map((c) => ({ ...(typeof c.databaseId === "number" ? { id: c.databaseId } : {}), author: c.author?.login ?? "ghost", body: c.body, at: c.createdAt, association: c.authorAssociation ?? null })),
+        comments: threadComments(t).map((c) => ({ ...(typeof c.databaseId === "number" ? { id: c.databaseId } : {}), author: loginOf(c.author), body: c.body, at: c.createdAt, association: c.authorAssociation ?? null })),
       }));
   }
 

@@ -27,6 +27,7 @@ import { Container } from "../container.ts";
 import { repoRefs } from "@hardness/application/projects";
 import { inboxValues } from "@hardness/application/inbox";
 import { dockerValues } from "@hardness/application/ops";
+import { githubValues } from "@hardness/application/github";
 import { jiraValues } from "@hardness/application/jira";
 import { moveJiraRepo, moveJiraRepos } from "@hardness/application/jira";
 import { Planner, sourceLookups, ticketOfText } from "@hardness/application/tickets";
@@ -102,6 +103,7 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   m.settings.define("jira", jiraValues);
   m.settings.define("inbox", inboxValues);
   m.settings.define("docker", dockerValues);
+  m.settings.define("github", githubValues);
   m.settings.define("slack", { read: (values) => (SlackSettings.safeParse(values).data ?? values) as Record<string, unknown>, patch: (current, part) => patchSlackSettings(SlackSettings.parse(current), part) });
   const stores = ticketStores({ db, changes: streamChangeLog(), settings: async () => plannerSettingsOf(m.settings.get("planner").values) });
   for (const entity of ENTITY_NAMES) registerEntity(db, entity, (manager, ids) => stores.planner.values(manager, entity, ids));

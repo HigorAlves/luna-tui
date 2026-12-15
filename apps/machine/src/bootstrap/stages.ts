@@ -217,7 +217,7 @@ export async function buildRealStages(
   /** The designer agents' budget and a card's "design off" (RFC 0013), bound once the pipeline exists; absent, no budget applies and design stays on. */
   designDecisions?: DesignDecisions,
   /** What ends a pass of the ship watch and of the CI watch. */
-  githubWatch?: Pick<ShipMonitorDeps, "fence">,
+  githubWatch?: Pick<ShipMonitorDeps, "fence" | "trustedBots">,
   /** The stage guards' judge: bound late by the machine, once its listener is up. Absent, no guard has a judge. */
   guardJudge?: AgentDeps["guardJudge"],
 ): Promise<RealStagesResult> {
