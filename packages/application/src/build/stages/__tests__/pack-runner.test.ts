@@ -1923,7 +1923,7 @@ describe("the engine a stage runs on", () => {
   });
 });
 
-describe("a Build run on a card with no commits of its own", () => {
+describe("a writable run starts from the latest default branch", () => {
   let old: string;
   let latest: string;
   // Two real commits: the base the card's first run started from, and the default branch's newer tip.
@@ -1934,43 +1934,68 @@ describe("a Build run on a card with no commits of its own", () => {
     git(repo, "commit", "-q", "-m", "a fix merged since");
     latest = git(repo, "rev-parse", "HEAD").trim();
   });
-  /** The real git port, with the card's head, its dirty files and the move to the default branch faked. */
-  const moving = (opts: { dirty?: string[] } = {}) => {
+  const replayedTests = "e".repeat(40);
+  /** The real git port, with the card's head, its dirty files, the default branch's tip and the move to it faked. */
+  const moving = (opts: { dirty?: string[]; conflicts?: boolean; stacked?: string } = {}) => {
     let head = old;
     const moves: string[] = [];
     const git = {
       ...gitPort,
       headCommit: async () => head,
       dirtyFiles: async () => opts.dirty ?? [],
-      stackOf: async () => ({ sha: null, branch: null }),
-      rebaseOntoDefault: async (_run: unknown, path: string) => (moves.push(path), (head = latest), { ok: true as const, resolved: [] as string[] }),
+      stackOf: async () => ({ sha: opts.stacked ?? null, branch: opts.stacked ? "task/parent" : null }),
+      probeBaseConflict: async () => ({ tip: latest, name: "main", conflicts: opts.conflicts ?? false }),
+      isAncestor: async (_path: string, ancestor: string, descendant: string) => ancestor === descendant,
+      commitFiles: async () => [{ sha: replayedTests, files: [] }],
+      rebaseOntoDefault: async (_run: unknown, path: string) => (moves.push(path), (head = latest), { ok: true as const, onto: "origin/main", resolved: [] as string[] }),
     };
     return { git, moves };
   };
-  const building = (over: Partial<StageContext> = {}): StageContext => ({ ...context("implementing"), firstInputCommit: old, ...over });
+  const rows: Array<[string, Record<string, unknown>]> = [];
+  const building = (over: Partial<StageContext> = {}): StageContext => ({ ...context("implementing"), firstInputCommit: old, emit: async (kind: string, payload: Record<string, unknown>) => void rows.push([kind, payload]), ...over });
+  beforeEach(() => void (rows.length = 0));
 
-  it("moves it to the latest default branch first, and the rest of the stage starts from there", async () => {
+  it("moves a card with no commits of its own to the latest default branch, and the rest of the stage starts from there", async () => {
     const { git, moves } = moving();
     const ctx = building();
     await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, ctx, "implementing");
     expect(moves).toHaveLength(1);
     expect(ctx.firstInputCommit).toBe(latest);
+    expect(rows).toContainEqual(["card.on_latest_default", { from: old, to: latest, base: latest }]);
   });
 
-  it("leaves a card with a tests commit where it is", async () => {
+  it("replays a card with commits of its own onto the latest default branch, and its tests commit follows", async () => {
     const { git, moves } = moving();
     const ctx = building({ testsCommit: "c".repeat(40) });
     await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, ctx, "implementing");
-    expect(moves).toEqual([]);
-    expect(ctx.firstInputCommit).toBe(old);
+    expect(moves).toHaveLength(1);
+    expect(ctx.firstInputCommit).toBe(latest);
+    expect(ctx.testsCommit).toBe(replayedTests);
   });
 
-  it("leaves a card with uncommitted work where it is", async () => {
-    const { git, moves } = moving({ dirty: ["A  scripts/db/new.test.sh"] });
-    const ctx = building();
-    await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, ctx, "implementing");
+  it("does the same on the first run, before the machine has recorded where the card started", async () => {
+    const { git, moves } = moving();
+    const ctx = building({ firstInputCommit: undefined });
+    await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, ctx, "build_tests");
+    expect(moves).toHaveLength(1);
+  });
+
+  it("leaves a card with uncommitted work or a conflict where it is, and says why", async () => {
+    for (const opts of [{ dirty: ["A  scripts/db/new.test.sh"] }, { conflicts: true }]) {
+      rows.length = 0;
+      const { git, moves } = moving(opts);
+      const ctx = building();
+      await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, ctx, "implementing");
+      expect(moves).toEqual([]);
+      expect(ctx.firstInputCommit).toBe(old);
+      expect(rows).toContainEqual(["card.base_stays", { why: expect.any(String) }]);
+    }
+  });
+
+  it("leaves a stacked card on its parent's branch", async () => {
+    const { git, moves } = moving({ stacked: "f".repeat(40) });
+    await runAgent({ ...deps(fakeSandbox(output())), git: git as never }, building(), "implementing");
     expect(moves).toEqual([]);
-    expect(ctx.firstInputCommit).toBe(old);
   });
 });
 

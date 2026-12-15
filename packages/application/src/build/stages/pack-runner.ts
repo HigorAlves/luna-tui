@@ -40,6 +40,7 @@ import { safetyReleasedOf, type Trust, trustOf, untrustedNote, untrustedOriginOf
 import { envBrokenDetail } from "@application/verify/env-broken.ts";
 import { type DetectedChecks } from "@hardness/domain/build";
 import { detectChecksOnDisk } from "@application/shared/detect-disk.ts";
+import { onLatestDefault } from "@application/shared/latest-default.ts";
 import { PROTECTED_BRANCHES, branchLinkOf } from "@hardness/domain/jira";
 import { lockedFilesRemoved, lockedFilesTouched } from "@hardness/domain/shared";
 import { type ScopeIssue, scopeIssues } from "@hardness/domain/build";
@@ -556,23 +557,39 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // After a restart, the container the last machine started may still be running: its name and
   // the commit it started from come from the run row, and the sandbox waits on it instead.
   const resume = context.resume;
-  // A card with no commits of its own (no tests commit, the head still the first run's base) starts its Build run from the latest default branch,
-  // so a fix merged since its first run is in (DISCOVER-299 ran on a develop from before one). Uncommitted work is never moved.
-  if ((pack === "implementing" || pack === "build_tests") && limits.writable && !extra.checkout && !own && !isolated && !resume && !stackedOn && !context.testsCommit && context.firstInputCommit) {
-    const head = await deps.git.headCommit(workspace.path).catch(() => null);
-    if (head === context.firstInputCommit && !(await deps.git.stackOf(workspace.path).catch(() => ({ sha: "unknown" }))).sha) {
-      const dirty = await deps.git.dirtyFiles(workspace.path).catch(() => null);
-      if (dirty === null || dirty.length > 0) {
-        await context.note?.("the card stays on its base: it has uncommitted work, so it is not moved to the latest default branch").catch(() => {});
-      } else {
-        const moved = await deps.git.rebaseOntoDefault((command, args, options) => deps.process.exec(command, args, options), workspace.path, task.repoPath);
-        const now = moved.ok ? await deps.git.headCommit(workspace.path).catch(() => head) : head;
-        if (!moved.ok) await context.note?.(`the card stays on its base: moving it to the latest default branch failed: ${moved.error.slice(0, 200)}`).catch(() => {});
-        else if (now !== head) {
-          // The rest of this stage counts the card's changes from the new base; later stages read it from the run rows (Pipeline.firstInputCommitOf).
-          context.firstInputCommit = now;
-          await context.note?.(`the card moved to the latest default branch before Build: ${head.slice(0, 8)} → ${now.slice(0, 8)}`).catch(() => {});
-        }
+  // Every writable run of a card starts from the latest default branch, so a person never sees in the card changes it did not make (DISCOVER-299
+  // and DISCOVER-300 ran on a develop from before a fix their tests needed). A card with no commits of its own is fast-forwarded; one with commits
+  // has them replayed, clean only. Uncommitted work or a conflict leaves it where it is and says why. A stacked card follows its parent instead.
+  if ((pack === "implementing" || pack === "build_tests" || pack === "verifying") && limits.writable && !extra.checkout && !own && !isolated && !resume && !stackedOn && task.repoPath && deps.git.probeBaseConflict) {
+    const repoPath = task.repoPath;
+    const stacked = (await deps.git.stackOf(workspace.path).catch(() => ({ sha: "unknown" }))).sha;
+    if (!stacked) {
+      const run = (command: string, args: string[], options?: Parameters<ProcessPort["exec"]>[2]) => deps.process.exec(command, args, options);
+      const probe = deps.git.probeBaseConflict.bind(deps.git);
+      const latest = await onLatestDefault(
+        { hasTestsCommit: Boolean(context.testsCommit) },
+        {
+          probe: () => probe(run, workspace.path, repoPath),
+          holds: async (tip) => {
+            const head = await deps.git.headCommit(workspace.path);
+            return head === tip || deps.git.isAncestor(workspace.path, tip, head);
+          },
+          dirty: async () => (await deps.git.dirtyFiles(workspace.path)).length > 0,
+          head: () => deps.git.headCommit(workspace.path),
+          rebase: () => deps.git.rebaseOntoDefault(run, workspace.path, repoPath, undefined, { mergeFallback: false }),
+          firstAfter: async (base) => (await deps.git.commitFiles(workspace.path, base, "HEAD"))[0]?.sha ?? null,
+        },
+      );
+      if (latest && "moved" in latest) {
+        // The rest of this stage counts the card's changes from the new base; later stages read it from the event (Pipeline.firstInputCommitOf).
+        const { from, to, base, testsCommit } = latest.moved;
+        context.firstInputCommit = base;
+        if (context.testsCommit && testsCommit) context.testsCommit = testsCommit;
+        await Promise.resolve(context.emit?.("card.on_latest_default", { from, to, base })).catch(() => {});
+        await context.note?.(`the card moved to the latest default branch: ${from.slice(0, 8)} → ${to.slice(0, 8)}`).catch(() => {});
+      } else if (latest) {
+        await Promise.resolve(context.emit?.("card.base_stays", { why: latest.stays })).catch(() => {});
+        await context.note?.(`the card stays on its base: ${latest.stays}`).catch(() => {});
       }
     }
   }

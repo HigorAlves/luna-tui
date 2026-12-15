@@ -6,6 +6,8 @@ import type { CheckSpec } from "@hardness/contracts";
 
 import { BASE_OUTPUT_CAP, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "@hardness/domain/verify";
 import { checkCommand } from "@hardness/domain/verify";
+import { type LatestDefaultDeps, type Moved, onLatestDefault } from "@application/shared/latest-default.ts";
+
 import { ANSI, FAILING_LINE, LOGGED_LINE, placeOf, type SweepOutcome } from "./sweep.ts";
 
 /** A failing line as two runs can compare it: whitespace collapsed, durations and timings left out. */
@@ -138,21 +140,11 @@ export async function confirmOnBase(swept: SweepOutcome, deps: SweepBaselineDeps
   }
 }
 
-export interface RebaseOnRedBaseDeps {
+export interface RebaseOnRedBaseDeps extends LatestDefaultDeps {
   /** The card: what was tried is kept per card and default-branch commit. */
   card: string;
   /** `card:tip` pairs already tried, so a card never loops on the same default-branch commit. */
   tried: Set<string>;
-  /** The default branch's tip, fetched, and whether merging it into the card conflicts; null when it cannot be read. */
-  probe(): Promise<{ tip: string; conflicts: boolean } | null>;
-  /** Whether the card's branch already holds `tip`. */
-  holds(tip: string): Promise<boolean>;
-  dirty(): Promise<boolean>;
-  head(): Promise<string>;
-  /** Replays the card's own commits onto the default branch; a stop is aborted and changes nothing. */
-  rebase(): Promise<{ ok: boolean }>;
-  /** The first commit after `base` on the card's branch: its tests commit, when it has one. */
-  firstAfter(base: string): Promise<string | null>;
 }
 
 /** A sweep check that fails on the card's base too may fail there only because the base is old: DISCOVER-300 started on a develop from before the
@@ -162,17 +154,17 @@ export interface RebaseOnRedBaseDeps {
 export async function rebaseWhenBaseRed(
   input: { baseRed?: readonly string[]; hasTestsCommit: boolean },
   deps: RebaseOnRedBaseDeps,
-): Promise<{ from: string; to: string; base: string; testsCommit?: string } | null> {
+): Promise<Moved | null> {
   if (!input.baseRed?.length) return null;
-  const probed = await deps.probe().catch(() => null);
-  if (!probed || probed.conflicts || (await deps.holds(probed.tip).catch(() => true))) return null;
-  const key = `${deps.card}:${probed.tip}`;
-  if (deps.tried.has(key)) return null;
-  deps.tried.add(key);
-  if (await deps.dirty().catch(() => true)) return null;
-  const from = await deps.head();
-  if (!(await deps.rebase().catch(() => ({ ok: false }))).ok) return null;
-  const to = await deps.head();
-  const testsCommit = input.hasTestsCommit ? await deps.firstAfter(probed.tip).catch(() => null) : null;
-  return { from, to, base: probed.tip, ...(testsCommit ? { testsCommit } : {}) };
+  // Each default-branch commit is tried once per card, so a card never loops on the same one.
+  const probe = async () => {
+    const probed = await deps.probe();
+    if (!probed) return null;
+    const key = `${deps.card}:${probed.tip}`;
+    if (deps.tried.has(key)) return null;
+    deps.tried.add(key);
+    return probed;
+  };
+  const outcome = await onLatestDefault({ hasTestsCommit: input.hasTestsCommit }, { ...deps, probe });
+  return outcome && "moved" in outcome ? outcome.moved : null;
 }
