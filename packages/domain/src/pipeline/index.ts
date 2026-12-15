@@ -3,6 +3,7 @@ export * from "./backoff.ts";
 export * from "./build-entry.ts";
 export * from "./control-plane.ts";
 export * from "./finding-sets.ts";
+export * from "./verify-progress.ts";
 export * from "./fix-guard.ts";
 export * from "./gate-auto.ts";
 export * from "./gate-resolve.ts";
