@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "action.choice",
+      "value": "retry"
+    }
+  ],
+  "rubric": "A connection reset during an install that passed before is passing: run it again.",
+  "label": {
+    "action": {
+      "choice": "retry"
+    }
+  },
+  "kind": "labelled",
+  "reading": {
+    "criteria": {
+      "action": "the cause was passing (a network blip, a flaky test, a run that ended early): the same run will likely pass"
+    },
+    "why": "ECONNRESET in the middle of an install that passed one run earlier is a network blip.",
+    "ruledOut": [
+      {
+        "question": "action",
+        "label": "grant",
+        "why": "No shell command was refused here: nothing in the output says a tool call or a command was not allowed."
+      },
+      {
+        "question": "action",
+        "label": "replan",
+        "why": "The plan is not at fault: no step names a missing file or module, and no step contradicts the code."
+      },
+      {
+        "question": "action",
+        "label": "person",
+        "why": "A person is not needed: the evidence names the cause, and the machine can act on it by itself."
+      }
+    ],
+    "second": {
+      "label": {
+        "action": {
+          "choice": "retry"
+        }
+      },
+      "agrees": true
+    }
+  }
+}

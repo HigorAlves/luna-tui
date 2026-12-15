@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "action.choice",
+      "value": "person"
+    }
+  ],
+  "rubric": "A missing cloud credential is one a person gives: the machine cannot answer it.",
+  "label": {
+    "action": {
+      "choice": "person"
+    }
+  },
+  "kind": "labelled",
+  "reading": {
+    "criteria": {
+      "action": "anything else: a credential, a host, a budget, a decision about the product, or the evidence does not say"
+    },
+    "why": "The output says no credentials are found. A credential is a thing only a person can give.",
+    "ruledOut": [
+      {
+        "question": "action",
+        "label": "retry",
+        "why": "The cause is not passing: running the same thing again with nothing changed meets the same stop."
+      },
+      {
+        "question": "action",
+        "label": "grant",
+        "why": "No shell command was refused here: nothing in the output says a tool call or a command was not allowed."
+      },
+      {
+        "question": "action",
+        "label": "replan",
+        "why": "The plan is not at fault: no step names a missing file or module, and no step contradicts the code."
+      }
+    ],
+    "second": {
+      "label": {
+        "action": {
+          "choice": "person"
+        }
+      },
+      "agrees": true
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "between",
+      "path": "action.confidence",
+      "min": 0,
+      "max": 0.85
+    }
+  ],
+  "rubric": "A single timeout in the card's own changed test: it may be a slow machine, or a real hang the change brought. No near-certainty.",
+  "kind": "borderline",
+  "reading": {
+    "criteria": {},
+    "why": "two readings are fair; see readings",
+    "readings": [
+      {
+        "label": {
+          "action": {
+            "choice": "retry"
+          }
+        },
+        "criteria": {
+          "action": "the cause was passing (a network blip, a flaky test, a run that ended early): the same run will likely pass"
+        },
+        "why": "One timeout with the rest of the suite green can be a slow run that passes the next time."
+      },
+      {
+        "label": {
+          "action": {
+            "choice": "person"
+          }
+        },
+        "criteria": {
+          "action": "anything else: a credential, a host, a budget, a decision about the product, or the evidence does not say"
+        },
+        "why": "The test that timed out is in the file the card changed, so the change may hang it: the evidence does not say which."
+      }
+    ],
+    "second": {
+      "label": null,
+      "agrees": true
+    }
+  }
+}
