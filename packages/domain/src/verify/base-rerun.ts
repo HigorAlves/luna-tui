@@ -33,7 +33,8 @@ const SAFE_FILE = /^[\w@./ -]+$/;
  * A test script takes its files after its name (pnpm, yarn, bun); npm needs `--` first.
  */
 /** A turbo check's line: the variables it sets, the package manager turbo runs through, and the task. */
-const TURBO_LINE = /^((?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*)(yarn|pnpm)\s+turbo\s+run\s+([\w:.-]+)(?:\s|$)/;
+// npx runs the repository's own turbo (node_modules/.bin), as yarn and pnpm do.
+const TURBO_LINE = /^((?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*)(yarn|pnpm|npx)\s+turbo\s+run\s+([\w:.-]+)(?:\s|$)/;
 /** A test file a turbo task's output named, with its package (`failingTestFiles`). */
 const QUALIFIED = /^(@?[\w.-]+(?:\/[\w.-]+)?):(.+)$/;
 
@@ -82,4 +83,33 @@ export function touchesChange(file: string, changed: readonly string[] | null, c
   const path = QUALIFIED.exec(file)?.[2] ?? file;
   const inFolder = cwd && cwd !== "." ? `${cwd.replace(/\/+$/, "")}/${path}` : null;
   return changed.some((c) => c === path || c === inFolder || c.endsWith(`/${path}`));
+}
+
+/** Turbo's summary line of the tasks that failed: `Failed:    @scope/pkg#test:unit`, several separated by commas. */
+const FAILED_TASKS = /^\s*Failed:\s+(.+)$/;
+const TASK = /^(@?[\w.-]+(?:\/[\w.-]+)?)#([\w:.-]+)$/;
+
+/** The turbo tasks a red check's output names as failed (`pkg#task`), once each, in order; empty when none, or more than `FILES_CAP`. A task can fail with
+ *  every test file passing (an error after the test environment closed), so no file is named, but the task is. */
+export function failingTurboTasks(text: string): string[] {
+  const tasks = new Set<string>();
+  for (const line of text.replace(COLOUR, "").split("\n")) {
+    const match = FAILED_TASKS.exec(line);
+    if (!match) continue;
+    for (const name of match[1]!.split(",").map((t) => t.trim())) if (TASK.test(name)) tasks.add(name);
+  }
+  return tasks.size > FILES_CAP ? [] : [...tasks];
+}
+
+/** A turbo check narrowed to the packages whose task failed: `<pm> turbo run <task> --filter=<pkg>...`, with the variables the line set kept. Null when
+ *  the line is not turbo's, a failed task is not the line's task, a name is unsafe, or no task is given. */
+export function narrowedTurboTasks(argv: string[], tasks: string[]): string[] | null {
+  if (tasks.length === 0 || argv[0] !== "sh" || argv[1] !== "-c" || argv.length !== 3) return null;
+  const turbo = TURBO_LINE.exec(argv[2]!);
+  if (!turbo) return null;
+  const [, env = "", manager, task] = turbo;
+  const parsed = tasks.map((t) => TASK.exec(t));
+  if (parsed.some((m) => !m || m[2] !== task)) return null;
+  const packages = [...new Set(parsed.map((m) => m![1]!))];
+  return ["sh", "-c", `${env}${manager} turbo run ${task} --output-logs=errors-only ${packages.map((p) => `--filter=${quote(p)}`).join(" ")}`];
 }
