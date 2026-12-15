@@ -40,6 +40,7 @@ import { safetyReleasedOf, type Trust, trustOf, untrustedNote, untrustedOriginOf
 import { envBrokenDetail } from "@application/verify/env-broken.ts";
 import { type DetectedChecks } from "@hardness/domain/build";
 import { detectChecksOnDisk } from "@application/shared/detect-disk.ts";
+import { onLatestDefault } from "@application/shared/latest-default.ts";
 import { PROTECTED_BRANCHES, branchLinkOf } from "@hardness/domain/jira";
 import { lockedFilesRemoved, lockedFilesTouched } from "@hardness/domain/shared";
 import { type ScopeIssue, scopeIssues } from "@hardness/domain/build";
@@ -323,7 +324,8 @@ const SCOPE_ADVICE: Partial<Record<ScopeIssue["kind"], string>> = {
 const OutOfMap = z.array(z.object({ path: z.string(), reason: z.string() }));
 
 /** The packs whose run, ended on its turn cap, is run once more with the next step of its limits before it fails: one under-estimate is not a gate. */
-const RETRY_ON_TURN_CAP: ReadonlySet<PackId> = new Set<PackId>(["plan", "verifying"]);
+// Triage too: a turn cap there escalated the card, and the machine's automatic answer then ran the same failing run (DISCOVER-300).
+const RETRY_ON_TURN_CAP: ReadonlySet<PackId> = new Set<PackId>(["plan", "verifying", "triage"]);
 const TURN_CAP = /maximum number of turns|max(?:imum)? turns/i;
 
 export async function runAgent(deps: AgentDeps, context: StageContext, pack: PackId, extra: AgentExtra = {}): Promise<StageResult> {
@@ -555,6 +557,42 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // After a restart, the container the last machine started may still be running: its name and
   // the commit it started from come from the run row, and the sandbox waits on it instead.
   const resume = context.resume;
+  // Every writable run of a card starts from the latest default branch, so a person never sees in the card changes it did not make (DISCOVER-299
+  // and DISCOVER-300 ran on a develop from before a fix their tests needed). A card with no commits of its own is fast-forwarded; one with commits
+  // has them replayed, clean only. Uncommitted work or a conflict leaves it where it is and says why. A stacked card follows its parent instead.
+  if ((pack === "implementing" || pack === "build_tests" || pack === "verifying") && limits.writable && !extra.checkout && !own && !isolated && !resume && !stackedOn && task.repoPath && deps.git.probeBaseConflict) {
+    const repoPath = task.repoPath;
+    const stacked = (await deps.git.stackOf(workspace.path).catch(() => ({ sha: "unknown" }))).sha;
+    if (!stacked) {
+      const run = (command: string, args: string[], options?: Parameters<ProcessPort["exec"]>[2]) => deps.process.exec(command, args, options);
+      const probe = deps.git.probeBaseConflict.bind(deps.git);
+      const latest = await onLatestDefault(
+        { hasTestsCommit: Boolean(context.testsCommit) },
+        {
+          probe: () => probe(run, workspace.path, repoPath),
+          holds: async (tip) => {
+            const head = await deps.git.headCommit(workspace.path);
+            return head === tip || deps.git.isAncestor(workspace.path, tip, head);
+          },
+          dirty: async () => (await deps.git.dirtyFiles(workspace.path)).length > 0,
+          head: () => deps.git.headCommit(workspace.path),
+          rebase: () => deps.git.rebaseOntoDefault(run, workspace.path, repoPath, undefined, { mergeFallback: false }),
+          firstAfter: async (base) => (await deps.git.commitFiles(workspace.path, base, "HEAD"))[0]?.sha ?? null,
+        },
+      );
+      if (latest && "moved" in latest) {
+        // The rest of this stage counts the card's changes from the new base; later stages read it from the event (Pipeline.firstInputCommitOf).
+        const { from, to, base, testsCommit } = latest.moved;
+        context.firstInputCommit = base;
+        if (context.testsCommit && testsCommit) context.testsCommit = testsCommit;
+        await Promise.resolve(context.emit?.("card.on_latest_default", { from, to, base })).catch(() => {});
+        await context.note?.(`the card moved to the latest default branch: ${from.slice(0, 8)} → ${to.slice(0, 8)}`).catch(() => {});
+      } else if (latest) {
+        await Promise.resolve(context.emit?.("card.base_stays", { why: latest.stays })).catch(() => {});
+        await context.note?.(`the card stays on its base: ${latest.stays}`).catch(() => {});
+      }
+    }
+  }
   const inputCommit = resume?.inputCommit ?? (await (extra.checkout ? deps.git.repoHead(workspace.path) : deps.git.headCommit(workspace.path)));
   // A card's workspace is a folder: its repository is the machine's and is never mounted. Only a checkout run reads the user's
   // repository directly, through its git dir, read-only.
@@ -652,6 +690,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     ...(testsCommit ? { testsCommit } : {}),
     ...(context.unlockedTests?.length ? { unlockedTests: context.unlockedTests } : {}),
     ...(context.grantedCommands?.length ? { grantedCommands: context.grantedCommands } : {}),
+    ...(context.dependencyChanges?.length ? { dependencyChanges: context.dependencyChanges } : {}),
     ...(context.triageMissing?.length ? { triageMissing: context.triageMissing } : {}),
     graph: graphContext,
     ci: extra.ci ?? null,
@@ -856,7 +895,12 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           worktree: workspace.path,
           // The feature route measures the scope over the card's whole change, so a fix run that changes nothing still sees what an earlier run committed: from the vetted tests commit, else the commit the card's first implementing run started from (the machine's own stage_runs row; the first run's own start, read by the host before the container ran). Never from a ref or a later run's commit: with none of them the check fails closed. A route with no plan keeps the run's own commit.
           // The helper is measured from the base it started at, over its one slice's files, and holds none of the implementer's.
-          inputCommit: helperRun ? extra.helper!.base : scopeStart,
+          // Read at each check: the sweep may rebase the card onto the default branch during the run (base red too) and move
+          // context.firstInputCommit; from then on the scope counts from the new base, so the default branch's own files are never the card's.
+          get inputCommit() {
+            if (helperRun) return extra.helper!.base;
+            return !extra.scopeBase && context.firstInputCommit && context.firstInputCommit !== scopeFrom ? context.firstInputCommit : scopeStart;
+          },
           slices: input.plan?.slices ?? [],
           planned: helperRun ? [...extra.helper!.slice.touchpoints] : plannedFiles(input.plan),
           planPresent: helperRun || input.plan != null,

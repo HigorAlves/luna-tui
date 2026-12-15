@@ -6,6 +6,8 @@ import type { CheckSpec } from "@hardness/contracts";
 
 import { BASE_OUTPUT_CAP, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "@hardness/domain/verify";
 import { checkCommand } from "@hardness/domain/verify";
+import { type LatestDefaultDeps, type Moved, onLatestDefault } from "@application/shared/latest-default.ts";
+
 import { ANSI, FAILING_LINE, LOGGED_LINE, placeOf, type SweepOutcome } from "./sweep.ts";
 
 /** A failing line as two runs can compare it: whitespace collapsed, durations and timings left out. */
@@ -14,6 +16,8 @@ const comparable = (line: string): string =>
     .replace(/\s+/g, " ")
     .replace(/\b\d+(?:\.\d+)?\s?(?:ms|s|m)\b/g, "")
     .replace(/\bin\s+\d+(?:\.\d+)?\s?(?:ms|s)\b/g, "")
+    // A measured value (a timing test's `expected 66.93116599999996 to be less than 50`) differs on every run; an exact number does not print so.
+    .replace(/\b\d+\.\d{4,}\b/g, "#")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -71,7 +75,7 @@ const CUT_SHORT = /the checks budget ran out/;
 
 /** The sweep's outcome once its failing checks were asked on the base: those failing there the same way are noted in `redOnBase` and leave
  *  `failed`. Anything that cannot be asked (no base, no clone, a run that throws) leaves the outcome as it was. */
-export async function confirmOnBase(swept: SweepOutcome, deps: SweepBaselineDeps): Promise<SweepOutcome & { redOnBase?: string[]; base?: string }> {
+export async function confirmOnBase(swept: SweepOutcome, deps: SweepBaselineDeps): Promise<SweepOutcome & { redOnBase?: string[]; base?: string; baseRed?: string[] }> {
   // The whole outputs are only for this comparison: what Build is handed and what is remembered carries the tails.
   const { outputs, ...outcome } = swept;
   const whole = (f: { name: string; tail: string }) => outputs?.[f.name] ?? f.tail;
@@ -109,6 +113,8 @@ export async function confirmOnBase(swept: SweepOutcome, deps: SweepBaselineDeps
       }
     }
     const ran = { reports };
+    // Every failing check the base fails too, excused or not: a base that is red itself may be out of date (rebaseWhenBaseRed).
+    const baseRed = outcome.failed.filter((f) => ran.reports.some((r) => r.name === f.name && !r.ok)).map((f) => f.name);
     const red = outcome.failed.filter((f) => {
       const there = ran.reports.find((r) => r.name === f.name);
       return there !== undefined && !there.ok && alsoOnBase(whole(f), there.tail);
@@ -123,13 +129,42 @@ export async function confirmOnBase(swept: SweepOutcome, deps: SweepBaselineDeps
       if (own.length === 0) return f;
       return { ...f, own: [...new Set(own)], base: base.slice(0, 8) };
     });
-    if (red.length === 0) return { ...outcome, failed: marked };
+    if (red.length === 0) return { ...outcome, failed: marked, ...(baseRed.length ? { baseRed } : {}) };
     const failed = marked;
     const note = `already failing on the base (${base.slice(0, 8)}) the same way, so not the change's: ${red.join(", ")}`;
-    return { ...outcome, failed, status: failed.length > 0 ? "failed" : "passed", note: outcome.note ? `${outcome.note}; ${note}` : note, redOnBase: red, base };
+    return { ...outcome, failed, status: failed.length > 0 ? "failed" : "passed", note: outcome.note ? `${outcome.note}; ${note}` : note, redOnBase: red, base, ...(baseRed.length ? { baseRed } : {}) };
   } catch {
     return outcome;
   } finally {
     if (clone) await deps.remove(clone.path).catch(() => {});
   }
+}
+
+export interface RebaseOnRedBaseDeps extends LatestDefaultDeps {
+  /** The card: what was tried is kept per card and default-branch commit. */
+  card: string;
+  /** `card:tip` pairs already tried, so a card never loops on the same default-branch commit. */
+  tried: Set<string>;
+}
+
+/** A sweep check that fails on the card's base too may fail there only because the base is old: DISCOVER-300 started on a develop from before the
+ *  fix that lets its database tests run in the sandbox, so its own new tests could never pass. When the default branch has moved past the base,
+ *  the card's own commits are replayed onto it once (a clean rebase, nothing on a conflict or uncommitted work), and the caller sweeps again from
+ *  there. Null means nothing changed: today's behaviour. */
+export async function rebaseWhenBaseRed(
+  input: { baseRed?: readonly string[]; hasTestsCommit: boolean },
+  deps: RebaseOnRedBaseDeps,
+): Promise<Moved | null> {
+  if (!input.baseRed?.length) return null;
+  // Each default-branch commit is tried once per card, so a card never loops on the same one.
+  const probe = async () => {
+    const probed = await deps.probe();
+    if (!probed) return null;
+    const key = `${deps.card}:${probed.tip}`;
+    if (deps.tried.has(key)) return null;
+    deps.tried.add(key);
+    return probed;
+  };
+  const outcome = await onLatestDefault({ hasTestsCommit: input.hasTestsCommit }, { ...deps, probe });
+  return outcome && "moved" in outcome ? outcome.moved : null;
 }

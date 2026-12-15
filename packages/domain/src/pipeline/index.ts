@@ -6,6 +6,7 @@ export * from "./finding-sets.ts";
 export * from "./fix-guard.ts";
 export * from "./gate-auto.ts";
 export * from "./gate-resolve.ts";
+export * from "./multi-repo.ts";
 export * from "./notices.ts";
 export * from "./recipe.ts";
 export * from "./replan.ts";

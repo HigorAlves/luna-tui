@@ -1,4 +1,5 @@
 // The pipeline and what listens to it: the event stream, the replies on a card's thread, the Jira sync and the clocks.
+import { readdir } from "node:fs/promises";
 import { ENTITY_NAMES, FACTORY_DEFAULTS, SlackSettings, patchSlackSettings } from "@hardness/contracts";
 import { removeRunNetwork } from "@hardness/adapters/docker";
 import { sweepRunSecrets } from "@hardness/adapters/docker";
@@ -15,6 +16,7 @@ import { exec } from "@hardness/adapters/process";
 import { ChannelClaims } from "@hardness/application/slack";
 import { INTAKE_CLIENT } from "@hardness/application/agents";
 import { uniqueRepoForProject } from "@hardness/application/pipeline";
+import { candidateRepos } from "@hardness/application/planning";
 import { priorityTruth, escalationTruthWriter, evidenceFeedbackWriter, groundTruthWriter, writeTruthFile } from "@hardness/application/agents";
 import type { DedupAnswer } from "@hardness/application/github";
 import { expireKept } from "@hardness/application/sandbox";
@@ -123,6 +125,11 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
 
   m.pipeline = new Pipeline(runnerFor, {
     ...stores.pipelineOptions,
+    // A part of a ticket in another repository reads its dependency's open PR (Pipeline.dependencyChanges).
+    dependencyDiff: async (repoPath, number) => {
+      const repo = await repoAddressOf(repoPath).catch(() => null);
+      return repo ? github.prDiff(repo.split("/").slice(-2).join("/"), number) : "";
+    },
     store: stores.tasks,
     git: Container.get(GIT),
     sandbox: Container.get(SANDBOX),
@@ -245,6 +252,22 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   Object.assign(m, { checkoutOf });
   /** Moves the linked Jira issue as the task moves, and everything else of Jira. */
   m.jira = buildJira(m);
+  // A ticket whose Jira project spans several repositories is planned across them (candidate-repos.ts).
+  const mapping = m.jira.mapping;
+  m.planDecisions.repos = {
+    candidates: candidateRepos({
+      reposOf: (site, project) => mapping.reposOf(site, project),
+      checkoutOf: (repo) => checkoutOf(repo.split("/").length === 2 ? `${GITHUB_HOST}/${repo}` : repo),
+      folders: async (path) =>
+        (await readdir(path, { withFileTypes: true }))
+          .filter((d) => d.isDirectory() && !d.name.startsWith(".") && d.name !== "node_modules")
+          .map((d) => d.name)
+          .sort(),
+    }),
+  };
+  // The same candidates move a card triage finds out of scope for its repository, instead of archiving it.
+  const repos = m.planDecisions.repos;
+  m.pipeline.setReroute({ candidates: async (task) => (await repos.candidates(task)).map((c) => ({ slug: c.slug, path: c.path })) });
   /** The ticket clocks, computed whenever a task is serialized. */
   // Read at each use: settings/machine may change them.
   const slaDefaults = {

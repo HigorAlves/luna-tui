@@ -60,7 +60,7 @@ const machine = ["agent", "attempt", "plan.risk", "context.plan.risk", "context.
 const line = ["task.branch", "task.classification", "context.slack.me", "context.chat.me", "context.eval.pack", "context.eval.case"];
 const block = [
   "task.title", "task.goal", "task.description", "task.criteria", "task.record", "task.evidence", "plan.brief", "plan.criteria", "plan.criteria.ids", "plan.assumptions", "plan.migration", "plan.flags", "plan.slices", "plan.steps",
-  "context.plan.map", "plan.map", "context.plan.shortlist", "context.plan.replan", "context.plan.coverageNotes", "context.plan.review", "context.plan.checked", "context.plan.cases", "context.plan.council", "context.plan.designSpec", "context.plan.frames", "context.helper.slice", "context.helper.message", "context.helper.locks", "context.helper.conflict", "context.writer.locked", "context.parityCaptures", "context.parityUncited", "context.designSpec",
+  "context.plan.map", "context.plan.repos", "context.dependencyChanges", "plan.map", "context.plan.shortlist", "context.plan.replan", "context.plan.coverageNotes", "context.plan.review", "context.plan.checked", "context.plan.cases", "context.plan.council", "context.plan.designSpec", "context.plan.frames", "context.helper.slice", "context.helper.message", "context.helper.locks", "context.helper.conflict", "context.writer.locked", "context.parityCaptures", "context.parityUncited", "context.designSpec",
   "context.questions.list", "context.questions.card", "context.questions.answers",
   "context.sweepFailures", "context.blastRadius", "context.checks", "context.scenarioTests", "context.testsCommit.files", "context.unlockedTests", "context.qaTargets", "context.video.sheets", "decisions", "priorFindings", "context.projectContext", "context.testCases", "context.ci", "context.review", "context.threads", "context.ship", "context.retro",
   "context.video.scenarios", "context.video.steps", "context.video.chapters", "context.video.target", "context.video.timeline", "context.video.report", "context.video.transcript", "context.video.fixCards", "context.video.pack", "context.fixDelta.request",
@@ -103,6 +103,8 @@ export const CAPS: Readonly<Record<string, number>> = {
   "plan.slices": 200_000,
   "plan.steps": 200_000,
   "context.plan.map": 32_000,
+  "context.plan.repos": 4_000,
+  "context.dependencyChanges": 80_000,
   "plan.map": 32_000,
   "context.plan.shortlist": 32_000,
   "context.plan.replan": 80_000,

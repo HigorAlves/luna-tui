@@ -33,4 +33,26 @@ describe("the base clone of a Verify run", () => {
     expect(clone).toHaveBeenCalledTimes(1);
     expect(clone.mock.calls[0]![0]).toBe("/card");
   });
+
+  it("asks the base at the card's own start, not where the person's checkout branch left the repository (DISCOVER-301)", async () => {
+    const START = "c".repeat(40);
+    const CHECKOUT_FORK = "d".repeat(40);
+    const clone = vi.fn(async (_card: string, _branch: string, _run: string, _sha: string) => ({ path: "/card.base" }));
+    const scopeStartOf = vi.fn(async (_wt: string, _repo: string, start: string) => start);
+    const runner = verifyRunner({ git: { ...gitPort, branchBase: async () => CHECKOUT_FORK, scopeStartOf }, fs: fsPort,
+      exec: async (_c, _a, options) => (options.cwd === "/card.verify-run1" ? { code: 1, stdout: "error: broken\n", stderr: "" } : { code: 0, stdout: "", stderr: "" }),
+      runPack: async () => ({ outcome: "pass", detail: { answer: { verdict: "pass", findings: [], results: [], summary: "ok" } } }),
+      stateDir: mkdtempSync(join(tmpdir(), "verify-card-")),
+      gitIdentity: async () => ({ name: "a", email: "a@b" }),
+      changedPaths: async () => null,
+      imageOf: async () => "sha256:image",
+      policy: async () => ({ checks: [{ name: "lint", run: "pnpm run lint", minutes: 1 }] as never, services: {} }),
+      fresh: { make: async () => ({ path: "/card.verify-run1", commit: "a".repeat(40) }), bringBack: async () => ({ ok: true }), remove: async () => {} },
+      baseline: { clone, remove: async () => {}, cache: new Map() as never },
+    });
+    const context = { task: { id: "t1", branch: "task/x", worktreePath: "/card", repoPath: "/repo" }, stage: "verifying", attempt: 1, runId: "run-1", approvals: [], firstInputCommit: START, signal: new AbortController().signal } as unknown as StageContext;
+    await runner(context);
+    expect(scopeStartOf).toHaveBeenCalledWith("/card.verify-run1", "/repo", START);
+    expect(clone.mock.calls[0]![3]).toBe(START);
+  });
 });

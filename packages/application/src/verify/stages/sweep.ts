@@ -131,6 +131,13 @@ const DISK_FULL = /ENOSPC|No space left on device|disk quota exceeded|not enough
 const SANDBOX_FAILED = /Cannot connect to the Docker daemon|docker: Error response from daemon|OCI runtime (?:create|exec) failed|cannot start (?:a )?container|container \S{0,80} is not running/i;
 const TOOL_MISSING = /command not found|executable file not found|: not found\s*$/im;
 
+/** A runner such as turbo exits 1 when one of its tasks dies; the task's own exit is only in its text (`… exited (129)`). The exit of a task a signal
+ *  ended (128 + the signal), when every task the text names ended that way; null when one failed on its own (exit 1) or none is named. */
+function killedTaskExit(text: string): number | null {
+  const codes = [...text.matchAll(/exited \((\d+)\)/g)].map((m) => Number(m[1]));
+  return codes.length > 0 && codes.every((c) => c > 128 && c <= 143) ? codes[0]! : null;
+}
+
 /** What says a failed check died of the environment and not of the code, or null: a signal (exit 129, 137, 143), a command or tool that was not found
  *  (127), the check's time limit, a full disk or temp space, the sandbox itself failing. A run that printed failing tests is the code's, unless its exit
  *  or its output says one of the others. */
@@ -139,6 +146,8 @@ export function environmentalSignature(code: number, text: string, timedOut: boo
   if (timedOut) return "the check hit its time limit";
   if (ENV_EXIT[code]) return `the process ${ENV_EXIT[code]}, exit ${code}`;
   if (code === 127) return "the command or a tool was not found (exit 127)";
+  const killed = killedTaskExit(text);
+  if (killed !== null) return `a task was killed by a signal (exit ${killed})`;
   if (DISK_FULL.test(text)) return "the disk or temp space is full";
   if (SANDBOX_FAILED.test(text)) return "the sandbox itself failed";
   if (TOOL_MISSING.test(text) && !FAILING_LINE.test(text)) return "a tool was not found";
@@ -214,7 +223,8 @@ type Exec = SessionExec<(command: string, args: string[], options: { share?: { c
 export const MEMORY_RETRY_FACTOR = 2;
 const OUT_OF_MEMORY = /heap out of memory|JavaScript heap|Reached heap limit|Cannot allocate memory|OOMKilled|std::bad_alloc|out of memory/i;
 /** Whether a failed check died for lack of memory: killed (exit 137), or its output says it ran out. */
-export const diedOfMemory = (code: number, text: string): boolean => code !== 0 && (code === 137 || OUT_OF_MEMORY.test(text));
+// A task a signal killed is treated as a memory death too: in a container at its memory limit the kill comes as SIGKILL or SIGHUP alike.
+export const diedOfMemory = (code: number, text: string): boolean => code !== 0 && (code === 137 || OUT_OF_MEMORY.test(text) || killedTaskExit(text) !== null);
 
 type RunChecksOptions = { /** Names of checks that run with `MEMORY_RETRY_FACTOR` times the memory. */ moreMemory?: ReadonlySet<string>; commands: readonly CheckCommand[]; exec: Exec; cwd: string; signal?: AbortSignal; env: NodeJS.ProcessEnv; services?: Record<string, ServiceSpec>; repoPath?: string; trust?: Trust; stage: string; timeoutMs: number; onBlocked?: (check: string, rows: BlockedRow[]) => void };
 

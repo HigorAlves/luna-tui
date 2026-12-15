@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { ensureClone } from "../clone.ts";
 import { machineGitDir } from "../machine-repo.ts";
-import { refuseHugeUntracked, UNTRACKED_LIMIT, changedSince, commitsSince, currentBranch, dirtyFiles, headCommit, stagePending, readCommitDiff, branchBase, commitAll, defaultHead, checkoutHead, ensureCleanCheckout, graphCheckoutPath, isAncestor,  intakeCheckoutPath, onDefaultBranch, commitFiles, ownedWorkspace, prWorktreePath, workspaceFor } from "../worktree.ts";
+import { sweepBaseOf, refuseHugeUntracked, UNTRACKED_LIMIT, changedSince, commitsSince, currentBranch, dirtyFiles, headCommit, stagePending, readCommitDiff, branchBase, commitAll, defaultHead, checkoutHead, ensureCleanCheckout, graphCheckoutPath, isAncestor,  intakeCheckoutPath, onDefaultBranch, commitFiles, ownedWorkspace, prWorktreePath, workspaceFor } from "../worktree.ts";
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], {
@@ -72,6 +72,36 @@ describe("host-side git", () => {
 
     expect(await branchBase(workspace.path, repo)).toBe(fork);
     expect(await branchBase(join(root, "nowhere"), repo)).toBeNull();
+  });
+
+  it("asks the sweep's base at the card's start, not at the fork from the branch the person has checked out (DISCOVER-301)", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "sweepbase-")));
+    const repo = join(root, "repo");
+    mkdirSync(repo);
+    git(repo, "init", "-q", "-b", "main");
+    writeFileSync(join(repo, "a.txt"), "a\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "init");
+    const old = git(repo, "rev-parse", "HEAD");
+    writeFileSync(join(repo, "fix.txt"), "the fix the card needs\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "main gets a fix");
+    const start = git(repo, "rev-parse", "HEAD");
+
+    const workspace = workspaceFor({ id: "11111111-2222-3333-4444-555555555555", title: "Fix it" } as never, repo, join(root, "wt"));
+    await ensureClone(repo, workspace);
+    writeFileSync(join(workspace.path, "b.txt"), "b\n");
+    await commitAll(workspace.path, "feat: b");
+    // The person goes back to their own branch, cut from main before the fix.
+    git(repo, "checkout", "-q", "-b", "feature", old);
+    writeFileSync(join(repo, "f.txt"), "f\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "their own work");
+
+    expect(await branchBase(workspace.path, repo)).toBe(old);
+    expect(await sweepBaseOf(workspace.path, repo, start)).toBe(start);
+    // With no start on record, today's answer.
+    expect(await sweepBaseOf(workspace.path, repo, undefined)).toBe(old);
   });
 
   it("starts a task branch from origin's default branch when the local checkout is behind it", async () => {

@@ -220,6 +220,8 @@ export const PlanAnswer = z.object({
   migration: z.string().optional(),
   flags: z.array(z.string()).optional(),
   questions: z.array(Question).max(3).optional(),
+  /** The ticket's repositories (`owner/name`, from the context's `repos`) this plan changes. Two or more make the machine split the card, one part per repository. */
+  repos: z.array(z.string().max(200)).max(10).optional(),
 });
 export type PlanAnswer = z.infer<typeof PlanAnswer>;
 
@@ -1256,7 +1258,8 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     access: access(READ_ONLY, { agent: true, web: true, commands: ["gh issue view"], luna: ["decision_get", "card_search"] }),
     writable: false,
     // One triage needs a record and an outcome, not a tour of the repo: the signals are read before it runs.
-    maxTurns: 12,
+    // 12 ran out twice on one real ticket (DISCOVER-300), so a ticket that needs a few reads still ends with an answer.
+    maxTurns: 30,
     timeoutMs: 5 * MINUTE,
     // Codex is a candidate here; the machine keeps the Claude default until evals move it. A usage
     // limit on either moves the stage to the other.

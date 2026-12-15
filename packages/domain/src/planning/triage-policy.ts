@@ -25,6 +25,8 @@ export interface TriageOptions {
   hints?: CardHints;
 }
 
+const CAUTIOUS_SIZES = new Set(["L", "XL"]);
+
 export function triageVerdicts(c: TaskClassification, config: FactoryConfig["triage"], options: TriageOptions = {}): Record<TriageField, FieldVerdict> {
   const weight = Math.min(config.hint_weight, HINT_WEIGHT);
   const bar = (question: string, proceed: number) => {
@@ -52,11 +54,18 @@ export function triageVerdicts(c: TaskClassification, config: FactoryConfig["tri
   const urgencyConfidence = hinted(lowest, options.hints?.urgency, c.priority);
   const urgencyVerdict: Verdict = options.hints?.urgency === undefined ? worstSub.verdict : judge(urgencyConfidence, bar("who", config.confidence.urgency));
 
+  // A person is asked only where a wrong guess costs something. A cautious guess (risk high, a large size) only adds checks and approvals, and urgency only orders
+  // the queue: those go on with the guess, marked unsure, never a question.
+  const neverAsk = (verdict: Verdict): Verdict => (verdict === "ask" ? "flag" : verdict);
+  const sizeGuess = c.sizeBucket ?? String(c.size);
+  const sizeVerdict = judge(sizeConfidence, bar("size", config.confidence.size));
+  const riskVerdict = judge(riskConfidence, bar("risk_prelim", config.confidence.risk));
+
   return {
     kind: { field: "kind", verdict: judge(kindConfidence, bar("kind", config.confidence.kind)), confidence: kindConfidence, guess: c.kind },
-    size: { field: "size", verdict: judge(sizeConfidence, bar("size", config.confidence.size)), confidence: sizeConfidence, guess: c.sizeBucket ?? String(c.size) },
-    urgency: { field: "urgency", verdict: urgencyVerdict, confidence: urgencyConfidence, guess: c.priority ?? "unknown" },
-    risk: { field: "risk", verdict: judge(riskConfidence, bar("risk_prelim", config.confidence.risk)), confidence: riskConfidence, guess: c.riskPrelim ?? "unknown" },
+    size: { field: "size", verdict: CAUTIOUS_SIZES.has(sizeGuess) ? neverAsk(sizeVerdict) : sizeVerdict, confidence: sizeConfidence, guess: sizeGuess },
+    urgency: { field: "urgency", verdict: neverAsk(urgencyVerdict), confidence: urgencyConfidence, guess: c.priority ?? "unknown" },
+    risk: { field: "risk", verdict: c.riskPrelim === "high" ? neverAsk(riskVerdict) : riskVerdict, confidence: riskConfidence, guess: c.riskPrelim ?? "unknown" },
     archive: { field: "archive", verdict: judge(archiveConfidence, bar("archive", config.confidence.archive)), confidence: archiveConfidence, guess: c.archive ? "yes" : "no" },
   };
 }

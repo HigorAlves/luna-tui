@@ -262,6 +262,17 @@ describe("JiraSync", () => {
     expect(jira.writes.filter((w) => w[0] === "transition").map((w) => w[2])).toEqual(["12"]);
   });
 
+  it("says once on the issue that the card moved to another repository (GR-1545), remembered as a jira.commented event", async () => {
+    const { pipeline, jira, sync } = wire();
+    const task = await pipeline.createTask({ title: "Flags", repoPath: "/r/a", source: { kind: "jira", key: "PLAT-123", url: `${SITE}/browse/PLAT-123`, issueType: "Story" } });
+    await pipeline.record(task.id, "card.rerouted", { from: "/r/api", to: "/r/a", slug: "orchid/gatherapp", why: "out of scope for its repository" });
+    await sync.idle();
+    expect(jira.comments["PLAT-123"]).toEqual(["Moved to orchid/gatherapp: out of scope for its first repository."]);
+    const again = new JiraSync({ pipeline, sites: oneSite(SITE, jira), enabled: () => true });
+    await again.handle((await pipeline.events(task.id)).find((e) => e.kind === "card.rerouted")!);
+    expect(jira.comments["PLAT-123"]).toHaveLength(1);
+  });
+
   it("comments PR opened once per url, remembered as a jira.commented event, and leaves Picked up to intake for an imported issue", async () => {
     const { pipeline, jira, sync } = wire();
     stubs.plan("delivering", { outcome: "pass", detail: { prUrl: "https://github.com/o/a/pull/7", prNumber: 7 } });
@@ -386,5 +397,51 @@ describe("JiraSync: a reply and the questions go to the card's own issue", () =>
     await pipeline.record(linked.id, "task.reply", { body: "never posted: no source" });
     await sync.idle();
     expect(jira.comments["PLAT-123"]).toEqual(["See the docs (https\u200b://evil.example/x)."]);
+  });
+});
+
+describe("JiraSync for a ticket split across repositories", () => {
+  async function umbrella() {
+    const { PgTaskStore } = await import("@hardness/adapters/persistence");
+    const { cardOf } = await import("@hardness/domain/shared");
+    const store = new PgTaskStore(db);
+    const w = wire();
+    const origin = await w.pipeline.createTask({ title: "PLAT-123 Orders export", repoPath: "/r/app", criteria: ["api", "screen"] });
+    const backend = await w.pipeline.createTask({ title: "API", criteria: ["api"], repoPath: "/r/backend", noJiraDetection: true, stack: { splitFrom: origin.id, splitPart: { n: 1, of: 2 } } } as never);
+    const app = await w.pipeline.createTask({ title: "Screen", criteria: ["screen"], repoPath: "/r/app", noJiraDetection: true, stack: { splitFrom: origin.id, splitPart: { n: 2, of: 2 } } } as never);
+    await store.updateTask(origin.id, { card: { ...cardOf(origin), splitInto: [backend.id, app.id] } } as never);
+    let n = 0;
+    const event = (taskId: string, kind: string, payload: Record<string, unknown>) => ({ id: String(++n), taskId, stageRunId: null, kind, payload, at: new Date() });
+    const move = async (taskId: string, from: string, to: string) => {
+      await store.updateTask(taskId, { state: to } as never);
+      await w.sync.handle(event(taskId, "transition", { from, to }));
+      await w.sync.idle();
+    };
+    return { ...w, store, origin, backend, app, event, move };
+  }
+
+  it("moves the origin's issue once for the whole ticket: in progress with one part, in review only with every PR open, done only when every part merged", async () => {
+    const t = await umbrella();
+    await t.move(t.backend.id, "draft", "implementing");
+    expect(t.jira.issues.get("PLAT-123")!.status).toBe("In Progress");
+    await t.store.recordEvent({ taskId: t.backend.id, kind: "stage.pr.opened", payload: { url: "https://github.com/acme/backend/pull/4", number: 4 }, stageRunId: null });
+    await t.move(t.backend.id, "implementing", "awaiting_ship");
+    expect(t.jira.issues.get("PLAT-123")!.status).toBe("In Progress");
+    await t.store.recordEvent({ taskId: t.app.id, kind: "stage.pr.opened", payload: { url: "https://github.com/acme/app/pull/9", number: 9 }, stageRunId: null });
+    await t.move(t.app.id, "draft", "awaiting_ship");
+    expect(t.jira.issues.get("PLAT-123")!.status).toBe("In Review");
+    await t.move(t.backend.id, "awaiting_ship", "closed");
+    expect(t.jira.issues.get("PLAT-123")!.status).toBe("In Review");
+    await t.move(t.app.id, "awaiting_ship", "closed");
+    expect(t.jira.issues.get("PLAT-123")!.status).toBe("Done");
+  });
+
+  it("says each part's PR on the origin's issue once, naming its repository; a part never comments on an issue of its own", async () => {
+    const t = await umbrella();
+    const finished = t.event(t.backend.id, "stage.finished", { detail: { prUrl: "https://github.com/acme/backend/pull/4" } });
+    await t.sync.handle(finished);
+    await t.sync.handle({ ...finished, id: "99" });
+    await t.sync.idle();
+    expect(t.jira.comments["PLAT-123"]).toEqual(["PR opened in /r/backend: https://github.com/acme/backend/pull/4"]);
   });
 });

@@ -1,0 +1,34 @@
+// One ticket worked across several repositories: the split's children each name their repository, and the origin's
+// Jira issue follows all the parts as one. Pure.
+import type { SplitChild } from "@hardness/contracts";
+
+/** The candidate a child's `repo` names, in the candidate's own spelling; null when it names none or one that is not a candidate. */
+export function childRepoOf(child: Pick<SplitChild, "repo">, candidates: readonly string[]): string | null {
+  if (!child.repo) return null;
+  const wanted = child.repo.toLowerCase();
+  return candidates.find((c) => c.toLowerCase() === wanted) ?? null;
+}
+
+/** What is wrong with the children's repositories. The issue never repeats the model's words: they go back to the model and to a person. */
+export function validateChildRepos(children: readonly Pick<SplitChild, "repo">[], candidates: readonly string[]): string[] {
+  return children.flatMap((c, i) => (c.repo && childRepoOf(c, candidates) === null ? [`child ${i + 1} names a repository that is not one of this ticket's repositories`] : []));
+}
+
+export interface UmbrellaPart {
+  state: string;
+  /** The part's PR: none yet, open, or merged. */
+  pr: "none" | "open" | "merged";
+  /** The part waits on a person (an escalation or a gate). */
+  waiting: boolean;
+}
+
+export type UmbrellaState = "in_progress" | "in_review" | "done" | "blocked";
+
+/** Where the whole ticket is, from its parts: null until a part starts. Done only when every part merged. */
+export function umbrellaState(parts: readonly UmbrellaPart[]): UmbrellaState | null {
+  if (parts.length === 0 || parts.every((p) => p.state === "draft")) return null;
+  if (parts.every((p) => p.pr === "merged")) return "done";
+  if (parts.some((p) => p.waiting)) return "blocked";
+  if (parts.every((p) => p.pr !== "none")) return "in_review";
+  return "in_progress";
+}
