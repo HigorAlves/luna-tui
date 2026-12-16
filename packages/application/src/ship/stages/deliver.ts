@@ -438,7 +438,14 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
       if (existing && deps.stacked && parent && (stackedOn || restacked)) {
         const wanted = stackedOn ? stackedOn.branch : parent.defaultBranch;
         const now = (await deps.github.prFacts(slug, ref.number).catch(() => null))?.baseRefName ?? null;
-        if (wanted && now !== null && now !== wanted) await deps.github.retargetPr(slug, ref.number, wanted);
+        // GitHub locks the base of a PR that is part of one of its own stacks (422), and moves it itself as the stack merges: the branch already holds
+        // what it must, so the lock is noted and Deliver goes on, as the ship watch does (DISCOVER-307). Any other failure stays a failure.
+        if (wanted && now !== null && now !== wanted) {
+          await deps.github.retargetPr(slug, ref.number, wanted).catch(async (error: unknown) => {
+            if (!/part of a stack/i.test(messageOf(error))) throw error;
+            await context.note?.(`the PR stays aimed at ${now}: GitHub locks the base of a PR that is part of a stack, so it was not moved to ${wanted}`).catch(() => {});
+          });
+        }
       }
       // GitHub knows whether the branch still merges: once a conflict is reported, rebase it once and push it back. A PR just opened or pushed
       // reads UNKNOWN while GitHub computes it (DISC-53's did, and Deliver moved on with a conflicting PR): it is asked again, a few times.

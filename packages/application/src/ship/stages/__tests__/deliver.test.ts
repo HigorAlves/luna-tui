@@ -609,6 +609,23 @@ describe("delivering a stacked card", () => {
     });
   });
 
+  it("keeps a PR GitHub locks as part of its own stack where it is, notes it, and delivers (DISCOVER-307: 422 on the retarget)", async () => {
+    const { run, context, github } = wire({ existing: { url: "https://github.com/acme/widgets/pull/9", number: 9, isDraft: true }, current: "main" });
+    (github.retargetPr as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('retargeting acme/widgets#9 to task/parent failed (422): Validation Failed: {"message":"Cannot change the base branch because the pull request is part of a stack."}'));
+    const notes: string[] = [];
+    const result = await run({ ...context, note: async (text: string) => void notes.push(text) } as StageContext);
+    expect(result.outcome).toBe("pass");
+    expect(notes.some((n) => /part of a stack/.test(n))).toBe(true);
+  });
+
+  it("still fails on any other retarget error", async () => {
+    const { run, context, github } = wire({ existing: { url: "https://github.com/acme/widgets/pull/9", number: 9, isDraft: true }, current: "main" });
+    (github.retargetPr as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("retargeting acme/widgets#9 failed (500): boom"));
+    const result = await run(context);
+    expect(result.outcome).toBe("fail");
+    expect(String(result.detail?.error)).toMatch(/500/);
+  });
+
   it("retargets an existing PR that does not target the parent's branch", async () => {
     const { run, context, github } = wire({ existing: { url: "https://github.com/acme/widgets/pull/9", number: 9, isDraft: true }, current: "main" });
     await run(context);
