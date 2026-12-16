@@ -122,10 +122,13 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
     return parents.length === 2 && parents[0] === before && parents[1] === input.base.sha ? sha : null;
   })();
 
-  /** The files the card changed since it left the base: the only ones besides the conflicts that a resolution or a repair round may edit. */
-  const cardFilesOf = async (): Promise<string[]> => {
+  /** The files either side changed since they parted: the card's and the base's. A merge's conflict can reach any of them (the card's adapter of a port
+   *  the base changed, the base's fake of a port the card changed), so a resolution or a repair round may edit them; a file neither side touched stays out. */
+  const mergedFilesOf = async (): Promise<string[]> => {
     const fork = (await git("merge-base", before, input.base.sha)).stdout.trim();
-    return SHA.test(fork) ? (await git("diff", "--no-renames", "-z", "--name-only", fork, before)).stdout.split("\0").filter(Boolean) : [];
+    if (!SHA.test(fork)) return [];
+    const changed = async (tip: string) => (await git("diff", "--no-renames", "-z", "--name-only", fork, tip)).stdout.split("\0").filter(Boolean);
+    return [...new Set([...(await changed(before)), ...(await changed(input.base.sha))])];
   };
 
   const merged = await git("merge", "--no-ff", "--no-commit", "--no-verify", input.base.sha);
@@ -166,9 +169,9 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
     const after = await headOfWorktree(deps.git, run, work);
     if (!after || after === withMarkers) return stop(escalated(`the conflicts with ${input.base.name} were not resolved: nothing was committed`, "other", { conflicts: conflicted.slice(0, 10) }));
     if ((await git("merge-base", "--is-ancestor", withMarkers, after)).code !== 0) return stop(escalated("the resolution does not build on the merge; nothing was pushed"));
-    // Only the conflicted files and the card's own: a resolution is not a place for another change, but a card's code may have to follow what the
-    // base changed under it (two parts of a split that changed the same port: the card's adapters implement the merged one).
-    const allowed = new Set([...conflicted, ...(await cardFilesOf())]);
+    // Only the files the merge is about, the conflicted ones and those either side changed: a resolution is not a place for another change, but code on
+    // either side may have to follow the merged one (two parts of a split that changed the same port: each side's adapters and fakes implement it).
+    const allowed = new Set([...conflicted, ...(await mergedFilesOf())]);
     const touched = (await git("diff", "--no-renames", "-z", "--name-only", withMarkers, after)).stdout.split("\0").filter(Boolean);
     const outside = touched.filter((p) => !allowed.has(p));
     if (outside.length > 0) return stop(escalated(`the resolution changed files that had no conflict (${outside.slice(0, 5).join(", ")}); nothing was pushed`, "other", { paths: outside.slice(0, 10) }));
@@ -188,7 +191,7 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
     if (unread) return { stop: unread };
     const start = await headOfWorktree(deps.git, run, work);
     if (!start) return { stop: escalated("the merge's head could not be read") };
-    const allowed = new Set([...conflicted, ...(await cardFilesOf())]);
+    const allowed = new Set([...conflicted, ...(await mergedFilesOf())]);
     const findings = (failedChecks.detail?.findings ?? failedChecks.findings ?? []) as Array<{ title?: string; body?: string }>;
     // What the round runs before it commits: the checks that failed, and the repository's lint, type and format checks, so a fix that breaks a
     // rule elsewhere (an import out of order) is caught in the folder, not by the next round of checks.

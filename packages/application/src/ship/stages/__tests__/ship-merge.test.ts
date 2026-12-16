@@ -18,7 +18,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, 
 const wgit = (path: string, ...args: string[]) => execFileSync("git", ["--git-dir=" + machineGitDir(path), "--work-tree=" + path, "-C", path, ...ID, ...args], { encoding: "utf8" }).trim();
 
 /** A repository with a bare origin, a card's workspace on `card` with its own change to `doc.md`, and `main` moved on by someone else. */
-async function world(theirs: string, file = "doc.md", cardAlso?: string) {
+async function world(theirs: string, file = "doc.md", cardAlso?: string, baseAlso?: string) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "ship-merge-")));
   configureMachineRepos(join(root, "machine-repos"));
   const remote = join(root, "remote.git");
@@ -41,6 +41,7 @@ async function world(theirs: string, file = "doc.md", cardAlso?: string) {
   const before = wgit(workspace.path, "rev-parse", "HEAD");
   // The default branch moves: someone else edits the same line, or another file.
   writeFileSync(join(repo, theirs === "conflict" ? file : "new.md"), theirs === "conflict" ? "one\ntwo, and a new fact\nthree\n" : "new\n");
+  if (baseAlso) writeFileSync(join(repo, baseAlso), "the base's own file\n");
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "main moves");
   git(repo, "push", "-q", "origin", "main");
@@ -154,6 +155,17 @@ describe("mergeRound: a branch that no longer merges", () => {
     const out = await mergeRound(d, context, input(w));
     expect(out).toMatchObject({ ok: true, resolved: ["doc.md"] });
     expect(readFileSync(join(w.workspace.path, "adapter.md"), "utf8")).toBe("the card's own file, adapted to the merged port\n");
+  });
+
+  it("takes a resolution that also adapts a file the base added (the parent's fake of the port the card changed too)", async () => {
+    const w = await world("conflict", "doc.md", undefined, "fake.md");
+    const { d, context } = deps(w, (path) => {
+      writeFileSync(join(path, "doc.md"), "one\nresolved\nthree\n");
+      writeFileSync(join(path, "fake.md"), "the base's own file, with the card's new method\n");
+    });
+    const out = await mergeRound(d, context, input(w));
+    expect(out).toMatchObject({ ok: true, resolved: ["doc.md"] });
+    expect(readFileSync(join(w.workspace.path, "fake.md"), "utf8")).toBe("the base's own file, with the card's new method\n");
   });
 
   describe("a pack that escalates with the resolution edited and uncommitted", () => {
