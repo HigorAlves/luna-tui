@@ -36,6 +36,14 @@ describe("alsoOnBase: a failing check counts as already failing only when the ba
     expect(alsoOnBase(" FAIL  src/a.test.ts > save\nAssertionError: expected 404 to be 200", " FAIL  src/a.test.ts > save\nAssertionError: expected 500 to be 200")).toBe(false);
   });
 
+  it("takes the same failures as the base's when the card added passing tests, and keeps a new failure the card's (DISCOVER-309)", () => {
+    const run = (failed: number, files: string, tests: string) =>
+      ` FAIL  src/adapters/sftp/sshKeyUtils.test.ts > round-trips through ssh-keygen\n Test Files  1 failed | ${files}\n      Tests  ${failed} failed | ${tests}`;
+    expect(alsoOnBase(run(2, "19 passed (20)", "670 passed (672)"), run(2, "17 passed (18)", "667 passed (669)"))).toBe(true);
+    expect(alsoOnBase("Tests: 2 failed, 670 passed, 672 total", "Tests: 2 failed, 667 passed, 669 total")).toBe(true);
+    expect(alsoOnBase(run(3, "19 passed (20)", "669 passed (672)"), run(2, "17 passed (18)", "667 passed (669)"))).toBe(false);
+  });
+
   it("reads the failing lines of a test runner, durations and counts aside", () => {
     expect(failingLinesOf(" FAIL  src/a.test.ts > x 12ms\nok\n × b 3ms")).toEqual(["FAIL src/a.test.ts > x", "× b"]);
   });
