@@ -3294,7 +3294,8 @@ export class Pipeline {
     for (const task of stuck) {
       const run = resumable.get(task.id);
       if (task.queued) {
-        await this.schedule(task.id, task.state);
+        // A fill pass (a Ship watch starts one at once) may have claimed it already.
+        if (!this.loops.has(task.id)) await this.schedule(task.id, task.state);
       } else if (run) {
         const controller = this.reserveSlot(task.id, task.state);
         await this.log(task.id, "stage.reattached", { stage: task.state, container: run.containerId }, run.id);
@@ -3392,9 +3393,12 @@ export class Pipeline {
         maxPerStage: this.maxPerStage,
         repoCaps: await this.repoCaps(),
         excludeRepos: await this.reposOverMonth(),
-        excludeTasks: new Set([...(await this.heldByUsage()), ...(await this.heldByProject())]),
+        // A card with a loop already is never claimed: recover() schedules a parked card while it still reads queued:true.
+        excludeTasks: new Set([...(await this.heldByUsage()), ...(await this.heldByProject()), ...this.loops.keys()]),
       });
       if (!claimed) return;
+      // recover() may have started it while the claim was in flight: a second loop would drive the same card twice.
+      if (this.loops.has(claimed.id)) continue;
       // shutdown() may have begun while this pass awaited the claim: put the task back, its
       // place kept, rather than start a stage nothing will stop (shutdown stops the loops it saw).
       if (this.stopping) {

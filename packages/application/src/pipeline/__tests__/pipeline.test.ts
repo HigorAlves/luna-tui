@@ -4800,6 +4800,29 @@ describe("restart policy", () => {
     expect(reached).toBe(1);
   });
 
+  it("drives each parked Ship watch once after a restart: a watch's fill pass never claims a card recover() already started", async () => {
+    const started = new Map<string, number>();
+    const watching: StageRunner = (context) => {
+      started.set(context.task.id, (started.get(context.task.id) ?? 0) + 1);
+      return holding(context);
+    };
+    pipeline = new TestPipeline(db, (stage) => (stage === "awaiting_ship" ? watching : stubs.runnerFor(stage)), { hasConfig: () => true, policies: previewOn });
+    const store = new PgTaskStore(db);
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const task = await newTask();
+      await store.updateTask(task.id, { state: "awaiting_ship", queued: true, queuedAt: new Date() });
+      ids.push(task.id);
+    }
+
+    await pipeline.recover();
+    while (started.size < ids.length) await new Promise((resolve) => setTimeout(resolve, 5));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(ids.map((id) => started.get(id))).toEqual([1, 1, 1, 1]);
+    await pipeline.shutdown();
+  }, WIND_DOWN_TIMEOUT_MS);
+
   it("escalates them instead under the escalate policy, as before", async () => {
     reached = 0;
     pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, restartPolicy: "escalate" });
