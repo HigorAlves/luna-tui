@@ -96,6 +96,8 @@ const ShipCursorSchema = z.object({
   conflictFails: z.number().int().optional(),
   /** The person's approval that last gave the card its merge, conflict and stack rounds again: each approval does it once. */
   retryAnswer: z.string().optional(),
+  /** The head the watch last updated from its base for stale code scanning results: once per head, so a scan that never comes is not chased. */
+  scanUpdatedAt: z.string().optional(),
   /** The head at which the card left its stack, and when: approvals given at or before `at`, and an Evidence Pack made then, do not count for this card. */
   unstacked: z.object({ head: z.string(), at: z.string() }).optional(),
   /** The parent state a person was last asked about (`gone`): the same state is not asked twice. */

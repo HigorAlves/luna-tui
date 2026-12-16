@@ -1116,6 +1116,22 @@ export class OctokitGitHub implements GitHub {
     }));
   }
 
+  async codeScanningStale(slug: string, number: number): Promise<boolean | null> {
+    const { owner, repo } = repoRef(slug);
+    try {
+      const { data: pr } = await this.octokit.rest.pulls.get({ owner, repo, pull_number: number });
+      const merge = (pr as { merge_commit_sha?: string | null }).merge_commit_sha;
+      if (!merge) return null;
+      const { data } = await this.octokit.request("GET /repos/{owner}/{repo}/code-scanning/analyses", { owner, repo, ref: `refs/pull/${number}/merge`, per_page: 50 });
+      const rows = (Array.isArray(data) ? data : []) as Array<{ commit_sha?: string }>;
+      if (rows.length === 0) return null;
+      return !rows.some((r) => r.commit_sha === merge);
+    } catch {
+      // No code scanning, no access to it, or GitHub did not answer: nothing is known, and nothing is done on it.
+      return null;
+    }
+  }
+
   /** Every open alert of one kind; "unknown" when the token cannot read them (an alert feature that is off answers 404 as well). */
   private async openAlerts<Row>(slug: string, route: string, what: string): Promise<Row[] | "unknown"> {
     const { owner, repo } = repoRef(slug);

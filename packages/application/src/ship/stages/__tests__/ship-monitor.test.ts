@@ -439,6 +439,26 @@ describe("the ship monitor", () => {
     expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "other", reason: expect.stringContaining("could not be moved") } });
   });
 
+  it("updates the PR's branch once when GitHub blocks it only on code scanning for a merge commit no scan ran on, and waits for the new scans", async () => {
+    const updatePrBranch = vi.fn(async () => {});
+    let polls = 0;
+    const { run, notes } = setup({ prFacts: async () => node({ mergeStateStatus: "BLOCKED" }), codeScanningStale: async () => true, updatePrBranch, prMerged: async () => (++polls < 4 ? open : merged) }, { policy: { autoMerge: "off" } });
+    await run();
+    expect(updatePrBranch.mock.calls).toEqual([["o/a", 3, HEAD]]);
+    expect(notes.join("\n")).toMatch(/updated from its base, so the scans run again/);
+  });
+
+  it("only waits on a merge GitHub blocks for anything else: the scans are fresh, or another item blocks too", async () => {
+    const updatePrBranch = vi.fn(async () => {});
+    let polls = 0;
+    const fresh = setup({ prFacts: async () => node({ mergeStateStatus: "BLOCKED" }), codeScanningStale: async () => false, updatePrBranch, prMerged: async () => (++polls < 3 ? open : merged) }, { policy: { autoMerge: "off" } });
+    await fresh.run();
+    polls = 0;
+    const draft = setup({ prFacts: async () => node({ mergeStateStatus: "BLOCKED", isDraft: true }), codeScanningStale: async () => true, updatePrBranch, prMerged: async () => (++polls < 3 ? open : merged) }, { policy: { autoMerge: "off" } });
+    await draft.run();
+    expect(updatePrBranch).not.toHaveBeenCalled();
+  });
+
   it("escalates head_moved when the head is not the commit the pack shows", async () => {
     const { run, github } = setup({}, { policy: { autoMerge: "low" }, pack: pack("low", "1111111aaaa") });
     expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "head_moved" } });

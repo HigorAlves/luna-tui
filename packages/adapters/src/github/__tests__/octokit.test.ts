@@ -417,6 +417,18 @@ describe("OctokitGitHub", () => {
     expect(await refused.github.mergePr("o/a", 7)).toEqual({ merged: true, sha: null });
   });
 
+  it("calls code scanning stale when its results on the PR's merge ref are all for older merge commits, and says nothing it cannot read", async () => {
+    const ANALYSES = "GET /repos/{owner}/{repo}/code-scanning/analyses";
+    const pr = { merge_commit_sha: "07bd7a8", head: { ref: "b", repo: { full_name: "o/a" } } };
+    expect(await stub({ "pulls.get": pr, [ANALYSES]: [{ commit_sha: "0e970b2" }, { commit_sha: "a6e69f4" }] }).github.codeScanningStale("o/a", 7)).toBe(true);
+    expect(await stub({ "pulls.get": pr, [ANALYSES]: [{ commit_sha: "07bd7a8" }] }).github.codeScanningStale("o/a", 7)).toBe(false);
+    expect(await stub({ "pulls.get": pr, [ANALYSES]: [] }).github.codeScanningStale("o/a", 7)).toBeNull();
+    expect(await stub({ "pulls.get": pr, [ANALYSES]: Object.assign(new Error("Advanced Security must be enabled"), { status: 403 }) }).github.codeScanningStale("o/a", 7)).toBeNull();
+    const asked = stub({ "pulls.get": pr, [ANALYSES]: [] });
+    await asked.github.codeScanningStale("o/a", 7);
+    expect(asked.calls.find((c) => c[0] === ANALYSES)![1]).toMatchObject({ ref: "refs/pull/7/merge" });
+  });
+
   it("updates a PR's branch from its base only at the head the machine read: GitHub refuses once it moved", async () => {
     const ROUTE = "PUT /repos/{owner}/{repo}/pulls/{pull_number}/update-branch";
     const ok = stub({ [ROUTE]: { message: "Updating pull request branch." } });

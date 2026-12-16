@@ -1169,6 +1169,19 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       return { moved: true };
     };
 
+    /** GitHub blocks the merge and nothing else does: code scanning may wait for results on a merge commit no scan ran on (the base moved after the scans), and
+     *  no workflow runs again until the branch changes. Then GitHub's Update branch, at this head and once for it, starts the scans on a new merge commit. */
+    const updateForStaleScan = async (mergeState: string, head: string | null, blockers: readonly string[]): Promise<void> => {
+      if (mergeState !== "BLOCKED" || blockers.length !== 1 || !head || cursor.scanUpdatedAt === head) return;
+      if ((await gh.codeScanningStale(slug, number).catch(() => null)) !== true) return;
+      cursor.scanUpdatedAt = head;
+      await saveCursor(deps.stateDir, task.id, cursor);
+      const failed = await gh.updatePrBranch(slug, number, head).then(() => null, (error: unknown) => messageOf(error));
+      await note(failed === null
+        ? "GitHub blocks the merge on code scanning results for a merge commit no scan ran on: the PR's branch was updated from its base, so the scans run again"
+        : `GitHub blocks the merge on code scanning results for a merge commit no scan ran on, and updating the branch from its base failed: ${plain(failed, 200)}`);
+    };
+
     /** Fetches the PR's branch and resets the worktree to its head; true once the worktree is there. */
     const followPrHead = async (wt: string, branch: string, head: string): Promise<boolean> => {
       if (!isBranchName(branch)) return false;
@@ -1360,6 +1373,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
           };
         } else if (!readiness.ready) {
           const text = blockersText(readiness.blockers);
+          await updateForStaleScan(pr.mergeState, head, readiness.blockers);
           await waiting(false, text);
           if (text !== cursor.lastBlockers) {
             cursor.lastBlockers = text;
@@ -1382,7 +1396,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     /** A poll that was stopped is undone where nothing came of it: what it had only meant to do is still to do, and what was settled or went out stays so. */
     const undo = async (was: ShipCursor): Promise<void> => {
       const { seen, since } = cursor;
-      if (tracked.did("replyToThread", "commentOnIssue", "resolveThread", "rerunFailedJobs", "push", "retargetPr", "updatePrBody", "updateComment", "markPrReady") === 0) cursor = { ...was, seen, since };
+      if (tracked.did("replyToThread", "commentOnIssue", "resolveThread", "rerunFailedJobs", "push", "retargetPr", "updatePrBody", "updateComment", "markPrReady", "updatePrBranch") === 0) cursor = { ...was, seen, since };
       if (tracked.did("rerunFailedJobs") === 0) cursor.ciReruns = was.ciReruns;
       if (tracked.did("push") === 0) Object.assign(cursor, { rebases: was.rebases, merges: was.merges, mergeTip: was.mergeTip, conflictFails: was.conflictFails, stackRebases: was.stackRebases });
       if (tracked.did("rerunFailedJobs", "push") === 0) Object.assign(cursor, { ciKey: was.ciKey, ciCycled: was.ciCycled, stackGone: was.stackGone });
