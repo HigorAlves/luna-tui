@@ -1564,6 +1564,30 @@ describe("the review loop: what the security pass found", () => {
     }
   });
 
+  it("takes a listed review bot's approval on the fix's own commit as the fix's approval, and only a listed one", async () => {
+    const bot = [{ author: "coderabbitai[bot]", state: "APPROVED", commitId: HEAD, at: "t", association: "NONE" }];
+    let polls = 0;
+    const listed = setup({ prReviews: async () => bot, prMerged: async () => (++polls < 3 ? open : merged) }, { policy: { autoMerge: "off" }, trustedBots: ["coderabbitai[bot]"] });
+    await saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "o/a", number: 3 }), fixRounds: 1 });
+    await listed.run();
+    expect(listed.notes.some((n) => n.includes("has no approval on it"))).toBe(false);
+    expect(listed.emitted.filter(([kind]) => kind === "stage.ship_waiting").at(-1)).toEqual(["stage.ship_waiting", { ready: true, why: expect.any(String) }]);
+
+    polls = 0;
+    const unlisted = setup({ prReviews: async () => bot, prMerged: async () => (++polls < 3 ? open : merged) }, { policy: { autoMerge: "off" } });
+    await saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "o/a", number: 3 }), fixRounds: 1 });
+    await unlisted.run();
+    expect(unlisted.notes.some((n) => n.includes(`the fix at ${HEAD.slice(0, 7)} has no approval on it`))).toBe(true);
+  });
+
+  it("never merges by itself on a review bot's approval alone: it is no person's look", async () => {
+    const bot = [{ author: "coderabbitai[bot]", state: "APPROVED", commitId: HEAD, at: "t", association: "NONE" }];
+    const { run, github } = setup({ prReviews: async () => bot, prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged) }, { policy: { autoMerge: "medium_when_review_required" }, trustedBots: ["coderabbitai[bot]"] });
+    await saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "o/a", number: 3 }), fixRounds: 1 });
+    await run();
+    expect(calls(github, "mergePr")).toEqual([]);
+  });
+
   it("merges after a fix only with an approval on the fix's own commit", async () => {
     const stale = [{ author: "ana", state: "APPROVED", commitId: "1".repeat(40), at: "t", association: "COLLABORATOR" }];
     const fresh = [{ author: "ana", state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }];

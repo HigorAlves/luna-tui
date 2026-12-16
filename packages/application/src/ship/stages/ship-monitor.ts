@@ -144,7 +144,7 @@ export interface ShipFacts {
   releaseOwners: string[];
 }
 
-export type ShipFactsDeps = Pick<ShipMonitorDeps, "github" | "policies" | "evidence" | "readCodeowners" | "freeze" | "stack" | "git" | "freezePort">;
+export type ShipFactsDeps = Pick<ShipMonitorDeps, "github" | "policies" | "evidence" | "readCodeowners" | "freeze" | "stack" | "git" | "freezePort" | "trustedBots">;
 
 const defaultReadCodeowners = (github: GitHub) => async (slug: string, baseRef: string): Promise<string | null> => {
   for (const path of CODEOWNERS_PATHS) {
@@ -235,8 +235,10 @@ export async function readShipFacts(deps: ShipFactsDeps, context: StageContext, 
   const packStale = cursor.unstacked !== undefined && pack !== null && !(Date.parse(pack.at) > Date.parse(cursor.unstacked.at));
   const onHead = approvedOnHead(reviewList, head, me);
   const objection = objectionOnPr(reviewList, me);
-  // After a fix the loop made, the approval that counts is the merge rule's own: an owner, member or collaborator (not the machine) on the head.
-  const fixApproval = cursor.fixRounds > 0 ? { approved: onHead } : null;
+  // After a fix the loop made, the approval that counts is an owner's, member's or collaborator's (not the machine's) on the head, or a listed review bot's. A bot's
+  // approval settles only this item: it is never the look that lets the machine merge by itself (`approvedOnHead` without bots, above).
+  const bots = deps.trustedBots ? await deps.trustedBots().catch((): readonly string[] => []) : [];
+  const fixApproval = cursor.fixRounds > 0 ? { approved: onHead || approvedOnHead(reviewList, head, me, bots) } : null;
   // Is a review required here, and is a good one on the head? Facts only: the repository's rules, GitHub's own answer, CODEOWNERS at the base ref.
   // GitHub's REVIEW_REQUIRED is kept with the base it was seen on: a retargeted PR is under another branch's rules, so it is forgotten.
   const seenOn = cursor.reviewRequiredSeen === true ? pr.baseRef : cursor.reviewRequiredSeen ? cursor.reviewRequiredSeen.base : null;

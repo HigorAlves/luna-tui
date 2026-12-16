@@ -90,6 +90,13 @@ describe("approversOnHead", () => {
     expect(approversOnHead(reviews, null, "me")).toEqual([]);
     expect(approversOnHead(reviews, HEAD, null)).toEqual([]);
   });
+
+  it("lists a review bot only when a person listed it, by its login with the [bot] suffix", () => {
+    const reviews = [review("coderabbitai[bot]", "APPROVED", HEAD, "NONE"), review("other[bot]", "APPROVED", HEAD, "NONE")];
+    expect(approversOnHead(reviews, HEAD, "me")).toEqual([]);
+    expect(approversOnHead(reviews, HEAD, "me", ["coderabbitai[bot]"])).toEqual(["coderabbitai[bot]"]);
+    expect(approversOnHead([review("coderabbitai", "APPROVED", HEAD, "NONE")], HEAD, "me", ["coderabbitai[bot]"])).toEqual([]);
+  });
 });
 
 describe("the /ship comment", () => {
