@@ -360,6 +360,31 @@ describe("the ceiling in money a ticket has", () => {
   });
 });
 
+describe("a ticket's card facts on the stream", () => {
+  it("re-sends the ticket when a stage says what its card shows (what Ship waits for, the running line, a Build step), and not for any other event", async () => {
+    const { m } = await machine({});
+    const updates: string[] = [];
+    const off = m.bus.subscribe((message) => void (message.type === "task.updated" && updates.push(message.task.id)));
+    const task = await m.pipeline.createTask({ title: "Login" });
+    await vi.waitFor(() => expect(updates).toContain(task.id));
+    // Making the task says it more than once (made, then its first move): those settle before the count starts.
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+    await settle();
+    const log = (kind: string, payload: Record<string, unknown>) => (m.pipeline as unknown as { log(id: string, kind: string, payload: Record<string, unknown>): Promise<void> }).log(task.id, kind, payload);
+    for (const [kind, payload] of [["stage.ship_waiting", { ready: true, why: "ready; a person merges it" }], ["stage.activity", { label: "Rebasing onto main" }], ["stage.slice.committed", { id: 1, title: "Parse" }]] as const) {
+      const before = updates.length;
+      await log(kind, payload);
+      await vi.waitFor(() => expect(updates.length, kind).toBeGreaterThan(before));
+    }
+    await settle();
+    const before = updates.length;
+    await log("stage.note", { note: "a note" });
+    await settle();
+    expect(updates).toHaveLength(before);
+    off();
+  });
+});
+
 describe("the tickets and the planner", () => {
   it("are served, take their settings' values, and reach the stream with every field of a ticket", async () => {
     const { m, call } = await machine({ MACHINE_TASK_BUDGET_USD: "40" });
