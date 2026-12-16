@@ -18,6 +18,10 @@ const comparable = (line: string): string =>
     .replace(/\bin\s+\d+(?:\.\d+)?\s?(?:ms|s)\b/g, "")
     // A measured value (a timing test's `expected 66.93116599999996 to be less than 50`) differs on every run; an exact number does not print so.
     .replace(/\b\d+\.\d{4,}\b/g, "#")
+    // A runner's summary counts the tests that pass: a card that adds passing tests changes it, and the same failures stay the base's (DISCOVER-309:
+    // `Tests 2 failed | 670 passed (672)` on the card, `667 passed (669)` on the base). The failed count is kept, so a new failure still shows.
+    .replace(/\b\d+ (passed|skipped|todo|pending|total)\b/g, "# $1")
+    .replace(/\b(passed|skipped|todo|pending) \(\d+\)/g, "$1 (#)")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -72,6 +76,9 @@ export interface SweepBaselineDeps {
 
 /** A check cut short by its budget says nothing about the base. */
 const CUT_SHORT = /the checks budget ran out/;
+/** A check a signal stopped (exit 129 and over: a hang-up, an interrupt, a kill) says nothing about the base either: turbo stops every package after
+ *  the one that died, so the failing lines it would show never ran (DISCOVER-309: lambdas-auth exited 129, and the base "failed" with no sshKeyUtils line). */
+const SIGNALLED = /exited \((?:129|1[3-9]\d|2\d\d)\)/;
 
 /** The sweep's outcome once its failing checks were asked on the base: those failing there the same way are noted in `redOnBase` and leave
  *  `failed`. Anything that cannot be asked (no base, no clone, a run that throws) leaves the outcome as it was. */
@@ -93,18 +100,29 @@ export async function confirmOnBase(swept: SweepOutcome, deps: SweepBaselineDeps
     const toRun: typeof commands = [];
     for (const c of commands) {
       const kept = deps.answers ? await deps.answers.cache.get(keyOf(c)) : undefined;
-      if (deps.answers && stillFresh(kept)) {
+      // An answer kept from a stopped run is no answer: the base is asked again.
+      if (deps.answers && stillFresh(kept) && !(kept.red && SIGNALLED.test(kept.output ?? ""))) {
         reports.push({ name: c.name, ok: !kept.red, tail: kept.output ?? "" });
         deps.answers.onAnswer?.({ check: c.name, base, result: "hit", red: kept.red });
       } else toRun.push(c);
     }
     if (toRun.length > 0) {
       clone = await deps.clone(base);
-      const asked = await deps.run(toRun, clone.path);
+      let asked = await deps.run(toRun, clone.path);
+      const textOf = (r: { name: string; tail: string }) => asked.ended?.[r.name]?.text || r.tail;
+      // A check a signal stopped is run once more; a second stop leaves it unanswered.
+      const stopped = toRun.filter((c) => asked.reports.some((r) => r.name === c.name && !r.ok && SIGNALLED.test(textOf(r))));
+      if (stopped.length > 0) {
+        const again = await deps.run(stopped, clone.path);
+        const ended = { ...asked.ended };
+        for (const c of stopped) delete ended[c.name];
+        asked = { reports: asked.reports.map((r) => again.reports.find((x) => x.name === r.name) ?? r), ended: { ...ended, ...again.ended } };
+      }
       for (const report of asked.reports) {
         // The whole output, not the report's shortened tail: Verify reads the kept answer as the whole, and a line the tail left out would read as
         // the card's own (two of the base's lint errors did).
-        const output = (asked.ended?.[report.name]?.text || report.tail).slice(-BASE_OUTPUT_CAP);
+        const output = textOf(report).slice(-BASE_OUTPUT_CAP);
+        if (!report.ok && SIGNALLED.test(output)) continue;
         reports.push({ ...report, tail: output });
         const c = toRun.find((x) => x.name === report.name);
         if (!deps.answers || !c || CUT_SHORT.test(report.tail)) continue;

@@ -52,7 +52,10 @@ describe("the base clone of a Verify run", () => {
     });
     const context = { task: { id: "t1", branch: "task/x", worktreePath: "/card", repoPath: "/repo" }, stage: "verifying", attempt: 1, runId: "run-1", approvals: [], firstInputCommit: START, signal: new AbortController().signal } as unknown as StageContext;
     await runner(context);
-    expect(scopeStartOf).toHaveBeenCalledWith("/card.verify-run1", "/repo", START);
+    // In the card's folder, where the base clone is made from: a start merged with the parent's branch is a commit `scopeStartOf` writes, and one
+    // written in Verify's own clone is in no store the base clone can read (DISCOVER-306 and -307 went round Verify and Build on it).
+    expect(scopeStartOf).toHaveBeenCalledWith("/card", "/repo", START);
+    expect(clone.mock.calls[0]![0]).toBe("/card");
     expect(clone.mock.calls[0]![3]).toBe(START);
   });
 

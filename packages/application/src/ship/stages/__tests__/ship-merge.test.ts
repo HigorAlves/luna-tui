@@ -287,6 +287,50 @@ describe("mergeRound: a branch that no longer merges", () => {
     expect(git(w.remote, "rev-parse", "refs/heads/card")).toBe(w.before);
   });
 
+  describe("a merge Build must finish (keepUnfinished: DISCOVER-307's parent added port methods its stores lack)", () => {
+    it("keeps the resolved merge on the card's branch, moves the card's base, pushes nothing and names what Build must do", async () => {
+      const w = await world("conflict");
+      let calls = 0;
+      const { d, context } = deps(w, (path) => writeFileSync(join(path, "doc.md"), `one\nresolved, round ${++calls}\nthree\n`));
+      (d.loop.checks as ReturnType<typeof vi.fn>).mockResolvedValue({ outcome: "fail", detail: { error: "typecheck failed" }, findings: [{ title: "typecheck failed", body: "Store lacks recordNotifiedKeys" }] });
+      const out = await mergeRound(d, context, { ...input(w), keepUnfinished: true });
+      expect(out.ok).toBe(false);
+      if (out.ok || !("needsBuild" in out) || !out.needsBuild) throw new Error("no needsBuild");
+      const head = wgit(w.workspace.path, "rev-parse", "HEAD");
+      expect(out.needsBuild.head).toBe(head);
+      expect(wgit(w.workspace.path, "rev-list", "--parents", "-n", "1", head).split(" ").slice(1)).toEqual([w.before, w.base]);
+      expect(wgit(w.workspace.path, "rev-parse", "refs/luna/base")).toBe(w.base);
+      expect(out.needsBuild.findings.map((f) => f.title)).toContain("typecheck failed");
+      expect(git(w.remote, "rev-parse", "refs/heads/card")).toBe(w.before);
+    });
+
+    it("keeps the resolved merge when a repair round needs a file outside its limits (a new migration)", async () => {
+      const w = await world("conflict");
+      let calls = 0;
+      const { d, context } = deps(w, (path) => {
+        calls++;
+        if (calls === 1) writeFileSync(join(path, "doc.md"), "one\nresolved\nthree\n");
+        else writeFileSync(join(path, "other.md"), "a file the repair may not touch\n");
+      });
+      (d.loop.checks as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ outcome: "fail", detail: { error: "1 check failed" } });
+      const out = await mergeRound(d, context, { ...input(w), keepUnfinished: true });
+      if (out.ok || !("needsBuild" in out) || !out.needsBuild) throw new Error("no needsBuild");
+      expect(out.needsBuild.reason).toContain("other.md");
+      expect(wgit(w.workspace.path, "show", "HEAD:doc.md")).toBe("one\nresolved\nthree");
+      expect(wgit(w.workspace.path, "show", "HEAD:other.md")).toBe("x");
+    });
+
+    it("keeps nothing when the base is red without the card: that is the environment's, not Build's", async () => {
+      const w = await world("conflict");
+      const { d, context } = deps(w, (path) => writeFileSync(join(path, "doc.md"), "one\nresolved\nthree\n"));
+      (d.loop.checks as ReturnType<typeof vi.fn>).mockResolvedValue({ outcome: "escalated", detail: { red_on_base: true, reason: "lint fails on main" } });
+      const out = await mergeRound(d, context, { ...input(w), keepUnfinished: true });
+      expect(out.ok).toBe(false);
+      expect("needsBuild" in out && out.needsBuild).toBeFalsy();
+      expect(wgit(w.workspace.path, "rev-parse", "HEAD")).toBe(w.before);
+    });
+  });
+
   it("starts the next round from the kept resolution after a failed one: the same conflicts are not resolved again", async () => {
     const w = await world("conflict");
     let calls = 0;
@@ -442,5 +486,18 @@ describe("mergeRound: a branch that no longer merges", () => {
     (d.github.prHeadSha as unknown as ReturnType<typeof vi.fn>).mockResolvedValue("f".repeat(40));
     expect(await mergeRound(d, context, input(w))).toMatchObject({ ok: false, result: { detail: { escalation: "head_moved" } } });
     expect(runPack).not.toHaveBeenCalled();
+  });
+
+  it("starts when the PR's head is an older commit of the card's own (DISCOVER-306: the card made commits after its last push, nobody else pushed)", async () => {
+    const w = await world("clean");
+    const pushed = w.before;
+    writeFileSync(join(w.workspace.path, "later.md"), "a commit the card made after its push\n");
+    wgit(w.workspace.path, "add", "-A");
+    wgit(w.workspace.path, "commit", "-q", "-m", "card: later work, not pushed yet");
+    const { d, context } = deps(w, null);
+    (d.github.prHeadSha as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(pushed);
+    const out = await mergeRound(d, context, input(w));
+    expect(out.ok).toBe(true);
+    expect(git(w.remote, "log", "-1", "--format=%s", "card")).toMatch(/^Merge/);
   });
 });

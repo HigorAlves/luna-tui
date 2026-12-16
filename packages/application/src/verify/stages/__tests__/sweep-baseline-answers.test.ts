@@ -66,3 +66,37 @@ describe("Build's comparison with the base", () => {
     expect(second.run).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a base run that a signal stopped says nothing about the base (DISCOVER-309: lambdas-auth exited 129, turbo stopped before the failing package ran)", () => {
+  const cut = "@discover/lambdas-auth#test:unit: ERROR command (/work/apps/lambdas/auth) /usr/local/bin/yarn run test:unit exited (129)\n ERROR run failed: command exited (129)";
+
+  it("runs the check on the base once more, and compares and keeps the second answer", async () => {
+    const stateDir = mkdtempSync(join(tmpdir(), "sweep-answers-"));
+    const r = rig(stateDir);
+    r.run.mockImplementationOnce(async (commands) => ({ reports: commands.map((c) => ({ name: c.name, ok: false, tail: cut })) }));
+    const result = await confirmOnBase(outcome, r.deps);
+    expect(r.run).toHaveBeenCalledTimes(2);
+    expect(result.redOnBase).toEqual(["lint"]);
+    const kept = await r.cache.get(baseAnswerKey({ commit: BASE, image: "sha256:image", name: "lint", command: checkCommand(checks[0]!).argv.join(" "), files: [] }));
+    expect(kept?.output).toContain("Found 24 errors");
+  });
+
+  it("keeps nothing and excuses nothing when the second run is stopped too", async () => {
+    const stateDir = mkdtempSync(join(tmpdir(), "sweep-answers-"));
+    const r = rig(stateDir);
+    r.run.mockImplementation(async (commands) => ({ reports: commands.map((c) => ({ name: c.name, ok: false, tail: cut })) }));
+    const result = await confirmOnBase(outcome, r.deps);
+    expect(result.redOnBase).toBeUndefined();
+    expect(result.failed.map((f) => f.name)).toEqual(["lint"]);
+    expect(await r.cache.get(baseAnswerKey({ commit: BASE, image: "sha256:image", name: "lint", command: checkCommand(checks[0]!).argv.join(" "), files: [] }))).toBeUndefined();
+  });
+
+  it("asks again when the answer kept on disk was such a run", async () => {
+    const stateDir = mkdtempSync(join(tmpdir(), "sweep-answers-"));
+    const r = rig(stateDir);
+    await r.cache.set(baseAnswerKey({ commit: BASE, image: "sha256:image", name: "lint", command: checkCommand(checks[0]!).argv.join(" "), files: [] }), { red: true, at: Date.now(), output: cut });
+    const result = await confirmOnBase(outcome, r.deps);
+    expect(r.run).toHaveBeenCalledTimes(1);
+    expect(result.redOnBase).toEqual(["lint"]);
+  });
+});

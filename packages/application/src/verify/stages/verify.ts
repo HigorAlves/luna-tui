@@ -702,7 +702,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       // The card's own start, as Build's sweep asks it (`sweepBaseOf`): where the person's checkout branch left the repository is another commit (DISCOVER-301).
       const start = context.firstInputCommit;
       const atStart = start && SHA.test(start) ? (worktree: string, repo: string) => deps.git.scopeStartOf(worktree, repo, start) : null;
-      const base = await (baseline.base ?? atStart ?? deps.git.branchBase)(cwd, task.repoPath).catch(() => null);
+      // Read in the card's folder, the one the base clone is made from: a start merged with the parent's branch is a commit written where it is
+      // read, and one written in this clone is in no store the base clone can read (DISCOVER-306 and -307 went round Verify and Build on it).
+      const base = await (baseline.base ?? atStart ?? deps.git.branchBase)(state.card ?? cwd, task.repoPath).catch(() => null);
       if (base && SHA.test(base)) {
         baseSha = base;
         const cache: BaseAnswerCache = baseline.cache ?? deps.fs.baseAnswerStore(deps.stateDir).forRepo(task.repoPath);

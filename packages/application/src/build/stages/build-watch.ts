@@ -862,6 +862,9 @@ export interface BuildChecksDeps {
   planned: string[];
   /** The commit of the card's last Build run that passed: its scope check passed then, so a file outside the plan that is the same now as it was there is not out of scope (a re-plan's steps name only what is left to do), and a test gone there is not one this plan removed. */
   passedAt?: string;
+  /** The last head the card's checks and reviews passed whole (the Evidence Pack's commit: Verify, Evidence and the Ship review): a scenario test as it was
+   *  there was not changed by this run, so it is not a weakened test. One removed is never excused; one changed since still counts. */
+  vettedAt?: string;
   /** An approved plan exists (the feature route): an empty planned list does not switch the scope check off. */
   planPresent?: boolean;
   /** The tests the tests step committed, by scenario: the scope is measured from that commit, and any change to one of these files is a weakened test. */
@@ -957,6 +960,22 @@ export function buildChecks(deps: BuildChecksDeps) {
     return { verdict: verdict === "proceed" && problems.length > 0 ? "flag" : verdict, problems };
   };
 
+  /** The weakened tests this run made: a scenario test (or a tests-commit file) as the vetted head had it is excused, unless it was removed. A vetted commit
+   *  that cannot be read excuses nothing. */
+  const weakenedSinceVetted = async (vetted: string, weakened: readonly string[], whole: string): Promise<string[]> => {
+    const read = await Promise.all([deps.git.nameStatus(vetted, "HEAD"), deps.git.diff(vetted, "HEAD")]).catch(() => null);
+    if (!read) return [...weakened];
+    const [names, diff] = read;
+    const changed = new Set(names.split("\n").flatMap((l) => l.split("\t").slice(1)).filter(Boolean));
+    const removed = new Set(whole.split("\n").map((l) => l.split("\t")).filter(([status = ""]) => status.startsWith("D")).map((cols) => cols[1] ?? ""));
+    const added = addedLinesOf(diff);
+    const gone = removedLinesOf(diff);
+    const touched = [...changed];
+    const benign = new Set([...formattingOnly(touched, added, gone), ...assertionsKept(touched, added, gone)]);
+    const fileOf = (id: string): string[] => (id.startsWith("file:") ? [id.slice(5)] : (deps.scenarioTests ?? []).filter((t) => t.scenario === id).map((t) => t.file));
+    return weakened.filter((id) => fileOf(id).some((file) => removed.has(file) || (changed.has(file) && !benign.has(file))) || fileOf(id).length === 0);
+  };
+
   const factsFor = async (declaredNow: { path: string }[]): Promise<ScopeFacts> => {
     // What earlier runs of the card declared stays declared: this run's scope is the card's whole change since its start, not this run's alone.
     const declared = [...declaredNow, ...(deps.accepted ?? []).map((path) => ({ path }))];
@@ -994,7 +1013,8 @@ export function buildChecks(deps: BuildChecksDeps) {
     const scoped = changedSince ? { ...raw, undeclared: raw.undeclared.filter((p) => changedSince.has(p)), removedTests: raw.removedTests.filter((p) => changedSince.has(p)) } : raw;
     // Approving a test's change is the declaration: a plan's steps need not name the file as well.
     const unlockedFacts = unlocked.size ? { ...scoped, undeclared: scoped.undeclared.filter((p) => !isUnlocked(p)), removedTests: scoped.removedTests.filter((p) => !isUnlocked(p)) } : scoped;
-    const facts = adjusted.size ? { ...unlockedFacts, adjusted: [...adjusted] } : unlockedFacts;
+    const measured = adjusted.size ? { ...unlockedFacts, adjusted: [...adjusted] } : unlockedFacts;
+    const facts = deps.vettedAt && measured.weakened.length > 0 ? { ...measured, weakened: await weakenedSinceVetted(deps.vettedAt, measured.weakened, nameStatus) } : measured;
     if (harness.size === 0) return facts;
     return { ...facts, removedTests: facts.removedTests.filter((p) => !harness.has(p)), undeclared: facts.undeclared.filter((p) => !harness.has(p)) };
   };

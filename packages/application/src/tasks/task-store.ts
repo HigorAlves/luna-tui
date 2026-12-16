@@ -136,7 +136,7 @@ export interface GlanceRows {
 
 /** The rows a card's criteria, Build phase and Evidence Pack are read from, for a list of tasks: each a query of its own, none per task. */
 export interface CardRows {
-  tasks: Array<{ id: string; criteria: string[]; sha: string | null; media: number | null; /** The pack's media list as stored, for the thumbnails. */ files: unknown }>;
+  tasks: Array<{ id: string; state: string; criteria: string[]; sha: string | null; media: number | null; /** The pack's media list as stored, for the thumbnails. */ files: unknown }>;
   /** Each task's latest plan gate, latest test-check gate and latest gate holding cases, oldest first. */
   approvals: Array<{ taskId: string; id: string; kind: TaskState; createdAt: Date; requested: Record<string, unknown> }>;
   /** Each task's newest Verify run that reported per-case verdicts. */
@@ -151,6 +151,8 @@ export interface CardRows {
   watches: Array<{ taskId: string; checks: unknown }>;
   /** Each task's newest `stage.activity` row (a null label clears the line). */
   activities: Array<{ taskId: string; label: string | null; at: Date }>;
+  /** Each task's newest `stage.ship_waiting` row: what its Ship watch waits for. */
+  shipWaits: Array<{ taskId: string; ready: boolean; why: string; at: Date }>;
   /** When each task's newest running stage run started. */
   running: Array<{ taskId: string; startedAt: Date }>;
 }

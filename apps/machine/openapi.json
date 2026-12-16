@@ -8318,6 +8318,40 @@
             ],
             "description": "What the running stage does now (the ship watch's merge, rebase or fix); null when no stage runs, or when the running stage has said nothing since it started"
           },
+          "shipWait": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "ready": {
+                "type": "boolean",
+                "description": "True when the PR is ready and a person merges it; false while it waits on a blocker"
+              },
+              "why": {
+                "type": "string",
+                "description": "The machine's words: why a person merges, or the blockers",
+                "example": "ready; auto-merge is off, so a person merges it"
+              },
+              "at": {
+                "type": "string",
+                "description": "When the watch said it (ISO)"
+              }
+            },
+            "required": [
+              "ready",
+              "why",
+              "at"
+            ],
+            "description": "In Ship, what the watch waits for; null outside Ship or before the running watch said it"
+          },
+          "runningSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the running stage run started (ISO); null when no stage runs"
+          },
           "evidenceSummary": {
             "type": [
               "object",
@@ -8729,6 +8763,8 @@
           "criteriaTotal",
           "buildPhase",
           "activity",
+          "shipWait",
+          "runningSince",
           "evidenceSummary",
           "evidenceThumbs",
           "failedCheck",
@@ -38420,6 +38456,14 @@
                     "enum": [
                       "off"
                     ]
+                  },
+                  "unlockTests": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    "maxItems": 50
                   },
                   "approval": {
                     "type": "string",

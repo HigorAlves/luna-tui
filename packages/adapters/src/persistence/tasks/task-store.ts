@@ -10,7 +10,7 @@ import { type ChangeLog, type Tx, noChangeLog } from "@hardness/application/task
 import { Refusal, idTaken } from "@hardness/application/tickets";
 import type { BatchRow, ClaimOptions, StreamChange, TaskUsage, DecideApprovalInput, CardRows, GlanceRows, InsertStageRunInput, NewTaskRow, RecordEventInput, TaskStore, TaskTx, UpdateStageRunInput } from "@hardness/application/tasks";
 import { type ApprovalRow, type ArtifactRow, type EventRow, type StageRunRow, type TaskRow, TaskNotFoundError } from "@hardness/domain/tasks";
-import { NO_RETRIES } from "@hardness/domain/tasks";
+import { CARD_FACT_KINDS, NO_RETRIES } from "@hardness/domain/tasks";
 import { entityChangesSince, streamPosition } from "./stream-store.ts";
 import { ApprovalEntity, ArtifactEntity, EventEntity, StageRunEntity, TaskEntity } from "../schemas.ts";
 import { deleteChildren } from "../tickets/planner-store.ts";
@@ -374,7 +374,7 @@ export class PgTaskStore implements TaskStore {
           await manager.save(ApprovalEntity, manager.create(ApprovalEntity, input));
         },
         recordEvent(input: RecordEventInput) {
-          return manager.save(EventEntity, manager.create(EventEntity, input));
+          return recordWithCard(manager, input);
         },
         listStageRuns(taskId) {
           return manager.find(StageRunEntity, { where: { taskId }, order: { startedAt: "ASC" } });
@@ -426,9 +426,9 @@ export class PgTaskStore implements TaskStore {
   }
 
   async cardRows(ids: readonly string[]): Promise<CardRows> {
-    if (ids.length === 0) return { tasks: [], approvals: [], verdicts: [], built: [], slices: [], rated: [], watches: [], activities: [], running: [] };
-    const [tasks, approvals, verdicts, built, slices, rated, watches, activities, running] = (await Promise.all([
-      this.db.query("select id, criteria, case when jsonb_typeof(evidence) = 'object' then evidence->>'commitSha' end as sha, case when jsonb_typeof(evidence) = 'object' then jsonb_array_length(coalesce(evidence->'media', '[]'::jsonb)) end as media, case when jsonb_typeof(evidence->'media') = 'array' then evidence->'media' end as files from tasks where id = any($1::uuid[])", [ids]),
+    if (ids.length === 0) return { tasks: [], approvals: [], verdicts: [], built: [], slices: [], rated: [], watches: [], activities: [], shipWaits: [], running: [] };
+    const [tasks, approvals, verdicts, built, slices, rated, watches, activities, shipWaits, running] = (await Promise.all([
+      this.db.query("select id, state, criteria, case when jsonb_typeof(evidence) = 'object' then evidence->>'commitSha' end as sha, case when jsonb_typeof(evidence) = 'object' then jsonb_array_length(coalesce(evidence->'media', '[]'::jsonb)) end as media, case when jsonb_typeof(evidence->'media') = 'array' then evidence->'media' end as files from tasks where id = any($1::uuid[])", [ids]),
       // The latest plan gate, the latest test-check gate and the latest gate that holds cases, per task (the three the plan and test views pick), and only what they read of each.
       this.db.query(
         `select task_id as "taskId", id, kind, created_at as "createdAt", jsonb_strip_nulls(jsonb_build_object('brief', requested->'brief', 'outcome', requested->'outcome', 'criteria', requested->'criteria', 'cases', requested->'cases', 'slices', requested->'slices', 'plan', jsonb_build_object('steps', requested->'plan'->'steps'))) as requested
@@ -467,8 +467,14 @@ export class PgTaskStore implements TaskStore {
          where task_id = any($1::uuid[]) and kind = 'stage.activity' order by task_id, id desc`,
         [ids],
       ),
+      // The newest word of each task's Ship watch; `cardFactsOf` keeps it only while the card is in Ship and the running watch said it.
+      this.db.query(
+        `select distinct on (task_id) task_id as "taskId", (payload->>'ready')::boolean as ready, coalesce(payload->>'why', '') as why, at from events
+         where task_id = any($1::uuid[]) and kind = 'stage.ship_waiting' and jsonb_typeof(payload->'ready') = 'boolean' order by task_id, id desc`,
+        [ids],
+      ),
       this.db.query(`select task_id as "taskId", max(started_at) as "startedAt" from stage_runs where task_id = any($1::uuid[]) and status = 'running' group by task_id`, [ids]),
-    ])) as [CardRows["tasks"], CardRows["approvals"], CardRows["verdicts"], Array<{ id: string }>, CardRows["slices"], CardRows["rated"], CardRows["watches"], Array<{ taskId: string; label: string | null; at: Date | string }>, Array<{ taskId: string; startedAt: Date | string }>];
+    ])) as [CardRows["tasks"], CardRows["approvals"], CardRows["verdicts"], Array<{ id: string }>, CardRows["slices"], CardRows["rated"], CardRows["watches"], Array<{ taskId: string; label: string | null; at: Date | string }>, Array<{ taskId: string; ready: boolean; why: string; at: Date | string }>, Array<{ taskId: string; startedAt: Date | string }>];
     return {
       tasks,
       approvals,
@@ -478,6 +484,7 @@ export class PgTaskStore implements TaskStore {
       rated,
       watches,
       activities: activities.map((row) => ({ ...row, at: new Date(row.at) })),
+      shipWaits: shipWaits.map((row) => ({ ...row, at: new Date(row.at) })),
       running: running.map((row) => ({ ...row, startedAt: new Date(row.startedAt) })),
     };
   }
@@ -586,6 +593,13 @@ export class PgTaskStore implements TaskStore {
   }
 
   recordEvent(input: RecordEventInput): Promise<EventRow> {
-    return this.db.manager.save(EventEntity, this.db.manager.create(EventEntity, input));
+    return CARD_FACT_KINDS.has(input.kind) ? this.db.transaction((manager) => recordWithCard(manager, input)) : this.db.manager.save(EventEntity, this.db.manager.create(EventEntity, input));
   }
+}
+
+/** Stores an event; one that changes what the card shows moves the task's place in the stream too (the seq trigger stamps a new one), in the same transaction. */
+async function recordWithCard(manager: EntityManager, input: RecordEventInput): Promise<EventRow> {
+  const row = await manager.save(EventEntity, manager.create(EventEntity, input));
+  if (CARD_FACT_KINDS.has(input.kind)) await manager.query("update tasks set seq = nextval('task_seq') where id = $1", [input.taskId]);
+  return row;
 }

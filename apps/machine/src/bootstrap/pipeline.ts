@@ -37,7 +37,7 @@ import { plannerSettingsOf, plannerValues } from "@hardness/application/tickets"
 import { shippedStream } from "@hardness/application/ship";
 import { SlaClocks } from "@hardness/application/inbox";
 import { ThreadReplies } from "@hardness/application/slack";
-import type { EventRow } from "@hardness/domain/tasks";
+import { CARD_FACT_KINDS, type EventRow } from "@hardness/domain/tasks";
 import { GITHUB_HOST } from "@hardness/domain/projects";
 import { repoKindOf } from "@hardness/domain/pipeline";
 import { ticketStores } from "./areas/tickets.ts";
@@ -72,14 +72,14 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   }
 
 
-  /** Streams each logged event, plus the whole task whenever its state (or its Jira link) may have changed. */
+  /** Streams each logged event, plus the whole task whenever its state (or its Jira link), or what its card shows, may have changed. */
   function publish(event: EventRow): void {
     bus.publish({ type: "task.event", event: toEvent(event) });
     const shipped = shippedStream(event);
     if (shipped) bus.publish(shipped);
     void m.replies.handle(event);
     m.jira.onEvent(event);
-    if (event.kind === "transition" || event.kind === "task.created" || event.kind === "approval.partial" || event.kind.startsWith("jira.")) {
+    if (event.kind === "transition" || event.kind === "task.created" || event.kind === "approval.partial" || event.kind.startsWith("jira.") || CARD_FACT_KINDS.has(event.kind)) {
       // One catch for the whole chain: a read inside the callback (usage, SLA, glance) that fails is logged, never an unhandled rejection.
       m.pipeline
         .get(event.taskId)

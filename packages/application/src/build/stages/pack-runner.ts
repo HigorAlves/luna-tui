@@ -922,6 +922,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           // What earlier runs of the card declared: this run's scope is the card's whole change, so their files stay declared.
           ...(context.acceptedOutOfMap?.length ? { accepted: context.acceptedOutOfMap } : {}),
           ...(context.passedBuildCommit && !own ? { passedAt: context.passedBuildCommit } : {}),
+          // The head the card's checks and reviews last passed whole: a scenario test as it was there is not this run's change (a re-plan after review).
+          ...(task.evidence?.commitSha && !own ? { vettedAt: task.evidence.commitSha } : {}),
           ...(extra.inlineTests?.length ? { inlineTests: extra.inlineTests } : {}),
           ...(task.repoPath ? { repoFiles: (paths: string[]) => deps.git.onDefaultBranch(task.repoPath!, paths) } : {}),
           get decide() {

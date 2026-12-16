@@ -366,8 +366,18 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
         if (!existing) return null;
         const tip = (await deps.exec("git", [...HOST_GIT, ...deps.git.at(task.worktreePath!), "rev-parse", "--verify", `refs/remotes/origin/${baseName}^{commit}`])).stdout.trim();
         if (!/^[0-9a-f]{40,64}$/.test(tip)) return null;
-        const merged = await deps.resolveConflicts(context, { slug: stackSlug, number: existing.number, base: { sha: tip, name: baseName }, label: "deliver-stack", pack: null });
+        const merged = await deps.resolveConflicts(context, { slug: stackSlug, number: existing.number, base: { sha: tip, name: baseName }, label: "deliver-stack", pack: null, keepUnfinished: true });
         if (merged.ok) return "merged";
+        // The merge is resolved and kept on the branch, but the merged code needs code of the card's: Build writes it from there (DISCOVER-307: the parent
+        // added port methods this card's stores lack). Nothing was pushed; the state machine sends the card back to Build as a CI round.
+        if (merged.needsBuild) {
+          const needs = merged.needsBuild;
+          return {
+            outcome: "fail",
+            detail: { rebuild: true, error: `${what}: the merge with ${baseName} is kept on the branch, and Build finishes it: ${needs.reason}`, base: needs.base, head: needs.head, conflicts: done.conflicts },
+            findings: needs.findings.map((f) => ({ path: "", line: 0, start_line: null, severity: "bug", category: "correctness" as const, title: f.title.slice(0, 200), body: f.body.slice(-5000), suggestion_code: null, confidence: 1 })),
+          };
+        }
         const first = stopped(done, what)!;
         return { ...first, detail: { ...first.detail, error: `${String(first.detail?.error)}; merging instead did not resolve it: ${String(merged.result.detail?.reason ?? merged.result.detail?.error ?? "the merge did not land")}` } };
       };
@@ -376,7 +386,12 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
         const done = await (deps.stacked.unstack ?? deps.git.unstack)(deps.exec, task.worktreePath, task.repoPath, defaultOf);
         const instead = await mergeInstead(done, what, await defaultOf(task.repoPath));
         if (instead === "merged") await deps.git.leaveStack(deps.exec, task.worktreePath);
-        else if (instead) return instead;
+        else if (instead?.detail?.rebuild === true) {
+          // The kept merge is onto the default branch: the card has left the stack, as a merge that landed would.
+          await deps.git.leaveStack(deps.exec, task.worktreePath);
+          await deps.stacked.clearBase(task.id);
+          return instead;
+        } else if (instead) return instead;
         else {
           const failed = stopped(done, what);
           if (failed) return failed;
@@ -423,7 +438,14 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
       if (existing && deps.stacked && parent && (stackedOn || restacked)) {
         const wanted = stackedOn ? stackedOn.branch : parent.defaultBranch;
         const now = (await deps.github.prFacts(slug, ref.number).catch(() => null))?.baseRefName ?? null;
-        if (wanted && now !== null && now !== wanted) await deps.github.retargetPr(slug, ref.number, wanted);
+        // GitHub locks the base of a PR that is part of one of its own stacks (422), and moves it itself as the stack merges: the branch already holds
+        // what it must, so the lock is noted and Deliver goes on, as the ship watch does (DISCOVER-307). Any other failure stays a failure.
+        if (wanted && now !== null && now !== wanted) {
+          await deps.github.retargetPr(slug, ref.number, wanted).catch(async (error: unknown) => {
+            if (!/part of a stack/i.test(messageOf(error))) throw error;
+            await context.note?.(`the PR stays aimed at ${now}: GitHub locks the base of a PR that is part of a stack, so it was not moved to ${wanted}`).catch(() => {});
+          });
+        }
       }
       // GitHub knows whether the branch still merges: once a conflict is reported, rebase it once and push it back. A PR just opened or pushed
       // reads UNKNOWN while GitHub computes it (DISC-53's did, and Deliver moved on with a conflicting PR): it is asked again, a few times.

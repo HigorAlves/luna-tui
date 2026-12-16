@@ -135,6 +135,10 @@ const fenced = (error: unknown): boolean => isFenced(error) || isFenced((error a
 /** Whether GitHub answered that the name a call used moved (github-fetch.ts). */
 const moved = (error: unknown): boolean => (error as { response?: { headers?: Record<string, unknown> } })?.response?.headers?.[MOVED_HEADER] !== undefined;
 
+/** How often, and how far apart, an asynchronous merge's result is read before `shipping` waits for the PR to merge instead. */
+const ASYNC_MERGE_READS = 15;
+const ASYNC_MERGE_PAUSE_MS = 2000;
+
 /** A call GitHub refused, with its status: moved is never a status some call reads as absent. */
 function refusal(what: string, error: unknown): Error {
   if (fenced(error)) return new FencedError();
@@ -575,13 +579,44 @@ export class OctokitGitHub implements GitHub {
       const { status, message = "" } = error as { status?: number; message?: string };
       // A repo with a merge queue refuses a direct merge; the queue merges it, and its branch is not ours to delete yet. With `queue: false` the refusal is the answer.
       if (status === 405 && /merge queue/i.test(message) && pr.node_id && options.queue !== false) return this.enqueuePr(slug, pr.node_id, options.sha);
-      throw refusal(`merging ${slug}#${number}`, error);
+      // GitHub merges a PR of one of its own stacks only through the asynchronous endpoint (403 on this one).
+      if (!(status === 403 && /stacked/i.test(message))) throw refusal(`merging ${slug}#${number}`, error);
+      const merged = await this.mergeAsync(slug, number, { ...options, method: merge_method });
+      if ("queued" in merged) return merged;
+      sha = merged.sha;
     }
-    // The branch goes with it, as `gh pr merge --delete-branch` did; a fork's branch is not ours to delete.
+    // The branch goes with it, as `gh pr merge --delete-branch` did; a fork's branch is not ours to delete. The PR merged: a branch GitHub already
+    // deleted (delete branch on merge), or a delete it refuses, must not make the merge read as failed, or the merge is tried again.
     if (options.deleteBranch !== false && head.repo?.full_name.toLowerCase() === slug.toLowerCase()) {
-      await call(`deleting ${head.ref}`, () => this.octokit.rest.git.deleteRef({ owner, repo, ref: `heads/${head.ref}` }));
+      await this.deleteBranch(slug, head.ref).catch((error: unknown) => console.error(`merged ${slug}#${number}, but its branch stays: ${error instanceof Error ? error.message : String(error)}`));
     }
     return { merged: true, sha };
+  }
+
+  /** `PUT …/merge-async`, then its result read until it ends: merged (with the merge commit), queued (a merge queue took it, or GitHub still works on it:
+   *  `shipping` then waits for the PR to merge, as for a queue), or failed with GitHub's words. The head is pinned by `sha`, as the direct merge pins it. */
+  private async mergeAsync(slug: string, number: number, options: { sha?: string; method: "squash" | "merge" | "rebase"; queue?: boolean; title?: string; message?: string }): Promise<{ sha: string | null } | { queued: true }> {
+    const { owner, repo } = repoRef(slug);
+    const what = `merging ${slug}#${number}`;
+    type Answer = { status?: string; details?: { message?: string; sha?: string; uuid?: string } };
+    let answer = (await call(what, () => this.octokit.request("PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge-async", {
+      owner,
+      repo,
+      pull_number: number,
+      merge_method: options.method,
+      merge_action: options.queue === false ? "direct_merge" : "default",
+      ...(options.sha ? { sha: options.sha } : {}),
+      ...(options.title ? { commit_title: options.title } : {}),
+      ...(options.message ? { commit_message: options.message } : {}),
+    }))).data as Answer;
+    const uuid = answer.details?.uuid;
+    for (let read = 0; answer.status === "pending" && uuid && read < ASYNC_MERGE_READS; read++) {
+      await new Promise((resolve) => setTimeout(resolve, ASYNC_MERGE_PAUSE_MS));
+      answer = (await call(what, () => this.octokit.request("GET /repos/{owner}/{repo}/pulls/{pull_number}/merge-async/{uuid}", { owner, repo, pull_number: number, uuid }))).data as Answer;
+    }
+    if (answer.status === "merged") return { sha: typeof answer.details?.sha === "string" && answer.details.sha ? answer.details.sha : null };
+    if (answer.status === "failed") throw new GitHubError(`${what} failed: ${answer.details?.message ?? "GitHub did not say why"}`);
+    return { queued: true };
   }
 
   async deleteBranch(slug: string, ref: string): Promise<void> {
@@ -840,6 +875,11 @@ export class OctokitGitHub implements GitHub {
     await call(`retargeting ${slug}#${number} to ${base}`, () => this.octokit.rest.pulls.update({ owner, repo, pull_number: number, base }));
   }
 
+  async updatePrBranch(slug: string, number: number, expectedHead: string): Promise<void> {
+    const { owner, repo } = repoRef(slug);
+    await call(`updating the branch of ${slug}#${number} from its base`, () => this.octokit.request("PUT /repos/{owner}/{repo}/pulls/{pull_number}/update-branch", { owner, repo, pull_number: number, expected_head_sha: expectedHead }));
+  }
+
   async searchIssues(slug: string, kind: IssueKind, query: string): Promise<IssueHit[]> {
     repoRef(slug);
     // The words are GitHub's search syntax already; only the repository and the kind are fixed here, so a query can never reach another repo.
@@ -1074,6 +1114,22 @@ export class OctokitGitHub implements GitHub {
       url: r.html_url,
       createdAt: r.created_at,
     }));
+  }
+
+  async codeScanningStale(slug: string, number: number): Promise<boolean | null> {
+    const { owner, repo } = repoRef(slug);
+    try {
+      const { data: pr } = await this.octokit.rest.pulls.get({ owner, repo, pull_number: number });
+      const merge = (pr as { merge_commit_sha?: string | null }).merge_commit_sha;
+      if (!merge) return null;
+      const { data } = await this.octokit.request("GET /repos/{owner}/{repo}/code-scanning/analyses", { owner, repo, ref: `refs/pull/${number}/merge`, per_page: 50 });
+      const rows = (Array.isArray(data) ? data : []) as Array<{ commit_sha?: string }>;
+      if (rows.length === 0) return null;
+      return !rows.some((r) => r.commit_sha === merge);
+    } catch {
+      // No code scanning, no access to it, or GitHub did not answer: nothing is known, and nothing is done on it.
+      return null;
+    }
   }
 
   /** Every open alert of one kind; "unknown" when the token cannot read them (an alert feature that is off answers 404 as well). */

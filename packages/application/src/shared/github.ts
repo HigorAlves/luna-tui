@@ -238,6 +238,8 @@ export interface GitHub {
   openPr(slug: string, pr: NewPr): Promise<PrRef>;
   /** Changes the branch an open PR targets (a stacked card's PR, once its parent merged). */
   retargetPr(slug: string, number: number, base: string): Promise<void>;
+  /** GitHub's Update branch: merges the base branch into the PR's branch, only while its head is `expectedHead` (GitHub refuses once it moved). */
+  updatePrBranch(slug: string, number: number, expectedHead: string): Promise<void>;
   markPrReady(slug: string, number: number): Promise<void>;
   /** The PRs of `slug` merged between `since` and `until` (ISO, inclusive), oldest first. */
   mergedPrs(slug: string, since: string, until: string): Promise<MergedPr[]>;
@@ -260,6 +262,9 @@ export interface GitHub {
   dependabotAlerts(slug: string): Promise<DependabotAlert[] | "unknown">;
   /** The open code-scanning alerts of `slug`; "unknown" when the token cannot read them (403 or 404). */
   codeScanningAlerts(slug: string): Promise<CodeScanningAlert[] | "unknown">;
+  /** Whether code scanning's results on the PR's merge ref are for an older merge commit than GitHub's current one (none for it yet): true then, false when
+   *  one is, null when the PR has no scan results there or they cannot be read. */
+  codeScanningStale(slug: string, number: number): Promise<boolean | null>;
   /** Every check run and commit status on `ref`. */
   prChecks(slug: string, ref: string): Promise<Check[]>;
   /** The failed jobs' logs of a workflow run, joined. */
@@ -333,6 +338,7 @@ export function refusingGitHub(error: GitHubError): GitHub {
     searchIssues: refuse,
     openPr: refuse,
     retargetPr: refuse,
+    updatePrBranch: refuse,
     markPrReady: refuse,
     mergedPrs: refuse,
     ruleBypasses: refuse,
@@ -357,6 +363,7 @@ export function refusingGitHub(error: GitHubError): GitHub {
     recentReleases: refuse,
     dependabotAlerts: refuse,
     codeScanningAlerts: refuse,
+    codeScanningStale: refuse,
     uploadReleaseAsset: refuse,
   };
 }

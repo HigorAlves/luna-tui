@@ -51,6 +51,8 @@ const METHODS: Array<keyof GitHub> = [
   "searchIssues",
   "openPr",
   "retargetPr",
+  "updatePrBranch",
+  "codeScanningStale",
   "markPrReady",
   "prChecks",
   "failedRunLog",

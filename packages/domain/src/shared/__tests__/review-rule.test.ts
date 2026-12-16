@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest";
 
 import { parseCodeowners } from "../codeowners.ts";
-import { approvedOnHead, approversByComment, approversOnHead, isShipCommand, reviewRequirement } from "../review-rule.ts";
+import { approvedOnHead, approversByComment, approversOnHead, codeOwnersRequired, isShipCommand, reviewRequirement } from "../review-rule.ts";
 
 const owners = (text: string | null) => (text === null ? null : parseCodeowners(text));
+
+describe("codeOwnersRequired", () => {
+  it("waits for CODEOWNERS only when a ruleset or branch protection asks for a code owner's review", () => {
+    expect(codeOwnersRequired({ source: "ruleset", approvals: 1, codeOwners: true })).toBe(true);
+    expect(codeOwnersRequired({ source: "branch_protection", approvals: 0, codeOwners: true })).toBe(true);
+    expect(codeOwnersRequired({ source: "ruleset", approvals: 1, codeOwners: false })).toBe(false);
+    expect(codeOwnersRequired({ source: "none" })).toBe(false);
+  });
+
+  it("waits for CODEOWNERS when the rules cannot be read", () => {
+    expect(codeOwnersRequired({ source: "unreadable", why: "403" })).toBe(true);
+  });
+});
 
 describe("reviewRequirement", () => {
   it("a ruleset or branch protection that asks for an approval requires a review", () => {
@@ -76,6 +89,13 @@ describe("approversOnHead", () => {
     expect(approversOnHead(reviews, HEAD, "me")).toEqual(["ana"]);
     expect(approversOnHead(reviews, null, "me")).toEqual([]);
     expect(approversOnHead(reviews, HEAD, null)).toEqual([]);
+  });
+
+  it("lists a review bot only when a person listed it, by its login with the [bot] suffix", () => {
+    const reviews = [review("coderabbitai[bot]", "APPROVED", HEAD, "NONE"), review("other[bot]", "APPROVED", HEAD, "NONE")];
+    expect(approversOnHead(reviews, HEAD, "me")).toEqual([]);
+    expect(approversOnHead(reviews, HEAD, "me", ["coderabbitai[bot]"])).toEqual(["coderabbitai[bot]"]);
+    expect(approversOnHead([review("coderabbitai", "APPROVED", HEAD, "NONE")], HEAD, "me", ["coderabbitai[bot]"])).toEqual([]);
   });
 });
 

@@ -151,3 +151,21 @@ describe("what a prune removed", () => {
     expect((await streamPosition(db)).pruned).toBe(pruned);
   });
 });
+
+describe("a card's facts on the replay", () => {
+  it("moves the task's place when a stage says what its card shows, so a client resuming from before hears it; any other event moves nothing", async () => {
+    const task = await newTask("a");
+    const since = await store.lastSeq();
+    await store.recordEvent({ taskId: task.id, kind: "stage.note", payload: { note: "a note" }, stageRunId: null });
+    expect(said(await store.changesSince(since))).toEqual([]);
+    for (const kind of ["stage.ship_waiting", "stage.activity", "stage.slice.committed"]) {
+      const before = await store.lastSeq();
+      await store.recordEvent({ taskId: task.id, kind, payload: {}, stageRunId: null });
+      expect(said(await store.changesSince(before)), kind).toEqual(["a"]);
+    }
+    // Inside a transaction too: the row and the move go together.
+    const before = await store.lastSeq();
+    await store.withTaskLock(task.id, (_task, tx) => tx.recordEvent({ taskId: task.id, kind: "stage.activity", payload: { label: "Rebasing" }, stageRunId: null }));
+    expect(said(await store.changesSince(before))).toEqual(["a"]);
+  });
+});

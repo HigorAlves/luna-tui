@@ -39,6 +39,8 @@ async function queriesDuring(work: () => Promise<unknown>): Promise<number> {
 /** Rows the machine would have written: a plan gate that maps criteria to cases, a Verify run's verdicts, Build's slices, an Evidence Pack. */
 const plan = (id: string, requested: object) => db.query("insert into approvals (task_id, kind, requested) values ($1, 'awaiting_approval', $2)", [id, JSON.stringify(requested)]);
 const run = (id: string, stage: string, cases: object | null = null) => db.query("insert into stage_runs (task_id, stage, attempt, status, cases, started_at, ended_at) values ($1, $2, 1, 'passed', $3, now(), now())", [id, stage, cases === null ? null : JSON.stringify(cases)]);
+/** The card is in Build: only then does it show Build's phase. */
+const building = (id: string) => db.query("update tasks set state = 'implementing' where id = $1", [id]);
 const event = (id: string, kind: string, payload: object) => db.query("insert into events (task_id, kind, payload) values ($1, $2, $3)", [id, kind, JSON.stringify(payload)]);
 const pack = (id: string, commitSha: string, media: number) => db.query("update tasks set evidence = $2 where id = $1", [id, JSON.stringify({ summary: "s", format: "captures", scenarios: [], findings: [], outOfMap: [], risk: "low", rollback: "revert", howToVerify: "run it", at: new Date().toISOString(), commitSha, media: Array.from({ length: media }, (_, i) => ({ kind: "screenshot", label: `m${i}`, url: `/m${i}` })) })]);
 
@@ -137,6 +139,7 @@ describe("a task's references", () => {
     await plan(t.id, { brief: "b", plan: { steps: [{ description: "Parse" }, { description: "Render" }, { description: "Ship" }] } });
     expect((await w.task(t.id)).buildPhase).toBeNull();
     await run(t.id, "implementing");
+    await building(t.id);
     expect((await w.task(t.id)).buildPhase).toEqual({ n: 0, of: 3, name: "Parse" });
     await event(t.id, "stage.slice.red", { id: 1, title: "Parse" });
     await event(t.id, "stage.slice.committed", { id: 1, title: "Parse", commit: "abc1234" });
@@ -144,6 +147,9 @@ describe("a task's references", () => {
     const listed = (await w.call("GET", "/tasks")).body.find((row: { id: string }) => row.id === t.id);
     expect(listed.buildPhase).toEqual({ n: 1, of: 3, name: "Render" });
     expect(await w.task(t.id)).toMatchObject({ buildPhase: { n: 1, of: 3, name: "Render" } });
+    // Past Build there is no phase to show: the card's Build is done.
+    await db.query("update tasks set state = 'awaiting_ship' where id = $1", [t.id]);
+    expect((await w.task(t.id)).buildPhase).toBeNull();
   });
 
   it("count the Evidence Pack's media, and say it is seen once the person gave feedback on that pack", async () => {
@@ -217,12 +223,31 @@ describe("a task's references", () => {
     expect(await activity()).toBeNull();
   });
 
+  it("say what the Ship watch waits for, only while the card is in Ship and the running watch said it", async () => {
+    const t = await w.ticket();
+    const wait = async () => {
+      const listed = (await w.call("GET", "/tasks")).body.find((row: { id: string }) => row.id === t.id).shipWait;
+      expect((await w.task(t.id)).shipWait).toEqual(listed);
+      return listed;
+    };
+    await db.query("update tasks set state = 'awaiting_ship' where id = $1", [t.id]);
+    await db.query("insert into stage_runs (task_id, stage, attempt, status, started_at) values ($1, 'awaiting_ship', 1, 'running', now() - interval '1 minute')", [t.id]);
+    expect(await wait()).toBeNull();
+    await event(t.id, "stage.ship_waiting", { ready: false, why: "CI is pending" });
+    expect(await wait()).toMatchObject({ ready: false, why: "CI is pending" });
+    await event(t.id, "stage.ship_waiting", { ready: true, why: "ready; auto-merge is off, so a person merges it" });
+    expect(await wait()).toMatchObject({ ready: true, why: "ready; auto-merge is off, so a person merges it" });
+    await db.query("update tasks set state = 'shipping' where id = $1", [t.id]);
+    expect(await wait()).toBeNull();
+  });
+
   it("answer the list with the same queries for 1 task as for 50, card facts included", async () => {
     const make = async () => {
       const t = await w.ticket({ criteria: ["c1"] });
       await plan(t.id, { brief: "b", criteria: ["c1"], cases: [{ title: "t1", criterion: "c1" }], plan: { steps: [{ description: "Parse" }] } });
       await run(t.id, "implementing");
       await run(t.id, "verifying", [{ title: "t1", ok: true }]);
+      await building(t.id);
       await event(t.id, "stage.slice.committed", { id: 1, title: "Parse" });
       await pack(t.id, "abcdef1234", 2);
       await event(t.id, "evidence.feedback", { useful: true, format: "text", sha: "abcdef1" });
@@ -243,6 +268,7 @@ describe("a task's references", () => {
     const t = await w.ticket();
     await plan(t.id, { brief: "b", plan: { steps: [{ description: "Parse" }, { description: "Render" }] } });
     await run(t.id, "implementing");
+    await building(t.id);
     await event(t.id, "stage.slice.committed", { id: 1, title: "Design", by: "ui-designer" });
     await event(t.id, "stage.slice.green", { id: 2, title: "Render" });
     await event(t.id, "stage.slice.red", { id: 3, title: "Styled", by: "ui-designer" });
@@ -253,6 +279,7 @@ describe("a task's references", () => {
     const t = await w.ticket();
     await plan(t.id, { brief: "b", plan: { steps: [{ description: "Parse" }] } });
     await run(t.id, "implementing");
+    await building(t.id);
     await event(t.id, "stage.slice.committed", { id: 1, title: "Parse" });
     expect((await w.task(t.id)).buildPhase).toEqual({ n: 1, of: 1, name: "Parse" });
     await plan(t.id, { brief: "b2", plan: { steps: [{ description: "One" }, { description: "Two" }] } });

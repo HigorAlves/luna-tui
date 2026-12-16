@@ -1304,17 +1304,15 @@ describe("the ship approval (the release question after readiness)", () => {
     }
   });
 
-  it("still asks a release owner the gate names, by name, when the repo asks one approver", async () => {
+  it("releases a High-risk card on the board's approval with no name, though the gate names release owners: they name who may approve on GitHub", async () => {
     const one = { ...PREVIEW_ON, factory: { ...PREVIEW_ON.factory, plan: { ...PREVIEW_ON.factory.plan, approvers: { ...PREVIEW_ON.factory.plan.approvers, high: 1 } } } };
     const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: { for: async () => one }, hasConfig: () => true });
-    stubs.plan("awaiting_ship", { outcome: "needs_input", detail: { gate: "ship_approval", head: "h1", risk: "high", question: "safe to release now?", releaseOwners: ["bo"] } });
+    stubs.plan("awaiting_ship", { outcome: "needs_input", detail: { gate: "ship_approval", head: "h1", risk: "high", question: "safe to release now?", releaseOwners: ["@acme/approvers"] } });
     const task = await p.createTask({ title: "Login page", criteria: ["c"], evidence: pack("high") });
     await p.start(task.id);
     await p.decide(task.id, "approved", undefined, undefined, { approver: "ana" });
     await p.decide(task.id, "approved");
-    await expect(p.decide(task.id, "approved")).rejects.toBeInstanceOf(ApproverRequiredError);
-    await expect(p.decide(task.id, "approved", undefined, undefined, { approver: "ana" })).rejects.toBeInstanceOf(NotReleaseOwnerError);
-    expect((await p.decide(task.id, "approved", undefined, undefined, { approver: "bo" })).state).toBe("closed");
+    expect((await p.decide(task.id, "approved")).state).toBe("closed");
   });
 
   it("refuses a High-risk approval with no name, and leaves the question open", async () => {
@@ -1331,11 +1329,9 @@ describe("the ship approval (the release question after readiness)", () => {
     expect((await pipeline.get(id)).state).toBe("awaiting_ship");
   });
 
-  it("when the gate names release owners, only one of them may approve a High-risk card", async () => {
+  it("when the gate names release owners, a board approval is not checked against them: the board is the harness owner's", async () => {
     const id = await atRelease("high", { releaseOwners: ["bo", "cy"] });
-    await expect(pipeline.decide(id, "approved", undefined, undefined, { approver: "dee" })).rejects.toBeInstanceOf(NotReleaseOwnerError);
-    expect((await pipeline.get(id)).state).toBe("awaiting_ship");
-    const moved = await pipeline.decide(id, "approved", undefined, undefined, { approver: "BO" });
+    const moved = await pipeline.decide(id, "approved", undefined, undefined, { approver: "dee" });
     expect(moved.state).toBe("closed");
   });
 
@@ -2720,6 +2716,22 @@ describe("the ci_watch findings loop", () => {
   });
 });
 
+describe("the delivering rebuild loop (DISCOVER-307: a stacked card's merge onto its parent needs code)", () => {
+  it("sends a card whose Deliver kept an unfinished merge back to Build with Deliver's findings, then delivers again", async () => {
+    const finding = (title: string) => ({ path: "", line: 0, start_line: null, severity: "bug", category: "correctness" as const, title, body: "", suggestion_code: null, confidence: 1 });
+    const seen: Array<string[] | undefined> = [];
+    const runner = (stage: TaskState): StageRunner =>
+      stage === "implementing" ? async (context) => (seen.push(context.priorFindings?.map((f) => f.title)), { outcome: "pass" }) : stubs.runnerFor(stage);
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    stubs.plan("delivering", { outcome: "fail", detail: { rebuild: true, error: "the merge needs code" }, findings: [finding("merging task/parent needs more code")] });
+    const task = await newTask();
+    const end = await startAndApprove(task.id);
+    expect(seen).toEqual([[], ["merging task/parent needs more code"]]);
+    expect(end.state).not.toBe("escalated");
+    expect((await pipeline.get(task.id)).retries.ci).toBe(1);
+  });
+});
+
 describe("the implementing findings loop", () => {
   it("carries findings a failed run reports at the top level, the way the pack runner does", async () => {
     const finding = (title: string) => ({
@@ -2970,6 +2982,18 @@ describe("a test change a person approves", () => {
     expect(retried.replan?.reason).toContain("web/cart.test.ts");
   });
 
+  it("unlocks the test files a person names when approving a stopped Build, and only test files given as plain paths", async () => {
+    const seen: Array<{ stage: string; ctx: StageContext }> = [];
+    const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
+    pipeline = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    stubs.plan("implementing", { outcome: "escalated", workspace: { branch: "task/x", worktreePath: "/wt/x" }, detail: { reason: "the scope check failed twice on this card: scenario test changed after the tests commit" } }, { outcome: "pass" });
+    const task = await newTask();
+    expect((await startAndApprove(task.id)).state).toBe("escalated");
+    await pipeline.decide(task.id, "approved", undefined, { unlockTests: ["src/cart.test.ts", "../etc/passwd.test.ts", "/abs/x.test.ts", "src/cart.ts"] });
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "tests.unlocked")?.payload).toEqual({ files: ["src/cart.test.ts"], by: "person" });
+    expect(seen.filter((s) => s.stage === "implementing").at(-1)!.ctx.unlockedTests).toEqual(["src/cart.test.ts"]);
+  });
+
   it("unlocks an existing test the approved plan names by its exact path, but never the tests step's own tests or a folder (DISC-53: four planned test edits failed the run)", async () => {
     const seen: Array<{ stage: string; ctx: StageContext }> = [];
     const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
@@ -3138,6 +3162,23 @@ describe("test_change undoes verifying's tests", () => {
     const again = await pipeline.decide(task.id, "approved");
     expect(again.state).toBe("awaiting_approval");
     expect(reverted).toEqual(["bbb"]);
+  });
+
+  it("skips a commit of verifying's that is not on the card's branch: there is nothing to undo (DISCOVER-308 escalated on git's 'bad object')", async () => {
+    const reverted: string[] = [];
+    const git = { ...gitPort, headCommit: async () => "ccc", isAncestor: async (_wt: string, ancestor: string) => ancestor !== "bbb" };
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, git, revertCommit: async (_wt, sha) => void reverted.push(sha) });
+    stubs.plan(
+      "implementing",
+      { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/wt/x" } },
+      { outcome: "test_change", detail: { request: "wrong test" } },
+    );
+    stubs.plan("verifying", { outcome: "fail", run: { inputCommit: "aaa", outputCommit: "bbb" }, detail: { findings: [] } });
+    const task = await newTask();
+    const after = await startAndApprove(task.id);
+    expect(after.state).toBe("awaiting_approval");
+    expect(reverted).toEqual([]);
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "tests.revert_skipped")?.payload).toMatchObject({ commit: "bbb" });
   });
 
   it("escalates when the revert fails, instead of sending the task round a loop it cannot win", async () => {
@@ -4799,6 +4840,29 @@ describe("restart policy", () => {
     expect(await stagesRun(b.id)).toEqual([]);
     expect(reached).toBe(1);
   });
+
+  it("drives each parked Ship watch once after a restart: a watch's fill pass never claims a card recover() already started", async () => {
+    const started = new Map<string, number>();
+    const watching: StageRunner = (context) => {
+      started.set(context.task.id, (started.get(context.task.id) ?? 0) + 1);
+      return holding(context);
+    };
+    pipeline = new TestPipeline(db, (stage) => (stage === "awaiting_ship" ? watching : stubs.runnerFor(stage)), { hasConfig: () => true, policies: previewOn });
+    const store = new PgTaskStore(db);
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const task = await newTask();
+      await store.updateTask(task.id, { state: "awaiting_ship", queued: true, queuedAt: new Date() });
+      ids.push(task.id);
+    }
+
+    await pipeline.recover();
+    while (started.size < ids.length) await new Promise((resolve) => setTimeout(resolve, 5));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(ids.map((id) => started.get(id))).toEqual([1, 1, 1, 1]);
+    await pipeline.shutdown();
+  }, WIND_DOWN_TIMEOUT_MS);
 
   it("escalates them instead under the escalate policy, as before", async () => {
     reached = 0;

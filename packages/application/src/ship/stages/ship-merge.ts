@@ -14,7 +14,7 @@ import { messageOf } from "@application/shared/github.ts";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import { pushBranch } from "./deliver.ts";
 import { failureGist } from "@hardness/domain/ship";
-import { type CheckProgress, type FixDeps, activityLine, escalated, headOfWorktree, pushStop, resetTo, showPushed, subContext } from "./ship-fixes.ts";
+import { type CheckProgress, type FixDeps, activityLine, escalated, headOfWorktree, prHeadIsOurs, pushStop, resetTo, showPushed, subContext } from "./ship-fixes.ts";
 import { gatherPr } from "@application/review/stages/pr-review.ts";
 
 const SHA = /^[0-9a-f]{40,64}$/;
@@ -35,11 +35,22 @@ export interface MergeInput {
   /** Names the sub-runs. */
   label: string;
   pack: EvidencePack | null;
+  /** Keep a resolved merge the rounds could not finish on the card's branch, for Build to finish (Deliver's stacked moves): nothing is pushed. Off, the
+   *  branch goes back to its head as before. */
+  keepUnfinished?: boolean;
+}
+
+/** A resolved merge the rounds could not finish, kept on the card's branch: its commit, the base it merged, why, and what failed on it. */
+export interface NeedsBuild {
+  head: string;
+  base: string;
+  reason: string;
+  findings: Array<{ title: string; body: string }>;
 }
 
 export type MergeOutcome =
   | { ok: true; head: string; resolved: string[]; result: StageResult }
-  | { ok: false; result: StageResult };
+  | { ok: false; result: StageResult; needsBuild?: NeedsBuild };
 
 /** Merges `input.base` into the card's branch, resolving any conflict with the `addressing` pack; see the file's head. */
 export async function mergeRound(deps: FixDeps, context: StageContext, input: MergeInput): Promise<MergeOutcome> {
@@ -67,7 +78,7 @@ async function merge(deps: FixDeps, context: StageContext, input: MergeInput, li
   const before = await headOfWorktree(deps.git, run, wt);
   if (!before) return { ok: false, result: escalated("the worktree's head could not be read") };
   const remote = input.number === null ? null : await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
-  if (remote && remote !== before) return { ok: false, result: escalated(`someone pushed to the PR (${remote.slice(0, 7)}); the merge would start from an old head`, "head_moved") };
+  if (remote && !(await prHeadIsOurs(deps.git, run, wt, remote, before))) return { ok: false, result: escalated(`someone pushed to the PR (${remote.slice(0, 7)}); the merge would start from an old head`, "head_moved") };
 
   const fresh = deps.loop.fresh ? await deps.loop.fresh.make(wt, branch, `${context.runId}-merge-${input.label}`) : null;
   const work = fresh?.path ?? wt;
@@ -201,6 +212,33 @@ async function merge(deps: FixDeps, context: StageContext, input: MergeInput, li
     resolvedTree = (await git("rev-parse", `${after}^{tree}`)).stdout.trim();
   }
 
+  /** What failed on the merged tree, as Build reads it. */
+  const failuresOf = (r: StageResult | null): NeedsBuild["findings"] =>
+    ((r?.detail?.findings ?? r?.findings ?? []) as Array<{ title?: unknown; body?: unknown }>).map((f) => ({ title: String(f.title ?? "a check failed"), body: String(f.body ?? "") }));
+  /**
+   * The merge is resolved but the rounds could not finish it: what the merged code needs is new code, a new file, or more than a repair may touch (DISCOVER-307:
+   * part 2 added port methods that part 3's stores lack, and their storage needs a migration). With `keepUnfinished` the resolved merge stays on the card's
+   * branch and its base moves to the merged tip, so Build finishes it from there; nothing is pushed. Without it, or before anything was resolved, it stops as before.
+   */
+  const keepForBuild = async (why: StageResult, failed: NeedsBuild["findings"]): Promise<MergeOutcome> => {
+    if (!input.keepUnfinished || !resolution) return stop(why);
+    const head = resolution;
+    await git("merge", "--abort").catch(() => {});
+    // A repair round's own commits past the resolved merge are not kept: Build starts from the merge.
+    await resetTo(deps.git, run, work, head);
+    if (fresh) {
+      const back = await deps.loop.fresh!.bringBack(wt, fresh.path, branch, before);
+      if (!back.ok) return stop(escalated(`the merge could not be brought back to the card: ${postable(back.reason ?? "unknown", 300)}; nothing was pushed`));
+      await deps.loop.fresh!.remove(fresh.path);
+    }
+    await run("git", [...HOST_GIT, ...deps.git.at(wt), "update-ref", "-d", keptRef]).catch(() => {});
+    await run("git", [...HOST_GIT, ...deps.git.at(wt), "update-ref", BASE_REF, input.base.sha]);
+    if (conflicted.length > 0) await context.emit?.("card.conflicts_settled", { files: conflicted.slice(0, 200) }).catch(() => {});
+    const reason = postable(String(why.detail?.reason ?? why.detail?.error ?? "the merged tree needs more work"), 600);
+    const needs = { title: `merging ${input.base.name} needs more code`, body: `The machine merged ${input.base.name} (${input.base.sha.slice(0, 7)}) into the branch and resolved the conflicts, but the merged code needs more work: ${reason}` };
+    return { ok: false, result: why, needsBuild: { head, base: input.base.sha, reason, findings: [needs, ...failed] } };
+  };
+
   /** A repair round: the pack fixes what fails only on the merged tree (it is handed the failures and the checks to run first), then the gates, a new merge commit and the checks again. */
   const repairRound = async (failedChecks: StageResult, round: number): Promise<{ final: string; checked: StageResult } | { stop: StageResult }> => {
     const unread = await readPr();
@@ -267,7 +305,7 @@ async function merge(deps: FixDeps, context: StageContext, input: MergeInput, li
   while (checked.outcome === "fail" && rounds < MERGE_REPAIR_ROUNDS) {
     rounds++;
     const repaired = await repairRound(checked, rounds);
-    if ("stop" in repaired) return stop(repaired.stop);
+    if ("stop" in repaired) return keepForBuild(repaired.stop, failuresOf(checked));
     final = repaired.final;
     resolution = final;
     checked = repaired.checked;
@@ -275,10 +313,10 @@ async function merge(deps: FixDeps, context: StageContext, input: MergeInput, li
   if (checked.outcome === "escalated" && checked.detail?.red_on_base === true) {
     return stop(escalated(`${input.base.name} is red without this card: ${postable(String(checked.detail.reason ?? "its checks fail"), 300)}`, "env_broken", { red_on_base: true, base: input.base.sha, tests: checked.detail.tests ?? [] }));
   }
-  if (checked.outcome !== "pass") return stop(escalated(`the checks failed after merging ${input.base.name}${rounds > 0 ? ` and ${rounds} round${rounds === 1 ? "" : "s"} with the pack did not fix them` : ""}: ${failureGist(String(checked.detail?.error ?? checked.detail?.reason ?? checked.detail?.summary ?? checked.outcome), 300)}`, "other", { findings: checked.detail?.findings ?? checked.findings ?? [] }));
+  if (checked.outcome !== "pass") return keepForBuild(escalated(`the checks failed after merging ${input.base.name}${rounds > 0 ? ` and ${rounds} round${rounds === 1 ? "" : "s"} with the pack did not fix them` : ""}: ${failureGist(String(checked.detail?.error ?? checked.detail?.reason ?? checked.detail?.summary ?? checked.outcome), 300)}`, "other", { findings: checked.detail?.findings ?? checked.findings ?? [] }), failuresOf(checked));
 
   const remoteNow = input.number === null ? null : await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
-  if (remoteNow && remoteNow !== before) return stop(escalated(`someone pushed to the PR (${remoteNow.slice(0, 7)}) while the merge was checked; nothing was pushed`, "head_moved"));
+  if (remoteNow && remoteNow !== remote && !(await prHeadIsOurs(deps.git, run, wt, remoteNow, before))) return stop(escalated(`someone pushed to the PR (${remoteNow.slice(0, 7)}) while the merge was checked; nothing was pushed`, "head_moved"));
   if (fresh) {
     const back = await deps.loop.fresh!.bringBack(wt, fresh.path, branch, before);
     if (!back.ok) return stop(escalated(`the merge could not be brought back to the card: ${postable(back.reason ?? "unknown", 300)}; nothing was pushed`));

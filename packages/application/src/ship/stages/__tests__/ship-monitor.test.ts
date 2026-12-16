@@ -54,6 +54,8 @@ const pack = (risk: EvidencePack["risk"] = "low", commitSha = HEAD): EvidencePac
 
 const open = { merged: false, mergedSha: null, state: "open" as const, mergedAt: null };
 const merged = { merged: true, mergedSha: "m1", state: "closed" as const, mergedAt: "2026-11-04T12:30:00Z" };
+/** A ruleset that asks for a code owner's review: the machine then waits for the CODEOWNERS approvals. */
+const ownersRule = async () => ({ source: "ruleset" as const, approvals: 1, codeOwners: true });
 
 let stateDir: string;
 beforeEach(async () => {
@@ -139,7 +141,7 @@ describe("the release question (ship approval) after readiness", () => {
     expect(detail.checklist).toHaveLength(13);
     expect(detail.checklist.every((i) => i.ok)).toBe(true);
     expect(detail.evidence).toMatchObject({ commitSha: HEAD, risk: "high" });
-    expect(emitted.map(([kind]) => kind)).toEqual(["ship.ready", "ship.approval_needed"]);
+    expect(emitted.map(([kind]) => kind).filter((kind) => kind !== "stage.ship_waiting")).toEqual(["ship.ready", "ship.approval_needed"]);
   });
 
   it("never before readiness: a red CI keeps the watch waiting and opens nothing", async () => {
@@ -245,7 +247,21 @@ describe("the ship monitor", () => {
     let polls = 0;
     const { run, emitted } = setup({ prMerged: async () => (++polls < 3 ? open : merged) });
     await run();
-    expect(emitted).toEqual([["ship.ready", {}], ["ship.approval_needed", {}]]);
+    expect(emitted.filter(([kind]) => kind !== "stage.ship_waiting")).toEqual([["ship.ready", {}], ["ship.approval_needed", {}]]);
+  });
+
+  it("tells the card it is ready and a person merges, once while that holds", async () => {
+    let polls = 0;
+    const { run, emitted } = setup({ prMerged: async () => (++polls < 4 ? open : merged) });
+    await run();
+    expect(emitted.filter(([kind]) => kind === "stage.ship_waiting")).toEqual([["stage.ship_waiting", { ready: true, why: expect.stringContaining("a person merges it") }]]);
+  });
+
+  it("tells the card what it waits for while the PR is not ready", async () => {
+    let polls = 0;
+    const { run, emitted } = setup({ prFacts: async () => node({ isDraft: true }), prMerged: async () => (++polls < 3 ? open : merged) });
+    await run();
+    expect(emitted.filter(([kind]) => kind === "stage.ship_waiting")).toEqual([["stage.ship_waiting", { ready: false, why: expect.stringContaining("draft") }]]);
   });
 
   it("says neither when the machine merges at once", async () => {
@@ -289,6 +305,7 @@ describe("the ship monitor", () => {
     let reviews = 0;
     const { run, github, notes } = setup(
       {
+        reviewRule: ownersRule,
         prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }],
         prReviews: async () => (++reviews < 2 ? [] : [{ author: "Ana", state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }]),
       },
@@ -301,11 +318,31 @@ describe("the ship monitor", () => {
 
   it("names a team it cannot resolve as a blocker instead of passing it", async () => {
     const { run, notes } = setup(
-      { prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }], prReviews: async () => [], teamMembers: async () => Promise.reject(new Error("403")), prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged) },
+      { reviewRule: ownersRule, prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }], prReviews: async () => [], teamMembers: async () => Promise.reject(new Error("403")), prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged) },
       { policy: { autoMerge: "low" }, codeowners: "src/ @acme/core\n" },
     );
     await run();
     expect(notes.join("\n")).toMatch(/owner @acme\/core cannot be resolved/);
+  });
+
+  it("does not wait for CODEOWNERS when the repository's rules ask for no code owner's review, as GitHub does not", async () => {
+    for (const rule of [{ source: "ruleset" as const, approvals: 1, codeOwners: false }, { source: "none" as const }]) {
+      const { run, notes } = setup(
+        { reviewRule: async () => rule, prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }], teamMembers: async () => Promise.reject(new Error("404")) },
+        { policy: { autoMerge: "low" }, codeowners: "* @acme/missing-team\n" },
+      );
+      expect(await run()).toMatchObject({ outcome: "pass", detail: { ready: { head: HEAD } } });
+      expect(notes.join("\n")).not.toMatch(/cannot be resolved|no owner/);
+    }
+  });
+
+  it("waits for CODEOWNERS when the repository's rules cannot be read", async () => {
+    const { run, notes } = setup(
+      { reviewRule: async () => ({ source: "unreadable" as const, why: "403" }), prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }], prReviews: async () => [], prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged) },
+      { policy: { autoMerge: "low" }, codeowners: "src/ @ana\n" },
+    );
+    await run();
+    expect(notes.join("\n")).toMatch(/no owner of src\/a.ts approved \(@ana\)/);
   });
 
   it("returns at once for a PR the machine queued: the merge stage waits for the queue, the watch never asks to merge", async () => {
@@ -345,7 +382,7 @@ describe("the ship monitor", () => {
 
   it("turns a CODEOWNERS rule it will not match into an unresolved-owner blocker", async () => {
     const codeowners = `${"*a".repeat(17)} @ana\n`;
-    const { run, notes } = setup({ prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged), prFiles: async () => [{ path: "a.ts", additions: 1, deletions: 0 }] }, { policy: { autoMerge: "low" }, codeowners });
+    const { run, notes } = setup({ reviewRule: ownersRule, prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged), prFiles: async () => [{ path: "a.ts", additions: 1, deletions: 0 }] }, { policy: { autoMerge: "low" }, codeowners });
     await run();
     expect(notes.join("\n")).toMatch(/too complex to match/);
   });
@@ -367,6 +404,7 @@ describe("the ship monitor", () => {
     const { run, notes } = setup(
       {
         teamMembers,
+        reviewRule: ownersRule,
         prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }],
         prReviews: async () => [{ author: "ana", state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }],
         prMerged: async () => {
@@ -380,6 +418,45 @@ describe("the ship monitor", () => {
     await run();
     expect(teamMembers.mock.calls.length).toBe(2);
     expect(notes.join("\n")).toMatch(/no owner of src\/a.ts approved \(@acme\/core\)/);
+  });
+
+  it("moves a worktree still on the pack's commit to the PR's head before Evidence runs again: a head pushed from elsewhere never loops", async () => {
+    const OTHER = "c".repeat(40);
+    const world = loopWorld();
+    const moved = node({ commits: { nodes: [{ commit: { oid: OTHER, committedDate: "2026-11-03T10:00:00Z", statusCheckRollup: null } }] } } as never);
+    const { run } = review(world, { prFacts: async () => moved, prHeadSha: async () => OTHER }, [], { pack: pack("low", HEAD) });
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "head_moved" } });
+    expect(world.git.some((a) => a[0] === "fetch" && a.some((x) => x.includes("refs/heads/hardness/t1")))).toBe(true);
+    expect(world.git).toContainEqual(["reset", "--hard", "--quiet", OTHER]);
+  });
+
+  it("asks a person when the worktree cannot be moved to the PR's head, instead of sending the card round again", async () => {
+    const OTHER = "c".repeat(40);
+    const world = loopWorld();
+    const exec: typeof world.loop.exec = async (c, args) => (args.includes("fetch") ? { code: 1, stdout: "", stderr: "no network" } : world.loop.exec!(c, args));
+    const moved = node({ commits: { nodes: [{ commit: { oid: OTHER, committedDate: "2026-11-03T10:00:00Z", statusCheckRollup: null } }] } } as never);
+    const { run } = review({ ...world, loop: { ...world.loop, exec } }, { prFacts: async () => moved, prHeadSha: async () => OTHER }, [], { pack: pack("low", HEAD) });
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "other", reason: expect.stringContaining("could not be moved") } });
+  });
+
+  it("updates the PR's branch once when GitHub blocks it only on code scanning for a merge commit no scan ran on, and waits for the new scans", async () => {
+    const updatePrBranch = vi.fn(async () => {});
+    let polls = 0;
+    const { run, notes } = setup({ prFacts: async () => node({ mergeStateStatus: "BLOCKED" }), codeScanningStale: async () => true, updatePrBranch, prMerged: async () => (++polls < 4 ? open : merged) }, { policy: { autoMerge: "off" } });
+    await run();
+    expect(updatePrBranch.mock.calls).toEqual([["o/a", 3, HEAD]]);
+    expect(notes.join("\n")).toMatch(/updated from its base, so the scans run again/);
+  });
+
+  it("only waits on a merge GitHub blocks for anything else: the scans are fresh, or another item blocks too", async () => {
+    const updatePrBranch = vi.fn(async () => {});
+    let polls = 0;
+    const fresh = setup({ prFacts: async () => node({ mergeStateStatus: "BLOCKED" }), codeScanningStale: async () => false, updatePrBranch, prMerged: async () => (++polls < 3 ? open : merged) }, { policy: { autoMerge: "off" } });
+    await fresh.run();
+    polls = 0;
+    const draft = setup({ prFacts: async () => node({ mergeStateStatus: "BLOCKED", isDraft: true }), codeScanningStale: async () => true, updatePrBranch, prMerged: async () => (++polls < 3 ? open : merged) }, { policy: { autoMerge: "off" } });
+    await draft.run();
+    expect(updatePrBranch).not.toHaveBeenCalled();
   });
 
   it("escalates head_moved when the head is not the commit the pack shows", async () => {
@@ -594,6 +671,8 @@ function loopWorld(over: { fresh?: boolean; choices?: Record<string, string>; co
       head = a[3]!;
       return out();
     }
+    // A head pushed by someone else ("d…") is a commit the card does not hold: git says it is no ancestor.
+    if (a[0] === "merge-base" && a[1] === "--is-ancestor" && a[2] === "d".repeat(40)) return { code: 1, stdout: "", stderr: "" };
     if (a[0] === "diff" && a.includes("--name-only")) return out((over.changedFiles ?? "src/export.ts\n").split("\n").filter(Boolean).join("\0"));
     if (a[0] === "diff" && a.includes("--numstat")) return out((over.numstat ?? "3\t1\tsrc/export.ts\n").split("\n").filter(Boolean).join("\0"));
     return out();
@@ -1352,6 +1431,16 @@ describe("the review loop: CI and conflicts", () => {
     expect(world.runPack).not.toHaveBeenCalled();
   });
 
+  it("waits on a flake whose workflow is already running again, and spends no re-run on it (DISCOVER-308: GitHub answered 403 'This workflow is already running')", async () => {
+    const world = loopWorld({ choices: { event_class: "ci_flaky" } });
+    const busy = () => Promise.reject(new GitHubError("re-running the failed jobs of run 77 failed (403): This workflow is already running", 403));
+    const { run, github } = review(world, redPr({ rerunFailedJobs: busy }), []);
+    const result = await run();
+    expect(result.outcome).not.toBe("escalated");
+    expect(calls(github, "rerunFailedJobs")).toHaveLength(1);
+    expect((await loadCursor(stateDir, "t1"))!.ciReruns).toBe(0);
+  });
+
   it("rebases for a red CI classed base_moved, while the rebases allowed last", async () => {
     const world = loopWorld({ choices: { event_class: "base_moved" } });
     const { run } = review(world, redPr(), []);
@@ -1433,9 +1522,18 @@ describe("the review loop: CI and conflicts", () => {
 
   it("rebases onto the default branch GitHub names when no rebase is injected, not the one the user's checkout is on", async () => {
     const world = loopWorld();
-    const { run } = review({ ...world, loop: { ...world.loop, rebase: undefined } }, { prFacts: async () => node({ mergeable: "CONFLICTING" }), prMerged: async () => open, defaultBranch: async () => "trunk" }, []);
+    const { run } = review({ ...world, loop: { ...world.loop, rebase: undefined } }, { prFacts: async () => node({ mergeable: "CONFLICTING", baseRefName: "trunk" }), prMerged: async () => open, defaultBranch: async () => "trunk" }, []);
     await run();
     expect(world.git.some((a) => a.includes("fetch") && a[a.length - 1] === "trunk")).toBe(true);
+  });
+
+  it("merges the PR's own base into a PR aimed at another branch than the default one: rebasing onto the default branch moves nothing there", async () => {
+    const world = loopWorld();
+    const { run } = review(world, { prFacts: async () => node({ mergeable: "CONFLICTING", baseRefName: "task/parent" }), prMerged: async () => open, defaultBranch: async () => "main" }, []);
+    await run();
+    expect(world.rebase).not.toHaveBeenCalled();
+    expect(world.git.some((a) => a.includes("fetch") && a.some((x) => x.includes("refs/heads/task/parent")))).toBe(true);
+    expect(world.git.some((a) => a[0] === "merge" && a.includes("--no-commit"))).toBe(true);
   });
 
   it("asks a person when the rebase stops on a conflict", async () => {
@@ -1524,6 +1622,30 @@ describe("the review loop: what the security pass found", () => {
       await run();
       expect(world.decide).toHaveBeenCalled();
     }
+  });
+
+  it("takes a listed review bot's approval on the fix's own commit as the fix's approval, and only a listed one", async () => {
+    const bot = [{ author: "coderabbitai[bot]", state: "APPROVED", commitId: HEAD, at: "t", association: "NONE" }];
+    let polls = 0;
+    const listed = setup({ prReviews: async () => bot, prMerged: async () => (++polls < 3 ? open : merged) }, { policy: { autoMerge: "off" }, trustedBots: ["coderabbitai[bot]"] });
+    await saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "o/a", number: 3 }), fixRounds: 1 });
+    await listed.run();
+    expect(listed.notes.some((n) => n.includes("has no approval on it"))).toBe(false);
+    expect(listed.emitted.filter(([kind]) => kind === "stage.ship_waiting").at(-1)).toEqual(["stage.ship_waiting", { ready: true, why: expect.any(String) }]);
+
+    polls = 0;
+    const unlisted = setup({ prReviews: async () => bot, prMerged: async () => (++polls < 3 ? open : merged) }, { policy: { autoMerge: "off" } });
+    await saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "o/a", number: 3 }), fixRounds: 1 });
+    await unlisted.run();
+    expect(unlisted.notes.some((n) => n.includes(`the fix at ${HEAD.slice(0, 7)} has no approval on it`))).toBe(true);
+  });
+
+  it("never merges by itself on a review bot's approval alone: it is no person's look", async () => {
+    const bot = [{ author: "coderabbitai[bot]", state: "APPROVED", commitId: HEAD, at: "t", association: "NONE" }];
+    const { run, github } = setup({ prReviews: async () => bot, prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged) }, { policy: { autoMerge: "medium_when_review_required" }, trustedBots: ["coderabbitai[bot]"] });
+    await saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "o/a", number: 3 }), fixRounds: 1 });
+    await run();
+    expect(calls(github, "mergePr")).toEqual([]);
   });
 
   it("merges after a fix only with an approval on the fix's own commit", async () => {

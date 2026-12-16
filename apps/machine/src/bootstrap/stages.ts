@@ -951,7 +951,7 @@ export async function buildRealStages(
         }),
     }),
     // The merge (decided again on GitHub's facts at that moment).
-    shipping: mergeRunner({ git: Container.get(GIT), freezePort: Container.get(FREEZE), github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}), policies, evidence: { load: evidenceDeps.load }, truth: truth ?? null, stateDir: config.stateDir, ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}), get pollMs() {
+    shipping: mergeRunner({ git: Container.get(GIT), freezePort: Container.get(FREEZE), github, ...(githubWatch?.trustedBots ? { trustedBots: githubWatch.trustedBots } : {}), ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}), policies, evidence: { load: evidenceDeps.load }, truth: truth ?? null, stateDir: config.stateDir, ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}), get pollMs() {
         return config.shipPoll.intervalMs ?? FACTORY_DEFAULTS.ship.poll_minutes * 60_000;
       } }),
     // The retro, after the merge: its proposal waits at the same state for a person, and a card with nothing to learn closes by itself.
@@ -982,7 +982,7 @@ export async function buildRealStages(
       mergeRound: (context, input) => resolveConflicts!(context, { ...input, slug: input.slug }),
     });
   }
-  return { stubReason: null, compliance, docsDrift, real, resolveConflicts, verifyPack, reproduceChecks: reproduceFor, checksExec, proofRig, shipGateProbe: shipGateProbe({ git: Container.get(GIT), freezePort: Container.get(FREEZE), github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}), policies, evidence: { load: evidenceDeps.load }, stateDir: config.stateDir }), agentDeps: { ...(egress ? { egress } : {}), image: config.runnerImage, approvals, repoImages, imageSource, imageEvents, repoImageOf: async (repoPath: string, signal?: AbortSignal) => (await repoImages.ensure(repoPath, signal)).image, credentials, sandbox: (run: SandboxRun) => Container.get(SANDBOX).runSandbox(run), stateDir: config.stateDir, worktreesDir: config.worktreesDir, policies } };
+  return { stubReason: null, compliance, docsDrift, real, resolveConflicts, verifyPack, reproduceChecks: reproduceFor, checksExec, proofRig, shipGateProbe: shipGateProbe({ git: Container.get(GIT), freezePort: Container.get(FREEZE), github, ...(githubWatch?.trustedBots ? { trustedBots: githubWatch.trustedBots } : {}), ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}), policies, evidence: { load: evidenceDeps.load }, stateDir: config.stateDir }), agentDeps: { ...(egress ? { egress } : {}), image: config.runnerImage, approvals, repoImages, imageSource, imageEvents, repoImageOf: async (repoPath: string, signal?: AbortSignal) => (await repoImages.ensure(repoPath, signal)).image, credentials, sandbox: (run: SandboxRun) => Container.get(SANDBOX).runSandbox(run), stateDir: config.stateDir, worktreesDir: config.worktreesDir, policies } };
 }
 
 /** Packs on demand (`POST /runs`): on whenever agents are, off (undefined, the route's 503) only

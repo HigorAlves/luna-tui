@@ -11,7 +11,7 @@ import { BY_HAND, TRUSTED, awaitingAnswer, isTrustedComment, noReplyReason } fro
 import { PrReplyAnswer, type EvidencePack, type Risk, type ShipContext, type ShipEventClass, type TaskState, eventClassOf } from "@hardness/contracts";
 
 import { type GitPort, type RebaseResult } from "@application/shared/ports/git.ts";
-import { HOST_GIT, isBranchName, isTrustedBot, readableComment } from "@hardness/domain/shared";
+import { HOST_GIT, isBranchName, isTrustedBot, readableComment, withoutCategory } from "@hardness/domain/shared";
 import { mergeRound } from "./ship-merge.ts";
 import type { ProcessPort } from "@application/shared/ports/process.ts";
 
@@ -25,7 +25,7 @@ import { Fence, FencedError, isFenced } from "@application/ops/fence.ts";
 import { onePassOf } from "@application/github/routed-github.ts";
 import { TrackedPass } from "../tracked-pass.ts";
 import { type Self, isSelf, readSelf, selfOf } from "@hardness/domain/shared";
-import { type ReviewRequirement, type ReviewRule, approvedOnHead, approversOnHead, objectionOnPr, reviewRequirement } from "@hardness/domain/shared";
+import { type ReviewRequirement, type ReviewRule, approvedOnHead, approversOnHead, codeOwnersRequired, objectionOnPr, reviewRequirement } from "@hardness/domain/shared";
 import { fromGraphQl } from "@hardness/domain/github";
 import { type GitHub, type PrActivity, type PrReview, messageOf } from "@application/shared/github.ts";
 import type { FreezeSource } from "../freeze.ts";
@@ -47,6 +47,9 @@ import { type TruthSink, commentIntentTruth, eventClassTruth, fixScopeTruth } fr
 import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, activityLine, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, pushStop, restampPack, selfUnknownStop, subContext, transientStop, transientThrow } from "./ship-fixes.ts";
 
 /** Merge rounds (a conflict the addressing pack resolves) per watch, before a conflict is a person's. */
+/** GitHub's answer to a re-run of a workflow that runs already. */
+const WORKFLOW_RUNNING = /this workflow is already running/i;
+
 export const MERGE_ROUNDS_MAX = 2;
 
 const DAY_MS = 86_400_000;
@@ -144,7 +147,7 @@ export interface ShipFacts {
   releaseOwners: string[];
 }
 
-export type ShipFactsDeps = Pick<ShipMonitorDeps, "github" | "policies" | "evidence" | "readCodeowners" | "freeze" | "stack" | "git" | "freezePort">;
+export type ShipFactsDeps = Pick<ShipMonitorDeps, "github" | "policies" | "evidence" | "readCodeowners" | "freeze" | "stack" | "git" | "freezePort" | "trustedBots">;
 
 const defaultReadCodeowners = (github: GitHub) => async (slug: string, baseRef: string): Promise<string | null> => {
   for (const path of CODEOWNERS_PATHS) {
@@ -224,22 +227,27 @@ export async function readShipFacts(deps: ShipFactsDeps, context: StageContext, 
   } catch (error) {
     codeownersError = messageOf(error);
   }
-  const owners = await (codeownersError ? Promise.reject(new Error(codeownersError)) : ownersOf(codeownersText)).catch((error: unknown) => ({ missing: [], unresolved: [`CODEOWNERS could not be checked: ${messageOf(error)}`] }));
+  const rule: ReviewRule = await deps.github.reviewRule(slug, pr.baseRef).catch((error: unknown): ReviewRule => ({ source: "unreadable", why: messageOf(error) }));
+  // GitHub enforces CODEOWNERS only when the rules ask for a code owner's review: a file it does not enforce (or whose team does not exist) blocks nothing.
+  const owners = !codeOwnersRequired(rule)
+    ? null
+    : await (codeownersError ? Promise.reject(new Error(codeownersError)) : ownersOf(codeownersText)).catch((error: unknown) => ({ missing: [], unresolved: [`CODEOWNERS could not be checked: ${messageOf(error)}`] }));
   // The machine's own logins: an approval or an objection by one of them is never a look. A set that cannot be read: no approval counts (fail closed).
   const me = await readSelf(deps.github);
   const reviewList = await reviewsOf().catch(() => []);
   const packStale = cursor.unstacked !== undefined && pack !== null && !(Date.parse(pack.at) > Date.parse(cursor.unstacked.at));
   const onHead = approvedOnHead(reviewList, head, me);
   const objection = objectionOnPr(reviewList, me);
-  // After a fix the loop made, the approval that counts is the merge rule's own: an owner, member or collaborator (not the machine) on the head.
-  const fixApproval = cursor.fixRounds > 0 ? { approved: onHead } : null;
+  // After a fix the loop made, the approval that counts is an owner's, member's or collaborator's (not the machine's) on the head, or a listed review bot's. A bot's
+  // approval settles only this item: it is never the look that lets the machine merge by itself (`approvedOnHead` without bots, above).
+  const bots = deps.trustedBots ? await deps.trustedBots().catch((): readonly string[] => []) : [];
+  const fixApproval = cursor.fixRounds > 0 ? { approved: onHead || approvedOnHead(reviewList, head, me, bots) } : null;
   // Is a review required here, and is a good one on the head? Facts only: the repository's rules, GitHub's own answer, CODEOWNERS at the base ref.
   // GitHub's REVIEW_REQUIRED is kept with the base it was seen on: a retargeted PR is under another branch's rules, so it is forgotten.
   const seenOn = cursor.reviewRequiredSeen === true ? pr.baseRef : cursor.reviewRequiredSeen ? cursor.reviewRequiredSeen.base : null;
   if (pr.reviewDecision === "REVIEW_REQUIRED") cursor.reviewRequiredSeen = { base: pr.baseRef };
   else if (seenOn === pr.baseRef) cursor.reviewRequiredSeen = { base: pr.baseRef };
   else delete cursor.reviewRequiredSeen;
-  const rule: ReviewRule = await deps.github.reviewRule(slug, pr.baseRef).catch((error: unknown): ReviewRule => ({ source: "unreadable", why: messageOf(error) }));
   const review = reviewRequirement({ rule, seenRequired: cursor.reviewRequiredSeen !== undefined, owners: codeownersText ? parseCodeownersChecked(codeownersText).rules : null, paths });
   // The stack: waiting for a parent, or a PR aimed at some other branch than the default. A parent that cannot be read counts as not merged (it waits).
   let stack: MergeReadinessInput["stack"];
@@ -310,6 +318,13 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       await context.note?.(text).catch(() => {});
     };
     const fence = deps.fence ?? new Fence();
+    // What the card says the watch waits for: said again by each watch (an earlier watch's word is not this one's), and only when it changes.
+    let waitSaid: string | null = null;
+    const waiting = async (ready: boolean, why: string) => {
+      if (waitSaid === `${ready}|${why}`) return;
+      waitSaid = `${ready}|${why}`;
+      await context.emit?.("stage.ship_waiting", { ready, why }).catch(() => {});
+    };
     // The card's line for the long work of a poll (a rebase, a fix round); each poll clears it when it ends.
     const line = activityLine(context);
     /** The base of the PR as the poll read it: the branch a conflict's rebase goes onto. */
@@ -516,7 +531,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         const drafted = read;
         if (!drafted?.success) return { result: escalated(`a question needs a person: no usable answer was drafted: ${quoted(thread)}`, "other", { fault: "unknown", options: [BY_HAND] }) };
         if (carriesSecret(drafted.data.reply)) return { result: escalated(SECRET_REASON, "other", { fault: "unknown", options: [BY_HAND] }) };
-        const text = postable(drafted.data.reply);
+        const text = postable(withoutCategory(drafted.data.reply));
         if (drafted.data.confidence < REPLY_MIN_CONFIDENCE || !text) return { result: escalated(`a question needs a person: the drafted answer is not confident enough: ${quoted(thread)}`, "other", { fault: "unknown", options: [BY_HAND] }) };
         try {
           // A reply never resolves the thread: the reviewer does.
@@ -833,6 +848,14 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         try {
           await gh.rerunFailedJobs(slug, runIds[0]!);
         } catch (error) {
+          // The workflow runs again already (a re-run someone started, or jobs still running): the watch waits for its answer, and this re-run is not spent
+          // (DISCOVER-308 escalated on GitHub's 403 "This workflow is already running").
+          if (WORKFLOW_RUNNING.test(messageOf(error))) {
+            cursor.ciReruns--;
+            await saveCursor(deps.stateDir, task.id, cursor);
+            await note("CI is red and looks like a flake; its workflow is already running again, so the watch waits for it");
+            return {};
+          }
           return { result: escalated(`CI looks like a flake but the re-run failed: ${postable(messageOf(error), 300)}`, "env_broken", { fault: "environment", options: ["run the watch again: the failed jobs are re-run"] }) };
         }
         await note("CI is red and looks like a flake: the failed jobs run again");
@@ -874,7 +897,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
      */
     const mergeInstead = async (baseBranch: string | null, conflicts: string[], pack: EvidencePack | null, why: string): Promise<Outcome | { failed: string } | null> => {
       const wt = task.worktreePath;
-      if (!loop || !wt || !baseBranch || !isBranchName(baseBranch) || conflicts.length === 0) return null;
+      if (!loop || !wt || !baseBranch || !isBranchName(baseBranch)) return null;
       const run = runOf();
       const fetched = await run("git", [...HOST_GIT, ...deps.git.at(wt), "fetch", "--quiet", "--no-tags", "--end-of-options", "origin", `+refs/heads/${baseBranch}:refs/remotes/origin/${baseBranch}`]);
       if (fetched.code !== 0) return null;
@@ -889,7 +912,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       }
       cursor.merges = (cursor.merges ?? 0) + 1;
       await saveCursor(deps.stateDir, task.id, cursor);
-      await note(`${why}; merging ${baseBranch} instead, the conflicts in ${conflicts.slice(0, 5).join(", ")} resolved by the addressing pack`);
+      await note(conflicts.length > 0 ? `${why}; merging ${baseBranch} instead, the conflicts in ${conflicts.slice(0, 5).join(", ")} resolved by the addressing pack` : `${why}; merging ${baseBranch} in, its conflicts resolved by the addressing pack`);
       const out = await mergeRound(fixDeps(), context, { slug, number, base: { sha: tip, name: baseBranch }, label: String(cursor.merges), pack });
       // A merge that did not land leaves the person the same question as before, with why the merge did not answer it.
       if (!out.ok && out.result.detail?.escalation !== "head_moved") return { failed: plain(String(out.result.detail?.reason ?? "the merge did not land"), 300) };
@@ -1059,6 +1082,19 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const run = runOf();
       const local = await headOfWorktree(deps.git, run, wt);
       if (!local || local !== head) return { result: escalated("the worktree is not at the PR's head; the branch is not rebased", "head_moved") };
+      // A PR aimed at another branch (a stacked PR whose base GitHub locked) conflicts with that branch, which GitHub compares it with: rebasing onto the
+      // default branch moves nothing there. That base is merged in, its conflicts resolved, as the merge round does after a stopped rebase.
+      const defaultName = await gh.defaultBranch(slug).catch(() => null);
+      if (prBase && defaultName && prBase !== defaultName) {
+        await line.say(`Merging ${prBase}`);
+        const why = `the PR conflicts with its base ${prBase}`;
+        const merged = await mergeInstead(prBase, [], pack, why);
+        if (merged && !("failed" in merged)) {
+          if (!merged.result) cursor.conflictFails = 0;
+          return merged;
+        }
+        return await failedRound(afterMerge(why, merged));
+      }
       cursor.rebases++;
       await saveCursor(deps.stateDir, task.id, cursor);
       // The default branch is GitHub's answer for the slug, never the branch the user's checkout is on.
@@ -1144,6 +1180,32 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       return { moved: true };
     };
 
+    /** GitHub blocks the merge and nothing else does: code scanning may wait for results on a merge commit no scan ran on (the base moved after the scans), and
+     *  no workflow runs again until the branch changes. Then GitHub's Update branch, at this head and once for it, starts the scans on a new merge commit. */
+    const updateForStaleScan = async (mergeState: string, head: string | null, blockers: readonly string[]): Promise<void> => {
+      if (mergeState !== "BLOCKED" || blockers.length !== 1 || !head || cursor.scanUpdatedAt === head) return;
+      if ((await gh.codeScanningStale(slug, number).catch(() => null)) !== true) return;
+      cursor.scanUpdatedAt = head;
+      await saveCursor(deps.stateDir, task.id, cursor);
+      const failed = await gh.updatePrBranch(slug, number, head).then(() => null, (error: unknown) => messageOf(error));
+      await note(failed === null
+        ? "GitHub blocks the merge on code scanning results for a merge commit no scan ran on: the PR's branch was updated from its base, so the scans run again"
+        : `GitHub blocks the merge on code scanning results for a merge commit no scan ran on, and updating the branch from its base failed: ${plain(failed, 200)}`);
+    };
+
+    /** Fetches the PR's branch and resets the worktree to its head; true once the worktree is there. */
+    const followPrHead = async (wt: string, branch: string, head: string): Promise<boolean> => {
+      if (!isBranchName(branch)) return false;
+      const run = runOf();
+      const fetched = await run("git", [...HOST_GIT, ...deps.git.at(wt), "fetch", "--quiet", "--no-tags", "--end-of-options", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
+      if (fetched.code !== 0) return false;
+      if ((await run("git", [...HOST_GIT, ...deps.git.at(wt), "cat-file", "-e", `${head}^{commit}`])).code !== 0) return false;
+      await resetTo(deps.git, run, wt, head);
+      const now = await headOfWorktree(deps.git, run, wt);
+      if (now === head) await note(`the worktree follows the PR's head (${head.slice(0, 7)}), pushed from outside the machine`);
+      return now === head;
+    };
+
     /** One poll: a result that ends the watch, or null to look again. */
     const poll = async (): Promise<StageResult | null> => {
       const state = await gh.prMerged(slug, number);
@@ -1167,6 +1229,16 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         // The board's view of this poll: the checklist and the merge rule's answer, saved with the cursor below.
         cursor.view = viewSnapshot(facts, now().toISOString());
         if (pack && head && pack.commitSha !== head) {
+          // Evidence makes the pack at the worktree's head: a worktree still on the pack's commit while the PR moved (a push from elsewhere) would give the
+          // same pack again, and the card would go round. It is moved to the PR's head first; what it holds is the pack's commit, already on GitHub.
+          const wt = task.worktreePath;
+          const local = wt ? await headOfWorktree(deps.git, runOf(), wt) : null;
+          if (wt && task.branch && local === pack.commitSha && !(await followPrHead(wt, task.branch, head))) {
+            return {
+              outcome: "escalated",
+              detail: { escalation: "other", reason: `the PR head moved to ${head.slice(0, 7)} outside the machine, and the card's worktree (${local.slice(0, 7)}) could not be moved to it, so Evidence would show the old commit`, options: [] },
+            };
+          }
           return {
             outcome: "escalated",
             detail: { escalation: "head_moved", reason: `the PR head moved after the evidence pack (${pack.commitSha.slice(0, 7)} → ${head.slice(0, 7)}): Evidence runs again`, options: [] },
@@ -1312,15 +1384,20 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
           };
         } else if (!readiness.ready) {
           const text = blockersText(readiness.blockers);
+          await updateForStaleScan(pr.mergeState, head, readiness.blockers);
+          await waiting(false, text);
           if (text !== cursor.lastBlockers) {
             cursor.lastBlockers = text;
             await note(`waiting: ${text}`);
           }
-        } else if (cursor.lastBlockers !== readiness.reason) {
-          cursor.lastBlockers = readiness.reason;
+        } else {
           // Ready, but not for the machine to merge: a person has to.
-          await context.emit?.("ship.approval_needed", {}).catch(() => {});
-          await note(readiness.reason);
+          await waiting(true, readiness.reason);
+          if (cursor.lastBlockers !== readiness.reason) {
+            cursor.lastBlockers = readiness.reason;
+            await context.emit?.("ship.approval_needed", {}).catch(() => {});
+            await note(readiness.reason);
+          }
         }
         await saveCursor(deps.stateDir, task.id, cursor);
       }
@@ -1330,7 +1407,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     /** A poll that was stopped is undone where nothing came of it: what it had only meant to do is still to do, and what was settled or went out stays so. */
     const undo = async (was: ShipCursor): Promise<void> => {
       const { seen, since } = cursor;
-      if (tracked.did("replyToThread", "commentOnIssue", "resolveThread", "rerunFailedJobs", "push", "retargetPr", "updatePrBody", "updateComment", "markPrReady") === 0) cursor = { ...was, seen, since };
+      if (tracked.did("replyToThread", "commentOnIssue", "resolveThread", "rerunFailedJobs", "push", "retargetPr", "updatePrBody", "updateComment", "markPrReady", "updatePrBranch") === 0) cursor = { ...was, seen, since };
       if (tracked.did("rerunFailedJobs") === 0) cursor.ciReruns = was.ciReruns;
       if (tracked.did("push") === 0) Object.assign(cursor, { rebases: was.rebases, merges: was.merges, mergeTip: was.mergeTip, conflictFails: was.conflictFails, stackRebases: was.stackRebases });
       if (tracked.did("rerunFailedJobs", "push") === 0) Object.assign(cursor, { ciKey: was.ciKey, ciCycled: was.ciCycled, stackGone: was.stackGone });

@@ -442,7 +442,12 @@ describe("retry loops", () => {
     const start = at("verifying", { retries: { ...NO_RETRIES, total: IMPLEMENTER_CAP } });
     const step = transition(start, fail);
     expect(step.state).toBe("escalated");
-    expect(step.reason).toMatch(/implementer used all 6 runs/);
+    expect(step.reason).toMatch(/implementer used all 10 runs/);
+  });
+
+  it("gives a card 10 Build runs before a person decides: a stack's Verify round trips count too, and 6 ran out on base failures alone (DISCOVER-307)", () => {
+    expect(IMPLEMENTER_CAP).toBe(10);
+    expect(transition(at("verifying", { retries: { ...NO_RETRIES, total: 9 } }), fail).state).toBe("implementing");
   });
 
   it("re-runs the implementer when its own run fails, within the budget", () => {
@@ -878,6 +883,13 @@ describe("awaiting_ship and reviewing_memory hold a running stage or an open gat
       expect(transition(at(state), { type: "stage_done", outcome: "pass", merged: true })).toMatchObject({ state: "reviewing_memory", effect: { kind: "run", stage: "reviewing_memory" } });
     }
     expect(transition(at("delivering"), { type: "stage_done", outcome: "pass" })).toMatchObject({ state: "ci_watch" });
+  });
+  it("a Deliver whose merge onto the parent's new tip needs code goes back to Build, counted like a CI round (DISCOVER-307)", () => {
+    const back = transition(at("delivering"), { type: "stage_done", outcome: "fail", rebuild: true });
+    expect(back).toMatchObject({ state: "implementing", effect: { kind: "run", stage: "implementing" }, retries: { ci: 1 } });
+    const third = transition(at("delivering", { retries: { ...NO_RETRIES, ci: 2 } }), { type: "stage_done", outcome: "fail", rebuild: true });
+    expect(third).toMatchObject({ state: "escalated", resumeTo: "implementing" });
+    expect(transition(at("delivering"), { type: "stage_done", outcome: "fail" })).toMatchObject({ state: "escalated", reason: "deliver failed", resumeTo: "delivering" });
   });
   it("shipping that is not ready hands the card back to the watch", () => {
     expect(transition(at("shipping"), { type: "stage_done", outcome: "fail", notReady: true })).toMatchObject({ state: "awaiting_ship", effect: { kind: "run", stage: "awaiting_ship" } });

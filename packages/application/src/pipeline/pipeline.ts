@@ -1210,6 +1210,7 @@ export class Pipeline {
     const [approvals, slices, rated] = [by(cards.approvals), by(cards.slices), by(cards.rated)];
     const watched = new Map(cards.watches.map((watch) => [watch.taskId, watch.checks]));
     const activities = new Map(cards.activities.map((row) => [row.taskId, row]));
+    const waits = new Map(cards.shipWaits.map((row) => [row.taskId, row]));
     const running = new Map(cards.running.map((row) => [row.taskId, row.startedAt]));
     const built = new Set(cards.built);
     const known = new Map(cards.tasks.map((task) => [task.id, task]));
@@ -1229,8 +1230,11 @@ export class Pipeline {
               rated: new Set((rated.get(id) ?? []).map((row) => row.sha)),
               activity: activities.get(id) ?? null,
               running: running.get(id) ?? null,
+              building: task.state === "implementing",
+              shipping: task.state === "awaiting_ship",
+              shipWait: waits.get(id) ?? null,
             })
-          : { criteriaDone: 0, criteriaTotal: 0, buildPhase: null, activity: null, evidenceSummary: null, evidenceThumbs: [], failedCheck: null };
+          : { criteriaDone: 0, criteriaTotal: 0, buildPhase: null, activity: null, shipWait: null, runningSince: null, evidenceSummary: null, evidenceThumbs: [], failedCheck: null };
         return [id, { lastRun: null, gate: null, hold: null, plan: plans.get(id) ?? NO_PLAN, refs: refs.get(id) ?? NO_REFS, card }];
       }),
     );
@@ -2428,6 +2432,10 @@ export class Pipeline {
       const { design: _dropped, ...rest } = response;
       response = Object.keys(rest).length > 0 ? rest : undefined;
     }
+    // A person approving a stopped card with locked test files named has approved changing them: the scope check takes their change as approved from now on.
+    // Only plain relative test paths; anything else is dropped. Written with the move, so a decision that does not go through leaves no unlock.
+    const unlock = escalated && wanted === "approved" && Array.isArray(response?.unlockTests) ? unlockablePaths(response.unlockTests) : [];
+    const unlockRows = unlock.length > 0 ? [{ kind: "tests.unlocked", payload: { files: unlock, by: "person" } }] : [];
     const designRows = atBudget ? [{ kind: "design.budget_reset", payload: { reason: "a person approved the card past its spent design budget" } }, ...(response?.design === "off" ? [{ kind: "design.card_off", payload: { reason: "a person turned design off for this card" } }] : [])] : [];
     // A person approving a plan made after Build already ran has decided the card builds that plan: its Build counts from a fresh budget.
     // Otherwise the runs spent on the old plan (and its bounces) escalate the new one before it starts, and the stronger model's one run is burnt.
@@ -2444,7 +2452,8 @@ export class Pipeline {
       await this.store.updateTask(id, { card: { ...card, ceiling: { ...(card.ceiling ?? {}), grants: [...(card.ceiling?.grants ?? []), granted] } } });
       await this.log(id, "budget.granted", { usd: granted.usd, spentUsd: granted.spentUsd, ceilingUsd: limitOf(this.budget.taskUsd, { ...(cardOf(before).ceiling ?? {}), grants: [...(cardOf(before).ceiling?.grants ?? []), granted] }).limitUsd, by: "person" });
     }
-    const moved = await this.decideNow(id, wanted, reason, response, { ...options, ...(designRows.length > 0 ? { record: designRows } : {}) }).catch(async (error) => {
+    const record = [...designRows, ...unlockRows];
+    const moved = await this.decideNow(id, wanted, reason, response, { ...options, ...(record.length > 0 ? { record } : {}) }).catch(async (error) => {
       // The decision did not go through (a stale gate): the grant goes with it.
       if (granted) await this.store.updateTask(id, { card: cardOf(before) });
       throw error;
@@ -2563,11 +2572,11 @@ export class Pipeline {
       };
     }
     // The release question (the watch asks it after readiness): a High-risk card ships, when the repo asks two people of a High-risk plan, only on the word
-    // of someone who is none of the plan's approvers and, when the gate names release owners, one of them. Team handles cannot be checked here: the name is an attestation. Nothing a model wrote picks them.
+    // of someone who is none of the plan's approvers. The gate's release owners are checked only for an approval read on GitHub: the board is the harness owner's. Nothing a model wrote picks them.
     const release = task.state === "awaiting_ship" && task.route !== "review" ? (await this.approvals(id)).find((a) => a.kind === "awaiting_ship" && a.decision === null && a.requested.gate === "ship_approval") : undefined;
     if (release && decision === "sent_back") throw new TransitionError(task, { type: "sent_back" });
     if (release && decision === "approved") {
-      await this.checkReleaseApprover(task, release, approver);
+      await this.checkReleaseApprover(task, release, approver, "board");
       if (typeof release.requested.head === "string") answered = { ...answered, head: release.requested.head };
     }
     if (approver) answered = { ...answered, approver };
@@ -3153,11 +3162,12 @@ export class Pipeline {
   /** Who may answer a High-risk release question, from the board or from GitHub: someone other than the plan's approvers where the repo asks two people of a High-risk
    *  plan (`plan.approvers.high` above 1), and one of the release owners the gate names. With one operator (the default) the person who approved the plan approves the release.
    *  Throws when `approver` may not. Team handles cannot be checked here: the name is an attestation. */
-  private async checkReleaseApprover(task: TaskRow, release: ApprovalRow, approver: string | undefined): Promise<void> {
+  private async checkReleaseApprover(task: TaskRow, release: ApprovalRow, approver: string | undefined, from: "board" | "github"): Promise<void> {
     if (release.requested.risk !== "high" && task.evidence?.risk !== "high") return;
     const id = task.id;
     const separate = (await this.policyFor(task.repoPath)).factory.plan.approvers.high > 1;
-    const owners = Array.isArray(release.requested.releaseOwners) ? release.requested.releaseOwners.map(String) : [];
+    // The board is the harness owner's own: the gate's release owners name who else may approve, on GitHub, and a board approval needs no name.
+    const owners = from === "github" && Array.isArray(release.requested.releaseOwners) ? release.requested.releaseOwners.map(String) : [];
     if (!separate && owners.length === 0) return;
     if (!approver) throw new ApproverRequiredError(id, "ship", separate ? 2 : 1);
     if (separate) {
@@ -3175,7 +3185,7 @@ export class Pipeline {
     if (typeof gate.requested.head === "string" && gate.requested.head !== seen.head) return;
     for (const login of seen.approvedBy) {
       try {
-        await this.checkReleaseApprover(task, gate, login);
+        await this.checkReleaseApprover(task, gate, login, "github");
       } catch (error) {
         if (error instanceof ApproverRequiredError || error instanceof SameApproverError || error instanceof NotReleaseOwnerError) continue;
         throw error;
@@ -3294,7 +3304,8 @@ export class Pipeline {
     for (const task of stuck) {
       const run = resumable.get(task.id);
       if (task.queued) {
-        await this.schedule(task.id, task.state);
+        // A fill pass (a Ship watch starts one at once) may have claimed it already.
+        if (!this.loops.has(task.id)) await this.schedule(task.id, task.state);
       } else if (run) {
         const controller = this.reserveSlot(task.id, task.state);
         await this.log(task.id, "stage.reattached", { stage: task.state, container: run.containerId }, run.id);
@@ -3392,9 +3403,12 @@ export class Pipeline {
         maxPerStage: this.maxPerStage,
         repoCaps: await this.repoCaps(),
         excludeRepos: await this.reposOverMonth(),
-        excludeTasks: new Set([...(await this.heldByUsage()), ...(await this.heldByProject())]),
+        // A card with a loop already is never claimed: recover() schedules a parked card while it still reads queued:true.
+        excludeTasks: new Set([...(await this.heldByUsage()), ...(await this.heldByProject()), ...this.loops.keys()]),
       });
       if (!claimed) return;
+      // recover() may have started it while the claim was in flight: a second loop would drive the same card twice.
+      if (this.loops.has(claimed.id)) continue;
       // shutdown() may have begun while this pass awaited the claim: put the task back, its
       // place kept, rather than start a stage nothing will stop (shutdown stops the loops it saw).
       if (this.stopping) {
@@ -3852,6 +3866,8 @@ export class Pipeline {
                 ...(await this.loopCap(id, stage, result)),
                 // The merge that did not happen because the PR is not ready; a fix that changed what a scenario shows (media from a new browser run).
                 ...(stage === "shipping" && result.detail?.notReady === true ? { notReady: true as const } : {}),
+                // Deliver kept a merge onto the card's new base that needs code of the card's: Build writes it, as for a red CI (DISCOVER-307).
+                ...(stage === "delivering" && result.outcome === "fail" && result.detail?.rebuild === true ? { rebuild: true as const } : {}),
                 ...(shippedEarly ? { merged: true as const } : {}),
                 // The retro has something for a person (rules, prompt updates, graph misses): it waits for an answer; otherwise the card closes.
                 ...(stage === "reviewing_memory" && result.outcome === "pass" && result.detail?.rules != null ? { proposals: true as const } : {}),
@@ -4389,6 +4405,14 @@ export class Pipeline {
     // Reverted already, on an earlier test change of the same card: a second revert has nothing to undo (git answers "nothing to commit").
     const commit = verifying.outputCommit;
     if ((await this.events(id)).some((e) => e.kind === "tests.reverted" && e.payload.commit === commit)) return null;
+    // A commit not on the card's branch has nothing to undo: a reviewer's commit Verify kept off the branch, or one a rebuilt branch left behind
+    // (DISCOVER-308 escalated on git's "bad object"). Only a sure "not on the branch" skips it; a head git cannot read reverts as before.
+    const head = this.git.headCommit ? await this.git.headCommit(task.worktreePath).catch(() => null) : null;
+    const onBranch = head && this.git.isAncestor ? await this.git.isAncestor(task.worktreePath, commit, head).catch(() => null) : null;
+    if (onBranch === false) {
+      await this.log(id, "tests.revert_skipped", { commit, stageRunId: verifying.id, reason: "the commit is not on the card's branch" });
+      return null;
+    }
     try {
       await this.revertCommit(task.worktreePath, verifying.outputCommit);
       await this.log(id, "tests.reverted", { commit: verifying.outputCommit, stageRunId: verifying.id });
@@ -4552,6 +4576,8 @@ export class Pipeline {
         event.payload.stage === "ci_watch" ||
         // A card sent back from the browser run is handed that run's own findings, not the last Verify pass's.
         (event.payload.stage === "e2e" && event.payload.status === "failed") ||
+        // Deliver kept a merge that needs code: its findings say what (DISCOVER-307).
+        (event.payload.stage === "delivering" && (event.payload.detail as { rebuild?: unknown } | undefined)?.rebuild === true) ||
         (event.payload.stage === "implementing" && event.payload.status === "failed"),
     );
     // A card sent back from the design sign-off is handed the gate's open design findings and the person's note, when that answer is newer than anything above.
@@ -4741,6 +4767,8 @@ export class Pipeline {
       // A request that names scenarios and no file: the tests the tests commit tagged for those scenarios (a scenario named next to a file is only context).
       if (named.length === 0) for (const id of scenarioIdsIn(String(request ?? ""))) for (const t of pairs) if (t.scenario === id) unlocked.add(t.file);
     });
+    // Test files a person unlocked when approving a stopped card.
+    for (const e of events) if (e.kind === "tests.unlocked" && Array.isArray(e.payload.files)) for (const file of e.payload.files) if (typeof file === "string") unlocked.add(file);
     const approved = (await this.store.listApprovals(id)).findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
     const plan = Plan.safeParse(approved?.requested.plan);
     const planned = plan.success ? plan.data.steps.flatMap((step) => step.touchpoints) : (Array.isArray(approved?.requested.slices) ? approved.requested.slices : []).flatMap((slice) => (Array.isArray(objectOf(slice)?.touchpoints) ? (objectOf(slice)!.touchpoints as unknown[]).map(String) : []));
@@ -5141,6 +5169,12 @@ function refuseCycles(orders: ReadonlyArray<{ ref: string; dependsOnRefs?: strin
     done.add(ref);
   };
   for (const ref of refs.keys()) visit(ref, []);
+}
+
+/** The test files a person may unlock by name: plain relative paths of test files, at most 50; anything else is dropped. */
+export function unlockablePaths(given: readonly unknown[]): string[] {
+  const paths = given.filter((p): p is string => typeof p === "string").map((p) => p.trim());
+  return [...new Set(paths.filter((p) => p.length > 0 && p.length <= 500 && !p.startsWith("/") && !p.split("/").includes("..") && looksLikeTestPath(p)))].slice(0, 50);
 }
 
 /** Whether an escalation's gate is Build's spent budget: the pipeline's own check (`budget.spent`) or the tests step's (`budgetSpent`). */

@@ -89,6 +89,29 @@ describe("mergeRunner (shipping)", () => {
     expect(github.prMerged).toHaveBeenCalledTimes(4);
   });
 
+  it("hands a merge GitHub holds for a check or scan still running back to the watch, as not ready: it merges once the result is in", async () => {
+    for (const said of ["merging o/a#3 failed (405): Required status check \"build\" is expected.", "merging o/a#3 failed (405): Required status checks are pending."]) {
+      const { run, github } = await wire({ github: { mergePr: async () => { throw new Error(said); } } });
+      expect(await run(context)).toMatchObject({ outcome: "fail", detail: { notReady: true, reason: expect.stringContaining(said.slice(-30)) } });
+      expect(github.mergePr).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("updates the PR's branch from its base when GitHub waits for scan results of a merge commit no workflow will run on, so the scans run again", async () => {
+    const updatePrBranch = vi.fn(async () => {});
+    const said = "merging o/a#3 failed: Code scanning is waiting for results from Trivy for the commits 07bd7a8 or 97119d7.";
+    const { run } = await wire({ github: { mergePr: async () => { throw new Error(said); }, updatePrBranch } });
+    expect(await run(context)).toMatchObject({ outcome: "fail", detail: { notReady: true, reason: expect.stringContaining("updated from its base") } });
+    expect(updatePrBranch).toHaveBeenCalledWith("a/b", 3, expect.stringMatching(/^[0-9a-f]{40}$/));
+  });
+
+  it("only waits for a required status check that has not reported yet: nothing is pushed", async () => {
+    const updatePrBranch = vi.fn(async () => {});
+    const { run } = await wire({ github: { mergePr: async () => { throw new Error("merging o/a#3 failed (405): Required status check \"build\" is expected."); }, updatePrBranch } });
+    expect(await run(context)).toMatchObject({ outcome: "fail", detail: { notReady: true } });
+    expect(updatePrBranch).not.toHaveBeenCalled();
+  });
+
   it("escalates once a merge has failed twice, resuming at shipping", async () => {
     const { run, github } = await wire({ github: { mergePr: async () => { throw new Error("405 not allowed"); } } });
     expect(await run(context)).toMatchObject({ outcome: "escalated", detail: { escalation: "other", reason: expect.stringContaining("failed twice") } });

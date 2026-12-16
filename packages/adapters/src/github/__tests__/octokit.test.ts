@@ -408,6 +408,50 @@ describe("OctokitGitHub", () => {
     expect(fork.calls.map((c) => c[0])).toEqual(["pulls.get", "repos.get", "pulls.merge"]);
   });
 
+  it("reports the merge when GitHub deleted the head branch itself (delete branch on merge), or the delete fails", async () => {
+    const allowed = { allow_squash_merge: true, allow_merge_commit: true, allow_rebase_merge: true };
+    const head = { head: { ref: "bug/x", repo: { full_name: "o/a" } } };
+    const gone = stub({ "pulls.get": head, "repos.get": allowed, "pulls.merge": { sha: "m".repeat(40) }, "git.deleteRef": Object.assign(new Error("Reference does not exist"), { status: 422 }) });
+    expect(await gone.github.mergePr("o/a", 7)).toEqual({ merged: true, sha: "m".repeat(40) });
+    const refused = stub({ "pulls.get": head, "repos.get": allowed, "pulls.merge": {}, "git.deleteRef": Object.assign(new Error("Resource not accessible"), { status: 403 }) });
+    expect(await refused.github.mergePr("o/a", 7)).toEqual({ merged: true, sha: null });
+  });
+
+  it("calls code scanning stale when its results on the PR's merge ref are all for older merge commits, and says nothing it cannot read", async () => {
+    const ANALYSES = "GET /repos/{owner}/{repo}/code-scanning/analyses";
+    const pr = { merge_commit_sha: "07bd7a8", head: { ref: "b", repo: { full_name: "o/a" } } };
+    expect(await stub({ "pulls.get": pr, [ANALYSES]: [{ commit_sha: "0e970b2" }, { commit_sha: "a6e69f4" }] }).github.codeScanningStale("o/a", 7)).toBe(true);
+    expect(await stub({ "pulls.get": pr, [ANALYSES]: [{ commit_sha: "07bd7a8" }] }).github.codeScanningStale("o/a", 7)).toBe(false);
+    expect(await stub({ "pulls.get": pr, [ANALYSES]: [] }).github.codeScanningStale("o/a", 7)).toBeNull();
+    expect(await stub({ "pulls.get": pr, [ANALYSES]: Object.assign(new Error("Advanced Security must be enabled"), { status: 403 }) }).github.codeScanningStale("o/a", 7)).toBeNull();
+    const asked = stub({ "pulls.get": pr, [ANALYSES]: [] });
+    await asked.github.codeScanningStale("o/a", 7);
+    expect(asked.calls.find((c) => c[0] === ANALYSES)![1]).toMatchObject({ ref: "refs/pull/7/merge" });
+  });
+
+  it("updates a PR's branch from its base only at the head the machine read: GitHub refuses once it moved", async () => {
+    const ROUTE = "PUT /repos/{owner}/{repo}/pulls/{pull_number}/update-branch";
+    const ok = stub({ [ROUTE]: { message: "Updating pull request branch." } });
+    await ok.github.updatePrBranch("o/a", 7, "abc123");
+    expect(ok.calls.find((c) => c[0] === ROUTE)![1]).toEqual({ owner: "o", repo: "a", pull_number: 7, expected_head_sha: "abc123" });
+    const moved = stub({ [ROUTE]: Object.assign(new Error("expected head sha didn't match current head ref."), { status: 422 }) });
+    await expect(moved.github.updatePrBranch("o/a", 7, "abc123")).rejects.toThrow(/422/);
+  });
+
+  it("merges a stacked PR through the asynchronous merge endpoint, which GitHub requires for one, at the same head", async () => {
+    const allowed = { allow_squash_merge: true, allow_merge_commit: true, allow_rebase_merge: true };
+    const head = { head: { ref: "task/a", repo: { full_name: "o/a" } } };
+    const stacked = Object.assign(new Error("Merging stacked PRs via this endpoint is not supported. Use the asynchronous merge endpoint instead."), { status: 403 });
+    const ASYNC = "PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge-async";
+    const merged = stub({ "pulls.get": head, "repos.get": allowed, "pulls.merge": stacked, [ASYNC]: { status: "merged", details: { message: "merged", sha: "m".repeat(40) } }, "git.deleteRef": {} });
+    expect(await merged.github.mergePr("o/a", 7, { sha: "abc123", method: "squash" })).toEqual({ merged: true, sha: "m".repeat(40) });
+    expect(merged.calls.find((c) => c[0] === ASYNC)![1]).toMatchObject({ owner: "o", repo: "a", pull_number: 7, sha: "abc123", merge_method: "squash", merge_action: "default" });
+    const queued = stub({ "pulls.get": head, "repos.get": allowed, "pulls.merge": stacked, [ASYNC]: { status: "enqueued", details: { message: "added to the merge queue" } } });
+    expect(await queued.github.mergePr("o/a", 7)).toEqual({ queued: true });
+    const failed = stub({ "pulls.get": head, "repos.get": allowed, "pulls.merge": stacked, [ASYNC]: { status: "failed", details: { message: "Head branch was modified" } } });
+    await expect(failed.github.mergePr("o/a", 7)).rejects.toThrow(/Head branch was modified/);
+  });
+
   it("merges the way the repo allows: squash first, then a merge commit, then rebase", async () => {
     const methodOf = async (settings: Record<string, unknown> | Error) => {
       const { github, calls } = stub({ "pulls.get": { head: { ref: "f", repo: { full_name: "them/a" } } }, "repos.get": settings, "pulls.merge": {} });

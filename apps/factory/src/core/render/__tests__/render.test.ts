@@ -772,6 +772,8 @@ describe("renderPrompt", () => {
     // Addressing has no `git grep`, and may run on eve: the line names no command and no tool (NEW-4, NEW-2 lane D).
     expect(machineLine(merge)).toContain("search the files for lines that start with seven `<` or seven `>` characters");
     expect(machineLine(merge)).not.toContain("git grep");
+    // A resolution that leaves the merged code needing more work still resolves: the machine's checks and Build do that work (DISCOVER-307).
+    expect(machineLine(merge)).toContain("Do not stop because the merged code needs more work in other files");
     expect(render([thread("merge-fix", "machine")])).toContain("Thread `merge-fix` is a request from the machine");
     expect(render([thread("ci", "ci")])).toContain("Thread `ci` is a request from the machine");
     // The CI fix goes through the same guard as a review fix: the line says so, or the model reads the thread as open to any file (NEW-2).

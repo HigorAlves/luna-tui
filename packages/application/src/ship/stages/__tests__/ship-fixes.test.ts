@@ -43,6 +43,8 @@ function setup(over: { addressed?: StageResult; commit?: boolean; checks?: Stage
       head = a[3]!;
       return ok();
     }
+    // A head pushed by someone else is a commit the card does not hold: git says it is no ancestor.
+    if (a[0] === "merge-base" && a[1] === "--is-ancestor" && over.remote && a[2] === over.remote) return { code: 1, stdout: "", stderr: "" };
     if (a[0] === "merge-base") return ok();
     if (a[0] === "diff" && a.includes("--name-only")) return ok((over.names ?? "src/export.ts\nsrc/other.ts\n").split("\n").filter(Boolean).join("\0"));
     if (a[0] === "diff" && a.includes("--numstat")) return ok("");
@@ -187,6 +189,14 @@ describe("a fix round on the shipped PR", () => {
     expect(out).toMatchObject({ ok: false, result: { detail: { reason: expect.stringContaining("a bug in the rename") } } });
     expect(bad.resets()).toEqual([N, B]);
     expect(bad.pushed()).toEqual([]);
+  });
+
+  it("says the review of the fix did not run, and asks to run the watch again, when the reviewer gave no usable answer", async () => {
+    const broken = setup({ verifying: { outcome: "fail", detail: { error: "OUTPUT_SCHEMA_NOT_FULFILLED: The agent could not produce a result matching the requested schema.", runFailed: true } } });
+    const out = await fixRound(broken.deps, broken.context, broken.input({ scope: "re_verify_partial" }));
+    expect(out).toMatchObject({ ok: false, result: { outcome: "escalated", detail: { escalation: "env_broken", watchRetry: true, reason: expect.stringContaining("OUTPUT_SCHEMA_NOT_FULFILLED") } } });
+    expect(JSON.stringify(out)).not.toMatch(/found a problem/);
+    expect(broken.pushed()).toEqual([]);
   });
 
   it("does not push when the head moved after the checks ran, or the PR's head moved under it", async () => {

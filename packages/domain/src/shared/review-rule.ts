@@ -1,6 +1,6 @@
 // Whether the repository itself requires a review before a PR merges, and whether a review that counts is on the head. Pure scripts over
 // GitHub's facts; nothing a PR comment, a review body or a model says reaches them. An unreadable rule is not a rule: it means manual.
-import { TRUSTED_ASSOCIATIONS } from "./trust.ts";
+import { TRUSTED_ASSOCIATIONS, isTrustedBot } from "./trust.ts";
 import { type CodeownersRule, requiredOwners } from "./codeowners.ts";
 import { type Self, isSelf, selfOf } from "./self.ts";
 
@@ -23,6 +23,10 @@ export function reviewRequirement(input: { rule: ReviewRule; seenRequired: boole
   return { required: false };
 }
 
+/** Whether the merge waits for the CODEOWNERS approvals. GitHub enforces CODEOWNERS only through a ruleset or protection that asks for a code owner's
+ *  review, so the machine does the same. Rules it cannot read: it waits (fail closed). */
+export const codeOwnersRequired = (rule: ReviewRule): boolean => rule.source === "unreadable" || (rule.source !== "none" && rule.codeOwners);
+
 /** Only these author associations are the repository's own people. */
 const TRUSTED = TRUSTED_ASSOCIATIONS;
 
@@ -37,18 +41,19 @@ export interface ReviewOf {
 type Me = Self | string | null;
 const meOf = (me: Me): Self => (typeof me === "string" ? selfOf([me]) : (me ?? selfOf([])));
 
-/** The logins whose approval counts: each one's latest verdict is APPROVED, given on the head commit, by an owner, member or collaborator who is none of the machine's own logins. Oldest first. Own logins that are not known count nothing (fail closed). */
-export function approversOnHead(reviews: ReviewOf[], head: string | null, me: Me): string[] {
+/** The logins whose approval counts: each one's latest verdict is APPROVED, given on the head commit, by an owner, member or collaborator who is none of the machine's own logins,
+ *  or by one of `bots` (the review bots a person listed). Oldest first. Own logins that are not known count nothing (fail closed). */
+export function approversOnHead(reviews: ReviewOf[], head: string | null, me: Me, bots: readonly string[] = []): string[] {
   const self = meOf(me);
   if (head === null || self.size === 0) return [];
   const latest = new Map<string, ReviewOf>();
   for (const r of reviews) if (r.author && (r.state === "APPROVED" || r.state === "CHANGES_REQUESTED" || r.state === "DISMISSED")) latest.set(r.author.toLowerCase(), r);
-  return [...latest.values()].filter((r) => r.state === "APPROVED" && r.commitId === head && TRUSTED.has(r.association ?? "") && !isSelf(self, r.author)).map((r) => r.author!);
+  return [...latest.values()].filter((r) => r.state === "APPROVED" && r.commitId === head && (TRUSTED.has(r.association ?? "") || isTrustedBot(r.author!, bots)) && !isSelf(self, r.author)).map((r) => r.author!);
 }
 
-/** An approval counts only when it is its author's latest verdict, given on the head commit, by an owner, member or collaborator who is none of the machine's own logins. */
-export function approvedOnHead(reviews: ReviewOf[], head: string | null, me: Me): boolean {
-  return approversOnHead(reviews, head, me).length > 0;
+/** An approval counts only when it is its author's latest verdict, given on the head commit, by an owner, member or collaborator who is none of the machine's own logins (or one of `bots`). */
+export function approvedOnHead(reviews: ReviewOf[], head: string | null, me: Me, bots: readonly string[] = []): boolean {
+  return approversOnHead(reviews, head, me, bots).length > 0;
 }
 
 /** The one body that counts as a release approval in a PR comment: `/ship`, nothing else, in any case. The machine opens PRs under the token's own login, and GitHub never
