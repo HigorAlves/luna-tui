@@ -11,6 +11,10 @@ const KNOWN: ReadonlySet<string> = new Set(CARD_EVENT_NAMES);
 /** The names a row a stage reported (`stage.<kind>`) may carry: only facts a stage knows. A stage never says a card was approved, merged, closed, rejected or archived. */
 export const STAGE_REPORTS: ReadonlySet<string> = new Set(["pr.opened", "build.checkpoint", "ship.event", "ship.ready", "ship.approval_needed", "evidence.published", "verify.findings", "ci.status", "evidence.media_ready", "evidence.stale"]);
 
+/** The events that change what a ticket's card shows without changing its row: what the running stage does, what the Ship watch waits for, Build's step.
+ *  Each moves the ticket's place in the stream (its `seq`), so a client resuming from before it reads the card again. */
+export const CARD_FACT_KINDS: ReadonlySet<string> = new Set(["stage.activity", "stage.ship_waiting", "stage.slice.committed", "stage.slice.green", "stage.slice.red"]);
+
 /** The stage whose run is the Build panel's. */
 const BUILD = "implementing";
 

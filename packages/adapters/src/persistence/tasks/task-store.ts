@@ -10,7 +10,7 @@ import { type ChangeLog, type Tx, noChangeLog } from "@hardness/application/task
 import { Refusal, idTaken } from "@hardness/application/tickets";
 import type { BatchRow, ClaimOptions, StreamChange, TaskUsage, DecideApprovalInput, CardRows, GlanceRows, InsertStageRunInput, NewTaskRow, RecordEventInput, TaskStore, TaskTx, UpdateStageRunInput } from "@hardness/application/tasks";
 import { type ApprovalRow, type ArtifactRow, type EventRow, type StageRunRow, type TaskRow, TaskNotFoundError } from "@hardness/domain/tasks";
-import { NO_RETRIES } from "@hardness/domain/tasks";
+import { CARD_FACT_KINDS, NO_RETRIES } from "@hardness/domain/tasks";
 import { entityChangesSince, streamPosition } from "./stream-store.ts";
 import { ApprovalEntity, ArtifactEntity, EventEntity, StageRunEntity, TaskEntity } from "../schemas.ts";
 import { deleteChildren } from "../tickets/planner-store.ts";
@@ -374,7 +374,7 @@ export class PgTaskStore implements TaskStore {
           await manager.save(ApprovalEntity, manager.create(ApprovalEntity, input));
         },
         recordEvent(input: RecordEventInput) {
-          return manager.save(EventEntity, manager.create(EventEntity, input));
+          return recordWithCard(manager, input);
         },
         listStageRuns(taskId) {
           return manager.find(StageRunEntity, { where: { taskId }, order: { startedAt: "ASC" } });
@@ -593,6 +593,13 @@ export class PgTaskStore implements TaskStore {
   }
 
   recordEvent(input: RecordEventInput): Promise<EventRow> {
-    return this.db.manager.save(EventEntity, this.db.manager.create(EventEntity, input));
+    return CARD_FACT_KINDS.has(input.kind) ? this.db.transaction((manager) => recordWithCard(manager, input)) : this.db.manager.save(EventEntity, this.db.manager.create(EventEntity, input));
   }
+}
+
+/** Stores an event; one that changes what the card shows moves the task's place in the stream too (the seq trigger stamps a new one), in the same transaction. */
+async function recordWithCard(manager: EntityManager, input: RecordEventInput): Promise<EventRow> {
+  const row = await manager.save(EventEntity, manager.create(EventEntity, input));
+  if (CARD_FACT_KINDS.has(input.kind)) await manager.query("update tasks set seq = nextval('task_seq') where id = $1", [input.taskId]);
+  return row;
 }

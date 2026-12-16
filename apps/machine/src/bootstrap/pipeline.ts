@@ -37,7 +37,7 @@ import { plannerSettingsOf, plannerValues } from "@hardness/application/tickets"
 import { shippedStream } from "@hardness/application/ship";
 import { SlaClocks } from "@hardness/application/inbox";
 import { ThreadReplies } from "@hardness/application/slack";
-import type { EventRow } from "@hardness/domain/tasks";
+import { CARD_FACT_KINDS, type EventRow } from "@hardness/domain/tasks";
 import { GITHUB_HOST } from "@hardness/domain/projects";
 import { repoKindOf } from "@hardness/domain/pipeline";
 import { ticketStores } from "./areas/tickets.ts";
@@ -71,9 +71,6 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     metricsTimer.unref();
   }
 
-
-  /** The events that change what a ticket's card shows without moving its state: what the running stage does, what the Ship watch waits for, Build's step. */
-  const CARD_FACT_KINDS: ReadonlySet<string> = new Set(["stage.activity", "stage.ship_waiting", "stage.slice.committed", "stage.slice.green", "stage.slice.red"]);
 
   /** Streams each logged event, plus the whole task whenever its state (or its Jira link), or what its card shows, may have changed. */
   function publish(event: EventRow): void {
