@@ -2,8 +2,8 @@
 **/dist
 apps/factory/.eve-agents*
 .git
-apps/board
 apps/site
+apple
 fixtures
 docs
 infra
