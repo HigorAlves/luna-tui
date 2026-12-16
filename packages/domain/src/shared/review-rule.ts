@@ -23,6 +23,10 @@ export function reviewRequirement(input: { rule: ReviewRule; seenRequired: boole
   return { required: false };
 }
 
+/** Whether the merge waits for the CODEOWNERS approvals. GitHub enforces CODEOWNERS only through a ruleset or protection that asks for a code owner's
+ *  review, so the machine does the same. Rules it cannot read: it waits (fail closed). */
+export const codeOwnersRequired = (rule: ReviewRule): boolean => rule.source === "unreadable" || (rule.source !== "none" && rule.codeOwners);
+
 /** Only these author associations are the repository's own people. */
 const TRUSTED = TRUSTED_ASSOCIATIONS;
 

@@ -54,6 +54,8 @@ const pack = (risk: EvidencePack["risk"] = "low", commitSha = HEAD): EvidencePac
 
 const open = { merged: false, mergedSha: null, state: "open" as const, mergedAt: null };
 const merged = { merged: true, mergedSha: "m1", state: "closed" as const, mergedAt: "2026-11-04T12:30:00Z" };
+/** A ruleset that asks for a code owner's review: the machine then waits for the CODEOWNERS approvals. */
+const ownersRule = async () => ({ source: "ruleset" as const, approvals: 1, codeOwners: true });
 
 let stateDir: string;
 beforeEach(async () => {
@@ -289,6 +291,7 @@ describe("the ship monitor", () => {
     let reviews = 0;
     const { run, github, notes } = setup(
       {
+        reviewRule: ownersRule,
         prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }],
         prReviews: async () => (++reviews < 2 ? [] : [{ author: "Ana", state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }]),
       },
@@ -301,11 +304,31 @@ describe("the ship monitor", () => {
 
   it("names a team it cannot resolve as a blocker instead of passing it", async () => {
     const { run, notes } = setup(
-      { prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }], prReviews: async () => [], teamMembers: async () => Promise.reject(new Error("403")), prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged) },
+      { reviewRule: ownersRule, prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }], prReviews: async () => [], teamMembers: async () => Promise.reject(new Error("403")), prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged) },
       { policy: { autoMerge: "low" }, codeowners: "src/ @acme/core\n" },
     );
     await run();
     expect(notes.join("\n")).toMatch(/owner @acme\/core cannot be resolved/);
+  });
+
+  it("does not wait for CODEOWNERS when the repository's rules ask for no code owner's review, as GitHub does not", async () => {
+    for (const rule of [{ source: "ruleset" as const, approvals: 1, codeOwners: false }, { source: "none" as const }]) {
+      const { run, notes } = setup(
+        { reviewRule: async () => rule, prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }], teamMembers: async () => Promise.reject(new Error("404")) },
+        { policy: { autoMerge: "low" }, codeowners: "* @acme/missing-team\n" },
+      );
+      expect(await run()).toMatchObject({ outcome: "pass", detail: { ready: { head: HEAD } } });
+      expect(notes.join("\n")).not.toMatch(/cannot be resolved|no owner/);
+    }
+  });
+
+  it("waits for CODEOWNERS when the repository's rules cannot be read", async () => {
+    const { run, notes } = setup(
+      { reviewRule: async () => ({ source: "unreadable" as const, why: "403" }), prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }], prReviews: async () => [], prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged) },
+      { policy: { autoMerge: "low" }, codeowners: "src/ @ana\n" },
+    );
+    await run();
+    expect(notes.join("\n")).toMatch(/no owner of src\/a.ts approved \(@ana\)/);
   });
 
   it("returns at once for a PR the machine queued: the merge stage waits for the queue, the watch never asks to merge", async () => {
@@ -345,7 +368,7 @@ describe("the ship monitor", () => {
 
   it("turns a CODEOWNERS rule it will not match into an unresolved-owner blocker", async () => {
     const codeowners = `${"*a".repeat(17)} @ana\n`;
-    const { run, notes } = setup({ prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged), prFiles: async () => [{ path: "a.ts", additions: 1, deletions: 0 }] }, { policy: { autoMerge: "low" }, codeowners });
+    const { run, notes } = setup({ reviewRule: ownersRule, prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged), prFiles: async () => [{ path: "a.ts", additions: 1, deletions: 0 }] }, { policy: { autoMerge: "low" }, codeowners });
     await run();
     expect(notes.join("\n")).toMatch(/too complex to match/);
   });
@@ -367,6 +390,7 @@ describe("the ship monitor", () => {
     const { run, notes } = setup(
       {
         teamMembers,
+        reviewRule: ownersRule,
         prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }],
         prReviews: async () => [{ author: "ana", state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }],
         prMerged: async () => {

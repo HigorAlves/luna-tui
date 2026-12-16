@@ -25,7 +25,7 @@ import { Fence, FencedError, isFenced } from "@application/ops/fence.ts";
 import { onePassOf } from "@application/github/routed-github.ts";
 import { TrackedPass } from "../tracked-pass.ts";
 import { type Self, isSelf, readSelf, selfOf } from "@hardness/domain/shared";
-import { type ReviewRequirement, type ReviewRule, approvedOnHead, approversOnHead, objectionOnPr, reviewRequirement } from "@hardness/domain/shared";
+import { type ReviewRequirement, type ReviewRule, approvedOnHead, approversOnHead, codeOwnersRequired, objectionOnPr, reviewRequirement } from "@hardness/domain/shared";
 import { fromGraphQl } from "@hardness/domain/github";
 import { type GitHub, type PrActivity, type PrReview, messageOf } from "@application/shared/github.ts";
 import type { FreezeSource } from "../freeze.ts";
@@ -224,7 +224,11 @@ export async function readShipFacts(deps: ShipFactsDeps, context: StageContext, 
   } catch (error) {
     codeownersError = messageOf(error);
   }
-  const owners = await (codeownersError ? Promise.reject(new Error(codeownersError)) : ownersOf(codeownersText)).catch((error: unknown) => ({ missing: [], unresolved: [`CODEOWNERS could not be checked: ${messageOf(error)}`] }));
+  const rule: ReviewRule = await deps.github.reviewRule(slug, pr.baseRef).catch((error: unknown): ReviewRule => ({ source: "unreadable", why: messageOf(error) }));
+  // GitHub enforces CODEOWNERS only when the rules ask for a code owner's review: a file it does not enforce (or whose team does not exist) blocks nothing.
+  const owners = !codeOwnersRequired(rule)
+    ? null
+    : await (codeownersError ? Promise.reject(new Error(codeownersError)) : ownersOf(codeownersText)).catch((error: unknown) => ({ missing: [], unresolved: [`CODEOWNERS could not be checked: ${messageOf(error)}`] }));
   // The machine's own logins: an approval or an objection by one of them is never a look. A set that cannot be read: no approval counts (fail closed).
   const me = await readSelf(deps.github);
   const reviewList = await reviewsOf().catch(() => []);
@@ -239,7 +243,6 @@ export async function readShipFacts(deps: ShipFactsDeps, context: StageContext, 
   if (pr.reviewDecision === "REVIEW_REQUIRED") cursor.reviewRequiredSeen = { base: pr.baseRef };
   else if (seenOn === pr.baseRef) cursor.reviewRequiredSeen = { base: pr.baseRef };
   else delete cursor.reviewRequiredSeen;
-  const rule: ReviewRule = await deps.github.reviewRule(slug, pr.baseRef).catch((error: unknown): ReviewRule => ({ source: "unreadable", why: messageOf(error) }));
   const review = reviewRequirement({ rule, seenRequired: cursor.reviewRequiredSeen !== undefined, owners: codeownersText ? parseCodeownersChecked(codeownersText).rules : null, paths });
   // The stack: waiting for a parent, or a PR aimed at some other branch than the default. A parent that cannot be read counts as not merged (it waits).
   let stack: MergeReadinessInput["stack"];
