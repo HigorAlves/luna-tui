@@ -71,6 +71,7 @@ By hand, run `pnpm start`. It builds the stage images, then starts Postgres and 
 | `make up` | Build the stage images and start Postgres + the machine (pnpm start); `make update` takes the newest commit first |
 | `make down` | Stop the machine and Postgres, keeping their data |
 | `make board` | Build the board and link it into herdr |
+| `make app-run` | Build the macOS app (Luna, the notch) and launch it. `make help` lists the other `app-*` targets |
 
 ## Docs
 
@@ -81,6 +82,7 @@ By hand, run `pnpm start`. It builds the stage images, then starts Postgres and 
 | [docs/configuration.md](../docs/configuration.md) | Every environment variable |
 | [docs/api.md](../docs/api.md) | HTTP routes and an example session |
 | [docs/contributing.md](../docs/contributing.md) | Running the checks, opening a PR |
+| [docs/notch/README.md](../docs/notch/README.md) | Luna, the macOS notch app in `apple/` |
 
 Packages (`@hardness/*`), env vars (`HARDNESS_MACHINE_URL`) and `~/.config/hardness/` still say `hardness`. Renaming them is a separate change. The product name is Luna TUI.
 

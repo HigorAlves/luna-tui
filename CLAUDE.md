@@ -28,6 +28,10 @@ The machine keeps Jira, Slack and the PR loops. Luna Notch is their client ([RFC
 
 Delete the TUI (`apps/board`), or anything that exists only for it, only after the user confirms (RFC 0015, B8). Until then it keeps working. No new feature goes into `apps/board`.
 
+## The macOS app
+
+`apple/` is Luna, the macOS notch app (Swift, Xcode). Its rules and map are in `apple/CLAUDE.md`, its docs in `docs/notch/`, its design studies in `docs/design/`. Build and test it with the root Makefile's `make app-*` targets. The `luna` mod and the Codex bridge are in `tools/plugins/luna/` and `tools/plugins/luna-codex/`. App releases come from tags (`scripts/release/`, `docs/notch/RELEASING.md`), and only commits that change the app's paths count.
+
 ## Where things are
 
 `docs/architecture.md` explains the pipeline, the hexagonal layout and how packs run on each runtime; `docs/configuration.md` lists every variable and credential; `docs/contributing.md` has the checks to run before a PR (`pnpm turbo run typecheck test build`, `pnpm boundaries`); `docs/runbooks/` the procedures (upgrading a model); `docs/rfcs/` the designs, each with notes on what was built.
