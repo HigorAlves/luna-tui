@@ -906,6 +906,15 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
      * stops pushes nothing and asks a person, and the next run tries again. A parent the card was just given (`pending`) is rebased onto the same way, and the
      * PR is retargeted to it once the branch is pushed.
      */
+    /** Aims the PR at a branch. GitHub locks the base of a PR that is part of one of its own stacks (422): the branch already holds what it must,
+     *  so the lock is noted and the card goes on, its PR aimed where it was. Any other failure stays a failure. */
+    const retarget = async (to: string): Promise<void> => {
+      await gh.retargetPr(slug, number, to).catch(async (error: unknown) => {
+        if (!/part of a stack/i.test(messageOf(error))) throw error;
+        await note(`the PR stays aimed at its old base: GitHub locks the base of a PR that is part of a stack, so it was not moved to ${to}`);
+      });
+    };
+
     const watchStack = async (sf: NonNullable<ShipFacts["stack"]>, prBase: string, head: string, pack: EvidencePack | null, classes: ShipEventClass[]): Promise<Outcome> => {
       const stack = deps.stack!;
       const defaultBranch = sf.defaultBranch;
@@ -977,7 +986,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         const done = await settled(run, local, "the branch is moved onto the default branch");
         if (done.result) return done;
         // The PR is retargeted only now that the branch no longer carries the parent's commits on its head: a failed move leaves it aimed at the parent.
-        if (defaultBranch && prBase !== defaultBranch) await gh.retargetPr(slug, number, defaultBranch);
+        if (defaultBranch && prBase !== defaultBranch) await retarget(defaultBranch);
         // The PR's own section, without the stacked line.
         const current = await gh.prFacts(slug, number).catch(() => null);
         if (current) {
@@ -1006,7 +1015,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         // For a parent just given: only once the branch is on it and pushed does the PR aim there, and may what waited for it start.
         const landed = async (): Promise<void> => {
           if (!sf.pending) return;
-          if (prBase !== sf.parent.branch) await gh.retargetPr(slug, number, sf.parent.branch);
+          if (prBase !== sf.parent.branch) await retarget(sf.parent.branch);
           await stack.restacked?.(task.id);
         };
         await line.say(`Rebasing onto ${sf.parent.branch}`);

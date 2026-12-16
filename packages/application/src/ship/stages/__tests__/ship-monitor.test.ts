@@ -2265,7 +2265,7 @@ describe("a parent that changed or merged (wave 15)", () => {
 
   describe("a card put on another card's branch while both PRs are open", () => {
     /** The card still targets the default branch and records no base of its own: `lineUp` gave it a parent a moment ago. */
-    function putOn(over: { rebaseOk?: boolean; adoptOk?: boolean; parent?: "open" | "merged" } = {}) {
+    function putOn(over: { rebaseOk?: boolean; adoptOk?: boolean; parent?: "open" | "merged"; stackLocked?: boolean } = {}) {
       const world = loopWorld();
       const did: string[] = [];
       let pending = true;
@@ -2285,7 +2285,11 @@ describe("a parent that changed or merged (wave 15)", () => {
       const answers: Partial<GitHub> = {
         prFacts: async () => node({ baseRefName: last ? "main" : base, body }),
         prMerged: async () => (++polls < 3 ? open : ((last = true), merged)),
-        retargetPr: async (_s, _n, to) => { did.push(`retarget ${to}`); base = to; },
+        retargetPr: async (_s, _n, to) => {
+          did.push(`retarget ${to}`);
+          if (over.stackLocked) throw new Error(`retargeting o/a#3 to ${to} failed (422): Validation Failed: {"message":"Cannot change the base branch because the pull request is part of a stack."}`);
+          base = to;
+        },
         updatePrBody: async () => {},
       };
       return { ...review(world, answers, [], { stack, task: { title: "t", description: "", criteria: [] } }), world, did };
@@ -2296,6 +2300,13 @@ describe("a parent that changed or merged (wave 15)", () => {
       await t.run();
       expect(t.did).toEqual(["adopt task/p1", "rebase", "retarget task/p1", "restacked t1"]);
       expect(t.world.pushes()).toEqual([["push", `--force-with-lease=refs/heads/hardness/t1:${HEAD}`, "-u", "origin", "hardness/t1"]]);
+    });
+
+    it("still says it is done when GitHub locks the PR's base because the PR is part of a stack: the branch holds the parent's work", async () => {
+      const t = putOn({ stackLocked: true });
+      await t.run();
+      expect(t.did).toEqual(["adopt task/p1", "rebase", "retarget task/p1", "restacked t1"]);
+      expect(t.notes.some((n) => n.includes("part of a stack"))).toBe(true);
     });
 
     it("pushes nothing, leaves the PR where it was and asks a person when the rebase stops on a conflict", async () => {
