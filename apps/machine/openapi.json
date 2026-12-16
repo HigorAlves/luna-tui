@@ -38449,6 +38449,14 @@
                       "off"
                     ]
                   },
+                  "unlockTests": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    "maxItems": 50
+                  },
                   "approval": {
                     "type": "string",
                     "minLength": 1,

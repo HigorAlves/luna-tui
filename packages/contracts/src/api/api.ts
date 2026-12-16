@@ -332,6 +332,8 @@ export const DecisionInput = z.object({
   untestable: z.array(z.string().max(40)).max(100).optional(),
   /** At a `design_budget` escalation: `off` approves and turns the designer agents off for this card (RFC 0013, D10). Dropped anywhere else. */
   design: z.literal("off").optional(),
+  /** At an escalation, with `approved`: locked test files (plain relative paths) the person approves changing for this card; the scope check takes their change as approved from then on. Anything that is not a plain test path is dropped; ignored at any other gate. */
+  unlockTests: z.array(z.string().max(500)).max(50).optional(),
   /** The id of the gate the person was looking at. When it is not the card's open gate the machine answers 409 `stale_gate` and changes nothing; left out, the decision answers whatever gate is open (older clients). */
   approval: z.string().min(1).max(100).optional(),
   /** At a gate that carries a drafted PR review: the person's changes to it, posted instead of the draft. Only with `approved` (else 400 `edits_need_approval`); 409 `no_review_to_edit` at any other gate; 400 `unknown_thread` for a reply to a thread the draft has none for. */

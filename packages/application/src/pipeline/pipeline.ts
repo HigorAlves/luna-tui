@@ -2432,6 +2432,10 @@ export class Pipeline {
       const { design: _dropped, ...rest } = response;
       response = Object.keys(rest).length > 0 ? rest : undefined;
     }
+    // A person approving a stopped card with locked test files named has approved changing them: the scope check takes their change as approved from now on.
+    // Only plain relative test paths; anything else is dropped. Written with the move, so a decision that does not go through leaves no unlock.
+    const unlock = escalated && wanted === "approved" && Array.isArray(response?.unlockTests) ? unlockablePaths(response.unlockTests) : [];
+    const unlockRows = unlock.length > 0 ? [{ kind: "tests.unlocked", payload: { files: unlock, by: "person" } }] : [];
     const designRows = atBudget ? [{ kind: "design.budget_reset", payload: { reason: "a person approved the card past its spent design budget" } }, ...(response?.design === "off" ? [{ kind: "design.card_off", payload: { reason: "a person turned design off for this card" } }] : [])] : [];
     // A person approving a plan made after Build already ran has decided the card builds that plan: its Build counts from a fresh budget.
     // Otherwise the runs spent on the old plan (and its bounces) escalate the new one before it starts, and the stronger model's one run is burnt.
@@ -2448,7 +2452,8 @@ export class Pipeline {
       await this.store.updateTask(id, { card: { ...card, ceiling: { ...(card.ceiling ?? {}), grants: [...(card.ceiling?.grants ?? []), granted] } } });
       await this.log(id, "budget.granted", { usd: granted.usd, spentUsd: granted.spentUsd, ceilingUsd: limitOf(this.budget.taskUsd, { ...(cardOf(before).ceiling ?? {}), grants: [...(cardOf(before).ceiling?.grants ?? []), granted] }).limitUsd, by: "person" });
     }
-    const moved = await this.decideNow(id, wanted, reason, response, { ...options, ...(designRows.length > 0 ? { record: designRows } : {}) }).catch(async (error) => {
+    const record = [...designRows, ...unlockRows];
+    const moved = await this.decideNow(id, wanted, reason, response, { ...options, ...(record.length > 0 ? { record } : {}) }).catch(async (error) => {
       // The decision did not go through (a stale gate): the grant goes with it.
       if (granted) await this.store.updateTask(id, { card: cardOf(before) });
       throw error;
@@ -4750,6 +4755,8 @@ export class Pipeline {
       // A request that names scenarios and no file: the tests the tests commit tagged for those scenarios (a scenario named next to a file is only context).
       if (named.length === 0) for (const id of scenarioIdsIn(String(request ?? ""))) for (const t of pairs) if (t.scenario === id) unlocked.add(t.file);
     });
+    // Test files a person unlocked when approving a stopped card.
+    for (const e of events) if (e.kind === "tests.unlocked" && Array.isArray(e.payload.files)) for (const file of e.payload.files) if (typeof file === "string") unlocked.add(file);
     const approved = (await this.store.listApprovals(id)).findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
     const plan = Plan.safeParse(approved?.requested.plan);
     const planned = plan.success ? plan.data.steps.flatMap((step) => step.touchpoints) : (Array.isArray(approved?.requested.slices) ? approved.requested.slices : []).flatMap((slice) => (Array.isArray(objectOf(slice)?.touchpoints) ? (objectOf(slice)!.touchpoints as unknown[]).map(String) : []));
@@ -5150,6 +5157,12 @@ function refuseCycles(orders: ReadonlyArray<{ ref: string; dependsOnRefs?: strin
     done.add(ref);
   };
   for (const ref of refs.keys()) visit(ref, []);
+}
+
+/** The test files a person may unlock by name: plain relative paths of test files, at most 50; anything else is dropped. */
+export function unlockablePaths(given: readonly unknown[]): string[] {
+  const paths = given.filter((p): p is string => typeof p === "string").map((p) => p.trim());
+  return [...new Set(paths.filter((p) => p.length > 0 && p.length <= 500 && !p.startsWith("/") && !p.split("/").includes("..") && looksLikeTestPath(p)))].slice(0, 50);
 }
 
 /** Whether an escalation's gate is Build's spent budget: the pipeline's own check (`budget.spent`) or the tests step's (`budgetSpent`). */

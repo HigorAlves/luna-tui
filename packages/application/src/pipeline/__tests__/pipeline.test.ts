@@ -2966,6 +2966,18 @@ describe("a test change a person approves", () => {
     expect(retried.replan?.reason).toContain("web/cart.test.ts");
   });
 
+  it("unlocks the test files a person names when approving a stopped Build, and only test files given as plain paths", async () => {
+    const seen: Array<{ stage: string; ctx: StageContext }> = [];
+    const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
+    pipeline = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    stubs.plan("implementing", { outcome: "escalated", workspace: { branch: "task/x", worktreePath: "/wt/x" }, detail: { reason: "the scope check failed twice on this card: scenario test changed after the tests commit" } }, { outcome: "pass" });
+    const task = await newTask();
+    expect((await startAndApprove(task.id)).state).toBe("escalated");
+    await pipeline.decide(task.id, "approved", undefined, { unlockTests: ["src/cart.test.ts", "../etc/passwd.test.ts", "/abs/x.test.ts", "src/cart.ts"] });
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "tests.unlocked")?.payload).toEqual({ files: ["src/cart.test.ts"], by: "person" });
+    expect(seen.filter((s) => s.stage === "implementing").at(-1)!.ctx.unlockedTests).toEqual(["src/cart.test.ts"]);
+  });
+
   it("unlocks an existing test the approved plan names by its exact path, but never the tests step's own tests or a folder (DISC-53: four planned test edits failed the run)", async () => {
     const seen: Array<{ stage: string; ctx: StageContext }> = [];
     const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
