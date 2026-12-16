@@ -1304,17 +1304,15 @@ describe("the ship approval (the release question after readiness)", () => {
     }
   });
 
-  it("still asks a release owner the gate names, by name, when the repo asks one approver", async () => {
+  it("releases a High-risk card on the board's approval with no name, though the gate names release owners: they name who may approve on GitHub", async () => {
     const one = { ...PREVIEW_ON, factory: { ...PREVIEW_ON.factory, plan: { ...PREVIEW_ON.factory.plan, approvers: { ...PREVIEW_ON.factory.plan.approvers, high: 1 } } } };
     const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: { for: async () => one }, hasConfig: () => true });
-    stubs.plan("awaiting_ship", { outcome: "needs_input", detail: { gate: "ship_approval", head: "h1", risk: "high", question: "safe to release now?", releaseOwners: ["bo"] } });
+    stubs.plan("awaiting_ship", { outcome: "needs_input", detail: { gate: "ship_approval", head: "h1", risk: "high", question: "safe to release now?", releaseOwners: ["@acme/approvers"] } });
     const task = await p.createTask({ title: "Login page", criteria: ["c"], evidence: pack("high") });
     await p.start(task.id);
     await p.decide(task.id, "approved", undefined, undefined, { approver: "ana" });
     await p.decide(task.id, "approved");
-    await expect(p.decide(task.id, "approved")).rejects.toBeInstanceOf(ApproverRequiredError);
-    await expect(p.decide(task.id, "approved", undefined, undefined, { approver: "ana" })).rejects.toBeInstanceOf(NotReleaseOwnerError);
-    expect((await p.decide(task.id, "approved", undefined, undefined, { approver: "bo" })).state).toBe("closed");
+    expect((await p.decide(task.id, "approved")).state).toBe("closed");
   });
 
   it("refuses a High-risk approval with no name, and leaves the question open", async () => {
@@ -1331,11 +1329,9 @@ describe("the ship approval (the release question after readiness)", () => {
     expect((await pipeline.get(id)).state).toBe("awaiting_ship");
   });
 
-  it("when the gate names release owners, only one of them may approve a High-risk card", async () => {
+  it("when the gate names release owners, a board approval is not checked against them: the board is the harness owner's", async () => {
     const id = await atRelease("high", { releaseOwners: ["bo", "cy"] });
-    await expect(pipeline.decide(id, "approved", undefined, undefined, { approver: "dee" })).rejects.toBeInstanceOf(NotReleaseOwnerError);
-    expect((await pipeline.get(id)).state).toBe("awaiting_ship");
-    const moved = await pipeline.decide(id, "approved", undefined, undefined, { approver: "BO" });
+    const moved = await pipeline.decide(id, "approved", undefined, undefined, { approver: "dee" });
     expect(moved.state).toBe("closed");
   });
 

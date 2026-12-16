@@ -2563,11 +2563,11 @@ export class Pipeline {
       };
     }
     // The release question (the watch asks it after readiness): a High-risk card ships, when the repo asks two people of a High-risk plan, only on the word
-    // of someone who is none of the plan's approvers and, when the gate names release owners, one of them. Team handles cannot be checked here: the name is an attestation. Nothing a model wrote picks them.
+    // of someone who is none of the plan's approvers. The gate's release owners are checked only for an approval read on GitHub: the board is the harness owner's. Nothing a model wrote picks them.
     const release = task.state === "awaiting_ship" && task.route !== "review" ? (await this.approvals(id)).find((a) => a.kind === "awaiting_ship" && a.decision === null && a.requested.gate === "ship_approval") : undefined;
     if (release && decision === "sent_back") throw new TransitionError(task, { type: "sent_back" });
     if (release && decision === "approved") {
-      await this.checkReleaseApprover(task, release, approver);
+      await this.checkReleaseApprover(task, release, approver, "board");
       if (typeof release.requested.head === "string") answered = { ...answered, head: release.requested.head };
     }
     if (approver) answered = { ...answered, approver };
@@ -3153,11 +3153,12 @@ export class Pipeline {
   /** Who may answer a High-risk release question, from the board or from GitHub: someone other than the plan's approvers where the repo asks two people of a High-risk
    *  plan (`plan.approvers.high` above 1), and one of the release owners the gate names. With one operator (the default) the person who approved the plan approves the release.
    *  Throws when `approver` may not. Team handles cannot be checked here: the name is an attestation. */
-  private async checkReleaseApprover(task: TaskRow, release: ApprovalRow, approver: string | undefined): Promise<void> {
+  private async checkReleaseApprover(task: TaskRow, release: ApprovalRow, approver: string | undefined, from: "board" | "github"): Promise<void> {
     if (release.requested.risk !== "high" && task.evidence?.risk !== "high") return;
     const id = task.id;
     const separate = (await this.policyFor(task.repoPath)).factory.plan.approvers.high > 1;
-    const owners = Array.isArray(release.requested.releaseOwners) ? release.requested.releaseOwners.map(String) : [];
+    // The board is the harness owner's own: the gate's release owners name who else may approve, on GitHub, and a board approval needs no name.
+    const owners = from === "github" && Array.isArray(release.requested.releaseOwners) ? release.requested.releaseOwners.map(String) : [];
     if (!separate && owners.length === 0) return;
     if (!approver) throw new ApproverRequiredError(id, "ship", separate ? 2 : 1);
     if (separate) {
@@ -3175,7 +3176,7 @@ export class Pipeline {
     if (typeof gate.requested.head === "string" && gate.requested.head !== seen.head) return;
     for (const login of seen.approvedBy) {
       try {
-        await this.checkReleaseApprover(task, gate, login);
+        await this.checkReleaseApprover(task, gate, login, "github");
       } catch (error) {
         if (error instanceof ApproverRequiredError || error instanceof SameApproverError || error instanceof NotReleaseOwnerError) continue;
         throw error;
