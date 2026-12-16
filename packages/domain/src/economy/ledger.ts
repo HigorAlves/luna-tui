@@ -1,5 +1,6 @@
 // The cost ledger (te-spec §4): one record per run, in effective tokens, and what the economy's own model calls cost beside what the work did.
-import { type Tokens, effectiveTokens } from "@hardness/contracts";
+import { type EconomySeriesDay, type Tokens, effectiveTokens } from "@hardness/contracts";
+import { dayOf, daysBetween } from "@domain/shared/days.ts";
 
 /** The packs that are the economy's own cost, not the work's. */
 export const OVERHEAD_PACKS: readonly string[] = ["loop_judge", "loop_redirect", "fact_propose"];
@@ -43,4 +44,20 @@ export function summary(records: LedgerRecord[]): { exec: number; overhead: numb
   }
   const total = exec + overhead;
   return { exec, overhead, overheadShare: total === 0 ? 0 : overhead / total, overheadUnpriced };
+}
+
+/**
+ * The ledger day by day, from `since` to `until` (UTC), a row for each day.
+ * `tokensSaved`, `confirmed` and `contradicted` are null: the ledger holds what runs used, with no
+ * no-mask baseline to say what was saved, and a fact keeps lifetime counts, not the day it was confirmed.
+ */
+export function ledgerDays(records: readonly LedgerRecord[], since: Date, until: Date): EconomySeriesDay[] {
+  const days = new Map(daysBetween(since, until).map((day) => [day, { day, tokensSaved: null, confirmed: null, contradicted: null, execTokens: 0, overheadTokens: 0 } as EconomySeriesDay]));
+  for (const r of records) {
+    const day = days.get(dayOf(new Date(r.at)));
+    if (!day) continue;
+    if (r.kind === "overhead") day.overheadTokens += r.effective;
+    else day.execTokens += r.effective;
+  }
+  return [...days.values()];
 }

@@ -34,6 +34,14 @@ export const RepoHealthSchema = z
       building: z.boolean(),
       lastFailure: z.string().nullable(),
     }),
+    activity: z
+      .object({
+        status: z.enum(["needs_you", "failing", "ready", "idle"]),
+        queued: z.number(),
+        recent: z.array(z.enum(["passed", "needs_you", "failed"])),
+        week: z.object({ runs: z.number(), firstPassRate: z.number().nullable(), escalationRate: z.number().nullable(), costUsd: z.number() }),
+      })
+      .optional(),
   })
   .openapi("RepoHealth");
 expectSame<Same<z.infer<typeof RepoHealthSchema>, RepoHealth>>();

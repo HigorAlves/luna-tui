@@ -6,6 +6,22 @@ export const SETTINGS_AREAS = ["github", "jira", "slack", "tickets", "planner", 
 export const SettingsArea = z.enum(SETTINGS_AREAS);
 export type SettingsArea = z.infer<typeof SettingsArea>;
 
+/** A review bot's GitHub login, kept as REST gives it: lower case, with the `[bot]` suffix (added when a person leaves it out). */
+const BotLogin = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?$/, "a GitHub bot login, such as coderabbitai[bot]")
+  .transform((login) => (login.toLowerCase().endsWith("[bot]") ? login.toLowerCase() : `${login.toLowerCase()}[bot]`));
+
+/** `settings/github`: what the machine trusts on a PR beyond the repository's own people. */
+export const GithubSettings = z
+  .object({
+    /** The review bots whose PR comments the ship watch answers, fixes and resolves like a collaborator's. They never approve a PR or send the ship command. */
+    trustedBots: z.array(BotLogin).max(20).default([]),
+  })
+  .strict();
+export type GithubSettings = z.infer<typeof GithubSettings>;
+
 export const AreaSettings = z.object({
   area: SettingsArea,
   /** Goes up by one on each change, of the switch or of the values: the `If-Match` of the next PATCH. 0 while nothing was ever written. It says nothing of

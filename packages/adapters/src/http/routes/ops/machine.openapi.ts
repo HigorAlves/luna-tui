@@ -2,7 +2,7 @@
 // request and every response it can give, in zod, so `GET /openapi.json` describes them and the router
 // validates them. Response schemas are held to the contracts' types with `expectSame`.
 import {
-  AgentRole, EngineId, ForemanAction, type EngineInfo, type ForemanSuggestion, type Metrics, METRICS_GROUP_BY, type PackInfo, PackId, RunInput, type RunResult, StubPlanInput, TaskState,
+  AgentRole, EngineId, ForemanAction, type EngineInfo, type ForemanSuggestion, type Metrics, METRICS_GROUP_BY, type MetricsSeries, type RecentRuns, type PackInfo, PackId, RunInput, type RunResult, StubPlanInput, TaskState,
   MachinePolicySchema, TicketChatAnswer, type Slots,
 } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
@@ -293,6 +293,76 @@ export const metricsRoute = createRoute({
     }),
   },
   responses: { 200: jsonContent(MetricsSchema, "The metrics"), ...errorResponses(400) },
+});
+
+export const MetricsSeriesSchema = z
+  .object({
+    since: z.string(),
+    days: z.array(
+      z.object({
+        day: z.string().openapi({ example: "2026-12-14", description: "The UTC day, `YYYY-MM-DD`" }),
+        closed: z.number(),
+        waitingOnYou: z.number(),
+        escalated: z.number(),
+        firstPassRate: z.number().nullable(),
+        costUsd: z.number(),
+        byRepo: z.array(z.object({ repo: z.string().nullable(), closed: z.number(), costUsd: z.number() })),
+        byEngine: z.array(z.object({ engine: EngineId.nullable(), stageRuns: z.number(), costUsd: z.number() })),
+      }),
+    ),
+    hours: z.array(z.object({ weekday: z.number().int().openapi({ description: "0 is Monday, 6 is Sunday (UTC)" }), hour: z.number().int().openapi({ description: "0 to 23 (UTC)" }), runs: z.number() })),
+  })
+  .openapi("MetricsSeries");
+expectSame<Same<z.infer<typeof MetricsSeriesSchema>, MetricsSeries>>();
+
+export const metricsSeriesRoute = createRoute({
+  operationId: "getMetricsSeries",
+  method: "get",
+  path: "/metrics/series",
+  tags: METRICS_TAGS,
+  summary: "The machine's numbers day by day",
+  description: "One row per UTC day of the window, with zeros for a day with no data, so a chart has no gaps; the days add up to `GET /metrics` for the same window. `firstPassRate` is of the first verifying attempts of that day (null with none). `hours` counts the stage runs started by UTC weekday and hour, non-zero cells only. `repo` limits the numbers to one repository (empty: tasks with no repository).",
+  request: {
+    query: z.object({
+      since: z.string().optional().openapi({ description: "`7d`, `30d` or an ISO date", example: "7d" }),
+      repo: z.string().optional().openapi({ description: "A repository's `owner/name`, `host/owner/name` or path; empty for tasks with no repository" }),
+    }),
+  },
+  responses: { 200: jsonContent(MetricsSeriesSchema, "The series"), ...errorResponses(400) },
+});
+
+export const RecentRunsSchema = z
+  .object({
+    runs: z.array(
+      z.object({
+        id: z.string(),
+        taskId: z.string().nullable(),
+        repo: z.string().nullable(),
+        stage: z.string(),
+        outcome: z.enum(["passed", "needs_you", "failed"]),
+        startedAt: z.string(),
+        durationMs: z.number().nullable(),
+        costUsd: z.number().nullable(),
+      }),
+    ),
+  })
+  .openapi("RecentRuns");
+expectSame<Same<z.infer<typeof RecentRunsSchema>, RecentRuns>>();
+
+export const recentRunsRoute = createRoute({
+  operationId: "getRecentRuns",
+  method: "get",
+  path: "/runs/recent",
+  tags: METRICS_TAGS,
+  summary: "The newest finished stage runs",
+  description: "At most `limit` finished runs (default 30), newest last. `needs_you` is a run that stopped to ask a person. `repo` limits the runs to one repository (empty: tasks with no repository).",
+  request: {
+    query: z.object({
+      limit: z.coerce.number().int().min(1).max(100).optional().openapi({ description: "1 to 100, default 30" }),
+      repo: z.string().optional().openapi({ description: "A repository's `owner/name`, `host/owner/name` or path; empty for tasks with no repository" }),
+    }),
+  },
+  responses: { 200: jsonContent(RecentRunsSchema, "The runs"), ...errorResponses(400) },
 });
 
 // --- Dev stubs -----------------------------------------------------------------------------------

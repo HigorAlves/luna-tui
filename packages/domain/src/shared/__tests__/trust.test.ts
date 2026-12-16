@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { trustOf, untrustedNote } from "../trust.ts";
+import { isTrustedBot, trustOf, untrustedNote } from "../trust.ts";
 
 describe("untrustedNote", () => {
   it("says the card runs untrusted, with its cache and its runtime", () => {
@@ -65,5 +65,17 @@ describe("trustOf for a released ticket", () => {
 
   it("says in the note that a person released a held ticket", () => {
     expect(untrustedNote({ cacheTrust: "untrusted", runtime: "runsc", released: true })).toBe("This card runs untrusted (a person released this ticket after the safety screen held it): its own cache volume and the runsc container runtime.");
+  });
+});
+
+describe("isTrustedBot", () => {
+  it("trusts a bot the machine's settings name, whatever the case", () => {
+    expect(isTrustedBot("coderabbitai[bot]", ["CodeRabbitAI[bot]"])).toBe(true);
+  });
+
+  it("never trusts a person's account with the bot's name, or a bot nobody named", () => {
+    expect(isTrustedBot("coderabbitai", ["coderabbitai[bot]"])).toBe(false);
+    expect(isTrustedBot("augmentcode[bot]", ["coderabbitai[bot]"])).toBe(false);
+    expect(isTrustedBot("coderabbitai[bot]", [])).toBe(false);
   });
 });

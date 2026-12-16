@@ -195,6 +195,28 @@ describe("a task's references", () => {
     expect((await w.task(t.id)).failedCheck).toBeNull();
   });
 
+  it("say what the running stage does now: its newest line since it started, and nothing once it cleared the line or no stage runs", async () => {
+    const t = await w.ticket();
+    const activity = async () => {
+      const listed = (await w.call("GET", "/tasks")).body.find((row: { id: string }) => row.id === t.id).activity;
+      expect((await w.task(t.id)).activity).toEqual(listed);
+      return listed;
+    };
+    expect(await activity()).toBeNull();
+    // A line an earlier run said, before the running one started, is not what it does now.
+    await db.query("insert into events (task_id, kind, payload, at) values ($1, 'stage.activity', $2, now() - interval '2 minutes')", [t.id, JSON.stringify({ label: "Rebasing onto main" })]);
+    await db.query("insert into stage_runs (task_id, stage, attempt, status, started_at) values ($1, 'awaiting_ship', 1, 'running', now() - interval '1 minute')", [t.id]);
+    expect(await activity()).toBeNull();
+    await event(t.id, "stage.activity", { label: "Merging main: lint on the merged tree (1 of 3)" });
+    expect(await activity()).toEqual({ label: "Merging main: lint on the merged tree (1 of 3)", at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) });
+    await event(t.id, "stage.activity", { label: null });
+    expect(await activity()).toBeNull();
+    await event(t.id, "stage.activity", { label: "Fixing CI: unit tests" });
+    expect((await activity()).label).toBe("Fixing CI: unit tests");
+    await db.query("update stage_runs set status = 'passed', ended_at = now() where task_id = $1", [t.id]);
+    expect(await activity()).toBeNull();
+  });
+
   it("answer the list with the same queries for 1 task as for 50, card facts included", async () => {
     const make = async () => {
       const t = await w.ticket({ criteria: ["c1"] });

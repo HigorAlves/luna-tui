@@ -18,11 +18,13 @@ import { shipRunner } from "@hardness/application/ship";
 import { verifyRunner } from "@hardness/application/verify";
 import { searchCards } from "@hardness/domain/tasks";
 import { LOCKFILES, type EnvRecord, envOf } from "@hardness/domain/shared";
+import { trustedBotsOf } from "@hardness/application/github";
 import { buildRealStages, buildRunnerFor } from "./stages.ts";
 import type { Machine } from "./machine.ts";
 
-/** What the ship watch and the CI watch are given of the machine: they belong to a run under way, so no settings area stops them; another account ends a pass. */
-export const githubWatchOf = (m: Pick<Machine, "githubFence">) => ({ fence: m.githubFence });
+/** What the ship watch and the CI watch are given of the machine: they belong to a run under way, so no settings area stops them; another account ends a pass.
+ *  The review bots are read from `settings/github` at each use, so a change applies without a restart. */
+export const githubWatchOf = (m: Pick<Machine, "githubFence" | "settings">) => ({ fence: m.githubFence, trustedBots: async () => trustedBotsOf(m.settings.get("github").values) });
 
 export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReason" | "real" | "checksExec" | "proofRig" | "agentDeps" | "shipGateProbe" | "runnerFor" | "retroFactsFor">> {
   const { config, policies, decisionTruth, github, stubs, watcher, economy, graph, engineSpend, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, stackDeps } = m;

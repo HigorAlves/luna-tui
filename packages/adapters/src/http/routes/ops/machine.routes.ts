@@ -6,6 +6,7 @@ import { basename, isAbsolute } from "node:path";
 import { economyMetrics } from "@hardness/domain/economy";
 import { ZodError } from "zod";
 import { sandboxPolicyNotes } from "@hardness/application/sandbox";
+import { computeMetricsSeries, recentRuns } from "@adapters/persistence/economy/history-query.ts";
 import { computeMetrics } from "@adapters/persistence/economy/metrics-query.ts";
 import { packInfo } from "@hardness/domain/agents";
 import { engineInfo } from "@hardness/domain/agents";
@@ -13,7 +14,7 @@ import { RunCredentialBusyError, RunFailedError } from "@hardness/application/ag
 import { HeldSafetyError, ticketOfText } from "@hardness/application/tickets";
 import { InvalidSince, parseSince } from "../../metrics.ts";
 import { createOpenApiRouter } from "../../openapi/router.ts";
-import { devStubsRoute, drainRoute, enginesRoute, foremanRoute, healthRoute, metricsRoute, packsRoute, resumeRoute, runsRoute, setSlotsRoute, ticketChatRoute } from "./machine.openapi.ts";
+import { devStubsRoute, drainRoute, enginesRoute, foremanRoute, healthRoute, metricsRoute, metricsSeriesRoute, packsRoute, recentRunsRoute, resumeRoute, runsRoute, setSlotsRoute, ticketChatRoute } from "./machine.openapi.ts";
 import { ROUTE_ONLY_PACKS, ROUTE_OF, checkoutOf, realOrNull, BadRequest, fail, CLIENT_NAME, type RouteDeps } from "../kit.ts";
 
 export function machineRoutes(deps: RouteDeps) {
@@ -165,6 +166,25 @@ export function machineRoutes(deps: RouteDeps) {
       return c.json({ ...metrics, economy: economyMetrics(statuses) }, 200);
     }
     return c.json(metrics, 200);
+  });
+
+  app.openapi(metricsSeriesRoute, async (c) => {
+    let since: Date;
+    try {
+      since = parseSince(c.req.query("since"));
+    } catch (error) {
+      if (error instanceof InvalidSince) throw new BadRequest(error.message);
+      throw error;
+    }
+    const named = c.req.query("repo");
+    const repo = named === undefined ? undefined : await checkoutOf(resolveRepo, named);
+    return c.json(await computeMetricsSeries(db, { since, ...(repo !== undefined ? { repo: repo === "" ? null : repo } : {}) }), 200);
+  });
+
+  app.openapi(recentRunsRoute, async (c) => {
+    const { limit, repo: named } = c.req.valid("query");
+    const repo = named === undefined ? undefined : await checkoutOf(resolveRepo, named);
+    return c.json({ runs: await recentRuns(db, { limit: limit ?? 30, ...(repo !== undefined ? { repo: repo === "" ? null : repo } : {}) }) }, 200);
   });
 
   if (stubs) {

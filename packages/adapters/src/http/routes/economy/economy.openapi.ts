@@ -1,5 +1,5 @@
 // OpenAPI route definitions of the token economy (RFC 0007). The routes exist only with the economy on (`MACHINE_ECONOMY`).
-import { EconomyApproveInput, EconomyApproved, EconomyDropped, EconomyRepoInput, EconomyRestoreInput, EconomyStatus } from "@hardness/contracts";
+import { EconomyApproveInput, EconomyApproved, EconomyDropped, EconomyRepoInput, EconomyRestoreInput, type EconomySeries, EconomyStatus } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
 import type { Economy } from "@hardness/application/economy";
@@ -26,6 +26,30 @@ export const economyStatusRoute = createRoute({
   description: "Envelopes per pack, the loop guard's last events, the cost in effective tokens, the learned facts and the tool proposals. 400 unless `repo` is an absolute path of a repository the machine knows.",
   request: { query: z.object({ repo: z.string().optional().openapi({ description: "`owner/name`, `host/owner/name` or the absolute path of a repository the machine knows", example: "/Users/me/shop" }) }) },
   responses: { 200: jsonContent(EconomyStatusSchema, "What the economy knows"), ...errorResponses(400) },
+});
+
+export const EconomySeriesSchema = z
+  .object({
+    since: z.string(),
+    days: z.array(z.object({ day: z.string(), tokensSaved: z.number().nullable(), confirmed: z.number().nullable(), contradicted: z.number().nullable(), execTokens: z.number(), overheadTokens: z.number() })),
+  })
+  .openapi("EconomySeries");
+expectSame<Same<z.infer<typeof EconomySeriesSchema>, EconomySeries>>();
+
+export const economySeriesRoute = createRoute({
+  operationId: "getEconomySeries",
+  method: "get",
+  path: "/economy/series",
+  tags: TAGS,
+  summary: "The token economy of one repository, day by day",
+  description: "One row per UTC day, with the effective tokens the day's runs and the economy's own runs used (from the ledger). `tokensSaved`, `confirmed` and `contradicted` are null: the economy keeps no no-mask baseline and no date for a fact's confirmations. 400 unless `repo` is an absolute path of a repository the machine knows.",
+  request: {
+    query: z.object({
+      repo: z.string().optional().openapi({ description: "`owner/name`, `host/owner/name` or the absolute path of a repository the machine knows", example: "/Users/me/shop" }),
+      since: z.string().optional().openapi({ description: "`7d`, `30d` or an ISO date", example: "7d" }),
+    }),
+  },
+  responses: { 200: jsonContent(EconomySeriesSchema, "The series"), ...errorResponses(400) },
 });
 
 export const dropFactRoute = createRoute({

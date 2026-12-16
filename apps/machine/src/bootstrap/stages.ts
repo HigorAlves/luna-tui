@@ -42,7 +42,7 @@ import { judgePrivacy } from "@hardness/application/evidence";
 import { setupRunner } from "@hardness/application/pipeline";
 import { mergeRunner } from "@hardness/application/ship";
 import { shipWatchRunner } from "@hardness/application/ship";
-import { type ReviewLoop, type ShipDecide } from "@hardness/application/ship";
+import { type CheckProgress, type ReviewLoop, type ShipDecide } from "@hardness/application/ship";
 import { withBaseMerge } from "@hardness/application/ship";
 import { mergeRound } from "@hardness/application/ship";
 import type { DeliverDeps } from "@hardness/application/ship";
@@ -217,7 +217,7 @@ export async function buildRealStages(
   /** The designer agents' budget and a card's "design off" (RFC 0013), bound once the pipeline exists; absent, no budget applies and design stays on. */
   designDecisions?: DesignDecisions,
   /** What ends a pass of the ship watch and of the CI watch. */
-  githubWatch?: Pick<ShipMonitorDeps, "fence">,
+  githubWatch?: Pick<ShipMonitorDeps, "fence" | "trustedBots">,
   /** The stage guards' judge: bound late by the machine, once its listener is up. Absent, no guard has a judge. */
   guardJudge?: AgentDeps["guardJudge"],
 ): Promise<RealStagesResult> {
@@ -459,7 +459,7 @@ export async function buildRealStages(
       async (kind, payload) => void (await context.emit?.(kind, payload).catch(() => {})),
     );
   /** The project's checks over what changed since `since` (a commit the machine read): luna.yaml's list, no review pack. */
-  const deltaChecks = (context: StageContext, since: string, base?: string) =>
+  const deltaChecks = (context: StageContext, since: string, base?: string, progress?: CheckProgress) =>
     verifyRunner({
       git: Container.get(GIT),
       fs: Container.get(FS),
@@ -473,6 +473,7 @@ export async function buildRealStages(
         return { checks, services, decisions, verify: factory.verify };
       },
       changedPaths: (worktreePath) => changedSince(exec, worktreePath, since),
+      ...(progress ? { progress } : {}),
     })(context);
   /** The review loop: the decisions bind late; the sub-runs are the same packs the stages run, on the task's own worktree. The ship watch and the delivering stage's conflict resolution share it. */
   const reviewLoop: ReviewLoop = {

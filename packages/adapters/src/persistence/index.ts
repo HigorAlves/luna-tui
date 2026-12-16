@@ -1,5 +1,6 @@
 export * from "./agents/pack-run-store.ts";
 export * from "./data-source.ts";
+export * from "./economy/history-query.ts";
 export * from "./economy/metrics-query.ts";
 export * from "./github/github-picks.ts";
 export * from "./inbox/inbox-store.ts";

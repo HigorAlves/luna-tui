@@ -26,6 +26,13 @@ describe("GET /repos", () => {
     expect(await res.json()).toEqual(health);
   });
 
+  it("keeps the optional activity of a repository in the answer", async () => {
+    const activity = { status: "ready" as const, queued: 1, recent: ["passed" as const, "needs_you" as const], week: { runs: 2, firstPassRate: null, escalationRate: 0.5, costUsd: 0.4 } };
+    const health = [{ repo: "/a/shop", image: { inUse: "x", base: null, builtAt: null, lastFailure: null, pendingBase: null }, graph: { on: false, commit: null, behind: null, graphify: null, builtAt: null, building: false, lastFailure: null }, activity }];
+    const res = await createApp({ db, pipeline, bus: new Bus(), repoHealth: async () => health }).request("/repos");
+    expect(await res.json()).toEqual(health);
+  });
+
   it("is an empty list when the machine keeps no graphs or images", async () => {
     const res = await createApp({ db, pipeline, bus: new Bus() }).request("/repos");
     expect(await res.json()).toEqual([]);

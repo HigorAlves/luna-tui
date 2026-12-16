@@ -85,6 +85,7 @@ export const toTask = (
   criteriaDone: glance?.card?.criteriaDone ?? 0,
   criteriaTotal: glance?.card?.criteriaTotal ?? row.criteria.length,
   buildPhase: glance?.card?.buildPhase ?? null,
+  activity: glance?.card?.activity ?? null,
   evidenceSummary: glance?.card?.evidenceSummary ?? null,
   evidenceThumbs: glance?.card?.evidenceThumbs ?? [],
   failedCheck: glance?.card?.failedCheck ?? null,

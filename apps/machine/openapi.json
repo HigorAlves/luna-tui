@@ -2904,6 +2904,212 @@
           "budget"
         ]
       },
+      "MetricsSeries": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "example": "2026-12-14",
+                  "description": "The UTC day, `YYYY-MM-DD`"
+                },
+                "closed": {
+                  "type": "number"
+                },
+                "waitingOnYou": {
+                  "type": "number"
+                },
+                "escalated": {
+                  "type": "number"
+                },
+                "firstPassRate": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "costUsd": {
+                  "type": "number"
+                },
+                "byRepo": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "repo": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "closed": {
+                        "type": "number"
+                      },
+                      "costUsd": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "repo",
+                      "closed",
+                      "costUsd"
+                    ]
+                  }
+                },
+                "byEngine": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "engine": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "claude:opus",
+                          "claude:sonnet",
+                          "claude:haiku",
+                          "codex:sol",
+                          "codex:luna",
+                          "openai:sol",
+                          "openai:luna",
+                          "jev",
+                          null
+                        ]
+                      },
+                      "stageRuns": {
+                        "type": "number"
+                      },
+                      "costUsd": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "engine",
+                      "stageRuns",
+                      "costUsd"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "day",
+                "closed",
+                "waitingOnYou",
+                "escalated",
+                "firstPassRate",
+                "costUsd",
+                "byRepo",
+                "byEngine"
+              ]
+            }
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "integer",
+                  "description": "0 is Monday, 6 is Sunday (UTC)"
+                },
+                "hour": {
+                  "type": "integer",
+                  "description": "0 to 23 (UTC)"
+                },
+                "runs": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "weekday",
+                "hour",
+                "runs"
+              ]
+            }
+          }
+        },
+        "required": [
+          "since",
+          "days",
+          "hours"
+        ]
+      },
+      "RecentRuns": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "taskId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "repo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stage": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "passed",
+                    "needs_you",
+                    "failed"
+                  ]
+                },
+                "startedAt": {
+                  "type": "string"
+                },
+                "durationMs": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "costUsd": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "taskId",
+                "repo",
+                "stage",
+                "outcome",
+                "startedAt",
+                "durationMs",
+                "costUsd"
+              ]
+            }
+          }
+        },
+        "required": [
+          "runs"
+        ]
+      },
       "StreamMessage": {
         "oneOf": [
           {
@@ -8090,6 +8296,28 @@
             ],
             "description": "Where Build stands in the plan, once a Build run exists; null before, or without a plan"
           },
+          "activity": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "description": "One plain line, at most 160 characters",
+                "example": "Merging develop: lint on the merged tree (2 of 5)"
+              },
+              "at": {
+                "type": "string",
+                "description": "When the stage said it (ISO)"
+              }
+            },
+            "required": [
+              "label",
+              "at"
+            ],
+            "description": "What the running stage does now (the ship watch's merge, rebase or fix); null when no stage runs, or when the running stage has said nothing since it started"
+          },
           "evidenceSummary": {
             "type": [
               "object",
@@ -8500,6 +8728,7 @@
           "criteriaDone",
           "criteriaTotal",
           "buildPhase",
+          "activity",
           "evidenceSummary",
           "evidenceThumbs",
           "failedCheck",
@@ -10797,6 +11026,69 @@
               "building",
               "lastFailure"
             ]
+          },
+          "activity": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "needs_you",
+                  "failing",
+                  "ready",
+                  "idle"
+                ]
+              },
+              "queued": {
+                "type": "number"
+              },
+              "recent": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "passed",
+                    "needs_you",
+                    "failed"
+                  ]
+                }
+              },
+              "week": {
+                "type": "object",
+                "properties": {
+                  "runs": {
+                    "type": "number"
+                  },
+                  "firstPassRate": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "escalationRate": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "costUsd": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "runs",
+                  "firstPassRate",
+                  "escalationRate",
+                  "costUsd"
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "queued",
+              "recent",
+              "week"
+            ]
           }
         },
         "required": [
@@ -11732,6 +12024,61 @@
           "envelopes",
           "guard",
           "cost"
+        ]
+      },
+      "EconomySeries": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "tokensSaved": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "confirmed": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "contradicted": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "execTokens": {
+                  "type": "number"
+                },
+                "overheadTokens": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "day",
+                "tokensSaved",
+                "confirmed",
+                "contradicted",
+                "execTokens",
+                "overheadTokens"
+              ]
+            }
+          }
+        },
+        "required": [
+          "since",
+          "days"
         ]
       },
       "EconomyRestored": {
@@ -20859,6 +21206,69 @@
               "lastFailure"
             ]
           },
+          "activity": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "needs_you",
+                  "failing",
+                  "ready",
+                  "idle"
+                ]
+              },
+              "queued": {
+                "type": "number"
+              },
+              "recent": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "passed",
+                    "needs_you",
+                    "failed"
+                  ]
+                }
+              },
+              "week": {
+                "type": "object",
+                "properties": {
+                  "runs": {
+                    "type": "number"
+                  },
+                  "firstPassRate": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "escalationRate": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "costUsd": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "runs",
+                  "firstPassRate",
+                  "escalationRate",
+                  "costUsd"
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "queued",
+              "recent",
+              "week"
+            ]
+          },
           "repo": {
             "type": [
               "string",
@@ -23923,6 +24333,197 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Metrics"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics/series": {
+      "get": {
+        "operationId": "getMetricsSeries",
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "The machine's numbers day by day",
+        "description": "One row per UTC day of the window, with zeros for a day with no data, so a chart has no gaps; the days add up to `GET /metrics` for the same window. `firstPassRate` is of the first verifying attempts of that day (null with none). `hours` counts the stage runs started by UTC weekday and hour, non-zero cells only. `repo` limits the numbers to one repository (empty: tasks with no repository).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "`7d`, `30d` or an ISO date",
+              "example": "7d"
+            },
+            "required": false,
+            "description": "`7d`, `30d` or an ISO date",
+            "name": "since",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "A repository's `owner/name`, `host/owner/name` or path; empty for tasks with no repository"
+            },
+            "required": false,
+            "description": "A repository's `owner/name`, `host/owner/name` or path; empty for tasks with no repository",
+            "name": "repo",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The series",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsSeries"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/recent": {
+      "get": {
+        "operationId": "getRecentRuns",
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "The newest finished stage runs",
+        "description": "At most `limit` finished runs (default 30), newest last. `needs_you` is a run that stopped to ask a person. `repo` limits the runs to one repository (empty: tasks with no repository).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "1 to 100, default 30"
+            },
+            "required": false,
+            "description": "1 to 100, default 30",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "A repository's `owner/name`, `host/owner/name` or path; empty for tasks with no repository"
+            },
+            "required": false,
+            "description": "A repository's `owner/name`, `host/owner/name` or path; empty for tasks with no repository",
+            "name": "repo",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentRuns"
                 }
               }
             }
@@ -31050,6 +31651,102 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EconomyStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/economy/series": {
+      "get": {
+        "operationId": "getEconomySeries",
+        "tags": [
+          "Economy"
+        ],
+        "summary": "The token economy of one repository, day by day",
+        "description": "One row per UTC day, with the effective tokens the day's runs and the economy's own runs used (from the ledger). `tokensSaved`, `confirmed` and `contradicted` are null: the economy keeps no no-mask baseline and no date for a fact's confirmations. 400 unless `repo` is an absolute path of a repository the machine knows.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "`owner/name`, `host/owner/name` or the absolute path of a repository the machine knows",
+              "example": "/Users/me/shop"
+            },
+            "required": false,
+            "description": "`owner/name`, `host/owner/name` or the absolute path of a repository the machine knows",
+            "name": "repo",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "`7d`, `30d` or an ISO date",
+              "example": "7d"
+            },
+            "required": false,
+            "description": "`7d`, `30d` or an ISO date",
+            "name": "since",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The series",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EconomySeries"
                 }
               }
             }

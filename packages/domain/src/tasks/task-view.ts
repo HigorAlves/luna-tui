@@ -17,6 +17,7 @@ import {
   type TaskTests,
   type CriterionStatus,
   type TaskReports,
+  type TaskActivity,
   type TaskCardFacts,
   type EvidenceThumb,
   type TriageRecord,
@@ -225,6 +226,10 @@ export interface CardInput {
   checks: unknown;
   /** The short shas of the packs the person gave feedback on. */
   rated: ReadonlySet<string>;
+  /** The newest `stage.activity` row (a null label clears the line); null when there is none. */
+  activity: { label: string | null; at: Date } | null;
+  /** When the newest running stage run started; null when no stage runs. */
+  running: Date | null;
 }
 
 /** The facts the board's card shows, by the same rules as the detail: `criteriaStatus` counts the criteria (done = verdict `pass`), the plan's steps and the slice rows say where Build is, and `evidence.feedback` is the only record of a pack being seen. */
@@ -240,10 +245,17 @@ export function cardFactsOf(rows: CardInput): TaskCardFacts {
     criteriaDone: status.filter((c) => c.verdict === "pass").length,
     criteriaTotal: status.length,
     buildPhase: rows.built && steps.length > 0 ? { n, of: steps.length, name: on?.title ?? on?.slice ?? steps[Math.min(n, steps.length - 1)]!.description } : null,
+    activity: activityOf(rows.activity, rows.running),
     evidenceSummary: rows.pack ? { count: rows.pack.media, seen: rows.rated.has(rows.pack.sha.slice(0, 7)) } : null,
     evidenceThumbs: rows.pack ? thumbsOf(rows.taskId, rows.pack) : [],
     failedCheck: firstFailed(rows.checks),
   };
+}
+
+/** A line an earlier run said is not what the running stage does now. */
+function activityOf(row: CardInput["activity"], running: Date | null): TaskActivity | null {
+  if (!row || !row.label || !running || row.at < running) return null;
+  return { label: row.label, at: row.at.toISOString() };
 }
 
 const THUMB_KINDS: readonly string[] = ["cover", "screenshot", "video"];

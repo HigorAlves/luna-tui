@@ -54,6 +54,25 @@ describe("GET /economy", () => {
   });
 });
 
+describe("GET /economy/series", () => {
+  const record = (at: string, kind: "exec" | "overhead", effective: number) => ({ at, runId: at, pack: "implementer", card: "c", kind, effective, tokens: null });
+
+  it("gives every day of the window, with the ledger's tokens by UTC day and null where nothing records a number", async () => {
+    const port: Economy = { ...noEconomy(), ledger: async () => [record(new Date().toISOString(), "exec", 100), record(new Date().toISOString(), "overhead", 7), record("2020-01-01T00:00:00Z", "exec", 5)] };
+    const res = await appOf(port).request("/economy/series?repo=/a/shop&since=3d");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { since: string; days: Array<Record<string, unknown>> };
+    expect(body.days).toHaveLength(4);
+    expect(body.days.at(-1)).toMatchObject({ execTokens: 100, overheadTokens: 7, tokensSaved: null, confirmed: null, contradicted: null });
+    expect(body.days[0]).toMatchObject({ execTokens: 0, overheadTokens: 0 });
+  });
+
+  it("is a 400 for an unknown repository, no repo and a bad since", async () => {
+    const app = appOf(spy().port);
+    for (const query of ["?repo=/b/other", "", "?repo=/a/shop&since=soon"]) expect((await app.request(`/economy/series${query}`)).status).toBe(400);
+  });
+});
+
 describe("POST /economy/facts/:id/drop", () => {
   it("drops a fact and says whether the repository held it", async () => {
     const { calls, port } = spy();

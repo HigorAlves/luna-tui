@@ -87,8 +87,15 @@ const ShipCursorSchema = z.object({
   lastEvent: z.object({ class: z.string(), at: z.string() }).optional(),
   /** How many times the branch was rebased onto a parent that changed (at most `STACK_REBASES_MAX`, then a person). */
   stackRebases: z.number().int().optional(),
-  /** How many times a rebase that stopped on conflicts was answered with a merge whose conflicts the addressing pack resolved (at most `MERGE_ROUNDS_MAX`, then a person). */
+  /** The merge rounds that did not land on `mergeTip`, the base's tip they merged (at most `MERGE_ROUNDS_MAX`, then a person). A new tip, a round that lands,
+   *  or a person's approval of the stop starts the count again. */
   merges: z.number().int().optional(),
+  mergeTip: z.string().optional(),
+  /** The rounds in a row whose rebase and merge did not clear a conflict with the default branch (at most `MERGE_ROUNDS_MAX`, then a person). One that lands starts
+   *  the count again. Apart from `rebases`, the stale-head rebases `verify.auto_rebase` allows. */
+  conflictFails: z.number().int().optional(),
+  /** The person's approval that last gave the card its merge, conflict and stack rounds again: each approval does it once. */
+  retryAnswer: z.string().optional(),
   /** The head at which the card left its stack, and when: approvals given at or before `at`, and an Evidence Pack made then, do not count for this card. */
   unstacked: z.object({ head: z.string(), at: z.string() }).optional(),
   /** The parent state a person was last asked about (`gone`): the same state is not asked twice. */

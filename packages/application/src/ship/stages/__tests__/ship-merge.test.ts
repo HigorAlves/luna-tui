@@ -18,7 +18,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, 
 const wgit = (path: string, ...args: string[]) => execFileSync("git", ["--git-dir=" + machineGitDir(path), "--work-tree=" + path, "-C", path, ...ID, ...args], { encoding: "utf8" }).trim();
 
 /** A repository with a bare origin, a card's workspace on `card` with its own change to `doc.md`, and `main` moved on by someone else. */
-async function world(theirs: string, file = "doc.md") {
+async function world(theirs: string, file = "doc.md", cardAlso?: string, baseAlso?: string) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "ship-merge-")));
   configureMachineRepos(join(root, "machine-repos"));
   const remote = join(root, "remote.git");
@@ -34,11 +34,14 @@ async function world(theirs: string, file = "doc.md") {
   const workspace = { path: join(root, "cards", "card"), branch: "card" };
   await ensureClone(repo, workspace);
   writeFileSync(join(workspace.path, file), "one\nTWO, the card's rewrite\nthree\n");
-  wgit(workspace.path, "commit", "-q", "-am", "card: rewrite");
+  if (cardAlso) writeFileSync(join(workspace.path, cardAlso), "the card's own file\n");
+  wgit(workspace.path, "add", "-A");
+  wgit(workspace.path, "commit", "-q", "-m", "card: rewrite");
   wgit(workspace.path, "push", "-q", "origin", "card");
   const before = wgit(workspace.path, "rev-parse", "HEAD");
   // The default branch moves: someone else edits the same line, or another file.
   writeFileSync(join(repo, theirs === "conflict" ? file : "new.md"), theirs === "conflict" ? "one\ntwo, and a new fact\nthree\n" : "new\n");
+  if (baseAlso) writeFileSync(join(repo, baseAlso), "the base's own file\n");
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "main moves");
   git(repo, "push", "-q", "origin", "main");
@@ -141,6 +144,28 @@ describe("mergeRound: a branch that no longer merges", () => {
       expect(String(out.result.detail?.reason), name).toContain(said);
       expect(git(w.remote, "rev-parse", "refs/heads/card"), name).toBe(w.before);
     }
+  });
+
+  it("takes a resolution that also adapts a file the card itself changed (a parent's port changed under the card's adapter)", async () => {
+    const w = await world("conflict", "doc.md", "adapter.md");
+    const { d, context } = deps(w, (path) => {
+      writeFileSync(join(path, "doc.md"), "one\nresolved\nthree\n");
+      writeFileSync(join(path, "adapter.md"), "the card's own file, adapted to the merged port\n");
+    });
+    const out = await mergeRound(d, context, input(w));
+    expect(out).toMatchObject({ ok: true, resolved: ["doc.md"] });
+    expect(readFileSync(join(w.workspace.path, "adapter.md"), "utf8")).toBe("the card's own file, adapted to the merged port\n");
+  });
+
+  it("takes a resolution that also adapts a file the base added (the parent's fake of the port the card changed too)", async () => {
+    const w = await world("conflict", "doc.md", undefined, "fake.md");
+    const { d, context } = deps(w, (path) => {
+      writeFileSync(join(path, "doc.md"), "one\nresolved\nthree\n");
+      writeFileSync(join(path, "fake.md"), "the base's own file, with the card's new method\n");
+    });
+    const out = await mergeRound(d, context, input(w));
+    expect(out).toMatchObject({ ok: true, resolved: ["doc.md"] });
+    expect(readFileSync(join(w.workspace.path, "fake.md"), "utf8")).toBe("the base's own file, with the card's new method\n");
   });
 
   describe("a pack that escalates with the resolution edited and uncommitted", () => {
@@ -337,7 +362,7 @@ describe("mergeRound: a branch that no longer merges", () => {
     const out = await mergeRound(d, context, input(w));
     expect(out.ok).toBe(false);
     expect(out.result.detail).toMatchObject({ escalation: "env_broken", reason: expect.stringContaining("main is red without this card: machine tests fails on the base commit abc1234 too") });
-    expect(d.loop.checks).toHaveBeenCalledWith(expect.anything(), w.before, input(w).base.sha);
+    expect(d.loop.checks).toHaveBeenCalledWith(expect.anything(), w.before, input(w).base.sha, expect.any(Function));
     expect(git(w.remote, "rev-parse", "refs/heads/card")).toBe(w.before);
   });
 
@@ -373,6 +398,42 @@ describe("mergeRound: a branch that no longer merges", () => {
     const { d, context } = deps(w, null);
     expect(await mergeRound(d, context, input(w))).toMatchObject({ ok: true });
     expect(git(w.repo, "rev-parse", "refs/heads/card")).toBe(wgit(w.workspace.path, "rev-parse", "HEAD"));
+  });
+
+  it("says on the card what the round does: the conflicts it resolves and each check it runs, and clears the line when the round ends", async () => {
+    const w = await world("conflict");
+    const { d, context } = deps(w, (path) => writeFileSync(join(path, "doc.md"), "one\nTWO, the card's rewrite, and a new fact\nthree\n"));
+    const labels: Array<string | null> = [];
+    (context as { emit?: (kind: string, payload: Record<string, unknown>) => Promise<void> }).emit = async (kind, payload) => void (kind === "stage.activity" && labels.push(payload.label as string | null));
+    // The checks report each check as it starts: two on the merged tree, then the one that failed asked again on the base and on the branch.
+    (d.loop as { checks: unknown }).checks = vi.fn(async (_context: StageContext, _since: string, _base: string, progress?: (step: { check: string; on: "change" | "base" | "also"; i: number; n: number }) => Promise<void>) => {
+      await progress?.({ check: "lint", on: "change", i: 1, n: 2 });
+      await progress?.({ check: "unit tests", on: "change", i: 2, n: 2 });
+      await progress?.({ check: "unit tests", on: "base", i: 1, n: 1 });
+      await progress?.({ check: "unit tests", on: "also", i: 1, n: 1 });
+      return { outcome: "pass" } as StageResult;
+    });
+    const out = await mergeRound(d, context, input(w));
+    expect(out).toMatchObject({ ok: true });
+    expect(labels).toEqual([
+      "Merging main: resolving conflicts in doc.md",
+      "Merging main: lint on the merged tree (1 of 2)",
+      "Merging main: unit tests on the merged tree (2 of 2)",
+      "Merging main: unit tests on main (1 of 1)",
+      "Merging main: unit tests on the branch (1 of 1)",
+      null,
+    ]);
+  });
+
+  it("names the first conflicted file and how many more, and clears the line when the round fails", async () => {
+    const w = await world("conflict", "doc.md", "a.md", "a.md");
+    const { d, context } = deps(w, null, { outcome: "fail", detail: { error: "lint failed" } });
+    const labels: Array<string | null> = [];
+    (context as { emit?: (kind: string, payload: Record<string, unknown>) => Promise<void> }).emit = async (kind, payload) => void (kind === "stage.activity" && labels.push(payload.label as string | null));
+    const out = await mergeRound(d, context, input(w));
+    expect(out.ok).toBe(false);
+    expect(labels[0]).toBe("Merging main: resolving conflicts in a.md, +1 more");
+    expect(labels.at(-1)).toBeNull();
   });
 
   it("does not start when someone pushed to the PR", async () => {

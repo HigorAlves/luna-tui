@@ -73,7 +73,7 @@ function policyWith(over: (Partial<Policy> & { autoMerge?: "off" | "low" | "medi
 
 function setup(
   answers: Partial<Given> = {},
-  over: { policy?: Partial<Policy> & { autoMerge?: "off" | "low" | "medium_when_review_required" | "medium" }; pack?: EvidencePack | null; approvals?: StageContext["approvals"]; maxWaitMs?: number; pollMs?: number | null; codeowners?: string | null; abort?: AbortController; loop?: ShipMonitorDeps["loop"]; truth?: ShipMonitorDeps["truth"]; evidence?: Partial<ShipMonitorDeps["evidence"]>; viewer?: boolean; latestFinish?: ShipMonitorDeps["latestFinish"]; freezeSource?: ShipMonitorDeps["freeze"]; buildTests?: ShipMonitorDeps["buildTests"]; onMerged?: ShipMonitorDeps["onMerged"]; stack?: ShipMonitorDeps["stack"]; task?: Record<string, unknown>; fence?: Fence } = {},
+  over: { policy?: Partial<Policy> & { autoMerge?: "off" | "low" | "medium_when_review_required" | "medium" }; pack?: EvidencePack | null; approvals?: StageContext["approvals"]; maxWaitMs?: number; pollMs?: number | null; codeowners?: string | null; abort?: AbortController; loop?: ShipMonitorDeps["loop"]; truth?: ShipMonitorDeps["truth"]; evidence?: Partial<ShipMonitorDeps["evidence"]>; viewer?: boolean; latestFinish?: ShipMonitorDeps["latestFinish"]; freezeSource?: ShipMonitorDeps["freeze"]; buildTests?: ShipMonitorDeps["buildTests"]; onMerged?: ShipMonitorDeps["onMerged"]; stack?: ShipMonitorDeps["stack"]; task?: Record<string, unknown>; fence?: Fence; trustedBots?: string[] } = {},
 ) {
   const github = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), reviewRule: async () => ({ source: "ruleset" as const, approvals: 1, codeOwners: false }), prReviews: async () => [{ author: "ana", state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }], prMerged: async () => open, prFacts: async () => node(), prHeadSha: async () => HEAD, prActivity: async () => [], prFiles: async () => [], mergePr: async () => ({ merged: true as const, sha: null }), ...answers });
   let clock = START.getTime();
@@ -105,6 +105,7 @@ function setup(
     ...(over.buildTests ? { buildTests: over.buildTests } : {}),
     ...(over.stack ? { stack: over.stack } : {}),
     ...(over.fence ? { fence: over.fence } : {}),
+    ...(over.trustedBots ? { trustedBots: async () => over.trustedBots! } : {}),
   };
   const context = {
     task: { id: "t1", repoPath: "/repo", worktreePath: "/wt", branch: "hardness/t1", ...over.task },
@@ -115,6 +116,9 @@ function setup(
   } as unknown as StageContext;
   return { run: () => shipMonitor(deps)(context, REF), github, slept, notes, emitted, advance: (ms: number) => void (clock += ms) };
 }
+
+/** The card's activity lines, in order: a label, or null when a round cleared it. */
+const activityOf = (emitted: Array<[string, Record<string, unknown>]>) => emitted.filter(([kind]) => kind === "stage.activity").map(([, payload]) => payload.label);
 
 /** A fake whose only answers are the ones the default CODEOWNERS reader and a one-poll merge need. */
 function fakeGitHubFrom(fileAtRef: (slug: string, ref: string, path: string) => Promise<string | null>) {
@@ -833,6 +837,13 @@ describe("a review is one piece of work", () => {
     expect(cursor.reads).toBe(3);
   });
 
+  it("says on the card that it fixes the review's comments, and clears the line when the round ends", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request" }, addressed: addressedFor(["T1", "T2"]), changedFiles: "src/f1.ts\nsrc/f2.ts\n" });
+    const { run, emitted } = review(world, { prThreads: async () => [threadFor(1), threadFor(2)], prFiles: async () => [{ path: "src/f1.ts" }, { path: "src/f2.ts" }] as never }, [inReview(1), inReview(2)]);
+    await run();
+    expect(activityOf(emitted)).toEqual(["Fixing 2 review comments", null]);
+  });
+
   it("runs in_place when every request of the review is in_place", async () => {
     const world = loopWorld({ choices: { comment_intent: "change_request" }, addressed: addressedFor(["T1", "T2"]), changedFiles: "src/f1.ts\nsrc/f2.ts\n" });
     const { run } = review(world, { prThreads: async () => [threadFor(1), threadFor(2)], prFiles: async () => [{ path: "src/f1.ts" }, { path: "src/f2.ts" }] as never }, [inReview(1), inReview(2)]);
@@ -878,6 +889,12 @@ describe("a review is one piece of work", () => {
       expect(posted()).toEqual([["replyToThread", "o/a", "T1", "Done in the new plan: T1."], ["replyToThread", "o/a", "T2", "Done in the new plan: T2."]]);
       expect(world.decide.mock.calls).toHaveLength(judged);
       expect((await cursorOf()).threads).toMatchObject({ T1: { replies: 1 }, T2: { replies: 1 } });
+    });
+
+    it("says on the card that it answers the comments, and clears the line when the round ends", async () => {
+      const { back } = await replanned(["T1", "T2"]);
+      await back.run();
+      expect(activityOf(back.emitted)).toEqual(["Answering 2 review comments", null]);
     });
 
     it("stops for a person, once, naming the comments an answer left out", async () => {
@@ -1178,6 +1195,43 @@ describe("the review loop: fixes", () => {
     expect(cursor.publishedSection).toBe(hash(section("what the machine wrote after the fix")));
   });
 
+  describe("a review bot's comment", () => {
+    const BOT = "coderabbitai[bot]";
+    const botAct = () => commentAct({ actor: BOT, isBot: true, association: "NONE", body: "guard the empty list" });
+    const botThread = () => threadOf({ comments: [{ author: BOT, body: "guard the empty list", at: ACTIVITY_AT, association: "NONE" }] });
+    const addressedBy = async (trustedBots?: string[]) => {
+      const world = loopWorld({ choices: { comment_intent: "change_request" } });
+      const { run, notes } = review(world, { prThreads: async () => [botThread()] }, [botAct()], trustedBots ? { trustedBots } : {});
+      await run();
+      return { addressing: world.runPack.mock.calls.find((c) => c[0] === "addressing"), notes };
+    };
+
+    it("is skipped when the machine's settings do not name the bot", async () => {
+      const { addressing, notes } = await addressedBy();
+      expect(addressing).toBeUndefined();
+      expect(notes).toContain(`skipped a review_comment from ${BOT}: not a collaborator`);
+    });
+
+    it("reads the bot's words, not its HTML, and skips its review summary, which only repeats the inline comments", async () => {
+      const world = loopWorld({ choices: { comment_intent: "change_request" } });
+      const summary = commentAct({ id: "review:9", kind: "review", reviewId: "9", actor: BOT, isBot: true, association: "NONE", state: "CHANGES_REQUESTED", body: "<!-- coderabbit-ai-generated:v1 --><details><summary>Review comments</summary>guard the empty list</details>" });
+      const inline = commentAct({ id: "review_comment:1", reviewId: "9", actor: BOT, isBot: true, association: "NONE", body: "<!-- coderabbit-ai-generated:v1 -->\n**Major**\n\nguard the empty list" });
+      const thread = threadOf({ comments: [{ author: BOT, body: inline.body, at: ACTIVITY_AT, association: "NONE" }] });
+      const { run, notes } = review(world, { prThreads: async () => [thread] }, [summary, inline], { trustedBots: [BOT] });
+      await run();
+      const events = world.decide.mock.calls.filter((c) => c[0] === "event_class").map((c) => (c[1] as { event: { kind: string; body: string } }).event);
+      expect(events).toEqual([expect.objectContaining({ kind: "comment", body: "**Major**\n\nguard the empty list" })]);
+      expect(notes).toContain(`skipped the summary of ${BOT}'s review: its inline comments are read one by one`);
+      expect(world.runPack.mock.calls.find((c) => c[0] === "addressing")).toBeDefined();
+    });
+
+    it("is fixed like a collaborator's when the machine's settings name the bot", async () => {
+      const { addressing } = await addressedBy([BOT]);
+      expect(addressing).toBeDefined();
+      expect(JSON.stringify(addressing![2])).toContain("guard the empty list");
+    });
+  });
+
   describe("a top-level change request (no thread)", () => {
     const top = (over: Record<string, unknown>) => commentAct({ id: "comment:9", kind: "comment", ...over });
     const addressedWith = async (act: ReturnType<typeof commentAct>) => {
@@ -1317,6 +1371,13 @@ describe("the review loop: CI and conflicts", () => {
     expect(calls(github, "replyToThread")).toEqual([]);
   });
 
+  it("says on the card which failed job it fixes, and clears the line when the round ends", async () => {
+    const world = ciWorld({ verdict: "fixable", summary: "the lint step fails", findings: [{ title: "no-unused", body: "x is unused" }] });
+    const { run, emitted } = review(world, redPr(), []);
+    await run();
+    expect(activityOf(emitted)).toEqual(["Fixing CI: build", null]);
+  });
+
   it("re-runs a flake once; the same red again goes to a person", async () => {
     const world = ciWorld({ verdict: "flake", summary: "a timeout" });
     let run = 77;
@@ -1352,14 +1413,22 @@ describe("the review loop: CI and conflicts", () => {
     expect(world.pushes()).toEqual([]);
   });
 
-  it("rebases a conflicting branch once with a lease, re-stamps the pack, and asks a person the second time", async () => {
+  it("rebases a conflicting branch with a lease and re-stamps the pack; a rebase that moved the head starts the fail count again", async () => {
     const world = loopWorld();
     const { run } = review(world, { prFacts: async () => node({ mergeable: "CONFLICTING" }), prMerged: async () => open }, []);
-    expect(await run()).toMatchObject({ outcome: "escalated", detail: { verdict: "conflict_unresolvable", reason: expect.stringContaining("after one rebase") } });
+    await run();
     expect(world.rebase).toHaveBeenCalledTimes(1);
+    expect((await loadCursor(stateDir, "t1"))!.conflictFails).toBe(0);
     expect(world.pushes()).toEqual([["push", `--force-with-lease=refs/heads/hardness/t1:${HEAD}`, "-u", "origin", "hardness/t1"]]);
     expect(world.saved[0]).toMatchObject({ commitSha: "f".repeat(40) });
     expect((await loadCursor(stateDir, "t1"))!.rebases).toBe(1);
+  });
+
+  it("says on the card that it rebases onto the PR's base, and clears the line when the round ends", async () => {
+    const world = loopWorld();
+    const { run, emitted } = review(world, { prFacts: async () => node({ mergeable: "CONFLICTING" }), prMerged: async () => open }, []);
+    await run();
+    expect(activityOf(emitted)).toEqual(["Rebasing onto main", null]);
   });
 
   it("rebases onto the default branch GitHub names when no rebase is injected, not the one the user's checkout is on", async () => {
@@ -1377,6 +1446,60 @@ describe("the review loop: CI and conflicts", () => {
     // The merge of the base was tried first (PR #214 waited for a person on a conflict no agent was asked to resolve).
     expect(world.git.some((a) => a[0] === "merge" && a.includes("--no-commit"))).toBe(true);
     expect(world.pushes()).toEqual([]);
+  });
+});
+
+describe("the merge rounds a stopped rebase gets", () => {
+  const conflicting = (approvals: StageContext["approvals"] = []) => {
+    const world = loopWorld();
+    const rebase = vi.fn(async () => ({ ok: false as const, error: "conflict", conflicts: ["a.ts"] }));
+    const { run } = review({ ...world, loop: { ...world.loop, rebase } }, { prFacts: async () => node({ mergeable: "CONFLICTING" }), prMerged: async () => open }, [], { approvals });
+    return { world, run, merged: () => world.git.some((a) => a[0] === "merge" && a.includes("--no-commit")) };
+  };
+  const spent = (mergeTip: string) => saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "o/a", number: 3 }), startedAt: START.toISOString(), merges: 2, mergeTip });
+  const approved = (id: string, by?: string) => ({ id, taskId: "t1", kind: "escalated", requested: {}, decision: "approved", reason: null, response: by ? { by } : null, createdAt: START, decidedAt: START }) as never;
+
+  it("are spent only on the same tip of the base: no third merge of it", async () => {
+    await spent(HEAD);
+    const { run, merged } = conflicting();
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { verdict: "conflict_unresolvable" } });
+    expect(merged()).toBe(false);
+  });
+
+  it("start again for a new tip of the base", async () => {
+    await spent("a".repeat(40));
+    const { run, merged } = conflicting();
+    await run();
+    expect(merged()).toBe(true);
+    expect((await loadCursor(stateDir, "t1"))!.mergeTip).toBe(HEAD);
+  });
+
+  it("rebase a PR that conflicts with the default branch again after an earlier rebase landed", async () => {
+    await saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "o/a", number: 3 }), startedAt: START.toISOString(), rebases: 1 });
+    const world = loopWorld();
+    const { run } = review(world, { prFacts: async () => node({ mergeable: "CONFLICTING" }), prMerged: async () => open }, []);
+    await run();
+    expect(world.rebase).toHaveBeenCalled();
+  });
+
+  it("go to a person after rounds in a row that left the head where it was (GitHub still shows the conflict)", async () => {
+    await saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "o/a", number: 3 }), startedAt: START.toISOString(), conflictFails: 2 });
+    const world = loopWorld();
+    const { run } = review(world, { prFacts: async () => node({ mergeable: "CONFLICTING" }), prMerged: async () => open }, []);
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { verdict: "conflict_unresolvable", reason: expect.stringContaining("2 rounds that did not clear it") } });
+    expect(world.rebase).not.toHaveBeenCalled();
+  });
+
+  it("start again when a person approved the stop, once for each approval, and never for the machine's own answer", async () => {
+    await spent(HEAD);
+    const byMachine = conflicting([approved("g1", "machine")]);
+    await byMachine.run();
+    expect(byMachine.merged()).toBe(false);
+    await spent(HEAD);
+    const byPerson = conflicting([approved("g2")]);
+    await byPerson.run();
+    expect(byPerson.merged()).toBe(true);
+    expect((await loadCursor(stateDir, "t1"))!.retryAnswer).toBe("g2");
   });
 });
 
@@ -2142,7 +2265,7 @@ describe("a parent that changed or merged (wave 15)", () => {
 
   describe("a card put on another card's branch while both PRs are open", () => {
     /** The card still targets the default branch and records no base of its own: `lineUp` gave it a parent a moment ago. */
-    function putOn(over: { rebaseOk?: boolean; adoptOk?: boolean; parent?: "open" | "merged" } = {}) {
+    function putOn(over: { rebaseOk?: boolean; adoptOk?: boolean; parent?: "open" | "merged"; stackLocked?: boolean } = {}) {
       const world = loopWorld();
       const did: string[] = [];
       let pending = true;
@@ -2162,7 +2285,11 @@ describe("a parent that changed or merged (wave 15)", () => {
       const answers: Partial<GitHub> = {
         prFacts: async () => node({ baseRefName: last ? "main" : base, body }),
         prMerged: async () => (++polls < 3 ? open : ((last = true), merged)),
-        retargetPr: async (_s, _n, to) => { did.push(`retarget ${to}`); base = to; },
+        retargetPr: async (_s, _n, to) => {
+          did.push(`retarget ${to}`);
+          if (over.stackLocked) throw new Error(`retargeting o/a#3 to ${to} failed (422): Validation Failed: {"message":"Cannot change the base branch because the pull request is part of a stack."}`);
+          base = to;
+        },
         updatePrBody: async () => {},
       };
       return { ...review(world, answers, [], { stack, task: { title: "t", description: "", criteria: [] } }), world, did };
@@ -2173,6 +2300,13 @@ describe("a parent that changed or merged (wave 15)", () => {
       await t.run();
       expect(t.did).toEqual(["adopt task/p1", "rebase", "retarget task/p1", "restacked t1"]);
       expect(t.world.pushes()).toEqual([["push", `--force-with-lease=refs/heads/hardness/t1:${HEAD}`, "-u", "origin", "hardness/t1"]]);
+    });
+
+    it("still says it is done when GitHub locks the PR's base because the PR is part of a stack: the branch holds the parent's work", async () => {
+      const t = putOn({ stackLocked: true });
+      await t.run();
+      expect(t.did).toEqual(["adopt task/p1", "rebase", "retarget task/p1", "restacked t1"]);
+      expect(t.notes.some((n) => n.includes("part of a stack"))).toBe(true);
     });
 
     it("pushes nothing, leaves the PR where it was and asks a person when the rebase stops on a conflict", async () => {

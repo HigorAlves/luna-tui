@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { OVERHEAD_PACKS, ledgerRecord, summary } from "../ledger.ts";
+import { OVERHEAD_PACKS, ledgerDays, ledgerRecord, summary } from "../ledger.ts";
 
 const run = { at: "2026-01-01T00:00:00.000Z", runId: "r1", cardId: "c1" };
 
@@ -30,5 +30,17 @@ describe("ledger", () => {
     ];
     expect(summary(records)).toEqual({ exec: 900, overhead: 100, overheadShare: 0.1, overheadUnpriced: 0 });
     expect(summary([])).toEqual({ exec: 0, overhead: 0, overheadShare: 0, overheadUnpriced: 0 });
+  });
+});
+
+describe("ledgerDays", () => {
+  it("gives a row per UTC day, sums exec and overhead by day, and says nothing is recorded for savings", () => {
+    const record = (at: string, pack: string, effective: number) => ({ ...ledgerRecord({ at, runId: at, pack, cardId: "c", tokens: null }), effective });
+    const days = ledgerDays([record("2026-12-14T23:59:00Z", "implementing", 10), record("2026-12-14T01:00:00Z", "implementing", 5), record("2026-12-14T02:00:00Z", "loop_judge", 3), record("2026-12-01T00:00:00Z", "implementing", 99)], new Date("2026-12-13T12:00:00Z"), new Date("2026-12-15T12:00:00Z"));
+    expect(days).toEqual([
+      { day: "2026-12-13", tokensSaved: null, confirmed: null, contradicted: null, execTokens: 0, overheadTokens: 0 },
+      { day: "2026-12-14", tokensSaved: null, confirmed: null, contradicted: null, execTokens: 15, overheadTokens: 3 },
+      { day: "2026-12-15", tokensSaved: null, confirmed: null, contradicted: null, execTokens: 0, overheadTokens: 0 },
+    ]);
   });
 });
