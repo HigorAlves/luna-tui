@@ -238,6 +238,8 @@ export interface GitHub {
   openPr(slug: string, pr: NewPr): Promise<PrRef>;
   /** Changes the branch an open PR targets (a stacked card's PR, once its parent merged). */
   retargetPr(slug: string, number: number, base: string): Promise<void>;
+  /** GitHub's Update branch: merges the base branch into the PR's branch, only while its head is `expectedHead` (GitHub refuses once it moved). */
+  updatePrBranch(slug: string, number: number, expectedHead: string): Promise<void>;
   markPrReady(slug: string, number: number): Promise<void>;
   /** The PRs of `slug` merged between `since` and `until` (ISO, inclusive), oldest first. */
   mergedPrs(slug: string, since: string, until: string): Promise<MergedPr[]>;
@@ -333,6 +335,7 @@ export function refusingGitHub(error: GitHubError): GitHub {
     searchIssues: refuse,
     openPr: refuse,
     retargetPr: refuse,
+    updatePrBranch: refuse,
     markPrReady: refuse,
     mergedPrs: refuse,
     ruleBypasses: refuse,

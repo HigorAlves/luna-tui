@@ -875,6 +875,11 @@ export class OctokitGitHub implements GitHub {
     await call(`retargeting ${slug}#${number} to ${base}`, () => this.octokit.rest.pulls.update({ owner, repo, pull_number: number, base }));
   }
 
+  async updatePrBranch(slug: string, number: number, expectedHead: string): Promise<void> {
+    const { owner, repo } = repoRef(slug);
+    await call(`updating the branch of ${slug}#${number} from its base`, () => this.octokit.request("PUT /repos/{owner}/{repo}/pulls/{pull_number}/update-branch", { owner, repo, pull_number: number, expected_head_sha: expectedHead }));
+  }
+
   async searchIssues(slug: string, kind: IssueKind, query: string): Promise<IssueHit[]> {
     repoRef(slug);
     // The words are GitHub's search syntax already; only the repository and the kind are fixed here, so a query can never reach another repo.

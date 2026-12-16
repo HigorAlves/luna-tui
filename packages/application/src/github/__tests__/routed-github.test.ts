@@ -30,6 +30,7 @@ const WRITES: Array<[keyof GitHub, unknown[]]> = [
   ["createIssue", ["o/a", { title: "t", body: "b" }]],
   ["openPr", ["o/a", { title: "t", body: "b", head: "h", draft: false }]],
   ["retargetPr", ["o/a", 1, "main"]],
+  ["updatePrBranch", ["o/a", 1, "abc"]],
   ["markPrReady", ["o/a", 1]],
   ["rerunFailedJobs", ["o/a", "5"]],
   ["updatePrBody", ["o/a", 1, "b"]],

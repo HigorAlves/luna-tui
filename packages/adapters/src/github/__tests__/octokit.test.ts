@@ -417,6 +417,15 @@ describe("OctokitGitHub", () => {
     expect(await refused.github.mergePr("o/a", 7)).toEqual({ merged: true, sha: null });
   });
 
+  it("updates a PR's branch from its base only at the head the machine read: GitHub refuses once it moved", async () => {
+    const ROUTE = "PUT /repos/{owner}/{repo}/pulls/{pull_number}/update-branch";
+    const ok = stub({ [ROUTE]: { message: "Updating pull request branch." } });
+    await ok.github.updatePrBranch("o/a", 7, "abc123");
+    expect(ok.calls.find((c) => c[0] === ROUTE)![1]).toEqual({ owner: "o", repo: "a", pull_number: 7, expected_head_sha: "abc123" });
+    const moved = stub({ [ROUTE]: Object.assign(new Error("expected head sha didn't match current head ref."), { status: 422 }) });
+    await expect(moved.github.updatePrBranch("o/a", 7, "abc123")).rejects.toThrow(/422/);
+  });
+
   it("merges a stacked PR through the asynchronous merge endpoint, which GitHub requires for one, at the same head", async () => {
     const allowed = { allow_squash_merge: true, allow_merge_commit: true, allow_rebase_merge: true };
     const head = { head: { ref: "task/a", repo: { full_name: "o/a" } } };
