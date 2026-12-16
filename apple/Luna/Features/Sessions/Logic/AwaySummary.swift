@@ -1,6 +1,6 @@
 import Foundation
 
-/// What a session did while you were away (docs/SESSION-ROADMAP.md §1.4),
+/// What a session did while you were away (docs/notch/SESSION-ROADMAP.md §1.4),
 /// pure: from the first turn that ended unseen to now — how many turns, the
 /// files changed with their lines, the tests the agent ran and how they came
 /// out, the plans it wrote, its last words and what waits on you. Read from

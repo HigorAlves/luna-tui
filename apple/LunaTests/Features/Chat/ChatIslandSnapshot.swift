@@ -8,7 +8,7 @@ import LunaRuntime
 @testable import BuddyEngine
 
 /// Renders the Chat tab to PNGs for a person to compare with the Chat study
-/// (design/island/island-redesign.html, "Chat"; the canvas's NotchChat
+/// (docs/design/island/island-redesign.html, "Chat"; the canvas's NotchChat
 /// board): a fresh chat, the engine menu, an answer about Luna as the
 /// Inbox's rows, a read window with work and a DO line, tickets shown before
 /// they are kept, Do, and nothing to answer with. Everything is handed in;

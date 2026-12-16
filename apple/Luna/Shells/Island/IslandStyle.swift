@@ -2,7 +2,7 @@ import Foundation
 import LunaDesign
 import BuddyEngine
 
-/// How the state colours are made (design/themes/state-palette.html): one
+/// How the state colours are made (docs/design/themes/state-palette.html): one
 /// lightness and one chroma for all of them, a hue each, so none shouts over
 /// another and each reads at 7.8:1 or more on the island's black. The greys
 /// share the lightness with almost no chroma. `StatePaletteTests` checks that

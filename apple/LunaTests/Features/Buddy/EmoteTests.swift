@@ -6,7 +6,7 @@ import LunaDesign
 @testable import BuddyEngine
 
 /// Emotes move the body now, not just the eyes; buddies add their own take
-/// and signature emotes. Values from `EMOTES` in design/animations/buddies.js.
+/// and signature emotes. Values from `EMOTES` in docs/design/animations/buddies.js.
 @MainActor
 struct EmoteTests {
 

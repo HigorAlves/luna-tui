@@ -1,6 +1,6 @@
 import Foundation
 
-/// Something the agent left running in the background (docs/SESSION-ROADMAP.md
+/// Something the agent left running in the background (docs/notch/SESSION-ROADMAP.md
 /// §2.7): a shell, a dev server, a watcher. Claude Code reports them as
 /// background tasks (`task_started` with `is_backgrounded` and no subagent
 /// type, `task_notification` as it ends) and stops one on `stop_task`;

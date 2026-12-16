@@ -5,7 +5,7 @@ import LunaCore
 import LunaDesign
 @testable import BuddyEngine
 
-/// The session's smaller tools (docs/SESSION-ROADMAP.md): compact.
+/// The session's smaller tools (docs/notch/SESSION-ROADMAP.md): compact.
 struct SessionToolsTests {
     @Test func compactWaitsForTheTurnToEnd() {
         #expect(ContextMeter.canCompact(.idle))

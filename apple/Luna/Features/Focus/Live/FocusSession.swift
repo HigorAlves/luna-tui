@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// One focus around the timer (design/island/island-redesign.html, "Focus"):
+/// One focus around the timer (docs/design/island/island-redesign.html, "Focus"):
 /// the ticket it is on, the agent paired beside it, what it holds for you
 /// and the recap at its end. `PomodoroEngine` stays the clock; this follows
 /// it by observation (`focusID`, `lastEnded`), never by a timer of its own.

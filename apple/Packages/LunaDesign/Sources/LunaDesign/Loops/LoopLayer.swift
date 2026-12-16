@@ -15,7 +15,7 @@ import QuartzCore
 /// picture until `live` says this one is in a window (see `GlyphSpinner`).
 ///
 /// With Reduce Motion on the loop holds still: the layers are drawn at rest
-/// and given no animation (design/island/island-redesign.html stops its
+/// and given no animation (docs/design/island/island-redesign.html stops its
 /// spinner and its pulse under `prefers-reduced-motion`).
 public struct LoopLayer: NSViewRepresentable {
     public enum Loop: Equatable, Sendable {

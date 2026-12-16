@@ -2,7 +2,7 @@ import Foundation
 import BuddyEngine
 
 /// What the closed island's right ear shows: one thing at a time, the first
-/// rung that applies (design/island/island-redesign.html, "Closed"). The
+/// rung that applies (docs/design/island/island-redesign.html, "Closed"). The
 /// buddy on the left already shows *how* things are; this says *what*: one
 /// glyph and one number, coloured by meaning.
 ///

@@ -6,7 +6,7 @@ import LunaDesign
 @testable import BuddyEngine
 
 /// What can happen to a dropped file: one list for the canvas and the
-/// SwiftUI fallback, which used to disagree (design/island/island-redesign.html, "Drop").
+/// SwiftUI fallback, which used to disagree (docs/design/island/island-redesign.html, "Drop").
 @Suite
 struct DropChoiceTests {
 

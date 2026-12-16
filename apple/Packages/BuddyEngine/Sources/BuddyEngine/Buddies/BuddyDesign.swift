@@ -27,7 +27,7 @@ struct EmoteTake {
 }
 
 /// A buddy: how its body is shaped, how it is painted, and how it emotes.
-/// The study (design/animations/buddies.js) is the source of truth for
+/// The study (docs/design/animations/buddies.js) is the source of truth for
 /// every value here.
 @MainActor
 protocol BuddyDesign {

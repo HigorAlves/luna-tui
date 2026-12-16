@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// A header tab on the island's black (design/island/island-redesign.html,
+/// A header tab on the island's black (docs/design/island/island-redesign.html,
 /// "Components" · Header tabs). Chosen: its icon and name in the buddy's
 /// colour, on a white-at-12 % plate. Others: the icon alone, 26 points wide,
 /// with a state dot when something there wants you. Drop and Settings are

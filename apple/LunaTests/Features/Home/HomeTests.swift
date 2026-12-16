@@ -6,7 +6,7 @@ import CoreGraphics
 import LunaCore
 @testable import BuddyEngine
 
-/// Home's Now and next (design/island/island-redesign.html, Home A).
+/// Home's Now and next (docs/design/island/island-redesign.html, Home A).
 @MainActor
 @Suite(.serialized)
 struct HomeTests {

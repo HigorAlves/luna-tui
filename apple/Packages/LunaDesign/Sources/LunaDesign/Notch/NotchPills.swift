@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The island's small marks (design/island/island-redesign.html, "Components"):
+// The island's small marks (docs/design/island/island-redesign.html, "Components"):
 // status pills, clock pills, priority, tags and the P0 badge. The window's
 // shapes and meanings, on black.
 

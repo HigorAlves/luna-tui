@@ -4,7 +4,7 @@ import Foundation
 /// in memory for the inspector's Session tab (Labs: Session tools), pure:
 /// Claude Code's version, its MCP servers and their tools, skills, plugins
 /// and commands. Nothing is read from their config files. The shape is
-/// Claude Code 2.1.330's own schema (docs/AGENTS.md, 2026-11-30).
+/// Claude Code 2.1.330's own schema (docs/notch/AGENTS.md, 2026-11-30).
 struct SessionDetails: Equatable, Sendable {
     struct Server: Equatable, Sendable, Identifiable {
         let name: String

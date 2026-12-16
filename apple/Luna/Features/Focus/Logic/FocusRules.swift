@@ -1,7 +1,7 @@
 import Foundation
 
 /// Settings → Focus's one list: whether focus is quiet, and what gets
-/// through it (design/island/island-redesign.html, "Focus" · running).
+/// through it (docs/design/island/island-redesign.html, "Focus" · running).
 ///
 /// Quiet focus holds approvals and questions as well as messages: they wait
 /// in the count and the notch stays shut until the break. Held means not

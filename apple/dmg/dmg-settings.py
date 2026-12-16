@@ -7,7 +7,7 @@
 #   -D icon=…     the volume icon, made from AppIcon.appiconset (Eclipse) at build time
 #   -D dmg_dir=…  this folder, where background.tiff is
 #
-# The window and the icons sit where design/dmg/dmg-background.html draws
+# The window and the icons sit where docs/design/dmg/dmg-background.html draws
 # their arc and their name ledges (its #layout block); background.tiff is that
 # page, exported by apple/scripts/export-dmg-background.py, never hand-edited.
 # Change the page's layout and this file together: scripts/release/dmg.test.mjs

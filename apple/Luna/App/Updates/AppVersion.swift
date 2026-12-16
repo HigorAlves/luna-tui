@@ -15,7 +15,7 @@ enum UpdateChannel: String, Sendable {
 }
 
 /// The running build, as its Info.plist says: the version comes from the release tag, the build
-/// from the commit count (docs/RELEASING.md).
+/// from the commit count (docs/notch/RELEASING.md).
 struct AppVersion: Equatable, Sendable {
     let version: String
     let build: String

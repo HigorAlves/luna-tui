@@ -37,7 +37,7 @@ struct FeatureFlagTests {
         }
     }
 
-    /// Session tools covers every stack it gates, the coordinator and Live pages too (docs/SESSION-ROADMAP.md).
+    /// Session tools covers every stack it gates, the coordinator and Live pages too (docs/notch/SESSION-ROADMAP.md).
     @Test func sessionToolsSaysWhatItCovers() {
         let words = FeatureFlag.sessionsPro.summary
         for part in ["find", "Previous", "worktree", "questions", "autopilot", "coordinators", "Live pages"] {

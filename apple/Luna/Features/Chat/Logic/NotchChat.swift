@@ -3,7 +3,7 @@ import LunaCore
 import BuddyEngine
 import LunaDesign
 
-/// The notch's Chat, decided (design/island/island-redesign.html, "Chat";
+/// The notch's Chat, decided (docs/design/island/island-redesign.html, "Chat";
 /// the canvas's NotchChat board). Pure: what Luna knows goes in, the words,
 /// the rows, the engines and the keys come out. The chat's privacy rules stay
 /// where they are (`AssistantService.context`, `Deixis`, `AssistantRouter`):

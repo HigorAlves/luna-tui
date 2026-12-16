@@ -6,7 +6,7 @@ import LunaCore
 @testable import BuddyEngine
 
 /// The island's tabs: their order, which views light them, and the dot that
-/// says something on a tab wants you (design/island/island-redesign.html).
+/// says something on a tab wants you (docs/design/island/island-redesign.html).
 @Suite
 struct IslandTabTests {
 

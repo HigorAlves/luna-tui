@@ -173,7 +173,7 @@ public struct PlannerBoardOrder: Decodable, Equatable, Sendable, Identifiable {
     public static let limit = 2000
 }
 
-/// `luna-harness.json`'s fields (docs/HARNESS.md); those a CLI alone reads are the client's.
+/// `luna-harness.json`'s fields (docs/notch/HARNESS.md); those a CLI alone reads are the client's.
 public struct PlannerRecipe: Decodable, Equatable, Sendable, Identifiable {
     public let id: String
     public let seq: Int?

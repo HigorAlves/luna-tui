@@ -8,7 +8,7 @@ import SwiftData
 @testable import Luna
 
 /// Renders every island tab to a PNG for a person to compare with
-/// design/island/island-redesign.html. Opt-in:
+/// docs/design/island/island-redesign.html. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/IslandTabsSnapshot`.
 ///
 /// It runs inside the test host, whose calendar service may replace the
@@ -462,7 +462,7 @@ struct IslandTabsSnapshot {
     // MARK: - Focus
 
     /// The Focus tab's three moments and the closed island in quiet focus,
-    /// as design/island/island-redesign.html "Focus" draws them: before,
+    /// as docs/design/island/island-redesign.html "Focus" draws them: before,
     /// running in quiet focus with an agent beside you and three held, the
     /// end (BoardSnapshot renders the window's timeline with focus in its red).
     @Test func renderFocus() throws {

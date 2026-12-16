@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// The Focus tab (.pomodoro), as design/island/island-redesign.html "Focus"
+/// The Focus tab (.pomodoro), as docs/design/island/island-redesign.html "Focus"
 /// draws it: one card on the left for where the focus is (before, running,
 /// the end, the break), one on the right for what goes with it (the week,
 /// what is held, the buddy's break idea). Which shows is `FocusScreen`.

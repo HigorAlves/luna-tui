@@ -1,7 +1,7 @@
 import Foundation
 import LunaDesign
 
-/// Focus on the day, pure (design/island/island-redesign.html, "Focus" ·
+/// Focus on the day, pure (docs/design/island/island-redesign.html, "Focus" ·
 /// focus on the day): Plan my day's focus blocks in the gaps between
 /// meetings, enough to meet the daily goal, and what the day's timelines
 /// draw in focus red — the window's (`TimeboxRail`) and the notch's strip

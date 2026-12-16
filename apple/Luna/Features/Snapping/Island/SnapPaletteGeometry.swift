@@ -14,7 +14,7 @@ import CoreGraphics
 /// by both the drawing and the hit-test cannot disagree.
 ///
 /// Everything is island-local, y-down from the island's top-left corner, on
-/// the read island (`IslandConst.expandedWidth` × 248) (design/island/island-redesign.html).
+/// the read island (`IslandConst.expandedWidth` × 248) (docs/design/island/island-redesign.html).
 enum SnapPaletteGeometry {
 
     /// Cards, or the ⇧ grid over the same area.

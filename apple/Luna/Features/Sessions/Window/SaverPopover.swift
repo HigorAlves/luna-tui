@@ -2,7 +2,7 @@ import SwiftUI
 import LunaDesign
 
 /// The Saver chip's popover, PandaCode's token saver
-/// (design/agents/agents-page.html#composer): the packs, Caveman's level,
+/// (docs/design/agents/agents-page.html#composer): the packs, Caveman's level,
 /// the estimate, "Start new threads like this", "Turn all off".
 struct SaverPopover: View {
     @Binding var state: TokenSaver.State

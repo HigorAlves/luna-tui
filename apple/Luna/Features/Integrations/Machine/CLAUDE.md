@@ -1,6 +1,6 @@
 # Features/Integrations/Machine
 
-The Luna machine (Labs): the connection, its GitHub reads, and the Harness window mode and Settings areas. See docs/MACHINE.md.
+The Luna machine (Labs): the connection, its GitHub reads, and the Harness window mode and Settings areas. See docs/notch/MACHINE.md.
 
 ## Files
 
@@ -67,7 +67,7 @@ The Luna machine (Labs): the connection, its GitHub reads, and the Harness windo
 - `RunningView.swift` — Running: the pool in pills, the timeline (`RunningTimeline`), one `RunningCard` a ticket (stage pill, the pipeline's steps, what it does, Build's slices, the Ship watch, spend), `RunningInspector`
 - `HarnessUnavailablePage.swift` — that page (the buddy, a code line, the headline, one action, Settings, the details); `HarnessGate`, the one place a screen of the Harness's decides between itself and the page; `HarnessReach`, what it reads of the connection
 - `MachineConnectCard.swift` — Views/Machine: the one "Connect a Harness" state, for the board, Today, the Inbox, Git, Jira, Slack, Harness mode (the page, worded for no Harness yet) and the Machine group's panes (its row)
-- `OpsChartParts.swift` — the mode's chart parts: `OpsRangeControl` (one range for the Floor and Economy), `OpsTileView`, `OpsSparkline`, `OpsStackedDays` (hover card, legend), `OpsHeatmap`, `OpsRunStrip`, `OpsFilterChips`, `OpsChartEmpty`; colors are `ChartPalette`'s, `design/machine/machine-page.html` is the study
+- `OpsChartParts.swift` — the mode's chart parts: `OpsRangeControl` (one range for the Floor and Economy), `OpsTileView`, `OpsSparkline`, `OpsStackedDays` (hover card, legend), `OpsHeatmap`, `OpsRunStrip`, `OpsFilterChips`, `OpsChartEmpty`; colors are `ChartPalette`'s, `docs/design/machine/machine-page.html` is the study
 - `MachineModeView.swift` — the window's Harness mode: sidebar, band, inspector
 - `MachineParts.swift`
 - `MachineSheets.swift`
@@ -84,7 +84,7 @@ Each block is the old Map entry that described this area; a name in it may now s
                                 each domain's reads once it is ready, backoff, watchdog, sleep heard) + MachineDomain (what a domain is) +
                                 MachineTokens (the address kept, the token each request sends) + MachineSettings (what its pane keeps and asks) +
                                 MachineLifecycle (Start, Stop, Update by luna-tui's Makefile, direct build) + MachineGitHubDomain (GitHub: its lists, PR tasks and their gates) + MachineGitHub (its PRs as GitHubSnapshot, `MachinePullFacts`, its
-                                activity as the buddy's events) — docs/MACHINE.md; MachineRepoPick (which account a repository goes to on the machine); MachineDomains (every domain on the one connection) +
+                                activity as the buddy's events) — docs/notch/MACHINE.md; MachineRepoPick (which account a repository goes to on the machine); MachineDomains (every domain on the one connection) +
                                 MachineDomainStore (what one is made of) + Machine{Tickets,Inbox,Jira,Slack,Ops}Domain (each read while a machine is set up) +
                                 MachineOpsDomain (Harness mode's reads, writes and jobs: only while the mode shows) + MachineWindow (what the
                                 mode has open and what its keys do) + RunLogModel (a run's live log)

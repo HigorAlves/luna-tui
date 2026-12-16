@@ -1,6 +1,6 @@
 import Foundation
 
-/// The session composer's microphone (docs/SESSION-ROADMAP.md §4.14): a take
+/// The session composer's microphone (docs/notch/SESSION-ROADMAP.md §4.14): a take
 /// of its own on Apple's on-device recognizer, opened by a click and closed by
 /// the next (a minute at most, `AskVoice.latchedLongest`), never while
 /// Writing's or Ask Luna's take listens. Nothing is recorded; the words go

@@ -7,7 +7,7 @@ import LunaCore
 @testable import BuddyEngine
 
 /// Renders the board and its pieces to PNGs for a person to compare with
-/// design/plan/plan-page.html, light and dark. Opt-in:
+/// docs/design/plan/plan-page.html, light and dark. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test -only-testing:LunaTests/BoardSnapshot`.
 @MainActor
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
@@ -197,7 +197,7 @@ struct BoardSnapshot {
         try write(CaptureIslandView(state: state).padding(.top, 30).background(Color.black), "capture-island", width: IslandConst.expandedWidth, height: 160, dark: true)
     }
 
-    /// Focus on the day (design/island/island-redesign.html, "Focus"): the
+    /// Focus on the day (docs/design/island/island-redesign.html, "Focus"): the
     /// timeline with focus done (hatched), a kept block and Plan my day's
     /// suggested one (dashed), in focus red beside the meetings and tasks.
     @Test func renderFocusOnTheDay() throws {

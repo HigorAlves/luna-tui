@@ -7,7 +7,7 @@ import Foundation
 /// handler runs its bridge (`plugin/luna-codex/luna-codex-hook.js`), which
 /// tells `luna.sock` what `HookServer` reads, as `agent: "codex-terminal"`, and
 /// holds a PermissionRequest for the notch's click. Luna adds one handler per
-/// event and removes only handlers that run its bridge. docs/AGENTS.md §1c.
+/// event and removes only handlers that run its bridge. docs/notch/AGENTS.md §1c.
 enum CodexHooks {
     static let agent = "codex-terminal"
     static let scriptName = "luna-codex-hook.js"

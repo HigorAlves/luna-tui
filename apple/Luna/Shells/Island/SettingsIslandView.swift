@@ -4,7 +4,7 @@ import BuddyEngine
 
 /// Quick settings, behind the gear: sound, auto-close, the buddy, and what
 /// each connection knows. Everything else is one click away in Settings
-/// (design/island/island-redesign.html, "Quick settings").
+/// (docs/design/island/island-redesign.html, "Quick settings").
 struct SettingsIslandView: View {
     @Bindable var state: IslandState
     /// Where the chat's next answer would come from.

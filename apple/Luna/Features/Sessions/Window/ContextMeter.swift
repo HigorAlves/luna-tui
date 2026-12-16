@@ -2,7 +2,7 @@ import SwiftUI
 import LunaDesign
 import BuddyEngine
 
-/// The context meter's popover (docs/SESSION-ROADMAP.md §2.8): how much of
+/// The context meter's popover (docs/notch/SESSION-ROADMAP.md §2.8): how much of
 /// the model's context the session holds, the study's meter (amber from
 /// 80 %, red from 95 %), and Compact now — `/compact` to the session, which
 /// Claude Code takes as a prompt, Codex as `thread/compact/start` and Apple's

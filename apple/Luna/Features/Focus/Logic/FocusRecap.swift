@@ -85,7 +85,7 @@ struct FocusPairOutcome: Equatable, Sendable {
 }
 
 /// The end of a focus: what you did, what happened beside you, what was
-/// held, and the choice (design/island/island-redesign.html, "Focus" · the end).
+/// held, and the choice (docs/design/island/island-redesign.html, "Focus" · the end).
 struct FocusRecap: Equatable, Sendable {
     /// Which focus of the cycle just ended, from 1, and of how many.
     let index: Int

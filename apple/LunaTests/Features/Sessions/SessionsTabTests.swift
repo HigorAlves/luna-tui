@@ -6,7 +6,7 @@ import LunaDesign
 @testable import BuddyEngine
 
 /// The Sessions tab: every session, the plan limits and what they cost
-/// (design/island/island-redesign.html, "Sessions").
+/// (docs/design/island/island-redesign.html, "Sessions").
 @Suite
 struct SessionsTabTests {
 

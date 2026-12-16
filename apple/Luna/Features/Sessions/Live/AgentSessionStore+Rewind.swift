@@ -30,7 +30,7 @@ extension AgentSessionStore {
         sessions[idx].lastActivity = Date()
     }
 
-    // MARK: - Going back (docs/SESSION-ROADMAP.md §3)
+    // MARK: - Going back (docs/notch/SESSION-ROADMAP.md §3)
 
     struct Busy: LocalizedError {
         var errorDescription: String? { "Wait for the turn to end, or stop it, before going back." }

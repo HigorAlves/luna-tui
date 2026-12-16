@@ -3,7 +3,7 @@ import LunaDesign
 import BuddyEngine
 
 /// The ticket a session runs for, pinned under its header
-/// (docs/SESSION-ROADMAP.md §1): its card's head and title, the recipe's
+/// (docs/notch/SESSION-ROADMAP.md §1): its card's head and title, the recipe's
 /// phase as stops, the criteria and subtasks ticking as the harness reports
 /// them, and the machine's clocks in the board's amber and red. Folds to one
 /// line; the title opens the ticket.

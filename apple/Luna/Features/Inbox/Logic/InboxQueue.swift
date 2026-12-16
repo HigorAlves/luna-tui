@@ -3,7 +3,7 @@ import LunaMachine
 import BuddyEngine
 
 /// The notch's Inbox: everything that needs you, as one queue the notch
-/// takes one at a time (design/island/island-redesign.html, "Inbox"). Pure:
+/// takes one at a time (docs/design/island/island-redesign.html, "Inbox"). Pure:
 /// what each source holds goes in (`Sources`), the entries, their words, their
 /// buttons and their keys come out. `NeedsYou` counts these same entries, so
 /// the header's "N need you", the closed island's rung and the queue always

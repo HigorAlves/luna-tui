@@ -9,7 +9,7 @@ struct SharedEmote {
     let motion: @MainActor (BotEngine, Double) -> Void
 }
 
-/// The shared emotes — `EMOTES` in design/animations/buddies.js. Each is an
+/// The shared emotes — `EMOTES` in docs/design/animations/buddies.js. Each is an
 /// eye shape plus body motion and, for some, a particle. Buddies add their
 /// own take through `BuddyDesign.take(_:)`.
 public enum SharedEmotes: Sendable {

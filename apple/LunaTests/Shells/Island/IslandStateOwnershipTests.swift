@@ -58,7 +58,7 @@ struct IslandStateOwnershipTests {
 
     /// The buddy lives in the notch: losing the last session no longer hides
     /// the island. It used to, back when a placeholder task kept it shown
-    /// (design/island/island-redesign.html).
+    /// (docs/design/island/island-redesign.html).
     private var session: AgentTask {
         AgentTask(id: "claude_ownership", name: "demo", color: "#EC4899", state: .idle, steps: [], source: .claudeCode)
     }

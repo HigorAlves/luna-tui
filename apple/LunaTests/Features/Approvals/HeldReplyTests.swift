@@ -58,7 +58,7 @@ struct HeldReplyTests {
     // MARK: - Questions
 
     /// A question someone can answer opens the Inbox on its card, not the
-    /// session view, and leaves it once answered (design/island/island-redesign.html).
+    /// session view, and leaves it once answered (docs/design/island/island-redesign.html).
     @Test func anAnswerableQuestionOpensTheInbox() async {
         reset()
         let (server, client) = pair()

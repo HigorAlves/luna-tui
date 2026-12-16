@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// Before a focus (design/island/island-redesign.html, "Focus" · before):
+/// Before a focus (docs/design/island/island-redesign.html, "Focus" · before):
 /// the length, FOCUS ON today's approved tickets most pressing first, an
 /// agent beside you on another ticket (off until switched on), Start focus,
 /// Quiet focus and where this focus sits in the cycle.

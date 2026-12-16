@@ -4,7 +4,7 @@ import LunaDesign
 
 /// The island's six tabs, in the order the header shows them, left of the
 /// camera. What needs you, Drop and Settings sit apart on its right: they are
-/// actions, not places (design/island/island-redesign.html, "Header").
+/// actions, not places (docs/design/island/island-redesign.html, "Header").
 /// Calendar folded into Today, GitHub into Inbox (the pull requests that need
 /// you) and Home.
 enum IslandTab: String, CaseIterable {

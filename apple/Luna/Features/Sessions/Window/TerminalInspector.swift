@@ -74,7 +74,7 @@ extension TerminalFacts {
 }
 
 /// Changes · Shell · Session for a session seen through the mod, drawn as the
-/// session inspector is (design/agents/agents-page.html), within what the mod
+/// session inspector is (docs/design/agents/agents-page.html), within what the mod
 /// forwards: the names of the files and commands, and the session's facts.
 /// No diff, no output, no exit: a tool's response never leaves Claude Code.
 struct TerminalInspector: View {

@@ -5,7 +5,7 @@ import LunaCore
 import LunaDesign
 
 /// The Calendar tab: the next event, then the shape of the day
-/// (design/island/island-redesign.html, "Calendar").
+/// (docs/design/island/island-redesign.html, "Calendar").
 @Suite
 struct CalendarTabTests {
 

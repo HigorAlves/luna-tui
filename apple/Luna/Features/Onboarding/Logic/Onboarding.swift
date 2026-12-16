@@ -1,6 +1,6 @@
 import Foundation
 
-/// The first-run window's steps, in order (`design/onboarding/onboarding-page.html`).
+/// The first-run window's steps, in order (`docs/design/onboarding/onboarding-page.html`).
 enum OnboardingStep: Int, CaseIterable, Sendable {
     case welcome, personalize, agents, permissions, done
 

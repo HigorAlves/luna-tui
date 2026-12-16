@@ -2,7 +2,7 @@ import Foundation
 
 /// What needs you, summed: the closed island's first rung, the header's
 /// "N need you" and the Inbox tab's dot all read it
-/// (design/island/island-redesign.html, "Closed" and "Header").
+/// (docs/design/island/island-redesign.html, "Closed" and "Header").
 ///
 /// It is the Inbox's queue counted (`InboxQueue.entries`): held approvals
 /// and questions from `HookServer`'s one queue, every session's, a terminal's

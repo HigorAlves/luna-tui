@@ -12,7 +12,7 @@ struct ClaudeWrite: Equatable, @unchecked Sendable {
 }
 
 /// The frames Luna writes to `claude -p --input-format stream-json`, as
-/// verified on 2.1.308 (docs/AGENTS.md).
+/// verified on 2.1.308 (docs/notch/AGENTS.md).
 enum ClaudeFrames {
     /// The `request_id` of a run's `initialize`.
     static let initId = "luna-init"

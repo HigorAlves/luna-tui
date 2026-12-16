@@ -5,7 +5,7 @@ import Foundation
 /// the requests a turn sends, and a permission as `HookServer`'s queue reads
 /// it. Shapes from OpenCode 2.0's server as Ghostex drives it (its ACP
 /// driver and session chat, 2026-10/11); not verified live here: OpenCode is
-/// not installed on the Mac this was built on (docs/AGENTS.md §1d).
+/// not installed on the Mac this was built on (docs/notch/AGENTS.md §1d).
 struct OpenCodeStream: Sendable {
     /// The session this stream speaks for; events for any other are someone else's.
     var sessionId: String?

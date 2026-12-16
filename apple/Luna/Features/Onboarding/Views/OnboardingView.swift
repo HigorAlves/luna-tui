@@ -4,7 +4,7 @@ import LunaDesign
 import AppKit
 
 /// The first-run window: one centred card per step, Back and Continue
-/// throughout, "Skip for now" on the first (`design/onboarding/onboarding-page.html`).
+/// throughout, "Skip for now" on the first (`docs/design/onboarding/onboarding-page.html`).
 /// The buddy's theme colours it, as it does Settings.
 struct OnboardingView: View {
     @Bindable var state: IslandState

@@ -240,7 +240,7 @@ enum IslandConst {
     /// The closed island's two ears, either side of the notch: the buddy in
     /// the left one, the rung in the right, each 12 points in from the
     /// island's edge. Wide enough for one glyph and one number, "3/5 · 1:12"
-    /// (design/island/island-redesign.html, "Closed").
+    /// (docs/design/island/island-redesign.html, "Closed").
     static let earWidth: CGFloat = 118
     /// How far in from the closed island's edges the buddy and the rung sit.
     static let earInset: CGFloat = 12
@@ -255,7 +255,7 @@ enum IslandConst {
     /// centred in the space under the header — 96 at glance, 140 at read,
     /// 176 for a session. It keeps its x, so it never moves sideways; its y
     /// moves with the shell, in the shell's transaction
-    /// (design/island/island-redesign.html, "The buddy's place").
+    /// (docs/design/island/island-redesign.html, "The buddy's place").
     static func rail(height: CGFloat) -> CGPoint {
         CGPoint(x: 56, y: headerHeight + (height - headerHeight) / 2)
     }

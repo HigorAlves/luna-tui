@@ -6,7 +6,7 @@
 # The DMG opens on Eclipse night: dmgbuild lays it out from apple/dmg/
 # (dmg-settings.py, background.tiff), with Eclipse as the volume's icon.
 # Tags and releases come only from CI's Release (scripts/release/cut.mjs), never from here: see
-# docs/RELEASING.md.
+# docs/notch/RELEASING.md.
 #
 #   apple/scripts/release.sh <version> [--build-number N] [--out DIR] [--dry-run]
 #                            [--plan] [--sparkle-keychain]
@@ -35,7 +35,7 @@
 #   xcrun notarytool store-credentials luna-notary --apple-id … --team-id 7XT3263AUJ
 # SPARKLE_ED_PRIVATE_KEY reaches sign_update on stdin, never on disk.
 # dmgbuild: DMGBUILD, else apple/.build/dmgbuild's venv, else the PATH's; it is
-# pinned by apple/dmg/requirements.txt (docs/RELEASING.md says how to install it).
+# pinned by apple/dmg/requirements.txt (docs/notch/RELEASING.md says how to install it).
 set -euo pipefail
 
 usage='usage: apple/scripts/release.sh <version> [--build-number N] [--out DIR] [--dry-run] [--plan] [--sparkle-keychain]
@@ -162,7 +162,7 @@ fi
 $plan || [[ -n $dmgbuild && -x $dmgbuild ]] || die "dmgbuild${DMGBUILD:+ ($DMGBUILD)} is not installed; from the repository root:
   python3 -m venv apple/.build/dmgbuild
   apple/.build/dmgbuild/bin/pip install --require-hashes --only-binary :all: --no-deps -r apple/dmg/requirements.txt
-(docs/RELEASING.md)"
+(docs/notch/RELEASING.md)"
 
 [[ -n $build ]] || build=$(git rev-list --count HEAD)
 [[ $build =~ ^[0-9]+$ ]] || bad_usage "the build number must be a whole number"

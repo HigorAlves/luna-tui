@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where a session goes back to (docs/SESSION-ROADMAP.md §3): fork from a
+/// Where a session goes back to (docs/notch/SESSION-ROADMAP.md §3): fork from a
 /// turn, edit and resend, rewind. Pure: which messages stay, and the words of
 /// the prompt that comes back to the composer.
 enum SessionBranch {

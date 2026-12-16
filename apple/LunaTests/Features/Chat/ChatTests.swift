@@ -5,7 +5,7 @@ import Foundation
 import LunaDesign
 @testable import BuddyEngine
 
-/// Chat (design/island/island-redesign.html, "Chat").
+/// Chat (docs/design/island/island-redesign.html, "Chat").
 @MainActor
 @Suite(.serialized)
 struct ChatTests {

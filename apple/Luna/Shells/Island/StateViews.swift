@@ -3,7 +3,7 @@ import BuddyEngine
 import LunaDesign
 
 /// The moments the island opens on its own for: error, finished and confused
-/// (design/island/island-redesign.html, "Moments"). An approval or a question
+/// (docs/design/island/island-redesign.html, "Moments"). An approval or a question
 /// opens the Inbox on its card (`InboxIslandView`).
 
 // MARK: - Error

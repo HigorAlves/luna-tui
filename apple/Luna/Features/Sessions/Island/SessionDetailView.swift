@@ -2,7 +2,7 @@ import SwiftUI
 import LunaDesign
 import BuddyEngine
 
-/// One session, full height (design/island/island-redesign.html, "One
+/// One session, full height (docs/design/island/island-redesign.html, "One
 /// session"; the canvas's NotchSessions2 "A session running" and "A session
 /// waiting"): the header with ‹ › between sessions, the harness's stage line
 /// as a thin live activity, the meta line with the pull request, the feed

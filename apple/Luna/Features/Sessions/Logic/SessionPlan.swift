@@ -8,7 +8,7 @@ struct PlanStep: Codable, Equatable, Sendable {
     var status: Status
 }
 
-/// The agent's plan, pure (docs/SESSION-ROADMAP.md §2.5): read from each
+/// The agent's plan, pure (docs/notch/SESSION-ROADMAP.md §2.5): read from each
 /// engine's own words — Claude's `TodoWrite`, Codex's `turn/plan/updated`,
 /// a checklist Apple's runner writes in its reply — and what the strip over
 /// the composer says of it: the step under way, "3 of 7".

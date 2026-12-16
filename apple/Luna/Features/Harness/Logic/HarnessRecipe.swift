@@ -3,7 +3,7 @@ import Foundation
 /// How a harness starts a ticket: which agent, and what it is sent for the
 /// ticket and for your reply. Data, never code Luna runs. A Claude Code
 /// plugin ships one as `luna-harness.json` at its root; Settings writes the
-/// user's own; two are built in. `docs/HARNESS.md` is the authors' guide.
+/// user's own; two are built in. `docs/notch/HARNESS.md` is the authors' guide.
 struct HarnessRecipe: Identifiable, Codable, Equatable, Sendable {
     enum Agent: String, Codable, Sendable {
         case claudeCode = "claude-code"

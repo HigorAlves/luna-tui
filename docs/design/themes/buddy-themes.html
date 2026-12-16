@@ -1,0 +1,259 @@
+<title>Buddy Themes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a study sheet. One row per buddy: its seed, then the Settings window
+   in light and dark, then the island strip and the chart ramp. */
+:root {
+  --bg: #F3F3F1; --fg: #1A1B1E; --muted: #6A6C72; --line: #DCDCD8; --sheet: #FFFFFF; --chip: #ECECE8;
+  --display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --body: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141517; --fg: #ECECEE; --muted: #96989E; --line: #2A2C30; --sheet: #1B1C1F; --chip: #25272B; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141517; --fg: #ECECEE; --muted: #96989E; --line: #2A2C30; --sheet: #1B1C1F; --chip: #25272B; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-inline: 20px; padding-block: 32px 56px; display: grid; gap: 28px; }
+header { display: grid; gap: 10px; max-width: 70ch; }
+h1 { font-family: var(--display); font-size: 34px; line-height: 1.1; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); }
+.rule { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 24px; font-size: 13px; color: var(--muted); }
+.rule b { color: var(--fg); font-weight: 600; }
+.rule code, .mono { font-family: var(--mono); font-size: 12px; }
+
+.list { display: grid; gap: 0; border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr) 200px; gap: 18px; align-items: center; padding-block: 18px; border-bottom: 1px solid var(--line); }
+.who { display: grid; gap: 6px; min-width: 0; }
+.who h2 { font-family: var(--display); font-size: 20px; margin: 0; line-height: 1; }
+.who .kind { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.seed { display: flex; align-items: center; gap: 8px; }
+.seed input[type=color] { width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: none; cursor: pointer; }
+.seed input[type=color]:focus-visible, button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.seed .mono { color: var(--muted); }
+.seed button { font: 500 11px var(--body); color: var(--muted); background: var(--chip); border: 0; border-radius: 6px; padding: 3px 7px; cursor: pointer; }
+.seed button[hidden] { display: none; }
+
+/* A miniature Settings window, painted entirely from one theme's tokens. */
+.win { display: grid; grid-template-columns: 34% 1fr; height: 132px; border-radius: 10px; overflow: hidden;
+  box-shadow: 0 0 0 1px var(--w-stroke), 0 6px 18px rgb(0 0 0 / 0.10); background: var(--w-page); min-width: 0; }
+.side { background: linear-gradient(180deg, var(--w-side-top), var(--w-side-bot)); padding: 10px 7px; display: grid; align-content: start; gap: 4px; }
+.item { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--w-text); padding: 3px 5px; border-radius: 5px; }
+.item i { width: 11px; height: 11px; border-radius: 3px; background: var(--w-dim); display: block; flex: none; }
+.item.on { background: var(--w-sel); }
+.item.on i { background: var(--w-acc); }
+.page { padding: 10px; display: grid; gap: 7px; align-content: start; min-width: 0; }
+.card { background: var(--w-card); border: 1px solid var(--w-stroke); border-radius: 7px; padding: 7px 8px; display: grid; gap: 7px; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: var(--w-text); }
+.tog { width: 22px; height: 13px; border-radius: 7px; background: var(--w-acc); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; right: 2px; top: 2px; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
+.tiles { display: flex; gap: 5px; }
+.tile { flex: 1; height: 18px; border-radius: 5px; background: var(--w-tile); border: 1px solid var(--w-stroke); }
+.tile.on { background: var(--w-wash); border: 1.5px solid var(--w-acc); }
+.meter { height: 5px; border-radius: 3px; background: var(--w-track); overflow: hidden; flex: 1; }
+.meter b { display: block; height: 100%; width: 62%; background: var(--w-acc); }
+.btn { align-self: start; justify-self: end; font: 600 9.5px var(--body); color: var(--w-on); background: var(--w-acc); border-radius: 5px; padding: 3px 9px; }
+
+.tail { display: grid; gap: 10px; }
+.island { background: #000; border-radius: 14px; padding: 8px 10px; display: grid; gap: 6px; }
+.island .tabs { display: flex; gap: 4px; font: 500 10px var(--body); color: #A0A5AC; }
+.island .tabs span { padding: 2px 7px; border-radius: 6px; }
+.island .tabs .on { background: #1D1F23; color: #F5F6F8; }
+.island .meta { font: 500 10.5px var(--mono); color: var(--i-acc); }
+.island .meta em { font-style: normal; background: var(--i-wash); border-radius: 999px; padding: 1px 7px; }
+.ramp { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.ramp div { height: 12px; border-radius: 3px; }
+.ramp-label { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+.checks { font: 400 11px var(--mono); color: var(--muted); display: grid; gap: 1px; }
+.checks .bad { color: #D23B3B; }
+.colhead { display: grid; grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr) 200px; gap: 18px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; padding-bottom: 8px; }
+
+@media (max-width: 980px) {
+  .row, .colhead { grid-template-columns: 1fr 1fr; }
+  .who, .tail { grid-column: 1 / -1; }
+  .colhead span:first-child, .colhead span:last-child { display: none; }
+}
+@media (max-width: 560px) {
+  .row, .colhead { grid-template-columns: 1fr; }
+  .colhead { display: none; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Buddy themes</h1>
+    <p>Each buddy's theme is derived from one colour of its own body, so a recoloured buddy brings a recoloured theme. Pick a colour on any row to see that happen. This page runs the same rules the app will.</p>
+    <div class="rule">
+      <span><b>Seed</b> One body colour per buddy (the user's override wins). Hue and lightness come from it; chroma is lifted to a floor so a grey body still reads as a colour.</span>
+      <span><b>Accent</b> Light: darkened until it is ≥ 3:1 on the page. Dark: lightened until it is ≥ 4.5:1 on the page and the island.</span>
+      <span><b>Surfaces</b> The sidebar gradient, the page, a meter's track and the chart ramp take the seed's hue. The island stays black; only the buddy's own voice there takes the accent. State colours and chart categories never change.</span>
+    </div>
+  </header>
+
+  <div>
+    <div class="colhead"><span>Buddy · seed</span><span>Settings, light</span><span>Settings, dark</span><span>Island · chart ramp</span></div>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+
+<script>
+// ── The roster: each buddy's seed key, the colour its theme starts from, the chroma floor,
+// and, for some, white text on the light accent and calmer surfaces (`surface`, 0–1). Luna's
+// theme has a colour of its own; recolouring the maria replaces it. ──
+const BUDDIES = [
+  { id: 'luna',   name: 'Luna',   kind: 'Moon',      key: 'mare',       label: 'Moonlight',      hex: '#7C8CFF', floor: 0.05, whiteText: true },
+  { id: 'chip',   name: 'Chip',   kind: 'Robot',     key: 'trimBottom', label: 'Trim shade',     hex: '#8A93A5', floor: 0.12 },
+  { id: 'wisp',   name: 'Wisp',   kind: 'Ghost',     key: 'bottom',     label: 'Body bottom',    hex: '#D3DBF0', floor: 0.10 },
+  { id: 'miso',   name: 'Miso',   kind: 'Cat',       key: 'bottom',     label: 'Fur shade',      hex: '#F29C4E', floor: 0.08 },
+  { id: 'sol',    name: 'Sol',    kind: 'Sun',       key: 'rayBottom',  label: 'Ray shade',      hex: '#FFA51F', floor: 0.08 },
+  { id: 'hoot',   name: 'Hoot',   kind: 'Owl',       key: 'bottom',     label: 'Feathers shade', hex: '#7E5636', floor: 0.08 },
+  { id: 'ember',  name: 'Ember',  kind: 'Flame',     key: 'outer',      label: 'Flame',          hex: '#FF7A2E', floor: 0.08, whiteText: true, surface: 0.5 },
+  { id: 'sprout', name: 'Sprout', kind: 'Cactus',    key: 'bottom',     label: 'Cactus shade',   hex: '#3F9C59', floor: 0.08 },
+  { id: 'pixel',  name: 'Pixel',  kind: 'Terminal',  key: 'phosphor',   label: 'Phosphor',       hex: '#7CFFB2', floor: 0.08 },
+  { id: 'kai',    name: 'Kai',    kind: 'Guy',       key: 'bottom',     label: 'Skin shade',     hex: '#D29C74', floor: 0.08 },
+  { id: 'memo',   name: 'Memo',   kind: 'Paperclip', key: 'bottom',     label: 'Wire shade',     hex: '#E4553A', floor: 0.08 },
+  { id: 'bruk',   name: 'Bruk',   kind: 'Orc',       key: 'bottom',     label: 'Skin shade',     hex: '#5E9E4A', floor: 0.08 },
+];
+
+// ── OKLCH ↔ sRGB ──
+const toLin = c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+const toGam = c => c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
+function rgbToHex(r) { return '#' + r.map(v => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('').toUpperCase(); }
+function oklch(hex) {
+  const [r, g, b] = hexToRgb(hex).map(toLin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  return { L, C: Math.hypot(A, B), h: (Math.atan2(B, A) * 180 / Math.PI + 360) % 360 };
+}
+function linFromOklch(L, C, h) {
+  const A = C * Math.cos(h * Math.PI / 180), B = C * Math.sin(h * Math.PI / 180);
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.2914855480 * B) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+          -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+          -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+}
+// Into sRGB by giving up chroma, never hue or lightness.
+function fromOklch(L, C, h) {
+  let c = C;
+  for (let i = 0; i < 40; i++) {
+    const lin = linFromOklch(L, c, h);
+    if (lin.every(v => v >= -0.0005 && v <= 1.0005)) return rgbToHex(lin.map(toGam));
+    c *= 0.94;
+  }
+  return rgbToHex(linFromOklch(L, 0, h).map(toGam));
+}
+function lum(hex) { const [r, g, b] = hexToRgb(hex).map(toLin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
+function contrast(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+
+// ── The theme ──
+const ISLAND = '#14161A';
+function theme(seedHex, floor, { whiteText = false, surface = 1 } = {}) {
+  const s = oklch(seedHex);
+  const C = Math.min(0.19, Math.max(s.C, floor)), h = s.h;
+  const pageL = fromOklch(0.972, Math.min(C * 0.06, 0.006), h);
+  const pageD = fromOklch(0.215, Math.min(C * 0.06, 0.006), h);
+
+  let lL = Math.min(s.L, 0.66), accL = fromOklch(lL, C, h);
+  while ((contrast(accL, pageL) < 3 || (whiteText && contrast('#FFFFFF', accL) < 4.5)) && lL > 0.25) { lL -= 0.005; accL = fromOklch(lL, C, h); }
+  let dL = Math.min(Math.max(s.L, 0.70), 0.80), accD = fromOklch(dL, C, h);
+  while ((contrast(accD, pageD) < 4.5 || contrast(accD, ISLAND) < 4.5) && dL < 0.97) { dL += 0.005; accD = fromOklch(dL, C, h); }
+
+  const on = a => contrast('#FFFFFF', a) >= contrast('#111111', a) ? '#FFFFFF' : '#111111';
+  const rampL = [0.90, 0.80, 0.68, 0.55, 0.42].map(L => fromOklch(L, C * (0.45 + 0.55 * (1 - Math.abs(L - 0.62) * 1.6)), h));
+  const rampD = [0.36, 0.48, 0.60, 0.73, 0.85].map(L => fromOklch(L, C * (0.45 + 0.55 * (1 - Math.abs(L - 0.62) * 1.6)), h));
+  return {
+    light: { acc: accL, on: on(accL), page: pageL,
+      sideTop: fromOklch(0.952, Math.min(C * 0.3, 0.04) * surface, h), sideBot: fromOklch(0.976, Math.min(C * 0.15, 0.02) * surface, h),
+      track: fromOklch(0.90, Math.min(C * 0.4, 0.06) * surface, h), ramp: rampL,
+      card: 'rgba(255,255,255,0.75)', stroke: 'rgba(0,0,0,0.07)', tile: 'rgba(0,0,0,0.035)', sel: 'rgba(0,0,0,0.07)',
+      text: '#2A2B2E', dim: 'rgba(0,0,0,0.18)', washA: 0.16 },
+    dark: { acc: accD, on: on(accD), page: pageD,
+      sideTop: fromOklch(0.29, Math.min(C * 0.25, 0.03) * surface, h), sideBot: fromOklch(0.255, Math.min(C * 0.15, 0.018) * surface, h),
+      track: fromOklch(0.34, Math.min(C * 0.5, 0.07) * surface, h), ramp: rampD,
+      card: 'rgba(255,255,255,0.05)', stroke: 'rgba(255,255,255,0.08)', tile: 'rgba(255,255,255,0.05)', sel: 'rgba(255,255,255,0.09)',
+      text: '#E6E6E8', dim: 'rgba(255,255,255,0.22)', washA: 0.22 },
+    island: accD,
+    checks: [['light acc / page', contrast(accL, pageL), 3], ['dark acc / page', contrast(accD, pageD), 4.5],
+             ['island acc / #14161A', contrast(accD, ISLAND), 4.5], ['button text', contrast(on(accL), accL), 4.5]],
+  };
+}
+const rgba = (hex, a) => { const [r, g, b] = hexToRgb(hex).map(v => Math.round(v * 255)); return `rgba(${r},${g},${b},${a})`; };
+
+// ── Drawing ──
+function windowHTML(t) {
+  const vars = `--w-acc:${t.acc};--w-on:${t.on};--w-page:${t.page};--w-side-top:${t.sideTop};--w-side-bot:${t.sideBot};` +
+    `--w-track:${t.track};--w-card:${t.card};--w-stroke:${t.stroke};--w-tile:${t.tile};--w-sel:${t.sel};` +
+    `--w-text:${t.text};--w-dim:${t.dim};--w-wash:${rgba(t.acc, t.washA)}`;
+  return `<div class="win" style="${vars}">
+    <div class="side">
+      <div class="item"><i></i>General</div><div class="item on"><i></i>Buddy</div>
+      <div class="item"><i></i>Usage</div><div class="item"><i></i>Focus</div>
+    </div>
+    <div class="page">
+      <div class="card">
+        <div class="line">Bring messages<span class="tog"></span></div>
+        <div class="tiles"><div class="tile on"></div><div class="tile"></div><div class="tile"></div></div>
+        <div class="line">Weekly limit<span class="meter"><b></b></span></div>
+      </div>
+      <span class="btn">Install</span>
+    </div>
+  </div>`;
+}
+function rowHTML(b, seed) {
+  const t = theme(seed, b.floor, b), edited = seed.toUpperCase() !== b.hex.toUpperCase();
+  const checks = t.checks.map(([n, v, min]) => `<span class="${v < min ? 'bad' : ''}">${n} ${v.toFixed(1)}:1</span>`).join('');
+  return `<div class="who">
+      <span class="kind">${b.kind}</span><h2>${b.name}</h2>
+      <div class="seed">
+        <input type="color" id="seed-${b.id}" value="${seed.toLowerCase()}" aria-label="${b.name}'s ${b.label}">
+        <span class="mono">${b.label}<br>${seed.toUpperCase()}</span>
+        <button type="button" data-reset="${b.id}" ${edited ? '' : 'hidden'}>Reset</button>
+      </div>
+    </div>
+    ${windowHTML(t.light)}
+    ${windowHTML(t.dark)}
+    <div class="tail" style="--i-acc:${t.island};--i-wash:${rgba(t.island, 0.16)}">
+      <div class="island">
+        <div class="tabs"><span>Claude</span><span class="on">GitHub</span><span>Focus</span></div>
+        <div class="meta">LUNA SAYS · <em>2 reviews waiting</em></div>
+      </div>
+      <div class="ramp">${t.light.ramp.map(c => `<div style="background:${c}"></div>`).join('')}</div>
+      <div class="ramp">${t.dark.ramp.map(c => `<div style="background:${c}"></div>`).join('')}</div>
+      <div class="checks">${checks}</div>
+    </div>`;
+}
+
+const list = document.getElementById('list');
+const seeds = Object.fromEntries(BUDDIES.map(b => [b.id, b.hex]));
+for (const b of BUDDIES) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.id = 'row-' + b.id;
+  row.innerHTML = rowHTML(b, seeds[b.id]);
+  list.appendChild(row);
+}
+list.addEventListener('input', e => {
+  if (!e.target.id?.startsWith('seed-')) return;
+  const id = e.target.id.slice(5), b = BUDDIES.find(x => x.id === id);
+  seeds[id] = e.target.value;
+  const row = document.getElementById('row-' + id);
+  row.innerHTML = rowHTML(b, seeds[id]);
+  document.getElementById('seed-' + id).focus();
+});
+list.addEventListener('click', e => {
+  const id = e.target.dataset?.reset;
+  if (!id) return;
+  const b = BUDDIES.find(x => x.id === id);
+  seeds[id] = b.hex;
+  document.getElementById('row-' + id).innerHTML = rowHTML(b, b.hex);
+});
+</script>

@@ -1,7 +1,7 @@
 import AppKit
 
 /// Which of the Focus tab's three cards shows, pure
-/// (design/island/island-redesign.html, "Focus"): before, running, the end.
+/// (docs/design/island/island-redesign.html, "Focus"): before, running, the end.
 enum FocusScreen: Equatable, Sendable {
     /// What you focus on, who works beside you, the week.
     case before

@@ -4,7 +4,7 @@ import Observation
 /// The running app's icon: the Dock and ⌘-Tab while a Luna window is open
 /// (`DockPresence`), Settings → About, alerts. Picked in Settings → General.
 ///
-/// Drawn by design/icons/buddy-icons.html (Luna's mark) and exported into
+/// Drawn by docs/design/icons/buddy-icons.html (Luna's mark) and exported into
 /// Assets.xcassets/AppIcons by scripts/export-buddy-icons.py. The bundle's own
 /// icon — Finder, Launchpad, Spotlight, notifications — is Eclipse and stays
 /// Eclipse: macOS has no alternate app icons (`CFBundleAlternateIcons` is iOS,

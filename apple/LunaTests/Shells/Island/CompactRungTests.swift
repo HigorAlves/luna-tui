@@ -6,7 +6,7 @@ import LunaDesign
 @testable import BuddyEngine
 
 /// The closed island's right side shows one thing: the first rung that
-/// applies (design/island/island-redesign.html, "Closed").
+/// applies (docs/design/island/island-redesign.html, "Closed").
 @Suite
 struct CompactRungTests {
 

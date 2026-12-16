@@ -5,7 +5,7 @@ import SwiftUI
 import LunaCore
 import LunaDesign
 
-/// The composer's selectors as one family (design/agents/agents-page.html#composer):
+/// The composer's selectors as one family (docs/design/agents/agents-page.html#composer):
 /// one list for model, effort and mode, its keys, and what each chip says.
 struct ComposerSelectorsTests {
     private let rows = [PopoverListRow(id: "a", title: "A"), PopoverListRow(id: "b", title: "B", disabled: true),

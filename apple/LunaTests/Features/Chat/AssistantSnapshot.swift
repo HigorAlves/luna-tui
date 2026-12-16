@@ -8,7 +8,7 @@ import LunaCore
 
 /// Renders the chat with each engine's badge, the row that replaces the
 /// input when nothing can answer, "Ask Claude", and Settings → Assistant,
-/// to PNGs for a person to compare with design/island/island-redesign.html.
+/// to PNGs for a person to compare with docs/design/island/island-redesign.html.
 /// Drawn through an `NSHostingView`: buttons and switches are AppKit
 /// controls, which `ImageRenderer` can't draw. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/AssistantSnapshot`.

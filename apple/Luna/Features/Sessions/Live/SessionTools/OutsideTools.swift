@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 
 /// The session tools for a Claude Code session outside Luna, through the mod
-/// (`POST /v1/tools/{name}` on luna.sock; docs/MODS.md). Only while both flags
+/// (`POST /v1/tools/{name}` on luna.sock; docs/notch/MODS.md). Only while both flags
 /// are on: else the route isn't there and a session's start is answered as it
 /// always was. A session is given one capability as it starts, kept in memory
 /// by Luna and by its mod, and every call carries it: no session speaks as

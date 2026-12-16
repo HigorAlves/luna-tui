@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Exports the buddies' app and menu bar icons into apple/Luna/Assets.xcassets.
 
-They are drawn by design/icons/buddy-icons.html; headless Chrome opens it with
+They are drawn by docs/design/icons/buddy-icons.html; headless Chrome opens it with
 ?export and the page hands back every file the asset catalog takes. Run it
-after changing that page or a buddy's look in design/animations/buddies.js:
+after changing that page or a buddy's look in docs/design/animations/buddies.js:
 
     python3 apple/scripts/export-buddy-icons.py
 
@@ -42,7 +42,7 @@ def main():
     # The page loads buddies.js from the repository, so it is served from the root.
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{server.server_address[1]}/design/icons/buddy-icons.html?export"
+    url = f"http://127.0.0.1:{server.server_address[1]}/docs/design/icons/buddy-icons.html?export"
     try:
         dom = subprocess.run(
             [CHROME, "--headless", "--disable-gpu", "--virtual-time-budget=30000", "--dump-dom", url],

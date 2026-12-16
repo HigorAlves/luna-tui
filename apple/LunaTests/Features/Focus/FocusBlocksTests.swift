@@ -6,7 +6,7 @@ import LunaCore
 import LunaDesign
 @testable import BuddyEngine
 
-/// Focus on the day (design/island/island-redesign.html, "Focus" · on the
+/// Focus on the day (docs/design/island/island-redesign.html, "Focus" · on the
 /// day): Plan my day's focus blocks around the meetings, enough for the
 /// goal; what the timelines draw in focus red; the notch's offer as a kept
 /// block begins.

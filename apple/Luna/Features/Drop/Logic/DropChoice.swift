@@ -3,7 +3,7 @@ import BuddyEngine
 
 /// What can happen to a dropped file, in the order offered: a running
 /// session first, then asking the buddy, then email. The canvas and the
-/// SwiftUI fallback both draw this list (design/island/island-redesign.html, "Drop").
+/// SwiftUI fallback both draw this list (docs/design/island/island-redesign.html, "Drop").
 enum DropChoice: Equatable {
     case sendTo(String)
     case ask(String)

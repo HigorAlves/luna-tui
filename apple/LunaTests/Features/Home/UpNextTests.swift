@@ -6,7 +6,7 @@ import LunaDesign
 @testable import BuddyEngine
 
 /// Home's Up next: the three most pressing things outside the sessions, each
-/// opening where it lives (design/island/island-redesign.html, Home A).
+/// opening where it lives (docs/design/island/island-redesign.html, Home A).
 @Suite
 struct UpNextTests {
 

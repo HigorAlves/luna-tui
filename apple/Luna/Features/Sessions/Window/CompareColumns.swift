@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// One prompt on two engines, side by side (docs/SESSION-ROADMAP.md §4.16):
+/// One prompt on two engines, side by side (docs/notch/SESSION-ROADMAP.md §4.16):
 /// a column each, its engine, state and what it changed over its own thread.
 /// A click on a column makes it the one the composer talks to; Keep this one,
 /// after a confirmation, applies that run's changes to the project's folder

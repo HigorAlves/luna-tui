@@ -6,7 +6,7 @@ import LunaCore
 @testable import BuddyEngine
 
 /// Each buddy's theme, derived from one colour of its own body. The values
-/// are design/themes/buddy-themes.html's; change both together.
+/// are docs/design/themes/buddy-themes.html's; change both together.
 @MainActor
 struct BuddyThemeTests {
 

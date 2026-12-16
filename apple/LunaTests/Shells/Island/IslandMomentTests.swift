@@ -5,7 +5,7 @@ import LunaCore
 import LunaDesign
 @testable import BuddyEngine
 
-/// Approval, error and finished (design/island/island-redesign.html, "Moments").
+/// Approval, error and finished (docs/design/island/island-redesign.html, "Moments").
 @Suite
 struct MomentTextTests {
 

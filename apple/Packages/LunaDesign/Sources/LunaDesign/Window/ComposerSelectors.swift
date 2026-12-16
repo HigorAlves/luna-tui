@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// The composer's selectors as one family (design/agents/agents-page.html#composer):
+/// The composer's selectors as one family (docs/design/agents/agents-page.html#composer):
 /// one chip for model, effort, mode and Saver, and one list for what each
 /// opens: the same row, check, detail line and keys. Drawn here rather than
 /// with a stock `Menu`, which goes grey when the window is not key and can

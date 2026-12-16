@@ -25,7 +25,7 @@ Each block is the old Map entry that described this area; a name in it may now s
 ```
 
 ```
-    Views/Onboarding/           the first-run window (`design/onboarding/onboarding-page.html`): OnboardingView (one centred card per step,
+    Views/Onboarding/           the first-run window (`docs/design/onboarding/onboarding-page.html`): OnboardingView (one centred card per step,
                                 the buddy's theme) + OnboardingSteps (Welcome, Personalize, Agents, Permissions, Done); direct build only
 ```
 

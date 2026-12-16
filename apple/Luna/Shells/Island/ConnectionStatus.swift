@@ -1,7 +1,7 @@
 import Foundation
 
 /// One connection in Quick settings: whether it works, what it knows, and
-/// where to go about it (design/island/island-redesign.html, "Quick settings").
+/// where to go about it (docs/design/island/island-redesign.html, "Quick settings").
 struct ConnectionStatus: Equatable {
     enum Action: Equatable { case settings(SettingsPane), tab(IslandTab), integration(Integration) }
 

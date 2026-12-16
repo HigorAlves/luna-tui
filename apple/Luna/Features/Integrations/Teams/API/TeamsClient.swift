@@ -100,7 +100,7 @@ struct TeamsMessage: Equatable, Sendable, Identifiable {
 /// inline for as long as Teams' `Retry-After` asks (two minutes at most,
 /// exponential without one), then thrown for the loop to rest. Every
 /// endpoint and permission was checked on learn.microsoft.com (2026-11-02);
-/// docs/INTEGRATIONS.md lists them.
+/// docs/notch/INTEGRATIONS.md lists them.
 struct TeamsClient: Sendable {
     static let graph = "https://graph.microsoft.com/v1.0"
     /// The longest `Retry-After` waited out inline.

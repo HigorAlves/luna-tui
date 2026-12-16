@@ -4,7 +4,7 @@ import LunaDesign
 /// The focus timer's own bubble, beside the closed island (the NFL's second,
 /// minimal bubble): while focus runs it never takes the rung, so the rung
 /// stays free for what needs you, what's running and what's next
-/// (design/island/island-redesign.html, "Closed"). The one exception to "the
+/// (docs/design/island/island-redesign.html, "Closed"). The one exception to "the
 /// closed island shows one rung".
 enum FocusBubble {
     /// The gap between the island and the bubble.

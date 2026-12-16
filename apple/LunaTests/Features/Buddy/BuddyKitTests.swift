@@ -6,7 +6,7 @@ import LunaCore
 @testable import BuddyEngine
 
 /// The pieces every buddy painter shares, ported from
-/// design/animations/buddies.js.
+/// docs/design/animations/buddies.js.
 struct BuddyKitTests {
 
     @Test func hexColoursParseWithOrWithoutTheHash() {

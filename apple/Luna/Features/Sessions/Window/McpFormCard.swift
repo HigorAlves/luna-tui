@@ -3,7 +3,7 @@ import LunaDesign
 import AppKit
 import BuddyEngine
 
-/// An MCP server's form in the thread (design/agents/agents-page.html#composer):
+/// An MCP server's form in the thread (docs/design/agents/agents-page.html#composer):
 /// its fields from the server's schema, checked before Send; a secret field
 /// masked. The values live only in this card and leave with it.
 struct McpFormCard: View {

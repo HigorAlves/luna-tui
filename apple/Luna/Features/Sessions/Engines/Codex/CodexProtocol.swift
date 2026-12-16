@@ -2,7 +2,7 @@ import Foundation
 import LunaCore
 
 /// Codex's app-server protocol (v2), the parts a session needs. Shapes from
-/// `codex app-server generate-json-schema`, Codex CLI 0.162.1 (docs/AGENTS.md).
+/// `codex app-server generate-json-schema`, Codex CLI 0.162.1 (docs/notch/AGENTS.md).
 enum CodexProtocol {
     static var initializeParams: [String: Any] {
         ["clientInfo": ["name": "luna", "title": "Luna",

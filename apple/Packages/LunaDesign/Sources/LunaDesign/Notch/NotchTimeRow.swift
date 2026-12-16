@@ -2,7 +2,7 @@ import SwiftUI
 import LunaDesign
 
 /// A line led by its time, then a mark, its words and its one action
-/// (design/island/island-redesign.html, "Today" and "Home" · Up next; Tana's
+/// (docs/design/island/island-redesign.html, "Today" and "Home" · Up next; Tana's
 /// and Rox's rows): "11:30 ▍ Standup in 12 m · 30 m  Join". Today's Next up,
 /// Then and Tomorrow draw it, and Home's Up next.
 public struct NotchTimeRow<Action: View>: View {

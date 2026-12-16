@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exports the DMG window's background into apple/dmg/background.tiff.
 
-It is drawn by design/dmg/dmg-background.html; headless Chrome opens it with
+It is drawn by docs/design/dmg/dmg-background.html; headless Chrome opens it with
 ?export (the bare 660 x 400 picture) and screenshots it at 1x and 2x, and
 tiffutil joins the two into one Retina TIFF, which Finder picks from by the
 screen. Run it after changing that page:
@@ -22,7 +22,7 @@ import urllib.request
 
 APPLE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(APPLE)
-PAGE = os.path.join(ROOT, "design", "dmg", "dmg-background.html")
+PAGE = os.path.join(ROOT, "docs", "design", "dmg", "dmg-background.html")
 OUT = os.path.join(APPLE, "dmg", "background.tiff")
 CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 
@@ -32,7 +32,7 @@ def window_size():
     with open(PAGE, encoding="utf-8") as f:
         found = re.search(r'<script type="application/json" id="layout">(.*?)</script>', f.read(), re.S)
     if not found:
-        sys.exit("design/dmg/dmg-background.html has no #layout block")
+        sys.exit("docs/design/dmg/dmg-background.html has no #layout block")
     return json.loads(found.group(1))["window"]
 
 

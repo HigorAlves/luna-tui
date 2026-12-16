@@ -347,7 +347,7 @@ struct TimeboxRail: View {
     }
 
     /// Focus in its own red, hatched so it reads as neither a meeting nor a
-    /// task; a suggested block dashed until kept (design/island/island-redesign.html, "Focus" · on the day).
+    /// task; a suggested block dashed until kept (docs/design/island/island-redesign.html, "Focus" · on the day).
     @ViewBuilder private func focusBlock(_ item: FocusBlocks.Item) -> some View {
         let red = Color(hex: BotState.error.hex)
         let ticket = item.taskId.flatMap { id in board.tasks.first { $0.id == id } }

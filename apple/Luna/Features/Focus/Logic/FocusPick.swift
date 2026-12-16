@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a focus is on, and who may work beside it, pure
-/// (design/island/island-redesign.html, "Focus" · before).
+/// (docs/design/island/island-redesign.html, "Focus" · before).
 enum FocusPick {
     /// Today's planned tickets, most pressing first: the ones planned for
     /// today before the rest, then due soonest, then priority, then the

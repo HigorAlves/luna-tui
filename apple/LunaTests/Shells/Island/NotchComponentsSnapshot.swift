@@ -7,7 +7,7 @@ import LunaCore
 @testable import BuddyEngine
 
 /// The island's components on its black, to compare by eye with
-/// design/island/island-redesign.html#components. Opt-in:
+/// docs/design/island/island-redesign.html#components. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/NotchComponentsSnapshot`.
 /// Rendered under the light appearance too: the window's chip and list must
 /// read on black whatever the Mac's.

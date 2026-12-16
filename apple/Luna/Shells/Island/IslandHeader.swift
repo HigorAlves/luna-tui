@@ -9,7 +9,7 @@ import BuddyEngine
 /// under the camera (`IslandConst.headerGap`). With no camera the gap closes.
 /// The tab you are on shows its icon and name in the buddy's theme; a dot on
 /// another tab says something there wants you, in the colour of what it is
-/// (design/island/island-redesign.html, "Header").
+/// (docs/design/island/island-redesign.html, "Header").
 struct IslandHeader: View {
     var state: IslandState
     @Environment(PomodoroEngine.self) private var engine

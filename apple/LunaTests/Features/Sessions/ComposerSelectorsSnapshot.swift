@@ -6,7 +6,7 @@ import AppKit
 import LunaCore
 
 /// Renders the composer's chips and the lists they open to PNGs for a person
-/// to compare with design/agents/agents-page.html#composer, light and dark.
+/// to compare with docs/design/agents/agents-page.html#composer, light and dark.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test …`.
 @MainActor
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))

@@ -2,7 +2,7 @@ import SwiftUI
 import LunaDesign
 
 // The summary line, the queue's pager and its stories bar
-// (design/island/island-redesign.html, "Components" · Summary line and queue).
+// (docs/design/island/island-redesign.html, "Components" · Summary line and queue).
 
 /// One line that points into another tab: "**2 running** phase 3 of 5 … Sessions ›".
 /// The whole line is the click.

@@ -6,7 +6,7 @@ import LunaCore
 import LunaDesign
 @testable import BuddyEngine
 
-/// The Focus tab's decisions (design/island/island-redesign.html, "Focus"):
+/// The Focus tab's decisions (docs/design/island/island-redesign.html, "Focus"):
 /// what it focuses on, who pairs beside it, what quiet focus holds and lets
 /// through, the recap, the week, the keys; and the engine's Done early and
 /// "+10 m".

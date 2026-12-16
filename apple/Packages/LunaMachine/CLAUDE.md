@@ -1,6 +1,6 @@
 # Package LunaMachine
 
-Local package. Luna's client for the Luna machine (luna-tui's HTTP API): wire types, MachineClient and its per-domain extensions, the /events reader, its address, Mirror, TicketPatch and Outbox. No dependencies, direct build only; `swift test` in its folder. docs/MACHINE.md.
+Local package. Luna's client for the Luna machine (luna-tui's HTTP API): wire types, MachineClient and its per-domain extensions, the /events reader, its address, Mirror, TicketPatch and Outbox. No dependencies, direct build only; `swift test` in its folder. docs/notch/MACHINE.md.
 
 ## Files
 

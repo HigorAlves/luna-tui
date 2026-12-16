@@ -4,7 +4,7 @@ import LunaCore
 /// What Luna asks of `codex app-server`, PandaCode's way
 /// (`providers.rs` 1289-1312, 1642-1977): the mode's whole policy is sent
 /// on every start, resume and turn, so a resumed thread never keeps an
-/// older, wider one. Shapes from the 0.164.0 schema (docs/AGENTS.md).
+/// older, wider one. Shapes from the 0.164.0 schema (docs/notch/AGENTS.md).
 enum CodexFrames {
     static var initializeParams: [String: Any] {
         ["clientInfo": ["name": "luna", "title": "Luna",

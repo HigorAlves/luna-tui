@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// THIS WEEK on the Focus tab (design/island/island-redesign.html, "Focus"
+/// THIS WEEK on the Focus tab (docs/design/island/island-redesign.html, "Focus"
 /// · before): Monday to Sunday, each day's bar split by project
 /// (`FocusWeek`), a dashed line at the daily goal, the streak. A view of its
 /// own, reading the history and the board and nothing of the clock: built

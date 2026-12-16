@@ -2,7 +2,7 @@ import Foundation
 
 /// The Focus tab's week, pure: Monday to Sunday of this week, each day's
 /// focused minutes split by project, against the daily goal
-/// (design/island/island-redesign.html, "Focus" · before: THIS WEEK).
+/// (docs/design/island/island-redesign.html, "Focus" · before: THIS WEEK).
 ///
 /// The day's total is the history's (`FocusStore`, every device); a
 /// project's share is what its tickets' focus logs say for that day

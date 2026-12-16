@@ -3,7 +3,7 @@ import AppKit
 import UniformTypeIdentifiers
 import Vision
 
-/// Images a session's message carries (docs/SESSION-ROADMAP.md §4.13), each
+/// Images a session's message carries (docs/notch/SESSION-ROADMAP.md §4.13), each
 /// engine its own way: Claude Code as base64 content blocks, Codex as
 /// `localImage` paths, Apple's runner (which takes no image on macOS 26) as
 /// what Vision reads in it on this Mac. A pasted image is saved under Luna's

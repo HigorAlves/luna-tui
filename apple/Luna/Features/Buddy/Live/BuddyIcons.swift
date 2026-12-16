@@ -4,7 +4,7 @@ import BuddyEngine
 
 /// Each buddy's menu bar icon, so the chosen buddy is the one in the menu bar too.
 ///
-/// Drawn by design/icons/buddy-icons.html and exported into Assets.xcassets by
+/// Drawn by docs/design/icons/buddy-icons.html and exported into Assets.xcassets by
 /// scripts/export-buddy-icons.py. The app's own icon is Luna's mark, not the
 /// buddy's: see `AppIcons`.
 @MainActor

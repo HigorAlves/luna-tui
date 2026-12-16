@@ -8,7 +8,7 @@ import LunaDesign
 
 #if !APPSTORE
 /// Renders each first-run step, light and dark, to PNGs for a person to
-/// compare with design/onboarding/onboarding-page.html. Opt-in:
+/// compare with docs/design/onboarding/onboarding-page.html. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/OnboardingSnapshot`.
 @MainActor
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))

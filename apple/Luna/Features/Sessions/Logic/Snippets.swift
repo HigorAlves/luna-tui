@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// A saved prompt (docs/SESSION-ROADMAP.md §4.15): its name, its words with
+/// A saved prompt (docs/notch/SESSION-ROADMAP.md §4.15): its name, its words with
 /// placeholders, and the project it belongs to (nil: every project).
 struct PromptSnippet: Codable, Equatable, Sendable, Identifiable {
     var id = UUID()

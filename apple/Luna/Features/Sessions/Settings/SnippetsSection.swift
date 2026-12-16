@@ -2,7 +2,7 @@ import SwiftUI
 import LunaDesign
 import AppKit
 
-/// Settings → Sessions → Snippets (docs/SESSION-ROADMAP.md §4.15): saved
+/// Settings → Sessions → Snippets (docs/notch/SESSION-ROADMAP.md §4.15): saved
 /// prompts offered under `/` in a session's composer, in every project or
 /// one; their placeholders ({ticket}, {ticket.title}, {branch}, {pr},
 /// {folder}) filled from the session when picked. An unknown one is named

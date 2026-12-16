@@ -4,7 +4,7 @@ import LunaDesign
 
 /// An integration's card: its mark and name, a way out to its own site, and
 /// three rows that each open their item. Vercel's, for now
-/// (design/island/island-redesign.html, "Integrations").
+/// (docs/design/island/island-redesign.html, "Integrations").
 struct IntegrationDetailView: View {
     var state: IslandState
 

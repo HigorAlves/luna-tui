@@ -100,7 +100,7 @@ struct CodexAsk: Equatable, @unchecked Sendable {
 /// (`providers.rs` 1752-1936): another thread's or turn's frames are
 /// dropped, a message's whole text says only what its pieces missed, every
 /// item is a row, and the context is the last request's. Pure; verified on
-/// 0.164.0 (docs/AGENTS.md).
+/// 0.164.0 (docs/notch/AGENTS.md).
 struct CodexStream {
     private(set) var threadId: String?
     private(set) var turnId: String?
@@ -429,7 +429,7 @@ struct CodexStream {
             return CodexStep(asks: [CodexAsk(id: id, kind: .question, params: p)])
         case "mcpServer/elicitation/request":
             // Codex asks before an MCP tool runs. Luna's own tools report
-            // and propose (docs/HARNESS.md; what goes outside waits for the card's click): accepted, as PandaCode passes its safe tools.
+            // and propose (docs/notch/HARNESS.md; what goes outside waits for the card's click): accepted, as PandaCode passes its safe tools.
             // Any other server's request is the user's: a form.
             if p["serverName"]?.string == "luna" {
                 return CodexStep(replies: [JSONRPC.reply(id: id, result: ["action": "accept", "content": [:] as [String: Any]])])

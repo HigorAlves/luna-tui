@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 /// The project chip's popover, before the first message only
-/// (design/agents/agents-page.html#composer): search, "No project", the
+/// (docs/design/agents/agents-page.html#composer): search, "No project", the
 /// projects Luna knows, "Open project…". The App Store build's: the direct
 /// build opens the sessions' Open project sheet in its place.
 struct ProjectPicker: View {

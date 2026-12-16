@@ -7,7 +7,7 @@ import LunaCore
 @testable import BuddyEngine
 
 /// Renders every buddy — states, cues, emotes, the mailbox — into one PNG
-/// sheet for a person to compare with design/animations/buddy-roster.html.
+/// sheet for a person to compare with docs/design/animations/buddy-roster.html.
 /// Opt-in: `LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test -only-testing:LunaTests/BuddySnapshot`.
 @MainActor
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))

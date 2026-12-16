@@ -1,7 +1,7 @@
 import Foundation
 
 /// The ticket a session runs for, as the session pins it under its header
-/// (docs/SESSION-ROADMAP.md §1), pure: its card, the recipe's phase from the
+/// (docs/notch/SESSION-ROADMAP.md §1), pure: its card, the recipe's phase from the
 /// harness's reports, the criteria and subtasks as they are ticked, the
 /// clocks that run (computed when drawn, never ticked), the run's budget,
 /// and whether Looks right is offered. Nothing here acts: Looks right and

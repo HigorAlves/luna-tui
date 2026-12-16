@@ -2,7 +2,7 @@ import SwiftUI
 import BuddyEngine
 import LunaDesign
 
-/// A focus running (design/island/island-redesign.html, "Focus" · running):
+/// A focus running (docs/design/island/island-redesign.html, "Focus" · running):
 /// the timer, YOU on your ticket, BESIDE YOU the paired run's phase and
 /// live step, then Pause (space), Done early, Stop.
 struct FocusRunningCard: View {

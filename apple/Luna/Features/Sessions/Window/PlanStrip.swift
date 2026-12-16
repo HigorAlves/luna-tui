@@ -2,7 +2,7 @@ import SwiftUI
 import LunaDesign
 import BuddyEngine
 
-/// The agent's plan over the composer (docs/SESSION-ROADMAP.md §2.5): the
+/// The agent's plan over the composer (docs/notch/SESSION-ROADMAP.md §2.5): the
 /// step under way, "3 of 7" and a meter; a click lists every step, done ones
 /// struck through. From each engine's own plan (`SessionPlan`); hidden with
 /// none. Nothing in it moves by itself: it redraws when the plan changes.

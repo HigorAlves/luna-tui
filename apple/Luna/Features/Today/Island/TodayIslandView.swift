@@ -9,7 +9,7 @@ import BuddyEngine
 /// action each, and the day's planned time against its capacity; under both
 /// the day as a strip. Nothing left, the day in three numbers and tomorrow.
 /// Opened too by the buddy's nudge, Home's Up next or the closed rung
-/// (design/island/island-redesign.html, "Today").
+/// (docs/design/island/island-redesign.html, "Today").
 struct TodayIslandView: View {
     var state: IslandState
     @Environment(BoardStore.self) private var store

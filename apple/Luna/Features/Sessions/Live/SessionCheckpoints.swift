@@ -1,7 +1,7 @@
 import Foundation
 import LunaRuntime
 
-/// Where a session's files stood before each prompt (docs/SESSION-ROADMAP.md
+/// Where a session's files stood before each prompt (docs/notch/SESSION-ROADMAP.md
 /// §3.9), the same for every engine: the folder written as a git tree under a
 /// temporary index (`git add -A` then `git write-tree`), which puts objects in
 /// `.git` and nothing else — no ref, no branch, no commit, the user's index and

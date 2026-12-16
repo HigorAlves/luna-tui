@@ -1,0 +1,490 @@
+<title>Agents Window</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (the plan) with full-bleed mock frames of the window; the island studies' tokens. */
+:root {
+  --bg: #F3F3F1; --fg: #1A1B1E; --muted: #6A6C72; --line: #DCDCD8; --sheet: #FFFFFF; --chip: #ECECE8; --pick: #1A1B1E; --onpick: #FFFFFF;
+  --win: #FAFAF9; --side: #F0F0EE; --bar: #F4F4F2; --bubble: #EBE4F6; --accent: #7A4FC4; --code: #F0F0EE; --hair: #E4E4E0;
+  --good: #14C37C; --bad: #FB7570; --work: #50ABFB; --think: #B888FA; --approve: #D69715; --question: #15B9CC; --idle: #A0A5AC;
+  --display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --body: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141517; --fg: #ECECEE; --muted: #96989E; --line: #2A2C30; --sheet: #1B1C1F; --chip: #25272B; --pick: #ECECEE; --onpick: #141517;
+  --win: #1C1D21; --side: #202125; --bar: #232428; --bubble: #352C4C; --accent: #B090F0; --code: #26282C; --hair: #2C2E33; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141517; --fg: #ECECEE; --muted: #96989E; --line: #2A2C30; --sheet: #1B1C1F; --chip: #25272B; --pick: #ECECEE; --onpick: #141517;
+  --win: #1C1D21; --side: #202125; --bar: #232428; --bubble: #352C4C; --accent: #B090F0; --code: #26282C; --hair: #2C2E33; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55; padding-block: 40px 80px; padding-inline: 16px; }
+main { max-width: 1120px; margin: 0 auto; display: grid; gap: 56px; }
+h1 { font-family: var(--display); font-size: clamp(32px, 5vw, 48px); line-height: 1.05; margin: 0; letter-spacing: -0.015em; text-wrap: balance; font-weight: 700; }
+h2 { font-family: var(--display); font-size: 26px; line-height: 1.15; margin: 0 0 14px; text-wrap: balance; font-weight: 700; }
+h3 { font-family: var(--display); font-size: 17px; margin: 0 0 6px; line-height: 1.25; font-weight: 700; }
+p { margin: 0 0 12px; max-width: 68ch; }
+a { color: var(--accent); }
+.eyebrow { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.lede { font-size: 18px; color: var(--muted); max-width: 60ch; }
+code, .mono { font-family: var(--mono); font-size: 12.5px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 32px; }
+.cols > div { min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td.num { font-variant-numeric: tabular-nums; text-align: right; }
+.tablewrap { overflow-x: auto; }
+ul, ol { padding-left: 20px; margin: 0 0 12px; }
+li { margin-bottom: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { background: var(--chip); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+.note { border-left: 3px solid var(--approve); padding: 2px 0 2px 14px; color: var(--muted); max-width: 68ch; }
+.rev { background: var(--chip); border-radius: 10px; padding: 12px 16px; font-size: 14px; max-width: 72ch; }
+
+/* Reference cards */
+.refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.ref { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--sheet); min-width: 0; }
+.ref b { display: block; font-size: 14px; margin-bottom: 4px; }
+.ref .apps { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.ref p { font-size: 13.5px; margin: 0; }
+
+/* State switcher */
+.seg { display: inline-flex; background: var(--chip); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--fg); padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--pick); color: var(--onpick); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The window mock: 1100 x 680 at full size */
+.frame { background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; padding: 24px 16px; overflow-x: auto; }
+.win { width: 1100px; max-width: 100%; aspect-ratio: 1100 / 680; margin: 0 auto; background: var(--win); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 18px 50px rgba(0,0,0,0.18); display: grid; grid-template-columns: 250px 1fr 300px; overflow: hidden; font-family: var(--sf); font-size: 13px; color: var(--fg); }
+.win.noinspector { grid-template-columns: 250px 1fr; }
+.side { background: var(--side); border-right: 1px solid var(--hair); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.lights { display: flex; gap: 7px; padding: 13px 14px 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.search { margin: 2px 10px 10px; height: 24px; border-radius: 6px; background: var(--sheet); border: 1px solid var(--hair); font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.search span:last-child { margin-left: auto; font-size: 10px; }
+.groups { display: flex; flex-direction: column; gap: 12px; padding: 0 8px; flex: 1; }
+.group h4 { margin: 0 0 3px 8px; font-size: 11px; color: var(--muted); font-weight: 600; display: flex; gap: 6px; }
+.group h4 em { font-style: normal; font-weight: 400; opacity: 0.7; }
+.row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; }
+.row.sel { background: var(--accent); color: #fff; }
+.row.sel .sub { color: rgba(255,255,255,0.78); }
+.dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.row .t { line-height: 1.2; min-width: 0; flex: 1; }
+.row .t div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { font-size: 11px; color: var(--muted); }
+.unread { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+.row.sel .unread { background: #fff; }
+.term { font-size: 10px; opacity: 0.5; }
+.newbtn { margin: 10px; padding: 5px 0; text-align: center; border-radius: 6px; border: 1px solid var(--hair); background: var(--sheet); font-size: 12px; }
+.detail { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.tbar { display: flex; align-items: center; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--hair); min-height: 52px; }
+.tbar .t b { display: block; font-weight: 600; font-size: 13px; }
+.tbar .t span { font-size: 11px; color: var(--muted); }
+.tbar .right { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); }
+.pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.buddy { width: 40px; height: 40px; position: relative; flex: none; }
+.buddy .body { position: absolute; inset: 6px 4px 4px; border-radius: 12px 12px 14px 14px; background: #E8B86D; }
+.buddy .body::before, .buddy .body::after { content: ""; position: absolute; top: 11px; width: 4px; height: 6px; border-radius: 2px; background: #1A1B1E; }
+.buddy .body::before { left: 9px; } .buddy .body::after { right: 9px; }
+.buddy .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; }
+.buddy.working .ring { border-color: var(--work) transparent var(--work) transparent; }
+.buddy.approval .ring { border-color: var(--approve); }
+.buddy.question .ring { border-color: var(--question); }
+.buddy.error .ring { border-color: var(--bad); }
+.thread { flex: 1; padding: 16px 24px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; min-height: 0; max-width: 760px; width: 100%; align-self: center; }
+.msg.user { align-self: flex-end; background: var(--bubble); border-radius: 10px; padding: 7px 10px; max-width: 78%; }
+.msg.ai { max-width: 92%; line-height: 1.5; }
+.msg.ai h5 { margin: 0 0 4px; font-size: 13px; }
+.msg.ai ul { margin: 0; padding-left: 18px; }
+.turn { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 5px; }
+.turn .h { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.turn .h::before { content: "⌄"; font-weight: 700; width: 10px; }
+.turn.closed .h::before { content: "›"; }
+/* A turn's rows hang from a rail (30 Oct 2026): verb, the object in mono, then counts, an exit pill, the time. */
+.turn .rows { display: flex; flex-direction: column; gap: 4px; margin-left: 4px; padding-left: 12px; border-left: 1px solid var(--hair); }
+.turn .rows div { display: flex; gap: 6px; align-items: center; }
+.turn .rows div b { color: var(--fg); font-weight: 500; }
+.turn .rows div code { font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn .rows div .m { margin-left: auto; font-size: 11px; display: inline-flex; gap: 8px; }
+.turn .rows .add { color: var(--good); } .turn .rows .rem { color: var(--bad); }
+.turn .rows div .x { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); border-radius: 8px; padding: 0 6px; font-family: var(--mono); font-weight: 600; }
+.turn .rows .bad { color: var(--bad); }
+.spin { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--muted); border-top-color: transparent; display: inline-block; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.cursor { display: inline-block; width: 7px; height: 13px; background: var(--work); vertical-align: -2px; margin-left: 2px; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cursor, .spin { animation: none; } }
+.files { background: color-mix(in srgb, var(--muted) 8%, transparent); border-radius: 8px; padding: 7px 10px; font-size: 12px; display: flex; gap: 8px; align-items: center; }
+.files .blk { display: inline-flex; gap: 2px; } .files .blk i { width: 7px; height: 7px; border-radius: 1.5px; background: var(--good); } .files .blk i.r { background: var(--bad); }
+.files .btn { margin-left: auto; }
+.files b { font-size: 12px; }
+.files .f { display: flex; gap: 8px; font-family: var(--mono); font-size: 11px; }
+.files .f span:nth-child(2) { color: var(--muted); }
+.files .f .add { margin-left: auto; color: var(--good); } .files .f .rem { color: var(--bad); }
+.card { border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+.card.approve { background: color-mix(in srgb, var(--approve) 10%, transparent); border: 1px solid color-mix(in srgb, var(--approve) 35%, transparent); }
+.card.question { background: color-mix(in srgb, var(--question) 10%, transparent); border: 1px solid color-mix(in srgb, var(--question) 35%, transparent); }
+.card b { font-size: 12px; }
+.card .cmd { font-family: var(--mono); font-size: 12px; background: var(--sheet); border-radius: 6px; padding: 7px 9px; }
+.card .acts { display: flex; gap: 6px; justify-content: flex-end; }
+.card .opt { background: var(--sheet); border-radius: 6px; padding: 7px 9px; display: flex; justify-content: space-between; }
+.card .opt span:last-child { color: var(--muted); font-family: var(--mono); font-size: 10px; }
+.card .k { font-size: 11px; color: var(--muted); font-weight: 600; }
+.btn { border: 1px solid var(--hair); background: var(--sheet); border-radius: 6px; padding: 3px 11px; font-size: 12px; white-space: nowrap; }
+.btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+.btn.off { opacity: 0.45; }
+.status { font-size: 12px; color: var(--muted); }
+.status.bad { color: var(--bad); }
+.composer { margin: 0 16px 14px; border: 1px solid var(--hair); background: var(--sheet); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; max-width: 760px; width: calc(100% - 32px); align-self: center; }
+.composer.hero { max-width: 640px; margin: 0; }
+.composer h5 { margin: 0; font-size: 18px; font-weight: 600; }
+.field { min-height: 24px; color: var(--muted); font-size: 12.5px; }
+.field.typed { color: var(--fg); }
+.chiprow { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+.pick { border: 1px solid var(--hair); background: var(--win); border-radius: 6px; padding: 2px 8px; display: inline-flex; gap: 5px; align-items: center; }
+.pick::after { content: "▾"; color: var(--muted); font-size: 10px; }
+.pick.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.pick.quiet::after { content: ""; }
+.segc { display: inline-flex; border: 1px solid var(--hair); border-radius: 6px; overflow: hidden; }
+.segc span { padding: 2px 8px; }
+.segc span.on { background: var(--chip); font-weight: 600; }
+.chiprow .send { margin-left: auto; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.chiprow .send.off { opacity: 0.4; }
+.chiprow .stop { margin-left: auto; }
+.herowrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; }
+.suggest { display: flex; gap: 8px; }
+.suggest span { border: 1px solid var(--hair); background: var(--sheet); border-radius: 6px; padding: 3px 10px; font-size: 12px; }
+.insp { background: var(--side); border-left: 1px solid var(--hair); display: flex; flex-direction: column; min-width: 0; overflow: hidden; font-size: 12px; }
+/* Underline tabs with counts, as the board's inspector has (30 Oct 2026), not segments. */
+.insp .tabs { display: flex; gap: 16px; padding: 0 14px; border-bottom: 1px solid var(--hair); }
+.insp .tabs span { padding: 8px 0; font-size: 12px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
+.insp .tabs span.on { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
+.insp .scope { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; font-size: 11px; font-family: var(--mono); }
+.insp .scope .seg { display: inline-flex; background: var(--chip); border-radius: 7px; padding: 2px; font-family: var(--sf); }
+.insp .scope .seg i { font-style: normal; padding: 2px 8px; border-radius: 5px; } .insp .scope .seg i.on { background: var(--accent); color: #fff; }
+.insp .dir { font-family: var(--mono); font-size: 10.5px; color: var(--muted); padding: 6px 12px 2px; }
+.insp .st { font-family: var(--mono); font-weight: 700; font-size: 10px; width: 12px; color: #D69715; }
+.insp .dh { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--hair); font-size: 12px; }
+.insp .dh .btn { font-size: 11px; }
+.insp .diff .n { display: inline-block; width: 30px; text-align: right; color: var(--muted); margin-right: 6px; }
+.insp .diff .fold { color: var(--muted); background: color-mix(in srgb, var(--muted) 10%, transparent); font-family: var(--sf); }
+.insp .cmd { padding: 7px 8px; border-radius: 8px; display: grid; gap: 4px; } .insp .cmd.bad { background: color-mix(in srgb, var(--bad) 7%, transparent); }
+.insp .cmd .top { display: flex; gap: 7px; align-items: center; font-family: var(--mono); font-size: 11px; } .insp .cmd .top .e { margin-left: auto; color: var(--muted); white-space: nowrap; }
+.insp .cmd.bad .top .e { color: var(--bad); font-weight: 600; }
+.insp .cmd pre { margin: 0; padding: 6px 7px; border-radius: 6px; background: color-mix(in srgb, var(--muted) 10%, transparent); font-size: 10.5px; color: var(--muted); white-space: pre-wrap; }
+.insp .mtr { display: grid; gap: 4px; font-size: 11.5px; } .insp .mtr .l { display: flex; justify-content: space-between; } .insp .mtr .l span:first-child { color: var(--muted); }
+.insp .mtr b { display: block; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 20%, transparent); } .insp .mtr b i { display: block; height: 100%; border-radius: 3px; background: var(--accent); } .insp .mtr b i.w { background: #D69715; }
+.insp .pane { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+.insp .list { padding: 0 10px; display: flex; flex-direction: column; gap: 3px; }
+.insp .list .f { display: flex; gap: 8px; font-family: var(--mono); font-size: 11px; padding: 4px 6px; border-radius: 5px; }
+.insp .list .f.on { background: var(--accent); color: #fff; }
+.insp .list .f .add { margin-left: auto; color: var(--good); } .insp .list .f .rem { color: var(--bad); }
+.insp .list .f.on .add, .insp .list .f.on .rem { color: #fff; }
+.insp hr { border: 0; border-top: 1px solid var(--hair); margin: 8px 0; }
+.diff { font-family: var(--mono); font-size: 11px; border: 1px solid var(--hair); border-radius: 6px; overflow: hidden; margin: 0 10px; }
+.diff div { padding: 1px 8px; white-space: pre; }
+.diff .h { color: var(--muted); background: color-mix(in srgb, var(--muted) 10%, transparent); }
+.diff .a { background: color-mix(in srgb, var(--good) 16%, transparent); }
+.diff .r { background: color-mix(in srgb, var(--bad) 16%, transparent); }
+.shell { padding: 0 10px; display: flex; flex-direction: column; gap: 4px; }
+.shell .c { display: flex; gap: 6px; align-items: center; font-family: var(--mono); font-size: 11px; }
+.shell .c .ok { color: var(--muted); } .shell .c .ko { color: var(--bad); }
+.shell .c .n { margin-left: auto; color: var(--muted); font-size: 10px; }
+.facts { padding: 4px 12px; display: flex; flex-direction: column; gap: 7px; }
+.facts .r { display: flex; gap: 8px; }
+.facts .r span:first-child { width: 68px; color: var(--muted); font-size: 11px; flex: none; }
+.facts .r span:last-child { font-size: 11.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.facts .meter { height: 5px; border-radius: 3px; background: var(--chip); flex: 1; align-self: center; overflow: hidden; }
+.facts .meter i { display: block; height: 100%; background: var(--accent); }
+.facts .acts { margin-top: auto; display: flex; gap: 6px; padding-top: 10px; }
+.caption { color: var(--muted); font-size: 13px; margin-top: 10px; max-width: 70ch; }
+.kbd { font-family: var(--mono); font-size: 11px; background: var(--chip); border-radius: 4px; padding: 1px 5px; }
+.menu { font-family: var(--sf); font-size: 13px; background: var(--sheet); border: 1px solid var(--line); border-radius: 9px; padding: 5px; width: 190px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); }
+.menu div { display: flex; justify-content: space-between; padding: 4px 10px; border-radius: 5px; }
+.menu div.new { background: var(--accent); color: #fff; }
+.menu div span:last-child { color: var(--muted); font-size: 12px; }
+.menu div.new span:last-child { color: rgba(255,255,255,0.8); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+.notch { display: flex; align-items: center; gap: 10px; background: #000; color: #F3F7FC; border-radius: 0 0 16px 16px; padding: 7px 14px; width: fit-content; max-width: 100%; font-family: var(--sf); font-size: 12px; }
+.notch .b { width: 18px; height: 18px; border-radius: 6px 6px 7px 7px; background: #E8B86D; position: relative; }
+.notch .b::before, .notch .b::after { content: ""; position: absolute; top: 6px; width: 3px; height: 4px; background: #1A1B1E; border-radius: 2px; }
+.notch .b::before { left: 5px; } .notch .b::after { right: 5px; }
+.notch .ring { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--work); }
+.placement { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; }
+@media (max-width: 640px) { .placement { grid-template-columns: 1fr; } }
+
+/* The composer, PandaCode's way (2026-10-29): context row, field, chip row, and its popovers. */
+.cmp { border: 1px solid var(--hair); background: var(--sheet); border-radius: 12px; font-family: var(--sf); font-size: 12.5px; max-width: 760px; }
+.cmp .ctx { display: flex; gap: 18px; align-items: center; padding: 8px 14px 0; color: var(--fg); font-weight: 600; font-size: 12.5px; flex-wrap: wrap; }
+.cmp .ctx span { display: inline-flex; gap: 6px; align-items: center; }
+.cmp .ctx .branch { font-family: var(--mono); font-weight: 500; }
+.cmp .ctx .chev::after, .cmp .chip.chev::after { content: "⌄"; color: var(--muted); margin-left: 2px; }
+.cmp .fld { padding: 12px 14px 18px; color: var(--muted); }
+.cmp .fld .tok { color: var(--accent); }
+.cmp .row { display: flex; gap: 14px; align-items: center; padding: 0 12px 10px; flex-wrap: wrap; }
+.cmp .chip { display: inline-flex; gap: 6px; align-items: center; color: var(--fg); padding: 3px 6px; border-radius: 6px; }
+.cmp .chip.on { background: var(--chip); }
+.cmp .logo { width: 14px; height: 14px; border-radius: 3px; display: inline-grid; place-items: center; font-size: 10px; color: #fff; }
+.cmp .logo.claude { background: #D97757; } .cmp .logo.codex { background: var(--fg); color: var(--sheet); }
+.cmp .send { margin-left: auto; width: 28px; height: 28px; border-radius: 7px; background: var(--chip); display: grid; place-items: center; font-weight: 700; }
+.pop { font-family: var(--sf); font-size: 12.5px; background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 34px rgba(0,0,0,0.16); overflow: hidden; }
+.pop .search { padding: 9px 12px; border-bottom: 1px solid var(--hair); color: var(--muted); }
+.pop .item { display: flex; gap: 8px; align-items: center; padding: 6px 12px; }
+.pop .item.on { background: var(--chip); border-radius: 6px; margin: 0 5px; padding: 6px 7px; }
+.pop .item .d { color: var(--muted); font-size: 11.5px; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop .item .end { margin-left: auto; color: var(--muted); }
+.pop .h { padding: 8px 12px 2px; color: var(--muted); font-size: 11px; font-weight: 600; }
+/* One list for every selector (2026-10-30, ComposerSelectors.swift): a title, an optional search, rows with a check,
+   a detail line and a key, Full access set apart in the approval colour, the keys at the foot. */
+.pop.list { width: min(300px, 100%); }
+.pop.list .top { padding: 10px 10px 0; }
+.pop.list .seg2 { display: flex; background: var(--chip); border-radius: 8px; padding: 2px; }
+.pop.list .seg2 span { flex: 1; text-align: center; padding: 4px 9px; border-radius: 6px; color: var(--fg); }
+.pop.list .seg2 span.on { background: var(--accent); color: #fff; font-weight: 600; }
+.pop.list .fixed { display: flex; gap: 7px; align-items: center; padding: 0 4px; font-weight: 600; }
+.pop.list .fixed .end { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 11px; }
+.pop.list .h { padding: 10px 14px 4px; }
+.pop.list .q { margin: 0 8px 4px; padding: 6px 9px; border-radius: 7px; background: var(--chip); color: var(--muted); }
+.pop.list .r { display: grid; grid-template-columns: 12px auto 1fr auto; gap: 0 8px; align-items: baseline; padding: 5px 8px; margin: 0 6px; border-radius: 6px; }
+.pop.list .r.hl { background: var(--chip); }
+.pop.list .r .ck { color: var(--accent); font-weight: 700; visibility: hidden; } .pop.list .r.on .ck { visibility: visible; }
+.pop.list .r b { font-weight: 400; } .pop.list .r.on b { font-weight: 600; }
+.pop.list .r .g { color: var(--muted); }
+.pop.list .r .d { grid-column: 3 / 4; color: var(--muted); font-size: 11px; }
+.pop.list .r .k { color: var(--muted); font-size: 10.5px; }
+.pop.list .r.caution b, .pop.list .r.caution .g { color: #D69715; }
+.pop.list hr { border: 0; border-top: 1px solid var(--hair); margin: 4px 12px; }
+.pop.list .foot { margin-top: 6px; font-size: 10.5px; }
+.pop.list .foot a { color: var(--accent); }
+.pop .tgl { display: flex; justify-content: space-between; align-items: center; padding: 7px 14px; }
+.pop .tgl i { width: 28px; height: 16px; border-radius: 8px; background: var(--chip); position: relative; }
+.pop .tgl i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--sheet); }
+.pop .tgl i.on { background: var(--accent); } .pop .tgl i.on::after { left: 14px; }
+.pop .foot { display: flex; justify-content: space-between; padding: 8px 14px; border-top: 1px solid var(--hair); color: var(--muted); font-size: 11.5px; }
+.cmpgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 22px; align-items: start; }
+.cmpgrid figure { margin: 0; display: grid; gap: 8px; }
+.cmpgrid figcaption { color: var(--muted); font-size: 12.5px; }
+.form { border: 1px solid var(--hair); background: var(--sheet); border-radius: 10px; padding: 12px; display: grid; gap: 8px; font-family: var(--sf); font-size: 12.5px; }
+.form label { display: grid; gap: 3px; color: var(--muted); font-size: 11.5px; }
+.form .in { border: 1px solid var(--hair); border-radius: 6px; padding: 4px 8px; color: var(--fg); background: var(--win); font-size: 12.5px; }
+.form .acts { display: flex; gap: 6px; justify-content: flex-end; }
+</style>
+
+<main>
+  <header>
+    <div class="eyebrow">Study · the Agents window · 14 Oct 2026</div>
+    <h1>Luna Agents</h1>
+    <p class="lede">The window where Luna runs Claude Code and Codex: three panes, a hero composer, turns folded under "Worked N s", cards answered in place. The Swift views in <code>apple/Luna/Views/Agents/</code> follow this page; change both together. How the agents are reached is <code>docs/notch/AGENTS.md</code>.</p>
+    <div class="chips"><span class="chip">1100 × 680 minimum</span><span class="chip">SF Symbols only</span><span class="chip">State colours from the island</span><span class="chip">20 reference screens</span></div>
+      </header>
+
+  <section>
+    <h2>What the references say</h2>
+    <p>Cursor, Devin, ChatGPT Codex, Claude, Graphite, Cofounder, v0, Unify, Zapier Central, Dropbox Dash, Gumloop, LangChain, Perplexity and Grok, read for what they share. Each card links the Mobbin screen it was taken from.</p>
+    <div class="refs">
+      <div class="ref"><b>Three panes: sessions, thread, inspector</b><div class="apps"><a href="https://mobbin.com/screens/769b3371-28a2-43ea-8d0f-f9e4ae23e274">Devin</a> · <a href="https://mobbin.com/screens/44239877-86ce-46c8-a615-273ec82046f5">Cursor</a> · <a href="https://mobbin.com/screens/b97bb5e0-a0c2-40dc-807b-7d163a0bde7d">ChatGPT Codex</a></div><p>Worklog · Changes · Shell on the right; the thread stays a conversation. Luna gets a collapsible inspector with Changes, Shell and Session.</p></div>
+      <div class="ref"><b>Rows carry status, time and an unread dot</b><div class="apps"><a href="https://mobbin.com/screens/98cd6d50-5e10-440f-8451-ee797953f47e">Devin</a> · <a href="https://mobbin.com/screens/7befdaf8-cec9-47ea-8061-44fee9406898">Cursor</a></div><p>"PR is ready · ⑂1", "Working", a dot when something landed while you were away. Luna's row: title from the first prompt, "Claude Code · Working · 2 m", state dot, unread dot.</p></div>
+      <div class="ref"><b>Turns fold under "Worked for N s"</b><div class="apps"><a href="https://mobbin.com/screens/1a6ad6ee-a724-4fe4-bfb8-0fcb80f98aeb">Devin</a> · <a href="https://mobbin.com/screens/7befdaf8-cec9-47ea-8061-44fee9406898">Cursor</a> · <a href="https://mobbin.com/screens/3b277566-69d7-4d63-9ae3-df982e896119">v0</a></div><p>Tool calls nest under one header, open while running, folded once the answer lands. Luna's header reads "Worked 9 s · 3 tool calls · 1 file".</p></div>
+      <div class="ref"><b>Changed files as a card, diff on demand</b><div class="apps"><a href="https://mobbin.com/screens/e48cb198-fd26-4a92-b17a-a988aa5cbef8">Devin Review</a> · <a href="https://mobbin.com/screens/88f81a55-bfa9-450c-b106-2ffd76e94f6a">Graphite</a> · <a href="https://mobbin.com/screens/c50251b3-860c-4f81-be1d-2795eae0182b">Cofounder</a></div><p>Per-file +/− counts, the diff one click away. Each turn that edited anything closes with a changed-files card; a click opens the inspector on that file.</p></div>
+      <div class="ref"><b>Answers are rich text, quietly set</b><div class="apps"><a href="https://mobbin.com/screens/98255484-f7b1-43c3-b9a1-1c6f971de3bd">Claude</a> · <a href="https://mobbin.com/screens/b97bb5e0-a0c2-40dc-807b-7d163a0bde7d">ChatGPT Codex</a></div><p>Headings, lists, tables, hairlines, one accent. Luna renders answers with its own markdown view, 13 pt system font, 720 pt measure, no bubble for the agent.</p></div>
+      <div class="ref"><b>Composer: field over a chip row</b><div class="apps"><a href="https://mobbin.com/screens/924cf1be-b47e-4957-8ac7-426c93ee8835">Cursor</a> · <a href="https://mobbin.com/screens/98255484-f7b1-43c3-b9a1-1c6f971de3bd">Claude</a> · <a href="https://mobbin.com/screens/09c29920-400c-4d21-9eba-b057f8759c50">Unify</a> · <a href="https://mobbin.com/screens/3563ed9d-b08f-4d5d-b8a4-9204bd55ff83">Devin</a></div><p>Attach, model chip with a described menu, mode chip, a round send that becomes Stop. Luna adds the agent chip and a mode chip (Ask before edits · Edits allowed · Plan only).</p></div>
+      <div class="ref"><b>Structured asks inline, numbered</b><div class="apps"><a href="https://mobbin.com/screens/eb0a7d62-597b-44ef-a6cc-4807476300ea">Unify</a> · <a href="https://mobbin.com/screens/cb65c41e-e7b6-4bd9-af40-cd92d768e90d">Zapier Central</a></div><p>"1/2 · Which CRM…" with options 1–4 and Other; "Action complete ✓". Luna's approval and question cards sit in the thread and answer through the same calls the notch's card makes.</p></div>
+      <div class="ref"><b>The empty state is a composer</b><div class="apps"><a href="https://mobbin.com/screens/f3446a29-a899-4e74-93d4-8f2178f7c33b">Cursor</a> · <a href="https://mobbin.com/screens/3563ed9d-b08f-4d5d-b8a4-9204bd55ff83">Devin</a> · <a href="https://mobbin.com/screens/d65a966f-651a-440e-bd6e-00a3aa801a46">Perplexity</a></div><p>Repo and branch above the field, chips below, suggestions underneath. Luna's hero composer picks the folder, agent, model and mode; the first message starts the session.</p></div>
+    </div>
+    <div class="cols" style="margin-top:18px">
+      <div>
+        <h3>Principles the views follow</h3>
+        <ol>
+          <li><b>Restraint.</b> System font, 13 pt body, 11 pt captions, hairlines, one accent (the buddy's theme) on selection and the primary button. State colours only on dots, pills and the buddy's ring.</li>
+          <li><b>Evidence beside the conversation.</b> Output, diffs and the command log go to the inspector; the thread keeps one-line tool rows under a turn header.</li>
+          <li><b>Every wait is named.</b> "Waiting for your approval", "Claude Code went idle · 4 m ago", "Codex is not signed in": one status, shown as a line, a pill and a subline.</li>
+          <li><b>Pickers describe.</b> Each model and mode row has one line of description; the chip shows the pick and, when it differs, what actually answered.</li>
+          <li><b>One keyboard.</b> <span class="kbd">⌘N</span> new · <span class="kbd">⌘K</span> find · <span class="kbd">⌘↩</span> send · <span class="kbd">Esc</span> stop · <span class="kbd">⌘⇧I</span> inspector · <span class="kbd">⌘⇧B</span> window.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>What Luna keeps that the references lack</h3>
+        <ul>
+          <li>The buddy in the toolbar, wearing the session's state ring, the same buddy the notch shows.</li>
+          <li>Terminal sessions in the same sidebar: what the mod already sees, with the mod's queued composer.</li>
+          <li>One approval path: the notch's card and the window's card are two views of one held request.</li>
+          <li>No account, no server, no key: the CLIs' own sign-in, inherited by a child process.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The Agents window</h2>
+    <p>1100 × 680 minimum, from the menu bar (⌘⇧B). Sessions by folder on the left with search; the thread in the middle under a toolbar with the buddy, the title, folder · branch, a status pill and the cost; the inspector on the right, collapsible.</p>
+    <div class="seg" role="group" aria-label="Window state">
+      <button type="button" data-state="hero" aria-pressed="false">Hero</button>
+      <button type="button" data-state="streaming" aria-pressed="true">Working</button>
+      <button type="button" data-state="done" aria-pressed="false">Answered</button>
+      <button type="button" data-state="approval" aria-pressed="false">Approval</button>
+      <button type="button" data-state="question" aria-pressed="false">Question</button>
+      <button type="button" data-state="terminal" aria-pressed="false">Terminal session</button>
+      <button type="button" data-state="failed" aria-pressed="false">Failed</button>
+    </div>
+    <div class="frame" style="margin-top:14px">
+      <div class="win" id="win">
+        <aside class="side">
+          <div class="lights"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+          <div class="search"><span>⌕</span><span>Find a session</span><span>⌘K</span></div>
+          <div class="groups" id="groups"></div>
+          <div class="newbtn">+ New session &nbsp;<span class="kbd">⌘N</span></div>
+        </aside>
+        <div class="detail" id="detail"></div>
+        <aside class="insp" id="insp"></aside>
+      </div>
+    </div>
+    <p class="caption" id="cap"></p>
+  </section>
+
+  
+
+  <section id="composer">
+    <h2>The composer</h2>
+    <p>PandaCode's composer, as the owner's screenshots of 29 Oct 2026 draw it, its selectors made one family on 30 Oct 2026 (<code>ComposerSelectors.swift</code>: <code>ComposerChip</code> and <code>PopoverList</code>): the project and branch above the field; attach, model, effort, permissions and the token saver below it; every chip a popover. The hero and a running session share it; the hero's chips set the session's start flags, so the model and effort are chosen before the first message. Glyphs below are stand-ins: each names its SF Symbol in <code>data-sf</code>.</p>
+    <div class="cmpgrid">
+      <figure><div class="cmp"><div class="ctx"><span class="chev" data-sf="folder">▭ luna-notch</span><span class="branch chev" data-sf="arrow.triangle.branch">⑂ main</span></div><div class="fld">Describe a task…</div><div class="row"><span class="chip" data-sf="plus">＋</span><span class="chip chev"><span class="logo claude"></span>Default · Claude Opus 5.5</span><span class="chip chev" data-sf="cellularbars">▂▄▆ High</span><span class="chip chev" data-sf="checkmark.shield">⛉ Standard</span><span class="chip" data-sf="leaf">❦ Saver</span><span class="send" data-sf="arrow.up">↑</span></div></div><figcaption>Hero and idle session. Every selector is one chip: no fill at rest with a grey chevron, the tile on hover, the accent wash while open (kept when the window is not key). Model and effort are separate chips. Enter sends; ⇧Enter is a newline.</figcaption></figure>
+      <figure><div class="pop list"><div class="top"><div class="fixed"><span class="logo claude" style="width:16px;height:16px;border-radius:4px;background:#D97757"></span>Claude Code<span class="end">Fixed for this session</span></div></div><div class="h">Model</div><div class="q" data-sf="magnifyingglass">⌕ Search 5 models, 2 harnesses…</div><div class="r on hl"><span class="ck">✓</span><span class="g"></span><b>Default · Claude Opus 5.5</b><span class="k">⌘0</span><span class="d">Opus 5.5 · Best for everyday, complex tasks</span></div><div class="r"><span class="ck">✓</span><span class="g"></span><b>Claude Opus 5.5</b><span class="k">⌘1</span><span class="d">For complex work and everyday tasks</span></div><div class="r"><span class="ck">✓</span><span class="g"></span><b>Claude Sonnet 5.5</b><span class="k">⌘2</span><span class="d">Most efficient for simpler tasks</span></div><div class="r"><span class="ck">✓</span><span class="g"></span><b>Claude Haiku 5.5</b><span class="k">⌘3</span><span class="d">Fastest for quick answers</span></div><div class="foot"><span>↑↓ move ↩ pick esc close</span><a>Effort · High ›</a></div></div><figcaption>The model list in a session: the harness is a line naming it, fixed. Each row says what the model is for, in the CLI's own words (<code>initialize</code>'s <code>description</code>, Codex's <code>model/list</code>); with none, the row is the name alone. ⌘0… picks; the foot links to effort, one step away. Typing searches every harness; another harness's models show greyed.</figcaption></figure>
+      <figure><div class="pop list"><div class="top"><div class="seg2"><span class="on">Claude Code</span><span>Codex</span></div></div><div class="h">Model</div><div class="q" data-sf="magnifyingglass">⌕ Search 5 models, 2 harnesses…</div><div class="r"><span class="ck">✓</span><span class="g"></span><b>Default · Claude Opus 5.5</b><span class="k">⌘0</span><span class="d">Opus 5.5 · Best for everyday, complex tasks</span></div><div class="r on hl"><span class="ck">✓</span><span class="g"></span><b>Claude Sonnet 5.5</b><span class="k">⌘2</span><span class="d">Most efficient for simpler tasks</span></div><div class="foot"><span>↑↓ move ↩ pick esc close</span><a>Effort ›</a></div></div><figcaption>Before the first message: a two-way switch at the top picks the harness, and its models list below. The 180-point harness rail is gone.</figcaption></figure>
+      <figure><div class="pop list"><div class="h">Effort · Default · Claude Opus 5.5</div><div class="r"><span class="ck">✓</span><span class="g"></span><b>Default</b><span class="k"></span><span class="d">The model's usual depth</span></div><div class="r"><span class="ck">✓</span><span class="g"></span><b>Low</b><span class="k"></span><span class="d">Quick answers, little deliberation</span></div><div class="r"><span class="ck">✓</span><span class="g"></span><b>Medium</b><span class="k"></span><span class="d">Balanced</span></div><div class="r on hl"><span class="ck">✓</span><span class="g"></span><b>High</b><span class="k"></span><span class="d">Thinks longer before acting</span></div><div class="r"><span class="ck">✓</span><span class="g"></span><b>Extra high</b><span class="k"></span><span class="d">Long deliberation for hard problems</span></div><div class="r"><span class="ck">✓</span><span class="g"></span><b>Max</b><span class="k"></span><span class="d">Everything it has</span></div><div class="foot"><span>↑↓ move ↩ pick esc close</span></div></div><figcaption>Effort, a chip of its own, its bars filling with the level (<code>cellularbars</code>). A vertical list, not six segments: every label fits, and each row keeps its detail. Only the levels the chosen model takes; Codex lists Low, Medium and High.</figcaption></figure>
+      <figure><div class="pop" style="width:min(420px,100%)"><div class="search" data-sf="magnifyingglass">⌕ Search projects…</div><div class="item" data-sf="folder">▭ <b>No project</b><span class="d">Chat in its own folder</span></div><div class="item on" data-sf="folder">▭ <b>luna-notch</b><span class="d">~/Developer/projects/luna-notch</span></div><div class="item" data-sf="folder">▭ <b>pandacode</b><span class="d">~/Developer/projects/pandacode</span></div><div class="foot" style="justify-content:flex-start;gap:8px;color:var(--fg)"><span data-sf="plus">＋</span>Open project…</div></div><figcaption>Project picker, before the first message only: the board's project folders and past sessions' folders; No project makes a chat folder in Luna's Application Support.</figcaption></figure>
+      <figure><div class="pop" style="width:min(400px,100%)"><div class="item" style="color:var(--muted)" data-sf="arrow.triangle.branch">⑂ main<span class="end" data-sf="info.circle">ⓘ</span></div><div class="item on" data-sf="arrow.triangle.branch">⑂ Other branch…<span class="d">4 local branches</span></div><div class="item" data-sf="square.on.square.dashed">⧉ Work in a new worktree…<span class="end">ⓘ</span></div><div class="item" data-sf="square.and.arrow.up">⇪ Push &amp; open pull request…<span class="end">ⓘ</span></div><div class="item" data-sf="arrow.triangle.pull">⤴ Link pull request…<span class="end">ⓘ</span></div><div class="item" data-sf="globe">◍ Open repository on GitHub<span class="d">HigorAlves/luna-notch</span></div><div class="item" data-sf="doc.on.doc">⧉ Copy project path</div></div><figcaption>Branch menu: each write runs only from this click, never while the agent works; a long description sits behind ⓘ.</figcaption></figure>
+      <figure><div class="pop list"><div class="h">Permissions</div><div class="r on hl"><span class="ck">✓</span><span class="g">⛉</span><b>Standard</b><span class="k"></span><span class="d">Use the harness's normal rules. Ask you when approval is needed.</span></div><div class="r"><span class="ck">✓</span><span class="g">✎</span><b>Accept edits</b><span class="k"></span><span class="d">Allow file edits automatically. Other actions may still ask you.</span></div><div class="r"><span class="ck">✓</span><span class="g">✦</span><b>Auto</b><span class="k"></span><span class="d">Claude decides on its own and asks only when unsure.</span></div><div class="r"><span class="ck">✓</span><span class="g">▤</span><b>Plan mode</b><span class="k"></span><span class="d">Explore and plan changes before implementation.</span></div><hr><div class="r caution"><span class="ck">✓</span><span class="g">⚿</span><b>Full access</b><span class="k"></span><span class="d">Run tools without approval prompts, including outside this project.</span></div><div class="foot"><span>↑↓ move ↩ pick esc close</span></div></div><figcaption>Permissions, the same list as model and effort, replacing the stock menu that marked the pick with " ✓" in its label. Full access goes last, set apart in the approval colour, and the chip's glyph takes that colour while it is on; a session never starts on it. Codex: Standard · Approve for me · Read only, then Full access.</figcaption></figure>
+      <figure><div class="pop" style="width:min(340px,100%)"><div class="foot" style="border:0;color:var(--fg);font-weight:600"><span>Token saver</span><span style="color:var(--muted);font-weight:400">−25%</span></div><div class="tgl">Caveman <i class="on"></i></div><div class="tgl" style="padding-top:0;color:var(--muted);font-size:11.5px">Lite · <b style="color:var(--fg)">Full</b> · Ultra</div><div class="tgl">Lean code <i></i></div><div class="tgl">Quiet tools <i></i></div><div class="tgl" style="color:var(--muted)">RTK compression <i></i></div><div class="foot"><span>☐ Start new threads like this</span><span>Turn all off</span></div></div><figcaption>Token saver: prompt text only, folded into the next message and every eighth after; RTK only when installed (Luna never installs it).</figcaption></figure>
+      <figure><div class="cmp"><div class="ctx"><span class="chev" data-sf="folder">▭ luna-notch</span><span class="branch chev" data-sf="arrow.triangle.branch">⑂ main</span></div><div class="fld">Fix the flaky test in <span class="tok">@apple/LunaTests/IdleCostTests.swift</span> then <span class="tok">/review</span></div><div class="row"><span class="chip" data-sf="plus">＋</span><span class="chip chev"><span class="logo claude"></span>Default · Claude Opus 5.5</span><span class="chip chev" data-sf="cellularbars">▂▄▆ High</span><span class="chip chev" data-sf="checkmark.shield">⛉ Standard</span><span class="chip" data-sf="leaf">❦ Saver</span><span class="send" data-sf="arrow.up">↑</span></div></div><div class="pop" style="width:min(420px,100%)"><div class="h">Project files · top 40</div><div class="item on" data-sf="doc">▯ IdleCostTests.swift<span class="d">apple/LunaTests</span></div><div class="item" data-sf="doc">▯ IdleCost.swift<span class="d">apple/Luna/Services</span></div><div class="item" data-sf="folder">▭ LunaTests/<span class="d">apple</span></div><div class="foot"><span>↑ ↓ navigate</span><span>⇥ or ↵ insert</span></div></div><figcaption>@ opens the project's files (git's own list, ignored files left out); the pick is inserted as text, and the agent reads the file. / opens the commands, as before.</figcaption></figure>
+      <figure><div class="cmp"><div class="ctx"><span class="chev" data-sf="folder">▭ luna-notch</span><span class="branch chev" data-sf="arrow.triangle.branch">⑂ main</span></div><div class="fld">Queue a follow-up · ⌘↩ steers now</div><div class="row"><span class="chip" data-sf="plus">＋</span><span class="chip chev"><span class="logo claude"></span>Default · Claude Opus 5.5</span><span class="chip chev" data-sf="cellularbars">▂▄▆ High</span><span class="chip chev" data-sf="checkmark.shield">⛉ Standard</span><span class="chip" data-sf="leaf">❦ Saver</span><span class="btn" style="margin-left:auto">Stop <span class="kbd">esc</span></span><span class="send" data-sf="arrow.up">↑</span></div></div><figcaption>While it works: ↩ queues for the next turn, ⌘↩ steers this one, Esc stops.</figcaption></figure>
+      <figure><div class="form"><b>github asks for input</b><span style="color:var(--muted)">Which repository should the issue go to?</span><label>Repository<div class="in">HigorAlves/luna-notch</div></label><label>Labels<div class="in">bug, agents</div></label><label>Private <div class="in" style="width:fit-content">☑</div></label><div class="acts"><span class="btn">Cancel</span><span class="btn">Decline</span><span class="btn primary">Send</span></div></div><figcaption>An MCP server asking for input (Claude's <code>elicitation</code>, Codex's <code>mcpServer/elicitation/request</code>): its fields drawn from the server's schema, checked before Send; a secret field is masked and never kept.</figcaption></figure>
+    </div>
+  </section>
+  <section>
+    <h2>Where it sits</h2>
+    <div class="placement">
+      <div>
+        <div class="eyebrow" style="margin-bottom:8px">Menu bar</div>
+        <div class="menu">
+          <div><span>Open Luna</span><span></span></div><hr>
+          <div class="new"><span>Agents</span><span>⌘⇧B</span></div><hr>
+          <div><span>Settings</span><span>⌘,</span></div><hr>
+          <div><span>Quit Luna</span><span>⌘Q</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="eyebrow" style="margin-bottom:8px">The notch, uninvited</div>
+        <div class="notch"><span class="b"></span><span>luna-notch · Run · xcodebuild test</span><span class="ring"></span></div>
+        <p class="caption" style="margin-top:12px">A Claude session Luna starts loads the <code>luna</code> mod like any terminal session: it gets a pill, its steps, the approval card, context and cost. "Open terminal" on such a session raises this window instead.</p>
+      </div>
+    </div>
+  </section>
+
+  
+  </main>
+
+<script>
+(function () {
+  function row(title, sub, color, sel, unread, term) {
+    return '<div class="row' + (sel ? ' sel' : '') + '"><span class="dot" style="background:' + color + '"></span><div class="t"><div>' + title + '</div><div class="sub">' + sub + '</div></div>' + (unread ? '<span class="unread"></span>' : '') + (term ? '<span class="term">⌘</span>' : '') + '</div>';
+  }
+  function group(title, branch, rows) { return '<div class="group"><h4>' + title + (branch ? ' <em>· ' + branch + '</em>' : '') + '</h4>' + rows.join('') + '</div>'; }
+  var base = {
+    luna: function (sel, status, color, unread) { return group('luna-notch', 'feat/agent-bridge', [row('Fix IdleCostTests when the island is hidden', 'Claude Code · ' + status + ' · now', color, sel, unread, false), row('Why does the ring stop spinning', 'Terminal · Idle · 14 m', 'var(--idle)', false, false, true)]); },
+    site: function (sel, status, color, unread) { return group('site', 'main', [row('Port the island CSS from the study', 'Codex · ' + status + ' · 3 m', color, sel, unread, false)]); },
+    ghostex: group('Ghostex', null, [row('Explain the hook install path', 'Claude Code · Ended · 2 h', 'var(--good)', false, true, false)])
+  };
+  var sidebars = {
+    hero: [base.luna(false, 'Idle', 'var(--idle)', false), base.site(false, 'Idle', 'var(--idle)', false), base.ghostex],
+    streaming: [base.luna(true, 'Working', 'var(--work)', false), base.site(false, 'Idle', 'var(--idle)', true), base.ghostex],
+    done: [base.luna(true, 'Idle', 'var(--idle)', false), base.site(false, 'Idle', 'var(--idle)', true), base.ghostex],
+    approval: [base.luna(true, 'Needs approval', 'var(--approve)', false), base.site(false, 'Idle', 'var(--idle)', false), base.ghostex],
+    question: [base.luna(true, 'Needs an answer', 'var(--question)', false), base.site(false, 'Idle', 'var(--idle)', false), base.ghostex],
+    terminal: [group('luna-notch', 'feat/agent-bridge', [row('Fix IdleCostTests when the island is hidden', 'Claude Code · Idle · 4 m', 'var(--idle)', false, false, false), row('Why does the ring stop spinning', 'Terminal · Working · now', 'var(--work)', true, false, true)]), base.site(false, 'Idle', 'var(--idle)', false), base.ghostex],
+    failed: [base.luna(false, 'Idle', 'var(--idle)', false), base.site(true, 'Failed', 'var(--bad)', false), base.ghostex]
+  };
+  function tbar(cls, title, sub, pillText, pillColor, cost) {
+    return '<div class="tbar"><div class="buddy ' + cls + '"><div class="ring"></div><div class="body"></div></div><div class="t"><b>' + title + '</b><span>' + sub + '</span></div><div class="right"><span class="pill" style="background:color-mix(in srgb, ' + pillColor + ' 18%, transparent)">' + pillText + '</span>' + (cost ? '<span title="Context in use">◔ 38%</span>' : '') + '<span title="Fork, the pull request, Save as task">⋯</span>' + '<span>▥</span></div></div>';
+  }
+  function composer(placeholder, agent, model, mode, action, typed) {
+    return '<div class="composer"><div class="field' + (typed ? ' typed' : '') + '">' + placeholder + '</div><div class="chiprow"><span>＋</span><span class="pick quiet">' + agent + '</span>' + (model ? '<span class="pick">⌬ ' + model + '</span>' : '') + (mode ? '<span class="pick">⚲ ' + mode + '</span>' : '') + action + '</div></div>';
+  }
+  var send = '<span class="send">↑</span>', sendOff = '<span class="send off">↑</span>', stop = '<span class="btn stop">Stop &nbsp;<span class="kbd">esc</span></span>';
+  var userMsg = '<div class="msg user">Why does IdleCostTests fail when the island is hidden? Fix it and run the suite.</div>';
+  var toolRows = function (running) {
+    return '<div class="rows"><div>⎘ <b>Read</b> <code>IslandWindowController.swift</code></div><div>⎘ <b>Read</b> <code>IdleCostTests.swift</code></div><div>✎ <b>Edit</b> <code>IslandWindowController.swift</code><span class="m"><span class="add">+2</span><span class="rem">−1</span></span></div><div>⌘ <b>Run</b> <code>xcodebuild test -only-testing:LunaTests/IdleCostTests</code>' + (running ? ' <span class="spin"></span>' : '<span class="m"><span>214 lines</span><span>38 s</span></span>') + '</div></div>';
+  };
+  var answer = '<div class="msg ai"><h5>Fixed</h5>The poll interval only dropped to 10 Hz while the pointer was still, and the scene timer kept <code>lastMouseMove</code> fresh. <code>pollInterval(for:pointerStill:)</code> now ignores synthetic moves.<ul><li><code>IdleCostTests</code>: 6 passed</li><li>No other suite touched</li></ul></div>';
+  var filesCard = '<div class="files"><span>▤</span><b>1 file changed</b><span class="add" style="color:var(--good);font-family:var(--mono)">+2</span><span style="color:var(--bad);font-family:var(--mono)">−1</span><span class="blk"><i></i><i></i><i></i><i class="r"></i><i class="r"></i></span><span class="btn">Review</span></div>';
+  var details = {
+    hero:
+      '<div class="tbar"><div class="t"><b>&nbsp;</b></div></div>' +
+      '<div class="herowrap"><h5 style="font-family:var(--display);font-size:22px;margin:0">What should we build in luna-notch?</h5><div class="cmp"><div class="ctx"><span class="chev" data-sf="folder">▭ luna-notch</span><span class="branch chev" data-sf="arrow.triangle.branch">⑂ main</span></div><div class="fld">Describe a task…</div><div class="row"><span class="chip" data-sf="plus">＋</span><span class="chip chev"><span class="logo claude"></span>Default · Claude Opus 5.5</span><span class="chip chev" data-sf="cellularbars">▂▄▆ High</span><span class="chip chev" data-sf="checkmark.shield">⛉ Standard</span><span class="chip" data-sf="leaf">❦ Saver</span><span class="send" data-sf="arrow.up">↑</span></div></div><div class="suggest"><span>Explain this repo</span><span>Run the tests</span><span>Review my changes</span></div></div>',
+    streaming:
+      tbar('working', 'Fix IdleCostTests when the island is hidden', 'luna-notch · feat/agent-bridge', 'Working', 'var(--work)', '$0.42') +
+      '<div class="thread">' + userMsg + '<div class="turn"><div class="h">Working · 1 file · 1 command · 2 reads</div>' + toolRows(true) + '</div><div class="msg ai">Running the suite once more to confirm the fix holds<span class="cursor"></span></div></div>' +
+      composer('Message Claude Code…', 'Claude Code', 'Sonnet', 'Edits allowed', stop, false),
+    done:
+      tbar('', 'Fix IdleCostTests when the island is hidden', 'luna-notch · feat/agent-bridge', 'Idle', 'var(--idle)', '$0.61') +
+      '<div class="thread">' + userMsg + '<div class="turn closed"><div class="h">Worked 41 s · 1 file · 1 command · 2 reads</div></div>' + answer + filesCard + '<div class="status">Claude Code went idle · just now</div></div>' +
+      composer('Message Claude Code…', 'Claude Code', 'Sonnet', 'Edits allowed', send, false),
+    approval:
+      tbar('approval', 'Fix IdleCostTests when the island is hidden', 'luna-notch · feat/agent-bridge', 'Needs approval', 'var(--approve)', '$0.42') +
+      '<div class="thread">' + userMsg + '<div class="turn"><div class="h">Working · 1 file · 2 reads</div><div class="rows"><div>⎘ <b>Read</b> <code>IslandWindowController.swift</code></div><div>⎘ <b>Read</b> <code>IdleCostTests.swift</code></div><div>✎ <b>Edit</b> <code>IslandWindowController.swift</code><span class="m"><span class="add">+2</span><span class="rem">−1</span></span></div></div></div>' +
+      '<div class="card approve"><b>✋ Wants to run a command</b><div class="cmd">xcodebuild -project Luna.xcodeproj -scheme Luna test -only-testing:LunaTests/IdleCostTests</div><span class="status">Runs the suite the change is for.</span><div class="acts"><span class="btn">Deny</span><span class="btn">Always allow</span><span class="btn primary">Allow</span></div></div>' +
+      '<div class="status">Waiting for your approval · also on the notch</div></div>' +
+      composer('Message Claude Code…', 'Claude Code', 'Sonnet', 'Ask before edits', sendOff, false),
+    question:
+      tbar('question', 'Fix IdleCostTests when the island is hidden', 'luna-notch · feat/agent-bridge', 'Needs an answer', 'var(--question)', '$0.42') +
+      '<div class="thread">' + userMsg + '<div class="turn closed"><div class="h">Worked 12 s · 2 reads</div></div><div class="msg ai">Two ways to fix this. Which do you prefer?</div>' +
+      '<div class="card question"><span class="k">1/1 · Approach</span><b>Where should the poll step-down decide?</b><div class="opt"><span>In pollInterval(for:pointerStill:), one place</span><span>1</span></div><div class="opt"><span>In SceneDirector, suppress the synthetic move</span><span>2</span></div><div class="opt"><span>Both, with a test for each</span><span>3</span></div><div style="display:flex;gap:6px"><div class="cmd" style="flex:1;color:var(--muted);font-family:var(--sf)">Other</div><span class="btn off">Answer</span></div></div>' +
+      '<div class="status">Waiting for your answer</div></div>' +
+      composer('Message Claude Code…', 'Claude Code', 'Sonnet', 'Edits allowed', sendOff, false),
+    terminal:
+      tbar('working', 'Why does the ring stop spinning', 'luna-notch · feat/agent-bridge', 'Working', 'var(--work)', '$1.90') +
+      '<div class="thread"><div class="msg user">Why does the ring stop spinning when a scene plays?</div><div class="turn"><div class="h">Working · 2 steps</div><div class="rows"><div>Read · RingLoopView.swift</div><div>Run · xcodebuild test -only-testing:LunaTests/RingLoopTests</div></div></div><div class="msg ai">The layer is removed when the island hides; the scene\'s own engine draws its ring on the canvas instead.</div><div class="status">Seen through the mod · transcript and steps only</div></div>' +
+      composer('Message the terminal session in luna-notch…', 'Terminal · luna-notch', '', '', send, false),
+    failed:
+      tbar('error', 'Port the island CSS from the study', 'site · main', 'Failed', 'var(--bad)', '') +
+      '<div class="thread"><div class="msg user">Port the island CSS from the study and run the site tests.</div><div class="status bad">⚠ Codex is not signed in. Run codex login in a terminal.</div></div>' +
+      composer('Message Codex…', 'Codex', 'Default', 'Edits in folder', sendOff, false)
+  };
+  var inspectors = {
+    changes: '<div class="tabs"><span class="on">Changes 1</span><span>Shell 3</span><span>Session</span></div><div class="pane"><div class="scope"><span>1 file <span class="add">+2</span> <span class="rem">−1</span></span><span class="seg"><i class="on">Session</i><i>Last turn</i></span></div><div class="dir">apple/Luna/Views/Island</div><div class="list"><div class="f on"><span class="st">M</span><span>IslandWindowController.swift</span><span class="add">+2</span><span class="rem">−1</span></div></div><hr><div class="dh"><b>IslandWindowController.swift</b><span><span class="btn">Open</span> <span class="btn">Copy path</span></span></div><div class="diff"><div class="h">@@ -1160,6 +1160,7 @@</div><div class="fold">⇕ 3 unchanged lines</div><div><span class="n">1163</span> guard mode == .hidden else {</div><div class="r"><span class="n">1164</span>-  return pointerStill ? 0.1 : 0.016</div><div class="a"><span class="n">1164</span>+  let still = pointerStill &amp;&amp; !syntheticMove</div><div class="a"><span class="n">1165</span>+  return still ? 0.1 : 0.016</div><div><span class="n">1166</span> }</div></div></div>',
+    shell: '<div class="tabs"><span>Changes 1</span><span class="on">Shell 3</span><span>Session</span></div><div class="pane" style="padding:8px;display:grid;gap:6px;align-content:start"><div class="cmd"><div class="top"><span>✓</span><span>xcodegen</span><span class="e">exit 0 · 1 s</span></div></div><div class="cmd"><div class="top"><span>✓</span><span>xcodebuild test -only-testing:…</span><span class="e">exit 0 · 38 s</span></div><pre>Test Suite IdleCostTests passed\nExecuted 6 tests, with 0 failures\n** TEST SUCCEEDED **</pre></div><div class="cmd bad"><div class="top"><span>✕</span><span>swiftlint lint --strict</span><span class="e">exit 2 · 3 s</span></div><pre>IslandWindowController.swift:1164: line_length\nDone linting! Found 1 violation</pre></div></div>',
+    session: '<div class="tabs"><span>Changes 1</span><span>Shell 3</span><span class="on">Session</span></div><div class="pane" style="padding:12px;display:grid;gap:10px;align-content:start"><div class="mtr"><div class="l"><span>Context</span><span>76K of 200K</span></div><b><i style="width:38%"></i></b></div><div class="mtr"><div class="l"><span>5h</span><span>84% · resets 18:35</span></div><b><i class="w" style="width:84%"></i></b></div><div class="mtr"><div class="l"><span>7d</span><span>31%</span></div><b><i style="width:31%"></i></b></div><div class="mtr"><div class="l"><span>Cost</span><span>$0.61</span></div></div><hr><div class="facts"><div class="r"><span>Agent</span><span>Claude Code</span></div><div class="r"><span>Model</span><span>Sonnet · claude-sonnet-5-5</span></div><div class="r"><span>Mode</span><span>Accept edits</span></div><div class="r"><span>Session id</span><span class="mono">a339e11b-bf19-482d-b716-c55aebc6e2c0</span></div><div class="r"><span>Folder</span><span class="mono">~/Developer/tools/luna-notch</span></div></div><hr><div class="acts" style="display:grid;gap:8px;justify-items:start"><span class="btn">Open in terminal</span><span class="btn" style="color:var(--bad)">Close session</span></div></div>',
+    none: '<div class="tabs"><span class="on">Changes</span><span>Shell</span><span>Session</span></div><div class="pane"><div class="facts"><div class="status">Nothing yet.</div></div></div>'
+  };
+  var inspectorFor = { hero: 'none', streaming: 'shell', done: 'changes', approval: 'session', question: 'session', terminal: 'session', failed: 'session' };
+  var captions = {
+    hero: "First open, or ⌘N. The composer is the empty state, PandaCode's: project and branch above the field; model (with its harness and effort), permissions and the token saver below. The first message starts the session with them.",
+    streaming: "A turn in progress. The header is the title and its place, the status, how full the context is and the ticket; Fork, the pull request and Save as task wait in ⋯, and the cost is the inspector's Session. The turn line counts by kind (files · commands · reads), its rows hang from a rail, the last row spins, the answer streams; a failed command shows its exit code. What the turn changed is one line, Review opening Changes. Stop replaces Send. The inspector's Shell tab logs every command with its exit and line count.",
+    done: "The turn folded to one line; the answer in markdown; a changed-files card closes the turn. The inspector's Changes tab shows the file's diff. The sidebar marks the other folder's session unread.",
+    approval: "Claude asked before a command. The same held request is on the notch; whichever surface answers first wins. Always allow is the third button, as on the notch.",
+    question: "An AskUserQuestion from Claude, numbered like Unify's, answered in place through the notch's own path.",
+    terminal: "A session running in your terminal, seen through the mod: transcript and steps, no tool output. The composer queues to the terminal.",
+    failed: "A start that cannot proceed says why in the thread and the pill; the session stays listed so the fix is one step away."
+  };
+  var groups = document.getElementById("groups"), detail = document.getElementById("detail"), insp = document.getElementById("insp"), cap = document.getElementById("cap");
+  function show(state) {
+    groups.innerHTML = sidebars[state].join("");
+    detail.innerHTML = details[state];
+    insp.innerHTML = inspectors[inspectorFor[state]];
+    cap.textContent = captions[state];
+    document.querySelectorAll(".seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.state === state)); });
+    insp.querySelectorAll(".tabs span").forEach(function (t) {
+      t.addEventListener("click", function () { insp.innerHTML = inspectors[t.textContent.toLowerCase()]; bindTabs(); });
+    });
+  }
+  function bindTabs() {
+    insp.querySelectorAll(".tabs span").forEach(function (t) {
+      t.addEventListener("click", function () { insp.innerHTML = inspectors[t.textContent.toLowerCase()]; bindTabs(); });
+    });
+  }
+  document.querySelectorAll(".seg button").forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.state); }); });
+  show("streaming");
+})();
+</script>

@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// The model chip's list (design/agents/agents-page.html#composer). Before
+/// The model chip's list (docs/design/agents/agents-page.html#composer). Before
 /// the first message a two-way switch at its top picks the harness; once the
 /// session has started the harness is a line naming it. Each row says what the
 /// model is for, in its CLI's words; effort is a step away, at the foot.

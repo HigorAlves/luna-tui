@@ -3,7 +3,7 @@ import LunaDesign
 import LunaMachine
 import BuddyEngine
 
-/// The Sessions tab (design/island/island-redesign.html, "Sessions"; the
+/// The Sessions tab (docs/design/island/island-redesign.html, "Sessions"; the
 /// canvas's NotchSessions2 "The list"): every session, terminal and
 /// Luna-run, in one list, waiting first, then working, each row a small
 /// live update; the plan limits with the 5-hour forecast, and what it cost.

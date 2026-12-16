@@ -17,7 +17,7 @@ enum AgentBilling: Equatable, Sendable {
 }
 
 /// How a · API choice's key reaches its CLI, and how every other run is
-/// kept off any key (verified 2026-11-02, docs/AGENTS.md):
+/// kept off any key (verified 2026-11-02, docs/notch/AGENTS.md):
 ///
 /// - Claude Code reads `ANTHROPIC_API_KEY` from its environment, and in `-p`
 ///   mode always uses it over the subscription sign-in

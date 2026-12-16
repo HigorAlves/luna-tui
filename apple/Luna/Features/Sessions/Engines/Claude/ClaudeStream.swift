@@ -2,7 +2,7 @@ import Foundation
 
 /// How a turn's `claude -p` is launched, and how a tool call reads as a
 /// row. The stream itself is `ClaudeProtocol`'s. Verified on 2.1.308
-/// (docs/AGENTS.md).
+/// (docs/notch/AGENTS.md).
 enum ClaudeStream {
     /// Tools that wait on a session that outlives the turn: a turn's process
     /// ends with it, so they would never come back (PandaCode's list).

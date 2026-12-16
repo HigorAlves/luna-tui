@@ -5,7 +5,7 @@ import LunaCore
 import LunaDesign
 @testable import BuddyEngine
 
-/// The notch's Inbox as one queue (design/island/island-redesign.html,
+/// The notch's Inbox as one queue (docs/design/island/island-redesign.html,
 /// "Inbox"; NotchInbox and NotchDecisions 5, 9, 10): what blocks an agent
 /// first, then the board's, the pull requests and the P0 messages, each
 /// oldest first; `NeedsYou` counts exactly that queue; the words, buttons and

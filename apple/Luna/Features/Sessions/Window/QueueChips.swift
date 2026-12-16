@@ -2,7 +2,7 @@ import SwiftUI
 import LunaDesign
 
 /// The follow-ups waiting for the next turn, over the composer
-/// (docs/SESSION-ROADMAP.md §3.11): each one numbered in the order it will
+/// (docs/notch/SESSION-ROADMAP.md §3.11): each one numbered in the order it will
 /// go, its words, and on hover move earlier or later, edit, merge with the
 /// next, steer now and remove. The store's own calls (`moveQueued`,
 /// `editQueued`, `mergeQueued`, `steerNow`, `cancelQueued`); nothing sends

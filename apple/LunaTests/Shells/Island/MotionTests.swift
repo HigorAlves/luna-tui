@@ -34,7 +34,7 @@ struct MotionTests {
         #expect(Motion.contentIn(false) == Motion.contentIn(false, waits: false).delay(Motion.contentLeave(false)))
     }
 
-    /// The loops keep the study's values (design/island/island-redesign.html):
+    /// The loops keep the study's values (docs/design/island/island-redesign.html):
     /// `rot 0.9s linear`, `pulse 1.6s ease-out`, `shimmer 2.4s linear`.
     @Test func theLoopsRunAtTheStudysValues() {
         #expect(Motion.Loop.spin == 0.9)

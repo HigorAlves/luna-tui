@@ -71,7 +71,7 @@ struct IslandLayoutTests {
 
     /// The buddy is centred in the space under the header at every height:
     /// y = 32 + (h − 32) / 2, so 96 · 140 · 176. Its x never changes
-    /// (design/island/island-redesign.html, "The buddy's place").
+    /// (docs/design/island/island-redesign.html, "The buddy's place").
     @Test func theRailIsCentredUnderTheHeader() {
         #expect(IslandConst.rail(height: IslandConst.glance) == CGPoint(x: 56, y: 96))
         #expect(IslandConst.rail(height: IslandConst.read) == CGPoint(x: 56, y: 140))

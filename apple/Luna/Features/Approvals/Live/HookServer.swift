@@ -7,7 +7,7 @@ import LunaRuntime
 import BuddyEngine
 
 /// Where Claude Code reaches Luna: the luna mod (plugin/luna) speaks HTTP to
-/// it over a Unix socket — see `ModBridge` and docs/MODS.md. Each connection
+/// it over a Unix socket — see `ModBridge` and docs/notch/MODS.md. Each connection
 /// is read on a thread of its own; what it says is acted on on the main actor.
 /// It turns session events into the island's rows, holds permission requests
 /// and questions until the user answers them, and hands each session the

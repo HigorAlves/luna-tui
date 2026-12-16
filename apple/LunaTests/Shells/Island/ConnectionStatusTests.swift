@@ -4,7 +4,7 @@ import LunaCore
 import LunaDesign
 
 /// Quick settings says what each connection actually knows, and a failing
-/// one opens the place to fix it (design/island/island-redesign.html).
+/// one opens the place to fix it (docs/design/island/island-redesign.html).
 @Suite
 struct ConnectionStatusTests {
 

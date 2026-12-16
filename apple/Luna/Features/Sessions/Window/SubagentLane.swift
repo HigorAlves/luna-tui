@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// A subagent as a lane under its `Agent` call (docs/SESSION-ROADMAP.md
+/// A subagent as a lane under its `Agent` call (docs/notch/SESSION-ROADMAP.md
 /// §2.6): its name and state as the study's pill, the job it was given, what
 /// it does now or its last tool, the tools it ran and how long, and on a
 /// click its last words whole. Claude's `Agent` and Codex's collab agents

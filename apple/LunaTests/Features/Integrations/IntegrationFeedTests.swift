@@ -6,7 +6,7 @@ import LunaDesign
 @testable import BuddyEngine
 
 /// The integrations' one card template, and what each says on Home
-/// (design/island/island-redesign.html, "Integrations").
+/// (docs/design/island/island-redesign.html, "Integrations").
 @Suite
 struct IntegrationFeedTests {
 

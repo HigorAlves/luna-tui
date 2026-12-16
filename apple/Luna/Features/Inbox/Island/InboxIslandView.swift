@@ -2,7 +2,7 @@ import SwiftUI
 import LunaDesign
 
 /// The Inbox tab (.inbox): what needs you, one card at a time, oldest first
-/// (design/island/island-redesign.html, "Inbox"). The stories bar on top, one
+/// (docs/design/island/island-redesign.html, "Inbox"). The stories bar on top, one
 /// segment per item in its kind's colour, those answered green; then the
 /// card up (`NotchInboxCard`), with "← 1 of 4 →". The queue is the one
 /// `NeedsYou` counts (`InboxDeck.entries`), so the header's "N need you" and

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The day as a strip, the window's Today in one line
-/// (design/island/island-redesign.html, "Components" · Mini timeline): an
+/// (docs/design/island/island-redesign.html, "Components" · Mini timeline): an
 /// event filled in its calendar's colour, a task outlined, a suggestion
 /// dashed, a focus block in focus red, now as a red line. It moves when
 /// something redraws it, never on a clock of its own.

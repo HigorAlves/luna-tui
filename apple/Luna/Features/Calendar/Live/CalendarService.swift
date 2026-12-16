@@ -378,7 +378,7 @@ final class CalendarService {
         events.filter { $0.endDate > now }.sorted { $0.startDate < $1.startDate }
     }
 
-    // MARK: - The Calendar tab (design/island/island-redesign.html)
+    // MARK: - The Calendar tab (docs/design/island/island-redesign.html)
 
     /// The next timed event, running or to come. All-day events never take
     /// it: a birthday is not "now".

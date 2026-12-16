@@ -2,7 +2,7 @@
 
 The session window's **Docs**: the Markdown and text files Claude writes in a session (plans, notes, task lists), read inside Luna, commented on, and sent back, with a plan waiting on you handled as a plan, not a generic approval.
 
-26 files, about +1,900 / −60, four commits on top of `main`. The only docs touched are `CLAUDE.md` (map and board rules) and `docs/AGENTS.md`.
+26 files, about +1,900 / −60, four commits on top of `main`. The only docs touched are `CLAUDE.md` (map and board rules) and `docs/notch/AGENTS.md`.
 
 ## Why
 

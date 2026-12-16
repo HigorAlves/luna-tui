@@ -3,7 +3,7 @@ import AppKit
 import BuddyEngine
 import LunaDesign
 
-/// The branch chip and its menu, PandaCode's (design/agents/agents-page.html#composer):
+/// The branch chip and its menu, PandaCode's (docs/design/agents/agents-page.html#composer):
 /// switch, another branch, a new worktree, push and open a pull request,
 /// link one, the repository on GitHub, copy the path. Each write runs only
 /// from a click here, never while the agent works (`ComposerGit`).

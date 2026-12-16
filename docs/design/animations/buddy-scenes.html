@@ -1,0 +1,417 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Buddy scenes</title>
+<!--
+  Scenes: the buddies leave the notch and do something on your screen,
+  Clippy-style, or do something small inside the open island.
+
+  The buddies and their engine come from buddies.js (shared with
+  buddy-roster.html); the stages, actor, scenes and director from
+  scenes.js. This page is the mock desktop: two displays, windows you can
+  drag, a Dock, the notch, your real pointer — and the controls.
+-->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 28px 48px; background: #0B0D12; color: #E8EAF0; font: 13px/1.5 -apple-system, system-ui, sans-serif; }
+  h1 { font-size: 18px; font-weight: 650; margin: 0 0 2px; letter-spacing: -.01em; }
+  .sub { color: #7D8494; margin: 0 0 16px; max-width: 980px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 18px 28px; margin-bottom: 14px; }
+  .group h3 { font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: #7D8494; margin: 0 0 6px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 5px; max-width: 620px; }
+  .b { background: #1A1E28; color: #C9CFDB; border: 1px solid #262C3A; border-radius: 7px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+  .b:hover { background: #222838; }
+  .b[aria-pressed="true"] { background: #2F6BFF; border-color: #2F6BFF; color: #fff; }
+  .b.sig { border-color: #4B3F7A; }
+  .row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #AEB5C4; margin: 2px 0; }
+  select, input[type=range] { accent-color: #2F6BFF; }
+  select { background: #1A1E28; color: #C9CFDB; border: 1px solid #262C3A; border-radius: 6px; padding: 2px 6px; font: inherit; font-size: 12px; }
+  .stage { background: #07080B; border: 1px solid #1F2430; border-radius: 12px; padding: 10px; }
+  canvas#world { display: block; width: 100%; cursor: default; }
+  .foot { display: flex; gap: 24px; margin-top: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .status { font-size: 12px; color: #AEB5C4; min-width: 280px; }
+  .status b { color: #E8EAF0; font-weight: 600; }
+  #log { font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: #8A93A5; margin: 0; white-space: pre; }
+  .note { color: #6B7280; font-size: 11px; max-width: 520px; margin: 4px 0 0; }
+</style>
+
+<h1>Buddy scenes</h1>
+<p class="sub">The buddy comes out of the notch and does something on the desktop — on any display, aware of windows, the Dock and your pointer — or does something small inside the open island. Click it to make it react, drag it and toss it, or hover it and press × to send it home. Drag windows by their title bar to give it new places to go.</p>
+
+<div class="controls">
+  <div class="group">
+    <h3>Buddy</h3>
+    <div class="btns" id="chars"></div>
+  </div>
+  <div class="group">
+    <h3>Desktop scenes</h3>
+    <div class="btns" id="shared"></div>
+    <h3 style="margin-top:8px">Only <span id="selName"></span></h3>
+    <div class="btns" id="sig"></div>
+  </div>
+  <div class="group">
+    <h3>Island</h3>
+    <div class="btns"><button class="b" id="life">Open the island (idle life)</button></div>
+    <div class="btns" id="idle" style="margin-top:5px"></div>
+  </div>
+  <div class="group">
+    <h3>Events — with a message</h3>
+    <div class="btns" id="events"></div>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="group">
+    <h3>Random scenes</h3>
+    <div class="row"><select id="mode"><option value="off">Off</option><option value="demo" selected>Demo — every 8–14 s</option><option value="normal">Normal — every 20–40 min idle</option></select> <span id="next"></span></div>
+    <div class="row">or click the buddy in the notch</div>
+  </div>
+  <div class="group">
+    <h3>Never come out during…</h3>
+    <div class="row"><label><input type="checkbox" id="g-focus"> a focus session</label> <label><input type="checkbox" id="g-approval"> a pending approval</label> <label><input type="checkbox" id="g-sharing"> screen sharing</label></div>
+    <p class="note" style="margin:0 0 4px">Held: nothing comes out; event scenes wait and play afterwards.</p>
+    <div class="row"><label><input type="checkbox" id="g-fullscreen"> a full-screen app</label> <label><input type="checkbox" id="g-typing"> typing</label> <span style="color:#6B7280">(or just type)</span></div>
+    <p class="note" style="margin:0">The scene plays inside the island instead.</p>
+  </div>
+  <div class="group">
+    <h3>View</h3>
+    <div class="row">show <select id="view"><option value="both">both displays</option><option value="A">MacBook (notch)</option><option value="B">Studio Display</option></select></div>
+    <div class="row">size on the desktop <input type="range" id="size" min="40" max="110" step="1" value="64"> <output id="sizeOut">64 pt</output></div>
+  </div>
+</div>
+
+<div class="stage"><canvas id="world"></canvas></div>
+<div class="foot">
+  <div class="status" id="status"></div>
+  <pre id="log"></pre>
+</div>
+
+<script src="buddies.js"></script>
+<script src="scenes.js"></script>
+<script>
+/* ---------------- page settings for the engine ---------------- */
+// Scenes play while nothing is going on, so there is no session state to show:
+// no state ring, no wash — the buddy's own face and motion only.
+VIEW.cue = 'none';
+VIEW.wash = false;
+
+let sel = CHARS[location.hash.slice(1)] ? location.hash.slice(1) : 'luna';
+
+/* ---------------- the canvas and the camera ---------------- */
+const canvas = $('world'), ctx = canvas.getContext('2d');
+const VIEWS = {both:{ox:0, w:2720, h:900}, A:{ox:0, w:1440, h:900}, B:{ox:1440, w:1280, h:720}};
+const cam = {s:.5, ox:0, view:'both', dpr:Math.min(2, devicePixelRatio||1)};
+function layout(){
+  const v=VIEWS[cam.view], W=canvas.parentElement.clientWidth-20;
+  cam.s=W/v.w; cam.ox=v.ox;
+  canvas.width=Math.round(W*cam.dpr); canvas.height=Math.round(v.h*cam.s*cam.dpr);
+  canvas.style.height=(v.h*cam.s)+'px';
+}
+addEventListener('resize', layout);
+const toWorld = (px,py) => ({x:px/cam.s+cam.ox, y:py/cam.s});
+const toScreen = (wx,wy) => ({x:(wx-cam.ox)*cam.s, y:wy*cam.s});
+
+/* ---------------- drawing the mock desktop ---------------- */
+function drawDisplay(x,d){
+  // wallpaper: a diagonal gradient with two soft colour fields over it
+  const g=x.createLinearGradient(d.x,d.y,d.x+d.w*.7,d.y+d.h);
+  g.addColorStop(0,d.wall[0]); g.addColorStop(.55,d.wall[1]); g.addColorStop(1,d.wall[2]);
+  x.fillStyle=g; x.fillRect(d.x,d.y,d.w,d.h);
+  for(const [fx,fy,fr,c,al] of [[.78,.18,.55,d.wall[2],.35],[.15,.85,.6,d.wall[0],.45]]){
+    const r=x.createRadialGradient(d.x+d.w*fx,d.y+d.h*fy,0,d.x+d.w*fx,d.y+d.h*fy,d.w*fr);
+    r.addColorStop(0,rgba(hexRgb(c),al)); r.addColorStop(1,rgba(hexRgb(c),0)); x.fillStyle=r; x.fillRect(d.x,d.y,d.w,d.h);
+  }
+  // menu bar
+  x.fillStyle='rgba(255,255,255,.14)'; x.fillRect(d.x,d.y,d.w,MENU_H);
+  x.fillStyle='rgba(255,255,255,.92)'; x.textBaseline='middle';
+  x.font='700 13px -apple-system, system-ui, sans-serif'; x.fillText('Finder', d.x+40, d.y+MENU_H/2);
+  x.beginPath(); x.arc(d.x+20,d.y+MENU_H/2-1,5.5,0,TAU); x.fill();   // a stand-in for the Apple menu
+  x.font='13px -apple-system, system-ui, sans-serif'; x.fillText('File     Edit     View     Go     Window     Help', d.x+96, d.y+MENU_H/2);
+  x.textAlign='right'; x.fillText('Thu 2 Oct  9:41', d.x+d.w-16, d.y+MENU_H/2); x.textAlign='left';
+  const ix=d.x+d.w-140;   // battery and Wi-Fi
+  x.strokeStyle='rgba(255,255,255,.9)'; x.lineWidth=1.2; rr(x,ix,d.y+7,22,10,3); x.stroke(); x.fillStyle='rgba(255,255,255,.9)'; rr(x,ix+2,d.y+9,15,6,1.5); x.fill(); x.fillRect(ix+23,d.y+10,2,4);
+  x.lineWidth=1.8; x.lineCap='round'; for(const r of[4,8]){ x.beginPath(); x.arc(ix-18,d.y+17,r,-Math.PI*.75,-Math.PI*.25); x.stroke() } x.beginPath(); x.arc(ix-18,d.y+17,1.2,0,TAU); x.fill();
+}
+function drawWindow(x,w){
+  const dark=!!w.dark;
+  x.save(); x.shadowColor='rgba(0,0,0,.38)'; x.shadowBlur=36; x.shadowOffsetY=14;
+  x.fillStyle=dark?'#15171D':'#F7F7F8'; rr(x,w.x,w.y,w.w,w.h,12); x.fill(); x.restore();
+  x.save(); rr(x,w.x,w.y,w.w,w.h,12); x.clip();
+  x.fillStyle=dark?'#1E2129':'#ECECEF'; x.fillRect(w.x,w.y,w.w,30);
+  x.fillStyle=dark?'rgba(255,255,255,.06)':'rgba(0,0,0,.08)'; x.fillRect(w.x,w.y+30,w.w,1);
+  if(dark){
+    x.font='12px ui-monospace, SFMono-Regular, Menlo, monospace'; x.textBaseline='alphabetic';
+    const lines=[['#7CFFB2','~/luna (feat/buddy-character) $ claude'],['#9AA3B2','  ✻ Welcome to Claude Code'],['#9AA3B2',''],['#E8EAF0','> Refactor the auth flow and keep tests green'],['#9AA3B2','  ⏺ Reading Luna/Services/HookServer.swift'],['#9AA3B2','  ⏺ Update(Luna/Services/ModBridge.swift)'],['#7CFFB2','  ✓ 561 tests passed'],['#9AA3B2',''],['#E8EAF0','> ']];
+    lines.forEach(([c,t],i)=>{ if(w.y+56+i*20<w.y+w.h-10){ x.fillStyle=c; x.fillText(t,w.x+16,w.y+56+i*20) } });
+  } else {
+    const sb=Math.min(150,w.w*.28);
+    x.fillStyle=rgba(hexRgb(w.accent),.08); x.fillRect(w.x,w.y+31,sb,w.h-31);
+    for(let i=0;i<5;i++){ x.fillStyle=i===1?rgba(hexRgb(w.accent),.22):'rgba(0,0,0,.07)'; rr(x,w.x+10,w.y+46+i*26,sb-20,18,5); x.fill() }
+    x.fillStyle='#D9DBE0';
+    for(let i=0;i<Math.floor((w.h-60)/22);i++){ const len=(w.w-sb-60)*(.45+.5*Math.abs(Math.sin(i*1.7+w.id))); rr(x,w.x+sb+20, w.y+50+i*22, Math.max(30,len), 7, 3.5); x.fill() }
+  }
+  x.restore();
+  ['#FF5F57','#FEBC2E','#28C840'].forEach((c,i)=>{ x.fillStyle=c; x.beginPath(); x.arc(w.x+16+i*19,w.y+15,6,0,TAU); x.fill() });
+  x.fillStyle=dark?'#AEB5C4':'#4B5563'; x.font='600 12.5px -apple-system, system-ui, sans-serif'; x.textAlign='center'; x.textBaseline='middle';
+  x.fillText(w.title, w.x+w.w/2, w.y+15); x.textAlign='left';
+}
+function drawDock(x){
+  x.save(); x.shadowColor='rgba(0,0,0,.25)'; x.shadowBlur=20; x.shadowOffsetY=6;
+  x.fillStyle=lin(x,0,DOCK.y,0,DOCK.y+DOCK.h,[[0,'rgba(255,255,255,.32)'],[1,'rgba(255,255,255,.18)']]); rr(x,DOCK.x,DOCK.y,DOCK.w,DOCK.h,18); x.fill(); x.restore();
+  x.strokeStyle='rgba(255,255,255,.35)'; x.lineWidth=1; rr(x,DOCK.x+.5,DOCK.y+.5,DOCK.w-1,DOCK.h-1,18); x.stroke();
+  const cols=['#3B82F6','#F59E0B','#10B981','#EF4444','#B888FA','#EC4899','#14B8A6','#64748B','#F97316','#14C37C'];
+  cols.forEach((c,i)=>{
+    const ix=DOCK.x+14+i*58, iy=DOCK.y+7;
+    x.fillStyle=lin(x,0,iy,0,iy+44,[[0,rgba(mix(hexRgb(c),WHITE,.3),1)],[1,c]]); rr(x,ix,iy,44,44,11); x.fill();
+    x.fillStyle='rgba(255,255,255,.9)';   // a simple glyph per app
+    switch(i%4){ case 0: x.beginPath(); x.arc(ix+22,iy+22,9,0,TAU); x.fill(); break; case 1: rr(x,ix+13,iy+13,18,18,4); x.fill(); break;
+      case 2: tri(x,ix+22,iy+11,ix+33,iy+31,ix+11,iy+31,3,'rgba(255,255,255,.9)'); break; default: for(let k=0;k<3;k++){ rr(x,ix+12,iy+13+k*7,20,4,2); x.fill() } }
+    if(i<4){ x.fillStyle='rgba(255,255,255,.8)'; x.beginPath(); x.arc(ix+22,DOCK.y+DOCK.h-3,1.8,0,TAU); x.fill() }
+  });
+}
+function drawGuards(x){
+  const d=DISPLAYS[0], g=Director.guards;
+  if(g.fullscreen){ x.fillStyle='rgba(8,9,12,.94)'; x.fillRect(d.x,d.y,d.w,d.h); x.fillStyle='#6B7280'; x.font='600 22px -apple-system, system-ui, sans-serif'; x.textAlign='center'; x.fillText('A full-screen app', d.x+d.w/2, d.y+d.h/2); x.textAlign='left' }
+  const tags=[];
+  if(g.sharing) tags.push(['Sharing screen','#FB7570']);
+  if(g.focus) tags.push(['Focus 18:42','#D69715']);
+  if(g.approval) tags.push(['Approval waiting','#D69715']);
+  if(Director.typing()) tags.push(['Typing…','#50ABFB']);
+  let tx=d.x+d.w-190;
+  x.font='600 11px -apple-system, system-ui, sans-serif'; x.textBaseline='middle';
+  for(const [label,c] of tags){ const w=x.measureText(label).width+16; tx-=w+6; x.fillStyle=c; rr(x,tx,4,w,16,8); x.fill(); x.fillStyle='#0B0D12'; x.fillText(label,tx+8,12) }
+}
+/** The buddy: its own engine canvas, placed, rotated and faded in the world. */
+function drawActor(x,a){
+  const w=a.size/.6;
+  x.save(); x.translate(a.x,a.y); x.rotate(a.rot); x.globalAlpha*=a.alpha;
+  if(a.thrust>.05){   // Chip hovers on a small thruster
+    const f=a.thrust*(1+.2*Math.sin(NOW()/40));
+    x.fillStyle='#FFB347'; x.beginPath(); x.ellipse(0,a.size*.56+a.size*.12*f,a.size*.07,a.size*.14*f,0,0,TAU); x.fill();
+    x.fillStyle='#FFF3C4'; x.beginPath(); x.ellipse(0,a.size*.54+a.size*.08*f,a.size*.035,a.size*.07*f,0,0,TAU); x.fill();
+  }
+  x.drawImage(a.bot.c,-w/2,-w/2,w,w);
+  x.restore();
+  if(a.held && a.out){ x.save(); x.globalAlpha*=a.alpha*(a.held.alpha==null?1:a.held.alpha); HELD[a.held.name](x,a,a.held); x.restore() }
+}
+function drawProps(x,back){ for(const p of PROPS) if(!!p.back===back) p.draw(x) }
+
+let shooBtn = null;
+function render(){
+  const a=Director.actor, s=cam.s, dpr=cam.dpr;
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.setTransform(dpr*s,0,0,dpr*s,-cam.ox*dpr*s,0);
+
+  const desk=a.out && a.stage && a.stage.kind==='desktop';
+  const clip=new Path2D(); for(const d of DISPLAYS) clip.rect(d.x,d.y,d.w,d.h);
+  ctx.save(); ctx.clip(clip);
+  for(const d of DISPLAYS) drawDisplay(ctx,d);
+  if(desk) drawProps(ctx,true);
+  for(const w of WINDOWS){ if(desk && a.behind===w) drawActor(ctx,a); drawWindow(ctx,w) }
+  drawDock(ctx);
+  if(desk){ drawProps(ctx,false); if(!a.behind){ contactShadow(ctx,a); drawActor(ctx,a) } }
+  drawGuards(ctx);
+  ctx.restore();
+
+  // The island, on top of everything on display A. Island scenes play inside it.
+  const ip=ISLAND.path();
+  ctx.fillStyle='#000'; ctx.fill(ip);
+  if(a.out && a.stage && a.stage.kind==='island'){
+    ctx.save(); ctx.clip(ip);
+    drawProps(ctx,true);
+    const c=a.stage.cursor(); if(!(CURSOR.in && Math.abs(CURSOR.x-c.x)<1)){ ctx.fillStyle='rgba(255,228,120,.9)'; ctx.beginPath(); ctx.arc(c.x,c.y,3,0,TAU); ctx.fill() }
+    contactShadow(ctx,a); drawActor(ctx,a); drawProps(ctx,false);
+    ctx.restore();
+  }
+  if(!a.out) drawActor(ctx,a);   // home, in the island's ear
+
+  // between the displays
+  ctx.fillStyle='#07080B'; ctx.fillRect(1438,0,4,900);
+
+  // ---- screen space: speech bubble, the shoo button
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  cardHit=null;
+  if(a.card) drawCard(a);
+  shooBtn=null;
+  if(a.out && !a.grabbed && !a.card && CURSOR.in && Math.hypot(CURSOR.x-a.x,CURSOR.y-a.y)<a.size*.9){
+    const p=toScreen(a.x+a.size*.5, a.y-a.size*.55);
+    shooBtn={x:p.x,y:p.y,r:9};
+    ctx.fillStyle='rgba(20,22,28,.92)'; ctx.beginPath(); ctx.arc(p.x,p.y,9,0,TAU); ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.25)'; ctx.lineWidth=1; ctx.stroke();
+    ctx.strokeStyle='#E8EAF0'; ctx.lineWidth=1.6; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(p.x-3.2,p.y-3.2); ctx.lineTo(p.x+3.2,p.y+3.2); ctx.moveTo(p.x+3.2,p.y-3.2); ctx.lineTo(p.x-3.2,p.y+3.2); ctx.stroke();
+  }
+}
+/** Splits text into lines no wider than `w` in the current font. */
+function wrap(text,w){
+  const out=[]; let line='';
+  for(const word of text.split(' ')){ const t=line?line+' '+word:word; if(ctx.measureText(t).width>w && line){ out.push(line); line=word } else line=t }
+  out.push(line); return out;
+}
+/**
+ * The message card: what a buddy says when it has something to say.
+ * Luna's own surface (the island's near-black), the source with its icon and
+ * accent, the message typing itself in, two answers, and a countdown line
+ * that pauses while the pointer is on the card. It opens from its tail, next
+ * to the buddy, and follows it. Drawn in screen space so it reads the same
+ * at any zoom.
+ */
+let cardHit=null, mouseScreen={x:-1,y:-1};
+function drawCard(a){
+  const c=a.card, ev=c.ev, W=284, pad=16, cw=canvas.width/cam.dpr, ch=canvas.height/cam.dpr;
+  const acc=hexRgb(ev.accent), lum=(.2126*acc[0]+.7152*acc[1]+.0722*acc[2])/255, onAcc=lum>.55?'#14161C':'#FFFFFF';
+  ctx.font='500 13.5px -apple-system, system-ui, sans-serif';
+  const lines=wrap(ev.text,W-pad*2), H=pad+22+10+lines.length*19+14+30+pad;
+  // beside the buddy's head, on whichever side has room
+  const head=toScreen(a.x,a.y-a.size*.12), rad=a.size*.5*cam.s+14;
+  const side=head.x+rad+W<cw-8 ? 1 : -1;
+  const tx=side>0 ? head.x+rad : head.x-rad-W, ty=clamp(head.y-38,8,ch-H-8);
+  c.sx=c.sx==null?tx:lerp(c.sx,tx,.2); c.sy=c.sy==null?ty:lerp(c.sy,ty,.2);
+  const x0=c.sx, y0=c.sy;
+  const open=E.back(clamp(c.t/.34,0,1)), shut=E.inOut(clamp(c.closing/.25,0,1)), k=Math.max(0,open*(1-shut));
+  const tipX=side>0?x0:x0+W, tipY=clamp(head.y,y0+20,y0+H-20);
+
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,k*1.4);
+  ctx.translate(tipX,tipY); ctx.scale(.82+.18*k,.82+.18*k); ctx.translate(-tipX,-tipY);
+  // body and tail, one shape, one shadow
+  ctx.shadowColor='rgba(0,0,0,.5)'; ctx.shadowBlur=30; ctx.shadowOffsetY=12;
+  ctx.fillStyle='#14161C'; rr(ctx,x0,y0,W,H,18); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(tipX,tipY-9); ctx.quadraticCurveTo(tipX-side*4,tipY-2,tipX-side*11,tipY+1); ctx.quadraticCurveTo(tipX-side*4,tipY+5,tipX,tipY+9); ctx.fill();
+  ctx.shadowColor='transparent';
+  // the accent, washed in from the top corner, and a hairline edge
+  ctx.save(); rr(ctx,x0,y0,W,H,18); ctx.clip();
+  const wash=ctx.createRadialGradient(x0+30,y0,0,x0+30,y0,W*.9); wash.addColorStop(0,rgba(acc,.16)); wash.addColorStop(1,rgba(acc,0));
+  ctx.fillStyle=wash; ctx.fillRect(x0,y0,W,H);
+  ctx.restore();
+  ctx.strokeStyle='rgba(255,255,255,.09)'; ctx.lineWidth=1; rr(ctx,x0+.5,y0+.5,W-1,H-1,18); ctx.stroke();
+
+  // header: icon tile, source, time, close
+  const ix=x0+pad, iy=y0+pad;
+  ctx.fillStyle=lin(ctx,0,iy,0,iy+22,[[0,rgba(mix(acc,WHITE,.25),1)],[1,rgba(acc,1)]]); rr(ctx,ix,iy,22,22,7); ctx.fill();
+  drawIcon(ctx,ev.icon,ix+11,iy+11,14,onAcc);
+  ctx.textBaseline='middle'; ctx.font='700 11px -apple-system, system-ui, sans-serif';
+  if('letterSpacing' in ctx) ctx.letterSpacing='.07em';
+  ctx.fillStyle=rgba(mix(acc,WHITE,.35),1); ctx.fillText(ev.source.toUpperCase(),ix+31,iy+11.5);
+  if('letterSpacing' in ctx) ctx.letterSpacing='0px';
+  ctx.font='500 11px -apple-system, system-ui, sans-serif'; ctx.fillStyle='#6B7280'; ctx.textAlign='right'; ctx.fillText('now',x0+W-40,iy+11.5); ctx.textAlign='left';
+  const close={x:x0+W-pad-6,y:iy+11,r:9};
+  const hoverClose=Math.hypot(mouseScreen.x-close.x,mouseScreen.y-close.y)<=close.r;
+  if(hoverClose){ ctx.fillStyle='rgba(255,255,255,.1)'; ctx.beginPath(); ctx.arc(close.x,close.y,close.r,0,TAU); ctx.fill() }
+  ctx.strokeStyle=hoverClose?'#E8EAF0':'#6B7280'; ctx.lineWidth=1.5; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(close.x-3.5,close.y-3.5); ctx.lineTo(close.x+3.5,close.y+3.5); ctx.moveTo(close.x+3.5,close.y-3.5); ctx.lineTo(close.x-3.5,close.y+3.5); ctx.stroke();
+
+  // the message, typing itself in
+  ctx.font='500 13.5px -apple-system, system-ui, sans-serif'; ctx.fillStyle='#E8EAF0'; ctx.textBaseline='top';
+  let n=Math.floor(Math.max(0,c.t-.25)*60);
+  lines.forEach((l,i)=>{ const part=l.slice(0,Math.max(0,n)); n-=l.length+1; ctx.fillText(part,x0+pad,y0+pad+32+i*19) });
+
+  // answers
+  const by=y0+H-pad-30, buttons=[]; let bx=x0+pad;
+  ctx.font='600 12.5px -apple-system, system-ui, sans-serif'; ctx.textBaseline='middle';
+  ev.actions.forEach((label,i)=>{
+    const bw=ctx.measureText(label).width+28, hover=mouseScreen.x>=bx&&mouseScreen.x<=bx+bw&&mouseScreen.y>=by&&mouseScreen.y<=by+30;
+    if(i===0){ ctx.fillStyle=rgba(hover?mix(acc,WHITE,.15):acc,1); rr(ctx,bx,by,bw,30,15); ctx.fill(); ctx.fillStyle=onAcc }
+    else { ctx.fillStyle=hover?'rgba(255,255,255,.12)':'rgba(255,255,255,.06)'; rr(ctx,bx,by,bw,30,15); ctx.fill(); ctx.strokeStyle='rgba(255,255,255,.12)'; ctx.stroke(); ctx.fillStyle='#C9CFDB' }
+    ctx.fillText(label,bx+14,by+15.5);
+    buttons.push({x:bx,y:by,w:bw,h:30,label}); bx+=bw+8;
+  });
+  // the countdown, which waits while the pointer is on the card
+  const left=1-clamp(c.t/c.life,0,1);
+  ctx.strokeStyle=rgba(acc,c.hover?.35:.75); ctx.lineWidth=2.5; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x0+18,y0+H-5); ctx.lineTo(x0+18+(W-36)*left,y0+H-5); ctx.stroke();
+  ctx.restore();
+  if(k>.9) cardHit={x:x0,y:y0,w:W,h:H,buttons,close};
+}
+
+/* ---------------- the pointer, windows, and touching the buddy ---------------- */
+let press=null, lastMove=NOW();
+function pointer(e){ const r=canvas.getBoundingClientRect(); return {px:e.clientX-r.left, py:e.clientY-r.top} }
+canvas.addEventListener('mousemove', e=>{
+  const {px,py}=pointer(e), w=toWorld(px,py), now=NOW();
+  CURSOR.x=w.x; CURSOR.y=w.y; CURSOR.in=true; mouseScreen={x:px,y:py};
+  const card=Director.actor.card;
+  if(card) card.hover=!!cardHit && px>=cardHit.x && px<=cardHit.x+cardHit.w && py>=cardHit.y && py<=cardHit.y+cardHit.h;
+  if(press){
+    const moved=Math.hypot(px-press.px,py-press.py)>4;
+    if(press.kind==='actor' && moved && !press.dragging){ press.dragging=Director.grab() }
+    if(press.kind==='actor' && press.dragging) Director.drag(w.x,w.y,(now-lastMove)/1000);
+    if(press.kind==='window'){
+      const win=press.win, d=displayOfWin(win);
+      win.x=clamp(w.x-press.dx, d.x-win.w+80, d.x+d.w-80); win.y=clamp(w.y-press.dy, MENU_H, d.y+d.h-60);
+      const nd=displayAt(win.x+win.w/2, win.y+10); if(nd && nd!==d){ win.y=Math.min(win.y, nd.y+nd.h-80) }
+    }
+  }
+  canvas.style.cursor = press&&press.dragging ? 'grabbing' : (cardHit && card && card.hover) ? 'default' : Director.hitActor(w.x,w.y) ? 'grab' : 'default';
+  lastMove=now;
+});
+canvas.addEventListener('mouseleave', ()=>{ CURSOR.in=false; mouseScreen={x:-1,y:-1}; if(Director.actor.card) Director.actor.card.hover=false });
+canvas.addEventListener('mousedown', e=>{
+  const {px,py}=pointer(e), w=toWorld(px,py);
+  if(cardHit && px>=cardHit.x && px<=cardHit.x+cardHit.w && py>=cardHit.y && py<=cardHit.y+cardHit.h){
+    const b=cardHit.buttons.find(b=>px>=b.x&&px<=b.x+b.w&&py>=b.y&&py<=b.y+b.h);
+    if(b) Director.answer(b.label); else if(Math.hypot(px-cardHit.close.x,py-cardHit.close.y)<=cardHit.close.r+2) Director.answer('dismissed');
+    return;
+  }
+  if(shooBtn && Math.hypot(px-shooBtn.x,py-shooBtn.y)<=shooBtn.r+2){ Director.shoo(); return }
+  if(Director.hitActor(w.x,w.y)){ press={kind:'actor',px,py,dragging:false}; return }
+  for(let i=WINDOWS.length-1;i>=0;i--){
+    const win=WINDOWS[i];
+    if(w.x>=win.x && w.x<=win.x+win.w && w.y>=win.y && w.y<=win.y+win.h){
+      WINDOWS.push(WINDOWS.splice(i,1)[0]);   // to the front
+      if(w.y<=win.y+28) press={kind:'window',win,dx:w.x-win.x,dy:w.y-win.y,px,py};
+      return;
+    }
+  }
+});
+addEventListener('mouseup', ()=>{
+  if(press && press.kind==='actor'){ if(press.dragging) Director.release(); else Director.click() }
+  press=null;
+});
+// Real typing anywhere on the page counts as typing.
+addEventListener('keydown', e=>{ if(e.target.tagName!=='INPUT' && e.target.tagName!=='SELECT') Director.typingUntil=NOW()+1500 });
+
+/* ---------------- controls ---------------- */
+function button(parent,label,onclick,cls=''){
+  const b=document.createElement('button'); b.className='b '+cls; b.textContent=label; b.onclick=onclick; parent.appendChild(b); return b;
+}
+function buildCharacter(){
+  for(const b of $('chars').children) b.setAttribute('aria-pressed', b.dataset.key===sel);
+  $('selName').textContent=CHARS[sel].name;
+  $('shared').innerHTML=''; $('sig').innerHTML=''; $('idle').innerHTML='';
+  for(const [k,s] of Object.entries(SHARED)) button($('shared'), s.label, ()=>Director.play('desktop',k));
+  for(const [k,s] of Object.entries(SIG[sel].desktop)) button($('sig'), '★ '+s.label, ()=>Director.play('desktop',k), 'sig');
+  for(const [k,s] of Object.entries(idleScenes(sel))) button($('idle'), (IDLE[k]?'':'★ ')+s.label, ()=>Director.play('idle',k), IDLE[k]?'':'sig');
+}
+for(const key of ORDER){ const b=button($('chars'), CHARS[key].name, ()=>{ sel=key; history.replaceState(null,'','#'+key); Director.setCharacter(key); buildCharacter() }); b.dataset.key=key }
+for(const [k,e] of Object.entries(EVENTS)) button($('events'), e.label, ()=>Director.play('event',k,'event'));
+$('life').onclick=()=>{ ISLAND.idle=!ISLAND.idle; if(ISLAND.idle){ ISLAND.want=true; if(Director.run && Director.run.kind!=='life') Director.stopNow() } $('life').setAttribute('aria-pressed',ISLAND.idle); $('life').textContent=ISLAND.idle?'Close the island':'Open the island (idle life)' };
+$('mode').onchange=e=>{ Director.mode=e.target.value; Director.schedule() };
+for(const g of Object.keys(Director.guards)) $('g-'+g).onchange=e=>{ Director.guards[g]=e.target.checked; Director.note(`${e.target.checked?'on':'off'}: ${g}`) };
+$('view').onchange=e=>{ cam.view=e.target.value; layout() };
+$('size').oninput=e=>{ SCENE_VIEW.size=+e.target.value; $('sizeOut').textContent=e.target.value+' pt' };
+
+function status(){
+  const d=Director, r=d.run, a=d.actor;
+  const now = r ? `<b>${CHARS[a.key].name} · ${r.label}</b> — ${r.stage.kind==='island'?'in the island':'on the desktop'}` : `<b>${CHARS[a.key].name}</b> is home in the notch`;
+  const held=d.heldBy(), inside=d.insideBecause();
+  const rule = held ? `Held by ${held}${d.queue.length?` — ${d.queue.length} event${d.queue.length>1?'s':''} waiting`:''}` : inside ? `Scenes play in the island: ${inside}` : 'Free to come out';
+  $('status').innerHTML=`${now}<br>${rule}`;
+  $('next').textContent = d.nextAt && !r ? `next in ${Math.max(0,Math.ceil((d.nextAt-NOW())/1000))} s` : '';
+  $('log').textContent=d.log.join('\n');
+}
+
+/* ---------------- playback ---------------- */
+layout();
+Director.setCharacter(sel); buildCharacter();
+let last=NOW(), frames=0;
+function frame(){
+  const now=NOW(), dt=Math.min(.05,(now-last)/1000), t=now/1000; last=now;
+  Director.update(dt,t);
+  Director.actor.bot.draw(t);
+  render();
+  if((frames++)%10===0) status();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

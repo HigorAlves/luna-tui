@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// The inspector's Processes (docs/SESSION-ROADMAP.md §2.7): what the agent
+/// The inspector's Processes (docs/notch/SESSION-ROADMAP.md §2.7): what the agent
 /// left running in the background — its words, the port it names, since
 /// when, and how it ended — with Stop on one still running (the agent's own
 /// stop: Claude's `stop_task`), from the click only. Shown only once a

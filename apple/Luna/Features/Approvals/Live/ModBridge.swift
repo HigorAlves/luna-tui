@@ -15,7 +15,7 @@ import Foundation
 //        /v1/tasks/{id}/check
 //   POST /v1/tools/{name}             a session tool, with the session's capability (Labs: OutsideTools)
 //
-// docs/MODS.md has the background and what the spike proved.
+// docs/notch/MODS.md has the background and what the spike proved.
 
 enum ModBridge {
 
@@ -30,7 +30,7 @@ enum ModBridge {
     }
 
     /// What a harness asks of its ticket. Never an approval, an answer, a
-    /// start or a move: those stay with the user's clicks (docs/HARNESS.md).
+    /// start or a move: those stay with the user's clicks (docs/notch/HARNESS.md).
     enum TaskAction: String, Equatable, Sendable {
         case read, comment, status, check
     }

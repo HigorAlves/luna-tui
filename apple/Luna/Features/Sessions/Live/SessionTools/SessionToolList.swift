@@ -11,7 +11,7 @@ enum SessionToolList {
         "luna_search", "ticket_list", "ticket_read", "pr_list", "pr_read", "inbox_read", "jira_search", "jira_read",
         "slack_list", "slack_read", "backlog_list", "plan_read",
     ]
-    /// The ticket the machine says this session holds. The first four are the harness's own (docs/HARNESS.md).
+    /// The ticket the machine says this session holds. The first four are the harness's own (docs/notch/HARNESS.md).
     nonisolated static let own: Set<String> = ["task_read", "task_comment", "task_status", "task_check", "task_update", "task_pr"]
     nonisolated static let proposals: Set<String> = [
         "ticket_propose", "ticket_handoff", "jira_propose", "slack_propose", "github_propose", "ticket_start_work",

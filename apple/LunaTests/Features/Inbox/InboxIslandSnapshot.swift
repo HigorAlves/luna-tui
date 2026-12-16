@@ -7,7 +7,7 @@ import LunaDesign
 @testable import BuddyEngine
 
 /// Renders the Inbox's card queue to PNGs for a person to compare with the
-/// Inbox study (design/island/island-redesign.html, "Inbox"; the canvas's
+/// Inbox study (docs/design/island/island-redesign.html, "Inbox"; the canvas's
 /// NotchInbox board): a command to allow, a question picked with a number, a
 /// plan to approve, a review with a P0 message riding under it, and Inbox
 /// zero. The queue is handed to the deck; nothing is read or sent. Opt-in:

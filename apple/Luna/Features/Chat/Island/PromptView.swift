@@ -3,7 +3,7 @@ import LunaDesign
 import BuddyEngine
 
 /// Chat (`.prompt`, and `.conversation` once it is going): ask the buddy
-/// anything (design/island/island-redesign.html, "Chat"; the canvas's
+/// anything (docs/design/island/island-redesign.html, "Chat"; the canvas's
 /// NotchChat board). Fresh, "What can I do for you?", the window "this"
 /// would read, three suggestions from Luna's own state (1–3) and the
 /// composer: Ask | Do, the engine chip, ⌃⌥A (held here, or Talk to Chat's

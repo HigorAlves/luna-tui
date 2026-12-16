@@ -8,7 +8,7 @@ import Security
 /// only while the run lives. It carries what the `luna` mod gave a session
 /// before Luna ran its own without it: the board's ticket tools (a ticket's
 /// run only) and `notify`. They report and propose, they never decide: what
-/// goes outside goes from the user's click (docs/HARNESS.md, `ProposalDesk`).
+/// goes outside goes from the user's click (docs/notch/HARNESS.md, `ProposalDesk`).
 final class LunaMCPHost: @unchecked Sendable {
     struct ToolResult: Sendable {
         var text: String

@@ -83,7 +83,7 @@ enum TerminalSession {
     }
 
     /// Codex's rollout lines written while it was open: its `event_msg`
-    /// user and agent messages (not verified live; docs/AGENTS.md).
+    /// user and agent messages (not verified live; docs/notch/AGENTS.md).
     static func tail(codex text: String) -> [AgentMessage] {
         text.split(separator: "\n").compactMap { raw -> AgentMessage? in
             guard let line = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any],

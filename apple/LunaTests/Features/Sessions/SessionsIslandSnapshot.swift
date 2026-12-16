@@ -7,7 +7,7 @@ import LunaDesign
 @testable import BuddyEngine
 
 /// Renders the Sessions tab and the session view in every state to PNGs, for
-/// a person to compare with the study (design/island/island-redesign.html,
+/// a person to compare with the study (docs/design/island/island-redesign.html,
 /// "Sessions" and "One session"; the canvas's NotchSessions and
 /// NotchSessions2): the list with a waiting, two working and a done row and
 /// the limits' forecast; a Luna-run session running with its subagents and a

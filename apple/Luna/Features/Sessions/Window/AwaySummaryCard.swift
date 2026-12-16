@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// What the session did while you were away (docs/SESSION-ROADMAP.md §1.4),
+/// What the session did while you were away (docs/notch/SESSION-ROADMAP.md §1.4),
 /// above the first turn that ended unseen: the headline, the files with their
 /// lines, how the tests came out, its last words and what waits on you. Drawn
 /// on the study's card, its label in the accent's caps; it says, never acts.

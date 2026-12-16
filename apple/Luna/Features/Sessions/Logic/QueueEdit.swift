@@ -1,7 +1,7 @@
 import Foundation
 
 /// The follow-ups waiting for the next turn, edited before they run
-/// (docs/SESSION-ROADMAP.md §3.11), pure: moved, edited, merged, each in the
+/// (docs/notch/SESSION-ROADMAP.md §3.11), pure: moved, edited, merged, each in the
 /// queue's order and the thread's. Engine-blind: the queue is Luna's own.
 enum QueueEdit {
     /// The queue with `message` moved `by` places (negative: earlier), kept inside it.

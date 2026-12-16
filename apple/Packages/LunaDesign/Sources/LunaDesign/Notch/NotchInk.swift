@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// The island's inks on its black (design/island/island-redesign.html,
+/// The island's inks on its black (docs/design/island/island-redesign.html,
 /// "Components"): text at 100, 75 and 55 % white, the state colours kept for
 /// their meaning and lightened for text, the buddy's theme for the chosen tab,
 /// the primary button and the buddy's own voice only.

@@ -4,7 +4,7 @@ import BuddyEngine
 
 /// The closed island's right ear: the one rung `CompactRung` picked, drawn
 /// as one glyph and one number coloured by meaning
-/// (design/island/island-redesign.html, "Closed"). Focus is not drawn here:
+/// (docs/design/island/island-redesign.html, "Closed"). Focus is not drawn here:
 /// its timer has the bubble beside the island (`FocusBubbleView`).
 struct CompactNowSlot: View {
     let rung: CompactRung

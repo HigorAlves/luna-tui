@@ -7,7 +7,7 @@ import LunaDesign
 /// with each question, so a body never waits for a sync to be right.
 ///
 /// Closing forgets what was answered and keeps the place: esc, then the
-/// notch opening again, comes back to the same card (design/island/
+/// notch opening again, comes back to the same card (docs/design/island/
 /// island-redesign.html, "Inbox").
 struct InboxVisit: Equatable {
 

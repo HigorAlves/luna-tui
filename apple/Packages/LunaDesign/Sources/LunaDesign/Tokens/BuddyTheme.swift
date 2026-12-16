@@ -21,7 +21,7 @@ public struct ThemeSeed: Sendable {
 ///
 /// Derived, never stored: one colour of the buddy's body (the user's
 /// override when they have one) sets the hue, so a recoloured buddy brings a
-/// recoloured theme. Ported from design/themes/buddy-themes.html — change
+/// recoloured theme. Ported from docs/design/themes/buddy-themes.html — change
 /// both together; `BuddyThemeTests` pins the study's values.
 public struct BuddyTheme: Equatable, Sendable {
     public struct Tokens: Equatable, Sendable {

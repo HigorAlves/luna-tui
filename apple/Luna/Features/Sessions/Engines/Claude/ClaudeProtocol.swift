@@ -37,7 +37,7 @@ struct ClaudePermission: Equatable, @unchecked Sendable {
 /// in, steps out. Pure: no process, no clock; `ClaudeRun` pipes it. The run
 /// opens with `initialize`, the prompt goes once Claude answers it, and the
 /// `result` frame ends it. Follows PandaCode's `claude()` parser
-/// (providers.rs), verified on 2.1.308 (docs/AGENTS.md).
+/// (providers.rs), verified on 2.1.308 (docs/notch/AGENTS.md).
 struct ClaudeProtocol {
     struct Failure: LocalizedError, Equatable {
         let message: String
@@ -174,7 +174,7 @@ struct ClaudeProtocol {
         guard request["subtype"] as? String == "can_use_tool", let tool = request["tool_name"] as? String else {
             return ClaudeStep(writes: [ClaudeFrames.unsupported(requestId: id)])
         }
-        // Luna's own tools report and propose (docs/HARNESS.md): no permission card for them
+        // Luna's own tools report and propose (docs/notch/HARNESS.md): no permission card for them
         // (what goes outside waits for the proposal's own click, `ProposalDesk`),
         // as PandaCode passes its own safe tools.
         // Exactly the tools Luna serves: another server named `luna` gets no free pass.

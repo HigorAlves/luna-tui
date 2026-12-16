@@ -2,7 +2,7 @@ import SwiftUI
 import LunaDesign
 
 // The window's composer selectors on the island's black
-// (design/island/island-redesign.html, "Components" · ComposerChip,
+// (docs/design/island/island-redesign.html, "Components" · ComposerChip,
 // PopoverList, dark): the same `ComposerChip` and `PopoverList`
 // (`Views/Agents/ComposerSelectors.swift`), not a fork. The island follows
 // no appearance of its own, so these are told they sit on black.

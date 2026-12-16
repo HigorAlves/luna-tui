@@ -15,7 +15,7 @@ import SwiftUI
 /// short ease, with no bounce, and `scale` takes the size change out of a
 /// gesture so it only fades. Views read
 /// `@Environment(\.accessibilityReduceMotion)` and pass it in; the loops the
-/// study stops (design/island/island-redesign.html, `prefers-reduced-motion`)
+/// study stops (docs/design/island/island-redesign.html, `prefers-reduced-motion`)
 /// hold still in `LoopLayer` and the ticker.
 public enum Motion {
 

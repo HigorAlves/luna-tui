@@ -10,7 +10,7 @@ import CoreGraphics
 /// polygon. A higher degree is boxier; degree 2 is exactly an ellipse. The
 /// degree and half-extents belong to the buddy, so they live on
 /// `BuddySkin`, not here — changing them changes how Luna looks and must
-/// be checked against `design/animations/buddy-roster.html`.
+/// be checked against `docs/design/animations/buddy-roster.html`.
 public enum BuddyShape: Sendable {
 
     /// Samples the superellipse as a closed polygon. The last point repeats the

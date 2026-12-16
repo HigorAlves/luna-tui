@@ -81,5 +81,5 @@ Each block is the old Map entry that described this area; a name in it may now s
                                 its own CLI and every other run is kept off keys: the child's environment, Codex's provider flags, a
                                 spare's fingerprint), AppleTicketSize (pure: whether a ticket looks big for Apple and why; AppleStartGate,
                                 Bigger tickets' three answers; HarnessStartGate.apple, the gate Start asks; AppleStartQuestion, the sheet's
-                                view of the question held): docs/HARNESS.md
+                                view of the question held): docs/notch/HARNESS.md
 ```

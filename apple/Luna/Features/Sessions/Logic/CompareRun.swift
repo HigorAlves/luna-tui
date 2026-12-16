@@ -1,6 +1,6 @@
 import Foundation
 
-/// One prompt on two engines at once (docs/SESSION-ROADMAP.md §4.16), pure:
+/// One prompt on two engines at once (docs/notch/SESSION-ROADMAP.md §4.16), pure:
 /// each run's branch and worktree beside the project (`<repo>-worktrees/`),
 /// the columns' words, and what Keep this one does.
 enum CompareRun {

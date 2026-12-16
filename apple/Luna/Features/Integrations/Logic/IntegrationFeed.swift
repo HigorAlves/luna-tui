@@ -11,7 +11,7 @@ struct IntegrationRow: Equatable {
 }
 
 /// What Vercel shows in its card template,
-/// and what they bring to Home's Up next (design/island/island-redesign.html).
+/// and what they bring to Home's Up next (docs/design/island/island-redesign.html).
 enum IntegrationFeed {
 
     /// What a card says right now.

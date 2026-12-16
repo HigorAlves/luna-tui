@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// A capsule button on the island's black (design/island/island-redesign.html,
+/// A capsule button on the island's black (docs/design/island/island-redesign.html,
 /// "Components" · Buttons): the primary in the buddy's theme colour with its
 /// key after the title ("Approve ↩"), the secondary on white at 10 %, the
 /// destructive as plain red text ("Stop"). `opensWindow` adds "↗": the click

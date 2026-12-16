@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// The end of a focus (design/island/island-redesign.html, "Focus" · the
+/// The end of a focus (docs/design/island/island-redesign.html, "Focus" · the
 /// end): what you did, what happened beside you, what was held, then the
 /// choice. The break starts on ↩; "+10 m" moves it later; the next focus
 /// never starts by itself.

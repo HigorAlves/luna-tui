@@ -4,7 +4,7 @@ import LunaDesign
 
 // The greeting: the island opens out of the notch and the user's buddy says
 // hello its own way — Luna rises like a moon, Miso peeks over the edge (see
-// `GreetMoments`, ported from design/animations/buddy-moments.html) — then it
+// `GreetMoments`, ported from docs/design/animations/buddy-moments.html) — then it
 // settles, the ring and pip appear, and it folds into the compact island.
 
 /// When the greeting's sounds and its end come, in seconds from its start.

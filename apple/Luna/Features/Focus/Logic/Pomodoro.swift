@@ -75,7 +75,7 @@ struct PomodoroConfig: Codable, Equatable, Sendable {
     var sessionsBeforeLongBreak: Int = 4
     /// Chain straight into the next phase instead of waiting for a press.
     /// Off, and no longer a setting: the break starts on the user's ↩ and the
-    /// next focus never starts by itself (design/island/island-redesign.html,
+    /// next focus never starts by itself (docs/design/island/island-redesign.html,
     /// "Focus" · the end). The engine still honours it for its own tests.
     var autoChain: Bool = false
     /// Minutes of focus a day the week's dashed line and Plan my day aim for; 0 is none.

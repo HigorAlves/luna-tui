@@ -3,7 +3,7 @@ import LunaDesign
 
 /// The state ring and the state pip — how a buddy shows a session's
 /// state besides its face and motion. From `ringFill` and `statePip` in
-/// design/animations/buddies.js.
+/// docs/design/animations/buddies.js.
 @MainActor
 public enum StateCueRenderer: Sendable {
 

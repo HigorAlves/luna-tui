@@ -1,7 +1,7 @@
 import SwiftUI
 import LunaDesign
 
-/// What a turn's prompt offers (docs/SESSION-ROADMAP.md §3): fork from here
+/// What a turn's prompt offers (docs/notch/SESSION-ROADMAP.md §3): fork from here
 /// onto any engine, edit and resend, rewind to here. The window's: picking a
 /// session and filling the composer.
 struct TurnActions {

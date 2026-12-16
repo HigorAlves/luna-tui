@@ -19,7 +19,7 @@ enum ApprovalCommand {
     }
 }
 
-/// One thing that needs you, as the Inbox draws it (design/island/
+/// One thing that needs you, as the Inbox draws it (docs/design/island/
 /// island-redesign.html, "Inbox"): its kind and who asks, its place in the
 /// queue, the title, what the kind shows (the command and the agent's
 /// reason, a question's options in two columns, a plan's numbers and
