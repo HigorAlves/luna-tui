@@ -1234,7 +1234,7 @@ export class Pipeline {
               shipping: task.state === "awaiting_ship",
               shipWait: waits.get(id) ?? null,
             })
-          : { criteriaDone: 0, criteriaTotal: 0, buildPhase: null, activity: null, shipWait: null, evidenceSummary: null, evidenceThumbs: [], failedCheck: null };
+          : { criteriaDone: 0, criteriaTotal: 0, buildPhase: null, activity: null, shipWait: null, runningSince: null, evidenceSummary: null, evidenceThumbs: [], failedCheck: null };
         return [id, { lastRun: null, gate: null, hold: null, plan: plans.get(id) ?? NO_PLAN, refs: refs.get(id) ?? NO_REFS, card }];
       }),
     );

@@ -8345,6 +8345,13 @@
             ],
             "description": "In Ship, what the watch waits for; null outside Ship or before the running watch said it"
           },
+          "runningSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the running stage run started (ISO); null when no stage runs"
+          },
           "evidenceSummary": {
             "type": [
               "object",
@@ -8757,6 +8764,7 @@
           "buildPhase",
           "activity",
           "shipWait",
+          "runningSince",
           "evidenceSummary",
           "evidenceThumbs",
           "failedCheck",

@@ -255,6 +255,7 @@ export function cardFactsOf(rows: CardInput): TaskCardFacts {
     activity: activityOf(rows.activity, rows.running),
     // The watch says it again at each start, so a row older than the running watch is an earlier watch's.
     shipWait: rows.shipping && rows.shipWait && rows.running && rows.shipWait.at >= rows.running ? { ready: rows.shipWait.ready, why: rows.shipWait.why, at: rows.shipWait.at.toISOString() } : null,
+    runningSince: rows.running?.toISOString() ?? null,
     evidenceSummary: rows.pack ? { count: rows.pack.media, seen: rows.rated.has(rows.pack.sha.slice(0, 7)) } : null,
     evidenceThumbs: rows.pack ? thumbsOf(rows.taskId, rows.pack) : [],
     failedCheck: firstFailed(rows.checks),

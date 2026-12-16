@@ -197,6 +197,15 @@ describe("what a card's Ship watch waits for", () => {
   });
 });
 
+describe("when a card's running stage started", () => {
+  const card = (running: Date | null): CardInput => ({ taskId: "t", criteria: [], approvals: [], verdicts: null, built: false, slices: [], pack: null, checks: null, rated: new Set(), activity: null, running, building: false, shipping: false, shipWait: null });
+
+  it("is the running stage run's start, and null when no stage runs", () => {
+    expect(cardFactsOf(card(at(3))).runningSince).toBe(at(3).toISOString());
+    expect(cardFactsOf(card(null)).runningSince).toBeNull();
+  });
+});
+
 describe("a card's activity", () => {
   const card = (over: Partial<CardInput>): CardInput => ({ taskId: "t", criteria: [], approvals: [], verdicts: null, built: false, slices: [], pack: null, checks: null, rated: new Set(), activity: null, running: null, building: false, shipping: false, shipWait: null, ...over });
 

@@ -471,6 +471,8 @@ export interface Task extends CardFields, PlanFields {
   activity: TaskActivity | null;
   /** In Ship, what the watch waits for: `ready` when nothing is left for the machine and a person merges, else the blockers it waits on (`why`, the machine's words); null outside Ship or before the running watch said it. */
   shipWait: ShipWait | null;
+  /** When the running stage run started (ISO); null when no stage runs. */
+  runningSince: string | null;
   /** The latest Evidence Pack in short: its media, and whether the person rated that very pack (`POST /tasks/{id}/evidence/feedback`, the only record of it; `seen` is the card's tick, not a read receipt); null without a pack. `evidence` keeps the whole pack. */
   evidenceSummary: EvidenceSummary | null;
   /** Up to three files of the latest Evidence Pack for the card to show (pictures first: cover, screenshots, then video), each by the evidence route (`GET /tasks/{id}/evidence/{sha}/{index}`), never a path. Empty without a pack or without a file the machine keeps here. */
@@ -555,7 +557,7 @@ export interface EvidenceSummary {
 export type TaskRefs = Pick<Task, "projectRef" | "labelRefs" | "commentCount" | "subtaskCount" | "subtasksDone">;
 
 /** What the board's card says of the task's criteria, Build and Evidence Pack, read off rows the machine already keeps. */
-export type TaskCardFacts = Pick<Task, "criteriaDone" | "criteriaTotal" | "buildPhase" | "activity" | "shipWait" | "evidenceSummary" | "evidenceThumbs" | "failedCheck">;
+export type TaskCardFacts = Pick<Task, "criteriaDone" | "criteriaTotal" | "buildPhase" | "activity" | "shipWait" | "runningSince" | "evidenceSummary" | "evidenceThumbs" | "failedCheck">;
 
 export const NO_REFS: TaskRefs = { projectRef: null, labelRefs: [], commentCount: 0, subtaskCount: 0, subtasksDone: 0 };
 

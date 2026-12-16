@@ -87,6 +87,7 @@ export const toTask = (
   buildPhase: glance?.card?.buildPhase ?? null,
   activity: glance?.card?.activity ?? null,
   shipWait: glance?.card?.shipWait ?? null,
+  runningSince: glance?.card?.runningSince ?? null,
   evidenceSummary: glance?.card?.evidenceSummary ?? null,
   evidenceThumbs: glance?.card?.evidenceThumbs ?? [],
   failedCheck: glance?.card?.failedCheck ?? null,
