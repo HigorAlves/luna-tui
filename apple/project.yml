@@ -98,12 +98,12 @@ targetTemplates:
         showEnvVars: false
         inputFiles:
           - $(SRCROOT)/scripts/bundle-claude-plugin.sh
-          - $(SRCROOT)/../.claude-plugin/marketplace.json
-          - $(SRCROOT)/../plugin/luna/.claude-plugin/plugin.json
-          - $(SRCROOT)/../plugin/luna/hooks/hooks.json
-          - $(SRCROOT)/../plugin/luna/hooks/register.js
-          - $(SRCROOT)/../plugin/luna/README.md
-          - $(SRCROOT)/../plugin/luna-codex/luna-codex-hook.js
+          - $(SRCROOT)/../tools/plugins/luna/marketplace.json
+          - $(SRCROOT)/../tools/plugins/luna/.claude-plugin/plugin.json
+          - $(SRCROOT)/../tools/plugins/luna/hooks/hooks.json
+          - $(SRCROOT)/../tools/plugins/luna/hooks/register.js
+          - $(SRCROOT)/../tools/plugins/luna/README.md
+          - $(SRCROOT)/../tools/plugins/luna-codex/luna-codex-hook.js
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/.claude-plugin/marketplace.json
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/.claude-plugin/plugin.json

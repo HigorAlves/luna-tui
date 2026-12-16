@@ -129,14 +129,14 @@ Every event: `hook_event_name`, `session_id`, `cwd`, `transcript_path`, `permiss
 | `PreCompact` | `trigger` | "Compacting context (manual)" |
 | `SessionStart`, `PostToolUse`, `PostToolUseFailure`, `StopFailure`, `SessionEnd`, `SubagentStart`, `SubagentStop` | nothing more | The session's state |
 
-- The list = `READS` and `toolInput` in `plugin/luna/hooks/register.js`. **A field Luna starts reading must be added there, with a mod version bump, or it never arrives** — the notch shows a blank.
+- The list = `READS` and `toolInput` in `tools/plugins/luna/hooks/register.js`. **A field Luna starts reading must be added there, with a mod version bump, or it never arrives** — the notch shows a blank.
 - Strings only: Luna reads each as one. A cut never lands inside a surrogate pair — half of one is JSON `JSONSerialization` refuses, losing the whole event.
 - `/v1/permission` is not cut: approval shows the request's content, *Always* returns its `permission_suggestions`, a question's answer returns as its whole `tool_input`.
 - Session that polled then went quiet 60 s → removed (poll = heartbeat). Session whose poll never got through → 30-minute sweep.
 - Held requests queue by arrival, across sessions: head on screen, rest wait (not bounced to their terminals). Released only by `Stop`, `StopFailure`, `UserPromptSubmit` or `SessionEnd` from the same session — a held hook blocks the session's main loop, so its other tool events are subagents'.
 
 ### The mod
-Lives in `plugin/luna/`. Three ways in:
+Lives in `tools/plugins/luna/`. Three ways in:
 - **Settings → Claude Code → Mod → Install Mod.** Luna.app carries the plugin as a marketplace (`apple/scripts/bundle-claude-plugin.sh`); the pane copies it to `~/Library/Application Support/Luna/ClaudePlugin`, runs `claude plugin marketplace add` + `claude plugin install luna@luna` (`ClaudePluginInstaller`). Update and uninstall: same way.
 - **App Store build**: cannot start another program → pane shows those two commands to paste, pointing at the app bundle.
 - **From GitHub** (with access): `claude plugin marketplace add HigorAlves/luna-notch`, then `claude plugin install luna@luna`.

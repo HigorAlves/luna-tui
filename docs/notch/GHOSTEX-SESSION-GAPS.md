@@ -45,7 +45,7 @@ Ranked by value to Luna's session and how well it fits Luna's rules. **Fits** = 
 | 15 | **Window Inbox for every session** (what needs you across sessions, under or beside the thread) | The window shows only the open session's waiting card | native_chat/work_cards.rs (`work_dock_*`), work_actions.rs | The notch has it (L/Features/Inbox/Live/InboxDeck.swift); the window doesn't |
 | 16 | **Sidebar triage: pin, snooze/park, hover actions, ↑/↓ between rows, PR chip on rows** | A long list has no way to put sessions aside or move by keyboard | native_sidebar/unified/ (shelves.rs, filter_bar.rs), hover_actions.rs, keyboard.rs, link_chips.rs | Search and context menu only (AgentSidebar.swift) |
 | 17 | **Export / save transcript to Markdown** | Sharing or archiving a session | gx-chat-core/extras/save_markdown.rs; native_chat/save_markdown/ | Fork carries text (AgentSessionStore.swift:529); no export |
-| 18 | **Codex (and other) terminal sessions in the notch** | Terminal visibility comes only from the Claude Code mod | server/src/agent_hooks/install/, hookless_activity/ | plugin/luna only |
+| 18 | **Codex (and other) terminal sessions in the notch** | Terminal visibility comes only from the Claude Code mod | server/src/agent_hooks/install/, hookless_activity/ | tools/plugins/luna only |
 
 ### Tier 3: richer cards and composer (Fit)
 

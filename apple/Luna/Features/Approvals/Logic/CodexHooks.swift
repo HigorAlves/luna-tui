@@ -4,7 +4,7 @@ import Foundation
 /// Codex 0.171 runs command hooks listed in `$CODEX_HOME/hooks.json`
 /// (Claude Code's shape: event → matcher groups → handlers) once the user
 /// trusts them in Codex's own review; Luna never writes that trust. Luna's
-/// handler runs its bridge (`plugin/luna-codex/luna-codex-hook.js`), which
+/// handler runs its bridge (`tools/plugins/luna-codex/luna-codex-hook.js`), which
 /// tells `luna.sock` what `HookServer` reads, as `agent: "codex-terminal"`, and
 /// holds a PermissionRequest for the notch's click. Luna adds one handler per
 /// event and removes only handlers that run its bridge. docs/notch/AGENTS.md §1c.

@@ -11,7 +11,7 @@ Golden rule: **check the official docs when implementing.** Formats below = the 
 ### Architecture
 ```
 claude (terminal, VS Code, Claude app) — Claude Code 2.1.287+
-  └─ luna mod (plugin/luna, runs inside Claude Code)
+  └─ luna mod (tools/plugins/luna, runs inside Claude Code)
        ├─ HTTP over a Unix socket ─► Luna.app   events, held permission requests
        └─ long-poll ◄─ Luna.app                 prompts, stop, compact from the notch
 ```

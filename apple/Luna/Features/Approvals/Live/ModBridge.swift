@@ -1,7 +1,7 @@
 import Foundation
 
 // MARK: - ModBridge
-// The protocol between Luna and the `luna` Claude Code mod (plugin/luna).
+// The protocol between Luna and the `luna` Claude Code mod (tools/plugins/luna).
 // The mod runs inside Claude Code and speaks HTTP over `luna.sock`:
 //
 //   POST /v1/event                    a hook event, in the settings hooks' stdin shape

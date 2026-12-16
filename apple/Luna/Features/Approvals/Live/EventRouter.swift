@@ -99,7 +99,7 @@ final class EventRouter: @unchecked Sendable {
     @MainActor
     func processEvent(name: String, payload: [String: Any]) {
         // The mod forwards only the fields read here (`READS` and `toolInput`
-        // in plugin/luna/hooks/register.js), so one it does not forward
+        // in tools/plugins/luna/hooks/register.js), so one it does not forward
         // arrives empty. A new read needs its field added there, and
         // plugin.json's version bumped.
         let state = c.state()
