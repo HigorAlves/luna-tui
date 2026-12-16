@@ -1,0 +1,96 @@
+# By hand, when the owner wants a release: a beta, or a stable. Versions come
+# from the tags alone (scripts/release/cut.mjs): no release branch.
+#   beta    the next beta from every commit on main since the last release (or
+#           nothing, if they are all docs, chore, test, ci, build and style)
+#   stable  vX.Y.Z on a beta's own commit (the latest, or `from`'s), or on
+#           main's HEAD with from=main, its version from the commits since the
+#           last stable
+# then the Mac builds it. Merges alone cut nothing. A release made with
+# GITHUB_TOKEN never starts another workflow, so the build is called
+# (workflow_call), not triggered by `release: published`.
+#   gh workflow run release.yml -f type=beta
+#   gh workflow run release.yml -f type=stable -f from=v0.2.0-beta.3 -f dry_run=true
+# docs/notch/RELEASING.md.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      type:
+        description: A beta, or a stable
+        type: choice
+        options: [beta, stable]
+        default: beta
+      from:
+        description: "Stable only: the beta to make stable (v0.2.0-beta.3), or main; empty is the latest beta"
+        type: string
+        default: ''
+      dry_run:
+        description: Only say what would happen
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  release:
+    # main only: the tags it reads and the commit it tags are main's.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One version decision at a time. Only this short job holds it; the Mac
+    # build queues on luna-feed, so a pending run is never cancelled for the
+    # length of a build.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write # the tag and the GitHub release
+    outputs:
+      tag: ${{ steps.cut.outputs.tag }}
+      version: ${{ steps.cut.outputs.version }}
+      prerelease: ${{ steps.cut.outputs.prerelease }}
+    steps:
+      # The whole history and every tag: cut.mjs reads the last release from them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      # The version comes from the root package.json's packageManager.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # cut.mjs decides the version, makes the tag and the GitHub release with
+      # gh, and writes version, tag and prerelease to this step's outputs; a
+      # dry run only says what it would do. Before the seed tag it says so and
+      # cuts nothing.
+      - id: cut
+        name: Cut the version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TYPE: ${{ inputs.type }}
+          FROM: ${{ inputs.from }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=("$TYPE")
+          if [ -n "$FROM" ]; then args+=(--from "$FROM"); fi
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          node scripts/release/cut.mjs "${args[@]}"
+
+  build:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    permissions:
+      contents: write # the assets on the release
+      issues: write # build-release.yml's failure notice
+    uses: ./.github/workflows/build-release.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+    secrets: inherit
