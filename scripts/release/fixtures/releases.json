@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "releases": [
+    {
+      "version": "0.2.0",
+      "tag": "v0.2.0",
+      "date": "2026-10-25T12:00:00.000Z",
+      "prerelease": false,
+      "build": 65,
+      "sections": [
+        { "id": "features", "title": "Features", "items": [{ "scope": "snapping", "text": "a (#20)" }] },
+        { "id": "fixes", "title": "Bug Fixes", "items": [{ "scope": "island", "text": "b" }] }
+      ]
+    },
+    {
+      "version": "0.2.0-beta.1",
+      "tag": "v0.2.0-beta.1",
+      "date": "2026-10-18T12:00:00.000Z",
+      "prerelease": true,
+      "build": 65,
+      "sections": [
+        { "id": "features", "title": "Features", "items": [{ "scope": "snapping", "text": "a (#20)" }] },
+        { "id": "fixes", "title": "Bug Fixes", "items": [{ "scope": "island", "text": "b" }] },
+        { "id": "docs", "title": "Documentation", "items": [{ "text": "c" }] }
+      ]
+    }
+  ]
+}
