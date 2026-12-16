@@ -189,6 +189,14 @@ describe("a fix round on the shipped PR", () => {
     expect(bad.pushed()).toEqual([]);
   });
 
+  it("says the review of the fix did not run, and asks to run the watch again, when the reviewer gave no usable answer", async () => {
+    const broken = setup({ verifying: { outcome: "fail", detail: { error: "OUTPUT_SCHEMA_NOT_FULFILLED: The agent could not produce a result matching the requested schema.", runFailed: true } } });
+    const out = await fixRound(broken.deps, broken.context, broken.input({ scope: "re_verify_partial" }));
+    expect(out).toMatchObject({ ok: false, result: { outcome: "escalated", detail: { escalation: "env_broken", watchRetry: true, reason: expect.stringContaining("OUTPUT_SCHEMA_NOT_FULFILLED") } } });
+    expect(JSON.stringify(out)).not.toMatch(/found a problem/);
+    expect(broken.pushed()).toEqual([]);
+  });
+
   it("does not push when the head moved after the checks ran, or the PR's head moved under it", async () => {
     const moved = setup({ moveDuringChecks: true });
     expect(await fixRound(moved.deps, moved.context, moved.input())).toMatchObject({ ok: false, result: { detail: { reason: expect.stringContaining("changed while the fix was being checked") } } });

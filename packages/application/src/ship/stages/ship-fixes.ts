@@ -472,6 +472,8 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   if (input.scope === "re_verify_partial") {
     const reviewed = await deps.loop.runPack("verifying", subContext(ctxWork, `verify-${input.label}`), { baseCommit: before, fixDelta: { base: before, request: input.threadSummary.slice(0, 500) } });
     if (reviewed.outcome !== "pass") {
+      // A reviewer that gave no usable answer found nothing: its run broke, and the watch reads the fix again.
+      if (reviewed.detail?.runFailed === true) return stop(packBroken(String(reviewed.detail.error ?? reasonOf(reviewed)), "the review of the fix"));
       return stop(escalated(`the review of the fix found a problem: ${reasonOf(reviewed)}`, "other", { findings: (reviewed.detail?.findings as Finding[] | undefined) ?? reviewed.findings ?? [] }));
     }
     reviewedFindings = (reviewed.detail?.findings as unknown[] | undefined) ?? reviewed.findings ?? [];
