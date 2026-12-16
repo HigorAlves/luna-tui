@@ -44,7 +44,7 @@ import { approvedPlan } from "@hardness/domain/pipeline";
 import { prExtraOf, prTemplateOf, pushBranch } from "./deliver.ts";
 import { CI_REPLAN_REASON, FACTORY_DEFAULTS } from "@hardness/contracts";
 import { type TruthSink, commentIntentTruth, eventClassTruth, fixScopeTruth } from "@application/agents/decision-truth.ts";
-import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, pushStop, restampPack, selfUnknownStop, subContext, transientStop, transientThrow } from "./ship-fixes.ts";
+import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, activityLine, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, pushStop, restampPack, selfUnknownStop, subContext, transientStop, transientThrow } from "./ship-fixes.ts";
 
 /** Merge rounds (a conflict the addressing pack resolves) per watch, before a conflict is a person's. */
 export const MERGE_ROUNDS_MAX = 2;
@@ -310,6 +310,10 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       await context.note?.(text).catch(() => {});
     };
     const fence = deps.fence ?? new Fence();
+    // The card's line for the long work of a poll (a rebase, a fix round); each poll clears it when it ends.
+    const line = activityLine(context);
+    /** The base of the PR as the poll read it: the branch a conflict's rebase goes onto. */
+    let prBase: string | null = null;
     // Read at each use: a change in the settings applies on the next comment, without a restart. Unreadable settings trust no bot.
     const trustedBots = async (): Promise<readonly string[]> => (deps.trustedBots ? await deps.trustedBots().catch(() => []) : []);
     /** The poll under way: every call that leaves the machine goes through it, so one that was stopped reaches nothing more. Each poll begins its own. */
@@ -630,6 +634,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const real = changes.filter((c) => !c.topLevel);
       const summaries = changes.map((c) => `${c.thread.path ?? "the PR"}: ${plain(c.item.body, 120)}`);
       const summary = changes.length === 1 ? summaries[0]! : `${changes.length} requests of one review: ${summaries.join("; ")}`.slice(0, 480);
+      await line.say(`Fixing ${changes.length} review comment${changes.length === 1 ? "" : "s"}`);
       const fixed = await fix(
         {
           scopeRecords: changes.flatMap((c) => (c.scopeRecord ? [{ recordId: c.scopeRecord, threadId: c.thread.id, scope: c.scope as "in_place" | "re_verify_partial", ...(c.doubt ? { doubt: true } : {}) }] : [])),
@@ -679,6 +684,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       await saveCursor(deps.stateDir, task.id, cursor);
       const conversation = comments.map((c) => ({ id: c.id, path: null, line: null, comments: [{ author: c.author, body: c.body, at: c.at }] }));
       const count = owed.length + comments.length;
+      await line.say(`Answering ${count} review comment${count === 1 ? "" : "s"}`);
       const out = await fix(
         {
           ids: owed.map((t) => t.id),
@@ -835,6 +841,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       if (klass === "base_moved") return baseMoved(head, pack);
       if (klass !== "ci_real") return { result: escalated(`a red CI needs a person: ${plain(failed[0]!.name, 120)}`, "other", { fault: "change", failing: plain(failed[0]!.name, 120) }) };
       // A real failure: ci_watch only describes the fix (its findings); its own verdict is not read. `after: "ship"` tells the prompt so.
+      await line.say(`Fixing CI: ${failed[0]!.name}`);
       const ran = await loop!.runPack("ci_watch", subContext(context, `ci-${slugId(key.slice(0, 12))}-${runIds[0]}`), { ci: { ...detail, after: "ship" } });
       const answer = ran.detail?.answer && typeof ran.detail.answer === "object" ? (ran.detail.answer as Record<string, unknown>) : {};
       // The pack stopped on purpose (infrastructure, or a cause beyond the diff): a person reads its reason and options, not a guess.
@@ -949,6 +956,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         const run = runOf();
         const local = await headOfWorktree(deps.git, run, wt);
         if (!local || local !== head) return { result: escalated("the worktree is not at the PR's head; the branch is not moved off its parent", "head_moved") };
+        await line.say(`Rebasing onto ${defaultBranch ?? "the default branch"}`);
         const moved = await (stack.unstack ?? deps.git.unstack)(run, wt, task.repoPath, defaultOf);
         if (!moved.ok && moved.conflicts.length > 0) {
           // The parent's commits are on the default branch now: merging it is the same move, with the conflicts resolved, and the PR then aims there.
@@ -1001,6 +1009,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
           if (prBase !== sf.parent.branch) await gh.retargetPr(slug, number, sf.parent.branch);
           await stack.restacked?.(task.id);
         };
+        await line.say(`Rebasing onto ${sf.parent.branch}`);
         const result = await (stack.rebase ?? deps.git.rebaseOntoBase)(run, wt, task.repoPath, defaultOf);
         if (!result.ok && result.conflicts.length > 0) {
           const merged = await mergeInstead(sf.parent.branch, result.conflicts, pack, "the parent changed and the rebase stopped on a conflict");
@@ -1045,6 +1054,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       await saveCursor(deps.stateDir, task.id, cursor);
       // The default branch is GitHub's answer for the slug, never the branch the user's checkout is on.
       const rebase = loop?.rebase ?? ((r, w, repo) => deps.git.rebaseOntoDefault(r, w, repo, () => gh.defaultBranch(slug).catch(() => null)));
+      await line.say(`Rebasing onto ${prBase ?? "the default branch"}`);
       const result = await rebase(run, wt, task.repoPath ?? wt);
       if (!result.ok && result.conflicts.length > 0) {
         const base = (await gh.prFacts(slug, number).catch(() => null))?.baseRefName ?? null;
@@ -1144,6 +1154,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         await note("GitHub shows no such PR right now; waiting");
       } else {
         const { pr, head, pack, readiness } = facts;
+        prBase = pr.baseRef;
         // The board's view of this poll: the checklist and the merge rule's answer, saved with the cursor below.
         cursor.view = viewSnapshot(facts, now().toISOString());
         if (pack && head && pack.commitSha !== head) {
@@ -1330,6 +1341,8 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         ended = await poll();
       } catch (error) {
         if (!isFenced(error)) await note(`could not read the PR: ${messageOf(error)}`);
+      } finally {
+        await line.done();
       }
       if (tracked.refused > 0) await undo(was);
       else if (ended) return ended;

@@ -149,6 +149,10 @@ export interface CardRows {
   rated: Array<{ taskId: string; sha: string }>;
   /** Each task's latest CI watch (`stage.finished` of `ci_watch`) and the checks it kept. */
   watches: Array<{ taskId: string; checks: unknown }>;
+  /** Each task's newest `stage.activity` row (a null label clears the line). */
+  activities: Array<{ taskId: string; label: string | null; at: Date }>;
+  /** When each task's newest running stage run started. */
+  running: Array<{ taskId: string; startedAt: Date }>;
 }
 
 /** One change past a sequence number: a task as it is now, or a task deleted since. */

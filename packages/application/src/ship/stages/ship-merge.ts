@@ -14,7 +14,7 @@ import { messageOf } from "@application/shared/github.ts";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import { pushBranch } from "./deliver.ts";
 import { failureGist } from "@hardness/domain/ship";
-import { type FixDeps, escalated, headOfWorktree, pushStop, resetTo, showPushed, subContext } from "./ship-fixes.ts";
+import { type CheckProgress, type FixDeps, activityLine, escalated, headOfWorktree, pushStop, resetTo, showPushed, subContext } from "./ship-fixes.ts";
 import { gatherPr } from "@application/review/stages/pr-review.ts";
 
 const SHA = /^[0-9a-f]{40,64}$/;
@@ -43,7 +43,22 @@ export type MergeOutcome =
 
 /** Merges `input.base` into the card's branch, resolving any conflict with the `addressing` pack; see the file's head. */
 export async function mergeRound(deps: FixDeps, context: StageContext, input: MergeInput): Promise<MergeOutcome> {
+  const line = activityLine(context);
+  try {
+    return await merge(deps, context, input, line);
+  } finally {
+    // Whatever the outcome: the line says what runs now, and the round is over.
+    await line.done();
+  }
+}
+
+/** Where a merge round's check runs, as the card's line names it. */
+const CHECKED_ON = { change: "the merged tree", also: "the branch" } as const;
+
+async function merge(deps: FixDeps, context: StageContext, input: MergeInput, line: ReturnType<typeof activityLine>): Promise<MergeOutcome> {
   const { task } = context;
+  const say = (what: string) => line.say(`Merging ${input.base.name}: ${what}`);
+  const progress: CheckProgress = ({ check, on, i, n }) => say(`${check} on ${on === "base" ? input.base.name : CHECKED_ON[on]} (${i} of ${n})`);
   const wt = task.worktreePath;
   const branch = task.branch;
   if (!wt || !branch) return { ok: false, result: escalated("the task has no worktree to merge in") };
@@ -163,6 +178,7 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
     // Markers in a manifest or lockfile break the machine's install before the pack begins (DISC-53: packages/ui/package.json, `yarn install
     // --immutable`); the pack then resolves text without the dependencies, and the checks below install on the resolved tree.
     const installBreaks = conflicted.some(installReads);
+    await say(`resolving conflicts in ${conflicted[0]}${conflicted.length > 1 ? `, +${conflicted.length - 1} more` : ""}`);
     const asked = await askPack("resolution", body, `merge-${input.label}`, installBreaks, `the conflicts with ${input.base.name} could not be resolved`, conflicted);
     if (asked) return stop(asked);
 
@@ -205,6 +221,7 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
       failures.slice(0, 4000),
       ...(verify.length > 0 ? [`Checks to run before the commit:\n${verify.join("\n")}`] : []),
     ].join("\n\n");
+    await say(`fixing what the merge broke (round ${round} of ${MERGE_REPAIR_ROUNDS})`);
     const asked = await askPack("merge-fix", body, `merge-fix-${input.label}${round > 1 ? `-${round}` : ""}`, false, `the checks failed after merging ${input.base.name} and the pack could not fix them`, conflicted);
     if (asked) return { stop: asked };
     const after = await headOfWorktree(deps.git, run, work);
@@ -225,7 +242,7 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
     if (remade.code !== 0 || !SHA.test(head)) return { stop: escalated(`the merge commit could not be made: ${postable((remade.stderr || remade.stdout).trim(), 300)}`) };
     await git("update-ref", `refs/heads/${branch}`, head);
     await git("reset", "--hard", "--quiet", head);
-    const again = await deps.loop.checks!(subContext(ctxWork, `merge-checks-${input.label}-${round + 1}`), before, input.base.sha);
+    const again = await deps.loop.checks!(subContext(ctxWork, `merge-checks-${input.label}-${round + 1}`), before, input.base.sha, progress);
     return { final: head, checked: again };
   };
 
@@ -241,7 +258,7 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
   // The project's checks run on exactly what will be pushed.
   // A red check is asked again on the base's own tip and on the branch's head from before the merge: a failure either already had is not the
   // merge's (the base red without this card, or the card's own, which CI watch sends back to Build), so the merge ships and only what it broke stops it.
-  let checked = deps.loop.checks ? await deps.loop.checks(subContext(ctxWork, `merge-checks-${input.label}`), before, input.base.sha) : null;
+  let checked = deps.loop.checks ? await deps.loop.checks(subContext(ctxWork, `merge-checks-${input.label}`), before, input.base.sha, progress) : null;
   if (!checked) return stop(escalated("no checks runner is wired to prove the merge"));
   // A failure only the merged tree has (DISC-53: develop's audit change to a router the card moved into a lambda, develop's new /docs route
   // against the card's route test) gets up to MERGE_REPAIR_ROUNDS more rounds: the pack sees the failures and may edit the conflicted files and the files the card's

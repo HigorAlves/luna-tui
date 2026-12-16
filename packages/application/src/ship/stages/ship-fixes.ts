@@ -50,6 +50,29 @@ export type LoopPack = "pr_reply" | "addressing" | "verifying" | "ci_watch";
 /** What a sub-run is handed: the ship context for pr_reply; for the others the extra the pack reads. */
 export type LoopExtra = ShipContext | { threads?: ThreadsContext; baseCommit?: string; /** verifying in a fix round: the run checks only this fix. */ fixDelta?: { base: string; request: string }; ci?: CiContext; /** false: no install before the run (`AgentExtra.install`). */ install?: false };
 
+/** One check as it starts, for the card's activity line. */
+export type CheckProgress = (step: { check: string; on: "change" | "base" | "also"; i: number; n: number }) => Promise<void>;
+
+/** The longest the card's activity line may be. */
+const ACTIVITY_CAP = 160;
+
+/** The card's activity line (`stage.activity`): `say` sets it, `done` clears it once something was said. Every label is flattened and capped, as a post is. */
+export function activityLine(context: StageContext): { say: (label: string) => Promise<void>; done: () => Promise<void> } {
+  let said = false;
+  const emit = async (label: string | null) => void (await context.emit?.("stage.activity", { label }).catch(() => {}));
+  return {
+    say: async (label) => {
+      said = true;
+      await emit(postable(label, ACTIVITY_CAP));
+    },
+    done: async () => {
+      if (!said) return;
+      said = false;
+      await emit(null);
+    },
+  };
+}
+
 /** What the review loop needs beyond the monitor's own: the decisions, the packs and the project's checks. */
 export interface ReviewLoop {
   /** Bound late, once PackRuns exists; null answers nothing (every decision then goes to a person). */
@@ -57,8 +80,9 @@ export interface ReviewLoop {
   runPack: (pack: LoopPack, context: StageContext, extra: LoopExtra) => Promise<StageResult>;
   /** The project's checks over what changed since `since` (a commit): a verifying run with no review pack. Absent, no fix is trusted.
    *  A red check is asked again on `base` (a commit the machine read; by default where the branch left the repository's), and red there too is noted in `redOnBase`;
-   *  with a `base` given (a merge round), on `since` too, so a failure the branch already had is not the merge's. */
-  checks?: (context: StageContext, since: string, base?: string) => Promise<StageResult>;
+   *  with a `base` given (a merge round), on `since` too, so a failure the branch already had is not the merge's. `progress` hears of each check as it starts:
+   *  on the change, on `base`, or on `since` (`also`), the i-th of n. */
+  checks?: (context: StageContext, since: string, base?: string, progress?: CheckProgress) => Promise<StageResult>;
   /** A fresh clone of the card's clone at the PR's head, where a fix is made; absent, the fix runs in the card's own folder. */
   fresh?: {
     make: (cardPath: string, branch: string, runId: string) => Promise<{ path: string; commit: string }>;

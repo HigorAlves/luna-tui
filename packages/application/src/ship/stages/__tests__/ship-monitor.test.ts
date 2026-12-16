@@ -117,6 +117,9 @@ function setup(
   return { run: () => shipMonitor(deps)(context, REF), github, slept, notes, emitted, advance: (ms: number) => void (clock += ms) };
 }
 
+/** The card's activity lines, in order: a label, or null when a round cleared it. */
+const activityOf = (emitted: Array<[string, Record<string, unknown>]>) => emitted.filter(([kind]) => kind === "stage.activity").map(([, payload]) => payload.label);
+
 /** A fake whose only answers are the ones the default CODEOWNERS reader and a one-poll merge need. */
 function fakeGitHubFrom(fileAtRef: (slug: string, ref: string, path: string) => Promise<string | null>) {
   return fakeGitHub({ fileAtRef, prMerged: async () => open, prFacts: async () => node(), prHeadSha: async () => HEAD, prActivity: async () => [], prFiles: async () => [], mergePr: async () => ({ merged: true as const, sha: null }) });
@@ -834,6 +837,13 @@ describe("a review is one piece of work", () => {
     expect(cursor.reads).toBe(3);
   });
 
+  it("says on the card that it fixes the review's comments, and clears the line when the round ends", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request" }, addressed: addressedFor(["T1", "T2"]), changedFiles: "src/f1.ts\nsrc/f2.ts\n" });
+    const { run, emitted } = review(world, { prThreads: async () => [threadFor(1), threadFor(2)], prFiles: async () => [{ path: "src/f1.ts" }, { path: "src/f2.ts" }] as never }, [inReview(1), inReview(2)]);
+    await run();
+    expect(activityOf(emitted)).toEqual(["Fixing 2 review comments", null]);
+  });
+
   it("runs in_place when every request of the review is in_place", async () => {
     const world = loopWorld({ choices: { comment_intent: "change_request" }, addressed: addressedFor(["T1", "T2"]), changedFiles: "src/f1.ts\nsrc/f2.ts\n" });
     const { run } = review(world, { prThreads: async () => [threadFor(1), threadFor(2)], prFiles: async () => [{ path: "src/f1.ts" }, { path: "src/f2.ts" }] as never }, [inReview(1), inReview(2)]);
@@ -879,6 +889,12 @@ describe("a review is one piece of work", () => {
       expect(posted()).toEqual([["replyToThread", "o/a", "T1", "Done in the new plan: T1."], ["replyToThread", "o/a", "T2", "Done in the new plan: T2."]]);
       expect(world.decide.mock.calls).toHaveLength(judged);
       expect((await cursorOf()).threads).toMatchObject({ T1: { replies: 1 }, T2: { replies: 1 } });
+    });
+
+    it("says on the card that it answers the comments, and clears the line when the round ends", async () => {
+      const { back } = await replanned(["T1", "T2"]);
+      await back.run();
+      expect(activityOf(back.emitted)).toEqual(["Answering 2 review comments", null]);
     });
 
     it("stops for a person, once, naming the comments an answer left out", async () => {
@@ -1355,6 +1371,13 @@ describe("the review loop: CI and conflicts", () => {
     expect(calls(github, "replyToThread")).toEqual([]);
   });
 
+  it("says on the card which failed job it fixes, and clears the line when the round ends", async () => {
+    const world = ciWorld({ verdict: "fixable", summary: "the lint step fails", findings: [{ title: "no-unused", body: "x is unused" }] });
+    const { run, emitted } = review(world, redPr(), []);
+    await run();
+    expect(activityOf(emitted)).toEqual(["Fixing CI: build", null]);
+  });
+
   it("re-runs a flake once; the same red again goes to a person", async () => {
     const world = ciWorld({ verdict: "flake", summary: "a timeout" });
     let run = 77;
@@ -1399,6 +1422,13 @@ describe("the review loop: CI and conflicts", () => {
     expect(world.pushes()).toEqual([["push", `--force-with-lease=refs/heads/hardness/t1:${HEAD}`, "-u", "origin", "hardness/t1"]]);
     expect(world.saved[0]).toMatchObject({ commitSha: "f".repeat(40) });
     expect((await loadCursor(stateDir, "t1"))!.rebases).toBe(1);
+  });
+
+  it("says on the card that it rebases onto the PR's base, and clears the line when the round ends", async () => {
+    const world = loopWorld();
+    const { run, emitted } = review(world, { prFacts: async () => node({ mergeable: "CONFLICTING" }), prMerged: async () => open }, []);
+    await run();
+    expect(activityOf(emitted)).toEqual(["Rebasing onto main", null]);
   });
 
   it("rebases onto the default branch GitHub names when no rebase is injected, not the one the user's checkout is on", async () => {

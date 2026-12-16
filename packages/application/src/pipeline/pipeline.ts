@@ -1209,6 +1209,8 @@ export class Pipeline {
     };
     const [approvals, slices, rated] = [by(cards.approvals), by(cards.slices), by(cards.rated)];
     const watched = new Map(cards.watches.map((watch) => [watch.taskId, watch.checks]));
+    const activities = new Map(cards.activities.map((row) => [row.taskId, row]));
+    const running = new Map(cards.running.map((row) => [row.taskId, row.startedAt]));
     const built = new Set(cards.built);
     const known = new Map(cards.tasks.map((task) => [task.id, task]));
     const out = new Map<string, TaskGlance>(
@@ -1225,8 +1227,10 @@ export class Pipeline {
               pack: task.sha !== null && task.media !== null ? { sha: task.sha, media: task.media, files: task.files } : null,
               checks: watched.get(id) ?? null,
               rated: new Set((rated.get(id) ?? []).map((row) => row.sha)),
+              activity: activities.get(id) ?? null,
+              running: running.get(id) ?? null,
             })
-          : { criteriaDone: 0, criteriaTotal: 0, buildPhase: null, evidenceSummary: null, evidenceThumbs: [], failedCheck: null };
+          : { criteriaDone: 0, criteriaTotal: 0, buildPhase: null, activity: null, evidenceSummary: null, evidenceThumbs: [], failedCheck: null };
         return [id, { lastRun: null, gate: null, hold: null, plan: plans.get(id) ?? NO_PLAN, refs: refs.get(id) ?? NO_REFS, card }];
       }),
     );

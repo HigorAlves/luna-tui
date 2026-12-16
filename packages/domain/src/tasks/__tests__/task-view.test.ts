@@ -1,7 +1,7 @@
 import type { TaskReports } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { criteriaStatusOf, enginesViewOf, planViewOf, questionsViewOf, testsViewOf } from "../task-view.ts";
+import { type CardInput, cardFactsOf, criteriaStatusOf, enginesViewOf, planViewOf, questionsViewOf, testsViewOf } from "../task-view.ts";
 import type { ApprovalRow, StageRunRow } from "../task.ts";
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 9, minute));
@@ -166,5 +166,26 @@ describe("a task's engines", () => {
 
   it("show a pack the task only has an override for, with no runs", () => {
     expect(enginesViewOf([], { verifying: "claude:opus" }, {})).toMatchObject([{ pack: "verifying", stage: "Verify", chosen: "claude:opus", ranOn: null, modelId: null, effort: null, runs: 0, costUsd: 0, turns: 0 }]);
+  });
+});
+
+describe("a card's activity", () => {
+  const card = (over: Partial<CardInput>): CardInput => ({ taskId: "t", criteria: [], approvals: [], verdicts: null, built: false, slices: [], pack: null, checks: null, rated: new Set(), activity: null, running: null, ...over });
+
+  it("is the newest line the running stage said since it started", () => {
+    expect(cardFactsOf(card({ running: at(1), activity: { label: "Merging main: lint on the merged tree (1 of 3)", at: at(4) } })).activity).toEqual({ label: "Merging main: lint on the merged tree (1 of 3)", at: at(4).toISOString() });
+  });
+
+  it("is null when the line is older than the running stage's start: an earlier run said it", () => {
+    expect(cardFactsOf(card({ running: at(5), activity: { label: "Rebasing onto main", at: at(4) } })).activity).toBeNull();
+  });
+
+  it("is null when no stage runs, whatever the last line said", () => {
+    expect(cardFactsOf(card({ running: null, activity: { label: "Rebasing onto main", at: at(4) } })).activity).toBeNull();
+  });
+
+  it("is null when the newest line cleared it", () => {
+    expect(cardFactsOf(card({ running: at(1), activity: { label: null, at: at(4) } })).activity).toBeNull();
+    expect(cardFactsOf(card({ running: at(1), activity: null })).activity).toBeNull();
   });
 });

@@ -125,6 +125,8 @@ export interface VerifyDeps {
   decide?: Decide | null;
   /** The tests commit's files whose change since is formatting alone (the repo's formatter reflowed them): the review's findings on them are dropped. */
   reformattedTests?: (worktreePath: string, testsCommit: string) => Promise<string[]>;
+  /** Hears of each check as it starts: on the change, or a failing one asked again on the base or on `baseline.also`, the i-th of n (a merge round's card line). */
+  progress?: (step: { check: string; on: "change" | "base" | "also"; i: number; n: number }) => Promise<void>;
   /** How long the repository's checks may run in all, from the card's approvals; default: CHECKS_TIMEOUT_MS times the card's size factor. */
   checksBudgetMs?: (approvals: StageContext["approvals"]) => number;
 }
@@ -517,7 +519,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       if (why) reusedOf.set(name, why);
     }
     try {
-      for (const { name, cmd, argv, secrets: declaredSecrets } of commands) {
+      for (const [index, { name, cmd, argv, secrets: declaredSecrets }] of commands.entries()) {
         const kept = reusedOf.get(name);
         if (kept) {
           log.push(`$ ${cmd}\n(kept: ${kept})\n`);
@@ -539,6 +541,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           result = { code: 1, stdout: "", stderr: `skipped: the ${budgetSaid} checks budget ran out` };
           timedOut = true;
         } else {
+          await deps.progress?.({ check: name, on: "change", i: index + 1, n: commands.length }).catch(() => {});
           const runOnce = (share?: { cpu: number; memory: number }) =>
             pass.exec(argv[0]!, argv.slice(1), {
               cwd,
@@ -708,7 +711,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           const commits = [base, ...(also && SHA.test(also) && also !== base ? [also] : [])];
           const clones = new Map<string, { path: string }>();
           try {
-            for (const r of failed) {
+            for (const [index, r] of failed.entries()) {
               const attempt = attempts.get(r.name ?? "");
               if (!attempt || attempt.timedOut) continue;
               const files = failingTestFiles(attempt.text);
@@ -729,6 +732,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
                 let started = Date.now();
                 if (!stillFresh(answer)) {
                   answer = undefined;
+                  await deps.progress?.({ check: r.name ?? "", on: commit === base ? "base" : "also", i: index + 1, n: failed.length }).catch(() => {});
                   let ran: ExecResult;
                   try {
                     let clone = clones.get(commit);

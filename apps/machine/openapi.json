@@ -8296,6 +8296,28 @@
             ],
             "description": "Where Build stands in the plan, once a Build run exists; null before, or without a plan"
           },
+          "activity": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "description": "One plain line, at most 160 characters",
+                "example": "Merging develop: lint on the merged tree (2 of 5)"
+              },
+              "at": {
+                "type": "string",
+                "description": "When the stage said it (ISO)"
+              }
+            },
+            "required": [
+              "label",
+              "at"
+            ],
+            "description": "What the running stage does now (the ship watch's merge, rebase or fix); null when no stage runs, or when the running stage has said nothing since it started"
+          },
           "evidenceSummary": {
             "type": [
               "object",
@@ -8706,6 +8728,7 @@
           "criteriaDone",
           "criteriaTotal",
           "buildPhase",
+          "activity",
           "evidenceSummary",
           "evidenceThumbs",
           "failedCheck",
