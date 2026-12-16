@@ -1,5 +1,6 @@
 // Posting replies on review threads and resolving them: the address route's delivery and the re-review's post both end here.
 import { type GitHub, messageOf } from "@application/shared/github.ts";
+import { withoutCategory } from "@hardness/domain/shared";
 
 export type FollowedUp = { ok: true; replied: number; resolved: number; skipped: string[] } | { ok: false; error: string; replied: number; resolved: number; skipped: string[] };
 
@@ -14,7 +15,7 @@ export async function followUp(github: GitHub, slug: string, replies: Array<{ th
       continue;
     }
     try {
-      await github.replyToThread(slug, reply.threadId, reply.body);
+      await github.replyToThread(slug, reply.threadId, withoutCategory(reply.body));
     } catch (error) {
       return { ok: false, error: `reply to thread ${reply.threadId} failed: ${messageOf(error)}`, replied, resolved, skipped };
     }

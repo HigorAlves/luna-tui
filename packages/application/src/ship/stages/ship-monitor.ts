@@ -11,7 +11,7 @@ import { BY_HAND, TRUSTED, awaitingAnswer, isTrustedComment, noReplyReason } fro
 import { PrReplyAnswer, type EvidencePack, type Risk, type ShipContext, type ShipEventClass, type TaskState, eventClassOf } from "@hardness/contracts";
 
 import { type GitPort, type RebaseResult } from "@application/shared/ports/git.ts";
-import { HOST_GIT, isBranchName, isTrustedBot, readableComment } from "@hardness/domain/shared";
+import { HOST_GIT, isBranchName, isTrustedBot, readableComment, withoutCategory } from "@hardness/domain/shared";
 import { mergeRound } from "./ship-merge.ts";
 import type { ProcessPort } from "@application/shared/ports/process.ts";
 
@@ -519,7 +519,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         const drafted = read;
         if (!drafted?.success) return { result: escalated(`a question needs a person: no usable answer was drafted: ${quoted(thread)}`, "other", { fault: "unknown", options: [BY_HAND] }) };
         if (carriesSecret(drafted.data.reply)) return { result: escalated(SECRET_REASON, "other", { fault: "unknown", options: [BY_HAND] }) };
-        const text = postable(drafted.data.reply);
+        const text = postable(withoutCategory(drafted.data.reply));
         if (drafted.data.confidence < REPLY_MIN_CONFIDENCE || !text) return { result: escalated(`a question needs a person: the drafted answer is not confident enough: ${quoted(thread)}`, "other", { fault: "unknown", options: [BY_HAND] }) };
         try {
           // A reply never resolves the thread: the reviewer does.

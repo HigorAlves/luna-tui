@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import { archivedNotice, questionsComment } from "@domain/pipeline/notices.ts";
-import { carriesSecret, flattenLinks, postable, postableKeeping } from "../postable.ts";
+import { carriesSecret, flattenLinks, postable, postableKeeping, withoutCategory } from "../postable.ts";
+
+describe("withoutCategory", () => {
+  it("drops the review category a model put in front of a reply: the reviewer reads the answer, not the triage", () => {
+    expect(withoutCategory("ACTION. Already fixed in 2aa282c.")).toBe("Already fixed in 2aa282c.");
+    expect(withoutCategory("\nNITPICK: Fixed in abc1234.")).toBe("Fixed in abc1234.");
+    expect(withoutCategory("**QUESTION** - It runs at startup.")).toBe("It runs at startup.");
+    expect(withoutCategory("DISAGREE — the current code holds.")).toBe("the current code holds.");
+  });
+
+  it("keeps a reply that only uses the word inside the text", () => {
+    expect(withoutCategory("Done: the ACTION. constant moved.")).toBe("Done: the ACTION. constant moved.");
+    expect(withoutCategory("Actionable items are listed.")).toBe("Actionable items are listed.");
+  });
+});
 
 describe("postable", () => {
   it("never leaves a body that is only /ship: that comment is the release approval, and the machine's words are not one", () => {

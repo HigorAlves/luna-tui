@@ -16,6 +16,9 @@ export const postable = (text: string, cap = REPLY_CAP): string => {
   return isShipCommand(out) ? `\`${out}\`` : out;
 };
 
+/** A reply without the review category a model put in front of it (`ACTION.`, `**NITPICK**:`): the category is the machine's triage of the thread, not words for the reviewer. */
+export const withoutCategory = (text: string): string => text.replace(/^\s*(?:\*\*|__)?(?:ACTION|QUESTION|NITPICK|DISAGREE)(?:\*\*|__)?\s*[.:\-–—]\s*/, "").trimStart();
+
 /** A Markdown image is dropped and a link keeps its address in the open (`[label](url)` becomes `label (url)`): GitHub would render
  *  both, and a model's or a stranger's text does not get a clickable label that hides where it goes. Bounded, so no run backtracks.
  *  This is the tidy reading of the common shapes; `safe()` breaks whatever link syntax is left (a label over two lines, nested brackets). */
