@@ -151,6 +151,8 @@ export interface CardRows {
   watches: Array<{ taskId: string; checks: unknown }>;
   /** Each task's newest `stage.activity` row (a null label clears the line). */
   activities: Array<{ taskId: string; label: string | null; at: Date }>;
+  /** Each task's newest `stage.ship_waiting` row: what its Ship watch waits for. */
+  shipWaits: Array<{ taskId: string; ready: boolean; why: string; at: Date }>;
   /** When each task's newest running stage run started. */
   running: Array<{ taskId: string; startedAt: Date }>;
 }

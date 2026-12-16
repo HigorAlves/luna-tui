@@ -223,6 +223,24 @@ describe("a task's references", () => {
     expect(await activity()).toBeNull();
   });
 
+  it("say what the Ship watch waits for, only while the card is in Ship and the running watch said it", async () => {
+    const t = await w.ticket();
+    const wait = async () => {
+      const listed = (await w.call("GET", "/tasks")).body.find((row: { id: string }) => row.id === t.id).shipWait;
+      expect((await w.task(t.id)).shipWait).toEqual(listed);
+      return listed;
+    };
+    await db.query("update tasks set state = 'awaiting_ship' where id = $1", [t.id]);
+    await db.query("insert into stage_runs (task_id, stage, attempt, status, started_at) values ($1, 'awaiting_ship', 1, 'running', now() - interval '1 minute')", [t.id]);
+    expect(await wait()).toBeNull();
+    await event(t.id, "stage.ship_waiting", { ready: false, why: "CI is pending" });
+    expect(await wait()).toMatchObject({ ready: false, why: "CI is pending" });
+    await event(t.id, "stage.ship_waiting", { ready: true, why: "ready; auto-merge is off, so a person merges it" });
+    expect(await wait()).toMatchObject({ ready: true, why: "ready; auto-merge is off, so a person merges it" });
+    await db.query("update tasks set state = 'shipping' where id = $1", [t.id]);
+    expect(await wait()).toBeNull();
+  });
+
   it("answer the list with the same queries for 1 task as for 50, card facts included", async () => {
     const make = async () => {
       const t = await w.ticket({ criteria: ["c1"] });

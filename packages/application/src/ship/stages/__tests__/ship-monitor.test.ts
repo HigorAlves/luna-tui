@@ -141,7 +141,7 @@ describe("the release question (ship approval) after readiness", () => {
     expect(detail.checklist).toHaveLength(13);
     expect(detail.checklist.every((i) => i.ok)).toBe(true);
     expect(detail.evidence).toMatchObject({ commitSha: HEAD, risk: "high" });
-    expect(emitted.map(([kind]) => kind)).toEqual(["ship.ready", "ship.approval_needed"]);
+    expect(emitted.map(([kind]) => kind).filter((kind) => kind !== "stage.ship_waiting")).toEqual(["ship.ready", "ship.approval_needed"]);
   });
 
   it("never before readiness: a red CI keeps the watch waiting and opens nothing", async () => {
@@ -247,7 +247,21 @@ describe("the ship monitor", () => {
     let polls = 0;
     const { run, emitted } = setup({ prMerged: async () => (++polls < 3 ? open : merged) });
     await run();
-    expect(emitted).toEqual([["ship.ready", {}], ["ship.approval_needed", {}]]);
+    expect(emitted.filter(([kind]) => kind !== "stage.ship_waiting")).toEqual([["ship.ready", {}], ["ship.approval_needed", {}]]);
+  });
+
+  it("tells the card it is ready and a person merges, once while that holds", async () => {
+    let polls = 0;
+    const { run, emitted } = setup({ prMerged: async () => (++polls < 4 ? open : merged) });
+    await run();
+    expect(emitted.filter(([kind]) => kind === "stage.ship_waiting")).toEqual([["stage.ship_waiting", { ready: true, why: expect.stringContaining("a person merges it") }]]);
+  });
+
+  it("tells the card what it waits for while the PR is not ready", async () => {
+    let polls = 0;
+    const { run, emitted } = setup({ prFacts: async () => node({ isDraft: true }), prMerged: async () => (++polls < 3 ? open : merged) });
+    await run();
+    expect(emitted.filter(([kind]) => kind === "stage.ship_waiting")).toEqual([["stage.ship_waiting", { ready: false, why: expect.stringContaining("draft") }]]);
   });
 
   it("says neither when the machine merges at once", async () => {

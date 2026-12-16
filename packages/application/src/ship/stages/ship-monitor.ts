@@ -313,6 +313,13 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       await context.note?.(text).catch(() => {});
     };
     const fence = deps.fence ?? new Fence();
+    // What the card says the watch waits for: said again by each watch (an earlier watch's word is not this one's), and only when it changes.
+    let waitSaid: string | null = null;
+    const waiting = async (ready: boolean, why: string) => {
+      if (waitSaid === `${ready}|${why}`) return;
+      waitSaid = `${ready}|${why}`;
+      await context.emit?.("stage.ship_waiting", { ready, why }).catch(() => {});
+    };
     // The card's line for the long work of a poll (a rebase, a fix round); each poll clears it when it ends.
     const line = activityLine(context);
     /** The base of the PR as the poll read it: the branch a conflict's rebase goes onto. */
@@ -1315,15 +1322,19 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
           };
         } else if (!readiness.ready) {
           const text = blockersText(readiness.blockers);
+          await waiting(false, text);
           if (text !== cursor.lastBlockers) {
             cursor.lastBlockers = text;
             await note(`waiting: ${text}`);
           }
-        } else if (cursor.lastBlockers !== readiness.reason) {
-          cursor.lastBlockers = readiness.reason;
+        } else {
           // Ready, but not for the machine to merge: a person has to.
-          await context.emit?.("ship.approval_needed", {}).catch(() => {});
-          await note(readiness.reason);
+          await waiting(true, readiness.reason);
+          if (cursor.lastBlockers !== readiness.reason) {
+            cursor.lastBlockers = readiness.reason;
+            await context.emit?.("ship.approval_needed", {}).catch(() => {});
+            await note(readiness.reason);
+          }
         }
         await saveCursor(deps.stateDir, task.id, cursor);
       }

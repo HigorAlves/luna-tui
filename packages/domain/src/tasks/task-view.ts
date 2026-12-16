@@ -232,6 +232,10 @@ export interface CardInput {
   running: Date | null;
   /** Whether the card is in Build now (`implementing`). */
   building: boolean;
+  /** Whether the card's PR is in the Ship watch now (`awaiting_ship`). */
+  shipping: boolean;
+  /** The newest `stage.ship_waiting` row: what the watch waits for; null when there is none. */
+  shipWait: { ready: boolean; why: string; at: Date } | null;
 }
 
 /** The facts the board's card shows, by the same rules as the detail: `criteriaStatus` counts the criteria (done = verdict `pass`), the plan's steps and the slice rows say where Build is, and `evidence.feedback` is the only record of a pack being seen. */
@@ -249,6 +253,8 @@ export function cardFactsOf(rows: CardInput): TaskCardFacts {
     // Only while the card builds: after Build, a plan approved again (a re-plan for review comments) starts the count over, and "0/9" would read as work left undone.
     buildPhase: rows.building && rows.built && steps.length > 0 ? { n, of: steps.length, name: on?.title ?? on?.slice ?? steps[Math.min(n, steps.length - 1)]!.description } : null,
     activity: activityOf(rows.activity, rows.running),
+    // The watch says it again at each start, so a row older than the running watch is an earlier watch's.
+    shipWait: rows.shipping && rows.shipWait && rows.running && rows.shipWait.at >= rows.running ? { ready: rows.shipWait.ready, why: rows.shipWait.why, at: rows.shipWait.at.toISOString() } : null,
     evidenceSummary: rows.pack ? { count: rows.pack.media, seen: rows.rated.has(rows.pack.sha.slice(0, 7)) } : null,
     evidenceThumbs: rows.pack ? thumbsOf(rows.taskId, rows.pack) : [],
     failedCheck: firstFailed(rows.checks),
