@@ -277,6 +277,15 @@ export async function headOfWorktree(host: Pick<GitPort, "at">, run: GitExec, wo
   return SHA.test(sha) ? sha : null;
 }
 
+/**
+ * Whether the PR's head on GitHub is the card's own: its head, or a commit already in its history, when the card committed after its last push. Only a
+ * head the card does not hold is somebody else's push (DISCOVER-306: the card's own push from hours before read as "someone pushed to the PR").
+ */
+export async function prHeadIsOurs(host: Pick<GitPort, "at">, run: GitExec, worktreePath: string, remote: string, head: string): Promise<boolean> {
+  if (remote === head) return true;
+  return (await run("git", [...HOST_GIT, ...host.at(worktreePath), "merge-base", "--is-ancestor", remote, head])).code === 0;
+}
+
 /** The pack after a change at `sha`: stamped with it, the sentence appended, saved and published (section and comment) through `publishAndReady`, the one publisher: the pack check, the head check, the media gate and the record of a person's edit hold here too. */
 export async function restampPack(
   deps: Pick<FixDeps, "github" | "evidence" | "stateDir">,
@@ -400,7 +409,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   const before = await headOfWorktree(deps.git, run, wt);
   if (!before) return { ok: false, result: escalated("the worktree's head could not be read") };
   const remote = await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
-  if (remote && remote !== before) return { ok: false, result: escalated(`someone pushed to the PR (${remote.slice(0, 7)}); the fix would start from an old head`, "head_moved", { options: ["run the watch again: the review is read again at the PR's new head"] }) };
+  if (remote && !(await prHeadIsOurs(deps.git, run, wt, remote, before))) return { ok: false, result: escalated(`someone pushed to the PR (${remote.slice(0, 7)}); the fix would start from an old head`, "head_moved", { options: ["run the watch again: the review is read again at the PR's new head"] }) };
   // The fix is made on a fresh clone at the head the PR has, never in the folder Build or an earlier fix used.
   const fresh = deps.loop.fresh ? await deps.loop.fresh.make(wt, branch, `${context.runId}-fix-${input.label}`) : null;
   const work = fresh?.path ?? wt;
@@ -488,7 +497,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   const tip = await run("git", [...HOST_GIT, ...deps.git.at(work), "rev-parse", `refs/heads/${branch}`]);
   if (onBranch.stdout.trim() !== `refs/heads/${branch}` || tip.stdout.trim() !== after) return stop(escalated("the branch ref is not the checked commit; nothing was pushed"));
   const remoteNow = await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
-  if (remoteNow && remoteNow !== before) return stop(escalated(`someone pushed to the PR (${remoteNow.slice(0, 7)}) while the fix was checked; nothing was pushed`, "head_moved", { options: ["run the watch again: the review is read again at the PR's new head"] }));
+  if (remoteNow && remoteNow !== remote && !(await prHeadIsOurs(deps.git, run, wt, remoteNow, before))) return stop(escalated(`someone pushed to the PR (${remoteNow.slice(0, 7)}) while the fix was checked; nothing was pushed`, "head_moved", { options: ["run the watch again: the review is read again at the PR's new head"] }));
   if (fresh) {
     const back = await deps.loop.fresh!.bringBack(wt, fresh.path, branch, before);
     if (!back.ok) return stop(escalated(`what the fix committed could not be brought back to the card: ${postable(back.reason ?? "unknown", 300)}; nothing was pushed`));

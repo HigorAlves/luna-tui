@@ -14,7 +14,7 @@ import { messageOf } from "@application/shared/github.ts";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import { pushBranch } from "./deliver.ts";
 import { failureGist } from "@hardness/domain/ship";
-import { type CheckProgress, type FixDeps, activityLine, escalated, headOfWorktree, pushStop, resetTo, showPushed, subContext } from "./ship-fixes.ts";
+import { type CheckProgress, type FixDeps, activityLine, escalated, headOfWorktree, prHeadIsOurs, pushStop, resetTo, showPushed, subContext } from "./ship-fixes.ts";
 import { gatherPr } from "@application/review/stages/pr-review.ts";
 
 const SHA = /^[0-9a-f]{40,64}$/;
@@ -67,7 +67,7 @@ async function merge(deps: FixDeps, context: StageContext, input: MergeInput, li
   const before = await headOfWorktree(deps.git, run, wt);
   if (!before) return { ok: false, result: escalated("the worktree's head could not be read") };
   const remote = input.number === null ? null : await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
-  if (remote && remote !== before) return { ok: false, result: escalated(`someone pushed to the PR (${remote.slice(0, 7)}); the merge would start from an old head`, "head_moved") };
+  if (remote && !(await prHeadIsOurs(deps.git, run, wt, remote, before))) return { ok: false, result: escalated(`someone pushed to the PR (${remote.slice(0, 7)}); the merge would start from an old head`, "head_moved") };
 
   const fresh = deps.loop.fresh ? await deps.loop.fresh.make(wt, branch, `${context.runId}-merge-${input.label}`) : null;
   const work = fresh?.path ?? wt;
@@ -278,7 +278,7 @@ async function merge(deps: FixDeps, context: StageContext, input: MergeInput, li
   if (checked.outcome !== "pass") return stop(escalated(`the checks failed after merging ${input.base.name}${rounds > 0 ? ` and ${rounds} round${rounds === 1 ? "" : "s"} with the pack did not fix them` : ""}: ${failureGist(String(checked.detail?.error ?? checked.detail?.reason ?? checked.detail?.summary ?? checked.outcome), 300)}`, "other", { findings: checked.detail?.findings ?? checked.findings ?? [] }));
 
   const remoteNow = input.number === null ? null : await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
-  if (remoteNow && remoteNow !== before) return stop(escalated(`someone pushed to the PR (${remoteNow.slice(0, 7)}) while the merge was checked; nothing was pushed`, "head_moved"));
+  if (remoteNow && remoteNow !== remote && !(await prHeadIsOurs(deps.git, run, wt, remoteNow, before))) return stop(escalated(`someone pushed to the PR (${remoteNow.slice(0, 7)}) while the merge was checked; nothing was pushed`, "head_moved"));
   if (fresh) {
     const back = await deps.loop.fresh!.bringBack(wt, fresh.path, branch, before);
     if (!back.ok) return stop(escalated(`the merge could not be brought back to the card: ${postable(back.reason ?? "unknown", 300)}; nothing was pushed`));

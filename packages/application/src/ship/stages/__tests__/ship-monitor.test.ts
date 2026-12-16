@@ -671,6 +671,8 @@ function loopWorld(over: { fresh?: boolean; choices?: Record<string, string>; co
       head = a[3]!;
       return out();
     }
+    // A head pushed by someone else ("d…") is a commit the card does not hold: git says it is no ancestor.
+    if (a[0] === "merge-base" && a[1] === "--is-ancestor" && a[2] === "d".repeat(40)) return { code: 1, stdout: "", stderr: "" };
     if (a[0] === "diff" && a.includes("--name-only")) return out((over.changedFiles ?? "src/export.ts\n").split("\n").filter(Boolean).join("\0"));
     if (a[0] === "diff" && a.includes("--numstat")) return out((over.numstat ?? "3\t1\tsrc/export.ts\n").split("\n").filter(Boolean).join("\0"));
     return out();

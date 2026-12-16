@@ -43,6 +43,8 @@ function setup(over: { addressed?: StageResult; commit?: boolean; checks?: Stage
       head = a[3]!;
       return ok();
     }
+    // A head pushed by someone else is a commit the card does not hold: git says it is no ancestor.
+    if (a[0] === "merge-base" && a[1] === "--is-ancestor" && over.remote && a[2] === over.remote) return { code: 1, stdout: "", stderr: "" };
     if (a[0] === "merge-base") return ok();
     if (a[0] === "diff" && a.includes("--name-only")) return ok((over.names ?? "src/export.ts\nsrc/other.ts\n").split("\n").filter(Boolean).join("\0"));
     if (a[0] === "diff" && a.includes("--numstat")) return ok("");

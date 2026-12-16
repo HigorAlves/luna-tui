@@ -443,4 +443,17 @@ describe("mergeRound: a branch that no longer merges", () => {
     expect(await mergeRound(d, context, input(w))).toMatchObject({ ok: false, result: { detail: { escalation: "head_moved" } } });
     expect(runPack).not.toHaveBeenCalled();
   });
+
+  it("starts when the PR's head is an older commit of the card's own (DISCOVER-306: the card made commits after its last push, nobody else pushed)", async () => {
+    const w = await world("clean");
+    const pushed = w.before;
+    writeFileSync(join(w.workspace.path, "later.md"), "a commit the card made after its push\n");
+    wgit(w.workspace.path, "add", "-A");
+    wgit(w.workspace.path, "commit", "-q", "-m", "card: later work, not pushed yet");
+    const { d, context } = deps(w, null);
+    (d.github.prHeadSha as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(pushed);
+    const out = await mergeRound(d, context, input(w));
+    expect(out.ok).toBe(true);
+    expect(git(w.remote, "log", "-1", "--format=%s", "card")).toMatch(/^Merge/);
+  });
 });
