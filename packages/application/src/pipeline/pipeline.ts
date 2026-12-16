@@ -4403,6 +4403,14 @@ export class Pipeline {
     // Reverted already, on an earlier test change of the same card: a second revert has nothing to undo (git answers "nothing to commit").
     const commit = verifying.outputCommit;
     if ((await this.events(id)).some((e) => e.kind === "tests.reverted" && e.payload.commit === commit)) return null;
+    // A commit not on the card's branch has nothing to undo: a reviewer's commit Verify kept off the branch, or one a rebuilt branch left behind
+    // (DISCOVER-308 escalated on git's "bad object"). Only a sure "not on the branch" skips it; a head git cannot read reverts as before.
+    const head = this.git.headCommit ? await this.git.headCommit(task.worktreePath).catch(() => null) : null;
+    const onBranch = head && this.git.isAncestor ? await this.git.isAncestor(task.worktreePath, commit, head).catch(() => null) : null;
+    if (onBranch === false) {
+      await this.log(id, "tests.revert_skipped", { commit, stageRunId: verifying.id, reason: "the commit is not on the card's branch" });
+      return null;
+    }
     try {
       await this.revertCommit(task.worktreePath, verifying.outputCommit);
       await this.log(id, "tests.reverted", { commit: verifying.outputCommit, stageRunId: verifying.id });

@@ -3148,6 +3148,23 @@ describe("test_change undoes verifying's tests", () => {
     expect(reverted).toEqual(["bbb"]);
   });
 
+  it("skips a commit of verifying's that is not on the card's branch: there is nothing to undo (DISCOVER-308 escalated on git's 'bad object')", async () => {
+    const reverted: string[] = [];
+    const git = { ...gitPort, headCommit: async () => "ccc", isAncestor: async (_wt: string, ancestor: string) => ancestor !== "bbb" };
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, git, revertCommit: async (_wt, sha) => void reverted.push(sha) });
+    stubs.plan(
+      "implementing",
+      { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/wt/x" } },
+      { outcome: "test_change", detail: { request: "wrong test" } },
+    );
+    stubs.plan("verifying", { outcome: "fail", run: { inputCommit: "aaa", outputCommit: "bbb" }, detail: { findings: [] } });
+    const task = await newTask();
+    const after = await startAndApprove(task.id);
+    expect(after.state).toBe("awaiting_approval");
+    expect(reverted).toEqual([]);
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "tests.revert_skipped")?.payload).toMatchObject({ commit: "bbb" });
+  });
+
   it("escalates when the revert fails, instead of sending the task round a loop it cannot win", async () => {
     pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => { throw new Error("conflict in test/cart.test.js"); } });
     stubs.plan(
