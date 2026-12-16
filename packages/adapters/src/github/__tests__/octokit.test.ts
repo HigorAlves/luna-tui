@@ -417,6 +417,20 @@ describe("OctokitGitHub", () => {
     expect(await refused.github.mergePr("o/a", 7)).toEqual({ merged: true, sha: null });
   });
 
+  it("merges a stacked PR through the asynchronous merge endpoint, which GitHub requires for one, at the same head", async () => {
+    const allowed = { allow_squash_merge: true, allow_merge_commit: true, allow_rebase_merge: true };
+    const head = { head: { ref: "task/a", repo: { full_name: "o/a" } } };
+    const stacked = Object.assign(new Error("Merging stacked PRs via this endpoint is not supported. Use the asynchronous merge endpoint instead."), { status: 403 });
+    const ASYNC = "PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge-async";
+    const merged = stub({ "pulls.get": head, "repos.get": allowed, "pulls.merge": stacked, [ASYNC]: { status: "merged", details: { message: "merged", sha: "m".repeat(40) } }, "git.deleteRef": {} });
+    expect(await merged.github.mergePr("o/a", 7, { sha: "abc123", method: "squash" })).toEqual({ merged: true, sha: "m".repeat(40) });
+    expect(merged.calls.find((c) => c[0] === ASYNC)![1]).toMatchObject({ owner: "o", repo: "a", pull_number: 7, sha: "abc123", merge_method: "squash", merge_action: "default" });
+    const queued = stub({ "pulls.get": head, "repos.get": allowed, "pulls.merge": stacked, [ASYNC]: { status: "enqueued", details: { message: "added to the merge queue" } } });
+    expect(await queued.github.mergePr("o/a", 7)).toEqual({ queued: true });
+    const failed = stub({ "pulls.get": head, "repos.get": allowed, "pulls.merge": stacked, [ASYNC]: { status: "failed", details: { message: "Head branch was modified" } } });
+    await expect(failed.github.mergePr("o/a", 7)).rejects.toThrow(/Head branch was modified/);
+  });
+
   it("merges the way the repo allows: squash first, then a merge commit, then rebase", async () => {
     const methodOf = async (settings: Record<string, unknown> | Error) => {
       const { github, calls } = stub({ "pulls.get": { head: { ref: "f", repo: { full_name: "them/a" } } }, "repos.get": settings, "pulls.merge": {} });
