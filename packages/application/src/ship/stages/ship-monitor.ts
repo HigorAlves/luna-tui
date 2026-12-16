@@ -47,6 +47,9 @@ import { type TruthSink, commentIntentTruth, eventClassTruth, fixScopeTruth } fr
 import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, activityLine, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, pushStop, restampPack, selfUnknownStop, subContext, transientStop, transientThrow } from "./ship-fixes.ts";
 
 /** Merge rounds (a conflict the addressing pack resolves) per watch, before a conflict is a person's. */
+/** GitHub's answer to a re-run of a workflow that runs already. */
+const WORKFLOW_RUNNING = /this workflow is already running/i;
+
 export const MERGE_ROUNDS_MAX = 2;
 
 const DAY_MS = 86_400_000;
@@ -845,6 +848,14 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         try {
           await gh.rerunFailedJobs(slug, runIds[0]!);
         } catch (error) {
+          // The workflow runs again already (a re-run someone started, or jobs still running): the watch waits for its answer, and this re-run is not spent
+          // (DISCOVER-308 escalated on GitHub's 403 "This workflow is already running").
+          if (WORKFLOW_RUNNING.test(messageOf(error))) {
+            cursor.ciReruns--;
+            await saveCursor(deps.stateDir, task.id, cursor);
+            await note("CI is red and looks like a flake; its workflow is already running again, so the watch waits for it");
+            return {};
+          }
           return { result: escalated(`CI looks like a flake but the re-run failed: ${postable(messageOf(error), 300)}`, "env_broken", { fault: "environment", options: ["run the watch again: the failed jobs are re-run"] }) };
         }
         await note("CI is red and looks like a flake: the failed jobs run again");

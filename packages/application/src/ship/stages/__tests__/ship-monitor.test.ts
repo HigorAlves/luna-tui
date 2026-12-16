@@ -1431,6 +1431,16 @@ describe("the review loop: CI and conflicts", () => {
     expect(world.runPack).not.toHaveBeenCalled();
   });
 
+  it("waits on a flake whose workflow is already running again, and spends no re-run on it (DISCOVER-308: GitHub answered 403 'This workflow is already running')", async () => {
+    const world = loopWorld({ choices: { event_class: "ci_flaky" } });
+    const busy = () => Promise.reject(new GitHubError("re-running the failed jobs of run 77 failed (403): This workflow is already running", 403));
+    const { run, github } = review(world, redPr({ rerunFailedJobs: busy }), []);
+    const result = await run();
+    expect(result.outcome).not.toBe("escalated");
+    expect(calls(github, "rerunFailedJobs")).toHaveLength(1);
+    expect((await loadCursor(stateDir, "t1"))!.ciReruns).toBe(0);
+  });
+
   it("rebases for a red CI classed base_moved, while the rebases allowed last", async () => {
     const world = loopWorld({ choices: { event_class: "base_moved" } });
     const { run } = review(world, redPr(), []);
