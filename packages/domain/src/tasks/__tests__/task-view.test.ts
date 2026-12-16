@@ -169,8 +169,21 @@ describe("a task's engines", () => {
   });
 });
 
+describe("a card's Build phase", () => {
+  const gate = { id: "g", kind: "awaiting_approval" as const, createdAt: at(0), requested: { brief: "b", plan: { steps: [{ description: "Parse" }, { description: "Render" }] } } };
+  const card = (building: boolean): CardInput => ({ taskId: "t", criteria: [], approvals: [gate], verdicts: null, built: true, slices: [{ kind: "stage.slice.committed", slice: "1", title: "Parse", at: at(1) }], pack: null, checks: null, rated: new Set(), activity: null, running: null, building });
+
+  it("counts the steps while the card is in Build", () => {
+    expect(cardFactsOf(card(true)).buildPhase).toEqual({ n: 1, of: 2, name: "Parse" });
+  });
+
+  it("is null once the card left Build: a count from a plan approved again after the build reads as work left undone", () => {
+    expect(cardFactsOf(card(false)).buildPhase).toBeNull();
+  });
+});
+
 describe("a card's activity", () => {
-  const card = (over: Partial<CardInput>): CardInput => ({ taskId: "t", criteria: [], approvals: [], verdicts: null, built: false, slices: [], pack: null, checks: null, rated: new Set(), activity: null, running: null, ...over });
+  const card = (over: Partial<CardInput>): CardInput => ({ taskId: "t", criteria: [], approvals: [], verdicts: null, built: false, slices: [], pack: null, checks: null, rated: new Set(), activity: null, running: null, building: false, ...over });
 
   it("is the newest line the running stage said since it started", () => {
     expect(cardFactsOf(card({ running: at(1), activity: { label: "Merging main: lint on the merged tree (1 of 3)", at: at(4) } })).activity).toEqual({ label: "Merging main: lint on the merged tree (1 of 3)", at: at(4).toISOString() });

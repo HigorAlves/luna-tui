@@ -230,6 +230,8 @@ export interface CardInput {
   activity: { label: string | null; at: Date } | null;
   /** When the newest running stage run started; null when no stage runs. */
   running: Date | null;
+  /** Whether the card is in Build now (`implementing`). */
+  building: boolean;
 }
 
 /** The facts the board's card shows, by the same rules as the detail: `criteriaStatus` counts the criteria (done = verdict `pass`), the plan's steps and the slice rows say where Build is, and `evidence.feedback` is the only record of a pack being seen. */
@@ -244,7 +246,8 @@ export function cardFactsOf(rows: CardInput): TaskCardFacts {
   return {
     criteriaDone: status.filter((c) => c.verdict === "pass").length,
     criteriaTotal: status.length,
-    buildPhase: rows.built && steps.length > 0 ? { n, of: steps.length, name: on?.title ?? on?.slice ?? steps[Math.min(n, steps.length - 1)]!.description } : null,
+    // Only while the card builds: after Build, a plan approved again (a re-plan for review comments) starts the count over, and "0/9" would read as work left undone.
+    buildPhase: rows.building && rows.built && steps.length > 0 ? { n, of: steps.length, name: on?.title ?? on?.slice ?? steps[Math.min(n, steps.length - 1)]!.description } : null,
     activity: activityOf(rows.activity, rows.running),
     evidenceSummary: rows.pack ? { count: rows.pack.media, seen: rows.rated.has(rows.pack.sha.slice(0, 7)) } : null,
     evidenceThumbs: rows.pack ? thumbsOf(rows.taskId, rows.pack) : [],

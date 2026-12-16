@@ -1229,6 +1229,7 @@ export class Pipeline {
               rated: new Set((rated.get(id) ?? []).map((row) => row.sha)),
               activity: activities.get(id) ?? null,
               running: running.get(id) ?? null,
+              building: task.state === "implementing",
             })
           : { criteriaDone: 0, criteriaTotal: 0, buildPhase: null, activity: null, evidenceSummary: null, evidenceThumbs: [], failedCheck: null };
         return [id, { lastRun: null, gate: null, hold: null, plan: plans.get(id) ?? NO_PLAN, refs: refs.get(id) ?? NO_REFS, card }];

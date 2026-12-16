@@ -428,7 +428,7 @@ export class PgTaskStore implements TaskStore {
   async cardRows(ids: readonly string[]): Promise<CardRows> {
     if (ids.length === 0) return { tasks: [], approvals: [], verdicts: [], built: [], slices: [], rated: [], watches: [], activities: [], running: [] };
     const [tasks, approvals, verdicts, built, slices, rated, watches, activities, running] = (await Promise.all([
-      this.db.query("select id, criteria, case when jsonb_typeof(evidence) = 'object' then evidence->>'commitSha' end as sha, case when jsonb_typeof(evidence) = 'object' then jsonb_array_length(coalesce(evidence->'media', '[]'::jsonb)) end as media, case when jsonb_typeof(evidence->'media') = 'array' then evidence->'media' end as files from tasks where id = any($1::uuid[])", [ids]),
+      this.db.query("select id, state, criteria, case when jsonb_typeof(evidence) = 'object' then evidence->>'commitSha' end as sha, case when jsonb_typeof(evidence) = 'object' then jsonb_array_length(coalesce(evidence->'media', '[]'::jsonb)) end as media, case when jsonb_typeof(evidence->'media') = 'array' then evidence->'media' end as files from tasks where id = any($1::uuid[])", [ids]),
       // The latest plan gate, the latest test-check gate and the latest gate that holds cases, per task (the three the plan and test views pick), and only what they read of each.
       this.db.query(
         `select task_id as "taskId", id, kind, created_at as "createdAt", jsonb_strip_nulls(jsonb_build_object('brief', requested->'brief', 'outcome', requested->'outcome', 'criteria', requested->'criteria', 'cases', requested->'cases', 'slices', requested->'slices', 'plan', jsonb_build_object('steps', requested->'plan'->'steps'))) as requested
