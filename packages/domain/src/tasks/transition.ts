@@ -8,7 +8,7 @@ import { type ArchiveReason, type EscalationReason, FACTORY_DEFAULTS, PACKS, RUN
 /** Failures allowed in one retry loop (verify, e2e, ci) before asking you. */
 export const LOOP_CAP = 3;
 /** Implementer runs allowed per task, counting test change requests. */
-export const IMPLEMENTER_CAP = 6;
+export const IMPLEMENTER_CAP = 10;
 /** Build runs a too_complex escalation that committed slices may take: each one commits at least a slice, so a plan's slice count bounds them too. */
 export const CONTINUE_CAP = 20;
 

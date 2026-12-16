@@ -442,7 +442,12 @@ describe("retry loops", () => {
     const start = at("verifying", { retries: { ...NO_RETRIES, total: IMPLEMENTER_CAP } });
     const step = transition(start, fail);
     expect(step.state).toBe("escalated");
-    expect(step.reason).toMatch(/implementer used all 6 runs/);
+    expect(step.reason).toMatch(/implementer used all 10 runs/);
+  });
+
+  it("gives a card 10 Build runs before a person decides: a stack's Verify round trips count too, and 6 ran out on base failures alone (DISCOVER-307)", () => {
+    expect(IMPLEMENTER_CAP).toBe(10);
+    expect(transition(at("verifying", { retries: { ...NO_RETRIES, total: 9 } }), fail).state).toBe("implementing");
   });
 
   it("re-runs the implementer when its own run fails, within the budget", () => {

@@ -308,7 +308,7 @@ stateDiagram-v2
   archived --> [*]
 ```
 
-Every loop back to `implementing` counts against its own loop (verify, e2e, CI). The third failure of one loop escalates. A task that has used all six implementer runs also escalates. A stage that fails outright (triage, test design, deliver, ship) escalates at once. A rate limit with no fallback engine left pauses the task in `paused_rate_limit` (Build) until the window resets.
+Every loop back to `implementing` counts against its own loop (verify, e2e, CI). The third failure of one loop escalates. A task that has used all ten implementer runs also escalates. A stage that fails outright (triage, test design, deliver, ship) escalates at once. A rate limit with no fallback engine left pauses the task in `paused_rate_limit` (Build) until the window resets.
 
 An agent that stops on purpose answers `escalated` with a typed `escalation`. The types are `plan_wrong`, `env_broken`, `flaky_tests`, `too_complex`, `undeclared_scope` or `other` (the default). The reason goes on the transition event and on the `requested` field of the `escalated` approval.
 
