@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"9f8e7d6c-lunarun","cwd":"/w/luna","timestamp":"2026-11-10T09:00:00.000Z","message":{"role":"user","content":"A session Luna runs"}}
+{"type":"assistant","sessionId":"9f8e7d6c-lunarun","cwd":"/w/luna","timestamp":"2026-11-10T09:00:03.000Z","message":{"role":"assistant","content":[{"type":"text","text":"Done."}]}}

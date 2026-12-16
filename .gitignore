@@ -57,3 +57,20 @@ herdr-app/**/jsconfig.json
 
 # RFC 0016 post-move.mjs run state (not committed)
 scripts/restructure/.post-move-ledger.json
+
+# The macOS app (apple/). xcodegen writes these from project.yml; edit that instead.
+/apple/Luna.xcodeproj/
+/apple/Config/*.plist
+/apple/Config/*.entitlements
+# Xcode, SwiftPM and build output
+/apple/build/
+/apple/.build/
+/apple/Packages/*/.build/
+/apple/Packages/*/.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.profraw
+# Finder, iCloud
+._*
+*.icloud

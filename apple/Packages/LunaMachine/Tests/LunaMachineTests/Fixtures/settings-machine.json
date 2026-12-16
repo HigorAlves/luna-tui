@@ -1,0 +1,6 @@
+{"area":"machine","rev":4,"enabled":true,"decided":true,
+ "values":{"maxConcurrent":3,"maxPerRepo":2,"maxPerStage":null,"taskBudgetUsd":5,"dayBudgetUsd":25.5,"engineBudgets":{"openai:sol":10},
+  "intervals":{"githubPrsSeconds":60,"shipPollMinutes":null,"graphMinutes":30},
+  "issueIntake":{"repos":["acme/app"],"label":"luna","everySeconds":300},
+  "retention":{"runsDays":30,"worktreesDays":7},"sla":{"gate":"4h","cycle":"off"}},
+ "fixed":[{"name":"MACHINE_PORT","value":"4318","restart":true},{"name":"DATABASE_URL","value":null,"restart":true},{"name":"MACHINE_RUN_SLOTS","value":4,"restart":true}]}

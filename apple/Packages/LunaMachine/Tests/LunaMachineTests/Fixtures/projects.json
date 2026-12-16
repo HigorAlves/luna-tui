@@ -1,0 +1,7 @@
+{"projects":[
+ {"id":"6f1c0f6e-1b6a-4c55-9a0e-3d1f2b7c9a01","repo":"github.com/acme/app","slug":"acme/app","name":"app","prefix":"APP","hue":212,"recipeId":null,"rev":3,
+  "checkout":{"linked":true,"cloned":false},"settings":{"rev":7,"source":"imported","importedAt":"2026-11-30T10:12:00Z"},"problems":[]},
+ {"id":"0b7e2c9d-6a4f-4e1b-8c3a-55aa77bb9902","repo":"github.com/acme/site","slug":"acme/site","name":"site","prefix":null,"hue":null,"recipeId":null,"rev":1,
+  "checkout":{"linked":false,"cloned":true},"settings":{"rev":0,"source":"none","importedAt":null},
+  "problems":[{"code":"no_settings","message":"No settings yet: the setup step proposes them."}]}
+]}
