@@ -18,6 +18,8 @@ export const MERGE_QUEUE_WAIT_MS = 6 * 3_600_000;
 const MERGE_READS = 3;
 const MERGE_READ_PAUSE_MS = 1000;
 const MERGE_ATTEMPTS = 2;
+/** GitHub's words for a merge it holds until a required check or code scan has a result: not a failure, the PR is not ready yet. */
+const WAITS_FOR_A_RESULT = /is waiting for results|required status check .{0,200} is expected|required status checks? (?:are|is) (?:pending|expected)/i;
 
 export interface MergeDeps extends Pick<ShipMonitorDeps, "github" | "policies" | "evidence" | "truth" | "stateDir" | "sleep" | "now" | "readCodeowners" | "onMerged" | "stack" | "git" | "freezePort"> {
   /** Milliseconds between the merge's own reads (a queue wait). */
@@ -118,6 +120,8 @@ export function mergeRunner(deps: MergeDeps): StageRunner {
           cursor.mergeRequested = false;
           await saveCursor(deps.stateDir, task.id, cursor);
           if (accountProblem(error)) return githubFailure(error);
+          // A check or scan the rules require has no result yet: the watch waits for it and the merge is asked again, as for any PR not ready.
+          if (WAITS_FOR_A_RESULT.test(messageOf(error))) return notReady(`GitHub holds the merge until a required result is in: ${messageOf(error).slice(0, 300)}`);
           if (attempt >= MERGE_ATTEMPTS) return { outcome: "escalated", detail: { escalation: "other", reason: `the merge failed twice: ${messageOf(error)}`, options: [] } };
           await sleep(deps.pollMs);
         }
