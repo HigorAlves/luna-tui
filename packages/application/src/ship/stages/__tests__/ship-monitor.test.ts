@@ -420,6 +420,25 @@ describe("the ship monitor", () => {
     expect(notes.join("\n")).toMatch(/no owner of src\/a.ts approved \(@acme\/core\)/);
   });
 
+  it("moves a worktree still on the pack's commit to the PR's head before Evidence runs again: a head pushed from elsewhere never loops", async () => {
+    const OTHER = "c".repeat(40);
+    const world = loopWorld();
+    const moved = node({ commits: { nodes: [{ commit: { oid: OTHER, committedDate: "2026-11-03T10:00:00Z", statusCheckRollup: null } }] } } as never);
+    const { run } = review(world, { prFacts: async () => moved, prHeadSha: async () => OTHER }, [], { pack: pack("low", HEAD) });
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "head_moved" } });
+    expect(world.git.some((a) => a[0] === "fetch" && a.some((x) => x.includes("refs/heads/hardness/t1")))).toBe(true);
+    expect(world.git).toContainEqual(["reset", "--hard", "--quiet", OTHER]);
+  });
+
+  it("asks a person when the worktree cannot be moved to the PR's head, instead of sending the card round again", async () => {
+    const OTHER = "c".repeat(40);
+    const world = loopWorld();
+    const exec: typeof world.loop.exec = async (c, args) => (args.includes("fetch") ? { code: 1, stdout: "", stderr: "no network" } : world.loop.exec!(c, args));
+    const moved = node({ commits: { nodes: [{ commit: { oid: OTHER, committedDate: "2026-11-03T10:00:00Z", statusCheckRollup: null } }] } } as never);
+    const { run } = review({ ...world, loop: { ...world.loop, exec } }, { prFacts: async () => moved, prHeadSha: async () => OTHER }, [], { pack: pack("low", HEAD) });
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "other", reason: expect.stringContaining("could not be moved") } });
+  });
+
   it("escalates head_moved when the head is not the commit the pack shows", async () => {
     const { run, github } = setup({}, { policy: { autoMerge: "low" }, pack: pack("low", "1111111aaaa") });
     expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "head_moved" } });

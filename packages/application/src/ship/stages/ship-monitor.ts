@@ -1169,6 +1169,19 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       return { moved: true };
     };
 
+    /** Fetches the PR's branch and resets the worktree to its head; true once the worktree is there. */
+    const followPrHead = async (wt: string, branch: string, head: string): Promise<boolean> => {
+      if (!isBranchName(branch)) return false;
+      const run = runOf();
+      const fetched = await run("git", [...HOST_GIT, ...deps.git.at(wt), "fetch", "--quiet", "--no-tags", "--end-of-options", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
+      if (fetched.code !== 0) return false;
+      if ((await run("git", [...HOST_GIT, ...deps.git.at(wt), "cat-file", "-e", `${head}^{commit}`])).code !== 0) return false;
+      await resetTo(deps.git, run, wt, head);
+      const now = await headOfWorktree(deps.git, run, wt);
+      if (now === head) await note(`the worktree follows the PR's head (${head.slice(0, 7)}), pushed from outside the machine`);
+      return now === head;
+    };
+
     /** One poll: a result that ends the watch, or null to look again. */
     const poll = async (): Promise<StageResult | null> => {
       const state = await gh.prMerged(slug, number);
@@ -1192,6 +1205,16 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         // The board's view of this poll: the checklist and the merge rule's answer, saved with the cursor below.
         cursor.view = viewSnapshot(facts, now().toISOString());
         if (pack && head && pack.commitSha !== head) {
+          // Evidence makes the pack at the worktree's head: a worktree still on the pack's commit while the PR moved (a push from elsewhere) would give the
+          // same pack again, and the card would go round. It is moved to the PR's head first; what it holds is the pack's commit, already on GitHub.
+          const wt = task.worktreePath;
+          const local = wt ? await headOfWorktree(deps.git, runOf(), wt) : null;
+          if (wt && task.branch && local === pack.commitSha && !(await followPrHead(wt, task.branch, head))) {
+            return {
+              outcome: "escalated",
+              detail: { escalation: "other", reason: `the PR head moved to ${head.slice(0, 7)} outside the machine, and the card's worktree (${local.slice(0, 7)}) could not be moved to it, so Evidence would show the old commit`, options: [] },
+            };
+          }
           return {
             outcome: "escalated",
             detail: { escalation: "head_moved", reason: `the PR head moved after the evidence pack (${pack.commitSha.slice(0, 7)} → ${head.slice(0, 7)}): Evidence runs again`, options: [] },
