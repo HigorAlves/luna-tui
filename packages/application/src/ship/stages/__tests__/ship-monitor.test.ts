@@ -1196,6 +1196,19 @@ describe("the review loop: fixes", () => {
       expect(notes).toContain(`skipped a review_comment from ${BOT}: not a collaborator`);
     });
 
+    it("reads the bot's words, not its HTML, and skips its review summary, which only repeats the inline comments", async () => {
+      const world = loopWorld({ choices: { comment_intent: "change_request" } });
+      const summary = commentAct({ id: "review:9", kind: "review", reviewId: "9", actor: BOT, isBot: true, association: "NONE", state: "CHANGES_REQUESTED", body: "<!-- coderabbit-ai-generated:v1 --><details><summary>Review comments</summary>guard the empty list</details>" });
+      const inline = commentAct({ id: "review_comment:1", reviewId: "9", actor: BOT, isBot: true, association: "NONE", body: "<!-- coderabbit-ai-generated:v1 -->\n**Major**\n\nguard the empty list" });
+      const thread = threadOf({ comments: [{ author: BOT, body: inline.body, at: ACTIVITY_AT, association: "NONE" }] });
+      const { run, notes } = review(world, { prThreads: async () => [thread] }, [summary, inline], { trustedBots: [BOT] });
+      await run();
+      const events = world.decide.mock.calls.filter((c) => c[0] === "event_class").map((c) => (c[1] as { event: { kind: string; body: string } }).event);
+      expect(events).toEqual([expect.objectContaining({ kind: "comment", body: "**Major**\n\nguard the empty list" })]);
+      expect(notes).toContain(`skipped the summary of ${BOT}'s review: its inline comments are read one by one`);
+      expect(world.runPack.mock.calls.find((c) => c[0] === "addressing")).toBeDefined();
+    });
+
     it("is fixed like a collaborator's when the machine's settings name the bot", async () => {
       const { addressing } = await addressedBy([BOT]);
       expect(addressing).toBeDefined();
@@ -1377,11 +1390,12 @@ describe("the review loop: CI and conflicts", () => {
     expect(world.pushes()).toEqual([]);
   });
 
-  it("rebases a conflicting branch once with a lease, re-stamps the pack, and asks a person the second time", async () => {
+  it("rebases a conflicting branch with a lease and re-stamps the pack; a rebase that moved the head starts the fail count again", async () => {
     const world = loopWorld();
     const { run } = review(world, { prFacts: async () => node({ mergeable: "CONFLICTING" }), prMerged: async () => open }, []);
-    expect(await run()).toMatchObject({ outcome: "escalated", detail: { verdict: "conflict_unresolvable", reason: expect.stringContaining("after one rebase") } });
+    await run();
     expect(world.rebase).toHaveBeenCalledTimes(1);
+    expect((await loadCursor(stateDir, "t1"))!.conflictFails).toBe(0);
     expect(world.pushes()).toEqual([["push", `--force-with-lease=refs/heads/hardness/t1:${HEAD}`, "-u", "origin", "hardness/t1"]]);
     expect(world.saved[0]).toMatchObject({ commitSha: "f".repeat(40) });
     expect((await loadCursor(stateDir, "t1"))!.rebases).toBe(1);
@@ -1402,6 +1416,60 @@ describe("the review loop: CI and conflicts", () => {
     // The merge of the base was tried first (PR #214 waited for a person on a conflict no agent was asked to resolve).
     expect(world.git.some((a) => a[0] === "merge" && a.includes("--no-commit"))).toBe(true);
     expect(world.pushes()).toEqual([]);
+  });
+});
+
+describe("the merge rounds a stopped rebase gets", () => {
+  const conflicting = (approvals: StageContext["approvals"] = []) => {
+    const world = loopWorld();
+    const rebase = vi.fn(async () => ({ ok: false as const, error: "conflict", conflicts: ["a.ts"] }));
+    const { run } = review({ ...world, loop: { ...world.loop, rebase } }, { prFacts: async () => node({ mergeable: "CONFLICTING" }), prMerged: async () => open }, [], { approvals });
+    return { world, run, merged: () => world.git.some((a) => a[0] === "merge" && a.includes("--no-commit")) };
+  };
+  const spent = (mergeTip: string) => saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "o/a", number: 3 }), startedAt: START.toISOString(), merges: 2, mergeTip });
+  const approved = (id: string, by?: string) => ({ id, taskId: "t1", kind: "escalated", requested: {}, decision: "approved", reason: null, response: by ? { by } : null, createdAt: START, decidedAt: START }) as never;
+
+  it("are spent only on the same tip of the base: no third merge of it", async () => {
+    await spent(HEAD);
+    const { run, merged } = conflicting();
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { verdict: "conflict_unresolvable" } });
+    expect(merged()).toBe(false);
+  });
+
+  it("start again for a new tip of the base", async () => {
+    await spent("a".repeat(40));
+    const { run, merged } = conflicting();
+    await run();
+    expect(merged()).toBe(true);
+    expect((await loadCursor(stateDir, "t1"))!.mergeTip).toBe(HEAD);
+  });
+
+  it("rebase a PR that conflicts with the default branch again after an earlier rebase landed", async () => {
+    await saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "o/a", number: 3 }), startedAt: START.toISOString(), rebases: 1 });
+    const world = loopWorld();
+    const { run } = review(world, { prFacts: async () => node({ mergeable: "CONFLICTING" }), prMerged: async () => open }, []);
+    await run();
+    expect(world.rebase).toHaveBeenCalled();
+  });
+
+  it("go to a person after rounds in a row that left the head where it was (GitHub still shows the conflict)", async () => {
+    await saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "o/a", number: 3 }), startedAt: START.toISOString(), conflictFails: 2 });
+    const world = loopWorld();
+    const { run } = review(world, { prFacts: async () => node({ mergeable: "CONFLICTING" }), prMerged: async () => open }, []);
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { verdict: "conflict_unresolvable", reason: expect.stringContaining("2 rounds that did not clear it") } });
+    expect(world.rebase).not.toHaveBeenCalled();
+  });
+
+  it("start again when a person approved the stop, once for each approval, and never for the machine's own answer", async () => {
+    await spent(HEAD);
+    const byMachine = conflicting([approved("g1", "machine")]);
+    await byMachine.run();
+    expect(byMachine.merged()).toBe(false);
+    await spent(HEAD);
+    const byPerson = conflicting([approved("g2")]);
+    await byPerson.run();
+    expect(byPerson.merged()).toBe(true);
+    expect((await loadCursor(stateDir, "t1"))!.retryAnswer).toBe("g2");
   });
 });
 

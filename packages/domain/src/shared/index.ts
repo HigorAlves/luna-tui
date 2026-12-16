@@ -18,6 +18,7 @@ export * from "./self.ts";
 export * from "./similarity.ts";
 export * from "./text-file.ts";
 export * from "./trust.ts";
+export * from "./comment-text.ts";
 export * from "./findings/index.ts";
 export * from "./git-names.ts";
 export * from "./stats.ts";
