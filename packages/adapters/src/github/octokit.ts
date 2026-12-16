@@ -577,9 +577,10 @@ export class OctokitGitHub implements GitHub {
       if (status === 405 && /merge queue/i.test(message) && pr.node_id && options.queue !== false) return this.enqueuePr(slug, pr.node_id, options.sha);
       throw refusal(`merging ${slug}#${number}`, error);
     }
-    // The branch goes with it, as `gh pr merge --delete-branch` did; a fork's branch is not ours to delete.
+    // The branch goes with it, as `gh pr merge --delete-branch` did; a fork's branch is not ours to delete. The PR merged: a branch GitHub already
+    // deleted (delete branch on merge), or a delete it refuses, must not make the merge read as failed, or the merge is tried again.
     if (options.deleteBranch !== false && head.repo?.full_name.toLowerCase() === slug.toLowerCase()) {
-      await call(`deleting ${head.ref}`, () => this.octokit.rest.git.deleteRef({ owner, repo, ref: `heads/${head.ref}` }));
+      await this.deleteBranch(slug, head.ref).catch((error: unknown) => console.error(`merged ${slug}#${number}, but its branch stays: ${error instanceof Error ? error.message : String(error)}`));
     }
     return { merged: true, sha };
   }

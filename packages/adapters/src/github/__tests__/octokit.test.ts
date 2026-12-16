@@ -408,6 +408,15 @@ describe("OctokitGitHub", () => {
     expect(fork.calls.map((c) => c[0])).toEqual(["pulls.get", "repos.get", "pulls.merge"]);
   });
 
+  it("reports the merge when GitHub deleted the head branch itself (delete branch on merge), or the delete fails", async () => {
+    const allowed = { allow_squash_merge: true, allow_merge_commit: true, allow_rebase_merge: true };
+    const head = { head: { ref: "bug/x", repo: { full_name: "o/a" } } };
+    const gone = stub({ "pulls.get": head, "repos.get": allowed, "pulls.merge": { sha: "m".repeat(40) }, "git.deleteRef": Object.assign(new Error("Reference does not exist"), { status: 422 }) });
+    expect(await gone.github.mergePr("o/a", 7)).toEqual({ merged: true, sha: "m".repeat(40) });
+    const refused = stub({ "pulls.get": head, "repos.get": allowed, "pulls.merge": {}, "git.deleteRef": Object.assign(new Error("Resource not accessible"), { status: 403 }) });
+    expect(await refused.github.mergePr("o/a", 7)).toEqual({ merged: true, sha: null });
+  });
+
   it("merges the way the repo allows: squash first, then a merge commit, then rebase", async () => {
     const methodOf = async (settings: Record<string, unknown> | Error) => {
       const { github, calls } = stub({ "pulls.get": { head: { ref: "f", repo: { full_name: "them/a" } } }, "repos.get": settings, "pulls.merge": {} });
