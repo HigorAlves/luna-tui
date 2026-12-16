@@ -8,7 +8,7 @@
 | [api.md](./api.md) | HTTP routes and an example session |
 | [contributing.md](./contributing.md) | Running the checks, opening a PR |
 
-For the board (the Rust TUI): [`apps/board/README.md`](../apps/board/README.md).
+For Luna, the macOS notch app in `apple/`: [`notch/README.md`](./notch/README.md).
 
 ## Runbooks
 

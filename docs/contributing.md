@@ -13,8 +13,8 @@ pnpm turbo run typecheck   # tsc --noEmit in every package; `pnpm -r typecheck` 
 pnpm turbo run test        # machine, contracts, factory, the layer packages and the evals' grading (the evals tests also check every decision case's reading against the pack's own criteria: see evals/README.md)
 pnpm turbo run build       # tsdown builds every package and app
 pnpm boundaries            # the layer and import rules (dependency-cruiser)
-pnpm board:test       # board (Rust)
-cargo clippy --manifest-path apps/board/Cargo.toml --all-targets -- -D warnings -A clippy::large_enum_variant   # the board's lint: CI fails on any Rust warning
+make app-test-ci      # the macOS app's CI suites, for a change in apple/ (needs Xcode 27 and xcodegen)
+pnpm test:release     # the app's release tooling, for a change in scripts/release/
 pnpm golden           # end-to-end, needs a running machine (see docs/install.md)
 ```
 
@@ -32,8 +32,6 @@ Run `pnpm eval --pack <pack> --engine <new> --against <old>` for every pack that
 These are the runtime SDKs: `@anthropic-ai/claude-agent-sdk`, `eve`, `@typesafe-ai/sdk` and the Codex CLI in `apps/machine/runner/Dockerfile`. A runtime SDK bump goes alone. Pin an exact version. The bump must pass the conformance table in `apps/factory/src/runtimes/conformance/`. The table runs in `pnpm --filter @hardness/factory test`. It uses each runtime's fake and needs no credential. Find the steps in [runbooks/upgrade-a-model.md](runbooks/upgrade-a-model.md).
 
 A change to the questions, criteria or bars of a decision pack re-runs its baselines. Run `pnpm eval --pack <pack> --engine <engine> --save-baseline` on each engine in `packages/contracts/src/decisions/decision-defaults.json`. Then run `pnpm eval scorecard`. Put the scorecard's row in the description. See [runbooks/calibrate-decisions.md](runbooks/calibrate-decisions.md).
-
-Change the board's keys in `apps/board/src/keys.rs` alone. Then `pnpm board:keys` regenerates the key tables in `apps/board/README.md`. `pnpm board:test` checks those tables.
 
 Run anything that needs a model as a pack through the harness. A pack is a role in `apps/factory/roles/`, a prompt in `apps/factory/prompts/`, an entry in `packages/contracts/src/packs/packs.ts`, or typed questions for a decision pack. Use an engine from `packages/contracts/src/engines/engines.ts` and that engine's runtime. Never call a provider's API directly. The whole point is that everything runs locally on the user's own Claude subscription or Codex login. Metered keys are opt-in. `CLAUDE.md` at the root tells the agents the same.
 

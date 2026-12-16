@@ -25,7 +25,7 @@ describe(".github/README.md install guide", () => {
       .filter((t) => !/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(t))
       .map((t) => t.split("#")[0] as string)
       .filter((t) => t !== "");
-    expect(targets).toContain("../apps/board/icon.png");
+    expect(targets).toContain("../apps/site/public/icon.png");
     const missing = targets.filter((t) => !existsSync(resolve(githubDir, t)));
     expect(missing).toEqual([]);
   });
@@ -35,27 +35,27 @@ describe(".github/README.md install guide", () => {
     const head = read().split("\n").slice(0, 12).join("\n");
     expect(head).toMatch(/<div align="center">/);
     expect(head).toMatch(/<img [^>]*width="112"/);
-    expect(head).toContain("# Luna TUI");
-    expect(head).toContain("**A board in your terminal that runs a software factory. You keep the final say.**");
+    expect(head).toMatch(/^# Luna$/m);
+    expect(head).toContain("**A software factory on your Mac. The notch app shows its work. You keep the final say.**");
   });
 
   // @scenario:S4
-  it("S4 @scenario:S4 it mentions 0.7.0, make tools, herdr.dev, pnpm board:link, [[keys.command]], hardness.board.open and a start step", () => {
+  it("S4 @scenario:S4 it mentions make tools, xcodegen, make app-run, Settings → Harness and a start step", () => {
     const text = read();
-    for (const term of ["0.7.0", "make tools", "herdr.dev", "pnpm board:link", "[[keys.command]]", "hardness.board.open"]) {
+    for (const term of ["make tools", "xcodegen", "make app-run", "Settings → Harness"]) {
       expect(text, term).toContain(term);
     }
     expect(text).toMatch(/pnpm start|make up|make setup/);
   });
 
   // @scenario:S5
-  it("S5 @scenario:S5 it has at most 90 lines, keeps the Docs table and links docs/install.md and board/README.md", () => {
+  it("S5 @scenario:S5 it has at most 90 lines, keeps the Docs table and links docs/install.md and docs/notch/README.md", () => {
     const text = read();
     expect(text).not.toBe("");
     expect(text.trimEnd().split("\n").length).toBeLessThanOrEqual(90);
     expect(text).toMatch(/^#+\s+Docs/m);
     expect(text).toMatch(/^\|.*\|\s*/m);
     expect(text).toContain("../docs/install.md");
-    expect(text).toContain("../apps/board/README.md");
+    expect(text).toContain("../docs/notch/README.md");
   });
 });

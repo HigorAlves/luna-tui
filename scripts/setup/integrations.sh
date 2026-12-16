@@ -57,7 +57,7 @@ slack() {
   who=$(curl -fsS -m 10 -H @<(printf 'authorization: Bearer %s\n' "$(env_get MACHINE_SLACK_USER_TOKEN)") https://slack.com/api/auth.test 2>/dev/null |
     json_get 'j.ok && j.user + " on " + j.team') || true
   if [ -n "$who" ]; then success "Slack answers: $who"; else warn "Slack did not accept the user token; check it (make integrations again)."; fi
-  info "Then press S on the board, and W to add the handles and channels addressed to you."
+  info "Then, in Luna, add the handles and channels addressed to you: Settings → Chat → Slack."
 }
 
 laminar() {

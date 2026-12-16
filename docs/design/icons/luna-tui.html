@@ -55,7 +55,7 @@
   put("ladder", [512, 256, 128, 64, 32, 16].map((px) => fig(sized(markSvg(), px), `${px}`)))
   put("appearances", ["default", "dark", "tinted"].map((a) => fig(sized(markSvg({ appearance: a }), 200), a)))
   put("crops", [
-    fig(`<div class="checker">${sized(markSvg({ fit: "grid" }), 240)}</div>`, "grid: transparent margin (macOS icon, apps/board/icon.png)"),
+    fig(`<div class="checker">${sized(markSvg({ fit: "grid" }), 240)}</div>`, "grid: transparent margin (macOS icon)"),
     fig(`<div class="checker">${sized(markSvg({ fit: "tile" }), 240)}</div>`, "tile: edge to edge, crop 100..924 (favicon, site)"),
   ])
   put("glyphs", [

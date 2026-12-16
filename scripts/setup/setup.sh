@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# setup.sh - `make setup`: everything from a fresh Mac to a running machine and board, one step at a
+# setup.sh - `make setup`: everything from a fresh Mac to a running machine, one step at a
 # time. Each step is its own make target too, and every step is safe to run again.
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
-STEPS=6
-ui_header "Luna setup" "Tools, credentials, integrations, the machine, the board and your repos."
+STEPS=5
+ui_header "Luna setup" "Tools, credentials, integrations, the machine and your repos."
 
 ui_step 1 $STEPS "Tools"
 bash "$SETUP_DIR/tools.sh"
-rust_path
 
 ui_step 2 $STEPS "Dependencies"
 (cd "$ROOT" && ui_spin "pnpm install" pnpm install --frozen-lockfile)
@@ -27,16 +26,9 @@ else
   info "Later: make up"
 fi
 
-ui_step 6 $STEPS "The board"
-if ui_confirm "Build the board and link it into herdr?" yes; then
-  (cd "$ROOT" && ui_spin "pnpm board:link" pnpm board:link)
-else
-  info "Later: make board"
-fi
-
 echo
 bash "$SETUP_DIR/doctor.sh" || true
 echo
-info "Open the board: herdr plugin action invoke hardness.board.open"
-info "Run any step again: make tools | credentials | integrations | up | board | doctor"
+info "Open Luna, the notch app: make app-run"
+info "Run any step again: make tools | credentials | integrations | up | doctor"
 info "Each repository's settings are set in Luna (Machine → Projects); the machine keeps them."

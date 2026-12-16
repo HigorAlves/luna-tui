@@ -58,17 +58,6 @@ checks:
     paths: ["apps/site/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
     minutes: 4
 
-  - name: board clippy
-    run: cargo clippy --all-targets -- -D warnings -A clippy::large_enum_variant
-    cwd: apps/board
-    paths: ["apps/board/**"]
-    minutes: 4
-  - name: board tests
-    run: cargo test
-    cwd: apps/board
-    paths: ["apps/board/**"]
-    minutes: 4
-
 # The suites run against a real Postgres (freshTestDatabase drops and recreates a schema per file; each package's TEST_DB_SUFFIX
 # appends to the database name, and the superuser creates it).
 # The service is the same one CI starts; the key is its hostname. Throwaway local values only.

@@ -17,13 +17,8 @@ describe("icon set", () => {
     ["apps/site/public/mark.png", 64],
     ["apps/site/src/app/icon.png", 512],
     ["apps/site/src/app/apple-icon.png", 180],
-    ["apps/board/icon.png", 512],
   ])("%s is %i px square", (path, size) => {
     const { w, h } = ihdr(path)
     expect([w, h]).toEqual([size, size])
-  })
-
-  it("apps/board/icon.png keeps an alpha channel for the transparent margin", () => {
-    expect(ihdr("apps/board/icon.png").colorType).toBe(6)
   })
 })

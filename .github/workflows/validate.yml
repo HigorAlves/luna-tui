@@ -33,7 +33,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      # Go and Rust are the runner image's versions (apps/machine/runner/Dockerfile): bump them together (a test checks).
+      # Go is the runner image's version (apps/machine/runner/Dockerfile): bump them together (a test checks).
       - uses: actions/setup-go@v7
         with:
           go-version: "1.25.1"
@@ -82,28 +82,6 @@ jobs:
         run: bash apps/machine/runner/build.sh
       - name: Sandbox smoke (no model call)
         run: pnpm --filter @hardness/machine smoke:sandbox
-
-  board:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: apps/board
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.99.1
-        with:
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: apps/board
-      # rustfmt is not enforced yet: the crate predates it (133 hunks of drift); a format-only
-      # PR adds `cargo fmt --check` here. large_enum_variant is allowed until the three
-      # enums it names are boxed.
-      - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings -A clippy::large_enum_variant
-      - name: Tests
-        run: cargo test
 
   site:
     runs-on: ubuntu-latest

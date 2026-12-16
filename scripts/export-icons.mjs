@@ -14,7 +14,6 @@ const OUT = [
   ["apps/site/public/mark.png", 64, "tile"],
   ["apps/site/src/app/icon.png", 512, "tile"],
   ["apps/site/src/app/apple-icon.png", 180, "tile"],
-  ["apps/board/icon.png", 512, "grid"],
 ]
 
 const rows = []

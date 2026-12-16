@@ -62,13 +62,6 @@ check "off without a reason" "off" "$(health_tracing '{"ok":false,"problems":[],
 check "an older machine, which does not say, gives nothing" "" "$(health_tracing '{"ok":true}')"
 check "text that is not JSON gives nothing" "" "$(health_tracing 'oops')"
 
-echo "board_link_state"
-plugins=$'1 plugin installed:\n- hardness.board (Luna TUI) enabled [local:/Users/x/luna/apps/board]\n  config: /Users/x/.config/herdr/plugins/config/hardness.board'
-check "linked to this checkout (herdr's output must not break the pipe under pipefail)" linked "$(board_link_state "$plugins" /Users/x/luna)"
-check "linked to another checkout" elsewhere "$(board_link_state "$plugins" /Users/x/other)"
-check "disabled" disabled "$(board_link_state "${plugins/ enabled / disabled }" /Users/x/luna)"
-check "not listed" missing "$(board_link_state $'0 plugins installed' /Users/x/luna)"
-
 echo "banner"
 still=$(banner_show "tickets in, pull requests out" | cat)
 check "off a terminal it is plain text: no escape codes" 0 "$(printf '%s' "$still" | LC_ALL=C grep -c $'\033' || true)"

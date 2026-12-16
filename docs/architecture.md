@@ -376,10 +376,10 @@ Every JavaScript package is a pnpm workspace member and depends on another with 
 
 | Path | What it is |
 |---|---|
-| `apps/board/` | The Luna TUI board, the Rust TUI and herdr plugin. A client of the machine. |
+| `apple/` | Luna, the macOS notch app (Swift, Xcode): the machine's client. Its own guide is `apple/CLAUDE.md`. |
 | `apps/machine/` | The orchestrator, and the composition root of the layer packages: TypeScript on Node 24+, HTTP API plus an SSE stream, Postgres for state. It holds only `main.ts`, `config.ts`, `container.ts` and `bootstrap/`. |
 | `apps/factory/` | What runs inside a stage container: the runner and its three runtimes (`claude` on the Claude Agent SDK, `eve` on Vercel's eve, `jev` on TypeSafe's SDK or the AI SDK's decision API through the Vercel AI Gateway), the roles, the prompt templates, the skills plugin, the guards, the token economy's observer and loop guard, and the `luna` tools; with a Laminar key from the machine, the runner continues the machine's trace inside the container (`apps/factory/src/core/telemetry/telemetry.ts`, `runtimes/eve/agent/laminar.ts`). |
-| `packages/contracts/` | Types shared by the machine, the factory and the board, including the pack registry. |
+| `packages/contracts/` | Types shared by the machine and the factory, including the pack registry. |
 | `packages/domain/`, `packages/application/`, `packages/adapters/` | The machine's three layers: pure rules, use cases and ports, and I/O. See [Layout of the packages](#layout-of-the-packages). |
 | `packages/testing/` | The test helpers. Only `__tests__` folders import it. |
 | `fixtures/` | Fixture repos used by `pnpm golden` (one seeded bug or feature each). |

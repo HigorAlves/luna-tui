@@ -4,7 +4,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 SETUP := scripts/setup
 
-.PHONY: help setup doctor tools credentials integrations up down update board
+.PHONY: help setup doctor tools credentials integrations up down update
 
 help: ## Show these targets
 	@bash -c 'source $(SETUP)/helpers/banner.sh && banner_show "make <target>"'
@@ -12,7 +12,7 @@ help: ## Show these targets
 	@echo
 	@echo "  app-*: SCHEME=Luna|LunaAppStore  CONFIG=Debug|Release  INSTALL_TO=/Applications"
 
-setup: ## Everything, step by step: tools, credentials, integrations, the machine, the board, your repos
+setup: ## Everything, step by step: tools, credentials, integrations, the machine, your repos
 	@bash $(SETUP)/setup.sh
 
 doctor: ## Check tools, credentials, integrations, the running machine, Laminar and whether runs are traced
@@ -35,9 +35,6 @@ down: ## Stop the machine, Postgres and Laminar, keeping their data and the cred
 
 update: ## Take the newest version of this branch (fast-forward only), then make up
 	@bash $(SETUP)/update.sh
-
-board: ## Build the board and link it into herdr
-	@pnpm board:link
 
 # The macOS app, Luna (the notch). Xcode builds it from apple/; XcodeGen writes the project from project.yml.
 APPLE      := apple
