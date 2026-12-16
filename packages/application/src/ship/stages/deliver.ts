@@ -366,8 +366,18 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
         if (!existing) return null;
         const tip = (await deps.exec("git", [...HOST_GIT, ...deps.git.at(task.worktreePath!), "rev-parse", "--verify", `refs/remotes/origin/${baseName}^{commit}`])).stdout.trim();
         if (!/^[0-9a-f]{40,64}$/.test(tip)) return null;
-        const merged = await deps.resolveConflicts(context, { slug: stackSlug, number: existing.number, base: { sha: tip, name: baseName }, label: "deliver-stack", pack: null });
+        const merged = await deps.resolveConflicts(context, { slug: stackSlug, number: existing.number, base: { sha: tip, name: baseName }, label: "deliver-stack", pack: null, keepUnfinished: true });
         if (merged.ok) return "merged";
+        // The merge is resolved and kept on the branch, but the merged code needs code of the card's: Build writes it from there (DISCOVER-307: the parent
+        // added port methods this card's stores lack). Nothing was pushed; the state machine sends the card back to Build as a CI round.
+        if (merged.needsBuild) {
+          const needs = merged.needsBuild;
+          return {
+            outcome: "fail",
+            detail: { rebuild: true, error: `${what}: the merge with ${baseName} is kept on the branch, and Build finishes it: ${needs.reason}`, base: needs.base, head: needs.head, conflicts: done.conflicts },
+            findings: needs.findings.map((f) => ({ path: "", line: 0, start_line: null, severity: "bug", category: "correctness" as const, title: f.title.slice(0, 200), body: f.body.slice(-5000), suggestion_code: null, confidence: 1 })),
+          };
+        }
         const first = stopped(done, what)!;
         return { ...first, detail: { ...first.detail, error: `${String(first.detail?.error)}; merging instead did not resolve it: ${String(merged.result.detail?.reason ?? merged.result.detail?.error ?? "the merge did not land")}` } };
       };
@@ -376,7 +386,12 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
         const done = await (deps.stacked.unstack ?? deps.git.unstack)(deps.exec, task.worktreePath, task.repoPath, defaultOf);
         const instead = await mergeInstead(done, what, await defaultOf(task.repoPath));
         if (instead === "merged") await deps.git.leaveStack(deps.exec, task.worktreePath);
-        else if (instead) return instead;
+        else if (instead?.detail?.rebuild === true) {
+          // The kept merge is onto the default branch: the card has left the stack, as a merge that landed would.
+          await deps.git.leaveStack(deps.exec, task.worktreePath);
+          await deps.stacked.clearBase(task.id);
+          return instead;
+        } else if (instead) return instead;
         else {
           const failed = stopped(done, what);
           if (failed) return failed;

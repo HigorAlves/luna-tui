@@ -2716,6 +2716,22 @@ describe("the ci_watch findings loop", () => {
   });
 });
 
+describe("the delivering rebuild loop (DISCOVER-307: a stacked card's merge onto its parent needs code)", () => {
+  it("sends a card whose Deliver kept an unfinished merge back to Build with Deliver's findings, then delivers again", async () => {
+    const finding = (title: string) => ({ path: "", line: 0, start_line: null, severity: "bug", category: "correctness" as const, title, body: "", suggestion_code: null, confidence: 1 });
+    const seen: Array<string[] | undefined> = [];
+    const runner = (stage: TaskState): StageRunner =>
+      stage === "implementing" ? async (context) => (seen.push(context.priorFindings?.map((f) => f.title)), { outcome: "pass" }) : stubs.runnerFor(stage);
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    stubs.plan("delivering", { outcome: "fail", detail: { rebuild: true, error: "the merge needs code" }, findings: [finding("merging task/parent needs more code")] });
+    const task = await newTask();
+    const end = await startAndApprove(task.id);
+    expect(seen).toEqual([[], ["merging task/parent needs more code"]]);
+    expect(end.state).not.toBe("escalated");
+    expect((await pipeline.get(task.id)).retries.ci).toBe(1);
+  });
+});
+
 describe("the implementing findings loop", () => {
   it("carries findings a failed run reports at the top level, the way the pack runner does", async () => {
     const finding = (title: string) => ({

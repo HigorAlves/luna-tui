@@ -557,7 +557,7 @@ describe("delivering a stacked card", () => {
       const resolve = merged();
       const { run, context, pushes } = wire({ facts: facts("open", MOVED), existing: EXISTING, rebase: async () => ({ ok: false, error: "conflict", conflicts: ["a.ts"] }), resolve });
       expect(await run(context)).toMatchObject({ outcome: "pass", detail: { prNumber: 9 } });
-      expect(resolve).toHaveBeenCalledWith(expect.anything(), { slug: "acme/widgets", number: 9, base: { sha: TIP, name: "task/parent" }, label: "deliver-stack", pack: null });
+      expect(resolve).toHaveBeenCalledWith(expect.anything(), { slug: "acme/widgets", number: 9, base: { sha: TIP, name: "task/parent" }, label: "deliver-stack", pack: null, keepUnfinished: true });
       expect(pushes.every((p) => !p.includes("--force-with-lease"))).toBe(true);
     });
 
@@ -577,6 +577,28 @@ describe("delivering a stacked card", () => {
       expect(result).toMatchObject({ outcome: "fail", detail: { conflicts: ["a.ts"], escalation: "other" } });
       expect(String(result.detail?.error)).toMatch(/stopped on: a\.ts.*merging instead did not resolve it: the checks failed/);
       expect(pushes).toEqual([]);
+    });
+
+    it("sends the card back to Build when the merge is resolved but needs code, with the merge kept and nothing pushed (DISCOVER-307)", async () => {
+      const needsBuild = { head: "d".repeat(40), base: TIP, reason: "the stores lack recordNotifiedKeys and getLatestNotifiedKeys", findings: [{ title: "merging task/parent needs more code", body: "the stores lack recordNotifiedKeys" }, { title: "typecheck failed", body: "TS2420" }] };
+      const resolve = vi.fn(async () => ({ ok: false as const, result: { outcome: "escalated" as const, detail: { reason: "the checks failed" } }, needsBuild }));
+      const { run, context, pushes } = wire({ facts: facts("open", MOVED), existing: EXISTING, rebase: async () => ({ ok: false, error: "conflict", conflicts: ["a.ts"] }), resolve });
+      const result = await run(context);
+      expect(result).toMatchObject({ outcome: "fail", detail: { rebuild: true, base: TIP, head: "d".repeat(40) } });
+      expect(String(result.detail?.error)).toContain("recordNotifiedKeys");
+      expect(result.findings?.map((f) => f.title)).toEqual(["merging task/parent needs more code", "typecheck failed"]);
+      expect(result.findings?.[0]).toMatchObject({ path: "", line: 0, severity: "bug", category: "correctness", confidence: 1 });
+      expect(pushes).toEqual([]);
+    });
+
+    it("sends the card back to Build the same way when its parent merged and the move onto the default branch needs code", async () => {
+      const needsBuild = { head: "d".repeat(40), base: TIP, reason: "needs a migration", findings: [{ title: "merging main needs more code", body: "needs a migration" }] };
+      const resolve = vi.fn(async () => ({ ok: false as const, result: { outcome: "escalated" as const, detail: { reason: "x" } }, needsBuild }));
+      const { run, context, clearBase } = wire({ facts: facts("merged"), existing: EXISTING, current: "task/parent", unstack: async () => ({ ok: false, error: "conflict", conflicts: ["a.ts"] }), resolve });
+      const result = await run(context);
+      expect(result).toMatchObject({ outcome: "fail", detail: { rebuild: true } });
+      expect(resolve).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ base: { sha: TIP, name: "main" }, keepUnfinished: true }));
+      expect(clearBase).toHaveBeenCalledWith("t1");
     });
 
     it("asks a person as before when the card has no PR yet to merge on", async () => {

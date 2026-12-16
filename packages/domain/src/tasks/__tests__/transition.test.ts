@@ -884,6 +884,13 @@ describe("awaiting_ship and reviewing_memory hold a running stage or an open gat
     }
     expect(transition(at("delivering"), { type: "stage_done", outcome: "pass" })).toMatchObject({ state: "ci_watch" });
   });
+  it("a Deliver whose merge onto the parent's new tip needs code goes back to Build, counted like a CI round (DISCOVER-307)", () => {
+    const back = transition(at("delivering"), { type: "stage_done", outcome: "fail", rebuild: true });
+    expect(back).toMatchObject({ state: "implementing", effect: { kind: "run", stage: "implementing" }, retries: { ci: 1 } });
+    const third = transition(at("delivering", { retries: { ...NO_RETRIES, ci: 2 } }), { type: "stage_done", outcome: "fail", rebuild: true });
+    expect(third).toMatchObject({ state: "escalated", resumeTo: "implementing" });
+    expect(transition(at("delivering"), { type: "stage_done", outcome: "fail" })).toMatchObject({ state: "escalated", reason: "deliver failed", resumeTo: "delivering" });
+  });
   it("shipping that is not ready hands the card back to the watch", () => {
     expect(transition(at("shipping"), { type: "stage_done", outcome: "fail", notReady: true })).toMatchObject({ state: "awaiting_ship", effect: { kind: "run", stage: "awaiting_ship" } });
     expect(transition(at("shipping"), { type: "stage_done", outcome: "fail" })).toMatchObject({ state: "escalated", resumeTo: "shipping" });

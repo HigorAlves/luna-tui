@@ -3866,6 +3866,8 @@ export class Pipeline {
                 ...(await this.loopCap(id, stage, result)),
                 // The merge that did not happen because the PR is not ready; a fix that changed what a scenario shows (media from a new browser run).
                 ...(stage === "shipping" && result.detail?.notReady === true ? { notReady: true as const } : {}),
+                // Deliver kept a merge onto the card's new base that needs code of the card's: Build writes it, as for a red CI (DISCOVER-307).
+                ...(stage === "delivering" && result.outcome === "fail" && result.detail?.rebuild === true ? { rebuild: true as const } : {}),
                 ...(shippedEarly ? { merged: true as const } : {}),
                 // The retro has something for a person (rules, prompt updates, graph misses): it waits for an answer; otherwise the card closes.
                 ...(stage === "reviewing_memory" && result.outcome === "pass" && result.detail?.rules != null ? { proposals: true as const } : {}),
@@ -4574,6 +4576,8 @@ export class Pipeline {
         event.payload.stage === "ci_watch" ||
         // A card sent back from the browser run is handed that run's own findings, not the last Verify pass's.
         (event.payload.stage === "e2e" && event.payload.status === "failed") ||
+        // Deliver kept a merge that needs code: its findings say what (DISCOVER-307).
+        (event.payload.stage === "delivering" && (event.payload.detail as { rebuild?: unknown } | undefined)?.rebuild === true) ||
         (event.payload.stage === "implementing" && event.payload.status === "failed"),
     );
     // A card sent back from the design sign-off is handed the gate's open design findings and the person's note, when that answer is newer than anything above.
