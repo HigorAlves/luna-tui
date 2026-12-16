@@ -1129,6 +1129,37 @@ describe("the final scope check and the tests a person unlocked", () => {
   });
 });
 
+describe("scenario tests as the last vetted head had them", () => {
+  const file = "src/cart.test.ts";
+  const scenarioTests = [{ scenario: "S1", file }];
+  const edit = [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, "@@ -1,1 +1,1 @@", "-\texpect(runs[0].results).toEqual([])", "+\texpect(runs[0]?.results).toEqual([])"].join("\n");
+  const over = { planPresent: true, scenarioTests, protectedPaths: [file], planned: ["src"] };
+  /** The card's change since the tests commit holds the edit; `sinceVetted` is what changed after the vetted head. */
+  const git = (sinceVetted: { names: string; diff: string }) => ({
+    nameStatus: async (from: string) => (from === "vetted" ? sinceVetted.names : `M\t${file}`),
+    diff: async (from: string) => (from === "vetted" ? sinceVetted.diff : edit),
+  });
+
+  it("are not weakened by this run when the vetted head (Verify, Evidence and the Ship review passed it) already held the edit", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    expect((await checks(out, null, { ...over, git: git({ names: "", diff: "" }) }).finalFacts([])).weakened).toEqual(["S1"]);
+    expect((await checks(out, null, { ...over, vettedAt: "vetted", git: git({ names: "M\tsrc/cart.ts", diff: "" }) }).finalFacts([])).weakened).toEqual([]);
+  });
+
+  it("still are when this run changed them after the vetted head", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    expect((await checks(out, null, { ...over, vettedAt: "vetted", git: git({ names: `M\t${file}`, diff: edit }) }).finalFacts([])).weakened).toEqual(["S1"]);
+  });
+
+  it("excuse nothing when the vetted commit cannot be read, and never a scenario test removed", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const broken = { nameStatus: async (from: string) => { if (from === "vetted") throw new Error("bad object"); return `M\t${file}`; }, diff: async () => edit };
+    expect((await checks(out, null, { ...over, vettedAt: "vetted", git: broken }).finalFacts([])).weakened).toEqual(["S1"]);
+    const removed = { nameStatus: async (from: string) => (from === "vetted" ? "" : `D\t${file}`), diff: async () => "" };
+    expect((await checks(out, null, { ...over, vettedAt: "vetted", git: removed }).finalFacts([])).weakened).toContain("S1");
+  });
+});
+
 describe("the final scope check and a scenario test the formatter changed", () => {
   const file = "apps/lambdas/evaluation/src/ui.contract.test.ts";
   const scenarioTests = [{ scenario: "S27", file }];
