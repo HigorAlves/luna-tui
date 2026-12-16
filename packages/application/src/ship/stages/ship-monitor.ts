@@ -886,7 +886,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
      */
     const mergeInstead = async (baseBranch: string | null, conflicts: string[], pack: EvidencePack | null, why: string): Promise<Outcome | { failed: string } | null> => {
       const wt = task.worktreePath;
-      if (!loop || !wt || !baseBranch || !isBranchName(baseBranch) || conflicts.length === 0) return null;
+      if (!loop || !wt || !baseBranch || !isBranchName(baseBranch)) return null;
       const run = runOf();
       const fetched = await run("git", [...HOST_GIT, ...deps.git.at(wt), "fetch", "--quiet", "--no-tags", "--end-of-options", "origin", `+refs/heads/${baseBranch}:refs/remotes/origin/${baseBranch}`]);
       if (fetched.code !== 0) return null;
@@ -901,7 +901,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       }
       cursor.merges = (cursor.merges ?? 0) + 1;
       await saveCursor(deps.stateDir, task.id, cursor);
-      await note(`${why}; merging ${baseBranch} instead, the conflicts in ${conflicts.slice(0, 5).join(", ")} resolved by the addressing pack`);
+      await note(conflicts.length > 0 ? `${why}; merging ${baseBranch} instead, the conflicts in ${conflicts.slice(0, 5).join(", ")} resolved by the addressing pack` : `${why}; merging ${baseBranch} in, its conflicts resolved by the addressing pack`);
       const out = await mergeRound(fixDeps(), context, { slug, number, base: { sha: tip, name: baseBranch }, label: String(cursor.merges), pack });
       // A merge that did not land leaves the person the same question as before, with why the merge did not answer it.
       if (!out.ok && out.result.detail?.escalation !== "head_moved") return { failed: plain(String(out.result.detail?.reason ?? "the merge did not land"), 300) };
@@ -1071,6 +1071,19 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const run = runOf();
       const local = await headOfWorktree(deps.git, run, wt);
       if (!local || local !== head) return { result: escalated("the worktree is not at the PR's head; the branch is not rebased", "head_moved") };
+      // A PR aimed at another branch (a stacked PR whose base GitHub locked) conflicts with that branch, which GitHub compares it with: rebasing onto the
+      // default branch moves nothing there. That base is merged in, its conflicts resolved, as the merge round does after a stopped rebase.
+      const defaultName = await gh.defaultBranch(slug).catch(() => null);
+      if (prBase && defaultName && prBase !== defaultName) {
+        await line.say(`Merging ${prBase}`);
+        const why = `the PR conflicts with its base ${prBase}`;
+        const merged = await mergeInstead(prBase, [], pack, why);
+        if (merged && !("failed" in merged)) {
+          if (!merged.result) cursor.conflictFails = 0;
+          return merged;
+        }
+        return await failedRound(afterMerge(why, merged));
+      }
       cursor.rebases++;
       await saveCursor(deps.stateDir, task.id, cursor);
       // The default branch is GitHub's answer for the slug, never the branch the user's checkout is on.

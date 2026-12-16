@@ -1471,9 +1471,18 @@ describe("the review loop: CI and conflicts", () => {
 
   it("rebases onto the default branch GitHub names when no rebase is injected, not the one the user's checkout is on", async () => {
     const world = loopWorld();
-    const { run } = review({ ...world, loop: { ...world.loop, rebase: undefined } }, { prFacts: async () => node({ mergeable: "CONFLICTING" }), prMerged: async () => open, defaultBranch: async () => "trunk" }, []);
+    const { run } = review({ ...world, loop: { ...world.loop, rebase: undefined } }, { prFacts: async () => node({ mergeable: "CONFLICTING", baseRefName: "trunk" }), prMerged: async () => open, defaultBranch: async () => "trunk" }, []);
     await run();
     expect(world.git.some((a) => a.includes("fetch") && a[a.length - 1] === "trunk")).toBe(true);
+  });
+
+  it("merges the PR's own base into a PR aimed at another branch than the default one: rebasing onto the default branch moves nothing there", async () => {
+    const world = loopWorld();
+    const { run } = review(world, { prFacts: async () => node({ mergeable: "CONFLICTING", baseRefName: "task/parent" }), prMerged: async () => open, defaultBranch: async () => "main" }, []);
+    await run();
+    expect(world.rebase).not.toHaveBeenCalled();
+    expect(world.git.some((a) => a.includes("fetch") && a.some((x) => x.includes("refs/heads/task/parent")))).toBe(true);
+    expect(world.git.some((a) => a[0] === "merge" && a.includes("--no-commit"))).toBe(true);
   });
 
   it("asks a person when the rebase stops on a conflict", async () => {
