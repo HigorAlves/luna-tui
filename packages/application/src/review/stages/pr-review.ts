@@ -747,6 +747,49 @@ const redraftAsked = (approvals: StageContext["approvals"]): boolean => {
   return sentBackNote(approvals) !== null || approvals.slice(verdict + 1).some((a) => a.kind === "escalated" && a.decision === "sent_back");
 };
 
+/** GitHub's word when a line comment's path or line is not in the PR's diff as it stands now. */
+const UNPLACEABLE = /(?:path|line) could not be resolved|must be part of the diff/i;
+
+/** The review's body with the line comments GitHub could not place, each by its path and line, so nothing the person approved is lost. */
+function withNotesInBody(body: string, notes: ReviewPost["comments"]): string {
+  if (notes.length === 0) return body;
+  const lines = notes.map((c) => `- \`${c.path}:${c.line}\`: ${c.body.trim().replace(/\n/g, "\n  ")}`).join("\n");
+  return `${body.trimEnd()}\n\n**Line comments GitHub could not place on the diff as it is now**\n\n${lines}`;
+}
+
+/**
+ * Posts the review on its commit. When GitHub cannot place a line comment (the PR's diff changed after the draft: DISCOVER-313's author merged
+ * the base, and three files left the diff), the same review goes again on the same commit: the comments on files still in the PR stay inline
+ * and the others go into the body; if GitHub still cannot place one, every comment goes into the body. A 422 posted nothing, so nothing is
+ * posted twice. Any other refusal is the caller's, as before.
+ */
+async function postPlacing(github: GitHub, pr: { repo: string; number: number }, review: ReviewPost): Promise<{ moved: number } | { error: unknown }> {
+  const send = (comments: ReviewPost["comments"], body: string) => github.postReview(pr.repo, pr.number, { ...review, body, comments });
+  try {
+    await send(review.comments, review.body);
+    return { moved: 0 };
+  } catch (error) {
+    if (review.comments.length === 0 || !UNPLACEABLE.test(messageOf(error))) return { error };
+  }
+  const inPr = await github.prFiles(pr.repo, pr.number).then((files) => new Set(files.map((f) => f.path))).catch(() => new Set<string>());
+  const kept = review.comments.filter((c) => inPr.has(c.path));
+  const moved = review.comments.filter((c) => !inPr.has(c.path));
+  if (kept.length > 0 && moved.length > 0) {
+    try {
+      await send(kept, withNotesInBody(review.body, moved));
+      return { moved: moved.length };
+    } catch (error) {
+      if (!UNPLACEABLE.test(messageOf(error))) return { error };
+    }
+  }
+  try {
+    await send([], withNotesInBody(review.body, review.comments));
+    return { moved: review.comments.length };
+  } catch (error) {
+    return { error };
+  }
+}
+
 /** The review route's `shipping`: posts the review the gate carried (APPROVE, REQUEST_CHANGES or COMMENT) with its line comments. */
 export function postVerdictRunner(deps: { github: GitHub; truth?: TruthSink; /** Where the card keeps which threads it resolved or left as acknowledged, for the truth later facts give them. */ stateDir?: string }): StageRunner {
   return async (context) => {
@@ -781,20 +824,21 @@ export function postVerdictRunner(deps: { github: GitHub; truth?: TruthSink; /**
         return held(`the approval was not posted: the PR moved from ${commitId.slice(0, 7)} to ${head.slice(0, 7)} since the draft was read. Send it back to review the PR as it is now.`, "head_moved");
       }
     }
-    try {
-      await deps.github.postReview(pr.repo, pr.number, { event, body, comments, ...(commitId ? { commitId } : {}) });
-    } catch (error) {
+    const sent = await postPlacing(deps.github, pr, { event, body, comments, ...(commitId ? { commitId } : {}) });
+    if ("error" in sent) {
+      const { error } = sent;
       if (!commitId) return githubFailure(error);
       // Never posted again without the commit: that would put this review on code it did not read.
       const reason = `the review of ${commitId.slice(0, 7)} was not posted: ${messageOf(error)}. Approve to try again, or send it back to review the PR as it is now.`;
       return { outcome: "escalated", detail: { reason, error: messageOf(error) } };
     }
+    const moved = sent.moved > 0 ? { movedToBody: sent.moved } : {};
     await learnFromPostedComments(deps.truth, gate, comments, context.task.id);
     // A re-review also answers our own threads, after the review: a reply each, and a resolve where the gate says so.
     const replies = Array.isArray(post.payload.threadReplies)
       ? (post.payload.threadReplies as Array<Record<string, unknown>>).flatMap((r) => (typeof r.threadId === "string" && typeof r.body === "string" && r.body !== "" ? [{ threadId: r.threadId, body: r.body, resolve: r.resolve === true }] : []))
       : [];
-    if (replies.length === 0) return { outcome: "pass", detail: { posted: event, prUrl: pr.url } };
+    if (replies.length === 0) return { outcome: "pass", detail: { posted: event, prUrl: pr.url, ...moved } };
     const followed = await followUp(deps.github, pr.repo, replies);
     // What was decided about the threads is kept only when every answer reached GitHub: a stopped follow-up leaves no certain resolve to judge.
     if (followed.ok && deps.stateDir) await keepThreadDecisions(deps.stateDir, context.task.id, memoryOf(post.payload));
@@ -805,8 +849,8 @@ export function postVerdictRunner(deps: { github: GitHub; truth?: TruthSink; /**
       const did = `${followed.replied} ${followed.replied === 1 ? "reply" : "replies"} posted, ${followed.resolved} ${followed.resolved === 1 ? "thread" : "threads"} resolved`;
       const threadsError = `the review was posted (${event}), but the thread replies stopped: ${followed.error} (${did} before it)`;
       await context.note?.(`${threadsError}; the next re-review answers the threads left`).catch(() => {});
-      return { outcome: "pass", detail: { posted: event, prUrl: pr.url, threads, threadsError } };
+      return { outcome: "pass", detail: { posted: event, prUrl: pr.url, ...moved, threads, threadsError } };
     }
-    return { outcome: "pass", detail: { posted: event, prUrl: pr.url, threads } };
+    return { outcome: "pass", detail: { posted: event, prUrl: pr.url, ...moved, threads } };
   };
 }

@@ -5,6 +5,7 @@ import { fakeGitHub } from "@hardness/testing/github";
 import { fakeJira } from "@hardness/testing/jira";
 import type { TruthSink } from "@application/agents/decision-truth.ts";
 import type { Jira } from "@application/jira/jira.ts";
+import { GitHubError, type ReviewPost } from "@application/shared/github.ts";
 import type { LinkableCard, PrLinkDeps } from "../../pr-link.ts";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import { MAX_INLINE_COMMENTS, type PrReviewDeps, capComments, postVerdictRunner, prReviewRunner } from "../pr-review.ts";
@@ -378,6 +379,50 @@ describe("posting the verdict", () => {
     const result = await run({ ...context, stage: "shipping", approvals: [approval([{ kind: "pr_review_post", target: node.url, payload: { event: "COMMENT", body: "s", comments: [] } }])] });
     expect(result.outcome).toBe("fail");
     expect(String(result.detail?.error)).toMatch(/422/);
+  });
+
+  describe("a review GitHub cannot place every line comment of (DISCOVER-313: the base merged in after the draft, and three files left the PR's diff)", () => {
+    const unresolved = () => new GitHubError('posting a review on o/a#12 failed (422): Unprocessable Entity: "Path could not be resolved, Path could not be resolved"', 422);
+    const comments = [
+      { path: "kept.ts", line: 3, side: "RIGHT", body: "a guard is missing" },
+      { path: "gone.ts", line: 63, side: "RIGHT", body: "this leaks the org id" },
+    ];
+    const gateOf = (headSha = "aec4e6c7aec4e6c7") => approval([{ kind: "pr_review_post", target: node.url, payload: { event: "REQUEST_CHANGES", body: "Two problems.", comments, headSha } }]);
+
+    it("posts it again on the same commit: the comments on files still in the PR stay inline, the others go into the body by path and line", async () => {
+      const calls: ReviewPost[] = [];
+      const github = fakeGitHub({ prFiles: async () => [{ path: "kept.ts", additions: 4, deletions: 0 }], postReview: async (_s: string, _n: number, review: ReviewPost) => { calls.push(review); if (calls.length === 1) throw unresolved(); } });
+      const { context } = setup(null);
+      const result = await postVerdictRunner({ github })({ ...context, stage: "shipping", approvals: [gateOf()] });
+      expect(result.outcome).toBe("pass");
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toMatchObject({ event: "REQUEST_CHANGES", commitId: "aec4e6c7aec4e6c7", comments: [comments[0]] });
+      expect(calls[1]!.body).toMatch(/^Two problems\./);
+      expect(calls[1]!.body).toContain("`gone.ts:63`");
+      expect(calls[1]!.body).toContain("this leaks the org id");
+      expect(result.detail).toMatchObject({ posted: "REQUEST_CHANGES", movedToBody: 1 });
+    });
+
+    it("puts every comment in the body when GitHub still cannot place one (a line outside the file's hunks)", async () => {
+      const calls: ReviewPost[] = [];
+      const github = fakeGitHub({ prFiles: async () => [{ path: "kept.ts", additions: 4, deletions: 0 }], postReview: async (_s: string, _n: number, review: ReviewPost) => { calls.push(review); if (calls.length < 3) throw unresolved(); } });
+      const { context } = setup(null);
+      const result = await postVerdictRunner({ github })({ ...context, stage: "shipping", approvals: [gateOf()] });
+      expect(result.outcome).toBe("pass");
+      expect(calls).toHaveLength(3);
+      expect(calls[2]).toMatchObject({ commitId: "aec4e6c7aec4e6c7", comments: [] });
+      expect(calls[2]!.body).toContain("`kept.ts:3`");
+      expect(calls[2]!.body).toContain("`gone.ts:63`");
+      expect(result.detail).toMatchObject({ movedToBody: 2 });
+    });
+
+    it("escalates as before for any other refusal, and posts nothing twice", async () => {
+      const github = fakeGitHub({ prFiles: async () => [], postReview: async () => { throw new GitHubError("posting a review failed (422): Unprocessable Entity: \"Review body is too long\"", 422); } });
+      const { context } = setup(null);
+      const result = await postVerdictRunner({ github })({ ...context, stage: "shipping", approvals: [gateOf()] });
+      expect(result.outcome).toBe("escalated");
+      expect(github.postReview).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("fails when the gate carried no review to post", async () => {
