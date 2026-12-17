@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { decisionSummary, renderDecision, stateOf } from "../../core/render/decide.ts";
-import { type GuardContext, branchPrefixFor } from "../../core/guards/guards.ts";
+import { type GuardContext, branchPrefixFor, machineChecksFor } from "../../core/guards/guards.ts";
 import { EMPTY_RUN, type RunOutcome, timeRanOut } from "../../core/run/output.ts";
 import { type Instructions, NO_INSTRUCTIONS, type RunContext, type Runtime, deadlineMs } from "../../core/run/runtime.ts";
 import { DELEGATE } from "../../core/run/delegate.ts";
@@ -82,6 +82,7 @@ export function guardPolicy(pack: Pack, { input, paths }: RunContext): GuardCont
     // may be named, never the Codex home, HOME, /proc or the secrets file.
     roots: { scratch: paths.scratch, read: [paths.input, GRAPH_ROOT, ...(paths.images ?? [])] },
     web: access?.web ?? false,
+    machineChecks: machineChecksFor(pack.id, input.context.checks),
   };
 }
 

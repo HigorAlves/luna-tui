@@ -13,7 +13,7 @@ import { DELEGATE } from "../../core/run/delegate.ts";
 import { maskedPack } from "../../core/economy/mask.ts";
 import { economySession } from "../../core/economy/session.ts";
 import { CallJoin } from "../../core/events/events.ts";
-import type { GuardContext } from "../../core/guards/guards.ts";
+import { type GuardContext, machineChecksFor } from "../../core/guards/guards.ts";
 import { GRAPH_ROOT } from "../../core/guards/roots.ts";
 
 import { EMPTY_RUN, type RunOutcome, timeRanOut } from "../../core/run/output.ts";
@@ -82,6 +82,7 @@ export function guardPolicy({ pack, input, paths }: Pick<RunContext, "pack" | "i
     outRoot: paths.out,
     roots: { scratch: paths.scratch, read: [paths.input, join(paths.factoryRoot, "plugin"), GRAPH_ROOT, ...sessionResults(), ...(paths.images ?? [])] },
     web: pack.kind === "agent" && pack.access.web,
+    machineChecks: machineChecksFor(pack.id, input.context.checks),
   };
 }
 

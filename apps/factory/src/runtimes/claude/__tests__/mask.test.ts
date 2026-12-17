@@ -49,6 +49,13 @@ describe("the Claude runtime with a mask", () => {
     expect(new Set(options?.additionalDirectories).size).toBe(1);
   });
 
+  it("hands the verifying pack the declared checks as commands the machine runs itself, and no other pack", () => {
+    const paths = { factoryRoot: FACTORY, work: "/work", out: "/out", input: "/in", scratch: "/tmp/s" };
+    const input = { task: { branch: "x" }, context: { checks: [{ name: "unit", run: "pnpm test" }] } } as never;
+    expect(guardPolicy({ pack: PACKS.verifying, input, paths }).machineChecks).toEqual([["pnpm", "test"]]);
+    expect(guardPolicy({ pack: PACKS.plan, input, paths }).machineChecks).toEqual([]);
+  });
+
   it("lets a pack read its run's saved tool results: the SDK writes a big output there and tells the model to read it", () => {
     const old = process.env.CLAUDE_CONFIG_DIR;
     const paths = { factoryRoot: FACTORY, work: "/work", out: "/out", input: "/in", scratch: "/tmp/s" };

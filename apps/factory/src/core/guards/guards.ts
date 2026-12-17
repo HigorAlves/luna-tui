@@ -31,6 +31,9 @@ export interface GuardContext {
   roots?: StageRoots;
   /** Whether the pack may fetch from the web; absent leaves a fetch to the address rule. */
   web?: boolean;
+  /** Commands the machine runs itself (a repository check, word for word): a shell command with exactly these
+   *  words is refused, and any extra word (a file, a test name, a flag) lifts the refusal. Absent or empty: no effect. */
+  machineChecks?: string[][];
 }
 
 export interface StageRoots {
@@ -532,10 +535,41 @@ function guardListed(tokens: SimpleCommand, policy: GuardContext): string | null
   return `\`${tokens.join(" ")}\` is not on this stage's command allow-list (${policy.commands.join(", ")}): run one listed command per call`;
 }
 
+/** The commands of the declared checks that the verifying pack must not run whole: the machine runs them itself.
+ *  Each check's `run` is split like any shell command and only its last command is the check: the steps before it
+ *  (`cd`, a build) stay allowed, as a single test may need them. */
+export function machineChecksFor(packId: string, checks: readonly { run: string }[] | undefined): string[][] {
+  if (packId !== "verifying" || checks === undefined) return [];
+  return checks.flatMap(({ run }) => {
+    const last = simpleCommands(run).map(unwrap).filter((tokens) => tokens.length > 0).at(-1);
+    return last === undefined || last[0] === "cd" ? [] : [last];
+  });
+}
+
+/** The reason one simple command is exactly a command the machine runs itself, or null. The command is read as the
+ *  allow-list reads it (`git -C <worktree>` dropped), after env assignments and wrappers. A nested shell's script is
+ *  read command by command, as `argsRootReason` does. */
+function machineCheckReason(tokens: SimpleCommand, policy: GuardContext): string | null {
+  const checks = policy.machineChecks;
+  if (checks === undefined || checks.length === 0) return null;
+  const command = withoutWorkDir(unwrap(tokens), policy);
+  if (checks.some((check) => check.length === command.length && check.every((word, i) => command[i] === word))) {
+    return `\`${command.join(" ")}\` is refused: the machine runs this check itself, beside and after your review. Add a file or a test name to run one test`;
+  }
+  const cmd = basename(command[0]);
+  const script = SHELLS.has(cmd) ? command[command.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a)) + 1] : cmd === "eval" ? command.slice(1).join(" ") : undefined;
+  return script === undefined || script === command[0] ? null : firstReason(simpleCommands(script), (nested) => machineCheckReason(nested, policy));
+}
+
+/** The reason a command, or any part of a chain, is a whole check the machine runs itself, or null. */
+function guardMachineChecks(command: string, policy: GuardContext): string | null {
+  return firstReason(simpleCommands(command), (tokens) => machineCheckReason(tokens, policy));
+}
+
 /** The reason one process's argv may not run, or null: the command rules (git, gh, rm, ...) on
  *  the command a wrapper such as `env` would run, then the allow-list, as for a shell command. */
 function guardArgv(argv: string[], policy: GuardContext): string | null {
-  return guardSimpleCommand(unwrap(argv), policy) ?? guardListed(argv, policy);
+  return guardSimpleCommand(unwrap(argv), policy) ?? guardListed(argv, policy) ?? machineCheckReason(argv, policy);
 }
 
 function decide(call: GuardedCall, policy: GuardContext): string | null {
@@ -553,6 +587,7 @@ function decide(call: GuardedCall, policy: GuardContext): string | null {
       expansion ??
       guardBash(command, policy) ??
       guardAllowList(command, policy) ??
+      guardMachineChecks(command, policy) ??
       firstReason(simpleCommands(command), (tokens) => argsRootReason(tokens, policy) ?? redirectRootReason(tokens, policy))
     );
   }
