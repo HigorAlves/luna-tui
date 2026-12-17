@@ -348,7 +348,8 @@ const CiFinding = Finding.extend({ reproduce: CiReproduce.optional() });
 export const CiWatchAnswer = z.object({
   kind: z.enum(["done", "escalated"]).optional(),
   verdict: z.enum(["fixable", "flake", "infra", "needs_debug", "green", "conflict_unresolvable"]),
-  classification: z.enum(["test", "lint", "build", "flake", "infra", "drift", "conflict", "none"]),
+  /** Absent for a green run: nothing fails, so there is nothing to classify. */
+  classification: z.enum(["test", "lint", "build", "flake", "infra", "drift", "conflict", "none"]).optional(),
   summary: z.string(),
   runUrl: z.string().nullable().optional(),
   findings: z.array(CiFinding),
@@ -364,13 +365,14 @@ export const ReviewingMemoryAnswer = z.object({
   incidents: z.array(z.string()),
   patterns: z.array(z.string()),
   proposedRules: z.array(z.object({ rule: z.string(), evidence: z.array(z.string()), scope: z.string() })),
-  calibration: z.object({ estLocBias: z.number() }),
+  /** The machine sets it from the slice ledger, whatever the model answers; the model need not give it. */
+  calibration: z.object({ estLocBias: z.number() }).optional(),
   rulesMarkdown: z.string().optional(),
   /** Where the task's size, risk, iterations, escalations or format differed from the prediction. */
   recalibration: z
     .array(z.object({ dimension: z.enum(["size", "risk", "urgency", "iterations", "escalations", "format"]), predicted: z.string(), actual: z.string(), note: z.string() }))
     .optional(),
-  /** Files the change touched that the plan's map did not name. */
+  /** Files the change touched that the plan's map did not name. The machine sets it from git and the plan, whatever the model answers. */
   graphMisses: z.array(z.string()).optional(),
   /** A prompt a pack should change, and how, in one sentence. */
   promptUpdates: z.array(z.object({ pack: z.string(), change: z.string() })).optional(),
@@ -436,7 +438,8 @@ export const SlackTriageAnswer = z.object({
       why: z.string(),
       /** Only when expectsReply: at most two sentences in the person's voice. */
       draft: z.string().nullable(),
-      refs: z.array(z.object({ kind: z.enum(["pr", "issue", "jira", "url"]), ref: z.string() })),
+      /** The machine finds the refs in the text and overwrites this; the model is not asked. */
+      refs: z.array(z.object({ kind: z.enum(["pr", "issue", "jira", "url"]), ref: z.string() })).optional(),
       /** An ISO date the text names, else null. */
       deadline: z.string().nullable(),
     }),
@@ -1011,12 +1014,11 @@ export function eventClassOf(choice: string): ShipEventClass | "noise" | null {
 const EVENT_CLASS_QUESTIONS: QuestionSet = {
   event: {
     type: "choice",
-    instructions: "What is this event on the shipped PR? For a comment or a review, choose review_comment or noise. For a red CI run, choose ci_flaky, ci_real or base_moved. The machine reads the other classes from its own facts. Choose one of them only when the event states it, for example a comment that announces a merge freeze or says that this pull request waits on another one: the machine then asks a person.",
+    instructions: "What is this event on the shipped PR? For a comment or a review, choose review_comment or noise. For a red CI run, choose ci_flaky or ci_real. The machine reads the other classes from its own facts. Choose one of them only when the event states it, for example a comment that announces a merge freeze or says that this pull request waits on another one: the machine then asks a person.",
     criteria: {
       ci_flaky: "a red CI run that a re-run can clear: a flake or an infrastructure failure (a timeout, a network error, a runner that died), with nothing in this change that caused it",
       ci_real: "a red CI run that fails in code or a test this change touches or should have kept working",
       conflict: "the branch conflicts with its base",
-      base_moved: "the base branch moved and the branch is behind it",
       review_comment: "a person's comment or review note that needs an answer or a change",
       freeze: "a freeze window holds: nothing may merge now",
       blocked_by_other_pr: "this PR waits on another open PR",
@@ -2166,7 +2168,8 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     skills: [],
     access: NO_ACCESS,
     writable: false,
-    maxTurns: 1,
+    // Three, not one: the structured answer comes through its own turn and a retry after a schema error needs one more (the runtime's decision turns say the same).
+    maxTurns: 3,
     timeoutMs: 2 * MINUTE,
     engines: { default: "claude:haiku", allowed: ["claude:haiku", "claude:sonnet"] },
     effort: "low",

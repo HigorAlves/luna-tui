@@ -200,7 +200,7 @@ describe("compliance drafts", () => {
   });
 
   it("runs the vulnerability triager as a text-only agent on haiku or sonnet, with no hands", () => {
-    expect(PACKS.vuln_triage).toMatchObject({ kind: "agent", agent: "vuln-triager", writable: false, maxTurns: 1, effort: "low", template: "vuln_triage.md", helpers: [], skills: [] });
+    expect(PACKS.vuln_triage).toMatchObject({ kind: "agent", agent: "vuln-triager", writable: false, maxTurns: 3, effort: "low", template: "vuln_triage.md", helpers: [], skills: [] });
     expect(PACKS.vuln_triage.engines).toMatchObject({ default: "claude:haiku", allowed: ["claude:haiku", "claude:sonnet"] });
     expect(PACKS.vuln_triage.access).toEqual(NO_ACCESS);
   });

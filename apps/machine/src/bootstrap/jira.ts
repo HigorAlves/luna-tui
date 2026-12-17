@@ -2,10 +2,11 @@
 import { readdir } from "node:fs/promises";
 
 import { toTask } from "@hardness/adapters/http";
+import { answerKeep } from "@hardness/adapters/fs";
 import { createJira } from "@hardness/adapters/jira";
 import { intakeCheckouts } from "@hardness/application/jira";
 import type { JiraCredential } from "@hardness/application/jira";
-import { keptSends } from "@hardness/application/jira";
+import { keptClassifier, keptSends } from "@hardness/application/jira";
 import { mainSecret } from "@hardness/application/projects";
 import { GIT } from "@hardness/application/shared";
 import { Container } from "../container.ts";
@@ -50,7 +51,7 @@ export function buildJira(m: Machine): JiraArea {
     publish: { task: publish, changed: (site) => bus.publish({ type: "jira.changed", site }) },
     intake: {
       triager: agentDeps ? createJiraTriager({ ...agentDeps, git: Container.get(GIT) }) : null,
-      classifier: { classify: async (issue, options) => (m.classifier ? m.classifier.classify(issue, options) : null) },
+      classifier: keptClassifier({ classify: async (issue, options) => (m.classifier ? m.classifier.classify(issue, options) : null) }, answerKeep(config.stateDir, "triage_signals")),
       tickets: later(() => m.ticketMachine),
       questionnaires: later(() => m.questionnaires),
     },

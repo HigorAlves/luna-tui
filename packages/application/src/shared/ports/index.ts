@@ -1,3 +1,4 @@
+export * from "./answer-keep.ts";
 export * from "./credentials.ts";
 export * from "./evidence-storage.ts";
 export * from "./freeze.ts";
