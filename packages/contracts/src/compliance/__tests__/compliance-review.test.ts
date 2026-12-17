@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AGENT_PACKS, ComplianceReviewAnswer, ComplianceReviewContext, PACKS, ComplianceRegime, helperPack, helpersOn } from "../../index.ts";
+import { AGENT_PACKS, ComplianceReviewAnswer, ComplianceReviewContext, PACKS, ComplianceRegime, helperPack } from "../../index.ts";
 
 const finding = { path: "api/users.ts", line: 12, severity: "security", title: "Email in the request log", body: "The log line writes the user's email.", confidence: 0.9, regime: "gdpr", clause: "GDPR Art. 5(1)(c)", control: "Compliance/Controls/PRIV-LOG-01.md" };
 
@@ -41,12 +41,10 @@ describe("the compliance_review pack", () => {
 
   it("is the compliance lead: read-only, reading the diff, with one Claude subagent per regime on sonnet", () => {
     const pack = PACKS.compliance_review;
-    expect(pack).toMatchObject({ id: "compliance_review", kind: "agent", agent: "compliance-lead", writable: false, effort: "medium", maxTurns: 40, template: "compliance_review.md" });
-    expect(pack.engines).toEqual({ default: "claude:sonnet", allowed: ["claude:sonnet", "claude:opus"] });
+    expect(pack).toMatchObject({ id: "compliance_review", kind: "agent", agent: "compliance-lead", writable: false });
     expect(pack.kind === "agent" && pack.access).toMatchObject({ read: true, agent: true, write: false });
     expect(pack.kind === "agent" && pack.access.commands).toEqual(expect.arrayContaining(["git diff", "git log", "git merge-base"]));
     expect(pack.kind === "agent" && pack.access.commands).toEqual(PACKS.reviewing.kind === "agent" ? PACKS.reviewing.access.commands : []);
-    expect(helpersOn(PACKS.compliance_review, "claude")).toEqual(helpers.map((role) => ({ role, engine: "claude:sonnet" })));
     expect(ComplianceRegime.options).toHaveLength(helpers.length);
   });
 

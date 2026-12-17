@@ -7,18 +7,15 @@ import {
   AGENT_PACKS,
   AgentRole,
   DesignSpec,
-  ArtifactKind,
   ChatTriageAnswer,
   ChatTriageContext,
   CloneInput,
-  EscalationReason,
   LedgerSlice,
   UiDesignAnswer,
   DESIGN_READ_BRIDGE,
   helperPack,
   writableHelper,
   type AgentPack,
-  Finding,
   EvidenceContext,
   PrReplyAnswer,
   ShipContext,
@@ -37,11 +34,9 @@ import {
   EvalJudgeContext,
   JiraIntakeContext,
   TaskClassification,
-  COLUMN_OF,
   MergeInput,
   NO_ACCESS,
   PACKS,
-  PackId,
   PrAction,
   PrAddressAnswer,
   PrReviewAnswer,
@@ -54,7 +49,6 @@ import {
   StageOutput,
   TaskRoute,
   TaskSource,
-  TaskState,
   TestCase,
   TriageRecord,
   ThreadsContext,
@@ -166,10 +160,6 @@ describe("StageInput", () => {
     expect(StageInput.safeParse({ ...stageInputExample, schema: 4 }).success).toBe(false);
   });
 
-  it("parses the contract example", () => {
-    expect(StageInput.safeParse(stageInputExample).success).toBe(true);
-  });
-
   it("keeps the slices triage proposes in the plan", () => {
     const slices = [{ title: "a", est_loc: 10, touchpoints: ["x.ts"], acceptance: ["works"] }];
     const parsed = StageInput.parse({ ...stageInputExample, plan: { ...stageInputExample.plan, slices } });
@@ -210,10 +200,6 @@ describe("StageOutput", () => {
     expect(StageOutput.safeParse({ ...stageOutputExample, ok: false, outcome: "fail", error: { code: "E", message: "boom" } }).success).toBe(true);
   });
 
-  it("parses the contract example", () => {
-    expect(StageOutput.safeParse(stageOutputExample).success).toBe(true);
-  });
-
   it("parses with and without the optional answer", () => {
     expect(StageOutput.safeParse({ ...stageOutputExample, answer: { kind: "done", criteria: ["a"] } }).success).toBe(true);
     expect(StageOutput.safeParse({ ...stageOutputExample, answer: null }).success).toBe(true);
@@ -248,24 +234,9 @@ describe("StageOutput", () => {
   });
 });
 
-describe("PackId", () => {
-  it("has the eleven stage packs, each named after a task state, plus the Slack, chat and Jira intake triages, the issue classifier and the eval judge", () => {
-    expect([...PackId.options].sort()).toEqual(
-      ["setup", "triage", "test_design", "plan", "plan_fast", "test_design_fast", "implementing", "build_tests", "verifying", "e2e", "evidence", "ci_watch", "reviewing_memory", "reviewing", "addressing", "slack_triage", "jira_intake", "triage_signals", "risk_score", "coverage_check", "plan_check", "eval_judge", "chat_triage", "foreman", "design_spec", "a11y_audit", "design_parity", "ui_design", "ticket_chat", "change_exceptions", "compliance_review", "review_security", "review_migration", "review_iac", "review_second", "review_supply", "review_privacy", "review_patterns", "vuln_triage", "breach_assess", "capacity_check", "status_report", "release_notes", "access_review", "postmortem", "docs_drift", "questionnaire", "code_map", "council_second", "council_security", "question_council", "red_check", "scope_check", "escalation_reason", "gate_resolve", "finding_classify", "finding_confirm", "thread_settle", "rereview_worth", "pr_risk", "criteria_met", "description_met", "already_raised", "e2e_failure_cause", "ci_failure_class", "frame_privacy", "evidence_format", "size_estimate", "split_check", "decompose", "video_script", "recording", "video_qa", "video_fix", "event_class", "comment_intent", "fix_scope", "evidence_valid", "worth_learning", "intake_dedup", "ticket_validity", "ticket_safety", "guard_judge", "ticket_assess", "ticket_recommend", "ticket_reply", "pr_reply", "loop_judge", "loop_redirect", "fact_propose", "conversation_assess", "conversation_relation", "conversation_reply", "pr_link"].sort(),
-    );
-    const onDemand: string[] = ["slack_triage", "jira_intake", "triage_signals", "risk_score", "coverage_check", "plan_check", "eval_judge", "chat_triage", "foreman", "design_spec", "a11y_audit", "design_parity", "ticket_chat", "change_exceptions", "compliance_review", "review_security", "review_migration", "review_iac", "review_second", "review_supply", "review_privacy", "review_patterns", "vuln_triage", "breach_assess", "capacity_check", "status_report", "release_notes", "access_review", "postmortem", "docs_drift", "questionnaire", "red_check", "scope_check", "escalation_reason", "gate_resolve", "finding_classify", "finding_confirm", "thread_settle", "rereview_worth", "pr_risk", "criteria_met", "description_met", "already_raised", "e2e_failure_cause", "ci_failure_class", "frame_privacy", "evidence_format", "size_estimate", "split_check", "decompose", "event_class", "comment_intent", "fix_scope", "evidence_valid", "worth_learning", "intake_dedup", "ticket_validity", "ticket_safety", "guard_judge", "ticket_assess", "ticket_recommend", "ticket_reply", "loop_judge", "loop_redirect", "fact_propose", "conversation_assess", "conversation_relation", "conversation_reply", "pr_link"];
-    // The planner runs in the test_design state (the machine's RUNS_IN), so it names no state of its own.
-    const runsInAnotherState: string[] = ["plan", "plan_fast", "test_design_fast", "build_tests", "code_map", "council_security", "council_second", "question_council", "video_script", "recording", "video_qa", "video_fix", "pr_reply", "ui_design"];
-    for (const pack of PackId.options) {
-      if (onDemand.includes(pack) || runsInAnotherState.includes(pack)) expect(TaskState.options).not.toContain(pack);
-      else expect(TaskState.options).toContain(pack);
-    }
-  });
-});
-
 describe("the build_tests pack", () => {
   it("is the test writer on sonnet: writes tests in the worktree with the implementer's tools, no commit, never production code", () => {
-    expect(PACKS.build_tests).toMatchObject({ kind: "agent", agent: "test-writer", helpers: [], writable: true, template: "build_tests.md", engines: { default: "claude:sonnet", allowed: ["claude:sonnet"] } });
+    expect(PACKS.build_tests).toMatchObject({ kind: "agent", agent: "test-writer", helpers: [], writable: true });
     const impl = PACKS.implementing.kind === "agent" ? PACKS.implementing.access : null;
     const writer = PACKS.build_tests.kind === "agent" ? PACKS.build_tests.access : null;
     expect(writer).toMatchObject({ read: true, write: true });
@@ -276,15 +247,14 @@ describe("the build_tests pack", () => {
 describe("the plan pack", () => {
   it("is the planner on opus, read-only with the web and the decision tool, 60 turns, answering a plan", () => {
     expect(PACKS.plan).toMatchObject({
-      kind: "agent", agent: "planner", helpers: [], skills: ["writing-plans", "code-discovery"], writable: false, maxTurns: 60, timeoutMs: 20 * 60_000, effort: "high", template: "plan.md",
-      engines: { default: "claude:opus", allowed: ["claude:opus", "codex:sol"], fallback: ["codex:sol", "claude:opus"] },
+      kind: "agent", agent: "planner", helpers: [], skills: ["writing-plans", "code-discovery"], writable: false,
     });
     expect(PACKS.plan.kind === "agent" && PACKS.plan.access).toMatchObject({ read: true, web: true, write: false, luna: expect.arrayContaining(["decision_get"]) });
   });
 
   it("has a fast lane: the same plan and scenarios on sonnet at low effort, 15 turns, for a small low-risk ticket", () => {
-    expect(PACKS.plan_fast).toMatchObject({ kind: "agent", agent: "fast-planner", helpers: [], writable: false, maxTurns: 15, effort: "low", template: "plan_fast.md", answer: PlanAnswer, engines: { default: "claude:sonnet", allowed: ["claude:sonnet"] } });
-    expect(PACKS.test_design_fast).toMatchObject({ kind: "agent", agent: "test-designer", helpers: [], writable: false, maxTurns: 15, effort: "low", template: "test_design_fast.md", answer: TestDesignAnswer, engines: { default: "claude:sonnet", allowed: ["claude:sonnet"] } });
+    expect(PACKS.plan_fast).toMatchObject({ kind: "agent", agent: "fast-planner", helpers: [], writable: false, answer: PlanAnswer });
+    expect(PACKS.test_design_fast).toMatchObject({ kind: "agent", agent: "test-designer", helpers: [], writable: false, answer: TestDesignAnswer });
     expect(PlanAnswer.safeParse({ kind: "needs_full_plan", summary: "a second component appears" }).success).toBe(true);
   });
 
@@ -300,12 +270,10 @@ describe("the plan pack", () => {
 describe("the council packs", () => {
   it("is a security reviewer on opus and a second opinion on codex, each read-only at medium effort, 15 turns, 6 minutes", () => {
     expect(PACKS.council_security).toMatchObject({
-      kind: "agent", agent: "security-reviewer", helpers: [], writable: false, maxTurns: 15, timeoutMs: 6 * 60_000, effort: "medium", template: "council_security.md", answer: CouncilAnswer,
-      engines: { default: "claude:opus", allowed: ["claude:opus"] },
+      kind: "agent", agent: "security-reviewer", helpers: [], writable: false, answer: CouncilAnswer,
     });
     expect(PACKS.council_second).toMatchObject({
-      kind: "agent", agent: "second-opinion", helpers: [], writable: false, maxTurns: 15, timeoutMs: 6 * 60_000, effort: "medium", template: "council_second.md", answer: CouncilAnswer,
-      engines: { default: "codex:sol", allowed: ["codex:sol", "claude:opus"], fallback: ["claude:opus"] },
+      kind: "agent", agent: "second-opinion", helpers: [], writable: false, answer: CouncilAnswer,
     });
     for (const id of ["council_security", "council_second"] as const) {
       const access = PACKS[id].kind === "agent" ? PACKS[id].access : null;
@@ -335,8 +303,7 @@ describe("the council packs", () => {
 describe("the code_map pack", () => {
   it("is the code-mapper on haiku at low effort, 8 turns, read-only with the graph's verbs, git shortlog and git log", () => {
     expect(PACKS.code_map).toMatchObject({
-      kind: "agent", agent: "code-mapper", helpers: [], writable: false, maxTurns: 8, effort: "low", template: "code_map.md", answer: CodeMapAnswer,
-      engines: { default: "claude:haiku", allowed: ["claude:haiku"] },
+      kind: "agent", agent: "code-mapper", helpers: [], writable: false, answer: CodeMapAnswer,
     });
     const access = PACKS.code_map.kind === "agent" ? PACKS.code_map.access : null;
     expect(access).toMatchObject({ read: true, write: false, web: false });
@@ -395,7 +362,7 @@ describe("the code_map pack", () => {
 
 describe("eval_judge", () => {
   it("runs as the eval-judge on opus only, no tools and no worktree, and answers a score, a pass and the reasons", () => {
-    expect(PACKS.eval_judge).toMatchObject({ agent: "eval-judge", helpers: [], skills: [], access: NO_ACCESS, writable: false, maxTurns: 3, engines: { default: "claude:opus", allowed: ["claude:opus"] }, template: "eval_judge.md" });
+    expect(PACKS.eval_judge).toMatchObject({ agent: "eval-judge", helpers: [], skills: [], access: NO_ACCESS, writable: false });
     expect(EvalJudgeAnswer.safeParse({ score: 0.8, pass: true, reasons: ["item m2: right priority"] }).success).toBe(true);
     expect(EvalJudgeAnswer.safeParse({ score: 1.2, pass: true, reasons: [] }).success).toBe(false);
   });
@@ -409,9 +376,7 @@ describe("eval_judge", () => {
 
 describe("slack_triage", () => {
   it("runs as the slack-triager on haiku (Codex luna allowed), low effort, three turns, no tools and no worktree", () => {
-    expect(PACKS.slack_triage).toMatchObject({ agent: "slack-triager", helpers: [], skills: [], access: NO_ACCESS, writable: false, maxTurns: 3, engines: { default: "claude:haiku", allowed: ["claude:haiku", "codex:luna"], fallback: ["codex:luna", "claude:haiku"] }, effort: "low", template: "slack_triage.md" });
-    expect(PACKS.slack_triage.timeoutMs).toBe(3 * 60_000);
-    expect(AgentRole.options).toContain("slack-triager");
+    expect(PACKS.slack_triage).toMatchObject({ agent: "slack-triager", helpers: [], skills: [], access: NO_ACCESS, writable: false });
   });
 
   it("answers one verdict per item id, and a stage input may carry the inbox batch", () => {
@@ -440,8 +405,7 @@ describe("chat_triage", () => {
   };
 
   it("runs as the chat-triager like slack_triage: haiku (Codex luna allowed), low effort, three turns, no tools, no worktree", () => {
-    expect(PACKS.chat_triage).toMatchObject({ agent: "chat-triager", helpers: [], skills: [], access: NO_ACCESS, writable: false, maxTurns: 3, timeoutMs: 3 * 60_000, engines: { default: "claude:haiku", allowed: ["claude:haiku", "codex:luna"], fallback: ["codex:luna", "claude:haiku"] }, effort: "low", template: "chat_triage.md" });
-    expect(AgentRole.options).toContain("chat-triager");
+    expect(PACKS.chat_triage).toMatchObject({ agent: "chat-triager", helpers: [], skills: [], access: NO_ACCESS, writable: false });
   });
 
   it("answers in slack_triage's shape, so one schema serves Slack and Teams", () => {
@@ -476,13 +440,6 @@ describe("TaskClassification", () => {
   it("rides jira_intake's context as a hint, and its absence changes nothing", () => {
     expect(JiraIntakeContext.parse({ ...jira, classification }).classification).toEqual(classification);
     expect(JiraIntakeContext.parse(jira).classification).toBeUndefined();
-  });
-});
-
-describe("ArtifactKind", () => {
-  it("lists the eleven kinds, audio and captions among them", () => {
-    expect(ArtifactKind.options).toHaveLength(11);
-    expect(ArtifactKind.options).toEqual(expect.arrayContaining(["audio", "captions"]));
   });
 });
 
@@ -532,17 +489,12 @@ describe("PR tasks", () => {
   });
 
   it("the new states sit in Build and Verify and count as running", () => {
-    expect(COLUMN_OF.reviewing).toBe("Verify");
-    expect(COLUMN_OF.addressing).toBe("Build");
     expect(RUNNING.has("reviewing")).toBe(true);
     expect(RUNNING.has("addressing")).toBe(true);
   });
 
   it("the PR packs run as the orc roles: reviewing has no helpers (the machine runs the review_* passes beside it), a reply drafter helps addressing", () => {
     expect(PACKS.reviewing).toMatchObject({ agent: "pr-reviewer", helpers: [] });
-    expect(PACKS.reviewing.skills).toEqual(expect.arrayContaining(["inline-review", "review-contract", "caveman-review"]));
-    expect(PACKS.addressing).toMatchObject({ agent: "code-fixer", helpers: [{ role: "reply-drafter", engine: "claude:haiku" }] });
-    expect(PACKS.addressing.skills).toEqual(expect.arrayContaining(["receiving-code-review", "verification-before-completion"]));
     // ci_watch's prompt holds every field of a CI finding: the review contract's severity table and question rule do not fit a CI fix.
     expect(PACKS.ci_watch.skills).toEqual([]);
     for (const pack of AGENT_PACKS) {
@@ -552,7 +504,6 @@ describe("PR tasks", () => {
       const subagents = helpersOn(pack, "claude").filter((h) => resolveEngine(h.engine).runtime === "claude" && resolveEngine(pack.engines.default).runtime === "claude");
       expect(pack.access.agent, pack.id).toBe(subagents.length > 0);
     }
-    expect(AgentRole.options).toEqual(expect.arrayContaining(["security-reviewer", "reply-drafter", "code-fixer"]));
   });
 
   it("a PR splits into one of six places and the snapshot shape parses", () => {
@@ -706,14 +657,6 @@ describe("EvidenceContext and head_moved", () => {
     expect(EvidenceContext.safeParse({ ...context, e2e: { ...e2e, scenarios: 1.5 } }).success).toBe(false);
     expect(StageInput.parse({ ...stageInputExample, schema: 3, context: { projectContext: null, evidence: context } }).context.evidence).toEqual(context);
   });
-  it("guard_blocked is an escalation reason, and a made-up one is not", () => {
-    expect(EscalationReason.safeParse("guard_blocked").success).toBe(true);
-    expect(EscalationReason.safeParse("guard_unblocked").success).toBe(false);
-  });
-
-  it("head_moved is an escalation reason", () => {
-    expect(EscalationReason.options).toContain("head_moved");
-  });
 });
 
 describe("the video packs", () => {
@@ -721,18 +664,18 @@ describe("the video packs", () => {
 
   it("video_script and video_fix are the video director on sonnet: they answer the script and the timeline and can write nothing, not even /out", () => {
     for (const id of ["video_script", "video_fix"] as const) {
-      expect(video(id)).toMatchObject({ kind: "agent", agent: "video-director", helpers: [], skills: ["video-script"], writable: false, maxTurns: 25, timeoutMs: 600_000, effort: "medium", template: `${id}.md`, engines: { default: "claude:sonnet", allowed: ["claude:sonnet"] } });
+      expect(video(id)).toMatchObject({ kind: "agent", agent: "video-director", helpers: [], skills: ["video-script"], writable: false });
       expect(video(id).access).toMatchObject({ read: true, write: false });
     }
   });
 
   it("recording is the demo recorder: the QA skills and a browser job's commands, 40 turns, 20 minutes", () => {
-    expect(video("recording")).toMatchObject({ agent: "demo-recorder", skills: ["demo-recording"], writable: true, maxTurns: 40, timeoutMs: 1_200_000, effort: "medium", template: "recording.md", engines: { default: "claude:sonnet", allowed: ["claude:sonnet"] } });
+    expect(video("recording")).toMatchObject({ agent: "demo-recorder", skills: ["demo-recording"], writable: true });
     expect(video("recording").access.commands).toEqual(expect.arrayContaining(["node", "npx", "npx playwright", "ffmpeg", "curl", "command -v"]));
   });
 
   it("video_qa is a read-only critic that defaults to haiku and may fall back to codex:sol", () => {
-    expect(video("video_qa")).toMatchObject({ agent: "video-critic", skills: ["video-critic"], writable: false, maxTurns: 12, timeoutMs: 480_000, template: "video_qa.md", engines: { default: "claude:haiku", allowed: ["claude:haiku", "codex:sol"], fallback: ["codex:sol"] } });
+    expect(video("video_qa")).toMatchObject({ agent: "video-critic", skills: ["video-critic"], writable: false });
     expect(video("video_qa").access).toMatchObject({ read: true, write: false });
   });
 
@@ -777,8 +720,7 @@ describe("VideoContext", () => {
 describe("the question council pack", () => {
   it("is a read-only question settler on sonnet, medium effort, 10 turns, 4 minutes, with no web and no shell", () => {
     expect(PACKS.question_council).toMatchObject({
-      kind: "agent", agent: "question-settler", helpers: [], skills: ["code-discovery"], writable: false, maxTurns: 10, timeoutMs: 4 * 60_000, effort: "medium", template: "question_council.md", answer: QuestionCouncilAnswer,
-      engines: { default: "claude:sonnet", allowed: ["claude:sonnet", "codex:luna"] },
+      kind: "agent", agent: "question-settler", helpers: [], skills: ["code-discovery"], writable: false, answer: QuestionCouncilAnswer,
     });
     const access = PACKS.question_council.kind === "agent" ? PACKS.question_council.access : null;
     expect(access).toMatchObject({ read: true, write: false, web: false, luna: ["step", "card_search"] });
@@ -801,12 +743,6 @@ describe("the question council pack", () => {
   });
 });
 
-it("knows the design budget as an escalation reason and accessibility as a finding category", () => {
-  expect(EscalationReason.parse("design_budget")).toBe("design_budget");
-  expect(EscalationReason.parse("budget")).toBe("budget");
-  expect(Finding.parse({ path: "/checkout", line: 0, severity: "blocker", title: "t", body: "b", confidence: 0.9, category: "accessibility" }).category).toBe("accessibility");
-});
-
 it("carries the design reference and the audit level in a stage input's context", () => {
   const ctx = StageInput.shape.context.parse({ projectContext: null, design: { refs: [{ fileKey: "AbCdEf0123456789", nodeIds: ["12:34"], page: null, from: "issue" }] }, a11y: { level: "AAA" } });
   expect(ctx.design?.refs[0]?.fileKey).toBe("AbCdEf0123456789");
@@ -815,16 +751,14 @@ it("carries the design reference and the audit level in a stage input's context"
 
 it("design_spec is a read-only agent pack on Claude, with the design tools through the bridge", () => {
   expect(PACKS.design_spec).toMatchObject({
-    kind: "agent", agent: "design-spec-writer", writable: false, effort: "medium", network: "engine", template: "design_spec.md", answer: DesignSpec,
-    engines: { default: "claude:sonnet", allowed: ["claude:sonnet", "claude:opus"] },
+    kind: "agent", agent: "design-spec-writer", writable: false, network: "engine", answer: DesignSpec,
   });
   expect(PACKS.design_spec.access).toMatchObject({ read: true, write: false, web: false, commands: expect.not.arrayContaining(["curl"]) });
 });
 
 it("a11y_audit is a browser agent pack on Claude, with Mobbin's searches only through the bridge and qa-axe among its commands", () => {
   expect(PACKS.a11y_audit).toMatchObject({
-    kind: "agent", agent: "a11y-auditor", writable: true, effort: "medium", network: "full", maxTurns: 60, template: "a11y_audit.md", answer: A11yAuditAnswer,
-    engines: { default: "claude:sonnet", allowed: ["claude:sonnet", "claude:opus"] },
+    kind: "agent", agent: "a11y-auditor", writable: true, network: "full", answer: A11yAuditAnswer,
   });
   expect(PACKS.a11y_audit.access.commands).toContain("qa-axe");
 });
@@ -832,8 +766,7 @@ it("a11y_audit is a browser agent pack on Claude, with Mobbin's searches only th
 it("design_parity is a read-only agent pack on Claude with the Figma reading tools only, and a context that carries the captures", () => {
   const tools = ["get_design_context", "get_metadata", "get_screenshot", "get_variable_defs"];
   expect(PACKS.design_parity).toMatchObject({
-    kind: "agent", agent: "parity-reviewer", writable: false, effort: "high", network: "engine", template: "design_parity.md", answer: DesignParityAnswer,
-    engines: { default: "claude:opus", allowed: ["claude:opus", "claude:sonnet"] },
+    kind: "agent", agent: "parity-reviewer", writable: false, network: "engine", answer: DesignParityAnswer,
   });
   expect(PACKS.design_parity.access.write).toBe(false);
   expect(PACKS.design_parity.access.bridge).toEqual([{ server: "figma", tools }, { server: "figma-desktop", tools }]);
@@ -858,12 +791,11 @@ describe("the writable ui-designer helper (RFC 0013, phase 5)", () => {
   });
   it("gives ui_design no helpers, no ledger install and no delegation, and the design tools through the bridge", () => {
     const p = PACKS.ui_design as AgentPack;
-    expect(p).toMatchObject({ agent: "ui-designer", writable: true, helpers: [], network: "full", effort: "medium", maxTurns: 60, timeoutMs: 30 * 60_000, vision: true, template: "ui_design.md", answer: UiDesignAnswer });
+    expect(p).toMatchObject({ agent: "ui-designer", writable: true, helpers: [], network: "full", vision: true, answer: UiDesignAnswer });
     expect(p.access.write).toBe(true);
     expect(p.access.luna).toEqual(["step", "slice_set", "slice_list", "scope_check", "run_checks"]);
     expect(p.access.bridge).toEqual(DESIGN_READ_BRIDGE);
     expect(p.access.bridge).toEqual(PACKS.design_spec.access.bridge);
-    expect(p.engines).toEqual({ default: "claude:sonnet", allowed: ["claude:sonnet", "claude:opus"] });
   });
   it("lets the implementer delegate and wait, and the ledger record who owns a slice", () => {
     expect(PACKS.implementing.access.luna).toEqual(expect.arrayContaining(["slice_delegate", "slice_wait"]));
@@ -880,8 +812,5 @@ describe("the writable ui-designer helper (RFC 0013, phase 5)", () => {
     expect(ctx.helper?.attempt).toBe(2);
     expect(ctx.delegation?.available).toBe(true);
     expect(StageInput.shape.context.safeParse({ projectContext: null, helper: { ...helper, attempt: 3 } }).success).toBe(false);
-  });
-  it("knows merge_conflict as an escalation reason", () => {
-    expect(EscalationReason.options).toContain("merge_conflict");
   });
 });

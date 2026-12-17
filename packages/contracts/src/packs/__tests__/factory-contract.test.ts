@@ -106,21 +106,23 @@ describe("the pack registry", () => {
 });
 
 describe("factory contract", () => {
-  it.each(answering.map((p) => [p.id, p] as const))("accepts a minimal %s answer, for every answer kind its schema allows", (_id, pack) => {
-    const schema = answerJsonSchema(pack) as any;
-    const kinds: unknown[] = schema.properties?.kind?.enum ?? schema.properties?.kind?.anyOf?.[0]?.enum ?? [undefined];
-    for (const kind of kinds) {
-      const answer = instance(schema) as Record<string, unknown>;
-      if (kind !== undefined) answer.kind = kind;
-      // Fill the optional, shape-bearing fields too: that is where drift hides.
-      for (const key of ["findings", "results", "cases", "questions", "requested", "slices", "criteria"]) {
-        if (schema.properties?.[key] && answer[key] === undefined) answer[key] = instance(schema.properties[key]);
+  it("accepts a minimal answer for every pack, for every answer kind its schema allows", () => {
+    for (const pack of answering) {
+      const schema = answerJsonSchema(pack) as any;
+      const kinds: unknown[] = schema.properties?.kind?.enum ?? schema.properties?.kind?.anyOf?.[0]?.enum ?? [undefined];
+      for (const kind of kinds) {
+        const answer = instance(schema) as Record<string, unknown>;
+        if (kind !== undefined) answer.kind = kind;
+        // Fill the optional, shape-bearing fields too: that is where drift hides.
+        for (const key of ["findings", "results", "cases", "questions", "requested", "slices", "criteria"]) {
+          if (schema.properties?.[key] && answer[key] === undefined) answer[key] = instance(schema.properties[key]);
+        }
+        // A refinement the JSON Schema cannot say: a designed state carries no suggestion, so the sample draws no states.
+        if (pack.id === "design_spec") for (const frame of answer.frames as { states: unknown[] }[]) frame.states = [];
+        expect(pack.answer.safeParse(answer).error, `${pack.id} kind=${String(kind)} answer`).toBeUndefined();
+        const parsed = StageOutput.safeParse(envelope(answer, pack.id));
+        expect(parsed.error, `${pack.id} kind=${String(kind)}: ${JSON.stringify(parsed.error?.issues)}`).toBeUndefined();
       }
-      // A refinement the JSON Schema cannot say: a designed state carries no suggestion, so the sample draws no states.
-      if (pack.id === "design_spec") for (const frame of answer.frames as { states: unknown[] }[]) frame.states = [];
-      expect(pack.answer.safeParse(answer).error, `${pack.id} kind=${String(kind)} answer`).toBeUndefined();
-      const parsed = StageOutput.safeParse(envelope(answer, pack.id));
-      expect(parsed.error, `${pack.id} kind=${String(kind)}: ${JSON.stringify(parsed.error?.issues)}`).toBeUndefined();
     }
   });
 

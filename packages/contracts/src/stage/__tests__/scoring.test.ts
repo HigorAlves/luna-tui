@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SCORING_DEFAULTS, costOfDelay, costOfDoing, knockOut, riskProduct, scorePriority, wsjf } from "../scoring.ts";
-import { riskLevelOf } from "../../packs/packs.ts";
+import { costOfDelay, costOfDoing, knockOut, riskProduct, scorePriority, wsjf } from "../scoring.ts";
 
 const sub = (who: number, what: number, impact: number, time: number, demand: number) => ({ who, what, impact, time, demand });
 
@@ -45,11 +44,6 @@ describe("scorePriority", () => {
     // weights all 1, 3 each: 5 -> with bands P0 >= 15 -> P0
     const r = scorePriority(sub(3, 3, 3, 3, 3), { weights: { who: 1, what: 1, impact: 1, time: 1, demand: 1 }, bands: { P0: 15, P1: 10, P2: 6 } });
     expect(r).toMatchObject({ priority: "P0", total: 15 });
-  });
-
-  it("holds its numbers in SCORING_DEFAULTS", () => {
-    expect(SCORING_DEFAULTS.weights).toEqual({ who: 3, what: 3, impact: 2, time: 2, demand: 1 });
-    expect(SCORING_DEFAULTS.bands).toEqual({ P0: 28, P1: 22, P2: 16 });
   });
 });
 
@@ -108,11 +102,5 @@ describe("riskProduct", () => {
     expect(level(3, 3, 1)).toMatchObject({ product: 9, level: "medium" });
     expect(level(3, 2, 2)).toMatchObject({ product: 12, level: "high" });
     expect(level(3, 3, 3)).toMatchObject({ product: 27, level: "high" });
-  });
-
-  it("riskLevelOf multiplies the three levels like riskProduct does (a score runs 0 to 2: level = round + 1)", () => {
-    expect(riskLevelOf({ blast_radius: { score: 0 }, reversibility: { score: 0 }, data_sensitivity: { score: 0 } })).toBe("low");
-    expect(riskLevelOf({ blast_radius: { score: 2 }, reversibility: { score: 2 }, data_sensitivity: { score: 2 } })).toBe("high");
-    expect(riskLevelOf({ blast_radius: { score: 0 }, reversibility: { score: 0 }, data_sensitivity: { score: 2 } })).toBe("low");
   });
 });

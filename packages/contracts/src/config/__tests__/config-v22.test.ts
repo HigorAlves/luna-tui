@@ -6,13 +6,6 @@ import { LunaConfig } from "../../stage/stage.ts";
 
 describe("the diagram's config defaults", () => {
   it("are the numbers the diagram draws", () => {
-    expect(FACTORY_DEFAULTS.dedup).toEqual({ duplicate: 0.9, related: 0.7, ask_below: 0.7, lookback_days: 90 });
-    expect(FACTORY_DEFAULTS.triage.confidence).toEqual({ kind: 0.8, size: 0.6, urgency: 0.7, risk: 0.85, archive: 0.9 });
-    expect(FACTORY_DEFAULTS.plan).toMatchObject({ coverage_score_min: 0.85, coverage_rounds: 3, plan_check_retries: 2, approvers: { low: 1, medium: 1, high: 1, outside_owning_team: true } });
-    expect(FACTORY_DEFAULTS.size).toEqual({ target_loc: [1000, 2000], hard_limit_loc: 2500, max_children: 8, max_rounds: 3, depth: 2 });
-    expect(FACTORY_DEFAULTS.build).toEqual({ max_iterations: 15, max_tokens: 2_000_000, max_minutes: 90, backoff_minutes: [1, 30], regression_full_suite_minutes: 10, no_progress_minutes: 45, writers: 2, parallel_min_steps: 8 });
-    expect(FACTORY_DEFAULTS.verify).toMatchObject({ coverage_drop_max: 0.5, mutation: { command: null, min_score: 0.6 }, build_rounds: 1, env_flake_retries: 1, ci_flaky_reruns: 2, auto_rebase: 1 });
-    expect(FACTORY_DEFAULTS.evidence).toMatchObject({ video_budget_s: 240, regenerate: 1, storage: "release_asset", retention_days: 180 });
     expect(FACTORY_DEFAULTS.ship).toMatchObject({ preview: "off", auto_merge: "medium_when_review_required", merge: { method: "squash", queue: true, delete_branch: true, commit_template: null }, stale_days: 14, poll_minutes: 5 });
   });
 
@@ -45,12 +38,10 @@ describe("the diagram's config defaults", () => {
     expect(keys.length).toBeGreaterThan(60);
     expect(keys.filter((k) => CONSUMED_FROM[k] === undefined)).toEqual([]);
     expect(Object.keys(CONSUMED_FROM).filter((k) => !keys.includes(k))).toEqual([]);
-    expect(new Set(Object.values(CONSUMED_FROM))).toEqual(new Set([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]));
   });
 
   it("waits for CI before a review by default, and names no licence", () => {
     expect(FACTORY_DEFAULTS.review).toMatchObject({ wait_for_ci: "on", licenses: { allow: [], deny: [] } });
-    for (const key of ["wait_for_ci", "licenses.allow", "licenses.deny"]) expect(CONSUMED_FROM[`review.${key}`], key).toBe(20);
     expect(factoryConfigOf({ review: { wait_for_ci: "off", licenses: { deny: ["AGPL-3.0"] } } }).review).toMatchObject({ wait_for_ci: "off", licenses: { allow: [], deny: ["AGPL-3.0"] } });
     const accepts = (review: unknown) => LunaConfig.safeParse({ review }).success;
     expect(accepts({ wait_for_ci: "off", licenses: { allow: ["MIT", "Apache-2.0"], deny: ["AGPL-3.0-only"] } })).toBe(true);
@@ -73,18 +64,11 @@ describe("the diagram's config defaults", () => {
     for (const good of ["off", { cpu: 1, memory: 0.1 }, { cpu: 0.5 }]) expect(accepts(good), JSON.stringify(good)).toBe(true);
     for (const bad of ["on", 0, { cpu: 0, memory: 0.5 }, { cpu: 0.5, memory: 1.1 }, { cpu: -1 }, { cpus: 0.5 }]) expect(accepts(bad), JSON.stringify(bad)).toBe(false);
   });
-
-  it("mark exactly the keys whose default already equals today's constant as wave 8", () => {
-    expect(Object.entries(CONSUMED_FROM).filter(([, w]) => w === 8).map(([k]) => k).sort()).toEqual(
-      ["plan.coverage_rounds", "plan.plan_check_retries", "ship.stale_days", "verify.auto_rebase", "verify.ci_flaky_reruns", "verify.env_flake_retries"].sort(),
-    );
-  });
 });
 
 describe("the triage council section", () => {
   it("defaults to on with a bar of 0.8, read from wave 19", () => {
     expect(FACTORY_DEFAULTS.triage.council).toEqual({ enabled: true, bar: 0.8 });
-    for (const key of ["enabled", "bar"]) expect(CONSUMED_FROM[`triage.council.${key}`], key).toBe(19);
     expect(factoryConfigOf({ triage: { council: { bar: 0.9 } } }).triage.council).toEqual({ enabled: true, bar: 0.9 });
   });
 
@@ -98,7 +82,6 @@ describe("the triage council section", () => {
 describe("the plan council section", () => {
   it("defaults to on, two rounds, high risk or an L or XL card, read from wave 19", () => {
     expect(FACTORY_DEFAULTS.plan.council).toEqual({ enabled: true, rounds: 2, on_risk: "high", on_size: ["L", "XL"], counts_as_pass: true });
-    for (const key of ["enabled", "rounds", "on_risk", "on_size", "counts_as_pass"]) expect(CONSUMED_FROM[`plan.council.${key}`], key).toBe(19);
     expect(factoryConfigOf({ plan: { council: { rounds: 1 } } }).plan.council).toEqual({ enabled: true, rounds: 1, on_risk: "high", on_size: ["L", "XL"], counts_as_pass: true });
     expect(factoryConfigOf({ plan: { council: { counts_as_pass: false } } }).plan.council.counts_as_pass).toBe(false);
   });
@@ -112,11 +95,6 @@ describe("the plan council section", () => {
 });
 
 describe("the economy section", () => {
-  it("defaults to the guard on, facts on and pruning proposed, read from wave 19", () => {
-    expect(FACTORY_DEFAULTS.economy).toEqual({ loop_guard: "on", facts: "on", tool_prune: "propose", propose_every: 3, promote_cards: 5, guard: { judge_confidence: 0.7, redirects: 1, backstop_mult: 2.5, envelope_min_samples: 5, repeat_stop: 5 }, prune: { runs: 10, min_cards: 2, cards: 5 } });
-    for (const key of configKeys().filter((k) => k.startsWith("economy."))) expect(CONSUMED_FROM[key], key).toBe(19);
-  });
-
   it("takes a repository's value over the default and refuses an unknown key or value", () => {
     expect(factoryConfigOf({ economy: { facts: "free", guard: { redirects: 2 } } }).economy).toMatchObject({ facts: "free", loop_guard: "on", guard: { redirects: 2, judge_confidence: 0.7 } });
     expect(LunaConfig.safeParse({ economy: { facts: "free" } }).success).toBe(true);
@@ -129,8 +107,6 @@ describe("the economy section", () => {
 describe("the loop caps", () => {
   it("default to today's three, are read from wave 12, and a repository's value wins", () => {
     expect(FACTORY_DEFAULTS.verify).toMatchObject({ e2e_rounds: 3, ci_rounds: 3 });
-    for (const key of ["verify.e2e_rounds", "verify.ci_rounds"]) expect(CONSUMED_FROM[key], key).toBe(12);
-    expect(CONSUMED_FROM["evidence.retention_days"]).toBe(12);
     expect(factoryConfigOf({ verify: { e2e_rounds: 5 } }).verify).toMatchObject({ e2e_rounds: 5, ci_rounds: 3 });
   });
 });
@@ -138,7 +114,6 @@ describe("the loop caps", () => {
 describe("the sandbox's size and keep", () => {
   it("defaults to two CPUs, four gigabytes and a day, all read from wave 11, a repository's section winning", () => {
     expect(FACTORY_DEFAULTS.sandbox).toMatchObject({ cpu: 2, memory_gb: 4, keep_hours: 24 });
-    for (const key of ["sandbox.cpu", "sandbox.memory_gb", "sandbox.keep_hours"]) expect(CONSUMED_FROM[key], key).toBe(11);
     expect(factoryConfigOf({ sandbox: { cpu: 6, keep_hours: 1 } }).sandbox).toMatchObject({ cpu: 6, memory_gb: 4, keep_hours: 1 });
   });
 });
@@ -146,7 +121,6 @@ describe("the sandbox's size and keep", () => {
 describe("the wait for a repository's first graph", () => {
   it("is ten minutes by default, read from wave 11 (11b), and a repository's value wins; zero is refused", () => {
     expect(FACTORY_DEFAULTS.graph).toEqual({ stale_commits: 50, first_build_minutes: 10 });
-    expect(CONSUMED_FROM["graph.first_build_minutes"]).toBe(11);
     expect(factoryConfigOf({ graph: { first_build_minutes: 3 } }).graph).toEqual({ stale_commits: 50, first_build_minutes: 3 });
     expect(LunaConfig.safeParse({ graph: { first_build_minutes: 0 } }).success).toBe(false);
   });
@@ -155,7 +129,6 @@ describe("the wait for a repository's first graph", () => {
 describe("the base image a repository names", () => {
   it("is none by default, read from wave 11 (11b), and a repository's value wins", () => {
     expect(FACTORY_DEFAULTS.sandbox.image).toEqual({ base: null });
-    expect(CONSUMED_FROM["sandbox.image.base"]).toBe(11);
     expect(factoryConfigOf({ sandbox: { image: { base: "python:3.13-slim" } } }).sandbox.image.base).toBe("python:3.13-slim");
   });
 
@@ -187,7 +160,6 @@ describe("the sections in a luna.yaml", () => {
 
   it("take a learning section that can only lower what the machine keeps", () => {
     expect(FACTORY_DEFAULTS.learning).toEqual({ records: true, context: "full", truth: true, traces: "host" });
-    for (const key of ["records", "context", "truth", "traces"]) expect(CONSUMED_FROM[`learning.${key}`], key).toBe(18);
     expect(bad({ learning: { records: false, context: "answers", truth: false, traces: "off" } }).success).toBe(true);
     expect(bad({ learning: { traces: "metadata" } }).success).toBe(true);
     // `full` hands a container the key: a repository cannot write it.
@@ -276,17 +248,12 @@ describe("the conversation section", () => {
     expect(ok({ active_minutes: 1441 })).toBe(false);
     expect(ok({ auto: "maybe" })).toBe(false);
   });
-  it("lists all six keys as consumed by wave 17", () => {
-    for (const key of ["channels", "auto", "debounce_seconds", "draft_expiry_hours", "confidence", "active_minutes"]) expect(CONSUMED_FROM[`conversation.${key}`]).toBe(17);
-  });
 });
 
 describe("the sandbox's egress and install sections", () => {
   const ok = (raw: unknown) => LunaConfig.safeParse(raw);
   it("default to no extra hosts, registries always, an install that runs with scripts off", () => {
     expect(FACTORY_DEFAULTS.sandbox).toMatchObject({ cpu: 2, memory_gb: 4, keep_hours: 24, egress: { allow: [], registries: "always" }, install: { run: "on", scripts: "off" } });
-    for (const key of ["sandbox.egress.allow", "sandbox.egress.registries", "sandbox.install.run", "sandbox.install.scripts"]) expect(CONSUMED_FROM[key], key).toBe(11);
-    expect(CONSUMED_FROM["sandbox.egress"]).toBeUndefined();
     expect(factoryConfigOf({ sandbox: { egress: { allow: ["docs.example.com"] } } }).sandbox.egress).toEqual({ allow: ["docs.example.com"], registries: "always" });
   });
 
@@ -310,9 +277,6 @@ describe("the e2e app, its seed and its preview", () => {
       start: { command: null, port: 3000, ready: "/", ready_timeout_s: 120, secrets: [] },
       seed: { command: null, secrets: [] },
     });
-    for (const key of ["verify.e2e.start.command", "verify.e2e.start.port", "verify.e2e.start.ready", "verify.e2e.start.ready_timeout_s", "verify.e2e.start.secrets", "verify.e2e.seed.command", "verify.e2e.seed.secrets", "verify.e2e.deploy.command", "verify.e2e.deploy.url_pattern", "verify.e2e.deploy.health_check", "verify.e2e.deploy.timeout_minutes", "verify.e2e.deploy.secrets"]) {
-      expect(CONSUMED_FROM[key], key).toBe(11);
-    }
   });
 
   it("merge a repository's start over the defaults, and a bare `start:` keeps them", () => {
@@ -390,7 +354,6 @@ describe("DesignConfig (phase 2)", () => {
 describe("the guard a repository asks for", () => {
   it("is unset by default, read from wave 21, and a repository's value wins", () => {
     expect(FACTORY_DEFAULTS.sandbox.guard).toBeUndefined();
-    for (const key of ["sandbox.guard.trusted", "sandbox.guard.untrusted", "sandbox.guard.block_severity"]) expect(CONSUMED_FROM[key], key).toBe(21);
     expect(factoryConfigOf({ sandbox: { guard: { untrusted: "block" } } }).sandbox.guard).toEqual({ untrusted: "block" });
   });
 

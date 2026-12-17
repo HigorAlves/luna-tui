@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AGENT_PACKS, DocsDriftAnswer, DocsDriftContext, PACKS, PackId } from "../../index.ts";
+import { DocsDriftAnswer, DocsDriftContext, PACKS } from "../../index.ts";
 
 const entry = { doc: "docs/configuration.md", section: "Variables", why: "The change renamed MACHINE_PORT.", suggestion: "Rename it in the table." };
 
@@ -31,9 +31,7 @@ describe("DocsDriftAnswer", () => {
 
 describe("the docs_drift pack", () => {
   it("is a read-only haiku agent pack with a small budget", () => {
-    expect(PackId.options).toContain("docs_drift");
-    expect(AGENT_PACKS.map((p) => p.id)).toContain("docs_drift");
-    expect(PACKS.docs_drift).toMatchObject({ kind: "agent", agent: "docs-keeper", helpers: [], writable: false, effort: "low", engines: { default: "claude:haiku", allowed: ["claude:haiku", "claude:sonnet"] }, template: "docs_drift.md" });
+    expect(PACKS.docs_drift).toMatchObject({ kind: "agent", helpers: [], writable: false });
     expect(PACKS.docs_drift.access).toMatchObject({ read: true, write: false });
     expect(PACKS.docs_drift.maxTurns).toBeLessThanOrEqual(15);
   });

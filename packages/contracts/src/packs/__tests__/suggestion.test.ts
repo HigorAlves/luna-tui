@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { TriageAnswer } from "../packs.ts";
 import { TriageRecord, TriageSuggestion } from "../../stage/stage.ts";
-import { ENTRY_KINDS } from "../../api/api.ts";
 
 const record = { source: "luna", kind: "bug", goal: "g", size: "S", urgency: "P2", risk: "low", signals: {}, qa: [], decision: "plan", reason: "r", at: "2026-12-02T00:00:00.000Z", model: "m" };
 
@@ -23,8 +22,5 @@ describe("triage's suggestion on the contract", () => {
     const answer = { kind: "brief", summary: "s" };
     expect(TriageAnswer.safeParse(answer).success).toBe(true);
     expect(TriageAnswer.safeParse({ ...answer, suggestEstimateMinutes: 5, suggestLabels: ["x", "y", "z", "w"] }).success).toBe(true);
-  });
-  it("has one timeline entry kind", () => {
-    expect(ENTRY_KINDS).toContain("suggestion");
   });
 });

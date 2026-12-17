@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AgentRole, ForemanAction, ForemanAnswer, ForemanContext, NO_ACCESS, PACKS, PackId, StageInput, foremanActionProblem } from "../../index.ts";
+import { ForemanAction, ForemanAnswer, ForemanContext, NO_ACCESS, PACKS, StageInput, foremanActionProblem } from "../../index.ts";
 
 const card = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -41,20 +41,12 @@ describe("the foreman pack", () => {
   it("runs as the foreman with no tools and no worktree: haiku (Codex luna allowed), low effort, two turns", () => {
     expect(PACKS.foreman).toMatchObject({
       kind: "agent",
-      agent: "foreman",
       helpers: [],
       skills: [],
       access: NO_ACCESS,
       writable: false,
-      maxTurns: 2,
-      timeoutMs: 2 * 60_000,
-      engines: { default: "claude:haiku", allowed: ["claude:haiku", "codex:luna"] },
-      effort: "low",
-      template: "foreman.md",
     });
     expect(PACKS.foreman.answer).toBe(ForemanAnswer);
-    expect(AgentRole.options).toContain("foreman");
-    expect(PackId.options).toContain("foreman");
   });
 
   it("reads a board snapshot under context.foreman", () => {

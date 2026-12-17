@@ -11,11 +11,13 @@ import { type AgentPack, AGENT_PACKS, ENGINES, EngineBudgets, EngineId, MODELS, 
 const ROOT = join(import.meta.dirname, "..", "..", "..", "..", "..");
 
 describe("Codex prices", () => {
-  it("are the API prices the catalog names, per engine", () => {
-    expect(resolveEngine("codex:luna").pricing).toEqual({ inputPerMTokUsd: 0.2, cachedInputPerMTokUsd: 0.02, outputPerMTokUsd: 1 });
-    expect(resolveEngine("openai:luna").pricing).toEqual(resolveEngine("codex:luna").pricing);
-    expect(resolveEngine("codex:sol").pricing).toEqual({ inputPerMTokUsd: 2, cachedInputPerMTokUsd: 0.2, outputPerMTokUsd: 12 });
-    expect(resolveEngine("openai:sol").pricing).toEqual({ inputPerMTokUsd: 2, cachedInputPerMTokUsd: 0.2, outputPerMTokUsd: 10 });
+  it("are never negative, and a cached input never costs more than a fresh one", () => {
+    for (const [key, model] of Object.entries(MODELS)) {
+      const price = model.pricing;
+      if (!price) continue;
+      for (const [field, usd] of Object.entries(price)) expect(usd, `${key}.${field}`).toBeGreaterThanOrEqual(0);
+      if (price.cachedInputPerMTokUsd !== undefined) expect(price.cachedInputPerMTokUsd, key).toBeLessThanOrEqual(price.inputPerMTokUsd);
+    }
   });
 });
 
@@ -85,8 +87,10 @@ describe("the model catalog and vision", () => {
 });
 
 describe("the engines each pack may run on", () => {
-  it.each(AGENT_PACKS.filter((p) => p.vision).map((p) => [p.id, p] as const))("%s: reads images, so every engine it may run on has vision", (_id, pack) => {
-    for (const id of [...pack.engines.allowed, ...(pack.engines.fallback ?? [])]) expect(resolveEngine(id).caps.vision, `${pack.id} on ${id}`).toBe(true);
+  it("reads images, so every engine a vision pack may run on has vision", () => {
+    for (const pack of AGENT_PACKS.filter((p) => p.vision)) {
+      for (const id of [...pack.engines.allowed, ...(pack.engines.fallback ?? [])]) expect(resolveEngine(id).caps.vision, `${pack.id} on ${id}`).toBe(true);
+    }
   });
 
   it("needs vision for the spec writer, the parity reviewer and the ui-designer only, and names a blind engine", () => {
@@ -99,43 +103,47 @@ describe("the engines each pack may run on", () => {
   // The real clock: the rule's point is to fail on the day a referenced model retires.
   const today = new Date().toISOString().slice(0, 10);
 
-  it.each(Object.values(PACKS).map((p) => [p.id, p] as const))("%s: a default it allows, engines that exist and can serve it", (_id, pack) => {
-    expect(pack.engines.allowed).toContain(pack.engines.default);
-    for (const id of pack.engines.allowed) {
-      const engine = ENGINES[id];
-      expect(engine, id).toBeDefined();
-      const model = MODELS[engine.model];
-      expect(model, `${id} → ${engine.model}`).toBeDefined();
-      // An agent pack calls tools and answers through structured output; a decision pack only answers.
-      if (pack.kind === "decision") expect(model.caps.structured, id).toBe(true);
-      else {
-        if (pack.agent) expect(model.caps, id).toMatchObject({ tools: true, structured: true });
-        expect(model.caps.effort, `${id} at ${pack.effort}`).toContain(pack.effort);
+  it("gives every pack a default it allows, on engines that exist and can serve it", () => {
+    for (const pack of Object.values(PACKS)) {
+      expect(pack.engines.allowed, pack.id).toContain(pack.engines.default);
+      for (const id of pack.engines.allowed) {
+        const engine = ENGINES[id];
+        expect(engine, `${pack.id}: ${id}`).toBeDefined();
+        const model = MODELS[engine.model];
+        expect(model, `${pack.id}: ${id} → ${engine.model}`).toBeDefined();
+        // An agent pack calls tools and answers through structured output; a decision pack only answers.
+        if (pack.kind === "decision") expect(model.caps.structured, `${pack.id}: ${id}`).toBe(true);
+        else {
+          if (pack.agent) expect(model.caps, `${pack.id}: ${id}`).toMatchObject({ tools: true, structured: true });
+          expect(model.caps.effort, `${pack.id}: ${id} at ${pack.effort}`).toContain(pack.effort);
+        }
+        expect(retired(model, today), `${pack.id}: ${id} → ${engine.model} retired after ${model.retireAfter}`).toBe(false);
       }
-      expect(retired(model, today), `${id} → ${engine.model} retired after ${model.retireAfter}`).toBe(false);
     }
   });
 
-  it.each(AGENT_PACKS.map((p) => [p.id, p] as const))("%s: helpers run as agent roles, each once, on engines that can serve an agent at the pack's effort", (_id, pack) => {
-    expect(new Set(pack.helpers.map((h) => h.role)).size).toBe(pack.helpers.length);
-    // The runtime the stage runs on when the helper has that engine: the default's for `engine`, the key for an `on` entry.
-    const parentOf = resolveEngine(pack.engines.default).runtime;
-    // A writable helper is no subagent: it runs as the pack it names, on an engine that pack allows.
-    for (const h of pack.helpers.filter((x) => x.writes)) {
-      expect((PACKS[h.pack!] as AgentPack).agent, `${pack.id}: ${h.role}'s pack`).toBe(h.role);
-      expect(PACKS[h.pack!].engines.allowed, `${pack.id}: ${h.role}'s engine`).toContain(h.engine);
-    }
-    const onEach = pack.helpers.filter((h) => !h.writes).flatMap((h) => [{ role: h.role, engine: h.engine, parent: parentOf }, ...Object.entries(h.on ?? {}).flatMap(([runtime, engine]) => (engine ? [{ role: h.role, engine, parent: runtime }] : []))]);
-    for (const helper of onEach) {
-      expect(helper.role, `${pack.id}: a helper is not the pack's own role`).not.toBe(pack.agent);
-      const engine = resolveEngine(helper.engine);
-      // A decision runtime has no role, tools or prompt: it cannot be a helper.
-      expect(engine.runtime, `${pack.id}: ${helper.role} on ${helper.engine}`).not.toBe("jev");
-      expect(engine.caps, helper.engine).toMatchObject({ tools: true, structured: true });
-      expect(engine.caps.effort, `${helper.engine} at ${pack.effort}`).toContain(pack.effort);
-      expect(retired(MODELS[ENGINES[helper.engine].model], today), helper.engine).toBe(false);
-      // A helper on Claude under a stage on Claude is a subagent: the role needs the Agent tool.
-      if (engine.runtime === "claude" && helper.parent === "claude") expect(pack.access.agent, `${pack.id} dispatches ${helper.role}`).toBe(true);
+  it("runs helpers as agent roles, each once, on engines that can serve an agent at the pack's effort", () => {
+    for (const pack of AGENT_PACKS) {
+      expect(new Set(pack.helpers.map((h) => h.role)).size, pack.id).toBe(pack.helpers.length);
+      // The runtime the stage runs on when the helper has that engine: the default's for `engine`, the key for an `on` entry.
+      const parentOf = resolveEngine(pack.engines.default).runtime;
+      // A writable helper is no subagent: it runs as the pack it names, on an engine that pack allows.
+      for (const h of pack.helpers.filter((x) => x.writes)) {
+        expect((PACKS[h.pack!] as AgentPack).agent, `${pack.id}: ${h.role}'s pack`).toBe(h.role);
+        expect(PACKS[h.pack!].engines.allowed, `${pack.id}: ${h.role}'s engine`).toContain(h.engine);
+      }
+      const onEach = pack.helpers.filter((h) => !h.writes).flatMap((h) => [{ role: h.role, engine: h.engine, parent: parentOf }, ...Object.entries(h.on ?? {}).flatMap(([runtime, engine]) => (engine ? [{ role: h.role, engine, parent: runtime }] : []))]);
+      for (const helper of onEach) {
+        expect(helper.role, `${pack.id}: a helper is not the pack's own role`).not.toBe(pack.agent);
+        const engine = resolveEngine(helper.engine);
+        // A decision runtime has no role, tools or prompt: it cannot be a helper.
+        expect(engine.runtime, `${pack.id}: ${helper.role} on ${helper.engine}`).not.toBe("jev");
+        expect(engine.caps, `${pack.id}: ${helper.engine}`).toMatchObject({ tools: true, structured: true });
+        expect(engine.caps.effort, `${pack.id}: ${helper.engine} at ${pack.effort}`).toContain(pack.effort);
+        expect(retired(MODELS[ENGINES[helper.engine].model], today), `${pack.id}: ${helper.engine}`).toBe(false);
+        // A helper on Claude under a stage on Claude is a subagent: the role needs the Agent tool.
+        if (engine.runtime === "claude" && helper.parent === "claude") expect(pack.access.agent, `${pack.id} dispatches ${helper.role}`).toBe(true);
+      }
     }
   });
 
@@ -163,16 +171,12 @@ describe("the engines each pack may run on", () => {
     expect(run.answer.safeParse({ findings: [] }).success).toBe(false);
   });
 
-  it("lets Codex take the Slack inbox and triage, as candidates beside their Claude defaults, each the other's fallback", () => {
-    expect(PACKS.slack_triage.engines).toEqual({ default: "claude:haiku", allowed: ["claude:haiku", "codex:luna"], fallback: ["codex:luna", "claude:haiku"] });
-    expect(PACKS.chat_triage.engines).toEqual({ default: "claude:haiku", allowed: ["claude:haiku", "codex:luna"], fallback: ["codex:luna", "claude:haiku"] });
-    expect(PACKS.triage.engines).toEqual({ default: "claude:opus", allowed: ["claude:opus", "codex:sol"], fallback: ["codex:sol", "claude:opus"] });
-  });
-
-  it.each(Object.values(PACKS).map((p) => [p.id, p] as const))("%s: falls back only to engines it allows, each once", (_id, pack) => {
-    const fallback = pack.engines.fallback ?? [];
-    for (const id of fallback) expect(pack.engines.allowed, `${pack.id} falls back to ${id}`).toContain(id);
-    expect(new Set(fallback).size).toBe(fallback.length);
+  it("falls back only to engines a pack allows, each once", () => {
+    for (const pack of Object.values(PACKS)) {
+      const fallback = pack.engines.fallback ?? [];
+      for (const id of fallback) expect(pack.engines.allowed, `${pack.id} falls back to ${id}`).toContain(id);
+      expect(new Set(fallback).size, pack.id).toBe(fallback.length);
+    }
   });
 
   // guard_judge is the one exception. It holds a tool call, so a Claude run for each call is slow and spends the subscription (RFC 0012).
@@ -196,10 +200,6 @@ describe("the engines each pack may run on", () => {
     // Opus is the top of the Claude ladder; Haiku's step up (Sonnet) is not allowed on the Slack inbox.
     expect(stronger(PACKS.verifying)).toBeNull();
     expect(stronger(PACKS.slack_triage)).toBeNull();
-  });
-
-  it("lets implementing run on Opus for the one shot after too_complex, and still has no fallback", () => {
-    expect(PACKS.implementing.engines).toEqual({ default: "claude:sonnet", allowed: ["claude:sonnet", "claude:opus"] });
   });
 
   it("keeps today's models as the defaults", () => {

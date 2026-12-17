@@ -88,8 +88,10 @@ describe("pack grants that the text uses (SK-007, BV-081, PQ-040, PL-077, SK-072
 });
 
 describe("a repository's shell tests", () => {
-  it.each(["build_tests", "implementing", "ui_design", "verifying", "addressing"] as const)("%s may run them: bash is one of the commands that run a project's checks", (id) => {
-    const pack = PACKS[id];
-    expect(pack.kind === "agent" && pack.access.commands).toContain("bash");
+  it("may run them: bash is one of the commands that run a project's checks", () => {
+    for (const id of ["build_tests", "implementing", "ui_design", "verifying", "addressing"] as const) {
+      const pack = PACKS[id];
+      expect(pack.kind === "agent" && pack.access.commands, id).toContain("bash");
+    }
   });
 });

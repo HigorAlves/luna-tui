@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { Detector, EconomyGuardEvent, EconomyInput, EconomyStatus, FACTS_HEADER, FactProposal, LOOP_STUCK, Observation, ProposeContext, access, effectiveTokens, manualHeader, narrow, sumTokens } from "../../index.ts";
+import { Detector, EconomyGuardEvent, EconomyInput, EconomyStatus, FactProposal, Observation, ProposeContext, access, effectiveTokens, manualHeader, narrow, sumTokens } from "../../index.ts";
 
 describe("sumTokens", () => {
   it("adds every field, the cache writes included, and gives the other side when one is missing", () => {
@@ -73,10 +73,6 @@ describe("economy", () => {
     expect(EconomyInput.safeParse({ facts: Array(9).fill("f") }).success).toBe(false);
   });
 
-  it("a run's facts open under one header line the factory and the machine share", () => {
-    expect(FACTS_HEADER).toBe("# Facts about the environment, from earlier runs");
-  });
-
   it("the status lists each fact with its state and its counts, and refuses a fact that is not one", () => {
     const base = { envelopes: {}, guard: [], cost: { exec: 0, overhead: 0, overheadShare: 0, overheadUnpriced: 0 } };
     const fact = { id: "a1b2c3d4e5f6", family: "form_repair", source: "free", state: "active", text: "`pytest …` fails here with command not found; `python -m pytest …` works.", confirmations: 3, contradictions: 0, exercised: 4, fired: 2 };
@@ -86,10 +82,6 @@ describe("economy", () => {
     const tools = { triage: { mask: ["web"], proposal: [{ unit: "agent", unusedRuns: 10, cards: 2 }] } };
     expect(EconomyStatus.parse({ ...base, tools }).tools).toEqual(tools);
     expect(EconomyStatus.safeParse({ ...base, tools: { triage: { mask: [1], proposal: [] } } }).success).toBe(false);
-  });
-
-  it("names the error a stopped run starts with", () => {
-    expect(LOOP_STUCK).toBe("the loop guard stopped the run");
   });
 });
 

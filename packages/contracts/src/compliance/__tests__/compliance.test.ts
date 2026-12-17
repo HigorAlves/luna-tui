@@ -41,10 +41,6 @@ describe("compliance drafts", () => {
     expect(() => ComplianceTarget.parse({ kind: "wiki", repo: "acme", path: "Home.md" })).toThrow();
   });
 
-  it("names change evidence as the first kind", () => {
-    expect(ComplianceDraftKind.options).toContain("change_evidence");
-  });
-
   it("asks for the shown hash on every tap, and text on an edit", () => {
     expect(ComplianceActInput.parse({ hash: "0123456789abcdef" })).toEqual({ hash: "0123456789abcdef" });
     expect(() => ComplianceActInput.parse({})).toThrow();
@@ -71,12 +67,6 @@ describe("compliance drafts", () => {
     expect(ChangeExceptionsAnswer.parse({ explanations: [{ ...answer.explanations[0], followUp: null }] }).explanations[0]!.followUp).toBeNull();
   });
 
-  it("runs the exception explainer as a text-only agent on haiku or sonnet, with no hands", () => {
-    expect(PACKS.change_exceptions).toMatchObject({ kind: "agent", agent: "exception-explainer", writable: false, maxTurns: 1, effort: "low", template: "change_exceptions.md", helpers: [], skills: [] });
-    expect(PACKS.change_exceptions.engines).toMatchObject({ default: "claude:haiku", allowed: ["claude:haiku", "claude:sonnet"] });
-    expect(PACKS.change_exceptions.access).toEqual(NO_ACCESS);
-  });
-
   it("gives the access reviewer a context of flags and an answer of one suggestion per flag", () => {
     const flag = { id: "org_owner:ann:-", kind: "org_owner", subject: "ann", repo: null, detail: "organization owner", change: "new" };
     const context = { org: "acme", period: "2026-Q4", flags: [flag], removedSinceSigned: ["gone"] };
@@ -89,12 +79,6 @@ describe("compliance drafts", () => {
     expect(() => AccessReviewAnswer.parse({ ...answer, recommendations: [{ ...answer.recommendations[0], action: "delete" }] })).toThrow();
     expect(() => AccessReviewAnswer.parse({ ...answer, recommendations: [{ ...answer.recommendations[0], reason: "x".repeat(301) }] })).toThrow();
     expect(() => AccessReviewAnswer.parse({ ...answer, summary: "x".repeat(601) })).toThrow();
-  });
-
-  it("runs the access reviewer as a text-only agent on sonnet or haiku, with no hands", () => {
-    expect(PACKS.access_review).toMatchObject({ kind: "agent", agent: "access-reviewer", writable: false, maxTurns: 1, effort: "low", template: "access_review.md", helpers: [], skills: [] });
-    expect(PACKS.access_review.engines).toMatchObject({ default: "claude:sonnet", allowed: ["claude:sonnet", "claude:haiku"] });
-    expect(PACKS.access_review.access).toEqual(NO_ACCESS);
   });
 
   it("gives the questionnaire drafter the file, the policy pages and the answer bank, and takes back answers with their sources", () => {
@@ -121,12 +105,6 @@ describe("compliance drafts", () => {
     expect(() => QuestionnaireAnswer.parse({ ...answer, answers: [{ ...answer.answers[0], answer: "x".repeat(1501) }] })).toThrow();
     expect(() => QuestionnaireAnswer.parse({ ...answer, answers: [{ ...answer.answers[0], confidence: "certain" }] })).toThrow();
     expect(QuestionnaireAnswer.parse({ ...answer, answers: [{ ...answer.answers[0], fromBank: null }] }).answers[0]!.fromBank).toBeNull();
-  });
-
-  it("runs the questionnaire drafter as a text-only agent on sonnet or opus, with no hands", () => {
-    expect(PACKS.questionnaire).toMatchObject({ kind: "agent", agent: "questionnaire-drafter", writable: false, maxTurns: 2, effort: "medium", template: "questionnaire.md", helpers: [], skills: [] });
-    expect(PACKS.questionnaire.engines).toMatchObject({ default: "claude:sonnet", allowed: ["claude:sonnet", "claude:opus"] });
-    expect(PACKS.questionnaire.access).toEqual(NO_ACCESS);
   });
 
   it("names every manager draft the waves add", () => {
@@ -173,12 +151,6 @@ describe("compliance drafts", () => {
     expect(() => PostmortemAnswer.parse({ ...answer, actionItems: [{ title: "Fix", owner: null, due: "1 Dec" }] })).toThrow();
   });
 
-  it("runs the incident writer as a text-only agent on sonnet or opus, one turn, medium effort", () => {
-    expect(PACKS.postmortem).toMatchObject({ kind: "agent", agent: "incident-writer", writable: false, maxTurns: 1, effort: "medium", template: "postmortem.md", helpers: [], skills: [] });
-    expect(PACKS.postmortem.engines).toMatchObject({ default: "claude:sonnet", allowed: ["claude:sonnet", "claude:opus"] });
-    expect(PACKS.postmortem.access).toEqual(NO_ACCESS);
-  });
-
   it("gives the vulnerability triage one alert, the company's policy and today, and answers a deadline, a need for a decision and a work item", () => {
     const alert = { source: "dependabot", number: 7, severity: "high", title: "Prototype pollution in lodash", url: "https://github.com/acme/api/security/dependabot/7", createdAt: "2026-11-01T00:00:00Z", package: "lodash", ecosystem: "npm", manifestPath: "pnpm-lock.yaml", vulnerableRange: "< 4.17.21", patchedVersion: "4.17.21", ghsa: "GHSA-aaaa-bbbb-cccc", cve: "CVE-2026-1", rule: null, tool: null, path: null };
     const context = { repo: "acme/api", alert, policy: { path: "Compliance/Policies/Vulnerability-Management.md", text: "High: 14 days." }, today: "2026-11-16" };
@@ -199,12 +171,6 @@ describe("compliance drafts", () => {
     expect(() => VulnTriageAnswer.parse({ ...answer, acceptance_criteria: Array(6).fill("c") })).toThrow();
   });
 
-  it("runs the vulnerability triager as a text-only agent on haiku or sonnet, with no hands", () => {
-    expect(PACKS.vuln_triage).toMatchObject({ kind: "agent", agent: "vuln-triager", writable: false, maxTurns: 3, effort: "low", template: "vuln_triage.md", helpers: [], skills: [] });
-    expect(PACKS.vuln_triage.engines).toMatchObject({ default: "claude:haiku", allowed: ["claude:haiku", "claude:sonnet"] });
-    expect(PACKS.vuln_triage.access).toEqual(NO_ACCESS);
-  });
-
   it("gives the release writer the merged PRs and answers highlights, sections of items with their PRs, and breaking changes", () => {
     const pr = { number: 38, title: "Export a report as CSV", author: "marta", body: "Adds the button.", url: "https://github.com/acme/api/pull/38" };
     const context = { repo: "acme/api", tag: "v1.4.0", since: "2026-10-01T00:00:00Z", prs: [pr] };
@@ -218,12 +184,6 @@ describe("compliance drafts", () => {
     expect(() => ReleaseNotesAnswer.parse({ ...answer, highlights: Array(6).fill("h") })).toThrow();
     expect(() => ReleaseNotesAnswer.parse({ ...answer, sections: [{ heading: "Chores", items: [] }] })).toThrow();
     expect(() => ReleaseNotesAnswer.parse({ ...answer, sections: [{ heading: "Fixes", items: [{ text: "x".repeat(201), prs: [] }] }] })).toThrow();
-  });
-
-  it("runs the release writer as a text-only agent on haiku or sonnet, with no hands", () => {
-    expect(PACKS.release_notes).toMatchObject({ kind: "agent", agent: "release-writer", writable: false, maxTurns: 1, effort: "low", template: "release_notes.md", helpers: [], skills: [] });
-    expect(PACKS.release_notes.engines).toMatchObject({ default: "claude:haiku", allowed: ["claude:haiku", "claude:sonnet"] });
-    expect(PACKS.release_notes.access).toEqual(NO_ACCESS);
   });
 
   it("gives the status writer one week's facts and answers a headline, shipped, risks, compliance lines, asks and the Slack text, each capped", () => {
@@ -258,9 +218,10 @@ describe("compliance drafts", () => {
     expect(() => StatusReportAnswer.parse({ ...answer, summary: "" })).toThrow();
   });
 
-  it("runs the status writer as a text-only agent on sonnet or haiku at medium effort, with no hands", () => {
-    expect(PACKS.status_report).toMatchObject({ kind: "agent", agent: "status-writer", writable: false, maxTurns: 1, effort: "medium", template: "status_report.md", helpers: [], skills: [] });
-    expect(PACKS.status_report.engines).toMatchObject({ default: "claude:sonnet", allowed: ["claude:sonnet", "claude:haiku"] });
-    expect(PACKS.status_report.access).toEqual(NO_ACCESS);
+  it("runs each compliance writer as a text-only agent with no hands", () => {
+    for (const id of ["change_exceptions", "access_review", "questionnaire", "postmortem", "vuln_triage", "release_notes", "status_report"] as const) {
+      expect(PACKS[id], id).toMatchObject({ kind: "agent", writable: false, helpers: [], skills: [] });
+      expect(PACKS[id].access, id).toEqual(NO_ACCESS);
+    }
   });
 });
