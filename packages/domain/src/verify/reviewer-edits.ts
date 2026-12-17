@@ -2,7 +2,7 @@ import { isTestFile } from "@domain/graph/graph-impact.ts";
 import { looksLikeTestPath } from "@domain/shared/locked-files.ts";
 
 // Support files that sit beside the tests, in any language: fixtures, mocks, snapshots, Go's testdata, end-to-end suites.
-const SUPPORT_DIR = /(^|\/)(__fixtures__|__mocks__|__snapshots__|fixtures?|testdata|e2e)\//i;
+export const SUPPORT_DIR = /(^|\/)(__fixtures__|__mocks__|__snapshots__|fixtures?|testdata|e2e)\//i;
 
 /** The paths of a `git diff --name-status` that are not test files: what the reviewer changed beyond tests. Both paths of a rename count. */
 export function sourceFilesChanged(nameStatus: string): string[] {

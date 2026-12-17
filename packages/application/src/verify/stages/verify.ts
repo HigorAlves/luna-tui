@@ -25,7 +25,7 @@ import { InstallFailedError } from "@application/sandbox/install.ts";
 import { SecretsMissingError } from "@application/shared/ports/sandbox.ts";
 import type { ExecResult } from "@application/shared/ports/process.ts";
 import { type GraphJson, blastRadius } from "@hardness/domain/graph";
-import { failingTestFiles, narrowedArgv, reusedCheck, touchesChange } from "@hardness/domain/verify";
+import { failingTestFiles, narrowedArgv, reusedCheck, reviewerTestFiles, touchesChange } from "@hardness/domain/verify";
 import { type CheckResults, fileCheckResults } from "./check-results.ts";
 import { checkCommand, reachOf, selectChecks, skippedReason } from "@hardness/domain/verify";
 import { type Trust, trustOf } from "@hardness/domain/shared";
@@ -155,6 +155,8 @@ interface CheckReport {
   skipped?: string;
   /** A check kept from an earlier Verify of the card: why it did not run again. */
   reused?: string;
+  /** How a check that ran was answered: beside the review, beside it and then for the reviewer's test files alone, or whole after the review. */
+  answered?: "beside" | "narrowed" | "whole";
 }
 
 export type { BaseAnswer };
@@ -390,19 +392,24 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     let reviewed: Finding[] = [];
     let opinionFinding: Finding[] = [];
     let classification: Record<string, unknown> = {};
-    // The checks that read only the code (lint, types, format) start in a clean clone and a container of their own once the reviewer's container runs, and
-    // their answers are used when the review ends with the clone's head where it was; the test checks stay after the review (verify-steady.ts).
+    // The checks start in a clean clone and a container of their own once the reviewer's container runs: the ones that read only the code (lint, types,
+    // format), then the test checks (verify-steady.ts). Their answers are used when the review ends with the clone's head where it was; after a review that
+    // committed (test files only), the test checks run again for the reviewer's files alone. A check that writes a coverage report runs after the review,
+    // where the report is read.
     // Verify's own cache for its checks: the variable names luna.yaml lists, a volume of this card and this role. Only the checks below carry it; the review pack never does.
     const cacheNames = state.card && task.repoPath ? ((await repoPolicy(task.repoPath).catch(() => null))?.verify?.cache_env ?? []) : [];
     const cacheFor = (role: "change" | "base"): { verifyCache?: { names: readonly string[]; card: string; role: "change" | "base" } } => (state.card && cacheNames.length > 0 ? { verifyCache: { names: cacheNames, card: state.card, role } } : {});
     const steadyCommands = commands.filter((c) => isSteadyCheck(c.name, c.argv));
+    const besideCommands = [...steadyCommands, ...commands.filter((c) => !isSteadyCheck(c.name, c.argv) && !selectedChecks.find((k) => k.name === c.name)?.coverage).map((c) => ({ ...c, tests: true }))];
     let steady: SteadyRun | null = null;
     let reviewContext = context;
-    if (deps.runPack && deps.fresh && state.card && task.branch && steadyCommands.length > 0) {
+    if (deps.runPack && deps.fresh && state.card && task.branch && besideCommands.length > 0) {
       const { fresh } = deps;
       const [card, branch] = [state.card, task.branch];
       const run = startSteady({
-        commands: steadyCommands,
+        commands: besideCommands,
+        services,
+        idleTimeoutMs: silenceMinutes * MINUTE,
         exec: checkExec,
         make: () => fresh.make(card, branch, `${context.runId}-steady`),
         remove: fresh.remove,
@@ -421,17 +428,17 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       state.cleanup = () => run.dispose();
       reviewContext = { ...context, started: async (facts) => { run.go(); await context.started?.(facts); } };
     }
-    /** What the steady checks had answered when the review found a blocker, so the report still carries them; they get a short grace to finish. */
+    /** What the checks beside the review had answered when it found a blocker, so the report still carries them; they get a short grace to finish. */
     const steadyReport = async (): Promise<Record<string, unknown>> => {
       if (!steady?.began) return {};
       const done = await steady.result(STEADY_GRACE_MS);
-      const rows = steadyCommands.flatMap((c) => {
+      const rows = besideCommands.flatMap((c) => {
         const e = done?.early.get(c.name);
         if (!e) return [];
         const text = `${e.result.stdout}${e.result.stderr ? `\n${e.result.stderr}` : ""}`;
-        return [{ name: c.name, cmd: c.cmd, ok: e.result.code === 0, tail: tailOf(text) }];
+        return [{ name: c.name, cmd: c.cmd, ok: e.result.code === 0, tail: tailOf(text), answered: "beside" }];
       });
-      return { checks: rows, ...(rows.length === steadyCommands.length ? {} : { note: "the steady checks had not all finished when the review found a blocker" }) };
+      return { checks: rows, ...(rows.length === besideCommands.length ? {} : { note: "the checks beside the review had not all finished when it found a blocker" }) };
     };
     if (deps.runPack) {
       // With no luna.yaml checks, the verifier is told the checks the machine detected, so it can name them in a finding's `check` (FV-008).
@@ -492,13 +499,20 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     let reuse = new Map<string, Early>();
     /** The steady checks' answers on the card's own commit, when the reviewer committed on top of it: what the card's code answers without the reviewer's. */
     let cardsOwn = new Map<string, Early>();
-    if (steady) {
-      steady.go();
+    /** The test checks that passed beside the review on the card's code, when the reviewer committed on top of it: they hold for everything but its test files. */
+    const leftOver = new Map<string, Early>();
+    // Never started (the reviewer ran no container): a second clone made now would only repeat the install the review's clone has.
+    if (steady?.began) {
       const done = await steady.result();
       if (signal.aborted) return aborted();
       const head = await (deps.headOf ?? deps.git.headCommit)(cwd).catch(() => null);
       if (done && head && head === done.commit) reuse = done.early;
-      else if (done && head && done.commit === state.freshCommit) cardsOwn = done.early;
+      else if (done && head && done.commit === state.freshCommit) {
+        for (const [name, answer] of done.early) {
+          if (steadyCommands.some((c) => c.name === name)) cardsOwn.set(name, answer);
+          else if (answer.result.code === 0) leftOver.set(name, answer);
+        }
+      }
     }
 
     const log: string[] = [];
@@ -538,6 +552,8 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       }
       return null;
     };
+    // What the reviewer's commit added or changed, for the test checks that passed beside the review.
+    const reviewerDiff = leftOver.size > 0 && state.freshCommit && ranOn ? await deps.git.diffNameStatus(cwd, state.freshCommit, ranOn).catch(() => null) : null;
     const sinceKept = new Map<string, string[] | null>();
     const baseSince = new Map<string, string[] | null>();
     const reusedOf = new Map<string, string>();
@@ -560,10 +576,16 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           continue;
         }
         const steady = reuse.get(name);
-        // A steady check runs beside the reviewer on a share of the size (STEADY_SHARE): one a signal killed there runs again here at full size.
-        const early = steady && !diedOfMemory(steady.result.code, `${steady.result.stdout}\n${steady.result.stderr}`) ? steady : undefined;
-        // A check the steady run already answered takes the time it took (the answer is read as if it ran here).
-        const began = Date.now() - (early?.ms ?? 0);
+        // A check runs beside the reviewer on a share of the size (STEADY_SHARE, BESIDE_TEST_SHARE): one a signal killed there runs again here at full size.
+        const survived = (answer: Early | undefined) => (answer && !diedOfMemory(answer.result.code, `${answer.result.stdout}\n${answer.result.stderr}`) ? answer : undefined);
+        const own = survived(leftOver.get(name));
+        const reviewerFiles = own && reviewerDiff !== null ? reviewerTestFiles(reviewerDiff, selectedChecks.find((c) => c.name === name)?.cwd) : null;
+        // The reviewer's commit holds no test file this check runs: the answer beside the review is the answer.
+        const early = survived(steady) ?? (reviewerFiles?.length === 0 ? own : undefined);
+        const narrowedTo = own && reviewerFiles && reviewerFiles.length > 0 ? narrowedArgv(argv, reviewerFiles) : null;
+        let answered: NonNullable<CheckReport["answered"]> = early ? "beside" : "whole";
+        // A check the beside run already answered takes the time it took (the answer is read as if it ran here).
+        let began = Date.now() - (early?.ms ?? 0);
         const remaining = deadline - Date.now();
         let result: ExecResult;
         let timedOut = false;
@@ -575,8 +597,8 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           timedOut = true;
         } else {
           await deps.progress?.({ check: name, on: "change", i: index + 1, n: commands.length }).catch(() => {});
-          const runOnce = (share?: { cpu: number; memory: number }) =>
-            pass.exec(argv[0]!, argv.slice(1), {
+          const runOnce = (share?: { cpu: number; memory: number }, command = argv) =>
+            pass.exec(command[0]!, command.slice(1), {
               cwd,
               signal,
               timeoutMs: Math.max(1, deadline - Date.now()),
@@ -591,10 +613,17 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
               ...(share ? { share } : {}),
             });
           try {
-            result = await runOnce();
+            // The reviewer's test files alone, on top of the answer beside the review; a run that does not pass (a runner that finds none of them
+            // among its tests answers like a failure) is no answer, and the check runs whole as it always did.
+            const quick = narrowedTo ? await runOnce(undefined, narrowedTo) : null;
+            if (quick && quick.code === 0 && !signal.aborted) {
+              result = Object.assign({}, own!.result, { blocked: (quick as { blocked?: unknown }).blocked });
+              began -= own!.ms;
+              answered = "narrowed";
+            } else result = await runOnce();
             // A check whose process or task a signal killed (exit 137, or a runner's task that exited 128 + signal) runs once more with twice the
             // memory, as Build's sweep does; the docker adapter holds it to what the host has. What it says the second time stands.
-            if (!signal.aborted && !result.idle && Date.now() < deadline && diedOfMemory(result.code, `${result.stdout}\n${result.stderr}`)) {
+            if (answered === "whole" && !signal.aborted && !result.idle && Date.now() < deadline && diedOfMemory(result.code, `${result.stdout}\n${result.stderr}`)) {
               result = await runOnce({ cpu: 1, memory: MEMORY_RETRY_FACTOR });
             }
           } catch (error) {
@@ -624,7 +653,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         const tail = tailOf(timedOut ? `${text}\n${stopNote}` : text);
         const ms = Math.max(0, Date.now() - began);
         log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n(took ${seconds(ms)})\n`);
-        reports.push({ name, cmd, ok: result.code === 0, tail, ms });
+        reports.push({ name, cmd, ok: result.code === 0, tail, ms, answered });
         attempts.set(name, { argv, secrets: declaredSecrets ?? [], text, timedOut, ms, ...(silenced ? { silenced: true } : {}) });
       }
     } finally {
