@@ -12,7 +12,10 @@ You are one pass of a pull request review. The worktree is `/work`, on the head 
 ### Code graph
 {{context.graph}}
 
-When the line above names a graph, run `graphify affected "<symbol>" --depth 2 --graph <path>` to find the code that depends on what the diff changes. With no graph, search the files.
+The machine lists the files that depend on the change. Read the callers in them first.
+{{context.blastRadius}}
+
+When the line above names a graph, run `graphify affected "<symbol>" --depth 2 --graph <path>` for a changed symbol that this list does not cover. With no graph, or when the list is `(none)`, search the files.
 
 ### Project context
 {{context.projectContext}}

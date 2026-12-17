@@ -34,7 +34,7 @@ import { type PlanDeps, planStage } from "@hardness/application/planning";
 import { type TriageSignalDeps, withTriageSignals } from "@hardness/application/planning";
 import { prAddressRunner } from "@hardness/application/review";
 import type { Jira } from "@hardness/application/jira";
-import { type PrReviewDeps, prReviewRunner } from "@hardness/application/review";
+import { type PrReviewDeps, prReviewRunner, reviewRadiusOf } from "@hardness/application/review";
 import { videoPipeline } from "@hardness/application/evidence";
 import { scanImages } from "@hardness/application/evidence";
 import { judgePrivacy } from "@hardness/application/evidence";
@@ -390,6 +390,8 @@ export async function buildRealStages(
   // Each stage gets only its own engine's credential, read when the stage starts.
   const credentials = engineCredentials;
   // A card waits for its repository's graph before triage or the plan reads it (graph-ready.ts).
+  // The reviewers read the same blast radius Verify's reviewer reads.
+  const radiusOf = graphs ? reviewRadiusOf(graphs.graph) : async () => [];
   const graphReady = graphs ? (input: Parameters<typeof ensureGraphReady>[1]) => ensureGraphReady({ graph: graphs.graph, policies }, input) : undefined;
   const deps = {
     image: config.runnerImage,
@@ -867,7 +869,10 @@ export async function buildRealStages(
             inUseClones.delete(workspace.path);
           },
         },
-        run: (subContext, pack, review, workspace, mounts) => runAgent(deps, subContext, pack, { review, ...(workspace ? { workspace } : {}), ...(mounts?.length ? { mounts: [...mounts] } : {}) }),
+        run: async (subContext, pack, review, workspace, mounts) => {
+          const radius = await radiusOf(subContext.task.repoPath, review);
+          return runAgent(deps, subContext, pack, { review, ...(radius.length ? { blastRadius: radius } : {}), ...(workspace ? { workspace } : {}), ...(mounts?.length ? { mounts: [...mounts] } : {}) });
+        },
         get decide() {
           return verifyDecisions?.decide ?? null;
         },
@@ -892,7 +897,10 @@ export async function buildRealStages(
         decisions: async (repoPath) => (repoPath ? (await policies.for(repoPath)).decisions : {}),
         ...(truth ? { truth, stateDir: config.stateDir } : {}),
       },
-      runPack: (context, review, workspace) => runAgent(deps, context, "reviewing", { review, ...(workspace ? { workspace } : {}) }),
+      runPack: async (context, review, workspace) => {
+        const radius = await radiusOf(context.task.repoPath, review);
+        return runAgent(deps, context, "reviewing", { review, ...(radius.length ? { blastRadius: radius } : {}), ...(workspace ? { workspace } : {}) });
+      },
       // A big PR's diff as files in a folder of the machine's, mounted read-only for the passes and the compliance lead.
       waitForCi: async (repoPath) => (await policies.for(repoPath)).factory.review.wait_for_ci === "on",
       limits: async (repoPath) => {

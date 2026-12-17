@@ -14,6 +14,10 @@ The worktree is `/work`, on the head branch `{{task.branch}}` of the pull reques
 
 {{> code-graph}}
 
+### Files that depend on the change
+The code graph says that these files depend on the files that the pull request changes. Read the callers in these files that the diff did not change.
+{{context.blastRadius}}
+
 ### Project context
 {{context.projectContext}}
 
@@ -33,8 +37,9 @@ The machine fetched this pull request.
 1. Start from the diff above: it is the whole change. When the section says that it is shard i of n, review that part only. Use the file list to know the whole pull request.
 2. Use `git diff` and `git log`, and read the files in `/work`, to confirm what a hunk does in context.
 3. Find the blast radius of the change.
-   - For each function, type, route or exported value that the diff changes, ask the code graph which code depends on it: `graphify affected "<symbol>" --depth 2 --graph <path>`.
-   - Read the callers that the diff did not change. A caller that still uses the old behaviour is a `bug` once you read it.
+   - Read the callers in "Files that depend on the change" that the diff did not change.
+   - The list does not cover every changed function, type, route or exported value. For each one that is missing, ask the code graph which code depends on it: `graphify affected "<symbol>" --depth 2 --graph <path>`.
+   - A caller that still uses the old behaviour is a `bug` once you read it.
    - The graph is built from the base branch: a symbol that this pull request adds is not in it, so search the files for it. With no graph, search the files.
 4. When there is new code, seven other reviewers read this pull request at the same time. They cover security, migrations, infrastructure, dependencies and licences, personal data, the documented patterns of the repository, and a second opinion. The machine merges their findings with yours. Do not do their work in depth. Report a security problem that you see while you review.
 5. Review as your role says: defects, security, API surface, test gaps, the spec (see the next step) and the documented standards. Then apply the smell baseline in `review-contract` (`references/SMELLS.md`). Write one finding for each real problem.

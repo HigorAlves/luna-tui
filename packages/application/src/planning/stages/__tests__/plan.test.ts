@@ -435,6 +435,26 @@ describe("planStage", () => {
     });
   });
 
+  describe("the map's owners", () => {
+    const owning = (found: { owners: Array<{ path: string; owners: string[] }>; codeowners: boolean } | null | "throws") => ({
+      graph: { stampOf: async () => ({ commit: "c" }), owners: async () => { if (found === "throws") throw new Error("boom"); return found; } },
+    });
+    const mapped2 = (owners: string[]) => ({ outcome: "pass" as const, detail: { summary: "m", map: { ...theMap, owners } } });
+
+    it("comes from CODEOWNERS, not from what the mapper wrote, when the repository has the file", async () => {
+      const deps = owning({ owners: [{ path: "board/src/keys.rs", owners: ["@marta", "@lee"] }], codeowners: true });
+      const result = await setup({ code_map: [mapped2(["@guess"])] }, deps).run(context());
+      expect(result.detail?.map).toMatchObject({ owners: ["@marta", "@lee"] });
+    });
+
+    it("keeps the mapper's list when there is no CODEOWNERS, or the lookup fails or gives nothing", async () => {
+      for (const deps of [owning({ owners: [], codeowners: false }), owning(null), owning("throws")]) {
+        const result = await setup({ code_map: [mapped2(["a. dev"])] }, deps).run(context());
+        expect(result.detail?.map).toMatchObject({ owners: ["a. dev"] });
+      }
+    });
+  });
+
   describe("who may approve", () => {
     const repo = (approvers = { low: 1, medium: 1, high: 3, outside_owning_team: true }) => ({ policies: { for: async () => ({ decisions: {}, graph: true, factory: { plan: { coverage_rounds: 3, plan_check_retries: 2, approvers } } }) } });
     const highTask = { ...task, record: { ...record, risk: "high" } } as unknown as TaskRow;
@@ -838,7 +858,8 @@ describe("planStage", () => {
         const asked: string[][] = [];
         const { run, calls } = fast({}, { graph: graphOf({ owners: async (_r: string, paths: string[]) => (asked.push(paths), { owners: [{ path: "a", owners: ["@marta"] }, { path: "b", owners: ["@lee"] }], codeowners: true }) }) });
         const result = await run(ctx());
-        expect(asked).toEqual([["board/src/keys.rs"]]);
+        // The first question is the lane's; the map the full plan then makes is asked about once more, for its own owners.
+        expect(asked[0]).toEqual(["board/src/keys.rs"]);
         expect(calls.map((c) => c.pack)).toEqual(["plan_fast", "code_map", "plan", "test_design"]);
         expect(result.detail).toMatchObject({ lane: "full", laneNote: expect.stringMatching(/2 owning teams/) });
       });

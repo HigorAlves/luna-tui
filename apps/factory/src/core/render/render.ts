@@ -425,7 +425,7 @@ const questionnaireText = (q: StageInput["context"]["questionnaire"]) => {
 
 /** The alert and policy, as vuln_triage reads them: the alert's fields one to a line, the policy page under its path. Both are written by others, so the blocks are quoted data. */
 const vulnsText = (vulns: StageInput["context"]["vulns"]) => {
-  if (!vulns) return { repo: NONE, today: NONE, defaultDeadline: NONE, alert: NONE, policy: NONE };
+  if (!vulns) return { repo: NONE, today: NONE, alert: NONE, policy: NONE };
   const a = vulns.alert;
   const fields: Array<[string, string | number | null]> = [
     ["source", a.source],
@@ -448,7 +448,6 @@ const vulnsText = (vulns: StageInput["context"]["vulns"]) => {
   return {
     repo: vulns.repo,
     today: vulns.today,
-    defaultDeadline: vulns.defaultDeadline ?? NONE,
     alert: fields.filter(([, value]) => value !== null).map(([key, value]) => `${key}: ${value}`).join("\n"),
     policy: vulns.policy ? `${vulns.policy.path}\n${vulns.policy.text}` : NONE,
   };
@@ -1219,7 +1218,6 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.exceptions.items}}": exceptions.items,
     "{{context.vulns.repo}}": vulns.repo,
     "{{context.vulns.today}}": vulns.today,
-    "{{context.vulns.defaultDeadline}}": vulns.defaultDeadline,
     "{{context.vulns.alert}}": vulns.alert,
     "{{context.vulns.policy}}": vulns.policy,
     "{{context.release.repo}}": release.repo,
