@@ -27,11 +27,11 @@ It walks a fresh Mac through everything below, one step at a time. Every step is
 
 **Each repository's settings live in the machine** (RFC 0015, B9) and are set from Luna: Machine → Projects, one modal per repository (checks, engines, Jira, clocks, ship and review, the rest as text the machine checks before saving). The machine-wide values (concurrency, budgets, intervals, retention, SLA defaults) are Integrations → Machine; they take effect with no restart. A repository the machine has never seen and that has a `luna.yaml` has that file imported once; after that the file is not read again (Luna's "Import from luna.yaml" reads it again on request). A repository with no settings goes through the setup step, whose approval saves them in the machine; no file is written.
 
-**In Claude Code**, the `luna-setup` plugin sets up a repo with you. It writes the checks, the services, the app start for the browser check, and the hosts that the sandbox can reach. It proves each check in the machine's sandbox. Then it opens the file as a PR: the machine imports it the first time it sees the repository. Install the plugin once. Then ask Claude in any repo to set up Luna:
+**In Claude Code**, the `luna` plugin's setup skill sets up a repo with you. It writes the checks, the services, the app start for the browser check, and the hosts that the sandbox can reach. It proves each check in the machine's sandbox. Then it opens the file as a PR: the machine imports it the first time it sees the repository. Install the plugin once. Then ask Claude in any repo to set up Luna:
 
 ```sh
 claude plugin marketplace add HigorAlves/luna      # or the path of your Luna checkout
-claude plugin install luna-setup@luna
+claude plugin install luna@luna
 ```
 
 `:setup <repo>` proves only checks and services. The skill also finds the app start and the egress hosts.

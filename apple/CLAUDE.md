@@ -53,8 +53,9 @@ apple/
   LunaTests/                  Swift Testing suites (`import Testing`), mirroring Luna/ (App, Shells, Features, Support)
   dmg/                        the DMG's look, laid out by dmgbuild: dmg-settings.py (window, icon slots, volume icon), background.tiff
                               (exported, never hand-edited), requirements.txt (dmgbuild pinned by hash)
-tools/plugins/luna/           the `luna` Claude Code mod (JavaScript); its marketplace.json (name `luna`) is what Luna.app bundles
-tools/plugins/luna-codex/     Luna's bridge for Codex's hooks (`osascript -l JavaScript`, Labs `sessionTools`); `pnpm test:codex-hook`
+tools/plugins/luna/           the one `luna` Claude Code plugin: the mod (JavaScript, hooks/), the `setup` skill (skills/), and in codex/ Luna's
+                              bridge for Codex's hooks (`osascript -l JavaScript`, Labs `sessionTools`; `pnpm test:codex-hook`);
+                              its marketplace.json (name `luna`) is what Luna.app bundles
 scripts/notch/                the app's scripts, run from the repository root:
   release.sh                  the one release build, CI's and the Mac's: archive → Developer ID → notarize → staple → zip + DMG → Sparkle signature
   bundle-claude-plugin.sh     copies the mod into Luna.app for Settings → Mod to install (a build phase in project.yml)

@@ -119,7 +119,7 @@ asks at start ("Hooks need review … Trust all and continue"). So:
   '<Application Support>/Luna/codex/luna-codex-hook.js'`, and removes only handlers that run that script. `CodexHookInstaller` copies
   the bridge from the app and applies the edit the user saw (`ConfigEdit`): unchanged since shown, `hooks.json.bak-…` first, the file
   deleted on Remove only when Luna made it. Luna writes nothing to `config.toml`: the trust is the user's, in Codex's review.
-- The bridge (`tools/plugins/luna-codex/luna-codex-hook.js`, node tests `pnpm test:codex-hook`) forwards to `luna.sock` what
+- The bridge (`tools/plugins/luna/codex/luna-codex-hook.js`, node tests `pnpm test:codex-hook`) forwards to `luna.sock` what
   `processEvent` reads, as `agent: "codex-terminal"`, and a PermissionRequest whole; checked against a socket of its own
   (`LUNA_SOCKET`), not yet inside a live Codex session.
 - `HookServer`: a `codex-terminal` session is an `AgentTask` of `agentKind` `.codex` (the notch's Sessions row says Codex), its

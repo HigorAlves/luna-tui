@@ -128,7 +128,7 @@ const logger = { log() {}, warn() {}, error: console.error, success() {} }
 
 // The repository also holds the machine, the factory and their tools: only a
 // commit that changes one of these paths counts toward the app's release.
-export const APP_PATHS = ['apple/', 'scripts/notch/', 'tools/plugins/luna/', 'tools/plugins/luna-codex/', 'docs/notch/']
+export const APP_PATHS = ['apple/', 'scripts/notch/', 'tools/plugins/luna/', 'docs/notch/']
 
 /** The app's commits in `range` (`a..b`, or all up to b), as the plugins read them. */
 function commits(range) {

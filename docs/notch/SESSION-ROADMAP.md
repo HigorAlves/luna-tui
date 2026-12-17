@@ -180,7 +180,7 @@ Stack E, runs and engines (`docs/notch/AGENTS.md` §1c, §1d and §3 have the wh
   inspector, the page and the card; the hover too.
 - **Codex in a terminal** (pin 18): Codex 0.171's own hooks (`~/.codex/hooks.json`) rather than `config.toml`, which Luna doesn't
   write at all: Codex runs a hook only once the user trusts it in its own review ("Hooks need review"), and Luna never writes that
-  trust (`CodexHooks`, `CodexHookInstaller`, Settings → Mod's Codex in a terminal, `tools/plugins/luna-codex/luna-codex-hook.js`). Status
+  trust (`CodexHooks`, `CodexHookInstaller`, Settings → Mod's Codex in a terminal, `tools/plugins/luna/codex/luna-codex-hook.js`). Status
   and approvals: Codex's `PermissionRequest` hook can hold an approval, so the notch's card answers it; questions stay in the terminal.
 - **The Session tab, fuller** (pin 25): `SessionDetails`, `ContextBreakdown`, `SessionDetailsCards`. The six rows are Claude Code's
   thirteen categories folded (agents and skills into Tools, MCP instructions into MCP tools, the compaction reserve into Free).

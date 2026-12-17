@@ -31,7 +31,7 @@
     "release": "node scripts/release/cut.mjs",
     "release:dry-run": "bash scripts/release/dry-run.sh",
     "test:release": "node --test \"scripts/release/**/*.test.mjs\"",
-    "test:codex-hook": "node --test tools/plugins/luna-codex/tests/luna-codex-hook.test.mjs"
+    "test:codex-hook": "node --test tools/plugins/luna/codex/tests/luna-codex-hook.test.mjs"
   },
   "devDependencies": {
     "@hardness/adapters": "workspace:*",

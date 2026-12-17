@@ -15,10 +15,11 @@ cp "$SRC/marketplace.json" "$DEST/.claude-plugin/"
 cp "$SRC/.claude-plugin/plugin.json" "$DEST/plugin/luna/.claude-plugin/"
 cp "$SRC/hooks/hooks.json" "$SRC/hooks/register.js" "$DEST/plugin/luna/hooks/"
 cp "$SRC/README.md" "$DEST/plugin/luna/"
+cp -R "$SRC/skills" "$DEST/plugin/luna/"
 
 # Codex in a terminal (Labs: Session tools): the hook bridge Settings → Mod
 # copies to Application Support and names in ~/.codex/hooks.json.
 CODEX_DEST="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/CodexHook"
 rm -rf "$CODEX_DEST"
 mkdir -p "$CODEX_DEST"
-cp "$REPO/tools/plugins/luna-codex/luna-codex-hook.js" "$CODEX_DEST/"
+cp "$SRC/codex/luna-codex-hook.js" "$CODEX_DEST/"

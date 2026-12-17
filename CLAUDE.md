@@ -28,7 +28,7 @@ The machine keeps Jira, Slack and the PR loops. Luna, the macOS app in `apple/`,
 
 ## The macOS app
 
-`apple/` is Luna, the macOS notch app (Swift, Xcode). Its rules and map are in `apple/CLAUDE.md`, its docs in `docs/notch/`, its design studies in `docs/design/`. Build and test it with the root Makefile's `make app-*` targets. The `luna` mod and the Codex bridge are in `tools/plugins/luna/` and `tools/plugins/luna-codex/`. App releases come from tags (`scripts/release/`, `docs/notch/RELEASING.md`), and only commits that change the app's paths count.
+`apple/` is Luna, the macOS notch app (Swift, Xcode). Its rules and map are in `apple/CLAUDE.md`, its docs in `docs/notch/`, its design studies in `docs/design/`. Build and test it with the root Makefile's `make app-*` targets. The `luna` plugin (the mod, its `setup` skill and the Codex bridge) is in `tools/plugins/luna/`. App releases come from tags (`scripts/release/`, `docs/notch/RELEASING.md`), and only commits that change the app's paths count.
 
 ## Where things are
 

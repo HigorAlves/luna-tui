@@ -103,13 +103,21 @@ targetTemplates:
           - $(SRCROOT)/../tools/plugins/luna/hooks/hooks.json
           - $(SRCROOT)/../tools/plugins/luna/hooks/register.js
           - $(SRCROOT)/../tools/plugins/luna/README.md
-          - $(SRCROOT)/../tools/plugins/luna-codex/luna-codex-hook.js
+          - $(SRCROOT)/../tools/plugins/luna/skills/setup/SKILL.md
+          - $(SRCROOT)/../tools/plugins/luna/skills/setup/references/check-splitting.md
+          - $(SRCROOT)/../tools/plugins/luna/skills/setup/references/devcontainer.md
+          - $(SRCROOT)/../tools/plugins/luna/skills/setup/references/luna-yaml.md
+          - $(SRCROOT)/../tools/plugins/luna/codex/luna-codex-hook.js
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/.claude-plugin/marketplace.json
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/.claude-plugin/plugin.json
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/hooks/hooks.json
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/hooks/register.js
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/README.md
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/skills/setup/SKILL.md
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/skills/setup/references/check-splitting.md
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/skills/setup/references/devcontainer.md
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/skills/setup/references/luna-yaml.md
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/CodexHook/luna-codex-hook.js
 
 targets:

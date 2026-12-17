@@ -369,7 +369,7 @@ The repository follows the same layout as the other monorepos it sits beside. Ea
 - `packages/` holds the libraries. `@hardness/contracts` is shared by every app. `@hardness/domain`, `@hardness/application` and `@hardness/adapters` are the layers of the machine. `@hardness/testing` holds the test helpers. See [Layout of the packages](#layout-of-the-packages). A shared UI kit goes here too.
 - `config/` holds the tooling presets every package extends: `@hardness/typescript-config` (`base.json`, `nextjs.json`) and `@hardness/vitest-config`.
 - `infra/` holds what configures services outside the code: Laminar's ClickHouse files and the Slack app manifest.
-- `tools/` holds developer tooling: the `luna-setup` Claude Code plugin.
+- `tools/` holds developer tooling: the `luna` Claude Code plugin.
 - `evals/`, `fixtures/`, `scripts/` and `docs/` stay at the root.
 
 Every JavaScript package is a pnpm workspace member and depends on another with `workspace:*`. `turbo.json` runs `typecheck`, `test`, `build` and `dev` across them (`pnpm turbo run typecheck`, `pnpm turbo run test`, `pnpm turbo run build`). A file that needs the repository root walks up to `pnpm-workspace.yaml` (`findRepoRoot` in `apps/machine/src/config.ts`) instead of counting `..` levels.
@@ -386,7 +386,7 @@ Every JavaScript package is a pnpm workspace member and depends on another with 
 | `evals/` | Replay evals (`pnpm eval`): eval cases per pack, graded by schema, checks and the `eval_judge` pack (an agent pack) or by label and confidence (a decision pack), with a scorecard per engine; `harvest`, `dataset push`/`pull`, `scorecard` and `defaults` close the loop from recorded decisions to a default engine per slot. See [evals/README.md](../evals/README.md) and [Evals and calibration](#evals-and-calibration). |
 | `config/` | The shared tsconfig and vitest presets (`@hardness/typescript-config`, `@hardness/vitest-config`). |
 | `infra/slack/` | The Slack app manifest for the board's Slack inbox. |
-| `tools/plugins/luna-setup/` | The Claude Code plugin that sets Luna up on a repository (listed by `.claude-plugin/marketplace.json`). |
+| `tools/plugins/luna/` | The one Claude Code plugin (listed by `.claude-plugin/marketplace.json`): the notch app's mod, its `setup` skill that sets Luna up on a repository, and the Codex hook bridge the app ships. |
 | `docs/` | This folder. |
 | `turbo.json` | The task pipeline over the workspace. |
 | `compose.yaml` | Postgres and the machine (`docker compose up`); `pnpm dev` starts only Postgres; `pnpm start` also brings up Laminar (`--profile observe`, restarting with Docker; `LUNA_OBSERVE=off` skips it). |

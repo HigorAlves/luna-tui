@@ -1,4 +1,4 @@
-// node --test tools/plugins/luna-codex/tests — the bridge's pure parts, no socket.
+// node --test tools/plugins/luna/codex/tests — the bridge's pure parts, no socket.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

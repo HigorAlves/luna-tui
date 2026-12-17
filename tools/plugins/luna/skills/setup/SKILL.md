@@ -1,5 +1,5 @@
 ---
-name: luna-setup
+name: setup
 description: Set Luna up on the current repository, or fix the setup it has. Drafts the repo's luna.yaml (checks split by area, services, toolchains, prepare steps, how the browser check starts the app, the sandbox's egress hosts) and, when the machine's image cannot run the repo, a .devcontainer that can; checks the file against the machine, imports it into the project's settings, proves every check and an agent's own test run in the machine's sandbox, and opens it as a PR. Use when the person asks to set up, onboard, configure or connect Luna (or "the machine", "hardness") on a repo, to write or fix a luna.yaml or a devcontainer for Luna, or when Luna's runs on a repo fail for setup reasons (a check that cannot run, a missing tool or env in the sandbox, a host the sandbox refused, an e2e app that never starts, Verify rerunning the whole suite after every fix).
 ---
 
