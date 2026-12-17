@@ -8,11 +8,11 @@ afterEach(cleanup)
 describe("SiteHeader", () => {
   it("shows the wordmark, every section anchor, GitHub and the install CTA", () => {
     render(<SiteHeader />)
-    expect(screen.getByRole("link", { name: "Luna TUI, home" }).getAttribute("href")).toBe("/")
+    expect(screen.getByRole("link", { name: "Luna, home" }).getAttribute("href")).toBe("/")
     const main = screen.getByRole("navigation", { name: "Main" })
     expect(within(main).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(nav.map((n) => n.href))
     expect(screen.getAllByRole("link", { name: "GitHub" }).some((a) => a.getAttribute("href") === REPO)).toBe(true)
-    expect(screen.getAllByRole("link", { name: "Install Luna TUI" })[0]?.getAttribute("href")).toBe(INSTALL_DOC)
+    expect(screen.getAllByRole("link", { name: "Install Luna" })[0]?.getAttribute("href")).toBe(INSTALL_DOC)
   })
 
   it("gains a border and backdrop once the page scrolls", () => {

@@ -38,7 +38,7 @@ describe("Pricing", () => {
     expect(container.querySelector("section")?.id).toBe("pricing")
     expect(titles(3)).toEqual(pricing.plans.map((p) => p.name))
     const recommended = screen.getByText("Recommended").closest("li")!
-    expect(within(recommended).getByText("Board + agents")).toBeTruthy()
+    expect(within(recommended).getByText("Machine + agents")).toBeTruthy()
     expect(within(recommended).getByText("+ your Claude")).toBeTruthy()
     expect(screen.getByText(pricing.footnote)).toBeTruthy()
   })
