@@ -81,6 +81,8 @@ public struct OpsMetrics: Decodable, Equatable, Sendable {
     public let costPerTask: Stats
     public let queueDepth: Int
     public let utilisation: Double?
+    /// Nil from a machine that doesn't send one.
+    public let scoreboard: OpsScoreboard?
 
     public var closed: Int { tasks?.closed ?? 0 }
     public var open: Int { tasks?.open ?? 0 }
@@ -107,7 +109,7 @@ public struct OpsMetrics: Decodable, Equatable, Sendable {
     private struct Cost: Decodable { let totalUsd: Double?; let perTaskUsd: Stats?; let byStage: [String: Double]? }
     private struct Queue: Decodable { let depth: Int?; let utilisation: Double? }
 
-    enum CodingKeys: String, CodingKey { case since, tasks, byRepo, byEngine, cycleTimeMs, gates, firstPassRate, escalations, retries, cost, queue }
+    enum CodingKeys: String, CodingKey { case since, tasks, byRepo, byEngine, cycleTimeMs, gates, firstPassRate, escalations, retries, cost, queue, scoreboard }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         since = try c.decode(String.self, forKey: .since)
@@ -132,6 +134,7 @@ public struct OpsMetrics: Decodable, Equatable, Sendable {
         let queue: Queue? = c.lenient(.queue)
         queueDepth = queue?.depth ?? 0
         utilisation = queue?.utilisation
+        scoreboard = c.lenient(.scoreboard)
     }
 
     // MARK: The table

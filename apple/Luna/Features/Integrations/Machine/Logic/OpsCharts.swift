@@ -175,15 +175,6 @@ enum OpsCharts {
         return out
     }
 
-    // MARK: Hover
-
-    /// The day a pointer at `at` is over: a column of a day is drawn across its 24 hours, so the nearest middle wins.
-    /// The series' days are UTC midnights; the Mac's own start of day would pick the day before west of UTC.
-    static func day(at: Date, in days: [Date]) -> Date? {
-        days.min { abs(at.timeIntervalSince($0) - 43_200) < abs(at.timeIntervalSince($1) - 43_200) }
-            .flatMap { abs(at.timeIntervalSince($0) - 43_200) <= 43_200 * 1.5 ? $0 : nil }
-    }
-
     // MARK: Summaries
 
     /// One line for VoiceOver and the card's caption: what the chart says in words.

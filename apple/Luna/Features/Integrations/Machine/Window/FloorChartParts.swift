@@ -16,6 +16,8 @@ import SwiftUI
 struct OpsRangeBars: View {
     let spreads: [FloorCharts.Spread]
     let label: String
+    /// What is hovered at first: the snapshot suite's.
+    var startHovered: String? = nil
     @State private var hovered: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -27,20 +29,11 @@ struct OpsRangeBars: View {
                 HStack(spacing: 8) {
                     Text(s.label).font(.system(size: 11.5, weight: on ? .semibold : .regular)).lineLimit(1).frame(width: 118, alignment: .leading)
                     GeometryReader { g in
-                        let end = width(max(s.p90 ?? s.median, s.median), top, g.size.width)
                         ZStack(alignment: .leading) {
                             if let p90 = s.p90, p90 > s.median {
                                 RoundedRectangle(cornerRadius: 3, style: .continuous).fill(ChartPalette.accent.opacity(0.28)).frame(width: width(p90, top, g.size.width))
                             }
                             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(ChartPalette.accent).frame(width: width(s.median, top, g.size.width))
-                        }
-                        .overlay(alignment: .topLeading) {
-                            if on {
-                                ChartTooltip(title: s.label, rows: card(s))
-                                    .fixedSize()
-                                    .offset(x: min(end + 8, max(0, g.size.width - 190)), y: 16)
-                                    .allowsHitTesting(false)
-                            }
                         }
                     }
                     .frame(height: 12)
@@ -50,18 +43,19 @@ struct OpsRangeBars: View {
                 .padding(.vertical, 2).padding(.horizontal, 4)
                 .background(on ? Color.primary.opacity(0.06) : .clear, in: .rect(cornerRadius: 5, style: .continuous))
                 .opacity(hovered == nil || on ? 1 : 0.45)
-                .zIndex(on ? 1 : 0)
-                .contentShape(.rect)
-                .onHover { inside in if inside { hovered = s.id } else if hovered == s.id { hovered = nil } }
+                .hoverRow(s.id)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(s.label): median \(OpsNumbers.duration(s.median))" + (s.p90.map { ", p90 \(OpsNumbers.duration($0))" } ?? ""))
             }
             LegendRow(items: [("Median", ChartPalette.accent), ("p90", ChartPalette.accent.opacity(0.28))])
                 .padding(.top, 2)
         }
+        .rowHover($hovered, start: startHovered) { id in
+            if let s = spreads.first(where: { $0.id == id }) { ChartTooltip(title: s.label, rows: card(s)) }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
-        .animation(Motion.press(reduceMotion), value: hovered)
+        .animation(.hover(reduceMotion), value: hovered)
     }
 
     /// The hover card: both numbers, how far the slow ones run past the median, and what the machine adds.
@@ -90,6 +84,8 @@ struct OpsRangeBars: View {
 struct OpsRateBars: View {
     let rates: [FloorCharts.Rate]
     let label: String
+    /// What is hovered at first: the snapshot suite's.
+    var startHovered: String? = nil
     @State private var hovered: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -111,15 +107,15 @@ struct OpsRateBars: View {
                 .padding(.vertical, 3).padding(.horizontal, 4)
                 .background(on ? Color.primary.opacity(0.06) : .clear, in: .rect(cornerRadius: 5, style: .continuous))
                 .opacity(hovered == nil || on ? 1 : 0.45)
-                .contentShape(.rect)
-                .onHover { inside in if inside { hovered = r.id } else if hovered == r.id { hovered = nil } }
+                .hoverRow(r.id)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(r.label): \(OpsNumbers.percent(r.value)) first pass")
             }
         }
+        .rowHover($hovered, start: startHovered)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
-        .animation(Motion.press(reduceMotion), value: hovered)
+        .animation(.hover(reduceMotion), value: hovered)
         .overlay(alignment: .bottomTrailing) {
             if let r = rates.first(where: { $0.id == hovered }) {
                 Text("\(OpsNumbers.percent(r.value)) of \(r.label)'s runs passed the first time; \(OpsNumbers.percent(1 - r.value)) ran again")
@@ -136,20 +132,25 @@ struct OpsRateBars: View {
 struct OpsQualityChart: View {
     let days: [FloorCharts.QualityDay]
     let mean: Double?
+    /// What is hovered at first: the snapshot suite's.
+    var startHovered: Date? = nil
     @State private var hovered: Date?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The label column of both plots, so the escalated bars stand under their days.
+    private static let labels: CGFloat = 34
 
     var body: some View {
         let many = days.count > 10, rated = days.filter { $0.firstPass != nil }
+        let starts = days.map { ChartHover.start(of: $0.date) }.sorted(), domain = ChartHover.xDomain(days: starts)
         VStack(alignment: .leading, spacing: 6) {
             Chart {
                 ForEach(rated) { d in
-                    AreaMark(x: .value("Day", d.date, unit: .day), y: .value("First pass", d.firstPass ?? 0))
+                    AreaMark(x: .value("Day", ChartHover.middle(of: d.date)), y: .value("First pass", d.firstPass ?? 0))
                         .foregroundStyle(ChartPalette.accent.opacity(0.12)).interpolationMethod(.monotone)
-                    LineMark(x: .value("Day", d.date, unit: .day), y: .value("First pass", d.firstPass ?? 0))
+                    LineMark(x: .value("Day", ChartHover.middle(of: d.date)), y: .value("First pass", d.firstPass ?? 0))
                         .foregroundStyle(ChartPalette.accent).lineStyle(StrokeStyle(lineWidth: 1.8, lineJoin: .round)).interpolationMethod(.monotone)
-                    PointMark(x: .value("Day", d.date, unit: .day), y: .value("First pass", d.firstPass ?? 0))
-                        .foregroundStyle(ChartPalette.accent).symbolSize(hovered == d.date ? 70 : 16)
+                    PointMark(x: .value("Day", ChartHover.middle(of: d.date)), y: .value("First pass", d.firstPass ?? 0))
+                        .foregroundStyle(ChartPalette.accent).symbolSize(hovered == ChartHover.start(of: d.date) ? 70 : 16)
                 }
                 if let mean {
                     RuleMark(y: .value("Average", mean)).foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
@@ -157,62 +158,48 @@ struct OpsQualityChart: View {
                             Text("average \(OpsNumbers.percent(mean))").font(.system(size: 10)).foregroundStyle(.secondary)
                         }
                 }
-                if let day = hovered {
-                    RuleMark(x: .value("Day", day, unit: .day)).foregroundStyle(Color.secondary.opacity(0.35)).lineStyle(StrokeStyle(lineWidth: 1))
-                        .annotation(position: .top, spacing: 0, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) { tooltip(day) }
-                }
             }
+            .chartXScale(domain: domain)
             .chartYScale(domain: 0...1)
             .chartYAxis {
                 AxisMarks(position: .leading, values: [0, 0.5, 1]) { value in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(SettingsTheme.cardStroke)
-                    AxisValueLabel { if let v = value.as(Double.self) { Text(OpsNumbers.percent(v)) } }
+                    AxisValueLabel { if let v = value.as(Double.self) { Text(OpsNumbers.percent(v)).frame(width: Self.labels, alignment: .trailing) } }
                 }
             }
             .chartXAxis(.hidden)
-            .chartOverlay { proxy in hover(proxy) }
+            .dayHover(days: starts, hovered: $hovered, start: startHovered) { tooltip($0) }
             .frame(height: 120)
             Chart(days) { d in
-                BarMark(x: .value("Day", d.date, unit: .day), y: .value("Escalated", d.escalated), width: .fixed(many ? 7 : 18))
-                    .foregroundStyle(ChartPalette.critical.opacity(d.escalated == 0 ? 0 : hovered == nil || hovered == d.date ? 0.85 : 0.35))
+                BarMark(x: .value("Day", ChartHover.middle(of: d.date)), y: .value("Escalated", d.escalated), width: .fixed(many ? 7 : 18))
+                    .foregroundStyle(ChartPalette.critical.opacity(d.escalated == 0 ? 0 : hovered == nil || hovered == ChartHover.start(of: d.date) ? 0.85 : 0.35))
                     .annotation(position: .top, spacing: 1) {
                         if d.escalated > 0 { Text("\(d.escalated)").font(.system(size: 9.5)).monospacedDigit().foregroundStyle(.secondary) }
                     }
             }
-            .chartYAxis(.hidden)
-            .chartOverlay { proxy in hover(proxy) }
-            .chartXAxis {
-                AxisMarks(values: .stride(by: .day, count: many ? 7 : 1)) { _ in
-                    AxisValueLabel(format: many ? .dateTime.month(.abbreviated).day() : .dateTime.weekday(.abbreviated))
-                }
+            .chartXScale(domain: domain)
+            .chartYScale(domain: 0...ChartHover.yTop([Double(days.map(\.escalated).max() ?? 0) * 1.6]))
+            .chartYAxis {
+                AxisMarks(position: .leading, values: [0]) { _ in AxisValueLabel { Color.clear.frame(width: Self.labels, height: 1) } }
             }
+            .chartXAxis { utcDayAxis(starts) }
+            .dayHover(days: starts, hovered: $hovered, start: startHovered)
             .frame(height: 48)
             LegendRow(items: [("First pass", ChartPalette.accent), ("Escalated", ChartPalette.critical)])
         }
-        .animation(Motion.press(reduceMotion), value: hovered)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("First pass and escalations a day")
         .accessibilityValue(mean.map { "Average first pass \(OpsNumbers.percent($0)), \(days.reduce(0) { $0 + $1.escalated }) escalated" } ?? "No first-pass rate in this range")
     }
 
-    private func hover(_ proxy: ChartProxy) -> some View {
-        GeometryReader { geo in
-            Rectangle().fill(.clear).contentShape(Rectangle()).onContinuousHover { phase in
-                guard case .active(let point) = phase, let frame = proxy.plotFrame else { hovered = nil; return }
-                let day = proxy.value(atX: point.x - geo[frame].origin.x, as: Date.self).flatMap { OpsCharts.day(at: $0, in: days.map(\.date)) }
-                if hovered != day { hovered = day }
-            }
-        }
-    }
-
     private func tooltip(_ day: Date) -> some View {
-        let d = days.first { $0.date == day }
+        let d = days.first { ChartHover.start(of: $0.date) == day }
         var rows: [(color: Color?, label: String, value: String)] = [(ChartPalette.accent, "First pass", OpsNumbers.percent(d?.firstPass)), (ChartPalette.critical, "Escalated", "\(d?.escalated ?? 0)")]
         if let mean, let rate = d?.firstPass {
             let points = Int(((rate - mean) * 100).rounded())
             rows.append((nil, "Against the average", points == 0 ? "the same" : "\(points > 0 ? "+" : "−")\(abs(points)) points"))
         }
-        return ChartTooltip(title: day.formatted(Date.FormatStyle(timeZone: .gmt).weekday(.wide).month().day()), rows: rows)
+        return ChartTooltip(title: ChartHover.title(day), rows: rows)
     }
 }
 
@@ -221,12 +208,19 @@ struct OpsQualityChart: View {
 /// The last runs: when each started, how long it took, how it ended; a bigger dot cost more.
 struct OpsRunScatter: View {
     let points: [FloorCharts.RunPoint]
+    /// What is hovered at first: the snapshot suite's.
+    var startHovered: String? = nil
     @State private var hovered: String?
 
     private static let outcomes: [(OpsRecentRuns.Outcome, String, Color)] = [
         (.passed, "Passed", ChartPalette.good), (.needsYou, "Needed you", ChartPalette.warning),
         (.failed, "Failed", ChartPalette.critical), (.unknown, "Unknown", ChartPalette.other),
     ]
+
+    private var scatterDomain: ClosedRange<Date> {
+        let range = ChartHover.paddedRange(points.map { $0.date.timeIntervalSince1970 }, by: 0.03)
+        return Date(timeIntervalSince1970: range.lowerBound)...Date(timeIntervalSince1970: range.upperBound)
+    }
 
     private static func word(_ o: OpsRecentRuns.Outcome) -> String { outcomes.first { $0.0 == o }?.1 ?? "Unknown" }
 
@@ -238,6 +232,8 @@ struct OpsRunScatter: View {
                     .symbolSize(28 + min(p.costUsd, 5) * 36)
                     .opacity(hovered == nil || hovered == p.id ? 0.9 : 0.3)
             }
+            .chartXScale(domain: scatterDomain)
+            .chartYScale(domain: 0...ChartHover.yTop(points.map(\.minutes)))
             .chartForegroundStyleScale(domain: Self.outcomes.map(\.1), range: Self.outcomes.map(\.2))
             .chartLegend(.hidden)
             .chartYAxis {
@@ -249,15 +245,23 @@ struct OpsRunScatter: View {
             .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated).day().hour()) } }
             .chartOverlay { proxy in
                 GeometryReader { geo in
-                    Rectangle().fill(.clear).contentShape(Rectangle()).onContinuousHover { phase in
-                        guard case .active(let point) = phase, let frame = proxy.plotFrame else { hovered = nil; return }
-                        let at = CGPoint(x: point.x - geo[frame].origin.x, y: point.y - geo[frame].origin.y)
-                        let near = points.compactMap { p -> (String, CGFloat)? in
-                            guard let x = proxy.position(forX: p.date), let y = proxy.position(forY: p.minutes) else { return nil }
-                            return (p.id, hypot(x - at.x, y - at.y))
-                        }
-                        .filter { $0.1 < 18 }.min { $0.1 < $1.1 }?.0
-                        if hovered != near { hovered = near }
+                    if let frame = proxy.plotFrame {
+                        let plot = geo[frame]
+                        Color.clear.contentShape(Rectangle()).frame(width: plot.width, height: plot.height)
+                            .onContinuousHover { phase in
+                                switch phase {
+                                case .active(let at):
+                                    let centers = points.compactMap { p -> (id: String, point: CGPoint)? in
+                                        guard let x = proxy.position(forX: p.date), let y = proxy.position(forY: p.minutes) else { return nil }
+                                        return (p.id, CGPoint(x: x, y: y))
+                                    }
+                                    let near = ChartHover.nearest(to: at, in: centers)
+                                    if hovered != near { hovered = near }
+                                case .ended:
+                                    if hovered != nil { hovered = nil }
+                                }
+                            }
+                            .offset(x: plot.minX, y: plot.minY)
                     }
                 }
             }
@@ -265,6 +269,7 @@ struct OpsRunScatter: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Recent runs by start and duration")
             .accessibilityValue(OpsRunStrip(outcomes: points.map(\.outcome)).summary)
+            .onAppear { if hovered == nil { hovered = startHovered } }
             HStack(spacing: 14) {
                 LegendRow(items: Self.outcomes.dropLast().map { ($0.1, $0.2) })
                 Spacer(minLength: 0)

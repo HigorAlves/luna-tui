@@ -18,6 +18,7 @@ struct FloorView: View {
                     let m = metrics(value)
                     tiles(value)
                     flow(m)
+                    scoreboard(m)
                     charts(value)
                     pair { quality(value) } and: { runs(value) }
                     pair { stageTimes(m); firstPass(m) } and: { gates(m); perTicket(m); pool(value) }
@@ -30,6 +31,7 @@ struct FloorView: View {
                 }
             }
             .padding(16)
+            .hoverCardHost()
         }
     }
 
@@ -75,6 +77,49 @@ struct FloorView: View {
     @ViewBuilder private func flow(_ m: OpsMetrics?) -> some View {
         let pills = FloorCharts.flow(m)
         if !pills.isEmpty { OpsPillRow(pills: pills) }
+    }
+
+    // MARK: Scoreboard
+
+    /// Time to a pull request against its targets, each stage's pass rate and where the time is lost. An older Harness says so; no run says so too.
+    @ViewBuilder private func scoreboard(_ m: OpsMetrics?) -> some View {
+        let range = window.ops.range
+        switch FloorScoreboard.showing(m) {
+        case .hidden:
+            EmptyView()
+        case .older:
+            card("Scoreboard", trailing: { EmptyView() }) {
+                OpsChartEmpty(title: "No scoreboard yet", line: "This Harness sends no scoreboard. Update it to see time to a pull request, and where runs are lost.")
+            }
+        case .empty:
+            card("Scoreboard", trailing: { Text("\(range) days") }) { Text("No run in the last \(range) days to score").foregroundStyle(.secondary) }
+        case .board:
+            if let board = m?.scoreboard {
+                let sizes = FloorScoreboard.sizeTiles(board), stages = FloorScoreboard.stageRows(board)
+                let lost = FloorScoreboard.lostStages(board), helpers = FloorScoreboard.helperRows(board)
+                if !sizes.isEmpty || board.timeToPr.open > 0 {
+                    card("Time to a pull request", trailing: { Text("median machine time · \(range) days") }) {
+                        if sizes.isEmpty { Text("No pull request opened in \(range) days").foregroundStyle(.secondary) }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 8, alignment: .top)], alignment: .leading, spacing: 8) {
+                            ForEach(sizes) { OpsSizeTileView(tile: $0) }
+                        }
+                        if let open = FloorScoreboard.openLine(board.timeToPr.open) { Text(open).font(.system(size: 11)).foregroundStyle(.secondary) }
+                    }
+                }
+                if !stages.isEmpty || !lost.isEmpty {
+                    pair {
+                        card("Pass rate by stage", trailing: { Text("mark at \(OpsNumbers.percent(FloorScoreboard.passTarget)) · \(range) days") }) {
+                            if stages.isEmpty { Text("No run yet").foregroundStyle(.secondary) } else { OpsPassRateRows(rows: stages) }
+                        }
+                    } and: {
+                        card("Where the time is lost", trailing: { Text("most lost first · \(range) days") }) {
+                            if lost.isEmpty { Text("No run lost time").foregroundStyle(.secondary) } else { OpsLostTime(stages: lost) }
+                        }
+                    }
+                }
+                if !helpers.isEmpty { OpsHelperCalls(rows: helpers) }
+            }
+        }
     }
 
     // MARK: Charts

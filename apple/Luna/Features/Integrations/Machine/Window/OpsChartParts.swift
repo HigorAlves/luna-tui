@@ -87,7 +87,8 @@ struct OpsStackedDays: View {
     var average: Double? = nil
     let label: String
     @State private var hovered: Date?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// What is hovered at first: the snapshot suite's.
+    var startHovered: Date? = nil
 
     private func color(_ name: String) -> Color {
         if let i = stacked.names.firstIndex(of: name), name != OpsCharts.other, i < ChartPalette.series.count { return ChartPalette.series[i] }
@@ -95,19 +96,14 @@ struct OpsStackedDays: View {
     }
 
     var body: some View {
-        let days = Set(stacked.rows.map(\.date)).count
+        let days = Array(Set(stacked.rows.map { ChartHover.start(of: $0.date) })).sorted()
+        let top = ChartHover.stackedTop(stacked, rules: [limit, average])
         VStack(alignment: .leading, spacing: 8) {
             Chart {
-                if let day = hovered {
-                    // The day under the pointer, as a band behind its column; the hover card rides on it.
-                    RectangleMark(xStart: .value("From", day), xEnd: .value("To", day.addingTimeInterval(86_400)))
-                        .foregroundStyle(Color.primary.opacity(0.07))
-                        .annotation(position: .top, spacing: 0, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) { tooltip(day) }
-                }
                 ForEach(stacked.rows) { row in
-                    BarMark(x: .value("Day", row.date, unit: .day), y: .value("Value", row.value), width: .fixed(days > 10 ? 9 : 22))
+                    BarMark(x: .value("Day", ChartHover.middle(of: row.date)), y: .value("Value", row.value), width: .fixed(days.count > 10 ? 9 : 22))
                         .foregroundStyle(by: .value("Series", row.series))
-                        .opacity(hovered == nil || hovered == row.date ? 1 : 0.35)
+                        .opacity(hovered == nil || hovered == ChartHover.start(of: row.date) ? 1 : 0.35)
                 }
                 if let limit {
                     RuleMark(y: .value(limitLabel, limit)).foregroundStyle(ChartPalette.critical).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
@@ -122,6 +118,8 @@ struct OpsStackedDays: View {
                         }
                 }
             }
+            .chartXScale(domain: ChartHover.xDomain(days: days))
+            .chartYScale(domain: 0...top)
             .chartForegroundStyleScale(domain: stacked.names, range: stacked.names.map(color))
             .chartLegend(.hidden)
             .chartYAxis {
@@ -130,21 +128,8 @@ struct OpsStackedDays: View {
                     AxisValueLabel { if let v = value.as(Double.self) { Text(format(v)) } }
                 }
             }
-            .chartXAxis {
-                AxisMarks(values: .stride(by: .day, count: days > 10 ? 7 : 1)) { _ in
-                    AxisValueLabel(format: days > 10 ? .dateTime.month(.abbreviated).day() : .dateTime.weekday(.abbreviated))
-                }
-            }
-            .chartOverlay { proxy in
-                GeometryReader { geo in
-                    Rectangle().fill(.clear).contentShape(Rectangle()).onContinuousHover { phase in
-                        guard case .active(let point) = phase, let frame = proxy.plotFrame else { hovered = nil; return }
-                        let day = proxy.value(atX: point.x - geo[frame].origin.x, as: Date.self).flatMap { OpsCharts.day(at: $0, in: Array(Set(stacked.rows.map(\.date)))) }
-                        if hovered != day { hovered = day }
-                    }
-                }
-            }
-            .animation(Motion.press(reduceMotion), value: hovered)
+            .chartXAxis { utcDayAxis(days) }
+            .dayHover(days: days, hovered: $hovered, start: startHovered) { tooltip($0) }
             .frame(height: 150)
             .accessibilityLabel(label)
             if !stacked.names.isEmpty { LegendRow(items: stacked.names.map { ($0, color($0)) }) }
@@ -153,7 +138,7 @@ struct OpsStackedDays: View {
 
     /// The day's series, the biggest first, its total, and how it compares with the average day.
     private func tooltip(_ day: Date) -> some View {
-        let rows = stacked.rows.filter { $0.date == day && $0.value > 0 }.sorted { $0.value > $1.value }
+        let rows = stacked.rows.filter { ChartHover.start(of: $0.date) == day && $0.value > 0 }.sorted { $0.value > $1.value }
         let total = rows.reduce(0) { $0 + $1.value }
         var lines: [(color: Color?, label: String, value: String)] = rows.map { (color($0.series), $0.series, format($0.value)) }
         lines.append((nil, "Total", format(total)))
@@ -161,7 +146,7 @@ struct OpsStackedDays: View {
             let change = Int(((total - average) / average * 100).rounded())
             lines.append((nil, "Against the average", change == 0 ? "the same" : "\(change > 0 ? "+" : "−")\(abs(change))%"))
         }
-        return ChartTooltip(title: day.formatted(Date.FormatStyle(timeZone: .gmt).weekday(.wide).month().day()), rows: lines)
+        return ChartTooltip(title: ChartHover.title(day), rows: lines)
     }
 }
 
@@ -170,26 +155,47 @@ struct OpsStackedDays: View {
 /// Stage runs by weekday and hour, Monday first: one hue, darker is busier. Exact cells, so not a Chart.
 struct OpsHeatmap: View {
     let heat: OpsCharts.Heat
-    @State private var hovered: (Int, Int)?
+    /// What is hovered at first: the snapshot suite's.
+    var startHovered: (day: Int, hour: Int)? = nil
+    @State private var hovered: (day: Int, hour: Int)?
+    @State private var width: CGFloat = 0
 
     private static let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    private static let label: CGFloat = 26, spacing: CGFloat = 2, cell: CGFloat = 12, rowGap: CGFloat = 3
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            ForEach(0..<7, id: \.self) { day in
-                HStack(spacing: 2) {
-                    Text(Self.names[day]).font(.system(size: 10)).foregroundStyle(.secondary).frame(width: 26, alignment: .leading)
-                    ForEach(0..<24, id: \.self) { hour in
-                        let n = heat.cells[day][hour]
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(n == 0 ? ChartPalette.empty : ChartPalette.accent.opacity(0.25 + 0.75 * Double(n) / Double(max(heat.busiest, 1))))
-                            .frame(maxWidth: .infinity).frame(height: 12)
-                            .onHover { inside in if inside { hovered = (day, hour) } else if hovered?.0 == day, hovered?.1 == hour { hovered = nil } }
+        VStack(alignment: .leading, spacing: Self.rowGap) {
+            VStack(alignment: .leading, spacing: Self.rowGap) {
+                ForEach(0..<7, id: \.self) { day in
+                    HStack(spacing: Self.spacing) {
+                        Text(Self.names[day]).font(.system(size: 10)).foregroundStyle(.secondary).frame(width: Self.label, alignment: .leading)
+                        ForEach(0..<24, id: \.self) { hour in
+                            let n = heat.cells[day][hour], on = hovered?.day == day && hovered?.hour == hour
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .fill(n == 0 ? ChartPalette.empty : ChartPalette.accent.opacity(0.25 + 0.75 * Double(n) / Double(max(heat.busiest, 1))))
+                                .overlay(RoundedRectangle(cornerRadius: 2, style: .continuous).strokeBorder(Color.primary.opacity(on ? 0.8 : 0), lineWidth: 1.5))
+                                .frame(maxWidth: .infinity).frame(height: Self.cell)
+                        }
                     }
+                }
+            }
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+            .contentShape(.rect)
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let at):
+                    // 24 cells and 23 gaps after the day's name: each cell owns the gap that follows it.
+                    let found = ChartHover.cell(at: at, origin: CGPoint(x: Self.label + Self.spacing, y: 0),
+                                                pitch: CGSize(width: max(1, (width - Self.label) / 24), height: Self.cell + Self.rowGap), rows: 7, columns: 24)
+                    let next = found.map { (day: $0.row, hour: $0.column) }
+                    if hovered?.day != next?.day || hovered?.hour != next?.hour { hovered = next }
+                case .ended:
+                    if hovered != nil { hovered = nil }
                 }
             }
             Text(caption).font(.system(size: 11)).foregroundStyle(.secondary).frame(height: 14)
         }
+        .onAppear { if hovered == nil { hovered = startHovered } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Work by weekday and hour")
         .accessibilityValue(heat.isEmpty ? "No runs" : "Busiest cell \(heat.busiest) runs")

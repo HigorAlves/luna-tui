@@ -109,12 +109,116 @@ struct MachineOpsSnapshot {
 
     @Test func theFloor() async throws {
         let (c, w) = await shown(.floor)
-        try await write(frame(w), "floor", width: 1440, height: 1900)
+        try await write(frame(w), "floor", width: 1440, height: 2700)
         w.focusFloor("github.com/acme/api")
         await eventually("focused") { w.floorPick != nil && w.ops.floor.isReading == false }
         try await write(frame(w), "floor-repo", width: 1440, height: 1100)
-        try await write(frame(w, sidebar: 220), "floor-narrow", width: 1100, height: 900)
+        try await write(frame(w, sidebar: 220), "floor-narrow", width: 1100, height: 2900)
         set.stop(c)
+    }
+
+    /// An older Harness sends no scoreboard.
+    @Test func theFloorOfAnOlderHarness() async throws {
+        let (older, o) = await shown(.floor) { $0.answer("GET /metrics", 200, Self.olderMetrics) }
+        try await write(frame(o), "floor-older", width: 1440, height: 1100)
+        set.stop(older)
+    }
+
+    /// A quiet Harness sends an empty scoreboard. A test of its own: a stopped machine's token stays taken away.
+    @Test func theFloorOfAQuietHarness() async throws {
+        let quiet = String(Self.olderMetrics.trimmingCharacters(in: .whitespacesAndNewlines).dropLast()) + #","scoreboard":{"timeToPr":{"open":0,"bySize":[]},"passRate":[],"failures":[]}}"#
+        let (empty, e) = await shown(.floor) { $0.answer("GET /metrics", 200, quiet) }
+        try await write(frame(e), "floor-quiet", width: 1440, height: 1100)
+        set.stop(empty)
+    }
+
+    // MARK: Hovered charts
+
+    private static let hoverDays: [Date] = (1...7).map { OpsSeries.date("2026-03-0\($0)")! }
+
+    private func hoverStacked() -> OpsCharts.Stacked {
+        let values: [[Double]] = [[4, 2], [1, 1], [2, 1], [3, 5], [2, 1], [0, 0], [6, 2]]
+        var out = OpsCharts.Stacked(names: ["acme/api", "acme/shop"])
+        for (i, day) in Self.hoverDays.enumerated() {
+            out.rows.append(.init(date: day, day: "2026-03-0\(i + 1)", series: "acme/api", value: values[i][0]))
+            out.rows.append(.init(date: day, day: "2026-03-0\(i + 1)", series: "acme/shop", value: values[i][1]))
+        }
+        return out
+    }
+
+    private func hoverQuality() -> [FloorCharts.QualityDay] {
+        let rates: [Double?] = [0.6, 0.8, 0.7, 0.9, 0.85, nil, 0.8]
+        return Self.hoverDays.enumerated().map { .init(day: "2026-03-0\($0.offset + 1)", date: $0.element, firstPass: rates[$0.offset], escalated: [0, 1, 0, 0, 2, 0, 1][$0.offset]) }
+    }
+
+    private func hoverSheet(_ title: String, @ViewBuilder _ content: @escaping () -> some View) -> some View {
+        MachineCardBox(title: title) { content() }
+    }
+
+    /// The day charts hovered on the first, a middle and the last day, in a zone behind UTC: the band must sit on its column.
+    @Test func theHoveredDayCharts() async throws {
+        let saved = NSTimeZone.default
+        NSTimeZone.default = TimeZone(identifier: "America/Sao_Paulo")!
+        defer { NSTimeZone.default = saved }
+        let stacked = hoverStacked(), quality = hoverQuality()
+        for (name, day) in [("none", nil), ("first", Self.hoverDays[0]), ("middle", Self.hoverDays[3]), ("last", Self.hoverDays[6])] as [(String, Date?)] {
+            let sheet = VStack(spacing: 12) {
+                hoverSheet("Closed a day") {
+                    OpsStackedDays(stacked: stacked, format: { "\(Int($0.rounded()))" }, limit: 9, limitLabel: "Limit", average: FloorCharts.dailyMean(stacked), label: "Closed", startHovered: day)
+                }
+                hoverSheet("Quality a day") { OpsQualityChart(days: quality, mean: 0.77, startHovered: day) }
+            }
+            .padding(16)
+            try await write(sheet, "hover-days-\(name)", width: 760, height: 560)
+        }
+    }
+
+    /// The charts that are rows, points or cells, each with one hovered.
+    @Test func theHoveredRowsAndPoints() async throws {
+        let spreads: [FloorCharts.Spread] = [.init(id: "implementing", label: "Build", median: 1_860_000, p90: 5_400_000, runs: 31, costUsd: 38.6),
+                                             .init(id: "verifying", label: "Verify", median: 540_000, p90: 1_500_000, runs: 38, costUsd: 12.2),
+                                             .init(id: "e2e", label: "E2E", median: 780_000, p90: 1_980_000, runs: 22, costUsd: 15.1)]
+        let rates: [FloorCharts.Rate] = [.init(id: "implementing", label: "Build", value: 0.83), .init(id: "verifying", label: "Verify", value: 0.79), .init(id: "ci_watch", label: "CI", value: 0.9)]
+        let board = try JSONDecoder().decode(OpsScoreboard.self, from: Data(Self.scoreboard.utf8))
+        var heat = OpsCharts.Heat()
+        for d in 0..<5 { for h in 8..<19 { heat.cells[d][h] = (d + h) % 5 + 1; heat.busiest = max(heat.busiest, heat.cells[d][h]) } }
+        let base = Self.hoverDays[0].addingTimeInterval(9 * 3600)
+        let runs: [FloorCharts.RunPoint] = (0..<14).map { i in
+            .init(id: "r\(i)", date: base.addingTimeInterval(Double(i) * 9_000 + Double(i % 3) * 1_200), minutes: Double(8 + (i * 7) % 40), costUsd: Double(i % 4),
+                  outcome: [.passed, .passed, .failed, .needsYou][i % 4], stage: "Build")
+        }
+        let facts: [EconomyBoard.FactBar] = [.init(id: "f1", text: "Build starts with pnpm", state: "active", confirmed: 9, contradicted: 0), .init(id: "f2", text: "Tests live in LunaTests", state: "candidate", confirmed: 7, contradicted: 2)]
+        let marks: [EconomyBoard.GuardMark] = (0..<5).map { i in
+            .init(id: "m\(i)", action: ["stop", "redirect", "judge", "stop", "redirect"][i], date: base.addingTimeInterval(Double(i) * 20_000), pack: "Build", calls: 20 + i, cause: i == 0 ? "the same edit 6 times" : nil)
+        }
+        let bars: [RunningBoard.Bar] = [.init(id: "a", label: "API-212", start: base, end: base.addingTimeInterval(3000), stage: "Build"),
+                                        .init(id: "b", label: "WEB-88", start: base.addingTimeInterval(1800), end: base.addingTimeInterval(3000), stage: "Verify"),
+                                        .init(id: "c", label: "API-230", start: base.addingTimeInterval(2400), end: base.addingTimeInterval(3000), stage: "Ship")]
+        let moreSpreads = spreads + [.init(id: "ci_watch", label: "CI", median: 300_000, p90: 900_000, runs: 18, costUsd: 3)]
+        // One list hovered at a time, as with a pointer: the first, a middle and the last row of each.
+        for (list, rows) in [("stages", 4), ("guard", 5), ("running", 3)] {
+            for (name, row) in [("first", 0), ("middle", rows / 2), ("last", rows - 1)] {
+                let sheet = VStack(spacing: 12) {
+                    hoverSheet("Time in each stage") { OpsRangeBars(spreads: moreSpreads, label: "Time", startHovered: list == "stages" ? moreSpreads[row].id : nil) }
+                    hoverSheet("Loop guard") { EconomyGuardLanes(marks: marks, startHovered: list == "guard" ? "m\(row)" : nil) }
+                    hoverSheet("Running") { RunningTimeline(bars: bars, now: base.addingTimeInterval(3600), picked: nil, pick: { _ in }, startHovered: list == "running" ? bars[row].id : nil) }
+                }
+                .padding(16)
+                .hoverCardHost()
+                try await write(sheet, "hover-\(list)-\(name)", width: 760, height: 620)
+            }
+        }
+        let sheet = VStack(spacing: 12) {
+            hoverSheet("Time in each stage") { OpsRangeBars(spreads: spreads, label: "Time", startHovered: "verifying") }
+            hoverSheet("First pass") { OpsRateBars(rates: rates, label: "First pass", startHovered: "verifying") }
+            hoverSheet("Pass rate by stage") { OpsPassRateRows(rows: FloorScoreboard.stageRows(board), startHovered: "verifying") }
+            hoverSheet("When work runs") { OpsHeatmap(heat: heat, startHovered: (day: 2, hour: 12)) }
+            hoverSheet("Recent runs") { OpsRunScatter(points: runs, startHovered: "r5") }
+            hoverSheet("Facts") { EconomyFactBars(bars: facts, startHovered: "f2") }
+        }
+        .padding(16)
+        .hoverCardHost()
+        try await write(sheet, "hover-rows", width: 760, height: 1200)
     }
 
     @Test func theRunning() async throws {
@@ -308,7 +412,8 @@ struct MachineOpsSnapshot {
     [{"id":"claude:opus","available":true,"spentThisMonthUsd":164.2,"budgetUsd":200},{"id":"codex:sol","available":true,"spentThisMonthUsd":21.4,"budgetUsd":null},{"id":"openai:sol","available":true,"spentThisMonthUsd":50,"budgetUsd":50},{"id":"jev","available":false,"reason":"no gateway key","spentThisMonthUsd":0,"budgetUsd":null}]
     """#
 
-    private static let metrics = #"""
+    /// What an older Harness sends: no scoreboard.
+    private static let olderMetrics = #"""
     {"since":"2025-11-24T00:00:00Z","until":"x","tasks":{"created":31,"closed":24,"open":13,"waitingOnYou":2,"running":2,"queued":3},
      "byRepo":[{"repo":"github.com/acme/api","tasks":{"created":12,"closed":14,"open":6,"waitingOnYou":1,"running":1,"queued":1},"escalationRate":0.07,"firstPassVerifying":0.86,"costUsd":41.2},{"repo":"github.com/acme/web","tasks":{"created":9,"closed":10,"open":7,"waitingOnYou":1,"running":1,"queued":2},"escalationRate":0.1,"firstPassVerifying":0.7,"costUsd":33.8}],
      "byEngine":[{"engine":"claude:opus","stageRuns":64,"firstPassRate":0.84,"escalations":3,"rateLimited":1,"meanTurns":18.2,"costUsd":58.1},{"engine":"codex:sol","stageRuns":21,"firstPassRate":0.76,"escalations":1,"rateLimited":0,"meanTurns":11,"costUsd":12.6}],
@@ -317,6 +422,30 @@ struct MachineOpsSnapshot {
      "firstPassRate":{"verifying":0.79,"ci_watch":0.9,"implementing":0.83},"escalations":{"rate":0.08,"topReasons":[{"reason":"over budget","count":2},{"reason":"tests never went green","count":1}]},
      "retries":{"perTask":{"median":1,"p90":3}},"cost":{"totalUsd":75.0,"perTaskUsd":{"median":2.1,"p90":6},"byStage":{"plan":9.1,"implementing":38.6,"verifying":12.2,"e2e":15.1}},
      "queue":{"depth":3,"slots":{"max":4,"active":3},"utilisation":0.62}}
+    """#
+
+    private static let metrics = String(olderMetrics.trimmingCharacters(in: .whitespacesAndNewlines).dropLast()) + ",\"scoreboard\":" + scoreboard + "}"
+
+    private static let scoreboard = #"""
+    {"timeToPr":{"open":1,"bySize":[
+       {"size":"S","tasks":2,"wallMinutes":{"median":1210,"p90":1500},"machineMinutes":{"median":475,"p90":520},"targetMinutes":30,"metTarget":0,"helperCalls":4,"helperCostUsd":0.38},
+       {"size":"M","tasks":4,"wallMinutes":{"median":260,"p90":410},"machineMinutes":{"median":119,"p90":190},"targetMinutes":120,"metTarget":2,"helperCalls":3,"helperCostUsd":0.21},
+       {"size":"L","tasks":3,"wallMinutes":{"median":330,"p90":480},"machineMinutes":{"median":171,"p90":260},"targetMinutes":240,"metTarget":2,"helperCalls":6,"helperCostUsd":0.52},
+       {"size":"XL","tasks":0,"wallMinutes":{"median":null,"p90":null},"machineMinutes":{"median":null,"p90":null},"targetMinutes":null,"metTarget":null}]},
+     "passRate":[
+       {"stage":"implementing","runs":117,"passed":44,"failed":57,"aborted":16,"passRate":0.38,"medianRunsPerTask":13,"passedMinutes":450,"notPassedMinutes":1152},
+       {"stage":"verifying","runs":64,"passed":14,"failed":25,"aborted":25,"passRate":0.22,"medianRunsPerTask":6,"passedMinutes":342,"notPassedMinutes":1272},
+       {"stage":"test_design","runs":33,"passed":29,"failed":4,"aborted":0,"passRate":0.88,"medianRunsPerTask":2,"passedMinutes":210,"notPassedMinutes":48},
+       {"stage":"reviewing","runs":34,"passed":33,"failed":1,"aborted":0,"passRate":0.97,"medianRunsPerTask":1,"passedMinutes":180,"notPassedMinutes":7},
+       {"stage":"triage","runs":22,"passed":20,"failed":2,"aborted":0,"passRate":0.91,"medianRunsPerTask":1,"passedMinutes":40,"notPassedMinutes":3},
+       {"stage":"ci_watch","runs":18,"passed":14,"failed":4,"aborted":0,"passRate":0.78,"medianRunsPerTask":2,"passedMinutes":95,"notPassedMinutes":30},
+       {"stage":"delivering","runs":21,"passed":14,"failed":7,"aborted":0,"passRate":0.67,"medianRunsPerTask":2,"passedMinutes":60,"notPassedMinutes":35},
+       {"stage":"shipping","runs":30,"passed":22,"failed":8,"aborted":0,"passRate":0.73,"medianRunsPerTask":1,"passedMinutes":70,"notPassedMinutes":42},
+       {"stage":"e2e","runs":15,"passed":15,"failed":0,"aborted":0,"passRate":1,"medianRunsPerTask":1,"passedMinutes":88,"notPassedMinutes":0}],
+     "failures":[
+       {"stage":"implementing","causes":[{"cause":"sweep","count":20,"minutes":238},{"cause":"aborted","count":16,"minutes":219},{"cause":"scope","count":15,"minutes":633},{"cause":"escalated","count":14,"minutes":27},{"cause":"uncommitted","count":4,"minutes":18},{"cause":"git","count":3,"minutes":2},{"cause":"other","count":1,"minutes":11}]},
+       {"stage":"verifying","causes":[{"cause":"aborted","count":25,"minutes":246},{"cause":"check_command","count":11,"minutes":824},{"cause":"review_findings","count":8,"minutes":112},{"cause":"other","count":2,"minutes":24},{"cause":"escalated","count":2,"minutes":53},{"cause":"model_call","count":1,"minutes":4},{"cause":"schema","count":1,"minutes":10}]}],
+     "helpers":[{"client":"implementing","calls":14,"failed":1,"minutes":22,"costUsd":1.84},{"client":"verifying","calls":9,"failed":0,"minutes":11,"costUsd":0.9},{"client":null,"calls":2,"failed":0,"minutes":1,"costUsd":0.05}]}
     """#
 
     private static let economy = #"""

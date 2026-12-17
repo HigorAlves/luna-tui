@@ -121,7 +121,7 @@ app-test: app-generate ## Every Swift Testing suite of the app
 # need no window, no account and no timing; a suite that measures (IdleCostTests) or draws stays local.
 CI_SUITES := \
 	MachineConnectionTests MachineConnectionLoopTests HarnessUnavailableTests ProjectAddTests MachineDomainsTests MachineDomainStoreTests MachineRegistryTests MachineCredentialsTests MachineSlackTests SlackKeysTests MachineSettingsTests MachineLifecycleTests MachineProcessRunnerTests \
-	MachineOpsDomainTests OpsChartsTests FloorChartsTests RunningBoardTests MachineKeysTests RunLogModelTests MachineGitHubTests MachineWritesTests MachineReviewFixesTests GitMachineRulesTests GitMachineCardTests GitMachineViewsTests \
+	MachineOpsDomainTests OpsChartsTests FloorChartsTests FloorScoreboardTests ChartHoverTests RunningBoardTests MachineKeysTests RunLogModelTests MachineGitHubTests MachineWritesTests MachineReviewFixesTests GitMachineRulesTests GitMachineCardTests GitMachineViewsTests \
 	SettingsPaneTests MachineAccountsTests MachineGitHubPicksTests GitUpdatedSinceReviewTests \
 	GitHubReadsTests GitDeskTests GitPullDetailsTests MachinePullsTests PullKeysTests \
 	InboxTests InboxDeckTests InboxNeedsTests InboxQueueTests InboxSlackTests InboxTeamsTests InboxCardKeysTests NotchInboxRowTests \

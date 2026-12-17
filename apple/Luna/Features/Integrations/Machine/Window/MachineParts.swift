@@ -36,6 +36,7 @@ struct MachineListFrame<Value: Equatable & Sendable, Content: View>: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14).padding(.vertical, 8)
+                .hoverCardHost()
             }
             .onChange(of: window.pick) { _, id in if let id { scroll.scrollTo(id) } }
         }
