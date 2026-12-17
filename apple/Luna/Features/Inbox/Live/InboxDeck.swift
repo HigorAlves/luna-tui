@@ -95,6 +95,9 @@ final class InboxDeck {
     @ObservationIgnored private var watching = false
     @ObservationIgnored private var landing = false
     @ObservationIgnored private let held: HookServer.HeldRequests
+    /// The wait of Inbox zero's beat and the clock of a card's first moment: tests hand in their own.
+    @ObservationIgnored private let sleep: @MainActor (Duration) async -> Void
+    @ObservationIgnored private let now: @MainActor () -> Date
 
     /// The long-lived objects the deck reads and acts through, handed in at its one place (`Composition`); tests give their own.
     @MainActor struct Collaborators {
@@ -119,8 +122,12 @@ final class InboxDeck {
 
     @ObservationIgnored private let c: Collaborators
 
-    init(held: HookServer.HeldRequests? = nil, collaborators: Collaborators = Collaborators()) {
+    init(held: HookServer.HeldRequests? = nil, collaborators: Collaborators = Collaborators(),
+         sleep: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+         now: @escaping @MainActor () -> Date = { Date() }) {
         self.c = collaborators
+        self.sleep = sleep
+        self.now = now
         self.held = held ?? collaborators.hooks.held
         self.island = Island.none(collaborators.state)
         let c = collaborators
@@ -299,7 +306,7 @@ final class InboxDeck {
         let docks = open && view == .session
         if docks != dockShown {
             dockShown = docks
-            dockSince = docks ? Date() : nil
+            dockSince = docks ? now() : nil
             // Out of the session, its card is forgotten: the next session docks its own.
             if !docks { dockedId = nil }
             dockChanged()
@@ -344,12 +351,12 @@ final class InboxDeck {
     private func dockChanged() {
         guard !showing else { return }
         if case .docked(let id) = place {
-            if id != shownId { shownId = id; cardSince = Date(); typing = false }
+            if id != shownId { shownId = id; cardSince = now(); typing = false }
             // A session the user just opened by a click, its card already
             // there: the keys are its. A card docking under the user's eyes
             // (a click on the composer a moment ago included) waits for the
             // pointer, as an unasked Inbox does.
-            let opening = dockSince.map { Date().timeIntervalSince($0) < Self.dockOpening } ?? false
+            let opening = dockSince.map { now().timeIntervalSince($0) < Self.dockOpening } ?? false
             if keys == nil, InboxCardKeys.takesAtOnce(place, unasked: false, clickedJustNow: opening && island.clickedJustNow()) { takeKeys() }
         } else {
             releaseKeys()
@@ -410,7 +417,7 @@ final class InboxDeck {
 
     private func cardChanged(_ es: [InboxQueue.Entry]) {
         let id = visit.currentEntry(es)?.id
-        if id != shownId { shownId = id; cardSince = Date(); typing = false }
+        if id != shownId { shownId = id; cardSince = now(); typing = false }
     }
 
     // MARK: - Inbox zero
@@ -426,7 +433,7 @@ final class InboxDeck {
         // The closing beat: three one-second steps, cancelled by anything new.
         closing = Task { [weak self] in
             for left in stride(from: Self.zeroBeat - 1, through: 0, by: -1) {
-                try? await Task.sleep(for: .seconds(1))
+                await self?.sleep(.seconds(1))
                 guard let self, !Task.isCancelled else { return }
                 self.closingIn = left
             }

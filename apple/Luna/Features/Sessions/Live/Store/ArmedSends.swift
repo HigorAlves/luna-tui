@@ -9,7 +9,16 @@ final class ArmedSends {
     /// False in the test host unless a test asks.
     let enabled: Bool
 
-    init(enabled: Bool) { self.enabled = enabled }
+    private let now: () -> Date
+    /// How the wait is made, and the clock it reads; a test steps both.
+    private let sleep: @MainActor (Duration) async -> Void
+
+    init(enabled: Bool, now: @escaping () -> Date = Date.init,
+         sleep: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) {
+        self.enabled = enabled
+        self.now = now
+        self.sleep = sleep
+    }
 
     func cancel(_ id: UUID) { timers.cancel(id) }
     func finish(_ id: UUID) { timers.finish(id) }
@@ -20,11 +29,11 @@ final class ArmedSends {
                   skip: @escaping @MainActor (ArmedSend) -> Void) {
         timers.cancel(id)
         guard enabled, let armed, armed.at != nil else { return }
-        timers.start(id) {
+        timers.start(id) { [now, sleep] in
             // A continuous clock: a wait that spans the Mac's sleep ends at the wake, and is judged then.
             while !Task.isCancelled {
-                switch ArmedSend.decide(armed, now: Date()) {
-                case .wait(let t): try? await Task.sleep(for: .seconds(t))
+                switch ArmedSend.decide(armed, now: now()) {
+                case .wait(let t): await sleep(.seconds(t))
                 case .fire: fire(armed); return
                 case .skip: skip(armed); return
                 }

@@ -601,6 +601,11 @@ struct IslandContentView: View {
     }
 }
 
+extension EnvironmentValues {
+    /// A test gives the stack a delay of its own, so it need not wait out the real fade.
+    @Entry var islandUnmountDelay: TimeInterval?
+}
+
 /// The island's views, under the header: the one showing and, while it fades
 /// out, the one it replaced (`IslandMount`).
 struct IslandViewStack: View {
@@ -612,6 +617,7 @@ struct IslandViewStack: View {
     /// and its fields with it — until its fade is over.
     @State private var mount: IslandMount
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandUnmountDelay) private var unmountDelayOverride
 
     /// The leaving view stays mounted for its fade (`Motion.contentLeave`)
     /// and a beat more: an ease-in is at its steepest when it ends, and a
@@ -668,7 +674,7 @@ struct IslandViewStack: View {
         }
         .task(id: mount) {
             guard mount.leaving != nil else { return }
-            try? await Task.sleep(for: .seconds(Self.unmountDelay(reduceMotion: reduceMotion)))
+            try? await Task.sleep(for: .seconds(unmountDelayOverride ?? Self.unmountDelay(reduceMotion: reduceMotion)))
             if !Task.isCancelled { mount.settle() }
         }
     }

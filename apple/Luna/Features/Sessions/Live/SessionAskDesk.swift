@@ -29,8 +29,9 @@ final class SessionAskDesk {
          tell: (@MainActor (UUID, String) -> Void)? = nil,
          secrets: SessionSecrets = .shared,
          noted: (@MainActor (UUID, String) -> Void)? = nil,
-         sessions: AgentSessionStore = .shared) {
-        held = HeldAsk(holdFor: holdFor)
+         sessions: AgentSessionStore = .shared,
+         sleep: (@MainActor (Duration) async -> Void)? = nil) {
+        held = HeldAsk(holdFor: holdFor, sleep: sleep)
         self.sessions = sessions
         self.tell = tell ?? { id, text in Task { try? await sessions.send(text, to: id) } }
         self.vault = secrets

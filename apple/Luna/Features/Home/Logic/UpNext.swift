@@ -128,6 +128,7 @@ enum UpNext {
         /// One session's hero: the plan's limit line stays in the three.
         var pinLimit = false
         var now = Date()
+        var calendar = Calendar.current
     }
 
     /// How pressing a kind of line is; the three highest are shown.
@@ -168,7 +169,7 @@ enum UpNext {
 
         // Today's next timed event: its time first, Join at its end.
         if let e = CalendarService.comingUp(i.events, now: i.now)
-            .first(where: { Calendar.current.isDate($0.startDate, inSameDayAs: i.now) }) {
+            .first(where: { i.calendar.isDate($0.startDate, inSameDayAs: i.now) }) {
             let lead = e.startDate.timeIntervalSince(i.now)
             let length = Inbox.span(e.endDate.timeIntervalSince(e.startDate))
             let (u, detail): (Urgency, String) =

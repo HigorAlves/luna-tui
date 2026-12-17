@@ -79,6 +79,8 @@ final class CalendarService {
     private let fetch: Fetch
     private let authorization: () -> EKAuthorizationStatus
     private let debounce: TimeInterval
+    /// How the debounce waits: a test hands in its own.
+    private let sleep: @MainActor (Duration) async -> Void
     private var storeObserver: NSObjectProtocol?
     private var activationObserver: NSObjectProtocol?
     private var started = false
@@ -102,6 +104,7 @@ final class CalendarService {
             fetch = { _, _ in [] }
             authorization = { .notDetermined }
             debounce = Self.changeDebounce
+            sleep = { try? await Task.sleep(for: $0) }
             return
         }
         // EventKit's own advice for its synchronous fetch is to call it from
@@ -113,17 +116,20 @@ final class CalendarService {
         }
         authorization = { EKEventStore.authorizationStatus(for: .event) }
         debounce = Self.changeDebounce
+        sleep = { try? await Task.sleep(for: $0) }
     }
 
     /// A service over an injected fetch and permission, for tests.
     init(fetch: @escaping Fetch, authorization: @escaping () -> EKAuthorizationStatus,
-         changeDebounce: TimeInterval = CalendarService.changeDebounce, state: IslandState = .shared) {
+         changeDebounce: TimeInterval = CalendarService.changeDebounce, state: IslandState = .shared,
+         sleep: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) {
         self.state = state
         live = true
         store = nil
         self.fetch = fetch
         self.authorization = authorization
         debounce = changeDebounce
+        self.sleep = sleep
     }
 
     func start() {
@@ -180,8 +186,8 @@ final class CalendarService {
     /// The store changed. Waits for the burst to end, then refreshes once.
     func storeChanged() {
         settling?.cancel()
-        settling = Task { [weak self, debounce] in
-            try? await Task.sleep(for: .seconds(debounce))
+        settling = Task { [weak self, debounce, sleep] in
+            await sleep(.seconds(debounce))
             guard !Task.isCancelled else { return }
             self?.refresh()
         }
@@ -460,11 +466,12 @@ final class CalendarService {
         // "in 12 min", and the label does not flicker a minute low the instant
         // it is computed.
         if seconds < 3600 { return "in \(Int((seconds / 60).rounded())) min" }
-        if calendar.isDateInToday(event.startDate) {
+        // Against `now`, not the wall clock, so a given `now` decides every branch.
+        if calendar.isDate(event.startDate, inSameDayAs: now) {
             let hours = Int((seconds / 3600).rounded(.down))
             return "in \(hours) h"
         }
-        if calendar.isDateInTomorrow(event.startDate) { return "Tomorrow" }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(event.startDate, inSameDayAs: tomorrow) { return "Tomorrow" }
         return event.startDate.formatted(.dateTime.weekday(.abbreviated))
     }
 

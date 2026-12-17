@@ -50,15 +50,18 @@ final class SnapFootprint {
     private let reduceMotion: @MainActor () -> Bool
     private let desktop: @MainActor () -> DesktopSpace
     private let accent: @MainActor () -> SnapAccent
+    private let sleep: @MainActor (Duration) async -> Void
 
     init(enabled: @escaping @MainActor () -> Bool = { SnapService.shared.showFootprint },
          reduceMotion: @escaping @MainActor () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
          desktop: @escaping @MainActor () -> DesktopSpace = { .current },
-         accent: @escaping @MainActor () -> SnapAccent = { .of(.shared) }) {
+         accent: @escaping @MainActor () -> SnapAccent = { .of(.shared) },
+         sleep: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) {
         self.enabled = enabled
         self.reduceMotion = reduceMotion
         self.desktop = desktop
         self.accent = accent
+        self.sleep = sleep
     }
 
     /// The panel, while there is one: from the first footprint shown to the
@@ -127,8 +130,8 @@ final class SnapFootprint {
         // Let go once the fade is over. Timed rather than on the animation's
         // completion, which may never come for a panel that is not on screen.
         let fading = generation
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Motion.footprint(false) + 0.05))
+        Task { [weak self, sleep] in
+            await sleep(.seconds(Motion.footprint(false) + 0.05))
             guard let self, self.generation == fading else { return }
             self.letGo()
         }

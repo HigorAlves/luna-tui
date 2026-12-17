@@ -73,17 +73,21 @@ final class IslandStateMachine {
     /// Auto-close set to Off (0): an open island stays open until left closed.
     @ObservationIgnored private(set) var closesWhenIdle = true
 
+    /// Where an alarm waits for its time: the main queue. A test swaps it for one it rings by hand.
+    typealias Schedule = (DispatchTime, DispatchWorkItem) -> Void
+    @ObservationIgnored var schedule: Schedule = { DispatchQueue.main.asyncAfter(deadline: $0, execute: $1) }
+
     /// A step the machine takes later unless something comes first. It stays
     /// set after it has fired, until it is cancelled or set again.
     private struct Alarm {
         private var work: DispatchWorkItem?
         var isSet: Bool { work != nil }
 
-        mutating func set(at due: DispatchTime, _ ring: @escaping @MainActor () -> Void) {
+        mutating func set(at due: DispatchTime, via schedule: Schedule, _ ring: @escaping @MainActor () -> Void) {
             work?.cancel()
             let item = DispatchWorkItem { MainActor.assumeIsolated(ring) }
             work = item
-            DispatchQueue.main.asyncAfter(deadline: due, execute: item)
+            schedule(due, item)
         }
 
         mutating func cancel() {
@@ -165,7 +169,7 @@ final class IslandStateMachine {
     }
 
     private func scheduleGreetCollapse(after delay: TimeInterval) {
-        greetAlarm.set(at: .now() + delay) { [weak self] in
+        greetAlarm.set(at: .now() + delay, via: schedule) { [weak self] in
             guard let self, self.state == .greeting else { return }
             self.transition(to: .compact)
         }
@@ -216,7 +220,7 @@ final class IslandStateMachine {
 
     private func armCompactHide(due: DispatchTime) {
         compactHideDue = due
-        hideAlarm.set(at: due) { [weak self] in
+        hideAlarm.set(at: due, via: schedule) { [weak self] in
             guard let self, self.state == .compact else { return }
             // Pushed back since this was armed: wait out the rest.
             if let later = self.compactHideDue, later > .now() {
@@ -234,7 +238,7 @@ final class IslandStateMachine {
         cancelHomeCollapse()
         guard closesWhenIdle else { return }
         let due = DispatchTime.now() + homeToCompactDelay
-        closeAlarm.set(at: due) { [weak self] in
+        closeAlarm.set(at: due, via: schedule) { [weak self] in
             guard let self, self.state == .home else { return }
             if self.holdsOpen() {
                 self.scheduleHomeCollapse()

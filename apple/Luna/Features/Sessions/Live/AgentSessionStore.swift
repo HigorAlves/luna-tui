@@ -102,7 +102,7 @@ final class AgentSessionStore {
     /// thirty a second reads as typing, and costs a thirtieth as much.
     static let streamBeat: TimeInterval = SessionStreamer.beat
     /// The pieces gathered since the last beat, by session, and the beat to come.
-    @ObservationIgnored let streamer = SessionStreamer()
+    @ObservationIgnored let streamer: SessionStreamer
     /// What each Claude session has told the notch: its process has no hook.
     @ObservationIgnored var notches: [UUID: RunNotch] = [:]
     /// Where those notes go; nowhere in the test host, which shares the notch.
@@ -152,6 +152,11 @@ final class AgentSessionStore {
          secrets: SessionSecrets = .shared,
          stallAfter: TimeInterval = StallWatch.quietAfter,
          armedSends: Bool = !HookServer.isTestHost,
+         armedNow: @escaping () -> Date = Date.init,
+         armedSleep: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+         stallNow: @escaping () -> Date = Date.init,
+         stallSleep: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+         streamSleep: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) },
          flags: FeatureFlags = .shared, hooks: HookServer = .shared, harness: HarnessSetup = .shared, say: @escaping @MainActor () -> PlanSay = { .shared },
          modelCatalog: AgentCatalog = .shared, island: IslandState = .shared, gitContext: SessionGitContext = .shared, warmPool: ClaudeWarmPool = .shared) {
         self.flags = flags
@@ -169,8 +174,9 @@ final class AgentSessionStore {
         self.closesEmpty = closesEmpty
         self.autoCloseDelay = autoCloseDelay
         self.secrets = secrets
-        self.stalls = StallTimers(after: stallAfter)
-        self.armedWaits = ArmedSends(enabled: armedSends)
+        self.stalls = StallTimers(after: stallAfter, now: stallNow, sleep: stallSleep)
+        self.armedWaits = ArmedSends(enabled: armedSends, now: armedNow, sleep: armedSleep)
+        self.streamer = SessionStreamer(sleep: streamSleep)
         // Saved chats come back at rest: no process until their next message.
         let saved = archive?.load() ?? []
         sessions = saved.filter { $0.closedAt == nil }.compactMap { $0.restored(catalog: modelCatalog) }
