@@ -10,6 +10,7 @@ import { hostPatternProblem, secretNameProblem, urlPatternProblem } from "../egr
 import { GuardMode, Severity } from "../egress/machine-policy.ts";
 
 const unit = z.number().min(0).max(1);
+const share = z.number().gt(0).max(1);
 const count = (max: number) => z.number().int().min(0).max(max);
 const minutes = (max: number) => z.number().positive().max(max);
 const days = z.number().int().min(0).max(365);
@@ -119,6 +120,8 @@ export const FactoryConfigInput = {
     silence_minutes: minutes(240).optional(),
     /** The most all checks of one Verify run may take; past it the card stops and asks a person. */
     checks_ceiling_minutes: minutes(1440).optional(),
+    /** The share of the sandbox the test checks take while the review runs: `off` runs them after it. A narrowed run only follows a review that committed when the repository has no services. */
+    beside_tests: z.union([z.literal("off"), section({ cpu: share.optional(), memory: share.optional() })]).optional(),
     e2e_rounds: count(10).optional(),
     ci_rounds: count(10).optional(),
     env_flake_retries: count(5).optional(),
@@ -206,7 +209,7 @@ export interface FactoryConfig {
   size: { target_loc: [number, number]; hard_limit_loc: number; max_children: number; max_rounds: number; depth: number };
   build: { max_iterations: number; max_tokens: number; max_minutes: number; backoff_minutes: [number, number]; regression_full_suite_minutes: number; no_progress_minutes: number; writers: number; parallel_min_steps: number };
   sandbox: { cpu: number; memory_gb: number; writing: { cpu: number | null; memory_gb: number | null }; keep_hours: number; egress: { allow: string[]; registries: "install" | "always" }; install: { run: "on" | "off"; scripts: "off" | "on" }; image: { base: string | null }; prepare: string[]; guard?: { trusted?: GuardMode; untrusted?: GuardMode; block_severity?: Severity } };
-  verify: { coverage_drop_max: number; mutation: { command: string | null; min_score: number }; build_rounds: number; stall_rounds: number; silence_minutes: number; checks_ceiling_minutes: number; e2e_rounds: number; ci_rounds: number; env_flake_retries: number; ci_flaky_reruns: number; auto_rebase: number; cache_env: string[]; e2e: { deploy: { command: string | null; url_pattern: string | null; health_check: string; timeout_minutes: number; secrets: string[] }; start: { command: string | null; port: number; ready: string; ready_timeout_s: number; secrets: string[] }; seed: { command: string | null; secrets: string[] } } };
+  verify: { coverage_drop_max: number; mutation: { command: string | null; min_score: number }; build_rounds: number; stall_rounds: number; silence_minutes: number; checks_ceiling_minutes: number; beside_tests: "off" | { cpu: number; memory: number }; e2e_rounds: number; ci_rounds: number; env_flake_retries: number; ci_flaky_reruns: number; auto_rebase: number; cache_env: string[]; e2e: { deploy: { command: string | null; url_pattern: string | null; health_check: string; timeout_minutes: number; secrets: string[] }; start: { command: string | null; port: number; ready: string; ready_timeout_s: number; secrets: string[] }; seed: { command: string | null; secrets: string[] } } };
   evidence: { video_budget_s: number; regenerate: number; tts: { voice: string | null; language: string | null }; storage: "release_asset" | "local"; retention_days: number };
   economy: EconomyConfig;
   ship: { preview: "off" | "on"; auto_merge: "off" | "low" | "medium_when_review_required" | "medium"; merge: { method: "squash" | "merge" | "rebase"; queue: boolean; delete_branch: boolean; commit_template: string | null }; release_owners: string[]; stale_days: number; sla: { reminder_days: number; escalate_days: number }; poll_minutes: number; max_fix_rounds: number; max_reads: number; max_replies: number };
@@ -229,7 +232,7 @@ export const FACTORY_DEFAULTS: FactoryConfig = {
   size: { target_loc: [1000, 2000], hard_limit_loc: 2500, max_children: 8, max_rounds: 3, depth: 2 },
   build: { max_iterations: 15, max_tokens: 2_000_000, max_minutes: 90, backoff_minutes: [1, 30], regression_full_suite_minutes: 10, no_progress_minutes: 45, writers: 2, parallel_min_steps: 8 },
   sandbox: { cpu: 2, memory_gb: 4, writing: { cpu: null, memory_gb: null }, keep_hours: 24, egress: { allow: [], registries: "always" }, install: { run: "on", scripts: "off" }, image: { base: null }, prepare: [] },
-  verify: { coverage_drop_max: 0.5, mutation: { command: null, min_score: 0.6 }, build_rounds: 1, stall_rounds: 2, silence_minutes: 10, checks_ceiling_minutes: 180, e2e_rounds: 3, ci_rounds: 3, env_flake_retries: 1, ci_flaky_reruns: 2, auto_rebase: 1, cache_env: [], e2e: { deploy: { command: null, url_pattern: null, health_check: "/", timeout_minutes: 15, secrets: [] }, start: { command: null, port: 3000, ready: "/", ready_timeout_s: 120, secrets: [] }, seed: { command: null, secrets: [] } } },
+  verify: { coverage_drop_max: 0.5, mutation: { command: null, min_score: 0.6 }, build_rounds: 1, stall_rounds: 2, silence_minutes: 10, checks_ceiling_minutes: 180, beside_tests: { cpu: 0.5, memory: 0.5 }, e2e_rounds: 3, ci_rounds: 3, env_flake_retries: 1, ci_flaky_reruns: 2, auto_rebase: 1, cache_env: [], e2e: { deploy: { command: null, url_pattern: null, health_check: "/", timeout_minutes: 15, secrets: [] }, start: { command: null, port: 3000, ready: "/", ready_timeout_s: 120, secrets: [] }, seed: { command: null, secrets: [] } } },
   evidence: { video_budget_s: 240, regenerate: 1, tts: { voice: null, language: null }, storage: "release_asset", retention_days: 180 },
   economy: { loop_guard: "on", facts: "on", tool_prune: "propose", propose_every: 3, promote_cards: 5, guard: { judge_confidence: 0.7, redirects: 1, backstop_mult: 2.5, envelope_min_samples: 5, repeat_stop: 5 }, prune: { runs: 10, min_cards: 2, cards: 5 } },
   ship: { preview: "off", auto_merge: "medium_when_review_required", merge: { method: "squash", queue: true, delete_branch: true, commit_template: null }, release_owners: [], stale_days: 14, sla: { reminder_days: 2, escalate_days: 5 }, poll_minutes: 5, max_fix_rounds: 3, max_reads: 60, max_replies: 20 },
@@ -254,7 +257,7 @@ export const CONSUMED_FROM: Readonly<Record<string, number>> = {
   "size.target_loc": 15, "size.hard_limit_loc": 15, "size.max_children": 15, "size.max_rounds": 15, "size.depth": 15,
   "build.max_iterations": 10, "build.max_tokens": 10, "build.max_minutes": 10, "build.backoff_minutes": 10, "build.regression_full_suite_minutes": 10, "build.no_progress_minutes": 19, "build.writers": 19, "build.parallel_min_steps": 19,
   "sandbox.cpu": 11, "sandbox.memory_gb": 11, "sandbox.writing.cpu": 19, "sandbox.writing.memory_gb": 19, "sandbox.keep_hours": 11, "sandbox.egress.allow": 11, "sandbox.egress.registries": 11, "sandbox.install.run": 11, "sandbox.install.scripts": 11, "sandbox.image.base": 11, "sandbox.prepare": 11, "sandbox.guard.trusted": 21, "sandbox.guard.untrusted": 21, "sandbox.guard.block_severity": 21,
-  "verify.coverage_drop_max": 12, "verify.mutation.command": 12, "verify.mutation.min_score": 12, "verify.build_rounds": 12, "verify.stall_rounds": 12, "verify.silence_minutes": 19, "verify.checks_ceiling_minutes": 19, "verify.e2e_rounds": 12, "verify.ci_rounds": 12,
+  "verify.coverage_drop_max": 12, "verify.mutation.command": 12, "verify.mutation.min_score": 12, "verify.build_rounds": 12, "verify.stall_rounds": 12, "verify.silence_minutes": 19, "verify.checks_ceiling_minutes": 19, "verify.beside_tests.cpu": 12, "verify.beside_tests.memory": 12, "verify.e2e_rounds": 12, "verify.ci_rounds": 12,
   "verify.env_flake_retries": 8, "verify.ci_flaky_reruns": 8, "verify.auto_rebase": 8, "verify.cache_env": 12,
   "verify.e2e.deploy.command": 11, "verify.e2e.deploy.url_pattern": 11, "verify.e2e.deploy.health_check": 11, "verify.e2e.deploy.timeout_minutes": 11, "verify.e2e.deploy.secrets": 11,
   "verify.e2e.start.command": 11, "verify.e2e.start.port": 11, "verify.e2e.start.ready": 11, "verify.e2e.start.ready_timeout_s": 11, "verify.e2e.start.secrets": 11,

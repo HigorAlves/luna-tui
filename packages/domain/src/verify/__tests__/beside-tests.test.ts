@@ -19,6 +19,12 @@ describe("reviewerTestFiles", () => {
     expect(reviewerTestFiles("A\tsrc/a.test.ts", ".")).toEqual(["src/a.test.ts"]);
   });
 
+  it("answers null when the repository has services, whatever the files: shared state in a service is not seen by a narrowed run", () => {
+    expect(reviewerTestFiles("A\tsrc/a.test.ts", undefined, true)).toBeNull();
+    expect(reviewerTestFiles("A\tapi/b.test.ts", "web", true)).toBeNull();
+    expect(reviewerTestFiles("", undefined, true)).toEqual([]);
+  });
+
   it("answers an empty list when the commit holds no change", () => {
     expect(reviewerTestFiles("")).toEqual([]);
   });

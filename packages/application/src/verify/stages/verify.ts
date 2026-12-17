@@ -14,7 +14,7 @@ import { cardBaseOf } from "@application/shared/card-base.ts";
 import type { GitPort } from "@application/shared/ports/git.ts";
 import { BASE_OUTPUT_CAP, type BaseAnswer, type BaseAnswerCache, FINDING_CONFIDENCE_BAR, baseAnswerKey, holdBackUnsure, isSteadyCheck, sourceFilesChanged, stillFresh } from "@hardness/domain/verify";
 
-import { type Early, STEADY_GRACE_MS, type SteadyRun, startSteady } from "./verify-steady.ts";
+import { BESIDE_TEST_SHARE, type Early, STEADY_GRACE_MS, type SteadyRun, startSteady } from "./verify-steady.ts";
 import { RepoImageError } from "@application/sandbox/repo-images.ts";
 import { EgressUnsupportedError } from "@application/shared/ports/sandbox.ts";
 import { SeccompUnavailableError } from "@application/shared/ports/sandbox.ts";
@@ -97,7 +97,7 @@ export interface VerifyDeps {
   gitIdentity?: (repoPath: string) => Promise<{ name: string; email: string } | null>;
   /** The repo's luna.yaml: its own checks (null means detect them from the tree) and the
    *  services to run beside each one. */
-  policy?: (repoPath: string | null) => Promise<{ checks: CheckSpec[] | null; services: Record<string, ServiceSpec>; decisions?: Record<string, DecisionOverrides>; /** The repository's `size` section (the hard limit). */ size?: FactoryConfig["size"]; /** The repository's `verify` section: the coverage bar and the mutation hook; the defaults of `FACTORY_DEFAULTS.verify` when absent. */ verify?: { coverage_drop_max?: number; cache_env?: string[]; mutation?: { command: string | null; min_score: number }; silence_minutes?: number; checks_ceiling_minutes?: number } }>;
+  policy?: (repoPath: string | null) => Promise<{ checks: CheckSpec[] | null; services: Record<string, ServiceSpec>; decisions?: Record<string, DecisionOverrides>; /** The repository's `size` section (the hard limit). */ size?: FactoryConfig["size"]; /** The repository's `verify` section: the coverage bar and the mutation hook; the defaults of `FACTORY_DEFAULTS.verify` when absent. */ verify?: { coverage_drop_max?: number; cache_env?: string[]; mutation?: { command: string | null; min_score: number }; silence_minutes?: number; checks_ceiling_minutes?: number; /** The test checks' share beside the review, or `off`; `BESIDE_TEST_SHARE` when absent. */ beside_tests?: "off" | { cpu?: number; memory?: number } } }>;
   /** The files the branch changed, worktree-relative; null when unknown (then every check runs). */
   changedPaths?: (worktreePath: string, repoPath: string) => Promise<string[] | null>;
   /** The machine's code graphs: when the repo has one, the files that depend on the change widen the checks and steer the review. */
@@ -400,7 +400,10 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     const cacheNames = state.card && task.repoPath ? ((await repoPolicy(task.repoPath).catch(() => null))?.verify?.cache_env ?? []) : [];
     const cacheFor = (role: "change" | "base"): { verifyCache?: { names: readonly string[]; card: string; role: "change" | "base" } } => (state.card && cacheNames.length > 0 ? { verifyCache: { names: cacheNames, card: state.card, role } } : {});
     const steadyCommands = commands.filter((c) => isSteadyCheck(c.name, c.argv));
-    const besideCommands = [...steadyCommands, ...commands.filter((c) => !isSteadyCheck(c.name, c.argv) && !selectedChecks.find((k) => k.name === c.name)?.coverage).map((c) => ({ ...c, tests: true }))];
+    // `verify.beside_tests: off` keeps the test checks for after the review; the others still run beside it.
+    const besideConfig = verifyConfig?.beside_tests ?? FACTORY_DEFAULTS.verify.beside_tests;
+    const testShare = besideConfig === "off" ? null : { cpu: besideConfig.cpu ?? BESIDE_TEST_SHARE.cpu, memory: besideConfig.memory ?? BESIDE_TEST_SHARE.memory };
+    const besideCommands = [...steadyCommands, ...(testShare ? commands : []).filter((c) => !isSteadyCheck(c.name, c.argv) && !selectedChecks.find((k) => k.name === c.name)?.coverage).map((c) => ({ ...c, tests: true }))];
     let steady: SteadyRun | null = null;
     let reviewContext = context;
     if (deps.runPack && deps.fresh && state.card && task.branch && besideCommands.length > 0) {
@@ -408,6 +411,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       const [card, branch] = [state.card, task.branch];
       const run = startSteady({
         commands: besideCommands,
+        ...(testShare ? { testShare } : {}),
         services,
         idleTimeoutMs: silenceMinutes * MINUTE,
         exec: checkExec,
@@ -579,7 +583,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         // A check runs beside the reviewer on a share of the size (STEADY_SHARE, BESIDE_TEST_SHARE): one a signal killed there runs again here at full size.
         const survived = (answer: Early | undefined) => (answer && !diedOfMemory(answer.result.code, `${answer.result.stdout}\n${answer.result.stderr}`) ? answer : undefined);
         const own = survived(leftOver.get(name));
-        const reviewerFiles = own && reviewerDiff !== null ? reviewerTestFiles(reviewerDiff, selectedChecks.find((c) => c.name === name)?.cwd) : null;
+        const reviewerFiles = own && reviewerDiff !== null ? reviewerTestFiles(reviewerDiff, selectedChecks.find((c) => c.name === name)?.cwd, Object.keys(services).length > 0) : null;
         // The reviewer's commit holds no test file this check runs: the answer beside the review is the answer.
         const early = survived(steady) ?? (reviewerFiles?.length === 0 ? own : undefined);
         const narrowedTo = own && reviewerFiles && reviewerFiles.length > 0 ? narrowedArgv(argv, reviewerFiles) : null;

@@ -49,6 +49,8 @@ export interface SteadyOptions<F extends (command: string, args: string[], optio
   verifyCache?: { names: readonly string[]; card: string; role: "change" | "base" };
   /** In the order they run. A test check (`tests`) runs in the repository's services (`services`), as the stage's own checks do; the others read only the code. */
   commands: Array<{ name: string; argv: string[]; secrets?: string[]; tests?: boolean }>;
+  /** The share the test checks take; `BESIDE_TEST_SHARE` when absent. */
+  testShare?: { cpu: number; memory: number };
   /** The repository's services, for the test checks. */
   services?: Record<string, ServiceSpec>;
   /** A check that prints nothing for this long is stopped as hung, and gives no answer. */
@@ -101,7 +103,7 @@ export function startSteady<F extends (command: string, args: string[], options:
             env: o.env,
             services: c.tests ? withServices : {},
             trust: o.trust,
-            share: { ...(c.tests ? BESIDE_TEST_SHARE : STEADY_SHARE) },
+            share: { ...(c.tests ? (o.testShare ?? BESIDE_TEST_SHARE) : STEADY_SHARE) },
             ...(o.idleTimeoutMs ? { idleTimeoutMs: o.idleTimeoutMs } : {}),
             ...(o.verifyCache ? { verifyCache: o.verifyCache } : {}),
             ...(o.repoPath ? { repoPath: o.repoPath } : {}),

@@ -19,7 +19,7 @@ const CHECKS = [{ name: "lint", run: "pnpm run lint" }, { name: "typecheck", run
 
 interface Call { cwd: string; script: string; share?: unknown; at: number }
 
-function rig(opts: { pack?: (context: StageContext) => Promise<StageResult>; head?: (path: string) => string; answer?: (call: Call) => ExecResult | Promise<ExecResult>; nameStatus?: string; checks?: Array<Record<string, unknown>>; noFresh?: boolean; execThrowsIn?: string; base?: string } = {}) {
+function rig(opts: { pack?: (context: StageContext) => Promise<StageResult>; head?: (path: string) => string; answer?: (call: Call) => ExecResult | Promise<ExecResult>; nameStatus?: string; checks?: Array<Record<string, unknown>>; noFresh?: boolean; execThrowsIn?: string; base?: string; services?: Record<string, unknown>; verify?: Record<string, unknown> } = {}) {
   const calls: Call[] = [];
   const made: string[] = [];
   const removed: string[] = [];
@@ -37,7 +37,7 @@ function rig(opts: { pack?: (context: StageContext) => Promise<StageResult>; hea
     gitIdentity: async () => ({ name: "a", email: "a@b" }),
     changedPaths: async () => null,
     imageOf: async () => "sha256:image",
-    policy: async () => ({ checks: (opts.checks ?? CHECKS).map((c) => ({ ...c, minutes: 1 })) as never, services: {} }),
+    policy: async () => ({ checks: (opts.checks ?? CHECKS).map((c) => ({ ...c, minutes: 1 })) as never, services: (opts.services ?? {}) as never, ...(opts.verify ? { verify: opts.verify as never } : {}) }),
     headOf: async (path) => (opts.head ? opts.head(path) : COMMIT),
     ...(opts.base
       ? { baseline: { base: async () => "b".repeat(40), clone: async () => ({ path: "/card.base" }), remove: async () => {} } as never }
@@ -149,6 +149,36 @@ describe("checks beside the review", () => {
     const result = await t.runner(t.context);
     expect(scripts(t.calls, "/card.verify-run1").slice(2)).toEqual(["pnpm test"]);
     expect(result.outcome).toBe("pass");
+  });
+
+  it("run a test check whole when the repository has services and the reviewer committed: a new test can disturb another through shared state", async () => {
+    const t = rig({ head: (path) => (path.endsWith("steady") ? COMMIT : "c".repeat(40)), services: { postgres: { image: "postgres:16" } } });
+    const result = await t.runner(t.context);
+    expect(result.outcome).toBe("pass");
+    expect(scripts(t.calls, "/card.verify-run1")).toEqual(["pnpm run lint", "pnpm run typecheck", "pnpm test"]);
+    expect((result.detail!.checks as Array<{ name?: string; answered?: string }>).map((c) => [c.name, c.answered])).toEqual([["lint", "whole"], ["typecheck", "whole"], ["unit tests", "whole"]]);
+  });
+
+  it("run a test check whole with services even when the reviewer's files are outside its folder", async () => {
+    const t = rig({ head: (path) => (path.endsWith("steady") ? COMMIT : "c".repeat(40)), services: { postgres: { image: "postgres:16" } }, checks: [{ name: "unit tests", run: "pnpm test", cwd: "web" }], nameStatus: "A\tapi/src/y.test.ts" });
+    const result = await t.runner(t.context);
+    expect(scripts(t.calls, "/card.verify-run1")).toEqual(["cd 'web' && pnpm test"]);
+    expect((result.detail!.checks as Array<{ answered?: string }>)[0]!.answered).toBe("whole");
+  });
+
+  it("run the test checks after the review, as before, when verify.beside_tests is off, and keep the steady checks beside it", async () => {
+    const t = rig({ verify: { beside_tests: "off" } });
+    const result = await t.runner(t.context);
+    expect(result.outcome).toBe("pass");
+    expect(scripts(t.calls, "/card.verify-run1steady")).toEqual(["pnpm run lint", "pnpm run typecheck"]);
+    expect(scripts(t.calls, "/card.verify-run1")).toEqual(["pnpm test"]);
+    expect((result.detail!.checks as Array<{ name?: string; answered?: string }>).map((c) => [c.name, c.answered])).toEqual([["lint", "beside"], ["typecheck", "beside"], ["unit tests", "whole"]]);
+  });
+
+  it("give the test checks beside the review the share verify.beside_tests names", async () => {
+    const t = rig({ verify: { beside_tests: { cpu: 0.75, memory: 0.25 } } });
+    await t.runner(t.context);
+    expect(t.calls.filter((c) => c.cwd.endsWith("steady")).map((c) => c.share)).toEqual([STEADY_SHARE, STEADY_SHARE, { cpu: 0.75, memory: 0.25 }]);
   });
 
   it("narrow a check that runs in a folder to the reviewer's files under it, with the folder taken off, and keep its beside answer when none is under it", async () => {

@@ -65,6 +65,15 @@ describe("the diagram's config defaults", () => {
     for (const bad of [["/tmp/cache"], ["npm_config_cache"], ["A B"], ["1ABC"], ["A=b"], ["PATH"], ["HOME"], ["LD_PRELOAD"], ["HARDNESS_X"], Array.from({ length: 9 }, (_, i) => `CACHE_${i}`)]) expect(accepts(bad), JSON.stringify(bad)).toBe(false);
   });
 
+  it("takes `verify.beside_tests` as `off` or a cpu and memory share in (0, 1], one half each by default", () => {
+    expect(FACTORY_DEFAULTS.verify.beside_tests).toEqual({ cpu: 0.5, memory: 0.5 });
+    expect(factoryConfigOf({ verify: { beside_tests: "off" } }).verify.beside_tests).toBe("off");
+    expect(factoryConfigOf({ verify: { beside_tests: { cpu: 0.75 } } }).verify.beside_tests).toEqual({ cpu: 0.75, memory: 0.5 });
+    const accepts = (value: unknown) => LunaConfig.safeParse({ verify: { beside_tests: value } }).success;
+    for (const good of ["off", { cpu: 1, memory: 0.1 }, { cpu: 0.5 }]) expect(accepts(good), JSON.stringify(good)).toBe(true);
+    for (const bad of ["on", 0, { cpu: 0, memory: 0.5 }, { cpu: 0.5, memory: 1.1 }, { cpu: -1 }, { cpus: 0.5 }]) expect(accepts(bad), JSON.stringify(bad)).toBe(false);
+  });
+
   it("mark exactly the keys whose default already equals today's constant as wave 8", () => {
     expect(Object.entries(CONSUMED_FROM).filter(([, w]) => w === 8).map(([k]) => k).sort()).toEqual(
       ["plan.coverage_rounds", "plan.plan_check_retries", "ship.stale_days", "verify.auto_rebase", "verify.ci_flaky_reruns", "verify.env_flake_retries"].sort(),

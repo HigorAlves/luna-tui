@@ -10,11 +10,14 @@ const RUNNABLE = /(?:^|\/)(?:[^/]*[._-](?:test|spec)\.[a-z0-9]+|test_[^/]+\.[a-z
 /**
  * The test files the reviewer's commit (`git diff --name-status`) added or changed, relative to the check's folder and only those under it; null when the
  * check must run whole. Whole when the commit does anything but add or change runnable test files: a removed or renamed file, a fixture, a snapshot, a
- * helper or a config can change what the other tests answer. An empty list means no file of the commit is in the check's folder.
+ * helper or a config can change what the other tests answer. An empty list means no file of the commit is in the check's folder. A repository with services
+ * runs whole too: a new test can disturb another through shared state (a database, a queue), which a narrowed run does not see. Services are declared per
+ * repository, not per check, so every test check of such a repository is whole.
  */
-export function reviewerTestFiles(nameStatus: string, folder?: string): string[] | null {
+export function reviewerTestFiles(nameStatus: string, folder?: string, hasServices = false): string[] | null {
   const prefix = folder && folder !== "." ? `${folder.replace(/\/+$/, "")}/` : "";
   const files: string[] = [];
+  if (hasServices && nameStatus.trim()) return null;
   for (const line of nameStatus.split("\n")) {
     if (!line.trim()) continue;
     const [status, ...paths] = line.split("\t");
