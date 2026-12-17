@@ -17,7 +17,7 @@ const workflow = read(".github/workflows/validate.yml") as { jobs: Record<string
 const checks = (read("luna.yaml") as { checks: Check[] }).checks;
 
 // What a card cannot run, or does not need to: CI's own setup, and the fresh-clone job, which builds docker images.
-const CI_ONLY = new Set(["pnpm install --frozen-lockfile", "git config --global user.email ci@example.invalid && git config --global user.name ci", "bash apps/machine/runner/build.sh", "pnpm --filter @hardness/machine smoke:sandbox"]);
+const CI_ONLY = new Set(['node scripts/ci/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"', "pnpm install --frozen-lockfile", "git config --global user.email ci@example.invalid && git config --global user.name ci", "bash apps/machine/runner/build.sh", "pnpm --filter @hardness/machine smoke:sandbox"]);
 
 describe("luna.yaml's checks follow validate.yml", () => {
   it("has a check for every step CI runs, with the same command and folder", () => {
