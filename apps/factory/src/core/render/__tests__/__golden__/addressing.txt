@@ -98,9 +98,9 @@ Give each review thread one category of the `receiving-code-review` skill: `ACTI
 
 ## Answer
 
-- Answer `{kind: "done", summary, replies[]}`.
+- Answer `{kind: "done", summary, commit, replies[]}`.
 - `summary`: one or two sentences for the reviewer, in the person's voice.
-- Leave `commit` out: the machine reads it from git.
+- `commit`: the output of `git rev-parse HEAD`.
 - `replies[]`: one `{threadId, body, resolve}` for each thread above.
   - `threadId`: copy it exactly.
   - `body`: the reply. For a review thread, use the drafter's reply.

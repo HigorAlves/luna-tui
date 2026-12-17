@@ -132,7 +132,7 @@ Commit rule: {{> commit-rule}}
 
 ## Answer
 
-- `kind: "done"`: give `summary`, `slices: {done, total}`, `diffSummary` and `outOfMap: [{path, reason}]`. Leave `commit` out: the machine reads it from git. `outOfMap` is empty when you changed no file outside the touchpoints.
+- `kind: "done"`: give `summary`, `commit`, `slices: {done, total}`, `diffSummary` and `outOfMap: [{path, reason}]`. `commit` is the output of `git rev-parse HEAD`. `outOfMap` is empty when you changed no file outside the touchpoints.
 - `diffSummary` is `{what, why, files: [{path, reason}], flags_added: [], migrations: [], risks_noticed: []}`. Write one sentence of 300 characters or fewer in each field. List 50 files or fewer.
   The machine adds what git knows: the files in the code map, the new dependencies and the TODOs. Its value replaces yours. It adds each changed file that you did not list, with no reason.
 - `kind: "escalated"`: give `summary`, `reason`, `escalation` and `options[]`. Each option is one string that names a concrete path.
