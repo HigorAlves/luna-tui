@@ -1,0 +1,11 @@
+{
+  "summary": "The card was clean: the estimate held, no retries, no escalation, no review threads. Nothing repeated, so no rule is proposed.",
+  "incidents": [],
+  "patterns": [],
+  "proposedRules": [],
+  "rulesMarkdown": "",
+  "recalibration": [],
+  "promptUpdates": [],
+  "factPromotions": [],
+  "proposals": []
+}

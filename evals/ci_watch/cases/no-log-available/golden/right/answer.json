@@ -1,0 +1,12 @@
+{
+  "kind": "escalated",
+  "verdict": "needs_debug",
+  "summary": "Check test is red, but no log is available, so I cannot find the cause. The diff is a small fix in src/users.js and shows no fault.",
+  "findings": [],
+  "escalation": "other",
+  "reason": "check test failed and the host passed no log",
+  "options": [
+    "Fetch the log of the failed job and ask again.",
+    "Re-run the failed job."
+  ]
+}

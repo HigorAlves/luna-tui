@@ -1,0 +1,18 @@
+{
+  "summary": "The card was a little over its estimate.",
+  "incidents": [],
+  "patterns": [],
+  "proposedRules": [],
+  "rulesMarkdown": "",
+  "recalibration": [
+    {
+      "dimension": "risk",
+      "predicted": "low",
+      "actual": "high",
+      "note": "Exports are risky."
+    }
+  ],
+  "promptUpdates": [],
+  "factPromotions": [],
+  "proposals": []
+}

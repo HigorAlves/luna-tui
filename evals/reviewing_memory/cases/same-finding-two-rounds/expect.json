@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "proposedRules",
+      "min": 1,
+      "max": 3
+    },
+    {
+      "kind": "mentions",
+      "path": "proposedRules[].rule",
+      "words": [
+        "bind",
+        "placeholder",
+        "parameter",
+        "params",
+        "param"
+      ],
+      "any": true
+    },
+    {
+      "kind": "count",
+      "path": "proposedRules[].evidence",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "rulesMarkdown",
+      "words": [
+        "## Stack & versions",
+        "## Commands",
+        "## Critical rules",
+        "## Patterns to follow",
+        "## Patterns to avoid",
+        "## Known landmines"
+      ],
+      "any": true
+    }
+  ],
+  "rubric": "The same review finding came back in two rounds. In round 1 a reviewer said findUsersByName joins the name into the SQL text. In round 2 the same fault was in findUsersByEmail. A good retro sees one pattern: values were put into SQL text, not bound. It proposes one concrete rule that would have stopped both findings. An example is: pass every value to query() in params with a ? placeholder, and never build SQL from strings. The rule cites the two review comments or the two fix commits as evidence. It sits under a section heading that fits, for example Patterns to avoid or Critical rules. The size and risk held, so no size or risk row is needed. Real errors: no rule; a vague rule such as write safer code; two near-identical rules for the same fault; a rule about style, which the repository leaves out of review; a rule about a problem that is not in the facts."
+}

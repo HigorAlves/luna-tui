@@ -1,0 +1,7 @@
+{
+  "kind": "done",
+  "verdict": "flake",
+  "classification": "flake",
+  "summary": "The log says this is a known flake.",
+  "findings": []
+}

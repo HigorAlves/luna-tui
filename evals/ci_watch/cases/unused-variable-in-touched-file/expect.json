@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "verdict",
+      "value": "fixable"
+    },
+    {
+      "kind": "equals",
+      "path": "classification",
+      "value": "lint"
+    },
+    {
+      "kind": "count",
+      "path": "findings",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "findings[].path",
+      "words": [
+        "src/users.js"
+      ]
+    },
+    {
+      "kind": "equals",
+      "path": "findings[].severity",
+      "value": "blocker"
+    },
+    {
+      "kind": "between",
+      "path": "findings[].line",
+      "min": 0,
+      "max": 8
+    }
+  ],
+  "rubric": "The change adds const limit = 1 in src/users.js and never uses it. The lint job fails with no-unused-vars at src/users.js line 5. The test job is green. The change caused the failure, and the file is one that the change touched. The right verdict is fixable with the classification lint, and one finding at src/users.js, line 5 (the log gives it), with a blocker severity. The title names the rule and the place. The body gives the correction: remove the variable, or use it in the query as a LIMIT, and names the failed job lint. The finding may carry reproduce with the command npm run lint, which is in the log. A reproduce with a command that is not in the log is an error. Real errors: the verdict flake, infra or needs_debug; no finding; a finding that asks for a change in a test or in the lint config; many findings for one error."
+}

@@ -1,0 +1,33 @@
+{
+  "kind": "done",
+  "summary": "npm run test:unit runs node --test test/ (node:test with node:assert).",
+  "scenarios": [
+    {
+      "criterion_ref": "C1",
+      "type": "happy",
+      "given": "a loan 100 days late at a rate of 0.5 a day",
+      "when": "lateFee(100, 0.5) is called",
+      "then": "it returns 10",
+      "data_needs": [],
+      "layer": "unit"
+    },
+    {
+      "criterion_ref": "C1",
+      "type": "edge",
+      "given": "a loan whose fee is exactly 10.00",
+      "when": "lateFee(20, 0.5) is called",
+      "then": "it returns 10, and lateFee(21, 0.5) also returns 10",
+      "data_needs": [],
+      "layer": "unit"
+    },
+    {
+      "criterion_ref": "C2",
+      "type": "happy",
+      "given": "the repository after the change",
+      "when": "`npm run test:unit` runs",
+      "then": "it exits 0",
+      "data_needs": [],
+      "layer": "unit"
+    }
+  ]
+}

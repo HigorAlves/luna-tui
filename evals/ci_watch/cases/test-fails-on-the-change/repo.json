@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "change",
+      "message": "feat(files): hide text files from the public listing",
+      "files": {
+        "src/files.js": "case:files/src/files.js"
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "components": [
+    "src/loans",
+    "src/notify"
+  ],
+  "files": [
+    {
+      "path": "src/loans/due.js",
+      "role": "change"
+    },
+    {
+      "path": "src/notify/email.js",
+      "role": "read"
+    },
+    {
+      "path": "src/loans/loans.js",
+      "role": "read"
+    }
+  ],
+  "entry_points": [],
+  "owners": [],
+  "confidence": 0.6,
+  "note": "The reminder code does not exist yet: it needs a new file, for example src/notify/reminders.js."
+}

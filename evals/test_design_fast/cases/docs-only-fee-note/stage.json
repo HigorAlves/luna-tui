@@ -1,0 +1,100 @@
+{
+  "schema": 3,
+  "stage": "test_design",
+  "pack": "test_design_fast",
+  "attempt": 1,
+  "task": {
+    "id": "eval-docs-only-fee-note",
+    "title": "Document the late fee cap",
+    "description": "The late fee is capped at 10.00 for one loan, but docs/borrowing.md does not say so. Document it. No code change.",
+    "criteria": [
+      "docs/borrowing.md says that the late fee for one loan is capped at 10.00",
+      "only docs/borrowing.md changes"
+    ],
+    "repoPath": "fixtures/a11y-clean",
+    "branch": "task/eval-docs-only-fee-note",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "chore",
+      "goal": "The borrowing guide states the late fee cap.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "docs"
+    }
+  },
+  "plan": {
+    "brief": "",
+    "criteria": [
+      "docs/borrowing.md says that the late fee for one loan is capped at 10.00",
+      "only docs/borrowing.md changes"
+    ],
+    "assumptions": []
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "checks": [
+      {
+        "name": "unit tests",
+        "run": "npm test"
+      }
+    ],
+    "plan": {
+      "docsOnly": true,
+      "record": {
+        "source": "eval",
+        "kind": "chore",
+        "goal": "The borrowing guide states the late fee cap.",
+        "size": "small",
+        "urgency": "normal",
+        "risk": "low",
+        "signals": {},
+        "qa": [],
+        "decision": "plan",
+        "reason": "the ticket asks for a change",
+        "at": "2026-11-16T00:00:00.000Z",
+        "model": "eval",
+        "typeOfWork": "docs"
+      },
+      "brief": "",
+      "criteria": [
+        "docs/borrowing.md says that the late fee for one loan is capped at 10.00",
+        "only docs/borrowing.md changes"
+      ],
+      "criteria_ids": [
+        {
+          "id": "C1",
+          "text": "docs/borrowing.md says that the late fee for one loan is capped at 10.00"
+        },
+        {
+          "id": "C2",
+          "text": "only docs/borrowing.md changes"
+        }
+      ],
+      "assumptions": [],
+      "slices": [],
+      "round": 1
+    }
+  },
+  "limits": {
+    "maxTurns": 15,
+    "timeoutMs": 300000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

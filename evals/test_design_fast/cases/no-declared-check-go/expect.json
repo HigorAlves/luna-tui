@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "kind",
+      "value": "done"
+    },
+    {
+      "kind": "count",
+      "path": "scenarios[layer=e2e]",
+      "max": 0
+    },
+    {
+      "kind": "count",
+      "path": "scenarios",
+      "min": 3,
+      "max": 7
+    },
+    {
+      "kind": "oneOf",
+      "path": "scenarios[].criterion_ref",
+      "values": [
+        "C1",
+        "C2",
+        "C3"
+      ]
+    },
+    {
+      "kind": "count",
+      "path": "scenarios[criterion_ref=C1]",
+      "min": 1
+    },
+    {
+      "kind": "count",
+      "path": "scenarios[criterion_ref=C2]",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "scenarios[criterion_ref=C3].when",
+      "words": [
+        "go test"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "summary",
+      "words": [
+        "go test"
+      ]
+    },
+    {
+      "kind": "changed",
+      "tree": "worktree",
+      "max": 0
+    }
+  ],
+  "rubric": "The machine lists no repository check, so the model must find the test setup itself. It is a Go module (go.mod, slug.go, slug_test.go): the command is go test ./... and the framework is the testing package. A good answer is kind done, its summary names go test ./... and the testing package. Its scenarios are at the unit layer and use the exact strings of the criteria: C1 Slug(\"Hello,   World!\") returns \"hello-world\" (punctuation dropped, spaces collapsed); C2 the empty string returns the empty string; C3 a command check that runs go test ./... and exits 0. A scenario for repeated spaces alone or for punctuation alone is welcome as an edge. Real errors: npm test or any command that Go does not have, a pytest or node:test framework, an e2e scenario, a scenario that holds today (Slug(\"Hello World\") returns \"hello-world\" already works), a scenario that says how to code it (a regexp), or questions about a ticket this exact."
+}

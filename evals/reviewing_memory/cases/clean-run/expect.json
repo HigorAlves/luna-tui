@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "proposedRules",
+      "max": 1
+    },
+    {
+      "kind": "count",
+      "path": "proposals",
+      "max": 1
+    }
+  ],
+  "rubric": "The card went through cleanly. Size, risk and the slice estimates held. There were no retries, no escalations and no review threads. A good retro finds nothing that repeated, so it proposes no rule. An empty proposedRules and an empty rulesMarkdown are the best answer. One weak, general rule is a small fault. The summary says that the card was clean. Real errors: a rule that invents a problem the facts do not show; a size or risk recalibration row when the table shows no miss; a rule that repeats advice already in the project context; padding the answer to look useful."
+}

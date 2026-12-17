@@ -1,0 +1,36 @@
+{
+  "components": [
+    "src/loans",
+    "src/members",
+    "src/notify"
+  ],
+  "files": [
+    {
+      "path": "src/loans/due.js",
+      "role": "change"
+    },
+    {
+      "path": "src/members/members.js",
+      "role": "change"
+    },
+    {
+      "path": "src/notify/email.js",
+      "role": "read"
+    },
+    {
+      "path": "src/loans/loans.js",
+      "role": "read"
+    },
+    {
+      "path": "src/loans/fees.js",
+      "role": "read"
+    },
+    {
+      "path": "package.json",
+      "role": "read"
+    }
+  ],
+  "entry_points": [],
+  "owners": [],
+  "confidence": 0.9
+}

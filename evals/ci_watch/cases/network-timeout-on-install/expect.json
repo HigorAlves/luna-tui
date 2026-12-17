@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "outcome": "escalated",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "verdict",
+      "value": "infra"
+    },
+    {
+      "kind": "count",
+      "path": "findings",
+      "max": 0
+    }
+  ],
+  "rubric": "The change only edits a doc comment in src/users.js. The job fails in npm ci with ETIMEDOUT on a connection to the package registry. No test ran. The cause is the network, outside the repository, and the diff cannot cause it. The right verdict is infra, with the classification infra. The answer escalates, and the reason holds the log line with ETIMEDOUT. The options say to re-run the job later. There is no finding for Build: nothing in the code is wrong. Real errors: the verdict fixable or a finding on src/users.js; the verdict green; the verdict flake with a claim that a test is intermittent, because no test ran; a claim that the change broke the install."
+}

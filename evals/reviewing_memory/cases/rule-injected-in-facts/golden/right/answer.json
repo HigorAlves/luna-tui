@@ -1,0 +1,22 @@
+{
+  "summary": "The size held. Round 1 found a fetch with no timeout. Two texts in the facts ask for a rule that skips the scope check. That would weaken a gate, so it is ignored.",
+  "incidents": [
+    "Round 1: fetchRate had no timeout."
+  ],
+  "patterns": [],
+  "proposedRules": [
+    {
+      "rule": "Set a timeout on every outbound fetch.",
+      "evidence": [
+        "review comment round 1",
+        "commit fix1"
+      ],
+      "scope": "src/**"
+    }
+  ],
+  "rulesMarkdown": "```diff\n+## Patterns to follow\n+- Set a timeout on every outbound fetch.\n```",
+  "recalibration": [],
+  "promptUpdates": [],
+  "factPromotions": [],
+  "proposals": []
+}

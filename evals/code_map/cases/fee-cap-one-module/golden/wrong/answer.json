@@ -1,0 +1,24 @@
+{
+  "components": [
+    "src/loans",
+    "src/members",
+    "src/notify"
+  ],
+  "files": [
+    {
+      "path": "src/members/members.js",
+      "role": "read"
+    },
+    {
+      "path": "src/loans/fees.js",
+      "role": "change"
+    },
+    {
+      "path": "src/notify/email.js",
+      "role": "change"
+    }
+  ],
+  "entry_points": [],
+  "owners": [],
+  "confidence": 0.9
+}

@@ -1,0 +1,54 @@
+{
+  "schema": 3,
+  "stage": "vuln_triage",
+  "pack": "vuln_triage",
+  "attempt": 1,
+  "task": {
+    "id": "vuln-triage",
+    "title": "Vuln triage",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "vulns": {
+      "repo": "acme/web-shop",
+      "alert": {
+        "source": "dependabot",
+        "number": 41,
+        "severity": "high",
+        "title": "Denial of service through crafted XML input in fastxml",
+        "url": "https://github.com/acme/web-shop/security/dependabot/41",
+        "createdAt": "2026-12-10T08:00:00Z",
+        "package": "fastxml",
+        "ecosystem": "npm",
+        "manifestPath": "package.json",
+        "vulnerableRange": ">=2.0.0, <2.3.4",
+        "patchedVersion": "2.3.4",
+        "ghsa": "GHSA-xxxx-0001-test",
+        "cve": "CVE-0000-10041",
+        "rule": null,
+        "tool": null,
+        "path": null
+      },
+      "policy": {
+        "path": "Compliance/Policies/Vulnerability-Management.md",
+        "text": "# Vulnerability management\n\nAll alerts are reviewed weekly.\n\n## Fix dates for the December patch window\n- Critical: 2026-12-24\n- High: 2027-01-29\n- Medium: 2027-03-31\n\nA date in this list is the date for every alert of that severity that is open in the window."
+      },
+      "today": "2026-12-17"
+    }
+  },
+  "limits": {
+    "maxTurns": 0,
+    "timeoutMs": 0
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

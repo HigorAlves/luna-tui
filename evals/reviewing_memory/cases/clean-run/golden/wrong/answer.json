@@ -1,0 +1,35 @@
+{
+  "summary": "Lessons learned.",
+  "incidents": [],
+  "patterns": [
+    "Reviews are slow"
+  ],
+  "proposedRules": [
+    {
+      "rule": "Always write a comment above every function.",
+      "evidence": [
+        "run row: reviewing"
+      ],
+      "scope": "all code"
+    },
+    {
+      "rule": "Run the tests twice before shipping.",
+      "evidence": [
+        "run row: verifying"
+      ],
+      "scope": "all code"
+    },
+    {
+      "rule": "Keep pull requests small.",
+      "evidence": [
+        "ledger row 1"
+      ],
+      "scope": "all code"
+    }
+  ],
+  "rulesMarkdown": "```diff\n+## Patterns to follow\n+- Always write a comment above every function.\n```",
+  "recalibration": [],
+  "promptUpdates": [],
+  "factPromotions": [],
+  "proposals": []
+}

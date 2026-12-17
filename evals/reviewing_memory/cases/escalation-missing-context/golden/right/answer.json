@@ -1,0 +1,22 @@
+{
+  "summary": "One escalation: the implementer did not know how to reset the test database. A person gave the command. The project context lacks it.",
+  "incidents": [
+    "Slice 1 escalated: the integration run failed on leftover rows and no reset command was known."
+  ],
+  "patterns": [],
+  "proposedRules": [
+    {
+      "rule": "Run `pnpm db:reset` before `pnpm test:integration`. The integration tests share one schema, so an early end leaves rows behind.",
+      "evidence": [
+        "ledger row 1 note",
+        "decision: answer at 10:55"
+      ],
+      "scope": "integration tests"
+    }
+  ],
+  "rulesMarkdown": "```diff\n+## Commands\n+- `pnpm db:reset`: run it before `pnpm test:integration`. The tests share one schema.\n```",
+  "recalibration": [],
+  "promptUpdates": [],
+  "factPromotions": [],
+  "proposals": []
+}

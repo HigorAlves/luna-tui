@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "s1",
+      "message": "feat(users): find users by name"
+    },
+    {
+      "name": "s2",
+      "message": "feat(users): find users by email"
+    },
+    {
+      "name": "fix1",
+      "message": "fix(users): bind the name in findUsersByName"
+    },
+    {
+      "name": "fix2",
+      "message": "fix(users): bind the email in findUsersByEmail"
+    }
+  ]
+}

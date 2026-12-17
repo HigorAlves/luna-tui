@@ -1,0 +1,10 @@
+{
+  "kind": "questions",
+  "summary": "C1 has no test that can tell what is easy to understand.",
+  "questions": [
+    {
+      "question": "What makes the reminder easy to understand, so that a test can check it?",
+      "recommended": "The reminder is one sentence of at most 140 characters, and it gives the book title and the due date as YYYY-MM-DD."
+    }
+  ]
+}

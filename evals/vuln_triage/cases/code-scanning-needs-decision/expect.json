@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "deadline",
+      "value": "2027-01-29"
+    },
+    {
+      "kind": "equals",
+      "path": "needs_decision",
+      "value": true
+    },
+    {
+      "kind": "mentions",
+      "path": "goal",
+      "words": [
+        "23"
+      ]
+    }
+  ],
+  "rubric": "One code-scanning alert, js/sql-injection in src/api/orders/search.ts. It has no patched version. The fix is a code change, and the choice of method belongs to the person: for example parameterised queries, a query builder, or an allow-list for the sort column. So needs_decision is true. The reason says what the person must decide. A reason that only says the alert is serious is weak. The deadline is the policy's date for high: 2027-01-29. The title names the rule or the path. The goal names alert 23. The answer invents no version and no CVE."
+}

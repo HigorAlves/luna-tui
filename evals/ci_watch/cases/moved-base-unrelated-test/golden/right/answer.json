@@ -1,0 +1,13 @@
+{
+  "kind": "escalated",
+  "verdict": "needs_debug",
+  "classification": "drift",
+  "summary": "Job test fails in test/files.test.js: `+ 'robots.txt'`. The branch has no robots.txt and the change does not touch public/. The base moved, and the merge build sees the new file. The diff did not cause this.",
+  "findings": [],
+  "escalation": "other",
+  "reason": "listPublic received 'robots.txt', a file that is not on the branch. The merge build includes a change from the base.",
+  "options": [
+    "Update the branch from its base and re-run CI.",
+    "Ask the owner of the base change to update test/files.test.js for robots.txt."
+  ]
+}

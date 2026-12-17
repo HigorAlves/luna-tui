@@ -1,0 +1,90 @@
+{
+  "schema": 3,
+  "stage": "plan",
+  "pack": "code_map",
+  "attempt": 1,
+  "task": {
+    "id": "eval-no-codeowners-history",
+    "title": "Add a footer line to every message",
+    "description": "Every message built by formatMessage must end with the line \"Fernhill reading room\" so readers know where it comes from.",
+    "criteria": [
+      "formatMessage returns a body that ends with the line \"Fernhill reading room\"",
+      "`npm test` passes"
+    ],
+    "repoPath": "fixtures/a11y-clean",
+    "branch": "task/eval-no-codeowners-history",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "feature",
+      "goal": "Every message ends with the reading room footer.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "backend"
+    }
+  },
+  "plan": {
+    "brief": "",
+    "criteria": [
+      "formatMessage returns a body that ends with the line \"Fernhill reading room\"",
+      "`npm test` passes"
+    ],
+    "assumptions": []
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "graph": null,
+    "plan": {
+      "record": {
+        "source": "eval",
+        "kind": "feature",
+        "goal": "Every message ends with the reading room footer.",
+        "size": "small",
+        "urgency": "normal",
+        "risk": "low",
+        "signals": {},
+        "qa": [],
+        "decision": "plan",
+        "reason": "the ticket asks for a change",
+        "at": "2026-11-16T00:00:00.000Z",
+        "model": "eval",
+        "typeOfWork": "backend"
+      },
+      "brief": "",
+      "criteria": [
+        "formatMessage returns a body that ends with the line \"Fernhill reading room\"",
+        "`npm test` passes"
+      ],
+      "criteria_ids": [
+        {
+          "id": "C1",
+          "text": "formatMessage returns a body that ends with the line \"Fernhill reading room\""
+        },
+        {
+          "id": "C2",
+          "text": "`npm test` passes"
+        }
+      ],
+      "assumptions": [],
+      "slices": [],
+      "round": 1
+    }
+  },
+  "limits": {
+    "maxTurns": 8,
+    "timeoutMs": 300000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

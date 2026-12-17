@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "change",
+      "message": "feat(users): add getUserName",
+      "files": {
+        "src/users.js": "case:files/src/users.js"
+      }
+    }
+  ]
+}

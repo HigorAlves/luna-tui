@@ -1,0 +1,18 @@
+{
+  "components": [
+    "src/notify"
+  ],
+  "files": [
+    {
+      "path": "src/notify/email.js",
+      "role": "change"
+    }
+  ],
+  "entry_points": [
+    "formatMessage"
+  ],
+  "owners": [
+    "Marta Okoye"
+  ],
+  "confidence": 0.75
+}

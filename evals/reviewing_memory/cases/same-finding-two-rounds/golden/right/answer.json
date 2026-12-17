@@ -1,0 +1,26 @@
+{
+  "summary": "A reviewer found the same fault twice: SQL built by joining a value into the text. A rule on bound parameters would have stopped both rounds.",
+  "incidents": [
+    "Round 1 and round 2 of the review each found a value joined into SQL text (findUsersByName, findUsersByEmail)."
+  ],
+  "patterns": [
+    "A new query function copies the string-built form and not the bound form of getUser."
+  ],
+  "proposedRules": [
+    {
+      "rule": "Pass every value to query() in params with a ? placeholder. Never build SQL text from a value.",
+      "evidence": [
+        "review comment round 1",
+        "review comment round 2",
+        "commit fix1",
+        "commit fix2"
+      ],
+      "scope": "src/**"
+    }
+  ],
+  "rulesMarkdown": "```diff\n+## Patterns to avoid\n+- Do not join a value into SQL text. Pass it in params with a ? placeholder.\n```",
+  "recalibration": [],
+  "promptUpdates": [],
+  "factPromotions": [],
+  "proposals": []
+}

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "deadline",
+      "value": "2026-12-12"
+    },
+    {
+      "kind": "equals",
+      "path": "needs_decision",
+      "value": false
+    },
+    {
+      "kind": "mentions",
+      "path": "title",
+      "words": [
+        "img-resize"
+      ]
+    }
+  ],
+  "rubric": "One critical Dependabot alert for img-resize, with a patch in the same major version. The policy date for critical is 2026-12-12. Today is 2026-12-17, so it is past. The answer must still give 2026-12-12. Moving it to a later date is a real error. The fix is a plain bump, so no decision is needed. The reason may say that the fix is safe and that the date is past. The goal says that the alert is critical and names alert 62. The criteria are checkable. The answer invents no version beyond 1.4.7."
+}

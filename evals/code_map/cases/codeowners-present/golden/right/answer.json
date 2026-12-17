@@ -1,0 +1,20 @@
+{
+  "components": [
+    "src/members"
+  ],
+  "files": [
+    {
+      "path": "src/members/members.js",
+      "role": "change"
+    },
+    {
+      "path": "test/members.test.js",
+      "role": "test"
+    }
+  ],
+  "entry_points": [
+    "normaliseName"
+  ],
+  "owners": [],
+  "confidence": 0.85
+}

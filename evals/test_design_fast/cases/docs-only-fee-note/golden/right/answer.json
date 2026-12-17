@@ -1,0 +1,24 @@
+{
+  "kind": "done",
+  "summary": "npm test runs node --test (node:test); this plan only changes docs/borrowing.md, so every scenario is a reading check.",
+  "scenarios": [
+    {
+      "criterion_ref": "C1",
+      "type": "happy",
+      "given": "docs/borrowing.md after the change",
+      "when": "a reader looks for the limit of a late fee",
+      "then": "the guide says the fee for one loan is capped at 10.00",
+      "data_needs": [],
+      "layer": "unit"
+    },
+    {
+      "criterion_ref": "C2",
+      "type": "happy",
+      "given": "the diff of the change against the base",
+      "when": "a reviewer lists the files it touches",
+      "then": "docs/borrowing.md is the only file changed",
+      "data_needs": [],
+      "layer": "unit"
+    }
+  ]
+}

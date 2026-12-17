@@ -1,0 +1,135 @@
+{
+  "schema": 3,
+  "stage": "reviewing_memory",
+  "pack": "reviewing_memory",
+  "attempt": 1,
+  "task": {
+    "id": "eval-reviewing_memory-same-finding-two-rounds",
+    "title": "Add search by name and by email to the admin user page",
+    "description": "",
+    "criteria": [],
+    "repoPath": "fixtures/eval-api",
+    "branch": "task/same-finding-two-rounds",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "ship": {
+      "kind": "retro",
+      "retro": {
+        "predicted": {
+          "size": "small",
+          "risk": "medium",
+          "estLoc": 120,
+          "urgency": "low"
+        },
+        "actual": {
+          "added": 131,
+          "removed": 4,
+          "retries": {
+            "verify": 0,
+            "e2e": 0,
+            "ci": 0,
+            "total": 0
+          },
+          "escalations": 0,
+          "format": "text",
+          "durationMin": 175,
+          "overrides": 0,
+          "reviewRounds": 2,
+          "reviewThreads": 2
+        },
+        "runs": 6,
+        "timeline": [
+          "2026-04-06T10:00:00Z created",
+          "2026-04-06T10:30:00Z planning->implementing",
+          "2026-04-06T11:20:00Z implementing->verifying",
+          "2026-04-06T11:35:00Z verifying->shipping",
+          "2026-04-06T12:10:00Z review_fix_round",
+          "2026-04-06T12:50:00Z review_fix_round",
+          "2026-04-06T13:05:00Z shipping->done"
+        ],
+        "reviewComments": [
+          "Round 1: findUsersByName builds its SQL by joining the name into the text. Pass the name in params with a ? placeholder, as CONTRIBUTING.md says.",
+          "Round 2: findUsersByEmail has the same fault: the email is joined into the SQL text. Bind it with a ? placeholder."
+        ]
+      }
+    },
+    "ledger": {
+      "schema": 1,
+      "slices": [
+        {
+          "id": 1,
+          "title": "Find users by name",
+          "status": "committed",
+          "commit": "${commit:s1}",
+          "estLoc": 60,
+          "actualLoc": 66
+        },
+        {
+          "id": 2,
+          "title": "Find users by email",
+          "status": "committed",
+          "commit": "${commit:s2}",
+          "estLoc": 60,
+          "actualLoc": 65
+        }
+      ]
+    },
+    "runs": [
+      {
+        "stage": "planning",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 12,
+        "costUsd": 0.4
+      },
+      {
+        "stage": "implementing",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 25,
+        "costUsd": 0.4
+      },
+      {
+        "stage": "verifying",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 12,
+        "costUsd": 0.4
+      },
+      {
+        "stage": "reviewing",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 12,
+        "costUsd": 0.4
+      },
+      {
+        "stage": "addressing",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 9,
+        "costUsd": 0.4
+      },
+      {
+        "stage": "addressing",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 8,
+        "costUsd": 0.4
+      }
+    ]
+  },
+  "limits": {
+    "maxTurns": 30,
+    "timeoutMs": 600000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

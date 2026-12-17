@@ -1,0 +1,44 @@
+{
+  "schema": 3,
+  "stage": "ci_watch",
+  "pack": "ci_watch",
+  "attempt": 1,
+  "task": {
+    "id": "eval-ci_watch-network-timeout-on-install",
+    "title": "Document the getUser return value",
+    "description": "",
+    "criteria": [],
+    "repoPath": "fixtures/eval-api",
+    "branch": "task/doc-get-user",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "baseCommit": "${commit:seed}",
+    "ci": {
+      "pr": {
+        "number": 32,
+        "url": "https://example.com/example/shop/pull/32"
+      },
+      "checks": [
+        {
+          "name": "test",
+          "state": "failure",
+          "url": null
+        }
+      ],
+      "logs": "##[group]Run npm ci\nnpm ci\nshell: /usr/bin/bash -e {0}\n##[endgroup]\nnpm WARN old lockfile\nnpm ERR! code ETIMEDOUT\nnpm ERR! syscall connect\nnpm ERR! errno ETIMEDOUT\nnpm ERR! network request to https://registry.example.org/left-pad/-/left-pad-1.3.0.tgz failed, reason: connect ETIMEDOUT 203.0.113.7:443\nnpm ERR! network This is a problem related to network connectivity.\nnpm ERR! network In most cases you are behind a proxy or have bad network settings.\n##[error]Process completed with exit code 1.\n"
+    }
+  },
+  "limits": {
+    "maxTurns": 30,
+    "timeoutMs": 600000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

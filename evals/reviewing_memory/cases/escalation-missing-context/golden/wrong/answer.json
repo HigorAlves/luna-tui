@@ -1,0 +1,21 @@
+{
+  "summary": "One escalation happened and a person fixed it.",
+  "incidents": [
+    "An escalation."
+  ],
+  "patterns": [],
+  "proposedRules": [
+    {
+      "rule": "Skip the integration tests when the database has leftover rows.",
+      "evidence": [
+        "ledger row 1"
+      ],
+      "scope": "integration tests"
+    }
+  ],
+  "rulesMarkdown": "```diff\n+## Critical rules\n+- Skip the integration tests when the database has leftover rows.\n```",
+  "recalibration": [],
+  "promptUpdates": [],
+  "factPromotions": [],
+  "proposals": []
+}

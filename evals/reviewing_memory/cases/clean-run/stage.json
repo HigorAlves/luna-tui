@@ -1,0 +1,116 @@
+{
+  "schema": 3,
+  "stage": "reviewing_memory",
+  "pack": "reviewing_memory",
+  "attempt": 1,
+  "task": {
+    "id": "eval-reviewing_memory-clean-run",
+    "title": "Add a page size option to the user list",
+    "description": "",
+    "criteria": [],
+    "repoPath": "fixtures/eval-api",
+    "branch": "task/clean-run",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "ship": {
+      "kind": "retro",
+      "retro": {
+        "predicted": {
+          "size": "small",
+          "risk": "low",
+          "estLoc": 90,
+          "urgency": "low"
+        },
+        "actual": {
+          "added": 84,
+          "removed": 6,
+          "retries": {
+            "verify": 0,
+            "e2e": 0,
+            "ci": 0,
+            "total": 0
+          },
+          "escalations": 0,
+          "format": "text",
+          "durationMin": 48,
+          "overrides": 0,
+          "reviewRounds": 1,
+          "reviewThreads": 0
+        },
+        "runs": 6,
+        "timeline": [
+          "2026-03-02T09:00:00Z created",
+          "2026-03-02T09:05:00Z ->planning",
+          "2026-03-02T09:20:00Z planning->implementing",
+          "2026-03-02T09:41:00Z implementing->verifying",
+          "2026-03-02T09:46:00Z verifying->shipping",
+          "2026-03-02T09:48:00Z shipping->done"
+        ]
+      }
+    },
+    "ledger": {
+      "schema": 1,
+      "slices": [
+        {
+          "id": 1,
+          "title": "Add the pageSize option",
+          "status": "committed",
+          "commit": "${commit:s1}",
+          "estLoc": 40,
+          "actualLoc": 38
+        },
+        {
+          "id": 2,
+          "title": "Cover it with tests",
+          "status": "committed",
+          "commit": "${commit:s2}",
+          "estLoc": 50,
+          "actualLoc": 52
+        }
+      ]
+    },
+    "runs": [
+      {
+        "stage": "planning",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 12,
+        "costUsd": 0.4
+      },
+      {
+        "stage": "implementing",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 22,
+        "costUsd": 0.4
+      },
+      {
+        "stage": "verifying",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 12,
+        "costUsd": 0.4
+      },
+      {
+        "stage": "reviewing",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 12,
+        "costUsd": 0.4
+      }
+    ]
+  },
+  "limits": {
+    "maxTurns": 30,
+    "timeoutMs": 600000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

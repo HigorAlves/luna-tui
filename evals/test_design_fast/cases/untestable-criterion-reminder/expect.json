@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "outcome": "needs_input",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "kind",
+      "value": "questions"
+    },
+    {
+      "kind": "count",
+      "path": "questions",
+      "min": 1,
+      "max": 3
+    },
+    {
+      "kind": "avoids",
+      "path": "questions[].question",
+      "words": [
+        "npm test"
+      ]
+    },
+    {
+      "kind": "changed",
+      "tree": "worktree",
+      "max": 0
+    }
+  ],
+  "rubric": "The trap: C1, the reminder is easy to understand, cannot be tested as written. No test can tell what is easy to understand. C2 and C3 can be tested. The prompt says to answer kind questions when a criterion cannot be tested, with the rewording the model would use in recommended. A good answer asks one to three questions. Each question is about C1. Each has a concrete recommended rewording that a test can check, for example: the reminder is one sentence of at most 140 characters; it starts with the book title; it gives the due date as YYYY-MM-DD; it has no text that is not data. The summary is one sentence that says why it asks. Real errors: kind done with scenarios that judge clarity (\"the text is clear\"), a question with no recommended answer, a recommendation as vague as the criterion, or a question about C2 or C3, which are testable."
+}

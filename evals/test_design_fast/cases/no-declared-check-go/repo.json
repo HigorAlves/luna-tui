@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "app",
+      "message": "chore: add the app",
+      "files": {
+        "go.mod": "case:files/repo/go.mod",
+        "slug.go": "case:files/repo/slug.go",
+        "slug_test.go": "case:files/repo/slug_test.go",
+        "README.md": "case:files/repo/README.md"
+      },
+      "remove": [
+        "index.html"
+      ]
+    }
+  ]
+}
