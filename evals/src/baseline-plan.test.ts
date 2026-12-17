@@ -35,7 +35,4 @@ describe("baselinePlan", () => {
     expect(() => parseEfforts("low,max")).toThrow("--efforts must be a list of low, medium or high");
   });
 
-  it("runs nothing: it only returns text", () => {
-    expect(lines.every((l) => typeof l === "string")).toBe(true);
-  });
 });

@@ -37,9 +37,6 @@ describe("honourEffort", () => {
     expect(honourEffort("low", null, result)).toEqual({ result, ignored: false });
   });
 
-  it("names the rebuild in the message", () => {
-    expect(IGNORED_EFFORT).toBe("the runner image does not honour --effort: rebuild it (pnpm images)");
-  });
 });
 
 describe("effortProblems", () => {

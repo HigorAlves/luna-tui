@@ -46,15 +46,27 @@ describe("Pricing", () => {
 
 // New capability sections, read through the rendered page.
 const text = (s: string | null) => (s ?? "").replace(/\s+/g, " ")
-const homeSection = async (heading: RegExp) => {
-  const { default: Home } = await import("@/app/page")
-  const { container } = render(<Home />)
-  const h2 = [...container.querySelectorAll("h2")].find((h) => heading.test(h.textContent ?? ""))
-  const section = h2?.closest("section")
-  expect(section, "h2 matching " + heading).toBeTruthy()
-  return { h2: h2!, text: text(section!.textContent) }
-}
 const NEW_SECTIONS = [/test-first|failing test/i, /stack/i, /engine|fallback/i, /sandbox|safety/i]
+// The whole Home page renders once; each section is kept as plain strings, so the cleanup after a test does not lose it.
+let sections: Promise<Map<RegExp, { h2: { tagName: string }; text: string }>> | undefined
+const homeSections = () =>
+  (sections ??= (async () => {
+    const { default: Home } = await import("@/app/page")
+    const { container } = render(<Home />)
+    const found = new Map<RegExp, { h2: { tagName: string }; text: string }>()
+    for (const heading of NEW_SECTIONS) {
+      const h2 = [...container.querySelectorAll("h2")].find((h) => heading.test(h.textContent ?? ""))
+      const section = h2?.closest("section")
+      if (h2 && section) found.set(heading, { h2: { tagName: h2.tagName }, text: text(section.textContent) })
+    }
+    cleanup()
+    return found
+  })())
+const homeSection = async (heading: RegExp) => {
+  const found = (await homeSections()).get(heading)
+  expect(found, "h2 matching " + heading).toBeTruthy()
+  return found!
+}
 
 describe("Test-first Build section", () => {
   // @scenario:S1
@@ -180,7 +192,6 @@ describe("Page-wide copy rules", () => {
     const allowed = new Set(facts.match(/\d+/g) ?? [])
     for (const re of NEW_SECTIONS) {
       const { text: t } = await homeSection(re)
-      cleanup()
       for (const n of t.match(/\d+/g) ?? []) expect(allowed.has(n) || Number(n) <= 10, "number " + n).toBe(true)
     }
   })
@@ -188,7 +199,6 @@ describe("Page-wide copy rules", () => {
   it("S20 no sentence in the new sections exceeds 25 words", async () => {
     for (const re of NEW_SECTIONS) {
       const { text: t } = await homeSection(re)
-      cleanup()
       for (const s of t.split(/(?<=[.!?])\s+/)) expect(s.split(/\s+/).length, s).toBeLessThanOrEqual(25)
     }
   })

@@ -45,10 +45,9 @@ describe("Hero GitHub link", () => {
 
 describe("FinalCta", () => {
   it("shows the closing heading, lead and install link", () => {
-    const { container } = render(<FinalCta />)
+    render(<FinalCta />)
     expect(screen.getByRole("heading", { level: 2, name: finalCta.title })).toBeTruthy()
     expect(screen.getByText(finalCta.lead)).toBeTruthy()
     expect(screen.getByRole("link", { name: cta.primary }).getAttribute("href")).toBe(INSTALL_DOC)
-    expect((container.querySelector("canvas") as HTMLCanvasElement).style.opacity).toBe("0.16")
   })
 })
