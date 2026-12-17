@@ -84,8 +84,9 @@ describe("observe: edits", () => {
 
 describe("observe: form", () => {
   it("holds only the allowed characters, at most 120", () => {
-    const o = run("FOO=$(rm -rf x) cd 'we ird' && pytest `id` ; echo", "", true);
-    if (o.form !== undefined) expect(o.form).toMatch(/^[A-Za-z0-9 ._:=/@+-]*$/);
+    const o = run("cd 'we$ird' && pytest", "", true);
+    expect(o.form).toBeDefined();
+    expect(o.form).toMatch(/^[A-Za-z0-9 ._:=/@+-]*$/);
     const long = run(`cd ${"d".repeat(300)} && pytest`);
     expect(long.form?.length).toBeLessThanOrEqual(120);
     expect(long.form).toMatch(/^[A-Za-z0-9 ._:=/@+-]*$/);

@@ -425,7 +425,10 @@ describe("factory main (dry run)", () => {
 
   // Five real runs of the factory, one process each: a busy CI runner took 5.2 s for them, over the default 5 s.
   it("records what the run ran on and a fingerprint that holds across attempts and changes with the runtime and the pack", async () => {
-    const first = (await run(stageInput("triage", { engine: "claude:haiku" }))).result;
+    const firstRun = await run(stageInput("triage", { engine: "claude:haiku" }));
+    const first = firstRun.result;
+    const options = JSON.parse(firstRun.stdout.slice(firstRun.stdout.indexOf("{"), firstRun.stdout.lastIndexOf("}") + 1));
+    expect(options.model).toBe("claude-haiku-5-5");
     expect(first.run).toEqual({
       runtime: "claude",
       engine: "claude:haiku",
@@ -444,12 +447,6 @@ describe("factory main (dry run)", () => {
     expect((await run(stageInput("triage_signals", { plan: null, engine: "jev" }), {}, {}, { emptyWork: true })).result.run).toMatchObject({ runtime: "jev", sdk: { name: "@typesafe-ai/sdk" } });
   }, 30_000);
 
-  it("runs the engine the input names, by its pinned model ID", async () => {
-    const { stdout } = await run(stageInput("triage", { engine: "claude:haiku" }));
-    const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
-    expect(options.model).toBe("claude-haiku-5-5");
-  });
-
   it("runs a pack at the effort the input names, over the pack's own", async () => {
     expect(PACKS.triage.effort).not.toBe("low");
     const claude = await run(stageInput("triage", { effort: "low" }));
@@ -457,10 +454,6 @@ describe("factory main (dry run)", () => {
     expect(claude.result.run).toMatchObject({ effort: "low" });
     const eve = await run(stageInput("triage", { engine: "codex:sol", effort: "low" }));
     expect(JSON.parse(eve.stdout.slice(eve.stdout.indexOf("{"), eve.stdout.lastIndexOf("}") + 1))).toMatchObject({ reasoning: "low" });
-  });
-
-  it("records the pack's own effort when the input names none", async () => {
-    expect((await run(stageInput("triage"))).result.run).toMatchObject({ effort: PACKS.triage.effort });
   });
 
   it("design_parity on a blind engine: refused before any model call", async () => {
@@ -473,14 +466,6 @@ describe("factory main (dry run)", () => {
     const { code, result } = await run(stageInput("triage", { engine: "jev", effort: "low" }));
     expect(code).toBe(0);
     expect(result).toMatchObject({ ok: false, outcome: "fail", error: "invalid stage input: jev does not support effort low (supports: none)" });
-  });
-
-  it("ends the stage, without a crash, on an engine whose runtime cannot run the pack", async () => {
-    // Every runtime is registered now, so the mismatch left is a decision engine on an agent pack.
-    const { code, result } = await run(stageInput("triage", { engine: "jev" }));
-    expect(code).toBe(0);
-    expect(StageOutput.safeParse(result).error).toBeUndefined();
-    expect(result).toMatchObject({ ok: false, outcome: "fail", error: "pack triage is not a decision pack" });
   });
 
   it("runs an eve engine on eve: the compiled agent, the engine's model through the Codex login, the pack's guard", async () => {

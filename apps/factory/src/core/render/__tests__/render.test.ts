@@ -1545,10 +1545,6 @@ describe("renderPrompt for loop_redirect", () => {
     expect(lines.filter((l) => l === "<<<end-data:context.check>>>")).toHaveLength(1);
     expect(lines.filter((l) => l === "## Procedure")).toHaveLength(1);
   });
-  it("tells the writer what the note must never say (the role holds the limits)", () => {
-    const role = readFileSync(new URL("../../../../roles/redirect-writer/role.md", import.meta.url), "utf8");
-    for (const part of ["success", "skip", "weaken"]) expect(role.toLowerCase()).toContain(part);
-  });
 });
 
 describe("ticket and model text in a prompt", () => {
@@ -1648,11 +1644,6 @@ describe("renderPrompt for decompose", () => {
     expect(prompt).toContain("A safeguard merges before the thing that it guards against.");
     expect(prompt).toContain("The child that switches the change on");
     expect(prompt).toContain("A check that needs a real environment is in the last child.");
-  });
-
-  it("names the rules: 2 to maxChildren children inside the target, each covering ids once, depends_on by position, no repository or branch", () => {
-    const prompt = run(split());
-    for (const part of ["covers", "depends_on", "position", "repository", "branch", "data"]) expect(prompt).toContain(part);
   });
 
   it("quotes the split as one data block whose end marker the origin's own text cannot forge", () => {

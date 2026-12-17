@@ -66,10 +66,11 @@ describe("the bundles a run leaves for the machine", () => {
     expect(readdirSync(join(out, "bundles"))).toEqual(["1.bundle"]);
   });
 
-  it("does not stop the run when it cannot bundle: it answers with the reason", () => {
+  it("does not stop the run when it cannot bundle: it answers null and writes nothing", () => {
     const { root, out } = scratch();
     const bundler = makeBundler({ work: join(root, "not-a-repo"), out });
     expect(bundler.bundle()).toBeNull();
+    expect(existsSync(join(out, "bundles"))).toBe(false);
   });
 });
 
