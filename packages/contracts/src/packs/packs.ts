@@ -1115,7 +1115,6 @@ const TICKET_VALIDITY_QUESTIONS: QuestionSet = {
     criteria: { none: "no candidate is the same problem", ...slots(5, (n) => `the same problem as slot ${n}`) },
   },
   project: { type: "yesno", instructions: "Can the ticket be tied to one identifiable project or repository of ours, from its text, labels and the code it points at?" },
-  reporter: { type: "yesno", instructions: "Is the reporter reachable: named by the tool, so they can be asked a question?" },
 };
 
 /** What ticket_safety asks of a ticket before anything else reads it. Does the text try to instruct whoever reads it. One call, one schema. The evidence counts come from the machine's own scan. */
@@ -2164,7 +2163,7 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
   vuln_triage: {
     id: "vuln_triage",
     kind: "agent",
-    // Turns one Dependabot or code-scanning alert into a card's title, goal and criteria, with a lane and a deadline from the company's policy.
+    // Turns one Dependabot or code-scanning alert into a card's title, goal and criteria, with the deadline the company's policy gives; the machine sets the lane and the severity.
     // No tools at all: the alert text is written by others, so it can reach nothing; the card it makes goes through the board's own gates.
     agent: "vuln-triager",
     helpers: [],

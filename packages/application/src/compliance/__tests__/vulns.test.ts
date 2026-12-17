@@ -6,7 +6,7 @@ import type { VulnTriageContext } from "@hardness/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type CodeScanningAlert, type DependabotAlert, GitHubError } from "@application/shared/github.ts";
-import { POLICY_PATH, Vulns, defaultDeadline } from "../vulns.ts";
+import { POLICY_PATH, Vulns } from "../vulns.ts";
 import { WikiError } from "../wiki.ts";
 
 let stateDir: string;
@@ -20,7 +20,7 @@ const dependabot = (over: Partial<DependabotAlert> = {}): DependabotAlert => ({
   ecosystem: "npm",
   severity: "high",
   manifestPath: "pnpm-lock.yaml",
-  vulnerableRange: "< 4.17.21",
+  vulnerableRange: ">= 4.0.0, < 4.17.21",
   patchedVersion: "4.17.21",
   ghsa: "GHSA-aaaa",
   cve: null,
@@ -40,7 +40,7 @@ const scanning = (over: Partial<CodeScanningAlert> = {}): CodeScanningAlert => (
   ...over,
 });
 
-const answer = (over: Record<string, unknown> = {}) => ({ lane: "fast", deadline: "2026-12-01", severity: "high", title: "Bump lodash to 4.17.21", goal: "Close alert 7.", acceptance_criteria: ["The alert closes"], reason: "A patch bump.", ...over });
+const answer = (over: Record<string, unknown> = {}) => ({ deadline: "2026-12-01", needs_decision: false, title: "Bump lodash to 4.17.21", goal: "Close alert 7.", acceptance_criteria: ["The alert closes"], reason: "A patch bump.", ...over });
 
 interface Fakes {
   dependabot?: DependabotAlert[] | "unknown" | Error;
@@ -97,15 +97,6 @@ function build(fakes: Fakes = {}) {
 }
 const stateFile = () => JSON.parse(readFileSync(join(stateDir, "compliance", "vulns", "acme__web.json"), "utf8"));
 
-describe("the default deadline", () => {
-  it("is the creation date plus the days of the alert's severity", () => {
-    expect(defaultDeadline("critical", "2026-11-01T00:00:00Z", "2026-11-16")).toBe("2026-11-08");
-    expect(defaultDeadline("high", "2026-11-01T00:00:00Z", "2026-11-16")).toBe("2026-12-01");
-    expect(defaultDeadline("medium", "2026-11-01T00:00:00Z", "2026-11-16")).toBe("2027-01-30");
-    expect(defaultDeadline("low", "not a date", "2026-11-16")).toBe("2027-05-15");
-  });
-});
-
 describe("the vulnerability job", () => {
   it("turns a new alert into a card: the triage's title, goal and criteria, the alert as its source, the lane in its text", async () => {
     const { vulns, pipeline, triage, wiki } = build({ dependabot: [dependabot()], policy: "High: 14 days." });
@@ -126,20 +117,37 @@ describe("the vulnerability job", () => {
     expect(stateFile()).toEqual({ schema: 1, alerts: { "dependabot:7": { cardId: "card-1", deadline: "2026-12-01", lane: "fast", severity: "high", overdue: false } } });
   });
 
-  it("hands the model the default deadline, and uses it when there is no policy text", async () => {
-    const { vulns, pipeline, triage } = build({ dependabot: [dependabot()], triage: async () => answer({ deadline: "2027-06-01", lane: "hold" }) });
-    await vulns.tick();
-    expect(triage.mock.calls[0]![0]).toMatchObject({ defaultDeadline: "2026-12-01", policy: null });
-    const task = pipeline.createTask.mock.calls[0]![0] as { description: string };
-    expect(task.description).toContain("Deadline: 2026-12-01");
-    expect(task.description).toContain("advice: a person should decide first");
+  it("takes the deadline from the policy's date when the model reads one, else the default; the model is not handed the default", async () => {
+    const none = build({ dependabot: [dependabot()], triage: async () => answer({ deadline: "2027-06-01" }) });
+    await none.vulns.tick();
+    expect(none.triage.mock.calls[0]![0]).toMatchObject({ policy: null });
+    expect(none.triage.mock.calls[0]![0]).not.toHaveProperty("defaultDeadline");
+    expect((none.pipeline.createTask.mock.calls[0]![0] as { description: string }).description).toContain("Deadline: 2026-12-01");
     expect(stateFile().alerts["dependabot:7"].deadline).toBe("2026-12-01");
+    stateDir = mkdtempSync(join(tmpdir(), "vulns-"));
+    const silent = build({ dependabot: [dependabot()], policy: "Nothing on timing.", triage: async () => answer({ deadline: null }) });
+    await silent.vulns.tick();
+    expect(stateFile().alerts["dependabot:7"].deadline).toBe("2026-12-01");
+  });
+
+  it("sets the lane and the severity by code, never from the model", async () => {
+    const { vulns, pipeline } = build({ dependabot: [dependabot({ severity: "medium", patchedVersion: "5.0.0" })], triage: async () => answer({ lane: "fast", severity: "critical" }) });
+    await vulns.tick();
+    expect(stateFile().alerts["dependabot:7"]).toMatchObject({ lane: "full", severity: "medium" });
+    expect((pipeline.createTask.mock.calls[0]![0] as { description: string }).description).toContain("Severity: medium");
+  });
+
+  it("holds a lane when the model says the fix needs the person's decision", async () => {
+    const { vulns, pipeline } = build({ dependabot: [dependabot()], triage: async () => answer({ needs_decision: true }) });
+    await vulns.tick();
+    expect(stateFile().alerts["dependabot:7"].lane).toBe("hold");
+    expect((pipeline.createTask.mock.calls[0]![0] as { description: string }).description).toContain("advice: a person should decide first");
   });
 
   it("labels a card security only for a critical alert, so a routine bump is not triaged up to P0", async () => {
     const labelsFor = async (severity: string) => {
       stateDir = mkdtempSync(join(tmpdir(), "vulns-"));
-      const { vulns, pipeline } = build({ dependabot: [dependabot()], triage: async () => answer({ severity }) });
+      const { vulns, pipeline } = build({ dependabot: [dependabot({ severity: severity as "high" })], triage: async () => answer() });
       await vulns.tick();
       return (pipeline.createTask.mock.calls[0]![0] as { source: { labels?: string[] } }).source.labels ?? [];
     };
@@ -148,7 +156,7 @@ describe("the vulnerability job", () => {
   });
 
   it("reads code-scanning alerts too, and a hold card says the lane is advice and nothing holds it", async () => {
-    const { vulns, pipeline, triage } = build({ scanning: [scanning()], triage: async () => answer({ lane: "hold", severity: "critical", title: "Fix SQL injection in db.ts" }) });
+    const { vulns, pipeline, triage } = build({ scanning: [scanning()], triage: async () => answer({ title: "Fix SQL injection in db.ts" }) });
     await vulns.tick();
     expect(triage.mock.calls[0]![0].alert).toMatchObject({ source: "code_scanning", number: 3, rule: "js/sql-injection", tool: "CodeQL", path: "src/db.ts", title: "js/sql-injection", package: null });
     const task = pipeline.createTask.mock.calls[0]![0] as { description: string; source: unknown };
@@ -248,7 +256,7 @@ describe("the vulnerability job", () => {
 
   it("keeps an alert for the next tick when the triage fails or answers badly: no card", async () => {
     let calls = 0;
-    const { vulns, pipeline, log } = build({ dependabot: [dependabot()], triage: async () => (++calls === 1 ? Promise.reject(new Error("model down")) : answer({ lane: "slow" })) });
+    const { vulns, pipeline, log } = build({ dependabot: [dependabot()], triage: async () => (++calls === 1 ? Promise.reject(new Error("model down")) : answer({ deadline: "16/12/2026" })) });
     await vulns.tick();
     await vulns.tick();
     expect(pipeline.createTask).not.toHaveBeenCalled();

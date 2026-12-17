@@ -6,33 +6,34 @@ import { type ValidityAnswer, buildValidityContext, checkValidity, validityOf } 
 
 const yes = (p = 0.95) => ({ value: p >= 0.5, p });
 const no = (p = 0.05) => ({ value: p >= 0.5, p });
-const good: ValidityAnswer = { goal: yes(), criteria: yes(), scope: yes(), duplicate: { choice: "none", confidence: 0.9 }, project: yes(), reporter: yes() };
+const good: ValidityAnswer = { goal: yes(), criteria: yes(), scope: yes(), duplicate: { choice: "none", confidence: 0.9 }, project: yes() };
 const shortlist: Near[] = [{ id: "card-1", kind: "open", score: 0.6 }];
 
 describe("validity, by script over the pack's answers", () => {
   it("calls a ticket workable when it has a goal, criteria, a bounded scope and a project", () => {
-    expect(validityOf(good, shortlist)).toEqual({ outcome: "workable", missing: [], duplicateOf: null, reporterReachable: true, criteriaMet: true });
+    expect(validityOf(good, shortlist, true)).toEqual({ outcome: "workable", missing: [], duplicateOf: null, reporterReachable: true, criteriaMet: true });
   });
 
   it("says exactly what is missing, in fixed words, when a bar is not met", () => {
-    const v = validityOf({ ...good, goal: no(), criteria: yes(0.55), scope: yes() }, shortlist);
+    const v = validityOf({ ...good, goal: no(), criteria: yes(0.55), scope: yes() }, shortlist, true);
     expect(v.outcome).toBe("needs_info");
     expect(v.missing).toEqual(["what outcome is wanted", "steps to reproduce it, or what done looks like"]);
   });
 
   it("names the duplicate only when the pack is sure, and of which card", () => {
-    expect(validityOf({ ...good, duplicate: { choice: "slot1", confidence: 0.9 } }, shortlist)).toMatchObject({ outcome: "duplicate", duplicateOf: "card-1" });
-    expect(validityOf({ ...good, duplicate: { choice: "slot1", confidence: 0.4 } }, shortlist).outcome).toBe("workable");
-    expect(validityOf({ ...good, duplicate: { choice: "slot3", confidence: 0.99 } }, shortlist).outcome).toBe("workable");
+    expect(validityOf({ ...good, duplicate: { choice: "slot1", confidence: 0.9 } }, shortlist, true)).toMatchObject({ outcome: "duplicate", duplicateOf: "card-1" });
+    expect(validityOf({ ...good, duplicate: { choice: "slot1", confidence: 0.4 } }, shortlist, true).outcome).toBe("workable");
+    expect(validityOf({ ...good, duplicate: { choice: "slot3", confidence: 0.99 } }, shortlist, true).outcome).toBe("workable");
   });
 
   it("is not ours when the pack is sure it names no project or repository of ours", () => {
-    expect(validityOf({ ...good, project: no() }, shortlist).outcome).toBe("not_ours");
-    expect(validityOf({ ...good, project: yes(0.5) }, shortlist)).toMatchObject({ outcome: "needs_info", missing: ["which project or repository this is for"] });
+    expect(validityOf({ ...good, project: no() }, shortlist, true).outcome).toBe("not_ours");
+    expect(validityOf({ ...good, project: yes(0.5) }, shortlist, true)).toMatchObject({ outcome: "needs_info", missing: ["which project or repository this is for"] });
   });
 
   it("keeps an unreachable reporter as a fact for the assessment, not as a reason to stop", () => {
-    expect(validityOf({ ...good, reporter: no() }, shortlist)).toMatchObject({ outcome: "workable", reporterReachable: false });
+    expect(validityOf(good, shortlist, false)).toMatchObject({ outcome: "workable", reporterReachable: false });
+    expect(validityOf(good, shortlist, true)).toMatchObject({ reporterReachable: true });
   });
 });
 
@@ -53,6 +54,7 @@ describe("the validity call", () => {
     const decide = vi.fn(async () => good);
     expect((await checkValidity({ decide }, ticket, enrichment, [{ id: "card-1", kind: "open", title: "A card", text: "t" }]))?.outcome).toBe("workable");
     expect(decide).toHaveBeenCalledTimes(1);
+    expect((await checkValidity({ decide }, { ...ticket, reporter: null }, enrichment, []))?.reporterReachable).toBe(false);
     expect(await checkValidity({ decide: async () => { throw new Error("down"); } }, ticket, enrichment, [])).toBeNull();
   });
 });

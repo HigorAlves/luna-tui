@@ -10,7 +10,7 @@ import type { ValidityAnswer } from "../ticket-validity.ts";
 
 const yes = { value: true, p: 0.95 };
 const no = { value: false, p: 0.05 };
-const goodValidity: ValidityAnswer = { goal: yes, criteria: yes, scope: yes, duplicate: { choice: "none", confidence: 0.9 }, project: yes, reporter: yes };
+const goodValidity: ValidityAnswer = { goal: yes, criteria: yes, scope: yes, duplicate: { choice: "none", confidence: 0.9 }, project: yes };
 // A quiet ticket: no rule overrides what ticket_recommend chose (the machine test's `silent` answer).
 const half = { score: 0.5, confidence: 1 };
 const assessAnswer = { who: half, what: half, impact: half, time: half, demand: half, files: half, unknowns: half, cross_team: half, new_infra: half, dependents: half, traffic: half, data_sensitivity: half, reversibility: half, regression: { score: 1, confidence: 1 }, compounding: { score: 0, confidence: 1 }, production_down: no, data_loss: no, security: no, incident: no, compliance_deadline: no } as AssessAnswer;

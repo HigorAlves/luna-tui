@@ -228,7 +228,7 @@ describe("POST /runs with a ticket in the context", () => {
     return { screen, seen };
   };
   const yes = { value: true, p: 0.95 };
-  const valid = { goal: yes, criteria: yes, scope: yes, duplicate: { choice: "none", confidence: 0.9 }, project: yes, reporter: yes };
+  const valid = { goal: yes, criteria: yes, scope: yes, duplicate: { choice: "none", confidence: 0.9 }, project: yes };
   const ran = async () => (await db.query("select * from pack_runs")).length;
 
   it("screens the ticket first: a hold answers 409 held_safety and never runs the pack", async () => {
