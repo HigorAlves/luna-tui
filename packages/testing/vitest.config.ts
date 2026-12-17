@@ -9,6 +9,8 @@ export default mergeConfig(
       fileParallelism: false,
       // Its own database, so packages that run database tests never share one.
       env: { TEST_DB_SUFFIX: "testing" },
+      // These are helpers for the other packages' tests: those tests use them, and this package's own tests cover little of them. No floor here.
+      coverage: { thresholds: { lines: 0 } },
     },
   }),
 );
