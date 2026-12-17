@@ -37,7 +37,7 @@ describe("memory review", () => {
     expect(result.detail?.rules).toEqual({
       markdown: "- Run pnpm verify\n",
       proposedRules: proposed,
-      calibration: { estLocBias: 1.4 },
+      calibration: null,
       incidents: 2,
       patterns: 1,
     });
@@ -107,11 +107,71 @@ describe("the retro's worth_learning question", () => {
     expect((await run(rich)).detail).toMatchObject({ decisions: { worth_learning: "rec-w" } });
   });
 
-  it("puts the recalibration, the graph misses and the prompt updates the pack answered into the rules", async () => {
+  it("puts the prompt updates the pack answered into the rules, and drops the model's own counts when the machine has no data", async () => {
     const recalibration = [{ dimension: "size", predicted: "small", actual: "large", note: "the export touched the auth layer" }];
     const promptUpdates = [{ pack: "implementing", change: "ask for the layer map first" }];
     const { run } = wire({ value: true, p: 0.9 }, { incidents: [], patterns: [], recalibration, graphMisses: ["src/auth.ts"], promptUpdates });
-    expect((await run(rich)).detail?.rules).toMatchObject({ markdown: "- r\n", recalibration, graphMisses: ["src/auth.ts"], promptUpdates });
+    const rules = (await run(rich)).detail?.rules as Record<string, unknown>;
+    expect(rules).toMatchObject({ markdown: "- r\n", recalibration, promptUpdates, calibration: null });
+    expect(rules).not.toHaveProperty("graphMisses");
+  });
+});
+
+describe("what the machine computes for the retro", () => {
+  const base = { predicted: { size: "small", risk: "low", estLoc: 120 }, actual: { added: 30, removed: 5, retries: { verify: 2, e2e: 0, ci: 1, total: 3 }, escalations: 1, format: "text", durationMin: 20 }, runs: 8 };
+  const ground = { slices: [{ estLoc: 40, actualLoc: 60 }, { estLoc: 60, actualLoc: 90 }], changed: ["src/a.ts", "src/b.ts", "src/c.ts"] };
+  const approved = [{ kind: "awaiting_approval", decision: "approved", requested: { brief: "b", slices: [{ title: "s", touchpoints: ["src/a.ts"] }] } }];
+  const withPlan = { ...context, task: { id: "t1", repoPath: "/repo" } as unknown as TaskRow, approvals: approved } as unknown as StageContext;
+
+  function wire(answer: Record<string, unknown>, facts: Record<string, unknown> | null = base, grounded: typeof ground | null = ground) {
+    const stateDir = mkdtempSync(join(tmpdir(), "memory-"));
+    const calls: unknown[][] = [];
+    const runPack = async (...args: unknown[]): Promise<StageResult> => (calls.push(args), { outcome: "pass", detail: { answer } });
+    return { run: memoryReviewRunner({ runPack, stateDir, facts: async () => facts as never, ground: async () => grounded }), calls };
+  }
+
+  it("sets estLocBias, the counted recalibration rows and the graph misses, whatever the model answered", async () => {
+    const { run } = wire({ calibration: { estLocBias: 9 }, graphMisses: ["nope.ts"], recalibration: [{ dimension: "iterations", predicted: "0", actual: "99", note: "x" }], incidents: [], patterns: [] });
+    expect((await run(withPlan)).detail?.rules).toMatchObject({
+      calibration: { estLocBias: 1.5 },
+      graphMisses: ["src/b.ts", "src/c.ts"],
+      recalibration: [
+        { dimension: "iterations", predicted: "0", actual: "3", note: "verify 2, e2e 0, ci 1" },
+        { dimension: "escalations", predicted: "0", actual: "1", note: "" },
+      ],
+    });
+  });
+
+  it("keeps the model's rows for the dimensions only it can judge, after the counted rows", async () => {
+    const mine = [{ dimension: "size", predicted: "small", actual: "large", note: "wider than planned" }, { dimension: "format", predicted: "a", actual: "b", note: "n" }];
+    const { run } = wire({ recalibration: mine, incidents: [], patterns: [] });
+    const rows = ((await run(withPlan)).detail?.rules as { recalibration: Array<{ dimension: string }> }).recalibration;
+    expect(rows.map((r) => r.dimension)).toEqual(["iterations", "escalations", "size"]);
+  });
+
+  it("does not hand the ground to the pack", async () => {
+    const { run, calls } = wire({ incidents: [], patterns: [] });
+    await run(withPlan);
+    expect(calls[0]![1]).toEqual({ kind: "retro", retro: base });
+    expect(JSON.stringify(calls[0])).not.toContain("ground");
+  });
+
+  it("opens no gate for the counted rows alone: retries, no rules, no proposals and no misses give rules null", async () => {
+    const { run } = wire({ incidents: [], patterns: [] }, base, { slices: ground.slices, changed: ["src/a.ts"] });
+    const result = await run(withPlan);
+    expect(result.detail?.rules).toBeNull();
+    expect(result.detail?.note).toMatch(/no rules/);
+  });
+
+  it("stores the counted rows and the bias once something else is worth a gate", async () => {
+    const { run } = wire({ incidents: [], patterns: [], promptUpdates: [{ pack: "plan", change: "x" }] }, base, { slices: ground.slices, changed: ["src/a.ts"] });
+    expect((await run(withPlan)).detail?.rules).toMatchObject({ calibration: { estLocBias: 1.5 }, recalibration: [{ dimension: "iterations" }, { dimension: "escalations" }] });
+  });
+
+  it("gives every changed file as a miss when the approved plan has no slices", async () => {
+    const { run } = wire({ incidents: [], patterns: [] });
+    const bare = { ...withPlan, approvals: [] } as StageContext;
+    expect((await run(bare)).detail?.rules).toMatchObject({ graphMisses: ["src/a.ts", "src/b.ts", "src/c.ts"] });
   });
 });
 

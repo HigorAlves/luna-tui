@@ -18,3 +18,4 @@ export * from "./stronger-engine.ts";
 export * from "./stuck.ts";
 export * from "./task-budget.ts";
 export * from "./transient.ts";
+export * from "./retro-counts.ts";

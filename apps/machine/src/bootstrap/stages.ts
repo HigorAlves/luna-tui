@@ -218,6 +218,8 @@ export async function buildRealStages(
   githubWatch?: Pick<ShipMonitorDeps, "fence" | "trustedBots">,
   /** The stage guards' judge: bound late by the machine, once its listener is up. Absent, no guard has a judge. */
   guardJudge?: AgentDeps["guardJudge"],
+  /** The retro's counting data (ledger and changed files); absent, the retro stores no counts. */
+  retroGround?: (taskId: string) => Promise<{ slices: Array<{ estLoc?: number | null | undefined; actualLoc?: number | null | undefined }>; changed: string[] }>,
 ): Promise<RealStagesResult> {
   if (!config.agents) {
     console.log("agents off (MACHINE_AGENTS=off): every stage is a stub");
@@ -966,6 +968,7 @@ export async function buildRealStages(
       candidates: async (context) => (context.task.repoPath && economy ? economy.promotable(context.task.repoPath, (await policies.for(context.task.repoPath)).factory.economy) : []),
       stateDir: config.stateDir,
       ...(retroFacts ? { facts: retroFacts } : {}),
+      ...(retroGround ? { ground: retroGround } : {}),
       // worth_learning binds late, with the other ship decisions.
       get decide() {
         return shipDecisions.decide;
