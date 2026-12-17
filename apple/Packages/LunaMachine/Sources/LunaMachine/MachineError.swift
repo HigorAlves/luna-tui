@@ -45,7 +45,7 @@ public enum MachineError: Error, Equatable, Sendable {
         switch self {
         case .unreachable(_, let label): "The Harness isn't running at \(label)."
         case .noAnswer: "The Harness hasn't answered yet. It may still be doing it: look at the list before trying again."
-        case .noToken(let path): "The Harness's token isn't at \(path). Start the Harness once (`pnpm start` in luna-tui)."
+        case .noToken(let path): "The Harness's token isn't at \(path). Start the Harness once (`make up` in the Luna repository)."
         case .noRemoteToken(let label): "Luna has no token for the Harness at \(label)."
         case .badEndpoint(let problem): problem.message
         case .unauthorized: "The Harness refused Luna's token."

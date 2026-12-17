@@ -1,6 +1,6 @@
 # luna — the Claude Code mod for Luna
 
-Connects every Claude Code session to [Luna](https://github.com/HigorAlves/luna-tui), the notch companion for macOS:
+Connects every Claude Code session to [Luna](https://github.com/HigorAlves/luna), the notch companion for macOS:
 
 - session activity drives the buddy and its notch pill: model, context fill, cost, the plan's rate limits;
 - permission requests and Claude's questions answered with a click in the notch;
@@ -14,7 +14,14 @@ A [Claude Code mod](https://code.claude.com/docs/en/plugins/mods/overview): Java
 ## Install
 Requires Claude Code 2.1.287+.
 
-Install it from Luna: **Settings → Claude Code → Mod → Install Mod** (installs the copy built into the app). The App Store build shows the two commands to paste instead.
+Easiest: Luna's **Settings → Claude Code → Mod → Install Mod** (installs the copy built into the app). The App Store build shows the two commands to paste instead. From a terminal:
+
+```
+claude plugin marketplace add HigorAlves/luna
+claude plugin install luna@luna
+```
+
+Both marketplaces are named `luna`: remove the other one first (`claude plugin marketplace remove luna`).
 
 With the mod installed, Luna's settings hooks (`luna-hook`) are no longer needed: Luna ignores their duplicates meanwhile, and the Mod pane offers to remove them.
 

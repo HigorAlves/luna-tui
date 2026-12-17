@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Luna TUI mark study</title>
+<title>Luna mark study</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=JetBrains+Mono&display=swap" rel="stylesheet">
@@ -22,8 +22,8 @@
 </style>
 </head>
 <body>
-<h1>Luna TUI</h1>
-<p class="note">Eclipse with Prompt eyes. Every drawing below comes from <code>scripts/mark.mjs</code>, the same builder the exporter and the site use. ES modules do not load from file://, so serve the repo root: <code>python3 -m http.server</code> and open /docs/design/icons/luna-tui.html.</p>
+<h1>Luna</h1>
+<p class="note">Eclipse with Prompt eyes. Every drawing below comes from <code>scripts/mark.mjs</code>, the same builder the exporter and the site use. ES modules do not load from file://, so serve the repo root: <code>python3 -m http.server</code> and open /docs/design/icons/luna.html.</p>
 
 <h2>Mark, 1024 grid</h2>
 <div class="row" id="hero"></div>
@@ -59,8 +59,8 @@
     fig(`<div class="checker">${sized(markSvg({ fit: "tile" }), 240)}</div>`, "tile: edge to edge, crop 100..924 (favicon, site)"),
   ])
   put("glyphs", [
-    fig(`<span class="bar light">${glyphSvg()} Luna TUI</span>`, "light menu bar"),
-    fig(`<span class="bar dark">${glyphSvg()} Luna TUI</span>`, "dark menu bar"),
+    fig(`<span class="bar light">${glyphSvg()} Luna</span>`, "light menu bar"),
+    fig(`<span class="bar dark">${glyphSvg()} Luna</span>`, "dark menu bar"),
     fig(`<span class="bar dark">${glyphSvg().replace(`width="24" height="18"`, `width="96" height="72"`)}</span>`, "glyph enlarged"),
   ])
 </script>

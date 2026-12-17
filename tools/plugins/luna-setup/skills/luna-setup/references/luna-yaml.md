@@ -1,6 +1,6 @@
 # luna.yaml: the keys a setup touches
 
-The full reference is `docs/configuration.md` in the Luna repository (https://github.com/HigorAlves/luna-tui/blob/main/docs/configuration.md).
+The full reference is `docs/configuration.md` in the Luna repository (https://github.com/HigorAlves/luna/blob/main/docs/configuration.md).
 The machine's `POST /repos/config/check` is the authority: when this page and the check disagree, the check wins.
 
 Every key is optional. Durations are `30m`, `4h`, `3d` or `off`.

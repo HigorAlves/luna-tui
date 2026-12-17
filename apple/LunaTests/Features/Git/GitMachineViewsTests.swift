@@ -48,7 +48,7 @@ struct GitMachineViewsTests {
         let down = GitOffline.machineDown("The Luna machine isn't running at 127.0.0.1:4318.")
         #expect(down.reason == "The Luna machine isn't running at 127.0.0.1:4318.")
         #expect(down.command == "pnpm start")
-        #expect(down.advice == "Start it in luna-tui; Luna connects again by itself.")
+        #expect(down.advice == "Start it with make up; Luna connects again by itself.")
     }
 
     @Test func allReposKeepsEveryPRYoursOrNot() throws {

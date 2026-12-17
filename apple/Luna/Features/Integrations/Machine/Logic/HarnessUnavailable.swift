@@ -67,7 +67,7 @@ enum HarnessUnavailable {
     static let footer = "Focus, the calendar and sessions on this Mac work without it."
     static let settings = Action.openSettings("Open Settings → Harness")
     static let steps = [
-        "Run luna-tui, on this Mac or a server you own.",
+        "Run the Harness (make up in the Luna repository), on this Mac or a server you own.",
         "In Settings → Harness, keep its address, and a token if it's on another host.",
         "Test. The screen fills in from the Harness.",
     ]

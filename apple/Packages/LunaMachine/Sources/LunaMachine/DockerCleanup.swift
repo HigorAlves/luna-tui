@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-// What the machine's Docker holds, and its cleanup (luna-tui's `/docker/usage`, `/docker/cleanup` and
+// What the machine's Docker holds, and its cleanup (the machine's `/docker/usage`, `/docker/cleanup` and
 // `settings/docker`). A cleanup is a `docker_cleanup` job: a dry run lists what would go and removes nothing.
 
 extension MachineClient {

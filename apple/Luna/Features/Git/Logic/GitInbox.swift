@@ -2,8 +2,7 @@ import Foundation
 
 // MARK: - GitInbox
 // Git, the window's third mode: your pull requests by what they need from
-// you, ported from luna-tui's Pulls screen (machine/src/domain/pull-request.ts
-// and board/src/pulls.rs). Every rule here is pure: the GitHub poll's
+// you, by the machine's rules (packages/domain's pull-request rules). Every rule here is pure: the GitHub poll's
 // snapshot goes in, the groups, rows, counts and what each action may do come
 // out. Nothing is fetched, started or written from this file.
 
@@ -30,11 +29,11 @@ struct GitPull: Identifiable, Equatable, Sendable {
     var repoName: String { GitInbox.shortName(pr.repository) }
 }
 
-/// The one group a pull request lands in. Cases in luna-tui's tab order.
+/// The one group a pull request lands in. Cases in tab order.
 enum GitSplit: String, CaseIterable, Sendable {
     case reviewRequested, updatedSinceReview, readyToMerge, ciFailed, ciRunning, changesRequested, mine
 
-    /// luna-tui's names.
+    /// Each group's name.
     var label: String {
         switch self {
         case .reviewRequested: "Review requested"
@@ -86,7 +85,7 @@ enum GitAction: String, CaseIterable, Sendable {
         }
     }
 
-    /// The key that runs it from the list (luna-tui's m c v t X, and o).
+    /// The key that runs it from the list (m c v t X, and o).
     var key: Character {
         switch self {
         case .fixCI: "c"
@@ -237,7 +236,7 @@ enum GitInbox {
     }
 
     /// Git's Ready to merge, the one rule (`GitHubPullRequest.isReadyToMerge`):
-    /// GitHub's merge state decides, luna-tui's rule stands in while it has not said.
+    /// GitHub's merge state decides, the machine's rule stands in while it has not said.
     nonisolated static func readyToMerge(_ p: GitPull) -> Bool {
         p.pr.isReadyToMerge(checks: p.checks)
     }

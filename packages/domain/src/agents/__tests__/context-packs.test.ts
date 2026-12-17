@@ -79,12 +79,12 @@ describe("buildContextPackInput", () => {
   });
 
   it("builds ticket_chat's input around a synthetic task named after the repo, with the talk under context.ticketChat", () => {
-    const ticketChat = { repo: { name: "luna-tui", path: "/work/luna-tui" }, message: "plan it", history: [], notes: "", draft: null };
+    const ticketChat = { repo: { name: "luna", path: "/work/luna" }, message: "plan it", history: [], notes: "", draft: null };
     expect(isContextPack("ticket_chat")).toBe(true);
     expect(packStates("ticket_chat")).toEqual([]);
     expect(contextSchema("ticket_chat").safeParse({ ticketChat }).success).toBe(true);
     expect(contextSchema("ticket_chat").safeParse({ chat }).success).toBe(false);
-    expect(buildContextPackInput("ticket_chat", { ticketChat })).toMatchObject({ pack: "ticket_chat", task: { title: "Ticket chat: luna-tui" }, context: { projectContext: null, ticketChat } });
+    expect(buildContextPackInput("ticket_chat", { ticketChat })).toMatchObject({ pack: "ticket_chat", task: { title: "Ticket chat: luna" }, context: { projectContext: null, ticketChat } });
   });
 
   it("builds foreman's input around a synthetic task with the board under context.foreman", () => {

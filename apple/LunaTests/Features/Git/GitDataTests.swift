@@ -54,7 +54,7 @@ struct GitDataTests {
         var long = Self.pr(listed: [], total: 0, rollup: .passing)
         long.threadsComplete = false
         #expect(long.unresolvedThreads == 0 && long.threadsMayBeOpen, "the threads past the page may be open")
-        #expect(GitHubLogin.author(nil) == "ghost", "a deleted account is luna-tui's ghost")
+        #expect(GitHubLogin.author(nil) == "ghost", "a deleted account is luna's ghost")
         let s = GitHubSnapshot(login: "me", myPullRequests: [big], myPullRequestCount: 125, reviewRequests: [], reviewRequestCount: 1)
         #expect(s.mineListed == GitListed(listed: 1, total: 125) && s.mineListed.label == "1 of 125")
         #expect(s.reviewsListed.label == "0 of 1")

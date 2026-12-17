@@ -3,8 +3,7 @@ import Foundation
 /// What a key asked before it acts: a question, what answers it, and a body
 /// (nothing, words, a list, rows). The surface owns what it acts on: its
 /// target rides in the prompt and nowhere else, so closing one drops it whole
-/// (luna-tui kept a design request beside its picker, and the next pick ran
-/// it). A prompt is made by the surface, shown by its desk, and answered once,
+/// (a request kept beside its picker would run on the next pick). A prompt is made by the surface, shown by its desk, and answered once,
 /// only while what it was opened on still holds.
 ///
 ///     KeyPrompt.destroy(PullTarget(repo: …, number: …, head: …), question: "Merge acme/luna #3?", verb: "Merge", as: account, tone: .plain,

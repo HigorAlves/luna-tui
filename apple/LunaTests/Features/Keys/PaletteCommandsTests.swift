@@ -4,7 +4,7 @@ import LunaCore
 import LunaDesign
 @testable import BuddyEngine
 
-/// The `:` palette's commands: luna-tui's, minus quit, the foreman and the
+/// The `:` palette's commands: luna's, minus quit, the foreman and the
 /// plan chat. A name, its aliases, what its words mean, and what it says when
 /// they are wrong.
 struct PaletteCommandsTests {
@@ -33,8 +33,8 @@ struct PaletteCommandsTests {
 
     @Test(arguments: [
         ("new", .new(nil)), (" new  Fix the rung ", .new("Fix the rung")), ("filter", .filter("")), ("filter luna #3", .filter("luna #3")),
-        ("repo", .repo(nil)), ("repo luna-tui", .repo("luna-tui")), ("start", .start), ("open #a1b2", .open("a1b2")), ("open LUNA-14", .open("LUNA-14")),
-        ("group age", .group(.age)), ("fold", .fold), ("unfold", .unfold), ("setup luna-tui", .setup("luna-tui")), ("whole", .whole),
+        ("repo", .repo(nil)), ("repo luna", .repo("luna")), ("start", .start), ("open #a1b2", .open("a1b2")), ("open LUNA-14", .open("LUNA-14")),
+        ("group age", .group(.age)), ("fold", .fold), ("unfold", .unfold), ("setup luna", .setup("luna")), ("whole", .whole),
         ("dismiss f3", .dismiss("f3", reason: nil)), ("dismiss f3 not a bug", .dismiss("f3", reason: "not a bug")),
         ("waive D1 same token", .waive("D1", reason: "same token")), ("accept D1 as it is", .accept("D1", reason: "as it is")),
         ("finding nit rename x", .finding(.nit, title: "rename x")), ("slots 3", .slots(3)), ("drain", .drain), ("resume", .resume),
@@ -51,7 +51,7 @@ struct PaletteCommandsTests {
 
     @Test(arguments: [
         ("", "Type a command."), ("open", "open takes a ticket, e.g. :open LUNA-14"), ("group colour", "group takes stage, repo or age"),
-        ("setup", "setup takes a repository, e.g. :setup luna-tui"), ("dismiss", "dismiss takes a finding, e.g. :dismiss f3 not a bug"),
+        ("setup", "setup takes a repository, e.g. :setup luna"), ("dismiss", "dismiss takes a finding, e.g. :dismiss f3 not a bug"),
         ("waive D1", "waive takes a finding and a reason, e.g. :waive D1 same token"),
         ("accept D1 no", "accept takes a finding and a reason, e.g. :accept D1 as drawn"),
         ("finding huge x", "finding takes blocker, should_fix or nit, then a title, e.g. :finding nit rename x"),

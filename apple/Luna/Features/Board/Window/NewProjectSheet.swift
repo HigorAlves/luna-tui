@@ -56,7 +56,7 @@ struct NewProjectSheet: View {
         return repos.first?.path
     }
 
-    /// Its primary button: "Open luna-tui".
+    /// Its primary button: "Open luna".
     nonisolated static func action(_ name: String?) -> String { name.map { "Open \($0)" } ?? "Open" }
 
     /// Opening a folder for a session: the machine's project it is, else the folder alone:

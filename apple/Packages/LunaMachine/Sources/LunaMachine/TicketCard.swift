@@ -1,7 +1,7 @@
 import Foundation
 
 /// A ticket's card beside its plan: what its stages found and what its gate asks, flat on the `Task`
-/// (luna-tui `packages/contracts`, `Task`). Every part is read by itself: one this build can't read is
+/// (`packages/contracts`, `Task`). Every part is read by itself: one this build can't read is
 /// missing, never the ticket.
 public struct TicketCard: Decodable, Equatable, Sendable {
     public struct Diff: Decodable, Equatable, Sendable { public let added: Int; public let removed: Int }

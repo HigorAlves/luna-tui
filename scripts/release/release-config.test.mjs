@@ -16,7 +16,7 @@ const context = (messages) => ({
   logger,
   cwd: process.cwd(),
   env: {},
-  options: { repositoryUrl: 'https://github.com/HigorAlves/luna-tui.git' },
+  options: { repositoryUrl: 'https://github.com/HigorAlves/luna.git' },
   lastRelease: { gitTag: 'v0.1.1', version: '0.1.1' },
   nextRelease: { gitTag: 'v0.2.0-beta.1', version: '0.2.0-beta.1' },
 })

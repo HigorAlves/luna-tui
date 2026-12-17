@@ -2,7 +2,7 @@
 import facts from "./facts.json"
 import { installCommands } from "./install"
 
-export const REPO = "https://github.com/HigorAlves/luna-tui"
+export const REPO = "https://github.com/HigorAlves/luna"
 export const DOCS = `${REPO}/blob/main/docs`
 export const INSTALL_DOC = `${DOCS}/install.md`
 export const LUNA = "https://luna-sigma-nine.vercel.app/"

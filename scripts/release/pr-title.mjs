@@ -18,7 +18,7 @@ const VALID = /^(?<type>[a-z]+)(\((?<scope>[a-z0-9-]+)\))?: (?<subject>\S.*)$/
 const SHAPE = /^(?<type>[^\s(:!]+)(\((?<scope>[^)]*)\))?(?<bang>!)?:(?<space> ?)(?<subject>.*)$/
 
 /** The owner's guide, its PR titles section: pr-title.test.mjs checks the file and the heading exist. */
-export const GUIDE = 'https://github.com/HigorAlves/luna-tui/blob/main/docs/notch/RELEASING.md#pr-titles'
+export const GUIDE = 'https://github.com/HigorAlves/luna/blob/main/docs/notch/RELEASING.md#pr-titles'
 
 /** `{ ok: true, reason: null }`, or `{ ok: false, reason }` saying what to fix. */
 export function check(title) {

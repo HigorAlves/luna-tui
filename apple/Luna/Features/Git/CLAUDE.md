@@ -31,7 +31,7 @@ Git, the window's third mode: GitInbox rules, checkouts, store, actions and the 
 Each block is the old Map entry that described this area; a name in it may now sit in a neighbouring folder of the same feature.
 
 ```
-    Services/Git/               Git, the window's third mode, luna-tui's Pulls, all the Luna machine's: GitInbox (the rules, pure: checks, GitHub's merge state, the six
+    Services/Git/               Git, the window's third mode, luna's Pulls, all the Luna machine's: GitInbox (the rules, pure: checks, GitHub's merge state, the six
                                 groups and labels, oldest first, counts, the actions with their keys, the machine's blockers, the rows' and cards' words),
                                 GitStore (the view, the pick, the search and Filter, the list cached per change, what was merged or closed from here;
                                 GitDesk (the keys, questions and writes, by PR) + GitPrompts (what each asks), GitPullDetails (the

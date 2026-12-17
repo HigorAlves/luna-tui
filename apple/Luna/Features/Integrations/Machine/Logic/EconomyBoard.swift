@@ -2,8 +2,8 @@
 import Foundation
 import LunaMachine
 
-/// Pure: what the Economy's charts and cards draw, and what each of its parts is for (the ⓘ's words, from luna-tui's
-/// architecture, "Token economy").
+/// Pure: what the Economy's charts and cards draw, and what each of its parts is for (the ⓘ's words, from
+/// docs/architecture.md, "Token economy").
 enum EconomyBoard {
     // MARK: What each part is for
 

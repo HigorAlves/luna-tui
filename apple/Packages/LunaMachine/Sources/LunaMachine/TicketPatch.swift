@@ -107,7 +107,7 @@ public struct TicketPatch: Equatable, Sendable {
         }
     }
 
-    /// The machine's own fields on a ticket (luna-tui `packages/contracts`, `Task`), and the ones its
+    /// The machine's own fields on a ticket (`packages/contracts`, `Task`), and the ones its
     /// contract is adding. `source` is set once, when the ticket is made.
     static let machineOwned: Set<String> = [
         "id", "number", "source", "route", "branch", "worktreePath", "state", "column", "waitingOnYou", "running", "queued",

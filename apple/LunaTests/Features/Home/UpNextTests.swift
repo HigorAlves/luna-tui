@@ -164,14 +164,14 @@ struct UpNextTests {
                               author: "mkato", branch: "b", isDraft: false, updatedAt: now.addingTimeInterval(-hoursAgo * 3600),
                               checks: .passing, review: .required, hasConflicts: false)
         }
-        let old = ask("pandacode", 212, hoursAgo: 72), new = ask("luna-tui", 87, hoursAgo: 5)
+        let old = ask("pandacode", 212, hoursAgo: 72), new = ask("luna", 87, hoursAgo: 5)
         let gh = GitHubSnapshot(login: "me", myPullRequests: [], myPullRequestCount: 0,
                                 reviewRequests: [new, old], reviewRequestCount: 2)
         let line = UpNext.lines(UpNext.Inputs(github: gh, now: now)).first { $0.kind == .reviews }
         #expect(line?.text == "Review requested · 2" && line?.detail == "pandacode #212, oldest, 3 d")
         #expect(line?.destination == .git(old.url) && line?.icon == .symbol("eye"))
         let pull = GitPull(pr: new, mine: false, reviewRequested: true, checks: GitChecks.of(new))
-        #expect(UpNext.reviewDetail(pull, of: 1, now: now) == "luna-tui #87, 5 h")
+        #expect(UpNext.reviewDetail(pull, of: 1, now: now) == "luna #87, 5 h")
     }
 
     // MARK: - The writing week

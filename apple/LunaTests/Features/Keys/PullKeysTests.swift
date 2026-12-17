@@ -3,7 +3,7 @@ import Testing
 import LunaCore
 import LunaDesign
 
-/// Pulls' keys while the Luna machine reads GitHub: luna-tui's, through the registry.
+/// Pulls' keys while the Luna machine reads GitHub: luna's, through the registry.
 struct PullKeysTests {
     private static let pick = PullKeys.Facts(off: [:])
 

@@ -60,7 +60,7 @@ export type { ApiAccess } from "./access.ts";
 
 /** What `GET /docs` says above the routes. */
 const OPENAPI_DESCRIPTION = [
-  "The machine's HTTP API: what the Luna TUI board, Luna Notch and scripts call. Every route but `/openapi.json` and `/docs` needs the machine's token: press **Authorize** and paste it (`MACHINE_API_TOKEN`, else `~/.config/hardness/machine-api-token`).",
+  "The machine's HTTP API: what Luna, the macOS app, and scripts call. Every route but `/openapi.json` and `/docs` needs the machine's token: press **Authorize** and paste it (`MACHINE_API_TOKEN`, else `~/.config/hardness/machine-api-token`).",
   "",
   "Live updates come from `GET /events` (Server-Sent Events). Errors are `{ error, message }` with a stable `error` code.",
 ].join("\n");

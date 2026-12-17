@@ -1,4 +1,4 @@
-// Renders the Luna TUI icon set from the shared SVG builder. Idempotent.
+// Renders the Luna icon set from the shared SVG builder. Idempotent.
 // Never downscales a bitmap: every size is rasterised from the SVG at its own density.
 import { mkdirSync, statSync } from "node:fs"
 import { createRequire } from "node:module"

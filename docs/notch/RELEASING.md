@@ -82,7 +82,7 @@ The owner does these by hand, once, before the first run of Release, which then 
 1. **Repo merge settings.** Squash merges only, with the PR title as the commit title and no commit-list body, so the linted title is what `cut.mjs` reads:
 
    ```bash
-   gh api -X PATCH repos/HigorAlves/luna-tui \
+   gh api -X PATCH repos/HigorAlves/luna \
      -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=BLANK \
      -F allow_merge_commit=false -F allow_rebase_merge=false
    ```
@@ -104,7 +104,7 @@ The owner does these by hand, once, before the first run of Release, which then 
 3. **The `release` Environment, and a tag ruleset.** The signing and feed secrets live in an Environment named `release`, not in the repo: only a run from `main` or a `v*` tag may deploy to it, and `build-release.yml`'s package job is the only job that names it. Then a ruleset lets only GitHub Actions create, move or delete a `v*` tag, so no one can hand the build a tag Release didn't make. (`build-release.yml` also refuses a tag whose commit isn't on `origin/main`.) Both need GitHub Pro or Team on a private repo. Do it after step 2, or the seed tag can't be pushed:
 
    ```bash
-   repo=repos/HigorAlves/luna-tui
+   repo=repos/HigorAlves/luna
 
    # The Environment, deployable only from the branches and tags its policies name.
    gh api -X PUT "$repo/environments/release" --input - <<'JSON'
@@ -293,9 +293,9 @@ The job runs only from main (any other branch is skipped); `cut.mjs` decides the
 - **The `Release` job failed.** Read its log. `gh release create` makes the tag and the release in one call, so a job that failed before it made nothing: re-run it. If the release exists but the build never started, don't run Release again (a beta would cut the next number): build that tag by hand with `build-release.yml`, as above. If a tag exists with no GitHub release, delete that one unbuilt tag, the only time a tag is touched by hand, then re-run the job, and `cut.mjs` cuts it again whole. The tag ruleset (step 3) refuses the delete, so turn it off for that moment only:
 
   ```bash
-  gh api -X PUT repos/HigorAlves/luna-tui/rulesets/<id> -f enforcement=disabled
+  gh api -X PUT repos/HigorAlves/luna/rulesets/<id> -f enforcement=disabled
   git push origin :refs/tags/v0.2.0-beta.3
-  gh api -X PUT repos/HigorAlves/luna-tui/rulesets/<id> -f enforcement=active
+  gh api -X PUT repos/HigorAlves/luna/rulesets/<id> -f enforcement=active
   ```
 - **The feed looks stale**: Blob's CDN keeps `appcast.xml`, `releases.json`, `latest.json` and `Luna-beta.dmg` for at most 60 s; the site re-reads the feed every minute and the changelog and buttons every five. `/download/beta` redirects to the versioned DMG, never the latest-beta copy, so it can't hand out a stale one.
 - **A bad beta shipped**: never delete or rewrite it. Fix forward: merge a `fix:` (or `revert:`), then run Release; the next beta is offered to every install.

@@ -23,7 +23,7 @@ The rules block holds the person's preferences. Use them when you set `priority`
 2. `#platform @joão: could you review https://github.com/o/a/pull/212 when you have a minute? Needed for Thursday's release.` → `P1`, `request`, expectsReply. Refs: `{kind: "pr", ref: "o/a#212"}`. Deadline: the Thursday when the text gives a date, else `null`.
 3. DM `@ana: standup at 10 or 10:30 tomorrow?` → `P1`, `question`, expectsReply. Draft: "10:30 works for me."
 4. `#eng @here: the staging DB will be down 20 min at noon` → `P2`, `fyi`, no reply expected.
-5. `#luna-tui @sam: how do I link the board to a repo?`, with the earlier message `@lee: :setup <path> on the board does it` → `P3`, `question`, no reply expected. Why: "lee already answered".
+5. `#luna @sam: how do I link the board to a repo?`, with the earlier message `@lee: :setup <path> on the board does it` → `P3`, `question`, no reply expected. Why: "lee already answered".
 6. `#random @marta: congrats on the launch 🎉` → `P3`, `social`, no reply expected.
 7. `#deploys (app): deploy of api v2.3 finished` → `P3`, `automated`, no reply expected.
 8. `#data @platform-team: we need to pick between Postgres and ClickHouse for the events table by Friday; thoughts?` → `P1`, `decision`, expectsReply. Deadline: that Friday when the text gives a date. Summary: "pick Postgres or ClickHouse for events by Friday".

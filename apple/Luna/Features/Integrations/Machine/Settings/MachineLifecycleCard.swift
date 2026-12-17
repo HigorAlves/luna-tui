@@ -4,7 +4,7 @@ import LunaDesign
 import AppKit
 import BuddyEngine
 
-/// "Runs on this Mac": the luna-tui folder, then Start, Stop and Update, each
+/// "Runs on this Mac": the Luna repository folder, then Start, Stop and Update, each
 /// with the exact command it runs; under them the last command's output, dark
 /// as Shell draws it.
 struct MachineLifecycleCard: View {
@@ -41,7 +41,7 @@ struct MachineLifecycleCard: View {
     }
 
     private var folderRow: some View {
-        ChatSettingsRow("luna-tui folder", hint: "Holds its Makefile", top: refused != nil || lifecycle.problem != nil) {
+        ChatSettingsRow("Luna repository", hint: "Holds its Makefile", top: refused != nil || lifecycle.problem != nil) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(lifecycle.folder.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "Not chosen")
                     .font(.system(size: 12, design: lifecycle.folder == nil ? .default : .monospaced))
@@ -53,7 +53,7 @@ struct MachineLifecycleCard: View {
             }
             Spacer(minLength: 8)
             Button("Choose…", action: choose).buttonStyle(InspectorButtonStyle(tone: .grey)).disabled(!lifecycle.canChoose)
-                .help(lifecycle.canChoose ? "Choose the luna-tui folder" : "Off: a command is under way")
+                .help(lifecycle.canChoose ? "Choose the Luna repository folder" : "Off: a command is under way")
         }
     }
 
@@ -63,7 +63,7 @@ struct MachineLifecycleCard: View {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.prompt = "Choose"
-        panel.message = "The luna-tui folder: its Makefile starts and stops the Harness."
+        panel.message = "The Luna repository folder: its Makefile starts and stops the Harness."
         panel.directoryURL = lifecycle.folder
         guard panel.runModal() == .OK, let url = panel.url else { return }
         refused = lifecycle.choose(url)

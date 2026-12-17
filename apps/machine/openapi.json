@@ -3,7 +3,7 @@
   "info": {
     "title": "Luna machine API",
     "version": "1",
-    "description": "The machine's HTTP API: what the Luna TUI board, Luna Notch and scripts call. Every route but `/openapi.json` and `/docs` needs the machine's token: press **Authorize** and paste it (`MACHINE_API_TOKEN`, else `~/.config/hardness/machine-api-token`).\n\nLive updates come from `GET /events` (Server-Sent Events). Errors are `{ error, message }` with a stable `error` code."
+    "description": "The machine's HTTP API: what Luna, the macOS app, and scripts call. Every route but `/openapi.json` and `/docs` needs the machine's token: press **Authorize** and paste it (`MACHINE_API_TOKEN`, else `~/.config/hardness/machine-api-token`).\n\nLive updates come from `GET /events` (Server-Sent Events). Errors are `{ error, message }` with a stable `error` code."
   },
   "servers": [
     {

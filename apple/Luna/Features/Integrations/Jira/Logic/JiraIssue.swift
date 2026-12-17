@@ -16,7 +16,7 @@ struct JiraComment: Equatable, Sendable {
     var created: String
 }
 
-/// An issue as Luna reads it, luna-tui's shape: the description and the
+/// An issue as Luna reads it, the machine's shape: the description and the
 /// comments as markdown. Held in memory while shown, never stored; a board
 /// ticket keeps only its `JiraLink`.
 struct JiraIssue: Identifiable, Equatable, Sendable {
@@ -61,7 +61,7 @@ struct JiraAccount: Codable, Equatable, Sendable {
     var timeZone: String?
 }
 
-/// Jira's keys, luna-tui's rules: PLAT-412 is a project key, a dash and a number.
+/// Jira's keys, the machine's rules: PLAT-412 is a project key, a dash and a number.
 enum JiraKey {
     /// A key as a whole: `PLAT-412`, never `plat-412` or `PLAT`.
     static func isValid(_ key: String) -> Bool {

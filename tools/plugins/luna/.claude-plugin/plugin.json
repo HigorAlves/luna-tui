@@ -3,7 +3,7 @@
   "version": "0.6.1",
   "description": "Connects Claude Code to Luna, the notch companion for macOS: approve, answer and send prompts to this session from the notch.",
   "author": { "name": "Higor Alves", "url": "https://github.com/HigorAlves" },
-  "homepage": "https://github.com/HigorAlves/luna-tui",
-  "repository": "https://github.com/HigorAlves/luna-tui",
+  "homepage": "https://github.com/HigorAlves/luna",
+  "repository": "https://github.com/HigorAlves/luna",
   "license": "PolyForm-Shield-1.0.0"
 }

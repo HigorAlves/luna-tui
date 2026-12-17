@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Tests tab as luna-tui's Tests section draws it: the plan's scenarios grouped by the criterion each proves, with what verifying
+/// The Tests tab: the plan's scenarios grouped by the criterion each proves, with what verifying
 /// said of each. Read-only. Pure; before any verdict exists every case is pending.
 public struct TestsPage: Equatable, Sendable {
     public struct Case: Equatable, Sendable, Identifiable {

@@ -61,7 +61,7 @@ struct JiraProjectSettings: Equatable, Sendable {
     }
 }
 
-/// A branch named from its issue, luna-tui's rules: `{type}`, `{key}`,
+/// A branch named from its issue, the machine's rules: `{type}`, `{key}`,
 /// `{slug}`, `{route}`, `{id}`; a pattern must carry `{key}` or `{id}`, so
 /// two tickets never share one.
 enum JiraBranch {
@@ -120,7 +120,7 @@ enum JiraBranch {
 extension JiraBranch {
 
     /// The branch a linked ticket's work is named for, from its project's
-    /// pattern (`JiraBranch.name`), luna-tui's: a name another branch already
+    /// pattern (`JiraBranch.name`), the machine's: a name another branch already
     /// has gets `-{id}` (the ticket's first eight). Nil for a ticket with no
     /// issue, or a pattern that can't be used.
     nonisolated static func name(for task: BoardTask, pattern: String, existing: [String] = []) -> String? {

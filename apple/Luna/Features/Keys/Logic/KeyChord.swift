@@ -4,7 +4,7 @@ import Foundation
 /// of second keys shows yet. The delay is the caller's one-shot, named by a
 /// token so one that outlives its prefix shows nothing.
 struct KeyChord: Hashable, Sendable {
-    /// luna-tui's `WHICH_KEY_DELAY`.
+    /// How long a prefix waits before its keys show.
     static let delay: Duration = .milliseconds(400)
 
     enum Step: Hashable, Sendable {

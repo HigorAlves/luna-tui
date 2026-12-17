@@ -95,7 +95,7 @@ function repo() {
     return git('rev-parse', 'HEAD')
   }
   git('init', '-q', '-b', 'main')
-  git('remote', 'add', 'origin', 'https://github.com/HigorAlves/luna-tui.git')
+  git('remote', 'add', 'origin', 'https://github.com/HigorAlves/luna.git')
   return { dir, env, git, commit }
 }
 

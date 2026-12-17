@@ -5,7 +5,7 @@ import LunaMachine
 import Observation
 
 // MARK: - MachineLifecycle
-// Start, Stop and Update of a machine on this Mac, by luna-tui's own Makefile:
+// Start, Stop and Update of a machine on this Mac, by the repo's own Makefile:
 // each only from the user's click in Settings → Luna machine, exactly the
 // command shown, in the folder the user chose. Stop and Update say what runs
 // there first and ask, and so does Start when something answers. Nothing here
@@ -27,7 +27,7 @@ enum MachineCommand: CaseIterable, Equatable, Sendable {
     }
 }
 
-/// Whether a folder is luna-tui's, and where its machine answers. Pure but for the reads.
+/// Whether a folder is the machine's checkout, and where its machine answers. Pure but for the reads.
 enum MachineFolder {
     /// Why it isn't, as an "Off" reason; nil when it is.
     nonisolated static func problem(_ folder: URL) -> String? {
@@ -151,7 +151,7 @@ final class MachineLifecycle {
         var state: State
     }
 
-    /// The luna-tui folder, as chosen; `problem` when it isn't one any more.
+    /// The Luna repository folder, as chosen; `problem` when it isn't one any more.
     private(set) var folder: URL?
     private(set) var problem: String?
     private(set) var hasUpdate = false
@@ -227,12 +227,12 @@ final class MachineLifecycle {
     /// Not under a command, nor under a question about one: its answer is this folder's.
     var canChoose: Bool { !isRunning && asking == nil && !isProbing }
 
-    /// Takes a folder if it is luna-tui's; answers why not.
+    /// Takes a folder if it is the machine's checkout; answers why not.
     func choose(_ url: URL) -> String? {
         guard canChoose else { return "Off: a command is under way." }
         if let problem = MachineFolder.problem(url) {
             let words = MachineFolder.sentence(problem)
-            return problem.hasPrefix("that folder") ? words.dropLast() + ": choose the luna-tui folder." : words
+            return problem.hasPrefix("that folder") ? words.dropLast() + ": choose the Luna repository folder." : words
         }
         folder = url
         defaults?.set(url.path, forKey: Preference.machineFolder.rawValue)
@@ -243,7 +243,7 @@ final class MachineLifecycle {
     /// Why a command can't run now, as its row says it; nil when it can.
     func off(_ command: MachineCommand) -> String? {
         if isRunning, let now = self.command { return isCancelling ? "Off: cancelling" : "Off: \(now.line) is running" }
-        guard folder != nil else { return "Off: choose the luna-tui folder first" }
+        guard folder != nil else { return "Off: choose the Luna repository folder first" }
         if let problem { return "Off: " + problem }
         if command == .update, !hasUpdate { return "Off: no update target yet" }
         return nil

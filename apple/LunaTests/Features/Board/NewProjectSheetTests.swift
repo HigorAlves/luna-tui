@@ -16,7 +16,7 @@ struct NewProjectSheetTests {
     }
 
     @Test func theFirstPickIsTheCurrentFolderWhenListedElseTheFirst() {
-        let repos = [repo("/d/luna-notch"), repo("/d/luna-tui"), repo("/d/site")]
+        let repos = [repo("/d/luna-notch"), repo("/d/luna"), repo("/d/site")]
         #expect(NewProjectSheet.firstPick(repos, current: nil) == "/d/luna-notch")
         #expect(NewProjectSheet.firstPick(repos, current: URL(fileURLWithPath: "/d/site/")) == "/d/site")
         #expect(NewProjectSheet.firstPick(repos, current: URL(fileURLWithPath: "/elsewhere")) == "/d/luna-notch")
@@ -24,7 +24,7 @@ struct NewProjectSheetTests {
     }
 
     @Test func theWordsAreOpening() {
-        #expect(NewProjectSheet.action("luna-tui") == "Open luna-tui")
+        #expect(NewProjectSheet.action("luna") == "Open luna")
         #expect(NewProjectSheet.action(nil) == "Open")
     }
 
@@ -35,8 +35,8 @@ struct NewProjectSheetTests {
         let before = store.board.projects.count
         let downloads = NewProjectSheet.open(URL(fileURLWithPath: "/Users/me/Downloads"), in: store)
         #expect(downloads.project == nil && downloads.folder.path == "/Users/me/Downloads")
-        let repo = NewProjectSheet.open(URL(fileURLWithPath: "/d/luna-tui"), in: store)
-        #expect(repo.project == nil && repo.folder.path == "/d/luna-tui", "a project is added in Settings → Machine → Projects, never here")
+        let repo = NewProjectSheet.open(URL(fileURLWithPath: "/d/luna"), in: store)
+        #expect(repo.project == nil && repo.folder.path == "/d/luna", "a project is added in Settings → Machine → Projects, never here")
         let known = NewProjectSheet.open(URL(fileURLWithPath: "/d/luna-notch/"), in: store)
         #expect(known.project == existing.id && known.folder.path == "/d/luna-notch", "a folder already a project is that project")
         #expect(store.board.projects.count == before, "the board is not changed by a session's folder")

@@ -18,7 +18,7 @@ afterAll(async () => {
 });
 beforeEach(() => emptyPlanner(db));
 
-const REPOS = ["github.com/HigorAlves/Foundry", "github.com/HigorAlves/luna-notch", "github.com/HigorAlves/luna-tui", "github.com/HigorAlves/tui-harness", "github.com/HigorAlves/orc"];
+const REPOS = ["github.com/HigorAlves/Foundry", "github.com/HigorAlves/luna-notch", "github.com/HigorAlves/luna", "github.com/HigorAlves/tui-harness", "github.com/HigorAlves/orc"];
 const SIZES = [160, 90, 60, 50, 45];
 
 /** Tickets as the machine made them before the rule: a repository and no project. */

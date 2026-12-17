@@ -189,13 +189,13 @@ describe("sandboxArgs", () => {
   });
 
   it("names a repo's cache volume after the repo, safely", () => {
-    expect(cacheVolumeFor("/r/luna-tui")).toBe("hardness-cache-luna-tui");
+    expect(cacheVolumeFor("/r/luna")).toBe("hardness-cache-luna");
     expect(cacheVolumeFor("/r/My App.v2/")).toBe("hardness-cache-my-app-v2");
   });
 
   it("splits the cache volume by trust: an untrusted card gets its own", () => {
-    expect(cacheVolumeFor("/r/luna-tui", "untrusted")).toBe("hardness-cache-luna-tui-untrusted");
-    expect(cacheVolumeFor("/r/luna-tui", "trusted")).toBe("hardness-cache-luna-tui");
+    expect(cacheVolumeFor("/r/luna", "untrusted")).toBe("hardness-cache-luna-untrusted");
+    expect(cacheVolumeFor("/r/luna", "trusted")).toBe("hardness-cache-luna");
   });
 
   it("takes the process limit from the size, and adds --runtime only when it names one", () => {

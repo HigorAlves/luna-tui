@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import LunaMachine
 
-/// A plan after its approval: everything the gate held stays readable, as luna-tui's Plan page shows it.
+/// A plan after its approval: everything the gate held stays readable, as luna's Plan page shows it.
 struct ApprovedPlanTests {
     private static let requested: WireValue = [
         "brief": "Keep the row after a reload.", "lane": "full", "laneNote": "touches the store",

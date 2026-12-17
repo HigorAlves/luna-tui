@@ -15,7 +15,7 @@ The Luna machine (Labs): the connection, its GitHub reads, and the Harness windo
 - `JiraPicks.swift` — what a project's Jira tab picks from: the sites, each repo's Jira, the site's projects, the project's statuses
 - `MachineInboxDomain.swift`
 - `MachineJiraDomain.swift`
-- `MachineLifecycle.swift` — Start, Stop, Update by luna-tui's Makefile, direct build
+- `MachineLifecycle.swift` — Start, Stop, Update by luna's Makefile, direct build
 - `MachineOpsDomain.swift` — Harness mode's reads, writes and jobs: only while the mode shows
 - `MachinePanes.swift`
 - `MachineProcessRunner.swift`
@@ -83,7 +83,7 @@ Each block is the old Map entry that described this area; a name in it may now s
     Services/Integrations/Machine/ MachineConnection (the one connection to the Luna machine while a domain is on: /events, resumed by seq, then
                                 each domain's reads once it is ready, backoff, watchdog, sleep heard) + MachineDomain (what a domain is) +
                                 MachineTokens (the address kept, the token each request sends) + MachineSettings (what its pane keeps and asks) +
-                                MachineLifecycle (Start, Stop, Update by luna-tui's Makefile, direct build) + MachineGitHubDomain (GitHub: its lists, PR tasks and their gates) + MachineGitHub (its PRs as GitHubSnapshot, `MachinePullFacts`, its
+                                MachineLifecycle (Start, Stop, Update by luna's Makefile, direct build) + MachineGitHubDomain (GitHub: its lists, PR tasks and their gates) + MachineGitHub (its PRs as GitHubSnapshot, `MachinePullFacts`, its
                                 activity as the buddy's events) — docs/notch/MACHINE.md; MachineRepoPick (which account a repository goes to on the machine); MachineDomains (every domain on the one connection) +
                                 MachineDomainStore (what one is made of) + Machine{Tickets,Inbox,Jira,Slack,Ops}Domain (each read while a machine is set up) +
                                 MachineOpsDomain (Harness mode's reads, writes and jobs: only while the mode shows) + MachineWindow (what the

@@ -33,7 +33,7 @@ struct KeyChordTests {
         #expect(chord.showsStrip)
         _ = chord.take(KeyInput(KeyStroke("g")), in: table)
         #expect(!chord.showsStrip && chord.prefix == nil, "the second key ends it")
-        #expect(KeyChord.delay == .milliseconds(400), "luna-tui's WHICH_KEY_DELAY")
+        #expect(KeyChord.delay == .milliseconds(400), "luna's WHICH_KEY_DELAY")
     }
 
     @Test func escOrAnUnknownKeyClearsItAndRunsNothing() {

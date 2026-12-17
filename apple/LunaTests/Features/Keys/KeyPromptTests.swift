@@ -125,13 +125,13 @@ struct KeyPromptTests {
     }
 
     @Test func aFilteredListNarrowsAndItsLettersAreTyped() {
-        let repos = ["acme/luna-notch", "acme/luna-tui", "acme/site"].map { KeyPrompt.Option(id: $0, title: $0) }
+        let repos = ["acme/luna-notch", "acme/luna", "acme/site"].map { KeyPrompt.Option(id: $0, title: $0) }
         var p = prompt(.yOrReturn, .pick(.init(options: repos, search: .filter("Repository"))))
         #expect(p.hasField)
         p.text = "LUNA"
-        #expect(p.shownOptions.map(\.id) == ["acme/luna-notch", "acme/luna-tui"])
+        #expect(p.shownOptions.map(\.id) == ["acme/luna-notch", "acme/luna"])
         for k in ["down", "j", "1"] { #expect(p.take(key(k)) == .stay) }
-        #expect(p.take(key("enter")) == .answered(.pick("acme/luna-tui")))
+        #expect(p.take(key("enter")) == .answered(.pick("acme/luna")))
         p.text = "nope"
         #expect(p.take(key("enter")) == .stay && p.problem == "Nothing to pick")
         #expect(told.queries.isEmpty, "a filter asks nobody")

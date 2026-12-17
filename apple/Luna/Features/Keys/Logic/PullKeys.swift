@@ -1,6 +1,6 @@
 import Foundation
 
-/// Git's keys: luna-tui's Pulls, as data. Merge and Close ask, and only y answers.
+/// Git's keys, as data. Merge and Close ask, and only y answers.
 enum PullKeys: KeySurface {
     enum Action: CaseIterable, Hashable, Sendable {
         case merge, fixCI, review, threads, close, open, clone

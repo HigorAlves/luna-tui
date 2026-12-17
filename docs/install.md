@@ -30,8 +30,8 @@ It walks a fresh Mac through everything below, one step at a time. Every step is
 **In Claude Code**, the `luna-setup` plugin sets up a repo with you. It writes the checks, the services, the app start for the browser check, and the hosts that the sandbox can reach. It proves each check in the machine's sandbox. Then it opens the file as a PR: the machine imports it the first time it sees the repository. Install the plugin once. Then ask Claude in any repo to set up Luna:
 
 ```sh
-claude plugin marketplace add HigorAlves/luna-tui      # or the path of your Luna checkout
-claude plugin install luna-setup@luna-tui
+claude plugin marketplace add HigorAlves/luna      # or the path of your Luna checkout
+claude plugin install luna-setup@luna
 ```
 
 `:setup <repo>` proves only checks and services. The skill also finds the app start and the egress hosts.

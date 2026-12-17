@@ -15,8 +15,8 @@ final class TestTemporaries: @unchecked Sendable {
     /// Defaults held in memory: a suite's domain, written and removed, still leaves its file in ~/Library/Preferences.
     func defaults() -> UserDefaults { MemoryDefaults() }
 
-    /// A folder that passes for luna-tui's, unless told otherwise.
-    func machineFolder(makefile: String? = "up: ## Start\n\t@pnpm start\ndown:\n\t@pnpm stop\n", machine: Bool = true, named: String = "luna-tui") throws -> URL {
+    /// A folder that passes for luna's, unless told otherwise.
+    func machineFolder(makefile: String? = "up: ## Start\n\t@pnpm start\ndown:\n\t@pnpm stop\n", machine: Bool = true, named: String = "luna") throws -> URL {
         let url = try folder().appending(path: named, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: url.appending(path: machine ? "apps/machine" : "apps"), withIntermediateDirectories: true)
         if let makefile { try makefile.write(to: url.appending(path: "Makefile"), atomically: true, encoding: .utf8) }

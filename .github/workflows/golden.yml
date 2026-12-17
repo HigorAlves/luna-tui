@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       luna_ref:
-        description: "luna-tui ref to run the matrix on (default: the branch this was dispatched from)"
+        description: "luna ref to run the matrix on (default: the branch this was dispatched from)"
         required: false
         default: ""
 

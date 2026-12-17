@@ -45,8 +45,7 @@ struct PaletteProblem: Error, Hashable, Sendable {
     init(_ message: String) { self.message = message }
 }
 
-/// The `:` palette's commands, as luna-tui has them, minus quit, the foreman
-/// and the plan chat. What a name means lives here; what it does is the
+/// The `:` palette's commands. What a name means lives here; what it does is the
 /// surface's, through the same paths its keys take.
 enum PaletteCommands {
     struct Entry: Hashable, Sendable {
@@ -173,7 +172,7 @@ enum PaletteCommands {
         case "audit":
             return rest.isEmpty ? .failure(.init("audit takes a QA target, e.g. :audit staging")) : .success(.design(.audit(rest)))
         case "report": return .success(.report)
-        case "setup": return rest.isEmpty ? .failure(.init("setup takes a repository, e.g. :setup luna-tui")) : .success(.setup(rest))
+        case "setup": return rest.isEmpty ? .failure(.init("setup takes a repository, e.g. :setup luna")) : .success(.setup(rest))
         case "slots":
             guard let n = Int(rest), n >= 1 else { return .failure(.init("slots takes a number, e.g. :slots 3")) }
             return .success(.slots(n))

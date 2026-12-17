@@ -164,7 +164,7 @@ struct GitHubPullRequest: Identifiable, Equatable, Sendable {
         return mergeStateAllows(checks: checks)
     }
 
-    /// luna-tui's `readyToMerge`: GitHub's merge state decides. CLEAN and
+    /// The machine's `readyToMerge`: GitHub's merge state decides. CLEAN and
     /// HAS_HOOKS are ready, UNSTABLE (a check that is not required is red) is
     /// ready unless something still runs. Only while GitHub has not said
     /// (UNKNOWN, as in a pull request built without it) does its stand-in
@@ -266,7 +266,7 @@ struct MachineReader: Equatable, Identifiable, Sendable {
 }
 
 /// One check on a pull request's head commit: a CheckRun or a commit
-/// status, read the way luna-tui reads it.
+/// status, read the way luna reads it.
 struct GitHubCheck: Identifiable, Equatable, Sendable {
     enum Verdict: Equatable, Sendable { case passed, failed, pending }
 
@@ -333,7 +333,7 @@ struct GitChecks: Equatable, Sendable {
     /// Every check was read; when false, the rollup's word stands in for the rest.
     var complete: Bool = true
 
-    /// luna-tui's `summarizeChecks`: any red is failure, else any still
+    /// The machine's `summarizeChecks`: any red is failure, else any still
     /// running is pending; `none` when there are no checks at all.
     nonisolated static func summarize(_ checks: [GitHubCheck]) -> GitChecks {
         let failed = checks.filter { $0.verdict == .failed }
@@ -367,7 +367,7 @@ struct GitChecks: Equatable, Sendable {
 
 /// A GitHub login as Luna writes it.
 enum GitHubLogin {
-    /// luna-tui's word for an account that was deleted.
+    /// The machine's word for an account that was deleted.
     nonisolated static let ghost = "ghost"
 
     /// The login, or "ghost" when GitHub sent none.

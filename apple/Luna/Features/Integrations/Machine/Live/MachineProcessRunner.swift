@@ -9,7 +9,7 @@ enum MachineRunEvent: Equatable, Sendable {
     case failed(String)
 }
 
-/// Runs a command in luna-tui's folder, saying what it says.
+/// Runs a command in the machine's checkout, saying what it says.
 @MainActor
 protocol MachineCommandRunner: AnyObject {
     /// `check` looks at the folder once more as the process is about to start; why not, when not.

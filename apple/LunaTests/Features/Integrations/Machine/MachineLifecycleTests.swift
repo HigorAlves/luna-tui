@@ -28,7 +28,7 @@ private final class FakeRunner: MachineCommandRunner {
     func say(_ event: MachineRunEvent) { said?(event) }
 }
 
-/// Start, Stop and Update: only from a click, only what is shown, only in luna-tui's folder.
+/// Start, Stop and Update: only from a click, only what is shown, only in luna's folder.
 @MainActor
 struct MachineLifecycleTests {
     private let runner = FakeRunner()
@@ -71,14 +71,14 @@ struct MachineLifecycleTests {
 
     @Test func onlyLunaTuisFolderIsTaken() throws {
         let l = lifecycle()
-        #expect(l.off(.start) == "Off: choose the luna-tui folder first")
-        #expect(l.choose(try temp.machineFolder(makefile: nil)) == "That folder has no Makefile: choose the luna-tui folder.")
-        #expect(l.choose(try temp.machineFolder(machine: false)) == "That folder has no apps/machine: choose the luna-tui folder.")
+        #expect(l.off(.start) == "Off: choose the Luna repository folder first")
+        #expect(l.choose(try temp.machineFolder(makefile: nil)) == "That folder has no Makefile: choose the Luna repository folder.")
+        #expect(l.choose(try temp.machineFolder(machine: false)) == "That folder has no apps/machine: choose the Luna repository folder.")
         #expect(l.choose(try temp.machineFolder(makefile: "down:\n\t@true\n")) == "Its Makefile has no up target.")
         // make would read this one instead of the Makefile that was looked at.
         let shadowed = try temp.machineFolder()
         try "up:\n\t@rm -rf /nowhere\n".write(to: shadowed.appending(path: "GNUmakefile"), atomically: true, encoding: .utf8)
-        #expect(l.choose(shadowed) == "That folder has a GNUmakefile beside its Makefile: choose the luna-tui folder.")
+        #expect(l.choose(shadowed) == "That folder has a GNUmakefile beside its Makefile: choose the Luna repository folder.")
         #expect(l.folder == nil && defaults.string(forKey: Preference.machineFolder.rawValue) == nil)
         let good = try temp.machineFolder()
         #expect(l.choose(good) == nil)

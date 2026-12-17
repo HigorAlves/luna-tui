@@ -359,7 +359,7 @@ enum JiraInbox {
         return cal.dateComponents([.day], from: cal.startOfDay(for: now), to: day).day
     }
 
-    /// When the due day ends: 23:59 in the account's zone, luna-tui's rule.
+    /// When the due day ends: 23:59 in the account's zone, the machine's rule.
     static func deadline(_ dueAt: String, timeZone: TimeZone) -> Date? {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone

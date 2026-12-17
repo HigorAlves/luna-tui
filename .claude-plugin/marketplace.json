@@ -1,12 +1,17 @@
 {
-  "name": "luna-tui",
+  "name": "luna",
   "owner": {
     "name": "Higor Alves"
   },
   "metadata": {
-    "description": "Claude Code plugins for working with the Luna machine."
+    "description": "Claude Code plugins for Luna: the notch app's mod, and the setup of a repository for the Luna machine."
   },
   "plugins": [
+    {
+      "name": "luna",
+      "source": "./tools/plugins/luna",
+      "description": "Connects Claude Code to Luna: approve, answer and send prompts to this session from the notch."
+    },
     {
       "name": "luna-setup",
       "source": "./tools/plugins/luna-setup",

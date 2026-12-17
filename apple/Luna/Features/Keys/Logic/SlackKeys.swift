@@ -1,8 +1,8 @@
 import Foundation
 import LunaMachine
 
-/// The Inbox's Slack tab while the Luna machine reads Slack: luna-tui's Slack
-/// keys, as data. Off, the tab has `InboxChat.Key`, which Teams keeps. None
+/// The Inbox's Slack tab while the Luna machine reads Slack: its keys, as
+/// data. Off, the tab has `InboxChat.Key`, which Teams keeps. None
 /// sends: r and N fill the box, whose own press sends.
 enum SlackKeys: KeySurface {
     enum Action: CaseIterable, Hashable, Sendable {

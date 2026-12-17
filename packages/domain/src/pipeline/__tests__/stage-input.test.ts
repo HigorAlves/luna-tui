@@ -542,7 +542,7 @@ describe("buildContextPackInput: every context a pack is given reaches its input
     const { buildContextPackInput } = await import("../stage-input.ts");
     for (const [pack, { key }] of Object.entries(CONTEXT_OF)) {
       if (key === "slack" || key === "jira") continue; // these two have their own builders, tested above
-      const marker = { marker: `ctx-${pack}`, title: "t", key: "K-1", description: "d", brief: "b", origin: { title: "o" }, incident: { title: "i" }, pr: { title: "p" }, thread: [], channel: { id: "C1", kind: "channel" }, repo: { name: "luna-tui", path: "/p" } };
+      const marker = { marker: `ctx-${pack}`, title: "t", key: "K-1", description: "d", brief: "b", origin: { title: "o" }, incident: { title: "i" }, pr: { title: "p" }, thread: [], channel: { id: "C1", kind: "channel" }, repo: { name: "luna", path: "/p" } };
       const input = buildContextPackInput(pack as never, { [key]: marker } as never);
       expect((input.context as Record<string, unknown>)[key], `${pack}: context.${key}`).toEqual(marker);
     }

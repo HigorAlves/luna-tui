@@ -8,7 +8,7 @@
 
 <img src="readme/hello-luna.gif" width="640" alt="Luna rising like a moon over a starry island, waving hi">
 
-[![App](https://github.com/HigorAlves/luna-tui/actions/workflows/app.yml/badge.svg)](https://github.com/HigorAlves/luna-tui/actions/workflows/app.yml) ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-black?logo=apple) ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue) ![GitHub stars](https://img.shields.io/github/stars/HigorAlves/luna-tui?style=social)
+[![App](https://github.com/HigorAlves/luna/actions/workflows/app.yml/badge.svg)](https://github.com/HigorAlves/luna/actions/workflows/app.yml) ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-black?logo=apple) ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue) ![GitHub stars](https://img.shields.io/github/stars/HigorAlves/luna?style=social)
 
 **[Get the beta](#get-luna) · [See it live](https://luna-sigma-nine.vercel.app/)**
 
@@ -71,11 +71,11 @@ Drop a file on the notch; each buddy takes it its own way (Miso sits in it: if i
 
 ## Get Luna
 
-1. **Download the beta** from [luna-sigma-nine.vercel.app/download/beta](https://luna-sigma-nine.vercel.app/download/beta): a disk image notarized by Apple. Open it, drag **Luna.app** to Applications, open. It updates itself after that (Settings → General → Updates, or **Check for Updates…** in the menu). Every beta is on the [changelog](https://luna-sigma-nine.vercel.app/changelog); collaborators also find each one on the repo's [releases page](https://github.com/HigorAlves/luna-tui/releases). Or build it:
+1. **Download the beta** from [luna-sigma-nine.vercel.app/download/beta](https://luna-sigma-nine.vercel.app/download/beta): a disk image notarized by Apple. Open it, drag **Luna.app** to Applications, open. It updates itself after that (Settings → General → Updates, or **Check for Updates…** in the menu). Every beta is on the [changelog](https://luna-sigma-nine.vercel.app/changelog); collaborators also find each one on the repo's [releases page](https://github.com/HigorAlves/luna/releases). Or build it:
 
    ```bash
    brew install xcodegen
-   git clone https://github.com/HigorAlves/luna-tui.git && cd luna-tui
+   git clone https://github.com/HigorAlves/luna.git && cd luna
    make app-run                       # or: make app-generate && open apple/Luna.xcodeproj
    ```
 
@@ -97,7 +97,7 @@ Good first changes:
 
 - **An integration**: one poller under `apple/Luna/Features/Integrations/` turning a service's API into Home's *Up next*. Vercel's is the shortest.
 - **A buddy's take on an emote** in `apple/Packages/BuddyEngine/Sources/BuddyEngine/Buddies/`, or a greeting or file drop in `apple/Packages/BuddyEngine/Sources/BuddyEngine/Moments/`, each ported from its study.
-- **An issue**: [a bug](https://github.com/HigorAlves/luna-tui/issues/new?template=bug.yml) with repro steps, [an idea](https://github.com/HigorAlves/luna-tui/issues/new?template=idea.yml) for your buddy, or anything labelled [good first issue](https://github.com/HigorAlves/luna-tui/labels/good%20first%20issue) or [help wanted](https://github.com/HigorAlves/luna-tui/labels/help%20wanted).
+- **An issue**: [a bug](https://github.com/HigorAlves/luna/issues/new?template=bug.yml) with repro steps, [an idea](https://github.com/HigorAlves/luna/issues/new?template=idea.yml) for your buddy, or anything labelled [good first issue](https://github.com/HigorAlves/luna/labels/good%20first%20issue) or [help wanted](https://github.com/HigorAlves/luna/labels/help%20wanted).
 
 Before a PR — tests, plus the mod's checks if you touched it:
 

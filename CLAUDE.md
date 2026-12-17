@@ -1,4 +1,4 @@
-# Luna TUI: rules for agents working in this repo
+# Luna: rules for agents working in this repo
 
 ## Every model call goes through a pack, an engine and a native runtime
 

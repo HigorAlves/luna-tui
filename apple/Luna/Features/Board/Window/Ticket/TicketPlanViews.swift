@@ -325,7 +325,7 @@ struct TicketPlanView: View {
     }
 }
 
-/// The Tests tab as luna-tui draws it: "N cases over M criteria · verifying x/y", the scenarios under the criterion each proves, each with
+/// The Tests tab: "N cases over M criteria · verifying x/y", the scenarios under the criterion each proves, each with
 /// what verifying said. Read-only.
 struct TicketCasesView: View {
     let page: TestsPage

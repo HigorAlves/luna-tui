@@ -2,8 +2,8 @@ import SwiftUI
 import LunaDesign
 
 /// A pull request's actions (right-click or ⌘K on a row), as the study draws
-/// them: every action listed, the ones that can't run greyed with why, as
-/// luna-tui does; Merge and Close set apart under a divider; each with its key.
+/// them: every action listed, the ones that can't run greyed with why;
+/// Merge and Close set apart under a divider; each with its key.
 /// The reasons are GitHub's as last read, and the foot says when that was.
 struct GitActionMenu: View {
     let pull: GitPull

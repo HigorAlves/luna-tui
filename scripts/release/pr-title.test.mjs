@@ -60,7 +60,7 @@ test('the CLI reads PR_TITLE and names the types and the guide when it fails', (
 // The failing check sends people to the guide: it must be a file on main, and
 // the anchor one of its headings (GitHub's slug: lowercase, spaces to dashes).
 test('the guide link resolves to docs/notch/RELEASING.md and its PR titles section', () => {
-  const m = GUIDE.match(/^https:\/\/github\.com\/HigorAlves\/luna-tui\/blob\/main\/(?<path>[^#]+)#(?<anchor>[a-z0-9-]+)$/)
+  const m = GUIDE.match(/^https:\/\/github\.com\/HigorAlves\/luna\/blob\/main\/(?<path>[^#]+)#(?<anchor>[a-z0-9-]+)$/)
   assert.ok(m, GUIDE)
   assert.equal(m.groups.path, 'docs/notch/RELEASING.md')
   const file = new URL(`../../${m.groups.path}`, import.meta.url)

@@ -1,7 +1,6 @@
 import Foundation
 
-// The machine's GitHub shapes, as `GET /openapi.json` says them (luna-tui
-// packages/contracts/src/github.ts). Field names are the wire's.
+// The machine's GitHub shapes, as `GET /openapi.json` says them (packages/contracts/src/github.ts). Field names are the wire's.
 
 /// Where a PR sits for you; the machine decides it.
 public enum PrSplit: String, LenientEnum {

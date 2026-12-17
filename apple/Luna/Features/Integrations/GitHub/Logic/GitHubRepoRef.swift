@@ -28,7 +28,7 @@ struct GitHubRepoRef: Hashable, Sendable {
     }
 
     var nameWithOwner: String { "\(owner)/\(name)" }
-    /// "github.com/acme-corp/luna-tui", lowercased.
+    /// "github.com/acme-corp/luna", lowercased.
     var key: String { "\(host)/\(owner)/\(name)".lowercased() }
 
     /// A remote's url, ssh (`git@host:o/r.git`, `ssh://git@host:22/o/r`) or https.

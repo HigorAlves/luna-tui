@@ -55,7 +55,7 @@ enum SlackStudy {
         let dm = SlackChannel(id: "D1", name: "João Rocha", kind: .dm)
         var rows = [
             mika,
-            item(now, dm, joao, "Can you review luna-tui #87 today?", minutesAgo: 34, .p1, why: "a DM from João · João is a VIP"),
+            item(now, dm, joao, "Can you review luna #87 today?", minutesAgo: 34, .p1, why: "a DM from João · João is a VIP"),
             item(now, feedback, ana, "Idea: the buddy could react to merged PRs", minutesAgo: 19, .p2, why: "Ana mentioned you"),
             item(now, releases, rafa, "I'll send the DMG notarization logs tonight", minutesAgo: 150, .p2, why: "Rafa mentioned you",
                  thread: true, replied: true),

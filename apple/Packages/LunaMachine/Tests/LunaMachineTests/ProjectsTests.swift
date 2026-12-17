@@ -573,7 +573,7 @@ private func apply(_ patch: [String: WireValue], to target: [String: WireValue])
 }
 
 /// The packs a repository may set an engine, effort or limits for are the machine's own list. To refresh the
-/// fixture, in luna-tui's `packages/contracts`:
+/// fixture, in luna's `packages/contracts`:
 /// `node --experimental-strip-types -e 'import("./src/packs.ts").then(m=>console.log(JSON.stringify({packs:Object.entries(m.PACKS).filter(([,p])=>p.kind!=="decision").map(([id])=>id)},null,1)))' > <this folder>/Fixtures/packs.json`
 @Suite struct PackListTests {
     @Test func lunasPacksAreTheMachinesNonDecisionPacks() throws {

@@ -54,7 +54,7 @@ struct GitSnapshot {
         let reviews = [
             pr("pandacode", 212, "Warm agents keep their MCP host between turns", author: "mkato", branch: "feat/warm-mcp", hoursAgo: 72,
                checks: green5, review: .required, mergeState: "BLOCKED"),
-            pr("luna-tui", 87, "Board: Slack digest skips muted channels", author: "j-rocha", hoursAgo: 5,
+            pr("luna", 87, "Board: Slack digest skips muted channels", author: "j-rocha", hoursAgo: 5,
                checks: [run("build", nil), run("test", "SUCCESS")], review: .required, mergeState: "BLOCKED"),
         ]
         return GitHubSnapshot(login: me, myPullRequests: mine, myPullRequestCount: mine.count,
@@ -76,7 +76,7 @@ struct GitSnapshot {
         store.editProject(p.id) { $0.prefix = "PAN"; $0.hue = 2 }
         let notch = store.addProject(named: "luna-notch")
         store.editProject(notch.id) { $0.hue = 0 }
-        let tui = store.addProject(named: "luna-tui")
+        let tui = store.addProject(named: "luna")
         store.editProject(tui.id) { $0.hue = 4 }
         let orc = store.addProject(named: "orc")
         store.editProject(orc.id) { $0.hue = 1 }

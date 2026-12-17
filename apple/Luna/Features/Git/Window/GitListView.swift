@@ -331,7 +331,7 @@ enum GitOffline: Equatable {
     /// What to do when there is no command.
     var advice: String? {
         switch self {
-        case .machineDown: "Start it in luna-tui; Luna connects again by itself."
+        case .machineDown: "Start it with make up; Luna connects again by itself."
         default: nil
         }
     }

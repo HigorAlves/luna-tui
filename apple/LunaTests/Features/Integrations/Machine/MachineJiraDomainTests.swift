@@ -5,7 +5,7 @@ import Testing
 import LunaCore
 import LunaDesign
 
-/// Jira read and written by the machine, over `FakeMachine` speaking luna-tui's shapes.
+/// Jira read and written by the machine, over `FakeMachine` speaking luna's shapes.
 @MainActor
 struct MachineJiraDomainTests {
     private let machine = FakeMachine()

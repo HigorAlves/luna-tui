@@ -28,7 +28,7 @@ The rules block holds the person's preferences. Use them when you set `priority`
 2. Teams `dm` with Rafa Souza, flag urgent: `can you approve the rollout before 5?` → `P0`, `request`, expectsReply. Draft: "Approved, go ahead."
 3. Teams `channel` post in `Platform › releases` · Ana Lima, matched `tag:platform`: `could you review https://github.com/o/a/pull/212 for Thursday's release?` → `P1`, `request`, expectsReply. Refs: `{kind: "pr", ref: "o/a#212"}`.
 4. Teams `meeting` chat `Sprint review` · Tomás: `slides are in the channel` → `P3`, `fyi`, no reply expected.
-5. Slack `#luna-tui` · `@sam`: `how do I link the board to a repo?`, with the earlier message `@lee: :setup <path> on the board does it` → `P3`, `question`, no reply expected. Why: "lee already answered".
+5. Slack `#luna` · `@sam`: `how do I link the board to a repo?`, with the earlier message `@lee: :setup <path> on the board does it` → `P3`, `question`, no reply expected. Why: "lee already answered".
 6. Teams `channel` post · Azure DevOps (app): `build 4411 failed on main` → `P3`, `automated`, no reply expected.
 7. Slack `group` chat · `@ana`: `standup at 10 or 10:30 tomorrow?` → `P1`, `question`, expectsReply. Draft: "10:30 works for me."
 8. Teams `group` chat `Data platform` · Marta: `we need to pick Postgres or ClickHouse for the events table by Friday; thoughts?` → `P1`, `decision`, expectsReply. Summary: "pick Postgres or ClickHouse for events by Friday".

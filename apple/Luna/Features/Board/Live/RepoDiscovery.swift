@@ -1,7 +1,7 @@
 import Foundation
 
-/// The repositories on this Mac a new project can be, as luna-tui finds
-/// them: one root (~/Developer unless you change it, kept per Mac), each
+/// The repositories on this Mac a new project can be, as the machine
+/// finds them: one root (~/Developer unless you change it, kept per Mac), each
 /// repository directly in it or one level under a group folder. Read when
 /// the Open project sheet opens, never watched. Only a folder's name, its
 /// remotes, its branch and when it last changed are read; a worktree
@@ -13,7 +13,7 @@ enum RepoDiscovery {
         let name: String
         /// The group folder it sits under ("projects"), or nil directly in the root.
         let group: String?
-        /// "HigorAlves/luna-tui", from origin's URL; nil with no remote.
+        /// "HigorAlves/luna", from origin's URL; nil with no remote.
         let remote: String?
         let branch: String?
         /// When HEAD last moved: its reflog's change, else HEAD's.
@@ -130,7 +130,7 @@ enum RepoDiscovery {
         return parts.count == 2 ? parts.joined(separator: "/") : nil
     }
 
-    /// A row's line: "HigorAlves/luna-tui · main · 2 h ago", "no remote · 2 mo ago".
+    /// A row's line: "HigorAlves/luna · main · 2 h ago", "no remote · 2 mo ago".
     nonisolated static func line(_ r: Repo, now: Date = Date()) -> String {
         let source = r.remote ?? (r.branch == nil ? "no remote" : nil)
         return [source, r.branch, r.changed.map { ago($0, now: now) }].compactMap { $0 }.joined(separator: " · ")

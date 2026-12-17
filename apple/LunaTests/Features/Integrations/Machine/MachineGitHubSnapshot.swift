@@ -19,7 +19,7 @@ struct MachineGitHubSnapshot {
     private static let readers = [MachineReader(id: "c1", login: "HigorAlves", error: nil, readAt: Date() - 40, pulls: 3, reviews: 1),
                                   MachineReader(id: "c2", login: "higor-acme", error: "GitHub refused the token (401)", readAt: Date() - 7200, pulls: 2, reviews: 1)]
 
-    /// GitSnapshot's inbox as the machine reads it: luna-tui and orc as the work account's, orc with none chosen.
+    /// GitSnapshot's inbox as the machine reads it: luna and orc as the work account's, orc with none chosen.
     private static var snapshot: GitHubSnapshot {
         func read(_ pr: GitHubPullRequest) -> GitHubPullRequest {
             var pr = pr
@@ -27,7 +27,7 @@ struct MachineGitHubSnapshot {
             let pull = GitPull(pr: pr, mine: mine, reviewRequested: !mine, checks: GitChecks.of(pr), checkout: URL(fileURLWithPath: "/r"))
             var facts = MachinePullFacts(split: GitInbox.split(pull))
             for action in GitAction.menu { facts.blockers[action] = refusal(pull, action) }
-            facts.account = pr.repository.hasSuffix("luna-tui") || pr.repository.hasSuffix("pandacode") ? .id("c2") : pr.repository.hasSuffix("orc") ? .notChosen : .id("c1")
+            facts.account = pr.repository.hasSuffix("luna") || pr.repository.hasSuffix("pandacode") ? .id("c2") : pr.repository.hasSuffix("orc") ? .notChosen : .id("c1")
             facts.mine = mine
             facts.head = "abc"
             facts.checkout = pr.repository.hasSuffix("orc") ? nil : URL(fileURLWithPath: "/r")
@@ -202,7 +202,7 @@ struct MachineGitHubSnapshot {
         }
         machine.answer("GET /health", 200, #"{"ok":true}"#)
         machine.answer("GET /tasks", 200, "[]")
-        machine.answer("GET /github/prs", 200, #"{"prs":[\#([pr(1, "HigorAlves/luna-notch", #""c1""#), pr(2, "acme-corp/luna-tui", #""c2""#), pr(3, "oss/orc", "null")].joined(separator: ","))],"polledAt":"2026-12-01T10:00:00Z","error":null,"accounts":\#(readJSON)}"#)
+        machine.answer("GET /github/prs", 200, #"{"prs":[\#([pr(1, "HigorAlves/luna-notch", #""c1""#), pr(2, "acme-corp/luna", #""c2""#), pr(3, "oss/orc", "null")].joined(separator: ","))],"polledAt":"2026-12-01T10:00:00Z","error":null,"accounts":\#(readJSON)}"#)
         machine.answer("GET /github/prs/all", 200, #"{"prs":[],"polledAt":"2026-12-01T10:00:00Z","error":null}"#)
         machine.answer("GET /github/accounts", 200, #"{"accounts":[{"id":"c1","host":"github.com","login":"HigorAlves","polledAt":null,"error":null},{"id":"c2","host":"github.com","login":"higor-acme","polledAt":null,"error":null}],"owners":{"github.com/acme-corp":"c2","github.com/higoralves":"c1"},"repos":{"github.com/higoralves/luna-notch":"c1"}}"#)
         machine.credentials(#"{"id":"c1","kind":"github","set":true,"last4":"9f2a","source":"store","host":"github.com","identity":{"id":"1","login":"HigorAlves"},"scopes":["repo"],"updatedAt":null,"problem":null}"#,

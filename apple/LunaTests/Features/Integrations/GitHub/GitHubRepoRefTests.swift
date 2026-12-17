@@ -25,7 +25,7 @@ struct GitHubRepoRefTests {
     @Test func aRemoteIsReadWithItsHostSshOrHttps() {
         #expect(GitHubRepoRef.parse(remote: "git@github.com:HigorAlves/luna-notch.git")
                 == GitHubRepoRef(host: "github.com", owner: "HigorAlves", name: "luna-notch"))
-        #expect(GitHubRepoRef.parse(remote: "https://github.com/acme-corp/luna-tui")?.key == "github.com/acme-corp/luna-tui")
+        #expect(GitHubRepoRef.parse(remote: "https://github.com/acme-corp/luna")?.key == "github.com/acme-corp/luna")
         #expect(GitHubRepoRef.parse(remote: "ssh://git@github.acme.com:22/platform/orc.git")?.host == "github.acme.com")
         #expect(GitHubRepoRef.parse(remote: "https://user@github.com/o/a.git")?.nameWithOwner == "o/a")
         #expect(GitHubRepoRef.parse(remote: "/Users/me/elsewhere") == nil)

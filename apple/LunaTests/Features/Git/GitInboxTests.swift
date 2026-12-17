@@ -5,7 +5,7 @@ import LunaCore
 import LunaDesign
 @testable import BuddyEngine
 
-/// Git's inbox, ported from luna-tui (machine/src/domain/pull-request.ts and
+/// Git's inbox, ported from luna (machine/src/domain/pull-request.ts and
 /// board/src/pulls.rs): the checks rolled up, the one group each pull request
 /// lands in, oldest first, what each action may do and why not, in its words.
 struct GitInboxTests {
@@ -78,7 +78,7 @@ struct GitInboxTests {
         #expect(split(Self.pr(author: "them"), asked: true) == .reviewRequested)
         #expect(split(Self.pr(author: "them", checks: Self.red), asked: true) == .reviewRequested)
         #expect(split(Self.pr(author: "them", draft: true), asked: true) == .reviewRequested)
-        #expect(split(Self.pr(author: "them")) == .mine, "luna-tui's: a teammate's not asking you is nothing")
+        #expect(split(Self.pr(author: "them")) == .mine, "luna's: a teammate's not asking you is nothing")
     }
 
     @Test func yoursRunCIFailedThenChangesRequestedThenReadyThenCIRunningThenMine() {
