@@ -8,6 +8,7 @@ import { join } from "node:path";
 import type { ImageDocker } from "@hardness/application/sandbox";
 import { toolchainProbe, toolchainWarnings } from "@hardness/domain/sandbox";
 import { exec as hostExec } from "@adapters/process/exec.ts";
+import { hostUser } from "./docker.ts";
 import { type ExecResult } from "@hardness/application/shared";
 
 type Run = (command: string, args: string[], options?: { timeoutMs?: number; signal?: AbortSignal }) => Promise<ExecResult>;
@@ -20,12 +21,28 @@ export const LAYER_KEY_LABEL = "dev.hardness.build";
 /** The host's architecture in docker's words. */
 const hostArch = (): string => (process.arch === "arm64" ? "arm64" : process.arch === "x64" ? "amd64" : process.arch);
 
-export function dockerfileFor(base: string, machineImage: string): string {
+/** The `RUN` that gives the host user (`uid:gid`, as `hostUser()` has it) a passwd and group entry, and `/tmp` as its home (the containers' writable `HOME`).
+ *  A container runs as that uid, and a tool that looks up the current user (`ssh-keygen`, `whoami`) fails with "No user exists for uid" when the image has none.
+ *  It reads the image's own files and does nothing for a uid or gid the image already names, so it holds for any base with a shell. */
+export function hostUserRun(user: string): string {
+  const match = /^(\d+):(\d+)$/.exec(user);
+  if (!match) throw new Error(`the host user must be uid:gid, got "${user}"`);
+  const [, uid, gid] = match;
+  return [
+    `RUN if ! grep -q '^[^:]*:[^:]*:${uid}:' /etc/passwd; then \\`,
+    `      grep -q '^[^:]*:[^:]*:${gid}:' /etc/group || echo 'luna-host:x:${gid}:' >> /etc/group; \\`,
+    `      echo 'luna-host:x:${uid}:${gid}:luna-host:/tmp:/bin/sh' >> /etc/passwd; \\`,
+    "    fi",
+  ].join("\n");
+}
+
+export function dockerfileFor(base: string, machineImage: string, user?: string): string {
   return [
     `FROM ${base}`,
     `COPY --from=${machineImage} /opt/luna /opt/luna`,
     "ENV PATH=/opt/luna/bin:$PATH LUNA_FACTORY_ROOT=/opt/luna/factory-src/apps/factory CODEX_HOME=/tmp/.codex EVE_TELEMETRY_DISABLED=1 GOTOOLCHAIN=local",
     "RUN mkdir -p /cache /work && chmod 0777 /cache",
+    ...(user ? [hostUserRun(user)] : []),
     "WORKDIR /work",
     'ENTRYPOINT ["/opt/luna/bin/luna-stage"]',
     "",
@@ -37,7 +54,10 @@ export function dockerImages(deps: { exec?: Run } = {}): ImageDocker {
   return {
     async layerKey(machineImage) {
       const out = await run("docker", ["image", "inspect", "--format", `{{index .Config.Labels "${LAYER_KEY_LABEL}"}}`, machineImage]);
-      return out.code === 0 ? out.stdout.trim() || machineImage : machineImage;
+      const key = out.code === 0 ? out.stdout.trim() || machineImage : machineImage;
+      // The host user is in the image, so it is in the tag's hash: an image built for another user is not reused.
+      const user = hostUser();
+      return user ? `${key}+${user}` : key;
     },
     async exists(tag) {
       return (await run("docker", ["image", "inspect", tag])).code === 0;
@@ -94,7 +114,7 @@ export function dockerImages(deps: { exec?: Run } = {}): ImageDocker {
         const context = join(dir, "context");
         await mkdir(context);
         const file = join(dir, "Dockerfile");
-        await writeFile(file, dockerfileFor(spec.base, spec.machineImage), "utf8");
+        await writeFile(file, dockerfileFor(spec.base, spec.machineImage, hostUser()), "utf8");
         const out = await run(
           "docker",
           ["build", "--network", "none", "--pull=false", "--progress", "plain", "--label", `${LAYER_KEY_LABEL}=${spec.layerKey}`, "--label", `dev.hardness.base=${spec.baseDigest}`, "-t", spec.tag, "-f", file, context],
