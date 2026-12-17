@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type FlowRow, flowMetrics } from "../metrics-query.ts";
+import { type FlowRow, type ScoreRun, flowMetrics, scoreboard } from "../metrics-query.ts";
 
 const at = (iso: string) => new Date(`2026-11-03T${iso}:00Z`);
 const row = (task: string, time: string, kind: string, payload: Record<string, unknown> = {}): FlowRow => ({ task_id: task, kind, payload, at: at(time) });
@@ -71,5 +71,53 @@ describe("flowMetrics", () => {
     expect(flow.planCycleMs).toEqual({ median: null, p90: null, n: 0 });
     expect(flow.coverageRounds).toEqual({ value: null, n: 0 });
     expect(flow.mergesPerWeek).toEqual({ value: 0, n: 0 });
+  });
+});
+
+const t = (time: string) => at(time);
+const run = (task: string, size: string | null, stage: string, status: string, from: string, to: string | null, error: string | null = null): ScoreRun => ({
+  task_id: task, size, stage, status, outcome: null, error, started_at: t(from), ended_at: to === null ? null : t(to),
+});
+
+describe("scoreboard", () => {
+  const runs = [
+    // A (S): 50 wall minutes, 35 machine minutes (the 15 minute wait does not count): misses the 30 minute target.
+    run("A", "S", "triage", "passed", "10:00", "10:05"),
+    run("A", "S", "implementing", "passed", "10:05", "10:25"),
+    run("A", "S", "awaiting_ship", "passed", "10:25", "10:40"),
+    run("A", "S", "delivering", "passed", "10:40", "10:50"),
+    // B (S): the PR opens on the second delivering run: 35 wall, 30 machine minutes: meets the target.
+    run("B", "S", "implementing", "passed", "09:00", "09:20"),
+    run("B", "S", "delivering", "failed", "09:20", "09:25", "git push rejected"),
+    run("B", "S", "delivering", "passed", "09:30", "09:35"),
+    // C (M): implementing, no PR yet.
+    run("C", "M", "implementing", "passed", "08:00", "08:10"),
+    // D has no implementing run: it counts in no time-to-PR number.
+    run("D", "M", "triage", "aborted", "07:00", "07:02"),
+  ];
+  const result = scoreboard(runs, runs, window);
+
+  it("reports time to PR by size, with the target and how many met it", () => {
+    expect(result.timeToPr.open).toBe(1);
+    expect(result.timeToPr.bySize).toEqual([
+      { size: "S", tasks: 2, wallMinutes: { median: 42.5, p90: 48.5 }, machineMinutes: { median: 32.5, p90: 34.5 }, targetMinutes: 30, metTarget: 1 },
+    ]);
+  });
+
+  it("reports pass rate per stage without the wait stages", () => {
+    expect(result.passRate.map((s) => s.stage)).toEqual(["delivering", "implementing", "triage"]);
+    expect(result.passRate[0]).toEqual({ stage: "delivering", runs: 3, passed: 2, failed: 1, aborted: 0, passRate: 2 / 3, medianRunsPerTask: 1.5, passedMinutes: 15, notPassedMinutes: 5 });
+    expect(result.passRate[2]).toMatchObject({ stage: "triage", runs: 2, passed: 1, aborted: 1, passRate: 0.5, notPassedMinutes: 2 });
+  });
+
+  it("groups failed and aborted runs by cause", () => {
+    expect(result.failures).toEqual([
+      { stage: "delivering", causes: [{ cause: "git", count: 1, minutes: 5 }] },
+      { stage: "triage", causes: [{ cause: "aborted", count: 1, minutes: 2 }] },
+    ]);
+  });
+
+  it("is empty with no runs", () => {
+    expect(scoreboard([], [], window)).toEqual({ timeToPr: { bySize: [], open: 0 }, passRate: [], failures: [] });
   });
 });
