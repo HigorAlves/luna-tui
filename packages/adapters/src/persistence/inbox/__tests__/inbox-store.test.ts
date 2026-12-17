@@ -6,7 +6,6 @@ import type { InboxStore } from "@hardness/application/inbox";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { memoryInboxStore } from "@hardness/testing/memory-inbox-store";
 import { PgInboxStore, PgTicketFacts } from "../inbox-store.ts";
-import { MIGRATIONS } from "../../migrations/index.ts";
 import { AddInbox1795700000000 } from "../../migrations/1795700000000-AddInbox.ts";
 import { PgTaskStore } from "../../tasks/task-store.ts";
 
@@ -18,8 +17,6 @@ const migrate = async (way: "up" | "down") => {
 };
 beforeAll(async () => {
   db = await freshTestDatabase();
-  // Until the migration is in the list (the integration adds it).
-  if (!MIGRATIONS.includes(AddInbox1795700000000)) await migrate("up");
 });
 afterAll(async () => {
   await db.destroy();

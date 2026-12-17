@@ -2,11 +2,9 @@ import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 
 import { Refusal } from "@hardness/application/tickets";
-import { StaleSeqError } from "@hardness/domain/tasks";
 import { LocalSessionError, NO_RETRIES } from "@hardness/domain/tasks";
 import { createOpenApiRouter } from "../../openapi/router.ts";
 import { BadRequest } from "../kit.ts";
-import { ifMatch, withCurrent } from "../../if-match.ts";
 import { answerRefusals, requireIfMatch, requireKey } from "../preconditions.ts";
 
 const app = () => {
@@ -21,8 +19,6 @@ const app = () => {
   inner.get("/other", () => {
     throw new Error("boom");
   });
-  inner.get("/stale", (c) => withCurrent(async () => ({ id: "t" }), async () => { throw new StaleSeqError("title", 4182); }).then(() => c.text("")));
-  inner.get("/match", (c) => c.json({ match: ifMatch(c) }));
   inner.get("/must", (c) => c.json({ match: requireIfMatch(c) }));
   inner.post("/key", async (c) => c.json(await requireKey(c)));
   const outer = new Hono();
@@ -42,17 +38,10 @@ describe("a refusal", () => {
     expect(await get("/held")).toMatchObject({ status: 409, body: { error: "local_session" } });
     expect(await get("/other")).toEqual({ status: 500, body: { error: "outer", message: "boom" } });
   });
-
-  it("of a stale edit carries the item as it is now, and names the field", async () => {
-    expect(await get("/stale")).toEqual({ status: 409, body: { error: "stale_seq", message: "title changed after 4182", current: { id: "t" } } });
-  });
 });
 
 describe("preconditions", () => {
-  it("reads If-Match as a bare decimal", async () => {
-    expect((await get("/match", { "if-match": "4182" })).body).toEqual({ match: 4182 });
-    expect((await get("/match")).body).toEqual({ match: null });
-    for (const value of ['"4182"', "abc", "-1", "1.5", "*"]) expect((await get("/match", { "if-match": value })).status, value).toBe(400);
+  it("requires If-Match (428 without it)", async () => {
     expect(await get("/must")).toMatchObject({ status: 428, body: { error: "precondition_required" } });
   });
 

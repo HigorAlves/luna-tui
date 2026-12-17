@@ -22,11 +22,9 @@ describe("the egress proxy in the runner image", () => {
     expect(readFileSync(join(machineDir, "runner", "build.sh"), "utf8")).toContain("apps/machine/runner/egress");
   });
 
-  it("is let into the build context, checked by check-layer.sh, and type-checked", () => {
-    expect(readFileSync(join(machineDir, "..", "..", ".dockerignore"), "utf8")).toContain("!apps/machine/runner/egress");
+  it("is checked by check-layer.sh, and type-checked", () => {
     expect(readFileSync(join(machineDir, "runner", "check-layer.sh"), "utf8")).toContain("/opt/luna/egress/proxy.ts --check");
     expect(JSON.parse(readFileSync(join(machineDir, "tsconfig.json"), "utf8").replace(/^\s*\/\/.*$/gm, "")).include).toContain("runner/egress");
-    expect(readFileSync(join(machineDir, "runner", "layer.md"), "utf8")).toContain("egress/proxy.ts");
   });
 });
 

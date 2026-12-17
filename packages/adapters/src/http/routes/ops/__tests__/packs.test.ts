@@ -1,23 +1,15 @@
 import { TestPipeline } from "@hardness/testing/pipeline";
 import { PACKS, PackId } from "@hardness/contracts";
-import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
 
 import { Pipeline } from "@hardness/application/pipeline";
 import { StubStages } from "@hardness/application/pipeline";
-import { freshTestDatabase } from "@hardness/testing/database";
 import { createApp } from "../../../app.ts";
 import { Bus } from "../../../bus.ts";
 
-let db: DataSource;
-
-beforeAll(async () => {
-  db = await freshTestDatabase();
-});
-afterAll(async () => {
-  await db.destroy();
-});
+// No test here reads a table: the data source is never used.
+const db = {} as never;
 
 describe("GET /packs", () => {
   it("lists every pack in the registry with the states it runs in", async () => {

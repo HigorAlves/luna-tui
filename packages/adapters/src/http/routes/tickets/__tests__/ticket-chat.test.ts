@@ -5,23 +5,16 @@ import { type RunResult } from "@hardness/contracts";
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { Pipeline } from "@hardness/application/pipeline";
 import { StubStages } from "@hardness/application/pipeline";
-import { freshTestDatabase } from "@hardness/testing/database";
 import { previewOn } from "@hardness/testing/policies";
 import { createApp } from "../../../app.ts";
 import { Bus } from "../../../bus.ts";
 
-let db: DataSource;
-beforeAll(async () => {
-  db = await freshTestDatabase();
-});
-afterAll(async () => {
-  await db.destroy();
-});
+// No test here reads a table: the data source is never used.
+const db = {} as never;
 
 interface Call {
   input: HostRunInput;

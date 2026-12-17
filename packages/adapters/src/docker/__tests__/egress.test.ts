@@ -138,11 +138,16 @@ describe("openCardNetwork", () => {
   it("makes the network, starts the proxy, joins it to the card network and reads its address there", async () => {
     const { calls, exec } = dockerFake();
     const net = await openCardNetwork("r1", spec, { exec, proxyImage: IMAGE, pollMs: 0 });
-    // the card network first (a daemon that cannot make it fails before anything else is made), then its check, then the bridge
-    expect(verbs(calls)).toEqual(["version --format", "network create", "network inspect", "network inspect", "run -d", "network connect", "inspect -f", "logs --tail"]);
-    expect(calls[1]).toEqual(["docker", ...cardNetworkArgs("hardness-card-r1")]);
-    expect(calls[4]!.slice(1, 5)).toEqual(["run", "-d", "--name", "hardness-egress-r1"]);
-    expect(calls[5]).toEqual(["docker", "network", "connect", "hardness-card-r1", "hardness-egress-r1"]);
+    // the card network first: a daemon that cannot make it fails before anything else is made
+    const at = (verb: string) => calls.findIndex((c) => c.slice(1, 3).join(" ") === verb);
+    const create = at("network create");
+    expect(create).toBeGreaterThanOrEqual(0);
+    expect(calls[create]).toEqual(["docker", ...cardNetworkArgs("hardness-card-r1")]);
+    const started = calls.findIndex((c) => c[1] === "run" && c[2] === "-d" && c[3] === "--name" && c[4] === "hardness-egress-r1");
+    expect(started).toBeGreaterThan(create);
+    expect(calls.slice(0, create).some((c) => c[1] === "run")).toBe(false);
+    const joined = calls.findIndex((c) => c.slice(1).join(" ") === "network connect hardness-card-r1 hardness-egress-r1");
+    expect(joined).toBeGreaterThan(started);
     expect(net.name).toBe("hardness-card-r1");
   });
 

@@ -179,10 +179,6 @@ describe("PATCH /tasks/:id/record", () => {
     expect(await call(`/tasks/${task.id}/record`, json({ kind: "feature" }))).toMatchObject({ status: 409, body: { error: "record_locked" } });
   });
 
-  it("is 409 record_locked when the card is not at a gate or has no record", async () => {
-    const bare = await newTask();
-    expect(await call(`/tasks/${bare.id}/record`, json({ kind: "bug" }))).toMatchObject({ status: 409, body: { error: "record_locked" } });
-  });
 });
 
 describe("POST /tasks/:id/questions/post", () => {

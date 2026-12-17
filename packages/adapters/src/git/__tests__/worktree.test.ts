@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import { ensureClone } from "../clone.ts";
 import { machineGitDir } from "../machine-repo.ts";
-import { cardAnchor, rebasedCopy, sweepBaseOf, refuseHugeUntracked, UNTRACKED_LIMIT, changedSince, commitsSince, currentBranch, dirtyFiles, headCommit, stagePending, readCommitDiff, branchBase, commitAll, defaultHead, checkoutHead, ensureCleanCheckout, graphCheckoutPath, isAncestor,  intakeCheckoutPath, onDefaultBranch, commitFiles, ownedWorkspace, prWorktreePath, workspaceFor } from "../worktree.ts";
+import { gitTemplate, plainRepo } from "./git-template.ts";
+import { cardAnchor, rebasedCopy, sweepBaseOf, UNTRACKED_LIMIT, changedSince, commitsSince, currentBranch, dirtyFiles, headCommit, stagePending, readCommitDiff, branchBase, commitAll, defaultHead, checkoutHead, ensureCleanCheckout, graphCheckoutPath, isAncestor,  intakeCheckoutPath, onDefaultBranch, commitFiles, ownedWorkspace, prWorktreePath, workspaceFor } from "../worktree.ts";
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], {
@@ -19,25 +20,33 @@ const wgit = (path: string, ...args: string[]) =>
   execFileSync("git", ["--git-dir=" + machineGitDir(path), "--work-tree=" + path, "-C", path, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
 
 
+/** A user's repository, copied from one made once: `<root>/repo` on `main`, one commit "init" (a.txt). A repository with no remote holds no absolute path. */
+const userTemplate = gitTemplate(plainRepo);
+const userRepo = (prefix: string) => userTemplate.copy(prefix);
+
+const workspaceTemplates = new Map<string, string>();
 /** A work folder with a repository of the machine's, one commit on `main` (a.txt), nothing in it of its own. */
 function workspaceWith(prefix: string, content = "a\n"): string {
+  let made = workspaceTemplates.get(content);
+  if (!made) {
+    made = realpathSync(mkdtempSync(join(tmpdir(), "workspace-template-")));
+    execFileSync("git", ["init", "-q", "--bare", "-b", "main", machineGitDir(made)]);
+    writeFileSync(join(made, "a.txt"), content);
+    wgit(made, "add", "-A");
+    wgit(made, "commit", "-q", "-m", "init");
+    workspaceTemplates.set(content, made);
+  }
+  // This machine repository has no alternates and no remote, so its copy names no other path.
   const root = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
-  execFileSync("git", ["init", "-q", "--bare", "-b", "main", machineGitDir(root)]);
-  writeFileSync(join(root, "a.txt"), content);
-  wgit(root, "add", "-A");
-  wgit(root, "commit", "-q", "-m", "init");
+  cpSync(made, root, { recursive: true });
+  cpSync(machineGitDir(made), machineGitDir(root), { recursive: true });
   return root;
 }
 
 describe("host-side git", () => {
   it("never runs the repo's hooks: a hook a stage planted cannot execute as you", async () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "hooks-")));
+    const root = userRepo("hooks-");
     const repo = join(root, "repo");
-    mkdirSync(repo);
-    git(repo, "init", "-q", "-b", "main");
-    writeFileSync(join(repo, "a.txt"), "a\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "init");
     // What a compromised writable stage could leave behind in the shared .git dir.
     const marker = join(root, "hook-ran");
     mkdirSync(join(repo, ".git", "hooks"), { recursive: true });
@@ -53,13 +62,8 @@ describe("host-side git", () => {
   });
 
   it("knows where the task branch forked from the repo, even after the repo moves on", async () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "base-")));
+    const root = userRepo("base-");
     const repo = join(root, "repo");
-    mkdirSync(repo);
-    git(repo, "init", "-q", "-b", "main");
-    writeFileSync(join(repo, "a.txt"), "a\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "init");
     const fork = git(repo, "rev-parse", "HEAD");
 
     const workspace = workspaceFor({ id: "11111111-2222-3333-4444-555555555555", title: "Fix it" } as never, repo, join(root, "wt"));
@@ -75,13 +79,8 @@ describe("host-side git", () => {
   });
 
   it("asks the sweep's base at the card's start, not at the fork from the branch the person has checked out (DISCOVER-301)", async () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "sweepbase-")));
+    const root = userRepo("sweepbase-");
     const repo = join(root, "repo");
-    mkdirSync(repo);
-    git(repo, "init", "-q", "-b", "main");
-    writeFileSync(join(repo, "a.txt"), "a\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "init");
     const old = git(repo, "rev-parse", "HEAD");
     writeFileSync(join(repo, "fix.txt"), "the fix the card needs\n");
     git(repo, "add", "-A");
@@ -105,13 +104,9 @@ describe("host-side git", () => {
   });
 
   it("starts a task branch from origin's default branch when the local checkout is behind it", async () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "origin-")));
+    const root = userRepo("origin-");
     const upstream = join(root, "upstream");
-    mkdirSync(upstream);
-    git(upstream, "init", "-q", "-b", "main");
-    writeFileSync(join(upstream, "a.txt"), "a\n");
-    git(upstream, "add", "-A");
-    git(upstream, "commit", "-q", "-m", "init");
+    renameSync(join(root, "repo"), upstream);
     const repo = join(root, "repo");
     git(root, "clone", "-q", upstream, repo);
     // The upstream moves on; the local checkout does not pull.
@@ -127,13 +122,9 @@ describe("host-side git", () => {
   });
 
   it("keeps a clean detached checkout of origin's default branch for intake, reset to the tip on every call", async () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "intake-")));
+    const root = userRepo("intake-");
     const upstream = join(root, "upstream");
-    mkdirSync(upstream);
-    git(upstream, "init", "-q", "-b", "main");
-    writeFileSync(join(upstream, "a.txt"), "a\n");
-    git(upstream, "add", "-A");
-    git(upstream, "commit", "-q", "-m", "init");
+    renameSync(join(root, "repo"), upstream);
     const repo = join(root, "repo");
     git(root, "clone", "-q", upstream, repo);
     // Your live checkout is dirty and behind; neither must show in what the pack reads.
@@ -165,13 +156,8 @@ describe("host-side git", () => {
   });
 
   it("reads HEAD of a read-only checkout the machine made, from the repository that registered it, and refuses a link or an unregistered folder", async () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "checkout-head-")));
+    const root = userRepo("checkout-head-");
     const repo = join(root, "repo");
-    mkdirSync(repo);
-    git(repo, "init", "-q", "-b", "main");
-    writeFileSync(join(repo, "a.txt"), "a\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "init");
     const path = graphCheckoutPath("repo", join(root, "wt"));
     await ensureCleanCheckout(repo, path);
     // A card's headCommit has no machine repository for this folder; the checkout reader does not need one.
@@ -197,13 +183,8 @@ describe("host-side git", () => {
   });
 
   it("recreates a worktree whose directory went missing, instead of failing on the stale registration", async () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "prune-")));
+    const root = userRepo("prune-");
     const repo = join(root, "repo");
-    mkdirSync(repo);
-    git(repo, "init", "-q", "-b", "main");
-    writeFileSync(join(repo, "a.txt"), "a\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "init");
     const workspace = workspaceFor({ id: "11111111-2222-3333-4444-555555555555", title: "Fix it" } as never, repo, join(root, "wt"));
     await ensureClone(repo, workspace);
     rmSync(workspace.path, { recursive: true, force: true });
@@ -214,13 +195,8 @@ describe("host-side git", () => {
   });
 
   it("clears a stale index.lock left by a killed git, so the next attempt can commit", async () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "lock-")));
+    const root = userRepo("lock-");
     const repo = join(root, "repo");
-    mkdirSync(repo);
-    git(repo, "init", "-q", "-b", "main");
-    writeFileSync(join(repo, "a.txt"), "a\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "init");
     const workspace = workspaceFor({ id: "11111111-2222-3333-4444-555555555555", title: "Fix it" } as never, repo, join(root, "wt"));
     await ensureClone(repo, workspace);
     const lock = join(wgit(workspace.path, "rev-parse", "--git-dir"), "index.lock");
@@ -258,13 +234,8 @@ describe("workspaceFor", () => {
   });
 
   it("appends the task id when the repo already has the branch the pattern names (and the pattern has no {id} or {slug})", async () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "owned-")));
+    const root = userRepo("owned-");
     const repo = join(root, "repo");
-    mkdirSync(repo);
-    git(repo, "init", "-q", "-b", "main");
-    writeFileSync(join(repo, "a.txt"), "a\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "init");
     const linked = { ...task, jira: link };
     expect((await ownedWorkspace(linked, repo, join(root, "wt"))).branch).toBe("bug/PLAT-123");
     // An older task (or a person) left a bug/PLAT-123 behind: this task gets its own.
@@ -358,7 +329,6 @@ describe("the tests step's git", () => {
     // Under the limit it stages as before, and a folder the repo ignores is not counted.
     writeFileSync(join(root, ".gitignore"), ".pnpm-store\n");
     expect((await stagePending(root, base, { untrackedLimit: 1024 })).nameStatus).toContain(".gitignore");
-    expect(refuseHugeUntracked).toBeTypeOf("function");
   });
 
   it("reports a symlink as mode 120000, and refuses a nested repository (a gitlink, mode 160000) instead of staging it", async () => {

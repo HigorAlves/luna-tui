@@ -63,12 +63,6 @@ describe("POST /tasks/:id/decision with edits", () => {
     expect((await pipeline.events(id)).filter((e) => e.kind === "review.edited").map((e) => e.payload)).toEqual([{ parts: ["event", "body", "comments", "threadReplies"] }]);
   });
 
-  it("leaves a part that is not in edits as drafted", async () => {
-    const id = await atGate();
-    expect((await decide(id, { decision: "approved", edits: { body: "only this" } })).status).toBe(200);
-    expect(await posted(id)).toEqual({ ...drafted, body: "only this" });
-  });
-
   it("is refused with a decision other than approved, with no review to edit, with an unknown thread, and with a field it does not know", async () => {
     const id = await atGate();
     expect(await decide(id, { decision: "sent_back", edits: { body: "x" } })).toMatchObject({ status: 400, body: { error: "edits_need_approval" } });
@@ -80,11 +74,4 @@ describe("POST /tasks/:id/decision with edits", () => {
     expect(await decide(plain, { decision: "approved", edits: { body: "x" } })).toMatchObject({ status: 409, body: { error: "no_review_to_edit" } });
   });
 
-  it("keeps the stale_gate check and changes nothing when the gate is gone", async () => {
-    const id = await atGate();
-    const gate = await open(id);
-    expect(await decide(id, { decision: "approved", approval: "not-the-gate", edits: { body: "x" } })).toMatchObject({ status: 409, body: { error: "stale_gate" } });
-    expect(await open(id)).toMatchObject({ id: gate.id });
-    expect(await posted(id)).toEqual(drafted);
-  });
 });

@@ -12,24 +12,19 @@ import { configureMachineRepos, machineGitDir } from "../machine-repo.ts";
 import { exec } from "@adapters/process/exec.ts";
 import { probeBaseConflict, reformattedSince, scopeStartOf } from "../worktree.ts";
 import { BASE_REF } from "@hardness/domain/shared";
+import { gitTemplate, remotedRepo } from "./git-template.ts";
 
 const ID = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...ID, ...args], { encoding: "utf8" }).trim();
 const wgit = (path: string, ...args: string[]) => execFileSync("git", ["--git-dir=" + machineGitDir(path), "--work-tree=" + path, "-C", path, ...ID, ...args], { encoding: "utf8" }).trim();
 
+const template = gitTemplate(remotedRepo, { origin: true });
+
 async function card() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "scope-start-")));
+  const root = template.copy("scope-start-");
   configureMachineRepos(join(root, "machine-repos"));
   const remote = join(root, "remote.git");
   const repo = join(root, "repo");
-  execFileSync("git", ["init", "-q", "--bare", "-b", "main", remote]);
-  mkdirSync(repo);
-  git(repo, "init", "-q", "-b", "main");
-  writeFileSync(join(repo, "a.txt"), "a\n");
-  git(repo, "add", "-A");
-  git(repo, "commit", "-q", "-m", "init");
-  git(repo, "remote", "add", "origin", remote);
-  git(repo, "push", "-q", "origin", "main");
   const workspace = { path: join(root, "cards", "card"), branch: "card" };
   await ensureClone(repo, workspace);
   writeFileSync(join(workspace.path, "scenario.test.ts"), "test('S1', () => {})\n");

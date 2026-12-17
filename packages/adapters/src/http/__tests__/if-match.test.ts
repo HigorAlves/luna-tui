@@ -31,9 +31,10 @@ describe("If-Match", () => {
     expect(await response.json()).toMatchObject({ error: "precondition_required" });
     expect(await (await patch("/strict", "0")).json()).toEqual({ seq: 0 });
   });
-  it.each(['"4182"', "W/4182", "*", "-1", "4.5", "", "99999999999999999999"])("refuses %s (400)", async (value) => {
-    const response = await patch("/open", value);
-    expect(response.status).toBe(400);
+  it("refuses a value that is not a bare decimal (400)", async () => {
+    for (const value of ['"4182"', "W/4182", "*", "-1", "4.5", "", "99999999999999999999"]) {
+      expect((await patch("/open", value)).status, `value ${JSON.stringify(value)}`).toBe(400);
+    }
   });
 });
 

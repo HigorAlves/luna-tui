@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { bringBack, copiedSettings, ensureClone, ensurePrClone, freshClone, hostBaselineWorkspace, inUseClones, isClone, isFreshWorkspace, localPrDiff, moveToClone, ownCommitsSince, publishBranch, readCopy, removeCardSiblings, removeClone, removeLeftovers, reviewClone, syncPrHead, unpushedCommits } from "../clone.ts";
 import { configureMachineRepos, machineGitDir, machineRepoRoot } from "../machine-repo.ts";
+import { gitTemplate } from "./git-template.ts";
 import { branchBase, changedPaths, commitAll, ensureWorktree, nestedLockfilesAt, removeWorktree, scopeStartOf, workspaceFor } from "../worktree.ts";
 
 const base = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
@@ -15,27 +16,73 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, 
 /** git on a card's workspace, the way the host runs it. */
 const wgit = (path: string, ...args: string[]) => execFileSync("git", ["--git-dir=" + machineGitDir(path), "--work-tree=" + path, "-C", path, ...base, ...args], { encoding: "utf8" }).trim();
 
-/** A repository with one commit on `main`, and where its cards' workspaces go. */
-function repository(prefix: string): { root: string; repo: string; dir: string } {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+const plain = gitTemplate((root) => {
   const repo = join(root, "repo");
   mkdirSync(repo);
   git(repo, "init", "-q", "-b", "main");
   writeFileSync(join(repo, "a.txt"), "a\n");
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "init");
-  return { root, repo, dir: join(root, "cards") };
+});
+const remoted = gitTemplate(
+  (root) => {
+    const repo = join(root, "repo");
+    mkdirSync(repo);
+    git(repo, "init", "-q", "-b", "main");
+    writeFileSync(join(repo, "a.txt"), "a\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "init");
+    const remote = join(root, "remote.git");
+    execFileSync("git", ["init", "-q", "--bare", "-b", "main", remote]);
+    git(repo, "remote", "add", "origin", remote);
+    git(repo, "push", "-q", "origin", "main");
+  },
+  { origin: true },
+);
+/** The remote template, and `feat/pr` on the remote with `pr.txt`: it is not a branch of the user's repository. */
+const prRemoted = gitTemplate(
+  (root) => {
+    const repo = join(root, "repo");
+    mkdirSync(repo);
+    git(repo, "init", "-q", "-b", "main");
+    writeFileSync(join(repo, "a.txt"), "a\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "init");
+    const remote = join(root, "remote.git");
+    execFileSync("git", ["init", "-q", "--bare", "-b", "main", remote]);
+    git(repo, "remote", "add", "origin", remote);
+    git(repo, "push", "-q", "origin", "main");
+    git(repo, "checkout", "-q", "-b", "feat/pr");
+    writeFileSync(join(repo, "pr.txt"), "pr\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "pr");
+    git(repo, "push", "-q", "origin", "feat/pr");
+    git(repo, "checkout", "-q", "main");
+    git(repo, "branch", "-q", "-D", "feat/pr");
+  },
+  { origin: true },
+);
+
+/** A repository with one commit on `main`, and where its cards' workspaces go. */
+function repository(prefix: string): { root: string; repo: string; dir: string } {
+  const root = plain.copy(prefix);
+  return { root, repo: join(root, "repo"), dir: join(root, "cards") };
 }
 
 /** The same with a bare remote as origin. */
 function withRemote(prefix: string) {
-  const r = repository(prefix);
-  const remote = join(r.root, "remote.git");
-  execFileSync("git", ["init", "-q", "--bare", "-b", "main", remote]);
-  git(r.repo, "remote", "add", "origin", remote);
-  git(r.repo, "push", "-q", "origin", "main");
-  return { ...r, remote };
+  const root = remoted.copy(prefix);
+  return { root, repo: join(root, "repo"), dir: join(root, "cards"), remote: join(root, "remote.git") };
 }
+
+/** The remote has `feat/pr` too, one commit of `pr.txt` on `main`; the user's repository holds only `main`. */
+function withPrBranch(prefix: string) {
+  const root = prRemoted.copy(prefix);
+  return { root, repo: join(root, "repo"), dir: join(root, "cards"), remote: join(root, "remote.git") };
+}
+
+/** A path that holds nothing, for a call that refuses its arguments before it runs git. */
+const bare = (prefix: string) => realpathSync(mkdtempSync(join(tmpdir(), prefix)));
 
 const task = { id: "11111111-2222-3333-4444-555555555555", title: "Fix it" } as never;
 
@@ -199,15 +246,8 @@ describe("a card in flight moves from a linked worktree to a workspace of its ow
 
 describe("a PR task's workspace", () => {
   it("is at the PR's head fetched from the remote, tracking it, and pushes go to that remote branch", async () => {
-    const { repo, dir, remote } = withRemote("pr-");
-    git(repo, "checkout", "-q", "-b", "feat/pr");
-    writeFileSync(join(repo, "pr.txt"), "pr\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "pr");
-    git(repo, "push", "-q", "origin", "feat/pr");
-    const head = git(repo, "rev-parse", "HEAD");
-    git(repo, "checkout", "-q", "main");
-    git(repo, "branch", "-q", "-D", "feat/pr");
+    const { repo, dir, remote } = withPrBranch("pr-");
+    const head = git(remote, "rev-parse", "feat/pr");
     const path = join(dir, "pr-clone");
     await ensurePrClone(repo, "feat/pr", path);
     expect(isClone(path)).toBe(true);
@@ -222,19 +262,13 @@ describe("a PR task's workspace", () => {
   });
 
   it("refuses a head ref shaped like an option", async () => {
-    const { repo, dir } = repository("pr-");
-    await expect(ensurePrClone(repo, "--upload-pack=x", join(dir, "p"))).rejects.toThrow(/branch/);
+    const dir = bare("pr-");
+    await expect(ensurePrClone(join(dir, "repo"), "--upload-pack=x", join(dir, "p"))).rejects.toThrow(/branch/);
   });
 
   it("gives a review pass a clone of its own at the PR's head, not the default branch, and leaves the card's alone", async () => {
-    const { repo, dir } = withRemote("pr-review-");
-    git(repo, "checkout", "-q", "-b", "feat/pr");
-    writeFileSync(join(repo, "pr.txt"), "pr\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "pr");
-    git(repo, "push", "-q", "origin", "feat/pr");
-    const head = git(repo, "rev-parse", "HEAD");
-    git(repo, "checkout", "-q", "main");
+    const { repo, dir, remote } = withPrBranch("pr-review-");
+    const head = git(remote, "rev-parse", "feat/pr");
     const card = join(dir, "pr-clone");
     await ensurePrClone(repo, "feat/pr", card);
     const pass = join(dir, "pass.review");
@@ -248,7 +282,7 @@ describe("a PR task's workspace", () => {
   });
 
   it("refuses a review clone of a card that has no workspace yet", async () => {
-    const { dir } = repository("pr-review-none-");
+    const dir = bare("pr-review-none-");
     await expect(reviewClone(join(dir, "missing"), join(dir, "p.review"), "luna-review/x")).rejects.toThrow(/workspace/);
   });
 });
@@ -256,13 +290,7 @@ describe("a PR task's workspace", () => {
 describe("syncing a PR workspace to the PR's current head", () => {
   /** A PR branch on the remote with one commit, and a PR workspace on it; `push(file)` makes another clone-side commit on the remote branch. */
   async function pr() {
-    const r = withRemote("sync-");
-    git(r.repo, "checkout", "-q", "-b", "feat/pr");
-    writeFileSync(join(r.repo, "pr.txt"), "pr\n");
-    git(r.repo, "add", "-A");
-    git(r.repo, "commit", "-q", "-m", "pr");
-    git(r.repo, "push", "-q", "origin", "feat/pr");
-    git(r.repo, "checkout", "-q", "main");
+    const r = withPrBranch("sync-");
     const path = join(r.dir, "pr-clone");
     await ensurePrClone(r.repo, "feat/pr", path);
     const author = join(r.root, "author");
@@ -395,8 +423,8 @@ describe("a fresh workspace for Verify and fixes", () => {
   });
 
   it("refuses a revision that is not a full commit id", async () => {
-    const { root, workspace } = await card();
-    await expect(freshClone(workspace.path, "HEAD", workspace.branch, join(root, "v"))).rejects.toThrow(/commit/);
+    const root = bare("fresh-sha-");
+    await expect(freshClone(join(root, "card"), "HEAD", "task/x", join(root, "v"))).rejects.toThrow(/commit/);
   });
 
   it("brings back what was committed there only as a fast-forward of the card's branch, with the files", async () => {
@@ -465,10 +493,8 @@ describe("the card's branch in the user's repository", () => {
   });
 
   it("refuses a name shaped like an option", async () => {
-    const { repo, dir } = repository("publish-");
-    const workspace = workspaceFor(task, repo, dir);
-    await ensureClone(repo, workspace);
-    expect(await publishBranch(repo, workspace.path, "--upload-pack=x")).toMatchObject({ ok: false });
+    const root = bare("publish-");
+    expect(await publishBranch(join(root, "repo"), join(root, "card"), "--upload-pack=x")).toMatchObject({ ok: false });
   });
 
   it("says why it refused: a branch with commits the card's lacks is a non-fast-forward, and the reason is never empty", async () => {
@@ -764,10 +790,8 @@ describe("a PR's diff from host git", () => {
   });
 
   it("refuses a base ref shaped like an option", async () => {
-    const { repo, dir } = bigPr("pr-diff-");
-    const card = join(dir, "pr-clone");
-    await ensurePrClone(repo, "feat/pr", card);
-    await expect(localPrDiff(repo, "--upload-pack=x", card)).rejects.toThrow(/branch/);
+    const root = bare("pr-diff-");
+    await expect(localPrDiff(join(root, "repo"), "--upload-pack=x", join(root, "pr-clone"))).rejects.toThrow(/branch/);
   });
 });
 
@@ -799,10 +823,14 @@ describe("the commits a PR gained of its own", () => {
 
   it("is null for a hostile base or commit name, or a commit git does not know", async () => {
     const { repo, dir } = withRemote("pr-own-");
-    const card = join(dir, "pr-clone");
-    await ensureClone(repo, workspaceFor(task, repo, dir));
+    // The card's workspace must exist, or every call is null at the first guard.
+    const workspace = workspaceFor(task, repo, dir);
+    await ensureClone(repo, workspace);
+    const card = workspace.path;
+    expect(isClone(card)).toBe(true);
     expect(await ownCommitsSince(repo, "--upload-pack=x", card, "a".repeat(40))).toBeNull();
     expect(await ownCommitsSince(repo, "main", card, "--output=x")).toBeNull();
     expect(await ownCommitsSince(repo, "main", card, "c".repeat(40))).toBeNull();
+    expect(await ownCommitsSince(repo, "main", join(dir, "no-workspace"), "a".repeat(40))).toBeNull();
   });
 });

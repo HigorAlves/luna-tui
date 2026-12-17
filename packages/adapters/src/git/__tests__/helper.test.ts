@@ -10,6 +10,7 @@ import { advanceBranch } from "../bundles.ts";
 import { ensureClone } from "../clone.ts";
 import { MAX_HELPER_COMMITS, gitVersionProblem, landInWorktree, helperRef, helperWorkspace, pickBundle, pickOnto, pickedRef, takeHelperCommits, dropHelperRefs } from "../helper.ts";
 import { machineGitDir } from "../machine-repo.ts";
+import { gitTemplate } from "./git-template.ts";
 import { workspaceFor } from "../worktree.ts";
 
 const base = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
@@ -17,6 +18,9 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, 
 /** git on a workspace, the way the host runs it. */
 const wgit = (path: string, ...args: string[]) => execFileSync("git", ["--git-dir=" + machineGitDir(path), "--work-tree=" + path, "-C", path, ...base, ...args], { encoding: "utf8" }).trim();
 const mgit = (path: string, ...args: string[]) => execFileSync("git", ["--git-dir=" + machineGitDir(path), ...base, ...args], { encoding: "utf8" }).trim();
+
+/** A path that holds nothing, for a call that refuses its arguments before it runs git. */
+const bare = (prefix: string) => realpathSync(mkdtempSync(join(tmpdir(), prefix)));
 
 const task = { id: "11111111-2222-3333-4444-555555555555", title: "Fix it" } as never;
 const TASK = "11111111-2222-3333-4444-555555555555";
@@ -35,8 +39,7 @@ function commit(path: string, files: Record<string, string>, message: string, en
 }
 
 /** A card at P (a tests commit on top of the repository's one), and a helper workspace made at B = P. */
-async function fixture() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "helper-")));
+const template = gitTemplate((root) => {
   const repo = join(root, "repo");
   mkdirSync(repo);
   git(repo, "init", "-q", "-b", "main");
@@ -45,6 +48,11 @@ async function fixture() {
   writeFileSync(join(repo, "src", "api.ts"), "api\n");
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "init");
+});
+
+async function fixture() {
+  const root = template.copy("helper-");
+  const repo = join(root, "repo");
   const workspace = workspaceFor(task, repo, join(root, "cards"));
   await ensureClone(repo, workspace);
   const card = workspace.path;
@@ -252,9 +260,9 @@ describe("pickOnto", () => {
   });
 
   it("refuses an onto or a commit that is not a commit id", async () => {
-    const f = await fixture();
-    expect(await pickOnto(f.card, "main", [], machine, trailer, { task: TASK, slice: 3 })).toMatchObject({ ok: false, conflict: false });
-    expect(await pickOnto(f.card, f.tests, ["--output=x"], machine, trailer, { task: TASK, slice: 3 })).toMatchObject({ ok: false, conflict: false });
+    const card = bare("helper-refuse-");
+    expect(await pickOnto(card, "main", [], machine, trailer, { task: TASK, slice: 3 })).toMatchObject({ ok: false, conflict: false });
+    expect(await pickOnto(card, "a".repeat(40), ["--output=x"], machine, trailer, { task: TASK, slice: 3 })).toMatchObject({ ok: false, conflict: false });
   });
 });
 
@@ -372,8 +380,8 @@ describe("landInWorktree", () => {
   });
 
   it("refuses a from or to that is not a commit id", async () => {
-    const f = await fixture();
-    expect(await landInWorktree(f.card, "HEAD", f.tests)).toMatchObject({ ok: false });
+    const card = bare("helper-refuse-");
+    expect(await landInWorktree(card, "HEAD", "a".repeat(40))).toMatchObject({ ok: false });
   });
 });
 

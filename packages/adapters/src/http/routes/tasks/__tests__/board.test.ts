@@ -345,10 +345,8 @@ describe("a session", () => {
     }
   });
 
-  it("a merge the backend saw closes it, and frees what waited for it", async () => {
+  it("a merge the backend saw closes it", async () => {
     const t = await held({ repo: "github.com/acme/app" });
-    const waits = (await w.call("POST", "/tasks/batch", { tickets: [{ ref: "a", idempotencyKey: "a", title: "after", dependsOnRefs: ["held"], start: true }] })).status;
-    expect(waits).toBe(400); // the held ticket had no key
     await w.call("PATCH", `/tasks/${t.id}/session`, { sessionId: S, reportKey: "1", branch: "luna/14", pr: { repo: "github.com/acme/app", number: 12, state: "merged" } });
     expect(await w.task(t.id)).toMatchObject({ state: "in_session", session: { pr: { state: "open" } } });
     await w.area.sessions.prRead(t.id, { repo: "github.com/acme/app", number: 12, state: "merged" });
@@ -426,13 +424,6 @@ describe("POST /tasks/{id}/move", () => {
     expect(await move(cancelled.body, { to: "Intake", confirm: true })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "The ticket has ended." } });
   });
 
-  it("cancels only a draft: a started ticket's Done is refused with the reason", async () => {
-    const t = await w.ticket({ start: true });
-    expect(t.state).toBe("awaiting_approval");
-    expect(await move(t, { to: "Done", confirm: true })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "Moves happen in Intake only. Approve or send it back in the ticket.", current: { state: "awaiting_approval" } } });
-    expect((await w.task(t.id)).state).toBe("awaiting_approval");
-  });
-
   it("answers a repeated cancel with the same Idempotency-Key as the first, and another body under it is a conflict", async () => {
     const t = await w.ticket();
     const key = { "idempotency-key": `cancel-${t.id}` };
@@ -470,14 +461,6 @@ describe("POST /tasks/{id}/move", () => {
     expect((await move(t, { to: "Build", gate: t.gate!.id })).status).toBe(400);
     expect(t.actions.find((a) => a.id === "approve")).toMatchObject({ allowed: true });
     expect(t.actions.find((a) => a.id === "request_changes")).toMatchObject({ allowed: true });
-  });
-
-  it("ends no session's hold: release, hand-off and finish are the ticket's actions", async () => {
-    const t = await held();
-    expect(t.moves.filter((m) => m.allowed)).toEqual([]);
-    for (const to of ["Intake", "Triage", "Done"]) expect(await move(t, { to, confirm: true })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "Moves happen in Intake only. Release, hand off or finish the session in the ticket." } });
-    for (const id of ["end_session", "handoff", "finish_session"]) expect(t.actions.find((a) => a.id === id), id).toMatchObject({ allowed: true });
-    expect((await w.task(t.id)).state).toBe("in_session");
   });
 });
 

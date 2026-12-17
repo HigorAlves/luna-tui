@@ -1,24 +1,16 @@
 import { TestPipeline } from "@hardness/testing/pipeline";
 import { DEFAULT_MACHINE_POLICY, type MachinePolicy } from "@hardness/contracts";
-import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
 
 import type { TracingStatus } from "@hardness/application/agents";
 import { Pipeline } from "@hardness/application/pipeline";
 import { StubStages } from "@hardness/application/pipeline";
-import { instanceIdOf } from "@adapters/persistence/projects/settings-store.ts";
-import { freshTestDatabase } from "@hardness/testing/database";
 import { createApp } from "../../../app.ts";
 import { Bus } from "../../../bus.ts";
 
-let db: DataSource;
-beforeAll(async () => {
-  db = await freshTestDatabase();
-});
-afterAll(async () => {
-  await db.destroy();
-});
+// /health reads no table: the data source is never used.
+const db = {} as never;
 
 const health = async (problems?: () => Promise<string[]> | string[], sandboxPolicy?: MachinePolicy, tracing?: () => TracingStatus, engineRelay?: boolean) => {
   const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, maxConcurrentTasks: 2 });
@@ -81,10 +73,16 @@ describe("GET /health", () => {
       const response = await createApp({ db, pipeline, bus: new Bus(), about, problems: () => problems }).request("/health");
       return { status: response.status, body: await response.json() };
     };
-    const id = await instanceIdOf(db);
+    const id = "0b6f4c1e-5a3d-4f6a-9d2e-7c1b8a4e3f20";
     expect(await ask(async () => ({ instanceId: id, version: "v1" }))).toMatchObject({ status: 200, body: { ok: true, instanceId: id, version: "v1" } });
     expect(await ask(async () => ({ instanceId: id, version: "v1" }), ["x"])).toMatchObject({ status: 503, body: { instanceId: id, version: "v1" } });
     expect((await ask(async () => ({ version: "v1" }))).body).not.toHaveProperty("instanceId");
     expect((await health()).body).not.toHaveProperty("instanceId");
+  });
+
+  it("says which folder the machine sees, for a client's clone and push", async () => {
+    const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true });
+    const app = createApp({ db, pipeline, bus: new Bus(), reposDir: "/Users/me/Developer" });
+    expect(await (await app.request("/health")).json()).toMatchObject({ ok: true, reposDir: "/Users/me/Developer" });
   });
 });

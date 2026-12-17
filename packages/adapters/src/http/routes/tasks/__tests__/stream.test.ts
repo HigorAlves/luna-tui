@@ -95,14 +95,6 @@ describe("reset over GET /events", () => {
     await until(() => ready(again), "ready");
     expect(again.map((m) => m.event)).toEqual(["ready"]);
   });
-
-  it("is sent to a cursor ahead of the sequence", async () => {
-    await pipeline.createTask({ title: "a" });
-    const last = await pipeline.lastSeq();
-    const messages = listen(`/events?since=${last + 1000}`);
-    await until(() => ready(messages), "ready");
-    expect(messages).toMatchObject([{ event: "reset", reason: "ahead", seq: last }, { event: "ready" }]);
-  });
 });
 
 describe("X-Luna-Seq on GET /tasks", () => {

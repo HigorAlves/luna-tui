@@ -2,8 +2,7 @@
 // rebased and unstacked only through the machine's repository. Real git, a bare remote as origin.
 import { gitPort } from "@adapters/git/index.ts";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -11,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { ensureClone, freshClone } from "../clone.ts";
 import { taskDiff } from "../diff.ts";
 import { machineGitDir } from "../machine-repo.ts";
+import { gitTemplate, remotedRepo } from "./git-template.ts";
 import { exec } from "@adapters/process/exec.ts";
 import { landedOnBase } from "@hardness/application/ship";
 import { adoptParent, branchBase, branchDiffStat, changedPaths, commitAll, rebaseOntoBase, forgetBase, rebaseOntoDefault, stackOf, unstack, workspaceFor } from "../worktree.ts";
@@ -21,33 +21,31 @@ const wgit = (path: string, ...args: string[]) => execFileSync("git", ["--git-di
 const PARENT = "task/aaaaaaaa-parent";
 const task = { id: "11111111-2222-3333-4444-555555555555", title: "Child" } as never;
 
+const template = gitTemplate(
+  (root) => {
+    remotedRepo(root);
+    const repo = join(root, "repo");
+    git(repo, "fetch", "-q", "origin");
+    git(repo, "remote", "set-head", "origin", "main");
+    git(repo, "checkout", "-q", "-b", PARENT);
+    for (const n of [1, 2, 3]) {
+      writeFileSync(join(repo, `p${n}.txt`), `p${n}\n`);
+      git(repo, "add", "-A");
+      git(repo, "commit", "-q", "-m", `parent ${n}`);
+    }
+    git(repo, "push", "-q", "origin", PARENT);
+    git(repo, "checkout", "-q", "main");
+    git(repo, "branch", "-q", "-D", PARENT);
+    git(repo, "update-ref", "-d", `refs/remotes/origin/${PARENT}`);
+  },
+  { origin: true },
+);
+
 /** A repository with a bare origin, and a parent branch of three commits pushed to origin and then forgotten locally, so a fetch is the only way to it. */
 function stacked(): { root: string; repo: string; remote: string; dir: string; tip: string } {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "stack-")));
-  const repo = join(root, "repo");
+  const root = template.copy("stack-");
   const remote = join(root, "remote.git");
-  mkdirSync(repo);
-  execFileSync("git", ["init", "-q", "--bare", "-b", "main", remote]);
-  git(repo, "init", "-q", "-b", "main");
-  writeFileSync(join(repo, "a.txt"), "a\n");
-  git(repo, "add", "-A");
-  git(repo, "commit", "-q", "-m", "init");
-  git(repo, "remote", "add", "origin", remote);
-  git(repo, "push", "-q", "origin", "main");
-  git(repo, "fetch", "-q", "origin");
-  git(repo, "remote", "set-head", "origin", "main");
-  git(repo, "checkout", "-q", "-b", PARENT);
-  for (const n of [1, 2, 3]) {
-    writeFileSync(join(repo, `p${n}.txt`), `p${n}\n`);
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", `parent ${n}`);
-  }
-  const tip = git(repo, "rev-parse", "HEAD");
-  git(repo, "push", "-q", "origin", PARENT);
-  git(repo, "checkout", "-q", "main");
-  git(repo, "branch", "-q", "-D", PARENT);
-  git(repo, "update-ref", "-d", `refs/remotes/origin/${PARENT}`);
-  return { root, repo, remote, dir: join(root, "cards"), tip };
+  return { root, repo: join(root, "repo"), remote, dir: join(root, "cards"), tip: git(remote, "rev-parse", PARENT) };
 }
 
 /** The child's workspace on the parent's tip, with one commit of its own. */
@@ -142,22 +140,6 @@ describe("rebasing a stacked card", () => {
     expect(wgit(workspace.path, "rev-parse", "refs/luna/base")).toBe(moved);
     expect(wgit(workspace.path, "log", "--format=%s", "-n", "2")).toBe("feat: c\nparent p4.txt");
     expect(await changedPaths(workspace.path, s.repo)).toEqual(["c.txt"]);
-  });
-
-  it("aborts a rebase that stops: the files are named, the folder and the recorded base are as they were", async () => {
-    const s = stacked();
-    const workspace = workspaceFor(task, s.repo, s.dir);
-    await ensureClone(s.repo, workspace, { branch: PARENT });
-    writeFileSync(join(workspace.path, "p4.txt"), "mine\n");
-    await commitAll(workspace.path, "feat: mine");
-    const before = wgit(workspace.path, "rev-parse", "HEAD");
-    parentMoves(s, "p4.txt", "theirs\n");
-    const result = await rebaseOntoBase(exec, workspace.path, s.repo);
-    expect(result).toMatchObject({ ok: false, conflicts: ["p4.txt"] });
-    expect(wgit(workspace.path, "rev-parse", "HEAD")).toBe(before);
-    expect(wgit(workspace.path, "rev-parse", "refs/luna/base")).toBe(s.tip);
-    expect(wgit(workspace.path, "status", "--porcelain")).toBe("");
-    expect(existsSync(join(machineGitDir(workspace.path), "rebase-merge"))).toBe(false);
   });
 
   it("settles a conflict in a file the card has no claim on by keeping the parent's version, and goes on", async () => {
@@ -393,7 +375,9 @@ describe("a stacked card's replay that stops on a conflict", () => {
     expect(await unsigned(() => rebaseOntoBase(exec, workspace.path, s.repo))).toMatchObject({ ok: false, conflicts: ["p4.txt"] });
     expect(wgit(workspace.path, "rev-parse", "HEAD")).toBe(before);
     expect(wgit(workspace.path, "rev-parse", "refs/luna/base")).toBe(s.tip);
+    expect(wgit(workspace.path, "status", "--porcelain")).toBe("");
     expect(existsSync(join(machineGitDir(workspace.path), "MERGE_HEAD"))).toBe(false);
+    expect(existsSync(join(machineGitDir(workspace.path), "rebase-merge"))).toBe(false);
   });
 
   it("merges rather than replays once the branch holds a merge since its base: a replay drops the merge and brings the resolved conflict back", async () => {

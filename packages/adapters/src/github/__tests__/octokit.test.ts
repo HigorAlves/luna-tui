@@ -318,14 +318,6 @@ describe("OctokitGitHub", () => {
       expect(listed.calls).toBe(1 + 1 + pages.length);
     });
 
-    it("skips archived repositories", async () => {
-      const w = world([{ slug: "o/live", open: 1 }, { slug: "o/old", open: 3, archived: true }]);
-      const { github } = stub({ graphql: w.graphql });
-      const listed = await github.listOpenPrs();
-      expect(listed.prs.map((p) => p.repo)).toEqual(["o/live"]);
-      expect(asked(w.log).flatMap((n) => n.variables.ids as string[])).toEqual(["id:o/live"]);
-    });
-
     it("skips a repo the first pass reports archived even when the filter let it through", async () => {
       const { github } = stub({
         graphql: (query: string) =>

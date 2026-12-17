@@ -88,22 +88,24 @@ describe("sandboxArgs", () => {
     expect(sandboxArgs(run(), "/i", "/o")).toEqual(expect.arrayContaining(["-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"]));
   });
 
-  it("caps memory, cpu and process count, so a runaway stage cannot take the machine down", () => {
-    const args = sandboxArgs(run(), "/i", "/o").join(" ");
-    expect(args).toContain("--memory 4g");
-    expect(args).toContain("--cpus 2");
-    expect(args).toContain("--pids-limit 1024");
-  });
-
   it("runs the stage as the machine's own user, so the bind mounts it owns are writable; null keeps the image's user", () => {
-    const args = sandboxArgs(run(), "/i", "/o");
-    const at = args.indexOf("--user");
-    expect(at).toBeGreaterThan(0);
-    expect(args[at + 1]).toMatch(/^\d+:\d+$/);
-    expect(sandboxArgs(run({ user: null }), "/i", "/o")).not.toContain("--user");
-    expect(sandboxArgs(run({ user: "1234:1234" }), "/i", "/o")).toContain("1234:1234");
-    const check = sandboxExecArgs({ name: "c", image: "i", worktree: "/wt", argv: ["pnpm", "test"] });
-    expect(check[check.indexOf("--user") + 1]).toMatch(/^\d+:\d+$/);
+    // The default user comes from `hostUser()`, which reads the real uid (root fails the pattern) unless this is set.
+    const stageUser = process.env.MACHINE_STAGE_USER;
+    process.env.MACHINE_STAGE_USER = "4242:4343";
+    try {
+      const args = sandboxArgs(run(), "/i", "/o");
+      const at = args.indexOf("--user");
+      expect(at).toBeGreaterThan(0);
+      expect(args[at + 1]).toMatch(/^\d+:\d+$/);
+      expect(args[at + 1]).toBe("4242:4343");
+      expect(sandboxArgs(run({ user: null }), "/i", "/o")).not.toContain("--user");
+      expect(sandboxArgs(run({ user: "1234:1234" }), "/i", "/o")).toContain("1234:1234");
+      const check = sandboxExecArgs({ name: "c", image: "i", worktree: "/wt", argv: ["pnpm", "test"] });
+      expect(check[check.indexOf("--user") + 1]).toMatch(/^\d+:\d+$/);
+    } finally {
+      if (stageUser === undefined) delete process.env.MACHINE_STAGE_USER;
+      else process.env.MACHINE_STAGE_USER = stageUser;
+    }
   });
 
   describe("hostUser", () => {

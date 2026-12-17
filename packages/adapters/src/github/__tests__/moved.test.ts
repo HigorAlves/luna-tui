@@ -14,8 +14,11 @@ interface Call {
   method: string;
   token: string | null;
 }
+// Octokit queues the writes of one token about a second apart: each wire gets a token of its own, so the tests do not wait on each other.
+let tokens = 0;
 /** GitHub's wire, faked: what it answers by url, and every request it got with the token it carried. */
 function wire(answer: (url: string, method: string) => { status: number; location?: string; body?: unknown }) {
+  const token = `secret-token-${++tokens}`;
   const calls: Call[] = [];
   const followed: string[] = [];
   const doFetch = vi.fn(async (input: unknown, init: RequestInit = {}) => {
@@ -27,7 +30,7 @@ function wire(answer: (url: string, method: string) => { status: number; locatio
     const { status, location, body } = answer(url, method);
     return new Response(status === 204 ? null : JSON.stringify(body ?? {}), { status, headers: { "content-type": "application/json", ...(location ? { location } : {}) } });
   });
-  return { github: createGitHub("secret-token", doFetch as unknown as typeof fetch), calls, followed };
+  return { github: createGitHub(token, doFetch as unknown as typeof fetch), calls, followed, token };
 }
 /** A renamed private repository: its old name redirects on the same host, and the new address is not there without the token. */
 const renamed = (status = 301) => wire((url) => (url.includes("/repos/o/old") ? { status, location: `${API}/repositories/42/x`, body: { message: "Moved Permanently" } } : { status: 404, body: { message: "Not Found" } }));
@@ -85,12 +88,12 @@ describe("a repository that moved (a redirect on GitHub's own host)", () => {
 
 describe("what still works", () => {
   it("follows a read whose file is elsewhere, with no token there", async () => {
-    const { github, calls } = wire((url) =>
+    const { github, calls, token } = wire((url) =>
       url.includes("/jobs?") ? { status: 200, body: { jobs: [{ id: 9, name: "unit", conclusion: "failure" }] } } : url.endsWith("/jobs/9/logs") ? { status: 302, location: "https://logs.blob.example/x" } : { status: 200, body: "the log" },
     );
     expect(await github.failedRunLog("o/a", "5")).toContain("== unit ==");
     expect(calls.at(-1)).toEqual({ url: "https://logs.blob.example/x", method: "GET", token: null });
-    expect(calls[0]!.token).toContain("secret-token");
+    expect(calls[0]!.token).toContain(token);
   });
 
   it("never sends a write to another host, and says it was not followed", async () => {

@@ -1,5 +1,5 @@
 import { TestPipeline } from "@hardness/testing/pipeline";
-import { ENGINES, type EngineId } from "@hardness/contracts";
+import { ENGINES, type EngineId, MODELS, resolveEngine } from "@hardness/contracts";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,10 +37,12 @@ describe("GET /engines", () => {
     expect(response.status).toBe(200);
     const engines = (await response.json()) as Array<Record<string, unknown>>;
     expect(engines.map((e) => e.id)).toEqual(Object.keys(ENGINES));
-    expect(engines.find((e) => e.id === "claude:opus")).toEqual({ id: "claude:opus", runtime: "claude", modelId: "claude-opus-5-5", displayName: "Opus 5.5", auth: "subscription", status: "ga", available: true, spentThisMonthUsd: 0, budgetUsd: null });
-    expect(engines.find((e) => e.id === "codex:sol")).toEqual({ id: "codex:sol", runtime: "eve", modelId: "gpt-5.6-terra", displayName: "GPT-5.6 Terra", auth: "chatgpt", status: "preview", available: false, reason: "no credential for codex:sol", spentThisMonthUsd: 0, budgetUsd: null });
-    expect(engines.find((e) => e.id === "openai:luna")).toMatchObject({ runtime: "eve", auth: "api-key", available: false, displayName: "GPT-6 Luna" });
-    expect(engines.find((e) => e.id === "jev")).toMatchObject({ runtime: "jev", modelId: "jev-latest", displayName: "Jev", auth: "api-key", available: false });
+    // Catalog facts come from the catalog, so a model upgrade does not break this test.
+    const catalog = (id: EngineId) => ({ modelId: resolveEngine(id).modelId, displayName: MODELS[ENGINES[id].model].label, status: MODELS[ENGINES[id].model].status });
+    expect(engines.find((e) => e.id === "claude:opus")).toEqual({ id: "claude:opus", runtime: "claude", ...catalog("claude:opus"), auth: "subscription", available: true, spentThisMonthUsd: 0, budgetUsd: null });
+    expect(engines.find((e) => e.id === "codex:sol")).toEqual({ id: "codex:sol", runtime: "eve", ...catalog("codex:sol"), auth: "chatgpt", available: false, reason: "no credential for codex:sol", spentThisMonthUsd: 0, budgetUsd: null });
+    expect(engines.find((e) => e.id === "openai:luna")).toMatchObject({ runtime: "eve", auth: "api-key", available: false, displayName: catalog("openai:luna").displayName });
+    expect(engines.find((e) => e.id === "jev")).toMatchObject({ runtime: "jev", ...catalog("jev"), auth: "api-key", available: false });
     // The two Codex and OpenAI rows of one model read the same.
     expect(engines.find((e) => e.id === "codex:luna")!.displayName).toBe(engines.find((e) => e.id === "openai:luna")!.displayName);
   });

@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -9,6 +8,7 @@ import { bundleImporter } from "../bundles.ts";
 import { ensureClone, refreshScratch } from "../clone.ts";
 import { machineGitDir } from "../machine-repo.ts";
 import { commitAll, dirtyFiles, workspaceFor } from "../worktree.ts";
+import { gitTemplate, plainRepo } from "./git-template.ts";
 
 const base = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
 const plain = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...base, ...args], { encoding: "utf8" }).trim();
@@ -17,14 +17,11 @@ const host = (path: string, ...args: string[]) => execFileSync("git", ["--git-di
 const task = { id: "11111111-2222-3333-4444-555555555555", title: "Fix it" } as never;
 
 /** A card with the agent's scratch repository, and a place for its bundles; `agentCommit` is what the container does. */
+const template = gitTemplate(plainRepo);
+
 async function card() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "bundles-")));
+  const root = template.copy("bundles-");
   const repo = join(root, "repo");
-  mkdirSync(repo);
-  plain(repo, "init", "-q", "-b", "main");
-  writeFileSync(join(repo, "a.txt"), "a\n");
-  plain(repo, "add", "-A");
-  plain(repo, "commit", "-q", "-m", "init");
   const workspace = workspaceFor(task, repo, join(root, "cards"));
   await ensureClone(repo, workspace);
   await refreshScratch(workspace.path, workspace.branch);
@@ -97,7 +94,7 @@ describe("importing what a run committed", () => {
   });
 
   it("fails a bundle that is a symlink, and one that is too big, and a bundles folder that is a symlink", async () => {
-    const { agentCommit, importer, out, root } = await card();
+    const { agentCommit, importer, out, root, workspace } = await card();
     const { file } = agentCommit("b.txt");
     const real = join(root, "elsewhere.bundle");
     execFileSync("mv", [file, real]);
@@ -105,11 +102,11 @@ describe("importing what a run committed", () => {
     expect(await importer().sync()).toMatchObject({ ok: false, kind: "bad_bundle" });
     execFileSync("rm", [file]);
     execFileSync("mv", [real, file]);
-    const big = bundleImporter({ path: join(root, "cards", "repo", "task-11111111-fix-it"), branch: "task/11111111-fix-it", runId: "run-1", dir: out, maxBytes: 10 });
+    const big = bundleImporter({ path: workspace.path, branch: workspace.branch, runId: "run-1", dir: out, maxBytes: 10 });
     expect(await big.sync()).toMatchObject({ ok: false, kind: "bad_bundle" });
     const linked = join(root, "linked");
     symlinkSync(join(root, "out", "bundles"), linked);
-    const viaLink = bundleImporter({ path: join(root, "cards", "repo", "task-11111111-fix-it"), branch: "task/11111111-fix-it", runId: "run-1", dir: linked });
+    const viaLink = bundleImporter({ path: workspace.path, branch: workspace.branch, runId: "run-1", dir: linked });
     expect(await viaLink.sync()).toMatchObject({ ok: false, kind: "bad_bundle" });
   });
 
