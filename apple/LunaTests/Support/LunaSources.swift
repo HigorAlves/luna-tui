@@ -64,7 +64,12 @@ enum LunaSources {
         return found.count == 1 ? found[0].path : "missing-or-ambiguous/\(file)"
     }
 
-    static func all() throws -> [File] {
+    /// Read once for the whole test run: about 780 files, and 28 call sites.
+    static func all() throws -> [File] { try cached.get() }
+
+    private static let cached = Result { try readAll() }
+
+    private static func readAll() throws -> [File] {
         guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return [] }
         return try walk.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }.map { url in
             let lines = try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n")

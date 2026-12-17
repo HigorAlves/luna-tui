@@ -4,7 +4,7 @@
 
 ## Critical rules
 
-- A change to `apple/` (the macOS app): `make app-test-ci` must pass before every commit (Xcode 27, xcodegen).
+- A change to `apple/` (the macOS app): `make app-test-ci` (every untagged suite) must pass before every commit (Xcode 27, xcodegen). A suite with no tag runs in CI.
 - A change that only touches documentation (`*.md`, `docs/`) gets no new test and no app check: it is checked by reading it, plus the repo's existing tests (`packages/contracts/src/__tests__/readme.test.ts` pins strings in `.github/README.md`).
 - Slice LOC estimates include the slice's tests. When the plan's total is over the ~300-line PR budget in docs/contributing.md,
 - Slice LOC estimates include the slice's tests. When the plan's total is over the ~300-line PR budget in docs/contributing.md, <!-- FIX: sentence truncated; restore its ending. -->

@@ -102,7 +102,7 @@ make app-test       # xcodegen, then xcodebuild … test
 - Run `xcodegen` after adding or moving any file, else it's not in the project.
 - Both schemes build to the same `Debug/Luna.app`: after building `LunaAppStore`, rebuild `Luna` before launching, else you run the App Store variant (`dev.higoralves.LunaAppStore`, socket in the wrong place).
 - Charts checked by eye: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/UsagePaneSnapshot` renders the Usage pane, light + dark, to PNGs.
-- `make app-test-ci` runs the suites CI runs (Makefile, `CI_SUITES`: machine, inbox, board, keys); a new suite of those that needs no window, account or timing is added there.
+- A suite with no tag runs in CI (`make app-test-ci`, in parallel). Tag one in `apple/LunaTests/Support/Tags.swift` (`.ui`, `.process`, `.heavy`, `.snapshot`, `.serial`) when it needs a window, a process, real time or a shared singleton. Run a tag with `make app-test-ui`, `-process`, `-heavy`, `-serial`, `-snapshots`; `make app-coverage` measures coverage.
 - Mod tests: `claude plugin test tools/plugins/luna`, `claude plugin validate --strict tools/plugins/luna` (Claude Code 2.1.287+). CI runs both on 2.1.287 (oldest that loads mods) and latest.
 
 ## Rules every change keeps

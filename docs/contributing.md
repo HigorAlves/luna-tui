@@ -13,7 +13,7 @@ pnpm turbo run typecheck   # tsc --noEmit in every package; `pnpm -r typecheck` 
 pnpm turbo run test        # machine, contracts, factory, the layer packages and the evals' grading (the evals tests also check every decision case's reading against the pack's own criteria: see evals/README.md)
 pnpm turbo run build       # tsdown builds every package and app
 pnpm boundaries            # the layer and import rules (dependency-cruiser)
-make app-test-ci      # the macOS app's CI suites, for a change in apple/ (needs Xcode 27 and xcodegen)
+make app-test-ci      # the macOS app's untagged suites (CI runs them), for a change in apple/ (needs Xcode 27 and xcodegen); tagged suites: make app-test-ui, -process, -heavy, -serial
 pnpm test:release     # the app's release tooling, for a change in scripts/release/
 pnpm golden           # end-to-end, needs a running machine (see docs/install.md)
 ```
