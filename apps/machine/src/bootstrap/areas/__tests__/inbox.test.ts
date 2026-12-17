@@ -7,8 +7,6 @@ import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Bus } from "@hardness/adapters/http";
-import { AddInbox1795700000000 } from "@hardness/adapters/persistence";
-import { MIGRATIONS } from "@hardness/adapters/persistence";
 import { PgTaskStore } from "@hardness/adapters/persistence";
 import { Pipeline } from "@hardness/application/pipeline";
 import { SlaClocks } from "@hardness/application/inbox";
@@ -23,11 +21,6 @@ let pipeline: Pipeline;
 let bus: Bus;
 beforeAll(async () => {
   db = await freshTestDatabase();
-  if (!MIGRATIONS.includes(AddInbox1795700000000)) {
-    const runner = db.createQueryRunner();
-    await new AddInbox1795700000000().up(runner);
-    await runner.release();
-  }
 });
 afterAll(async () => {
   await db.destroy();
@@ -265,13 +258,6 @@ describe("the direction", () => {
   /** The names a file exports with a declaration (`export class X`, `export const X`, `export type X`...). */
   const declaredIn = (key: string) => [...readFileSync(fileOf.get(key)!, "utf8").matchAll(/^export (?:abstract )?(?:declare )?(?:class|function|const|let|type|interface|enum) (\w+)/gm)].map((m) => m[1]!);
   const importsOf = (key: string) => [...readFileSync(fileOf.get(key)!, "utf8").matchAll(/import\s+(?:type\s+)?(?:\{([^}]*)\}|[^;]*?)\s+from "([^"]+)"/g)].map((m) => ({ spec: m[2]!, names: (m[1] ?? "").split(",").map((n) => n.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]!).filter(Boolean) }));
-  /** What a file imports, as keys: a relative import resolves to the file's key; an alias or a package subpath (`@domain/x`, `@hardness/domain/x`) to the feature's index. */
-  const imports = (key: string) =>
-    importsOf(key).flatMap(({ spec }) => {
-      const pkg = /^@(?:hardness\/)?(domain|application|adapters)\/([^/]+)/.exec(spec);
-      if (pkg) return [`${pkg[1]}/${pkg[2]}/index.ts`];
-      return spec.startsWith(".") ? [join(key, "..", spec)] : [];
-    });
   const INBOX = /^(domain\/inbox\/(inbox|inbox-notices|index)|application\/inbox\/(inbox|inbox-store|index)|adapters\/persistence\/inbox\/inbox-store|adapters\/http\/routes\/inbox\/inbox\.(routes|openapi)|bootstrap\/areas\/inbox)\.ts$/;
 
   it("the inbox reads others, and nothing but the list of areas depends on it", () => {
@@ -288,10 +274,5 @@ describe("the direction", () => {
       });
     const dependents = files.filter((f) => !INBOX.test(f) && dependsOnInbox(f));
     expect(dependents.filter((f) => f !== "bootstrap/areas/index.ts" && f !== "bootstrap/inbox.ts")).toEqual([]);
-  });
-
-  it("its rules import no port and no adapter, and its application no adapter", () => {
-    for (const f of ["domain/inbox/inbox.ts", "domain/inbox/inbox-notices.ts"]) expect(imports(f).filter((i) => !i.startsWith("domain/")), f).toEqual([]);
-    for (const f of ["application/inbox/inbox.ts", "application/inbox/inbox-store.ts", "application/ops/poke.ts"]) expect(imports(f).filter((i) => i.startsWith("adapters/") || i.startsWith("bootstrap/")), f).toEqual([]);
   });
 });

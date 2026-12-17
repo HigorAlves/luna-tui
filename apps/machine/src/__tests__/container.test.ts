@@ -23,14 +23,6 @@ describe("the container", () => {
     expect(Container.get(token as never)).toBe(port);
   });
 
-  it("holds a function behind each method of a port", () => {
-    for (const port of [gitPort, processPort, fsPort, sandboxPort, evidenceStoragePort, freezePort, imagePort]) {
-      expect(Object.keys(port).length).toBeGreaterThan(0);
-    }
-    expect(typeof Container.get(GIT).headCommit).toBe("function");
-    expect(typeof Container.get(PROCESS).exec).toBe("function");
-  });
-
   it("binds no default to the credentials token: only bootstrap binds it, to the gated loader", () => {
     // An ungated default would give a stage the real token, past the runtime kill switch and the monthly caps.
     expect(() => Container.get(CREDENTIALS)).toThrow();

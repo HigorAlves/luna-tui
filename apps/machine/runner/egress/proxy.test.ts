@@ -105,6 +105,16 @@ function talk(chunks: Array<Buffer | string>, deadline = 8000, gap = 0): Promise
   });
 }
 const connectLine = (target: string) => `CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`;
+function udpQuery(name: string): Promise<Buffer> {
+  const labels = name.split(".").map((l) => Buffer.concat([Buffer.from([l.length]), Buffer.from(l, "latin1")]));
+  const q = Buffer.concat([Buffer.from([0xab, 0xcd, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0]), ...labels, Buffer.from([0, 0, 1, 0, 1])]);
+  return new Promise((resolve, reject) => {
+    const s = createSocket("udp4");
+    s.on("message", (m) => { s.close(); resolve(m); });
+    s.send(q, dnsPort, "127.0.0.1", (e) => e && reject(e));
+    setTimeout(() => { s.close(); reject(new Error("no answer")); }, 1000);
+  });
+}
 const status = (reply: string) => reply.split("\r\n")[0];
 const blockedRows = () => lines.filter((l) => "blocked" in l).map((l) => l.blocked as Record<string, unknown>);
 
@@ -326,17 +336,6 @@ describe("plain HTTP", () => {
 });
 
 describe("DNS", () => {
-  function udpQuery(name: string): Promise<Buffer> {
-    const labels = name.split(".").map((l) => Buffer.concat([Buffer.from([l.length]), Buffer.from(l, "latin1")]));
-    const q = Buffer.concat([Buffer.from([0xab, 0xcd, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0]), ...labels, Buffer.from([0, 0, 1, 0, 1])]);
-    return new Promise((resolve, reject) => {
-      const s = createSocket("udp4");
-      s.on("message", (m) => { s.close(); resolve(m); });
-      s.send(q, dnsPort, "127.0.0.1", (e) => e && reject(e));
-      setTimeout(() => { s.close(); reject(new Error("no answer")); }, 1000);
-    });
-  }
-
   it("answers a UDP query REFUSED, keeping the id and the question, and logs the name asked", async () => {
     await start(["good.example.com:443"]);
     const reply = await udpQuery("data.exfil.example.org");
@@ -395,7 +394,10 @@ describe("the log", () => {
 
   it("never writes a line break or control character of a hostile name unescaped", async () => {
     await start([]);
+    // The HTTP parser may refuse a hostile CONNECT target before the log: a DNS name is raw bytes, so it always reaches the log.
     await talk(["CONNECT evil\u0001host.example.com:443 HTTP/1.1\r\n\r\n"]);
+    await udpQuery("evil\u0001host\nname.example.org");
+    expect(blockedRows().map((r) => r.host)).toEqual(["evil?host?name.example.org"]);
     for (const row of blockedRows()) expect(String(row.host)).not.toMatch(/[\u0000-\u001f]/);
   });
 });

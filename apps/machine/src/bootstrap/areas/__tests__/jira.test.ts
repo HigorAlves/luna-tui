@@ -59,11 +59,16 @@ function wire() {
     noted: (id, what) => void noted.push([id, what]),
     now: () => new Date("2026-12-01T12:00:00Z"),
   });
-  const run = async (name: string) => {
+  // With `until`, the loop runs until the condition holds (and fails at the time limit); without it, a short real wait proves that nothing happens.
+  const run = async (name: string, until?: () => boolean) => {
     const loop = area.loops.find((l) => l.name === name)!;
     loop.start();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    loop.stop();
+    try {
+      if (until) await vi.waitFor(() => expect(until()).toBe(true), { timeout: 5_000 });
+      else await new Promise((resolve) => setTimeout(resolve, 20));
+    } finally {
+      loop.stop();
+    }
   };
   return { area, settings, project, fakes, connected, rows, changed, noted, run, setCredentials: (sites: string[]) => (credentials = sites.map((site) => ({ id: `c-${site}`, site, email: "me@acme.com", token: SECRET, cloudId: null, tokenExpiresAt: null }))) };
 }
@@ -88,11 +93,11 @@ describe("the Jira area", () => {
     await run("jira intake");
     expect(rows.size).toBe(0);
     settings.jira = { ...settings.jira, enabled: true };
-    await run("jira intake");
+    await run("jira intake", () => rows.size === 1);
     expect(rows.size).toBe(1);
     const task = [...rows.values()][0]!;
     rows.set(task.id, { ...task, state: "implementing", repoPath: "/r/app", jira: { key: "PLAT-1", url: `https://${ACME}/browse/PLAT-1` } } as unknown as TaskRow);
-    await run("jira watch");
+    await run("jira watch", () => rows.get(task.id)!.jira!.status === "To Do");
     expect(rows.get(task.id)!.jira!.status).toBe("To Do");
     settings.tickets = false;
     const event = { taskId: task.id, kind: "transition", payload: { to: "implementing", from: "triage" } } as unknown as EventRow;

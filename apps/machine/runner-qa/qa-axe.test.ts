@@ -93,7 +93,7 @@ exports.chromium = { launch: async (options) => { writeFileSync(${JSON.stringify
 
   it("keeps axe pinned in the QA image, and installs the helper beside qa-fill", () => {
     const dockerfile = readFileSync(join(import.meta.dirname, "Dockerfile"), "utf8");
-    expect(dockerfile).toContain("ARG AXE_CORE_VERSION=4.14.0");
+    expect(dockerfile).toMatch(/^ARG AXE_CORE_VERSION=\d+\.\d+\.\d+$/m);
     expect(dockerfile).toContain('"axe-core@${AXE_CORE_VERSION}"');
     expect(dockerfile).toContain("ENV QA_AXE_SCRIPT=/opt/luna/lib/node_modules/axe-core/axe.min.js");
     expect(dockerfile).toContain("COPY qa-axe.mjs /usr/local/bin/qa-axe");

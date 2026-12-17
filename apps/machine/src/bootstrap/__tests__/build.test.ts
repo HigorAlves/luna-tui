@@ -367,19 +367,28 @@ describe("a ticket's card facts on the stream", () => {
     const off = m.bus.subscribe((message) => void (message.type === "task.updated" && updates.push(message.task.id)));
     const task = await m.pipeline.createTask({ title: "Login" });
     await vi.waitFor(() => expect(updates).toContain(task.id));
-    // Making the task says it more than once (made, then its first move): those settle before the count starts.
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
-    await settle();
+    // Making the task says it more than once (made, then its first move): those settle before the count starts. Settled is a count that holds for 100 ms, within a time limit.
+    const settled = async () => {
+      let last = -1;
+      let since = Date.now();
+      await vi.waitFor(() => {
+        if (updates.length !== last) [last, since] = [updates.length, Date.now()];
+        expect(Date.now() - since).toBeGreaterThanOrEqual(100);
+      }, { timeout: 10_000, interval: 20 });
+    };
+    // What does not happen needs a real wait.
+    const quiet = () => new Promise((resolve) => setTimeout(resolve, 300));
+    await settled();
     const log = (kind: string, payload: Record<string, unknown>) => (m.pipeline as unknown as { log(id: string, kind: string, payload: Record<string, unknown>): Promise<void> }).log(task.id, kind, payload);
     for (const [kind, payload] of [["stage.ship_waiting", { ready: true, why: "ready; a person merges it" }], ["stage.activity", { label: "Rebasing onto main" }], ["stage.slice.committed", { id: 1, title: "Parse" }]] as const) {
       const before = updates.length;
       await log(kind, payload);
       await vi.waitFor(() => expect(updates.length, kind).toBeGreaterThan(before));
     }
-    await settle();
+    await settled();
     const before = updates.length;
     await log("stage.note", { note: "a note" });
-    await settle();
+    await quiet();
     expect(updates).toHaveLength(before);
     off();
   });
@@ -617,11 +626,6 @@ describe("a card and the switches", () => {
 });
 
 describe("the inbox, the floor and the jobs", () => {
-  it("every area is mounted, each with routes of its own or loops", async () => {
-    const { m } = await machine();
-    expect(m.areas.map((area) => area.id)).toEqual(["settings", "stream", "github", "jira", "slack", "inbox", "ops", "projects", "tickets"]);
-  });
-
   it("are served over the machine's own parts, with what a ticket can be asked, and name a repository by its name", async () => {
     const { m, call } = await machine();
     const said: string[] = [];

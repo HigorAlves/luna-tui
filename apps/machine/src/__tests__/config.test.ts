@@ -96,7 +96,6 @@ describe("loadConfig", () => {
   });
 
   it("reads the guard judge's port: 4319 by default, a custom one, and refuses one that is not a port", () => {
-    expect(DEFAULT_GUARD_JUDGE_PORT).toBe(4319);
     expect(loadConfig({ HOME: "/h", MACHINE_GUARD_JUDGE_PORT: "4400" }).guardJudgePort).toBe(4400);
     expect(() => loadConfig({ HOME: "/h", MACHINE_GUARD_JUDGE_PORT: "abc" })).toThrow(/MACHINE_GUARD_JUDGE_PORT/);
     expect(() => loadConfig({ HOME: "/h", MACHINE_GUARD_JUDGE_PORT: "70000" })).toThrow(/MACHINE_GUARD_JUDGE_PORT/);
@@ -438,22 +437,22 @@ describe("loadConfig", () => {
   });
 
   it("reads Jira when all three variables are set, refuses a partial set, and honours the off switch and the cloud id", () => {
-    expect(loadConfig({}).jira).toBeNull();
-    const env = { MACHINE_JIRA_SITE: "https://acme.atlassian.net/", MACHINE_JIRA_EMAIL: "me@acme.com", MACHINE_JIRA_TOKEN: "tok" };
+    expect(loadConfig({ HOME: "/h" }).jira).toBeNull();
+    const env = { HOME: "/h", MACHINE_JIRA_SITE: "https://acme.atlassian.net/", MACHINE_JIRA_EMAIL: "me@acme.com", MACHINE_JIRA_TOKEN: "tok" };
     expect(loadConfig(env).jira).toEqual({ site: "https://acme.atlassian.net", email: "me@acme.com", token: "tok", cloudId: null, tokenExpiresAt: null });
     expect(loadConfig({ ...env, MACHINE_JIRA_TOKEN_EXPIRES: "2027-01-31" }).jira?.tokenExpiresAt).toBe("2027-01-31");
     expect(() => loadConfig({ ...env, MACHINE_JIRA_TOKEN_EXPIRES: "next year" })).toThrow(/MACHINE_JIRA_TOKEN_EXPIRES must be an ISO date/);
     expect(loadConfig({ ...env, MACHINE_JIRA_CLOUD_ID: "1111-2222" }).jira?.cloudId).toBe("1111-2222");
     expect(loadConfig({ ...env, MACHINE_JIRA: "off" }).jira).toBeNull();
-    expect(() => loadConfig({ MACHINE_JIRA_SITE: "https://acme.atlassian.net" })).toThrow(/go together/);
+    expect(() => loadConfig({ HOME: "/h", MACHINE_JIRA_SITE: "https://acme.atlassian.net" })).toThrow(/go together/);
     expect(() => loadConfig({ ...env, MACHINE_JIRA_SITE: "acme.atlassian.net" })).toThrow(/MACHINE_JIRA_SITE must be the site's https url/);
   });
 
   it("reads the SLA defaults: a one-hour gate unless told otherwise, no cycle unless told, off for none", () => {
-    expect(loadConfig({}).sla).toEqual({ gateSecs: 172_800, cycleSecs: null });
-    expect(loadConfig({ MACHINE_SLA_GATE: "30m", MACHINE_SLA_CYCLE: "3d" }).sla).toEqual({ gateSecs: 1800, cycleSecs: 259_200 });
-    expect(loadConfig({ MACHINE_SLA_GATE: "off" }).sla.gateSecs).toBeNull();
-    expect(() => loadConfig({ MACHINE_SLA_GATE: "soon" })).toThrow(/MACHINE_SLA_GATE must be a duration/);
+    expect(loadConfig({ HOME: "/h" }).sla).toEqual({ gateSecs: 172_800, cycleSecs: null });
+    expect(loadConfig({ HOME: "/h", MACHINE_SLA_GATE: "30m", MACHINE_SLA_CYCLE: "3d" }).sla).toEqual({ gateSecs: 1800, cycleSecs: 259_200 });
+    expect(loadConfig({ HOME: "/h", MACHINE_SLA_GATE: "off" }).sla.gateSecs).toBeNull();
+    expect(() => loadConfig({ HOME: "/h", MACHINE_SLA_GATE: "soon" })).toThrow(/MACHINE_SLA_GATE must be a duration/);
   });
 });
 

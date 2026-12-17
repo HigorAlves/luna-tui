@@ -162,18 +162,27 @@ test("passRate is passed over total, 0 for none", () => {
 });
 
 describe("api", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 
   test("retries once when fetch itself fails, as it does on a keep-alive socket the server closed", async () => {
     const ok = { ok: true, status: 200, text: async () => JSON.stringify({ ok: true }) };
     const fetch = vi.fn().mockRejectedValueOnce(new TypeError("fetch failed")).mockResolvedValueOnce(ok);
     vi.stubGlobal("fetch", fetch);
-    await expect(api("/health")).resolves.toEqual({ ok: true });
+    vi.useFakeTimers();
+    const result = expect(api("/health")).resolves.toEqual({ ok: true });
+    await vi.advanceTimersByTimeAsync(500);
+    await result;
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   test("gives up after the second failure", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
-    await expect(api("/health")).rejects.toThrow(/fetch failed/);
+    vi.useFakeTimers();
+    const result = expect(api("/health")).rejects.toThrow(/fetch failed/);
+    await vi.advanceTimersByTimeAsync(500);
+    await result;
   });
 });
