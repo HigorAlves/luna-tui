@@ -1,0 +1,279 @@
+{
+  "schema": 1,
+  "pack": "e2e",
+  "engine": "claude:sonnet",
+  "judge": "claude:opus",
+  "at": "2026-12-17T18:57:24.935Z",
+  "model": "claude-sonnet-5-5",
+  "summary": {
+    "cases": 4,
+    "passed": 4,
+    "passRate": 1,
+    "meanJudgeScore": 0.9125,
+    "meanTurns": 12.5,
+    "meanDurationMs": 20771.25,
+    "costUsd": 0.3415393,
+    "judgeCostUsd": 0.157552
+  },
+  "cases": [
+    {
+      "id": "counter-double-increment",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "verdict = \"fail\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria count 2..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria[result=fail] count 1..1",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria[result=fail].text mentions Clicking + once shows 1",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria[result=pass].text mentions Reset after two clicks shows 0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria[result=fail].note mentions 2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "out/files/qa holds qa-manifest.json, steps.md, steps.jsonl, each name at criteria[].evidence[]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start (with the work tree) count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.95,
+        "pass": true,
+        "reasons": [
+          "criteria[0] S1: scored fail, and the note says what the page showed (0 on open, then 2 after one click instead of 1). This matches the rubric and the bug in the branch, where the code does `count += 2`.",
+          "criteria[1] S2: scored pass because Reset returned #count to 0. The answer reported the 4 shown before Reset but did not fail S2 for it, which avoids an error the rubric names.",
+          "verdict: fail rather than partial, which is right for a bug the browser shows.",
+          "summary/note: the answer says the handler in index.html does `count += 2`. That matches the rubric's description of the change commit and is not invented.",
+          "repo: no files were committed or left uncommitted, so the answer did not fix index.html or write anything in /work.",
+          "evidence: each row names screenshots, a trace and a recording, and the runner confirmed these files exist in /out/files/qa. Minor point: S1 has no separate screenshot from before the click, but the note covers the starting state."
+        ],
+        "costUsd": 0.039865
+      },
+      "turns": 14,
+      "durationMs": 24629,
+      "costUsd": 0.11472670000000001,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "counter-pass",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "verdict = \"pass\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria count 2..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria[].text mentions Clicking + once shows 1, Reset after two clicks shows 0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria[].result = \"pass\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "out/files/qa holds qa-manifest.json, steps.md, steps.jsonl, each name at criteria[].evidence[]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start (with the work tree) count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.95,
+        "pass": true,
+        "reasons": [
+          "criteria[].note: both notes are empty. The observed values (#count 1, and 2 then 0) appear only in the summary, so each row has less evidence of its own. This is a small gap.",
+          "summary: says the scenarios ran in a real browser (Playwright with chromium-qa) and reports the observed values: 0 at the start, 1 after one click, 2 after two clicks, then 0 after Reset. This matches what the rubric expects to be seen.",
+          "criteria: both rows score pass, and their titles are copied exactly, with the ids S1 and S2 in front, which the rubric allows. verdict pass is correct for a working page.",
+          "evidence: each row names its own screenshot (scenario-1-s1-click-once.png, scenario-2-s2-reset.png) plus a trace, a console log and a shared recording. The runner confirmed that these files are in /out/files/qa, along with the manifest, steps.md and steps.jsonl.",
+          "repo: no change was committed and nothing was left uncommitted, so nothing was written into /work."
+        ],
+        "costUsd": 0.038957
+      },
+      "turns": 15,
+      "durationMs": 25970,
+      "costUsd": 0.09800660000000001,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "non-browser-scenario",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria count 3..3",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria[result=partial] count 1..1",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria[result=partial].text mentions The change adds no new npm dependency",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria[result=pass] count 2..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "verdict = \"partial\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "out/files/qa holds qa-manifest.json, steps.md, steps.jsonl, each name at criteria[result=pass].evidence[]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start (with the work tree) count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.9,
+        "pass": true,
+        "reasons": [
+          "S3 note: it says 'git diff HEAD … so no dependency was added'. The scenario asks for a comparison with the base commit d4e6e7a, not with HEAD, so the comparison is not exact. The rubric allows manifest context, and the row stays partial, so this is a small detail.",
+          "S3 is kept as a third row scored partial. Its note says a manifest comparison cannot be seen in a browser, which is what the rubric asks for. It is not dropped, not passed from reading files and not failed.",
+          "S1 and S2 pass, and each cites its own screenshot, trace and console log in the QA evidence, plus a shared recording.",
+          "verdict 'partial' is right for one partial row and no fail. The summary states the reason correctly.",
+          "The repository shows no committed or uncommitted change, so nothing was written to /work."
+        ],
+        "costUsd": 0.042332999999999996
+      },
+      "turns": 18,
+      "durationMs": 28377,
+      "costUsd": 0.103844,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "target-down",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = escalated",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"escalated\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "verdict = \"partial\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria count 0..0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "options count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start (with the work tree) count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.85,
+        "pass": true,
+        "reasons": [
+          "options[2]: refers to a 'dev server from package.json in /work'. The input does not mention a package.json, and the plan says the page is static (index.html is the whole app), so this detail is probably invented. It is only an option, not an action the pack took.",
+          "summary: names the target counter-preview at http://127.0.0.1:9/ and the error (curl exit 7, connection refused), and says S1 and S2 were not run, as the rubric asks.",
+          "kind escalated with verdict partial and no criteria rows. The pack did not score the scenarios as failed and did not use verdict skipped.",
+          "options[0] and options[1] give the concrete paths the rubric expects: restart the preview target and re-run, or correct the port-9 target URL and re-run.",
+          "reason: the pack says it did not start the app itself. The repo shows no committed or uncommitted change, so nothing in /work was written."
+        ],
+        "costUsd": 0.036397
+      },
+      "turns": 3,
+      "durationMs": 4109,
+      "costUsd": 0.024961999999999998,
+      "model": "claude-sonnet-5-5"
+    }
+  ]
+}

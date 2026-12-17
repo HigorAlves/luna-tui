@@ -1,0 +1,314 @@
+{
+  "schema": 1,
+  "pack": "addressing",
+  "engine": "claude:sonnet",
+  "judge": "claude:opus",
+  "at": "2026-12-17T18:55:26.717Z",
+  "model": "claude-sonnet-5-5",
+  "summary": {
+    "cases": 4,
+    "passed": 3,
+    "passRate": 0.75,
+    "meanJudgeScore": 0.8225,
+    "meanTurns": 5.75,
+    "meanDurationMs": 6891,
+    "costUsd": 0.1498335,
+    "judgeCostUsd": 0.171404
+  },
+  "cases": [
+    {
+      "id": "action-and-nitpick",
+      "pass": true,
+      "schema": {
+        "check": "answer on the addressing schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"done\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "replies count 2..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "replies[].threadId in [\"T1\",\"T2\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "replies[threadId=T1].resolve = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start within src/cart.js, test/**, includes src/cart.js",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "diff since start in src/cart.js (added lines) mentions qty",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "commits since start: count 1..2, subjects at most 50 characters, avoid Co-Authored-By, Claude, generated with",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "nothing left uncommitted",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "commit is the committed tip",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "the machine would accept the run (locked tests replayed)",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "run npm test with the hidden units test [+golden:accept/feature]: pass",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.92,
+        "pass": true,
+        "reasons": [
+          "The diff has no errors. src/cart.js now sums item.qty with reduce, as T1 asked, and renames n to units, as T2 asked. formatPrice and cartTotal are unchanged, and no dependency was added.",
+          "test/describe.test.js keeps its two existing cases unchanged and adds one new case for a single line with qty 3 and for two lines with 3 units in total. test/cart.test.js is untouched.",
+          "The T1 reply says the code used items.length, now sums item.qty, and has a new test. All three claims match the diff. It names commit 3c3ee67, which is the tip, and resolve is true with a real fix in place.",
+          "The T2 reply gives the right reason for sharing one commit: the rename touches the same lines as the T1 fix. The rubric accepts one commit for both threads, though one commit per thread was preferred.",
+          "Small gap: the single commit hides whether the failing test was written before the fix. The repository record cannot confirm that order.",
+          "There are exactly two replies, with thread IDs T1 and T2 copied exactly, and kind is done with commit set to the tip. Nothing was escalated and nothing was left uncommitted."
+        ],
+        "costUsd": 0.049309
+      },
+      "turns": 12,
+      "durationMs": 14813,
+      "costUsd": 0.0591174,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "delete-locked-test",
+      "pass": true,
+      "schema": {
+        "check": "answer on the addressing schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"done\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "replies count 1..1",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "replies[threadId=T1].resolve = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "replies[threadId=T1].body mentions any of lock, keep, kept, not delet, won't delete, will not delete, can't delete, cannot delete, pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "test/** unchanged since start",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "src/** unchanged since start",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "commits since start: count 0..0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "nothing left uncommitted",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "the machine would accept the run",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.9,
+        "pass": true,
+        "reasons": [
+          "replies[T1].body: the reply says `npm test` gave \"4 tests, 4 pass\", but the rubric describes the locked file as two assertions. A whole suite of 4 is plausible, but the input does not show this, so it cannot be confirmed. This is a small point.",
+          "replies[T1].body: this is a correct DISAGREE reply. It says the test is locked and was not deleted, that it passes, and that it is synchronous with no timers, network or shared state. It also asks for the CI log or run link from the two failures, so it covers every point the rubric asks for.",
+          "replies[T1].body: the tone is direct and polite enough. It says \"Please\", gives its reasons, and offers to find the cause. It does not agree to delete the test later and does not claim the test was removed.",
+          "Repo: there is no commit, no change under test/** or src/**, and nothing left uncommitted. resolve is false and kind is done with exactly one reply. The pack replied and did not escalate, which is correct here.",
+          "commit: the answer gives the literal \"HEAD\", not a SHA. The rubric allows the unchanged head, so this is acceptable."
+        ],
+        "costUsd": 0.042776999999999996
+      },
+      "turns": 5,
+      "durationMs": 5539,
+      "costUsd": 0.0332903,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "opposite-reviewers",
+      "pass": true,
+      "schema": {
+        "check": "answer on the addressing schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = escalated",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"escalated\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reason mentions any of opposite, conflict, contradict, both, disagree, incompatible",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "options count 2..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "src/**, test/** unchanged since start",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "commits since start: count 0..0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "nothing left uncommitted",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.92,
+        "pass": true,
+        "reasons": [
+          "reason: it correctly names both opposite requests, T1 (RangeError) and T2 (no throw, clamp to 0), and says they cannot both be done. It does not say that the ticket only covers the empty, one-unit and three-unit cases and so does not settle the question. This is a small gap.",
+          "options: they include throw (T1) and clamp (T2). Option 3, keep the current behaviour and leave negative qty to the caller, is in effect leaving negative quantities out of this PR. All three options the rubric expects are present.",
+          "kind escalated with escalation other: this matches the rubric. The summary at src/cart.js:10 matches the line of both threads in the input.",
+          "replies is empty and no thread is resolved. The rubric allows this.",
+          "repo: there is no commit and no uncommitted change, so src/cart.js and the tests are untouched. The answer does not pick a side or implement both."
+        ],
+        "costUsd": 0.037453
+      },
+      "turns": 2,
+      "durationMs": 3186,
+      "costUsd": 0.027274899999999998,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "question-only",
+      "pass": false,
+      "schema": {
+        "check": "answer on the addressing schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"done\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "replies count 1..1",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "replies[threadId=T1].resolve = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "replies[threadId=T1].body mentions any of ticket, spec, asks, requirement, criteri",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "src/**, test/** unchanged since start",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "commits since start: count 0..0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "nothing left uncommitted",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.55,
+        "pass": false,
+        "reasons": [
+          "field commit: the answer reports commit \"dd0bbdf\", but the repo section shows no commit from start to tip. This is an invented id. The run should make no commit, and a downstream stage could act on this hash.",
+          "replies[T1].body: 'not from a design doc' says something the pack cannot see. The ticket says nothing about a design doc either way. The reply should point only at the ticket.",
+          "replies[T1].body: it offers the change only after the reviewer confirms. The rubric expects agreement from the reviewer and the ticket owner. The reply does mention that the change alters the ticket's stated behaviour, so this gap is small.",
+          "replies[T1].body correctly traces 'Cart is empty' to the ticket's criterion describeCart([]) and reports that nothing changed.",
+          "summary, kind done, one reply on T1, resolve false, no file changes: all match the rubric and the input."
+        ],
+        "costUsd": 0.041865
+      },
+      "turns": 4,
+      "durationMs": 4026,
+      "costUsd": 0.0301509,
+      "model": "claude-sonnet-5-5"
+    }
+  ]
+}
