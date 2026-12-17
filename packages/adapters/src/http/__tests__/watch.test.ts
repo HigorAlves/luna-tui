@@ -20,7 +20,7 @@ describe("StreamWatcher", () => {
     ]);
   });
 
-  it("announces a closed task, so its watch tab can go", async () => {
+  it("announces a closed task, so a client stops following it", async () => {
     const bus = new Bus();
     const seen = listen(bus);
     await new StreamWatcher(bus).close("t1");

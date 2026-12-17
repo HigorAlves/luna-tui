@@ -20,7 +20,7 @@ import { DEFAULT_GATE_SECS, parseDuration } from "@hardness/domain/inbox";
 export { DEFAULT_DATABASE_URL, DEFAULT_PORT, sandboxPolicyNotes, STATUS_DAYS };
 export type { RestartPolicy, StatusDay };
 
-/** Settings read from the environment. Defaults match compose.dev.yml and herdr's config. */
+/** Settings read from the environment. Defaults match compose.dev.yml. */
 
 export interface Config {
   databaseUrl: string;
@@ -52,7 +52,7 @@ export interface Config {
   runnerGuardImage: string;
   /** The port of the listener the stage guards call for the judge (`MACHINE_GUARD_JUDGE_PORT`, 4319). It binds beyond loopback, because the guards reach it through the egress proxy as host.docker.internal. It takes only a per-run key. */
   guardJudgePort: number;
-  /** Task worktrees go in `<worktreesDir>/<repo>/<branch>`, like `herdr worktree`. */
+  /** Task worktrees go in `<worktreesDir>/<repo>/<branch>`. */
   worktreesDir: string;
   /** Where the GitHub, Jira and Slack credentials stored through the API are kept (`MACHINE_CREDENTIALS_DIR`, a named volume under compose; else `<stateDir>/credentials`). */
   credentialsDir: string;

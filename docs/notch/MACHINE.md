@@ -1,8 +1,7 @@
 # The Luna machine
 
 Luna's GitHub can come from the **Luna machine** (luna-tui `apps/machine`, an HTTP API, on this Mac at
-`127.0.0.1:4318` unless Settings → Harness says otherwise, its spec at `/openapi.json`): the machine reads, decides and acts; Luna draws. It replaces the herdr TUI board's Pulls
-screen. Luna is only the machine's client for GitHub, Jira, Slack, the board and the Inbox: it keeps no copy of any of them. The connection is the direct build's
+`127.0.0.1:4318` unless Settings → Harness says otherwise, its spec at `/openapi.json`): the machine reads, decides and acts; Luna draws. Luna is only the machine's client for GitHub, Jira, Slack, the board and the Inbox: it keeps no copy of any of them. The connection is the direct build's
 (the App Store build has the pane alone: an address and a token), and runs once a machine is set up.
 
 ## Pieces

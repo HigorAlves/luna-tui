@@ -1,4 +1,4 @@
-// The inbox's rules. The first cases are the Rust board's own (apps/board/src/{inbox,model,digest,slack}.rs), so the two agree until the board goes.
+// The inbox's rules.
 import { describe, expect, it } from "vitest";
 
 import { facts, pr, slackItem, ticket } from "@hardness/testing/inbox-facts";

@@ -25,7 +25,7 @@ function setup(opts: { pack?: StageResult; checks?: Record<string, ExecResult> }
     calls.push({ argv: [command, ...args], options });
     return opts.checks?.[[command, ...args].join(" ")] ?? { code: 0, stdout: "ok\n", stderr: "" };
   });
-  const runPack = vi.fn(async () => opts.pack ?? ({ outcome: "pass", detail: { answer: { kind: "proposal", summary: "a Rust board and a Node machine", config: proposal, notes: ["no e2e surface"] } } } as StageResult));
+  const runPack = vi.fn(async () => opts.pack ?? ({ outcome: "pass", detail: { answer: { kind: "proposal", summary: "a Next.js site and a Node machine", config: proposal, notes: ["no e2e surface"] } } } as StageResult));
   const run = setupRunner({ runPack, exec, stateDir, git: { gitIdentity: async () => ({ name: "Ada L", email: "ada@x.dev" }) } });
   const context: StageContext = {
     task: { id: "t1", repoPath: "/repo", worktreePath: null } as unknown as TaskRow,
@@ -44,7 +44,7 @@ describe("setup stage", () => {
     const result = await run(context);
     expect(result.outcome).toBe("pass");
     expect(result.detail).toMatchObject({
-      summary: "a Rust board and a Node machine",
+      summary: "a Next.js site and a Node machine",
       notes: ["no e2e surface"],
       proof: [
         { name: "board tests", cmd: "cargo test (in board)", ok: true },

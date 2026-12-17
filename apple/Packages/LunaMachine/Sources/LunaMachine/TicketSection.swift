@@ -1,7 +1,7 @@
 import Foundation
 
 /// The tabs of a ticket's full page: Detail, then the design's five, in its order, then what the machine has beyond them, only for
-/// a ticket that has it. `1`–`9` jump to the ones present. luna-tui's sections (`apps/board/src/detail.rs`) are the extras:
+/// a ticket that has it. `1`–`9` jump to the ones present. The machine's own sections are the extras:
 /// Review stands in for Plan at the plan's gate, and Design, Stopped, Result and Question are there only for a ticket they
 /// describe. Pure.
 public enum TicketSection: String, CaseIterable, Sendable, Identifiable {

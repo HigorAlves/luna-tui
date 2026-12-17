@@ -22,11 +22,9 @@ The machine's code is three packages and a composition root ([RFC 0016](docs/rfc
 - **`pnpm boundaries` must stay green**: it enforces all of the above, plus factory → contracts only and each SDK only in its runtime folder. `.dependency-cruiser-known-violations.json` (cycles between features) may only shrink; never add to it to make a check pass.
 - **Never add the layer packages to `packages/testing/package.json`**: the root `package.json` provides them to the test helpers, which keeps the workspace graph acyclic for turbo.
 
-## Keep the TUI's integrations
+## Keep the machine's integrations
 
-The machine keeps Jira, Slack and the PR loops. Luna Notch is their client ([RFC 0015](docs/rfcs/0015-headless-backend-for-luna-notch.md)). Never remove a loop because the notch has one: the notch's own clients go instead, one domain at a time.
-
-The TUI board (`apps/board`) is gone (RFC 0015, B8). Luna, the macOS app in `apple/`, is the machine's only client.
+The machine keeps Jira, Slack and the PR loops. Luna, the macOS app in `apple/`, is their only client ([RFC 0015](docs/rfcs/0015-headless-backend-for-luna-notch.md)). Never remove a loop because the notch has one: the notch's own clients go instead, one domain at a time.
 
 ## The macOS app
 

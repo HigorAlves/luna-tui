@@ -322,7 +322,7 @@ describe("the plan gate", () => {
   const planned: StageResult = {
     outcome: "pass",
     detail: {
-      brief: "Guard the empty list", criteria: ["no panic"], assumptions: ["board only"], slices, rollback: "revert the commit", cases,
+      brief: "Guard the empty list", criteria: ["no panic"], assumptions: ["machine only"], slices, rollback: "revert the commit", cases,
       risk: { level: "low", scores: { blast_radius: 0, reversibility: 0, data_sensitivity: 0 } },
       verdicts: { coverage: "proceed", plan: "proceed", risk: "proceed" }, rounds: { tests: 1, plan: 1 }, flagged: [],
     },
@@ -2112,7 +2112,7 @@ describe("closing", () => {
         git: gitPort,
         exec: async () => ({ code: 0, stdout: "", stderr: "" }),
         worktreeRemove: false,
-        watcher: { close: async () => Promise.reject(new Error("herdr down")) },
+        watcher: { close: async () => Promise.reject(new Error("stream down")) },
       },
     });
     const created = await closing.createTask({ title: "Login page", criteria: ["x"] });

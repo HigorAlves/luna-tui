@@ -1,4 +1,4 @@
-// A scenario that only runs one of the repository's own commands and expects it to pass ("when `pnpm board:test` runs, then it exits 0")
+// A scenario that only runs one of the repository's own commands and expects it to pass ("when `pnpm site:test` runs, then it exits 0")
 // is a check, not a behaviour: no test can fail for it before the code exists, so Build's tests step does not ask for one. The sweep
 // and Verify run the command once the code is there. Pure.
 

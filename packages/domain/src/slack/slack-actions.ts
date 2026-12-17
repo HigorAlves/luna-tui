@@ -1,5 +1,4 @@
-// What a person may do with an item, and why not: the rules of the board's keys (`blocker` in apps/board/src/slack.rs), said by the machine so
-// that no client guesses them. Pure.
+// What a person may do with an item, and why not, said by the machine so that no client guesses them. Pure.
 import type { SlackAction, SlackActionId, SlackItem } from "@hardness/contracts";
 
 export interface ActionContext {

@@ -1,5 +1,5 @@
-// Announces running stage containers on the event stream. The board follows them in herdr
-// tabs on the host, so watching works whether the machine runs there or in Docker.
+// Announces running stage containers on the event stream, so a client can follow them whether the machine runs on
+// the host or in Docker.
 import type { Watcher } from "@hardness/application/shared";
 import type { Bus } from "./bus.ts";
 

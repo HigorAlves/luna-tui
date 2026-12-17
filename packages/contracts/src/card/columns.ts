@@ -1,4 +1,4 @@
-/** Board columns: the diagram's seven stages, then Done. Same order as the Rust board, which reads the column of each task from `COLUMN_OF` through the API. */
+/** Board columns: the diagram's seven stages, then Done. A client reads the column of each task from `COLUMN_OF` through the API. */
 export const COLUMNS = [
   "Intake",
   "Triage",

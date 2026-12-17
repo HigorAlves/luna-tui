@@ -74,9 +74,9 @@ describe("closeTask", () => {
       git: gitPort,
       exec: fakeExec().exec,
       worktreeRemove: false,
-      watcher: { close: async () => Promise.reject(new Error("herdr down")) },
+      watcher: { close: async () => Promise.reject(new Error("stream down")) },
     });
-    expect(bad.steps.find((s) => s.step === "watch-tab")).toMatchObject({ ok: false, note: "herdr down" });
+    expect(bad.steps.find((s) => s.step === "watch-tab")).toMatchObject({ ok: false, note: "stream down" });
   });
 
   it("keeps the worktree when removal is switched off", async () => {
