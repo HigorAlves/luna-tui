@@ -1,4 +1,4 @@
-// apple/scripts/release.sh, through its --plan path: the steps it would take,
+// scripts/notch/release.sh, through its --plan path: the steps it would take,
 // in order, for CI (API key) and for the Mac (keychain profile), signed and
 // unsigned, and its refusals. --plan runs no tool except `security
 // find-identity`, which RELEASE_IDENTITY skips, so this runs on any OS. The
@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const script = new URL('../../apple/scripts/release.sh', import.meta.url).pathname
+const script = new URL('../../scripts/notch/release.sh', import.meta.url).pathname
 const identity = 'Developer ID Application: Higor Alves (7XT3263AUJ)'
 const ci = { NOTARY_KEY_PATH: '/tmp/key.p8', NOTARY_KEY_ID: 'ABC123', NOTARY_ISSUER: 'issuer-uuid' }
 const run = (args, env = {}) =>
@@ -153,7 +153,7 @@ test('versions: x.y.z or x.y.z-beta.n, nothing else', () => {
   for (const args of [['1.2'], ['v0.2.0'], ['0.2.0-rc.1'], [], ['0.2.0', '--publish']]) {
     const r = run(['--plan', ...args])
     assert.equal(r.status, 2, args.join(' '))
-    assert.match(r.stderr, /usage: apple\/scripts\/release\.sh <version>/)
+    assert.match(r.stderr, /usage: scripts\/notch\/release\.sh <version>/)
   }
 })
 

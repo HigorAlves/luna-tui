@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Renders Luna's sounds: every WAV in apple/Luna/Resources/sounds/ comes from here.
 
-    python3 apple/scripts/make-sounds.py
+    python3 scripts/notch/make-sounds.py
 
 Each sound is a short recipe — soft plucks, glides and a breath of noise —
 mixed to mono, given a little width, and set to the level the app expects of
@@ -18,7 +18,7 @@ import random
 import wave
 
 RATE = 48_000
-OUT = pathlib.Path(__file__).resolve().parent.parent / "Luna" / "Resources" / "sounds"
+OUT = pathlib.Path(__file__).resolve().parents[2] / "apple" / "Luna" / "Resources" / "sounds"
 
 # Each sound's loudness (RMS, dBFS) in the mix. The player runs at 0.12, so
 # these are loud on disk and gentle in the ear; what matters is the balance.

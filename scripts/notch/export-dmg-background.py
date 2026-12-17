@@ -6,7 +6,7 @@ It is drawn by docs/design/dmg/dmg-background.html; headless Chrome opens it wit
 tiffutil joins the two into one Retina TIFF, which Finder picks from by the
 screen. Run it after changing that page:
 
-    python3 apple/scripts/export-dmg-background.py
+    python3 scripts/notch/export-dmg-background.py
 
 It rewrites apple/dmg/background.tiff and nothing else. dmgbuild copies it onto
 the volume (apple/dmg/dmg-settings.py); the TIFF is never hand-edited.
@@ -20,8 +20,8 @@ import sys
 import tempfile
 import urllib.request
 
-APPLE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.dirname(APPLE)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+APPLE = os.path.join(ROOT, "apple")
 PAGE = os.path.join(ROOT, "docs", "design", "dmg", "dmg-background.html")
 OUT = os.path.join(APPLE, "dmg", "background.tiff")
 CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")

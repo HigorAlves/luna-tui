@@ -36,7 +36,7 @@ settings:
     # dropped. These three upcoming features build clean across app and tests.
     OTHER_SWIFT_FLAGS: "-enable-upcoming-feature NonisolatedNonsendingByDefault -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature MemberImportVisibility"
     # The build number. A release passes the commit count of its tag
-    # (apple/scripts/release.sh), so this only names local builds.
+    # (scripts/notch/release.sh), so this only names local builds.
     CURRENT_PROJECT_VERSION: "2"
   configs:
     Debug:
@@ -92,12 +92,12 @@ targetTemplates:
       # Settings → Mod installs the luna mod from inside the app. A file the mod
       # ships must be listed in both lists and in bundle-claude-plugin.sh.
       - name: Bundle the luna Claude Code plugin
-        script: "\"$SRCROOT/scripts/bundle-claude-plugin.sh\""
+        script: "\"$SRCROOT/../scripts/notch/bundle-claude-plugin.sh\""
         # Never print the build's environment in the log: a release build's
         # secrets would land there (xcode-project.test.mjs checks every phase).
         showEnvVars: false
         inputFiles:
-          - $(SRCROOT)/scripts/bundle-claude-plugin.sh
+          - $(SRCROOT)/../scripts/notch/bundle-claude-plugin.sh
           - $(SRCROOT)/../tools/plugins/luna/marketplace.json
           - $(SRCROOT)/../tools/plugins/luna/.claude-plugin/plugin.json
           - $(SRCROOT)/../tools/plugins/luna/hooks/hooks.json

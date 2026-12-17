@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - "apple/**"
+      - "scripts/notch/**"
       - "tools/plugins/luna/**"
       - "tools/plugins/luna-codex/**"
       - "scripts/release/**"
@@ -24,6 +25,7 @@ on:
     branches: [main]
     paths:
       - "apple/**"
+      - "scripts/notch/**"
       - "tools/plugins/luna/**"
       - "tools/plugins/luna-codex/**"
       - "scripts/release/**"

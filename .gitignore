@@ -74,3 +74,6 @@ xcuserdata/
 # Finder, iCloud
 ._*
 *.icloud
+
+# Python bytecode (the scripts under scripts/notch/)
+__pycache__/

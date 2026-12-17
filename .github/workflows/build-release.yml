@@ -147,7 +147,7 @@ jobs:
           NOTARY_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER_ID }} # empty for an Individual key: release.sh leaves --issuer out
-        run: bash apple/scripts/release.sh "$VERSION" --build-number "$(git rev-list --count HEAD)" --out "$RUNNER_TEMP/out"
+        run: bash scripts/notch/release.sh "$VERSION" --build-number "$(git rev-list --count HEAD)" --out "$RUNNER_TEMP/out"
 
       # Signed and notarized: the keychain (its key open to any process, -A)
       # and the notary key go now, before any npm package runs below. The
@@ -167,7 +167,7 @@ jobs:
         if: env.HAS_SIGNING == 'true' && env.HAS_FEED == 'true'
         env:
           SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
-        run: bash apple/scripts/release.sh "$VERSION" --sparkle-sign-only --out "$RUNNER_TEMP/out"
+        run: bash scripts/notch/release.sh "$VERSION" --sparkle-sign-only --out "$RUNNER_TEMP/out"
 
       - name: Put the zip and the DMG on the release
         if: env.HAS_SIGNING == 'true'

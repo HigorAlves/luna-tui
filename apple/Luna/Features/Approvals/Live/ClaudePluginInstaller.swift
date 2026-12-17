@@ -4,7 +4,7 @@ import LunaRuntime
 
 // MARK: - ClaudePluginInstaller
 // Installs the luna Claude Code mod from the copy bundled in Luna.app (see
-// scripts/bundle-claude-plugin.sh), by driving the `claude` CLI exactly as a
+// scripts/notch/bundle-claude-plugin.sh), by driving the `claude` CLI exactly as a
 // person would. The decisions are pure and tested; `ClaudePluginManager` runs them.
 //
 // The app copies the bundle to Application Support first: Claude Code keeps a

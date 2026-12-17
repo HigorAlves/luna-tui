@@ -2,14 +2,14 @@
 # window it opens on. dmgbuild writes Finder's .DS_Store itself, with no Finder
 # or AppleScript, so the same layout comes out of CI's runner and the Mac.
 #
-# apple/scripts/release.sh runs it (dmgbuild -s apple/dmg/dmg-settings.py) with:
+# scripts/notch/release.sh runs it (dmgbuild -s apple/dmg/dmg-settings.py) with:
 #   -D app=…      the notarized, stapled Luna.app
 #   -D icon=…     the volume icon, made from AppIcon.appiconset (Eclipse) at build time
 #   -D dmg_dir=…  this folder, where background.tiff is
 #
 # The window and the icons sit where docs/design/dmg/dmg-background.html draws
 # their arc and their name ledges (its #layout block); background.tiff is that
-# page, exported by apple/scripts/export-dmg-background.py, never hand-edited.
+# page, exported by scripts/notch/export-dmg-background.py, never hand-edited.
 # Change the page's layout and this file together: scripts/release/dmg.test.mjs
 # fails when they disagree.
 import os.path

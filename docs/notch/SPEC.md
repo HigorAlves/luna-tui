@@ -336,7 +336,7 @@ Buddy now and then leaves the notch for something small on the desktop, or plays
 
 ## 9. Sounds
 
-`apple/Luna/Resources/sounds/*.wav` (48 kHz, 16-bit stereo), rendered by `apple/scripts/make-sounds.py` from short recipes (plucks, bells, glides, filtered noise), each at its mix level (`LEVEL`).
+`apple/Luna/Resources/sounds/*.wav` (48 kHz, 16-bit stereo), rendered by `scripts/notch/make-sounds.py` from short recipes (plucks, bells, glides, filtered noise), each at its mix level (`LEVEL`).
 
 - **Default player volume 0.12**; settings slider 0–0.2.
 - Preloaded `AVAudioPlayer`s (zero latency); sounds may overlap.

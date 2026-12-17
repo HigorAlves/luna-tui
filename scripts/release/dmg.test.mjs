@@ -1,5 +1,5 @@
 // The disk image's look: docs/design/dmg/dmg-background.html draws the window's
-// background, apple/scripts/export-dmg-background.py exports it to
+// background, scripts/notch/export-dmg-background.py exports it to
 // apple/dmg/background.tiff, and apple/dmg/dmg-settings.py tells dmgbuild
 // where Finder puts the icons on it. The art and the layout are two files:
 // these tests keep them saying the same thing.

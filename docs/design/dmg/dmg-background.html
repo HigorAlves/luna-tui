@@ -16,7 +16,7 @@
   4.6:1. Change #layout and dmg-settings.py together: scripts/release/dmg.test.mjs
   fails when they disagree.
 
-  What the DMG ships comes from here: apple/scripts/export-dmg-background.py
+  What the DMG ships comes from here: scripts/notch/export-dmg-background.py
   opens this page with ?export (the bare 660 × 400 picture, nothing around it),
   renders it at 1× and 2× in headless Chrome and joins the two into
   apple/dmg/background.tiff. Never hand-edit the TIFF: change this page and
@@ -138,7 +138,7 @@
   const win = (mode) => `<figure><div class="win ${mode}"><div class="tb"><i></i><i></i><i></i><span>Luna</span></div>${stage(finder())}</div>
     <figcaption>Finder in ${mode === 'dark' ? 'Dark' : 'Light'}: its ${mode === 'dark' ? 'white' : 'black'} names on the ledges.</figcaption></figure>`;
   root.innerHTML = `<main class="page"><h1>Luna's disk image · Eclipse night</h1>
-    <p>The window the DMG opens on, at its real 660 × 400 points. The icons and their names are Finder's; everything else is the picture apple/scripts/export-dmg-background.py exports (open this page with ?export to see only that).</p>
+    <p>The window the DMG opens on, at its real 660 × 400 points. The icons and their names are Finder's; everything else is the picture scripts/notch/export-dmg-background.py exports (open this page with ?export to see only that).</p>
     <div class="wins">${win('light')}${win('dark')}</div></main>`;
 })();
 </script>

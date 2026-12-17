@@ -5,7 +5,7 @@ They are drawn by docs/design/icons/buddy-icons.html; headless Chrome opens it w
 ?export and the page hands back every file the asset catalog takes. Run it
 after changing that page or a buddy's look in docs/design/animations/buddies.js:
 
-    python3 apple/scripts/export-buddy-icons.py
+    python3 scripts/notch/export-buddy-icons.py
 
 It rewrites AppIcon.appiconset (Eclipse, the bundle's icon), the AppIcons
 folder (AppIcon-<choice>, the running app's icons) and the Buddies folder
@@ -24,8 +24,8 @@ import subprocess
 import sys
 import threading
 
-APPLE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.dirname(APPLE)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+APPLE = os.path.join(ROOT, "apple")
 ASSETS = os.path.join(APPLE, "Luna", "Assets.xcassets")
 CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 GENERATED = ("AppIcon.appiconset", "AppIcons", "Buddies")

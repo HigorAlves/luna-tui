@@ -8,9 +8,9 @@
 # Tags and releases come only from CI's Release (scripts/release/cut.mjs), never from here: see
 # docs/notch/RELEASING.md.
 #
-#   apple/scripts/release.sh <version> [--build-number N] [--out DIR] [--dry-run]
+#   scripts/notch/release.sh <version> [--build-number N] [--out DIR] [--dry-run]
 #                            [--plan] [--sparkle-keychain]
-#   apple/scripts/release.sh <version> --sparkle-sign-only --out DIR [--plan]
+#   scripts/notch/release.sh <version> --sparkle-sign-only --out DIR [--plan]
 #                            [--sparkle-keychain]
 #
 #   <version>           0.2.0 or 0.2.0-beta.3, the tag without its v
@@ -38,8 +38,8 @@
 # pinned by apple/dmg/requirements.txt (docs/notch/RELEASING.md says how to install it).
 set -euo pipefail
 
-usage='usage: apple/scripts/release.sh <version> [--build-number N] [--out DIR] [--dry-run] [--plan] [--sparkle-keychain]
-       apple/scripts/release.sh <version> --sparkle-sign-only --out DIR [--plan] [--sparkle-keychain]'
+usage='usage: scripts/notch/release.sh <version> [--build-number N] [--out DIR] [--dry-run] [--plan] [--sparkle-keychain]
+       scripts/notch/release.sh <version> --sparkle-sign-only --out DIR [--plan] [--sparkle-keychain]'
 die() { echo "release: $*" >&2; exit 1; }
 bad_usage() { [[ -n ${1:-} ]] && echo "release: $1" >&2; echo "$usage" >&2; exit 2; }
 step() { printf '\n▸ %s\n' "$*"; }
@@ -135,7 +135,8 @@ while (($#)); do
   esac
 done
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || bad_usage
-root=$(cd "$(dirname "$0")/.." && pwd)
+# The app lives in apple/; this script in scripts/notch/.
+root=$(cd "$(dirname "$0")/../../apple" && pwd)
 
 if $sign_only; then
   [[ -n $out ]] || bad_usage "--sparkle-sign-only needs --out, the folder the build wrote"

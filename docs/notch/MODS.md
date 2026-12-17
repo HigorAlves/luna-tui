@@ -137,7 +137,7 @@ Every event: `hook_event_name`, `session_id`, `cwd`, `transcript_path`, `permiss
 
 ### The mod
 Lives in `tools/plugins/luna/`. Three ways in:
-- **Settings → Claude Code → Mod → Install Mod.** Luna.app carries the plugin as a marketplace (`apple/scripts/bundle-claude-plugin.sh`); the pane copies it to `~/Library/Application Support/Luna/ClaudePlugin`, runs `claude plugin marketplace add` + `claude plugin install luna@luna` (`ClaudePluginInstaller`). Update and uninstall: same way.
+- **Settings → Claude Code → Mod → Install Mod.** Luna.app carries the plugin as a marketplace (`scripts/notch/bundle-claude-plugin.sh`); the pane copies it to `~/Library/Application Support/Luna/ClaudePlugin`, runs `claude plugin marketplace add` + `claude plugin install luna@luna` (`ClaudePluginInstaller`). Update and uninstall: same way.
 - **App Store build**: cannot start another program → pane shows those two commands to paste, pointing at the app bundle.
 - **From GitHub** (with access): `claude plugin marketplace add HigorAlves/luna-notch`, then `claude plugin install luna@luna`.
 

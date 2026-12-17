@@ -5,7 +5,7 @@ import Observation
 /// (`DockPresence`), Settings → About, alerts. Picked in Settings → General.
 ///
 /// Drawn by docs/design/icons/buddy-icons.html (Luna's mark) and exported into
-/// Assets.xcassets/AppIcons by scripts/export-buddy-icons.py. The bundle's own
+/// Assets.xcassets/AppIcons by scripts/notch/export-buddy-icons.py. The bundle's own
 /// icon — Finder, Launchpad, Spotlight, notifications — is Eclipse and stays
 /// Eclipse: macOS has no alternate app icons (`CFBundleAlternateIcons` is iOS,
 /// tvOS, visionOS and watchOS only), and rewriting a signed bundle's icon would

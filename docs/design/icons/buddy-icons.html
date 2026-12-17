@@ -25,7 +25,7 @@
   MenuBarIcon.imageset, Contents.json included) to drop over the one in
   apple/Luna/Assets.xcassets.
 
-  What the app ships comes from here too: apple/scripts/export-buddy-icons.py opens
+  What the app ships comes from here too: scripts/notch/export-buddy-icons.py opens
   this page with ?export and writes the bundle's AppIcon (Eclipse), each mark's
   AppIcons/AppIcon-<choice> (AppIcons switches between them) and every buddy's
   MenuBarIcon-<id> (BuddyIcons switches between those). The buddies' own app
@@ -485,7 +485,7 @@
     save(zip(files), `${set.dir.slice(0,-1)}.zip`);
   }
 
-  /* ---------------- what the app ships (apple/scripts/export-buddy-icons.py) ---------------- */
+  /* ---------------- what the app ships (scripts/notch/export-buddy-icons.py) ---------------- */
 
   /** The solid menu bar glyph, calm eyes. */
   const SHIPPED = {bar:{style:'solid', face:'pill'}};
@@ -546,7 +546,7 @@
       el('img',{className:'hero',src:ASSETS+'AppIcon.appiconset/icon_512x512@2x.png',alt:'The app icon in the asset catalog'}),
       el('div',{className:'desk'},...DESK.map(s=>sized(el('img',{src:ASSETS+'AppIcon.appiconset/'+{64:'icon_128x128.png',32:'icon_32x32@2x.png',16:'icon_16x16@2x.png'}[s],alt:''}),s))),
       el('figcaption',{},el('strong',{textContent:'In the app'}),el('em',{textContent:'Assets.xcassets'})),
-      el('p',{className:'note',textContent:'Eclipse, the bundle’s icon. apple/scripts/export-buddy-icons.py refreshes it from Luna’s mark above.'}));
+      el('p',{className:'note',textContent:'Eclipse, the bundle’s icon. scripts/notch/export-buddy-icons.py refreshes it from Luna’s mark above.'}));
     grid.append(shipped);
     for(const who of ORDER){
       const hero=sized(el('canvas',{className:'hero',tabIndex:0,title:'Save the 1024 px PNG'}),196);

@@ -13,7 +13,7 @@ release.yml (by hand, from main) ──▶ Ubuntu
                     │ workflow_call (a release made with GITHUB_TOKEN starts no workflow, so it is called)
                     ▼
                   build-release.yml (xcode-27)
-                    apple/scripts/release.sh: archive → export Developer ID → notarize → staple → spctl
+                    scripts/notch/release.sh: archive → export Developer ID → notarize → staple → spctl
                                               → Luna-<v>.zip (Sparkle) + Luna-<v>.dmg (people, laid out by dmgbuild)
                     release.sh --sparkle-sign-only, a step of its own: the zip's EdDSA signature
                     gh release upload: the zip and the DMG on the GitHub release
@@ -223,7 +223,7 @@ node scripts/release/cut.mjs stable --dry-run       # which stable would Release
 - `release.sh` prints where the zip, the DMG and `release.env` went (`Ready: …`, a temporary folder unless `--out DIR`). With no Developer ID certificate in the keychain, the app is built unsigned.
 - In CI, the same workflows skip cleanly without secrets: a fork or a fresh repo has green runs that say what is missing.
 
-A full local build (signed, notarized with a notarytool profile, Sparkle-signed from the login Keychain) is `bash apple/scripts/release.sh 0.2.0-beta.1 --sparkle-keychain`, after `xcrun notarytool store-credentials luna-notary --apple-id <you> --team-id 7XT3263AUJ`. It publishes nothing, and nothing it makes is uploaded by hand: releases come only from CI.
+A full local build (signed, notarized with a notarytool profile, Sparkle-signed from the login Keychain) is `bash scripts/notch/release.sh 0.2.0-beta.1 --sparkle-keychain`, after `xcrun notarytool store-credentials luna-notary --apple-id <you> --team-id 7XT3263AUJ`. It publishes nothing, and nothing it makes is uploaded by hand: releases come only from CI.
 
 ## The disk image
 
@@ -240,7 +240,7 @@ The DMG opens on **Eclipse night**: a Finder window of 660 × 400 points on Luna
 **Changing the look.** Edit the page; serve the repository root (`python3 -m http.server`) and open `/docs/design/dmg/dmg-background.html` to see it in a Finder window, Light and Dark. Then export it and commit the TIFF with the page:
 
 ```bash
-python3 apple/scripts/export-dmg-background.py   # headless Chrome; writes apple/dmg/background.tiff
+python3 scripts/notch/export-dmg-background.py   # headless Chrome; writes apple/dmg/background.tiff
 ```
 
 Moving an icon or resizing the window is a change to the page's `#layout` **and** `dmg-settings.py`: `scripts/release/dmg.test.mjs` fails until they agree. Finder's window bounds include its title bar (32 points, measured on macOS 27), so `dmg-settings.py` adds it to the picture's height. Check the result with a dry run: mount the DMG and look at the window.
@@ -323,8 +323,8 @@ What the app sends: the direct build checks `https://luna-sigma-nine.vercel.app/
 | `release.config.mjs`, `package.json` | the commit rules and notes for semantic-release's two plugins, which `cut.mjs` runs; pinned, dev-only, never shipped |
 | `scripts/release/` | `notes`, `appcast`, `feed` (releases.json), `latest` (latest.json), `cut` (the version, the tag, the release), `pr-title`, `dry-run.sh`, and `publish-feed`, the one that writes; `pnpm test:release` runs their `node:test` suites |
 | `scripts/release/fixtures/` | a real notes body, `releases.json` and `latest.json`: the site's tests read them too |
-| `apple/scripts/release.sh` | the one build, CI's and the Mac's |
-| `docs/design/dmg/`, `apple/dmg/`, `apple/scripts/export-dmg-background.py` | the DMG's look ([The disk image](#the-disk-image)) |
+| `scripts/notch/release.sh` | the one build, CI's and the Mac's |
+| `docs/design/dmg/`, `apple/dmg/`, `scripts/notch/export-dmg-background.py` | the DMG's look ([The disk image](#the-disk-image)) |
 | `.github/workflows/` | `release.yml` (beta or stable), `build-release.yml`, `pr-title.yml` |
 | `apple/project.yml` | `SUFeedURL`, `SUPublicEDKey`, the Sparkle package (`exactVersion`), the version settings |
 | `apple/Luna/App/Updates/Updater.swift` | Sparkle in the direct build; `AppVersion`, `UpdatesSection`, `UpdateMenu` beside it |

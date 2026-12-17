@@ -31,7 +31,7 @@ while (($#)); do
 done
 
 # shellcheck disable=SC2086 # RELEASE_SH may be a command with its arguments
-build() { exec ${RELEASE_SH:-bash apple/scripts/release.sh} "$1" --dry-run ${extra[@]+"${extra[@]}"}; }
+build() { exec ${RELEASE_SH:-bash scripts/notch/release.sh} "$1" --dry-run ${extra[@]+"${extra[@]}"}; }
 
 [[ -z $build_only ]] || build "$build_only"
 if $plan; then

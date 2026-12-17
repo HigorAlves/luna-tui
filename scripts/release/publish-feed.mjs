@@ -4,7 +4,7 @@
 //
 //   node scripts/release/publish-feed.mjs --release-env <file> --github-release <json file>
 //
-// The release env is the KEY=value file apple/scripts/release.sh writes; the
+// The release env is the KEY=value file scripts/notch/release.sh writes; the
 // GitHub JSON is `gh release view --json body,publishedAt,isPrerelease,tagName`.
 // Everything here is public to anyone with the link: the store is Public.
 // Without a Blob token, or with a zip Sparkle didn't sign, it skips with a
