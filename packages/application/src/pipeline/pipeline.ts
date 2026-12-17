@@ -5,7 +5,7 @@
 import { foldLanded, landedOutOfMap } from "@hardness/domain/build";
 import { looksLikeTestPath } from "@hardness/domain/shared";
 import { trustOf } from "@hardness/domain/shared";
-import { cardFactsOf } from "@hardness/domain/tasks";
+import { cardFactsOf, certainRepeat } from "@hardness/domain/tasks";
 import { z } from "zod";
 
 import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, limitOrErrorWord, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type RequestedAction, type ReviewEdits, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskCardFacts, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, type TriageSuggestion, type SuggestedField, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
@@ -3831,10 +3831,12 @@ export class Pipeline {
           } else await this.moveHome(id, [home], "the plan is entirely for that repository");
         }
         // A second scope red on the same card escalates with the reason the machine knows (undeclared_scope); the first got one fix pass.
-        const secondScopeRed = stage === "implementing" && result.outcome === "fail" && result.detail?.scopeRed === true && (await this.scopeReds(id)) >= 2;
+        // A run that failed as the one before it did, and changed nothing on the branch, is not run a third time: a person is asked now.
+        const repeated = result.outcome === "fail" && stage === "implementing" ? await this.certainRepeatReason(id, stage) : null;
+        const secondScopeRed = stage === "implementing" && result.outcome === "fail" && result.detail?.scopeRed === true && !repeated && (await this.scopeReds(id)) >= 2;
         // The watch ended the run for want of progress (RFC 0014): like the loop guard's stop, a retry would be the same run again, so it goes to the gate now, with its own suggestion.
         const stalled = result.outcome === "fail" && typeof result.detail?.error === "string" && result.detail.error.startsWith(NO_PROGRESS) ? result.detail.error : null;
-        const stuck = result.outcome === "fail" && !secondScopeRed && !stalled ? await this.stuckReason(id, stage) : null;
+        const stuck = repeated ?? (result.outcome === "fail" && !secondScopeRed && !stalled ? await this.stuckReason(id, stage) : null);
         // The loop guard ended the run: the same failure again would be the same loop, so it goes to a person (or the planner) now, not to a retry.
         const stopped = result.outcome === "fail" ? loopStop(result.detail?.error, result.events ?? []) : null;
         // A test_change sends the task back to test_design; verifying's tests, the ones
@@ -4541,6 +4543,14 @@ export class Pipeline {
     const cap = (list: string[]) => list.slice(0, 20);
     await this.log(id, "verify.round", { progress: round.progress, fixed: cap(round.fixed), still: cap(round.still), new: cap(round.new) });
     return { items, stallRounds: (await this.policyFor(task.repoPath)).factory.verify.stall_rounds };
+  }
+
+  /** `certainRepeat` over this card's runs of the stage: the answers of a person (a go-ahead, a plan, a test change) start the count again. */
+  private async certainRepeatReason(id: string, stage: TaskState): Promise<string | null> {
+    const answered = (await this.store.listApprovals(id)).filter((a) => a.decision !== null && a.decidedAt !== null && a.response?.by !== "machine").map((a) => a.decidedAt!.getTime());
+    const task = await this.get(id);
+    const head = this.headOf && task.worktreePath ? await this.headOf(task.worktreePath).catch(() => null) : null;
+    return certainRepeat({ runs: await this.stageRuns(id), head, since: answered.length > 0 ? Math.max(...answered) : 0, stage });
   }
 
   /** The stuck detector's attempt-level rule: a stage that just failed for the third time in a

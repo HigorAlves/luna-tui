@@ -5,6 +5,7 @@ export * from "./card-history.ts";
 export * from "./card-search.ts";
 export * from "./field-seq.ts";
 export * from "./foreman.ts";
+export * from "./repeat-failure.ts";
 export * from "./reserved-kinds.ts";
 export * from "./run-outcome.ts";
 export * from "./task-timeline.ts";

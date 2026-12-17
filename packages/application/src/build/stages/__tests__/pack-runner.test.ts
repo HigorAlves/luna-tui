@@ -1302,7 +1302,9 @@ describe("agent stages through packs", () => {
     );
     const result = await run.implementing!(context("implementing"));
     expect(result.outcome).toBe("fail");
-    expect(result.detail).toMatchObject({ error: "implementer left uncommitted changes: ?? junk.txt" });
+    expect(result.detail).toMatchObject({ error: "implementer left uncommitted changes: ?? junk.txt", uncommitted: ["?? junk.txt"] });
+    // The next round learns which files were lost: the reset removed them from the disk.
+    expect(result.findings).toEqual([expect.objectContaining({ title: "uncommitted changes left", body: expect.stringContaining("?? junk.txt") })]);
     expect(existsSync(join(seen!.worktree, "junk.txt"))).toBe(false);
   });
 

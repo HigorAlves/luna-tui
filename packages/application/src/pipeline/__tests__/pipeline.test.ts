@@ -3266,6 +3266,42 @@ describe("the stuck detector", () => {
   });
 });
 
+describe("a run that cannot change the result", () => {
+  const failed = (inputCommit: string, outputCommit: string, error = "scope check failed: file outside the plan, not declared (src/extra.ts)") =>
+    ({ outcome: "fail" as const, workspace: { branch: "task/x", worktreePath: "/wt/x" }, run: { inputCommit, outputCommit }, detail: { error } });
+  const build = (head: string) => new TestPipeline(db, stubs.runnerFor, { policies: previewOn, inline: true, hasConfig: () => true, headOf: async () => head });
+
+  it("asks a person at once when a run fails as the one before and leaves the branch where it found it", async () => {
+    pipeline = build("aaa1111");
+    stubs.plan("implementing", failed("aaa1111", "aaa1111", "sweep failed after 41 s"), failed("aaa1111", "aaa1111", "sweep failed after 7 s"), failed("aaa1111", "aaa1111"));
+    const task = await newTask();
+    const escalated = await startAndApprove(task.id);
+    expect(escalated).toMatchObject({ state: "escalated", resumeTo: "implementing" });
+    expect(escalated.reason).toMatch(/stuck: implementing failed the same way twice and the branch did not change/);
+    expect(escalated.reason).toContain("sweep failed");
+    expect((await pipeline.stageRuns(task.id)).filter((r) => r.stage === "implementing")).toHaveLength(2);
+  });
+
+  it("goes on while the branch moves", async () => {
+    pipeline = build("bbb2222");
+    stubs.plan("implementing", failed("aaa1111", "aaa1111"), failed("aaa1111", "bbb2222"), failed("bbb2222", "bbb2222"));
+    const task = await newTask();
+    await startAndApprove(task.id);
+    expect((await pipeline.stageRuns(task.id)).filter((r) => r.stage === "implementing").length).toBeGreaterThan(2);
+  });
+
+  it("runs again after a person's go-ahead, with the count started over", async () => {
+    pipeline = build("aaa1111");
+    stubs.plan("implementing", failed("aaa1111", "aaa1111"), failed("aaa1111", "aaa1111"), failed("aaa1111", "aaa1111"));
+    const task = await newTask();
+    const escalated = await startAndApprove(task.id);
+    expect(escalated.state).toBe("escalated");
+    await pipeline.decide(task.id, "approved");
+    const runs = (await pipeline.stageRuns(task.id)).filter((r) => r.stage === "implementing");
+    expect(runs.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe("the token economy around a stage", () => {
   const stuck = { outcome: "fail" as const, detail: { error: `${LOOP_STUCK}: the same test fails after each edit, the same failure 4 times over 31 calls`, runFailed: true } };
   const fake = (over: Partial<Economy> = {}) => {

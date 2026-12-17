@@ -51,6 +51,10 @@ describe("buildBudget", () => {
   it("counts a failed regression sweep as an iteration", () => {
     expect(buildBudget([run("implementing", 0, 1)], [row("build.sweep_failed"), row("build.sweep_failed")], limits).iterations).toBe(2);
   });
+
+  it("counts the fix round after a failed gate as an iteration", () => {
+    expect(buildBudget([run("implementing", 0, 1)], [row("build.gate_failed"), row("build.gate_failed")], limits).iterations).toBe(2);
+  });
 });
 
 describe("the machine's own count of iterations", () => {

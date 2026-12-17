@@ -119,13 +119,30 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
     const implementSwept = async (extra: Parameters<BuildTestsDeps["implement"]>[1]): Promise<StageResult> => {
       const first = await budgeted();
       if (!first) return spentResult();
-      let result = await deps.implement(first, extra);
-      let usage = result.usage;
+      let usage: StageResult["usage"];
+      // A gate the machine runs after the implementer ended (a blocker in the scope check, files left uncommitted) is one the same agent can mend: its
+      // findings go back on the same branch, once per kind, before the stage fails. A blocker that survives its round still fails the stage.
+      const mended = new Set<string>();
+      const implement = async (ctx: StageContext, more: Parameters<BuildTestsDeps["implement"]>[1]): Promise<StageResult> => {
+        let ran = await deps.implement(ctx, more);
+        usage = addUsage(usage, ran.usage);
+        for (;;) {
+          const kind = ran.outcome !== "fail" ? null : ran.detail?.scopeRed === true ? "scope" : Array.isArray(ran.detail?.uncommitted) ? "uncommitted" : null;
+          if (!kind || mended.has(kind) || !(ran.findings?.length)) return ran;
+          const again = await budgeted();
+          if (!again) return ran;
+          mended.add(kind);
+          await context.emit?.("build.gate_failed", { kind });
+          ran = await deps.implement({ ...again, priorFindings: ran.findings }, more);
+          usage = addUsage(usage, ran.usage);
+        }
+      };
+      let result = await implement(first, extra);
       for (let fixes = 0; ; fixes++) {
         // A fix run that fails still returns what every run before it spent.
         if (result.outcome !== "pass") return { ...result, ...(usage ? { usage } : {}) };
         const sweep = await deps.sweep(context);
-        const summary = { status: sweep.status, ran: sweep.ran, ...(sweep.note ? { note: sweep.note } : {}), ...(sweep.failed.length ? { failed: sweep.failed.map((f) => f.name) } : {}), ...(sweep.environmental?.length ? { environmental: true, environmentalChecks: sweep.environmental.map((e) => e.name) } : {}), ...(sweep.reused ? { reused: true } : {}), ...(sweep.timings?.length ? { timings: sweep.timings } : {}), ...(sweep.memoryRetry?.length ? { memoryRetry: sweep.memoryRetry } : {}) };
+        const summary = { status: sweep.status, ran: sweep.ran, ...(sweep.note ? { note: sweep.note } : {}), ...(sweep.failed.length ? { failed: sweep.failed.map((f) => f.name) } : {}), ...(sweep.environmental?.length ? { environmental: true, environmentalChecks: sweep.environmental.map((e) => e.name) } : {}), ...(sweep.reused ? { reused: true } : {}), ...(sweep.timings?.length ? { timings: sweep.timings } : {}), ...(sweep.memoryRetry?.length ? { memoryRetry: sweep.memoryRetry } : {}), ...(sweep.quarantined?.length ? { quarantined: sweep.quarantined } : {}) };
         // A sweep already done for this commit and these checks is not run again; the row says it was answered from the earlier one.
         if (sweep.reused) await context.emit?.("build.sweep_reused", { status: sweep.status, checks: sweep.ran.map((n) => safe(n).slice(0, 60)) });
         const done = (outcome: StageResult): StageResult => ({ ...outcome, ...(usage ? { usage } : {}), detail: { ...outcome.detail, sweep: summary } });
@@ -170,8 +187,7 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
           }));
           return { ...done({ outcome: "fail", detail: { error: `the regression sweep failed: ${names.join(", ")}`, sweepFailures: names } }), findings };
         }
-        result = await deps.implement(next, { ...extra, sweepFailures: sweep.failed });
-        usage = addUsage(usage, result.usage);
+        result = await implement(next, { ...extra, sweepFailures: sweep.failed });
       }
     };
     const approvedAll = approvedScenarios(context.approvals);

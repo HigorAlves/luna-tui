@@ -1410,7 +1410,14 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       const named = left.slice(0, 10).join(", ") + (left.length > 10 ? `, and ${left.length - 10} more` : "");
       // Verifying's own leftover is no finding for Build to fix: the run failed, and verifying runs again (the unanswered path), as for a run that errored.
       if (pack === "verifying") return dirty(merged({ ...mapped, outcome: "fail", findings: [], detail: { error: `${who} left uncommitted changes: ${named}`, runFailed: true } }));
-      return dirty(merged({ ...mapped, outcome: "fail", detail: { error: `${who} left uncommitted changes: ${named}` } }));
+      // The reset below drops these files from the disk, so the next round reads their names here and writes them again, committed.
+      const listed = left.slice(0, 10).map((f) => safe(f).slice(0, 200));
+      return dirty(merged({
+        ...mapped,
+        outcome: "fail",
+        detail: { error: `${who} left uncommitted changes: ${named}`, uncommitted: listed },
+        findings: [{ path: "", line: 0, start_line: null, severity: "scope", title: "uncommitted changes left", body: `The run ended with changes that no commit holds, and the machine removed them from the disk: ${listed.join(", ")}. Make each change that the slice needs again and commit it. Delete anything that is only a probe or a scratch file.`, suggestion_code: null, confidence: 1 }],
+      }));
     }
     // A test file on the repository's default branch is locked; implementing has a test_change
     // escape hatch, verifying has none: it may only add a test file or add test cases.
