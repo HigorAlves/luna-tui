@@ -26,7 +26,7 @@ The rules block holds the person's preferences. Use them when you set `priority`
 ### Examples
 1. Slack `#payments-oncall` · `@marta`: `checkout is returning 500s since the 14:02 deploy, can you look? Rolling back needs your approval.` → `P0`, `blocker`, expectsReply. Summary: "approve the rollback for checkout 500s". Draft: "Approve the rollback, I'm on it. Cause follows in this thread."
 2. Teams `dm` with Rafa Souza, flag urgent: `can you approve the rollout before 5?` → `P0`, `request`, expectsReply. Draft: "Approved, go ahead."
-3. Teams `channel` post in `Platform › releases` · Ana Lima, matched `tag:platform`: `could you review https://github.com/o/a/pull/212 for Thursday's release?` → `P1`, `request`, expectsReply. Refs: `{kind: "pr", ref: "o/a#212"}`.
+3. Teams `channel` post in `Platform › releases` · Ana Lima, matched `tag:platform`: `could you review https://github.com/o/a/pull/212 for Thursday's release?` → `P1`, `request`, expectsReply.
 4. Teams `meeting` chat `Sprint review` · Tomás: `slides are in the channel` → `P3`, `fyi`, no reply expected.
 5. Slack `#luna` · `@sam`: `how do I link the board to a repo?`, with the earlier message `@lee: :setup <path> on the board does it` → `P3`, `question`, no reply expected. Why: "lee already answered".
 6. Teams `channel` post · Azure DevOps (app): `build 4411 failed on main` → `P3`, `automated`, no reply expected.

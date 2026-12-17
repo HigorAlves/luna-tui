@@ -825,7 +825,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       cursor.ciKey = key;
       cursor.ciCycled = false;
       await saveCursor(deps.stateDir, task.id, cursor);
-      // What kind of red this is: a typed decision on data (the job and the log's tail, flattened by the machine); only three answers are accepted.
+      // What kind of red this is: a typed decision on data (the job and the log's tail, flattened by the machine); only two are accepted: whether the base moved is a fact of the PR (`BEHIND`), which the poll reads before this.
       const flat = (text: string) => text.replace(/\s+/g, " ").trim();
       const detail = await ciContextOf(gh, slug, task.branch ?? "", checks, failed);
       const event: ShipContext = { kind: "event", event: { actor: "ci", isBot: true, isMe: false, kind: "ci", state: "failure", body: plain(failed.map((c) => c.name).join(", "), 500), url: null, job: plain(failed[0]!.name, 200), log: flat(detail.logs ?? "").slice(-4000) } };
@@ -861,7 +861,6 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         await note("CI is red and looks like a flake: the failed jobs run again");
         return {};
       }
-      if (klass === "base_moved") return baseMoved(head, pack);
       if (klass !== "ci_real") return { result: escalated(`a red CI needs a person: ${plain(failed[0]!.name, 120)}`, "other", { fault: "change", failing: plain(failed[0]!.name, 120) }) };
       // A real failure: ci_watch only describes the fix (its findings); its own verdict is not read. `after: "ship"` tells the prompt so.
       await line.say(`Fixing CI: ${failed[0]!.name}`);

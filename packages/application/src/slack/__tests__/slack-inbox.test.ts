@@ -831,6 +831,17 @@ describe("SlackInbox.pollOnce", () => {
     expect(published.at(-1)!.items.every((i) => i.triage !== null)).toBe(true);
   });
 
+  it("sets the refs of a verdict from the text, whatever the model gave", async () => {
+    const answer = (item: TriageItem) => ({ ...answerAll(item)!, refs: [{ kind: "url" as const, ref: "https://invented.example" }] });
+    const { inbox, store } = setup({ answer, hits: [hit({ ts: ts(10), text: "<@U1> review https://github.com/o/a/pull/212 for PLAT-7?" })] });
+    await inbox.pollOnce();
+    await inbox.idle();
+    expect((await store.item(`C1:${ts(10)}`))!.triage?.refs).toEqual([
+      { kind: "pr", ref: "o/a#212" },
+      { kind: "jira", ref: "PLAT-7" },
+    ]);
+  });
+
   it("sums the pack's runs for the Floor", async () => {
     const { inbox, store } = setup();
     const run = { endedAt: iso(0), items: 4, model: "claude-haiku-5-5", turns: 1, costUsd: 0.01, ok: true, error: null };

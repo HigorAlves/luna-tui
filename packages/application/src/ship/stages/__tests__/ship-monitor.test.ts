@@ -1441,9 +1441,10 @@ describe("the review loop: CI and conflicts", () => {
     expect((await loadCursor(stateDir, "t1"))!.ciReruns).toBe(0);
   });
 
-  it("rebases for a red CI classed base_moved, while the rebases allowed last", async () => {
-    const world = loopWorld({ choices: { event_class: "base_moved" } });
-    const { run } = review(world, redPr(), []);
+  it("rebases a red CI whose branch is behind its base from the PR's merge state, not from the model's class", async () => {
+    const world = loopWorld();
+    const behind = () => node({ mergeStateStatus: "BEHIND", commits: { nodes: [{ commit: { oid: HEAD, committedDate: "2026-11-03T10:00:00Z", statusCheckRollup: { state: "FAILURE", contexts: { nodes: [{ __typename: "CheckRun", name: "build", status: "COMPLETED", conclusion: "FAILURE", detailsUrl: null }] } } } }] } });
+    const { run } = review(world, redPr({ prFacts: async () => behind() }), []);
     await run();
     expect(world.rebase).toHaveBeenCalledTimes(1);
     expect(world.runPack).not.toHaveBeenCalled();
