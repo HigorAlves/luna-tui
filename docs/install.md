@@ -24,6 +24,7 @@ It walks a fresh Mac through everything below, one step at a time. Every step is
 | `make update` | the newest commit of this branch (fast-forward only), its packages, then `pnpm start` |
 | `make app-run` | builds Luna, the macOS app, and launches it; `make help` lists the other `app-*` targets |
 | `make doctor` | what is installed, set and running, and what is missing; never prints a secret |
+| `make check` | every check a pull request runs, one row and its time each; `make help` lists the rest (`make help Q=app` only the app's) |
 
 **Each repository's settings live in the machine** (RFC 0015, B9) and are set from Luna: Machine → Projects, one modal per repository (checks, engines, Jira, clocks, ship and review, the rest as text the machine checks before saving). The machine-wide values (concurrency, budgets, intervals, retention, SLA defaults) are Integrations → Machine; they take effect with no restart. A repository the machine has never seen and that has a `luna.yaml` has that file imported once; after that the file is not read again (Luna's "Import from luna.yaml" reads it again on request). A repository with no settings goes through the setup step, whose approval saves them in the machine; no file is written.
 

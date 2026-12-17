@@ -6,7 +6,7 @@ Machine tests need Postgres. Run `pnpm db:up` first. `packages/testing/src/datab
 
 Put a test in `__tests__/` beside the code it tests, and its fixtures in `__tests__/fixtures/`. A test in `packages/application` that needs a real adapter imports it from `@hardness/testing/adapters/<feature>`. Do not import `@hardness/adapters` there. Never add `@hardness/adapters`, `@hardness/application` or `@hardness/domain` to `packages/testing/package.json`. That brings back a cycle in the workspace graph. See [Layout of the packages](architecture.md#layout-of-the-packages).
 
-Run these checks before you send a change:
+`make check` runs the checks a pull request runs, one row and its time each, and shows a step's output only when it fails (`DEBUG=1` streams all of it). Run these checks before you send a change:
 
 ```sh
 pnpm turbo run typecheck   # tsc --noEmit in every package; `pnpm -r typecheck` does not work

@@ -89,6 +89,10 @@ jobs:
         run: make app-build SCHEME=LunaAppStore
       - name: Machine, inbox, board and key suites
         run: make app-test-ci
+      # make keeps Xcode's transcripts in files and prints only the errors: the last of each, when a step failed.
+      - name: Xcode logs
+        if: failure()
+        run: tail -n 200 apple/build/xcodebuild.log apple/build/xcodebuild-test.log 2>/dev/null || true
 
   mod:
     # `claude plugin validate` and `claude plugin test` need no sign-in.

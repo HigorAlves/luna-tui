@@ -39,7 +39,7 @@ The app needs macOS 26 and Xcode 27. In Luna, connect it to the machine: Setting
 
 | Target | What it does |
 |---|---|
-| `make help` | Show these targets |
+| `make help` | Every target, in groups; `make help Q=<word>` shows only the ones that hold the word |
 | `make setup` | Everything, step by step: tools, credentials, integrations, the machine, your repos |
 | `make doctor` | Check tools, credentials, integrations and the running machine |
 | `make tools` | Install the tools Luna needs (Homebrew) |
@@ -47,6 +47,7 @@ The app needs macOS 26 and Xcode 27. In Luna, connect it to the machine: Setting
 | `make integrations` | Jira, the Slack inbox and machine settings, into `.env` |
 | `make up` | Build the stage images and start Postgres + the machine (pnpm start); `make update` takes the newest commit first |
 | `make down` | Stop the machine and Postgres, keeping their data |
+| `make check` | Every check a pull request runs: types, tests, build, layers, scripts, release tools |
 | `make app-run` | Build the macOS app (Luna, the notch) and launch it. `make help` lists the other `app-*` targets |
 
 ## Docs
