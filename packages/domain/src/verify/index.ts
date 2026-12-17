@@ -13,3 +13,5 @@ export * from "./verify-order.ts";
 export * from "./check-budget.ts";
 export * from "./check-reuse.ts";
 export * from "./failing-tests.ts";
+export * from "./finding-bar.ts";
+export * from "./reviewer-edits.ts";

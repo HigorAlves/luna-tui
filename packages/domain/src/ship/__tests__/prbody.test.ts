@@ -88,6 +88,13 @@ describe("the machine's section of the body", () => {
     head: "b".repeat(40),
   } as PrExtra;
 
+  it("leaves a review note out of the open findings: it says nothing about the code", () => {
+    const withNote = { ...extra, findings: [...(extra.findings ?? []), { path: "", line: 0, severity: "nit", title: "an unsure remark", body: "b", confidence: 0.4, review_note: true }] } as PrExtra;
+    const { body } = buildPr({ task: task(), plan, repoSlug: null, extra: withNote });
+    expect(body).toMatch(/- 2 findings still open: off by one/);
+    expect(body).not.toContain("an unsure remark");
+  });
+
   it("holds a short why, a one-line how tested and the open findings, and leaves out the scenario list, the plan version, the out-of-map list and the shas", () => {
     const { body } = buildPr({ task: task(), plan, repoSlug: null, extra });
     const inside = body.slice(body.indexOf(PR_START), body.indexOf(PR_END));

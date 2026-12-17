@@ -72,6 +72,26 @@ describe("where Build's scope starts once the base was merged into the branch", 
   });
 });
 
+describe("the merged start is written where scopeStartOf reads it", () => {
+  it("is in the card's repository only when read there: a base clone made from the card needs it, and Verify's own clone does not give it (a base never asked)", async () => {
+    const c = await card();
+    writeFileSync(join(c.repo, "develop-only.txt"), "base\n");
+    git(c.repo, "add", "-A");
+    git(c.repo, "commit", "-q", "-m", "main moves");
+    git(c.repo, "push", "-q", "origin", "main");
+    wgit(c.workspace.path, "fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main");
+    const tip = wgit(c.workspace.path, "rev-parse", "refs/remotes/origin/main");
+    wgit(c.workspace.path, "merge", "-q", "--no-ff", "-m", "Merge main into card", tip);
+    wgit(c.workspace.path, "update-ref", BASE_REF, tip);
+    const verify = await hostFreshWorkspace.make(c.workspace.path, c.workspace.branch, "run1");
+    const inVerify = await scopeStartOf(verify.path, c.repo, c.start);
+    await expect(hostBaselineWorkspace.clone(c.workspace.path, c.workspace.branch, "r", inVerify)).rejects.toThrow(/is not in/);
+    const inCard = await scopeStartOf(c.workspace.path, c.repo, c.start);
+    await expect(hostBaselineWorkspace.clone(c.workspace.path, c.workspace.branch, "r", inCard)).resolves.toHaveProperty("path");
+    await removeCardSiblings(c.workspace.path);
+  });
+});
+
 describe("a merge at the end of Build, before Verify", () => {
   const moveMain = (c: Awaited<ReturnType<typeof card>>, file: string, text: string) => {
     writeFileSync(join(c.repo, file), text);

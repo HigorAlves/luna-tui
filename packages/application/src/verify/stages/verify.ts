@@ -12,7 +12,7 @@ import { MEMORY_RETRY_FACTOR, diedOfMemory, seconds } from "./sweep.ts";
 import type { FsPort } from "@application/shared/ports/fs.ts";
 import { cardBaseOf } from "@application/shared/card-base.ts";
 import type { GitPort } from "@application/shared/ports/git.ts";
-import { BASE_OUTPUT_CAP, type BaseAnswer, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "@hardness/domain/verify";
+import { BASE_OUTPUT_CAP, type BaseAnswer, type BaseAnswerCache, FINDING_CONFIDENCE_BAR, baseAnswerKey, holdBackUnsure, isSteadyCheck, sourceFilesChanged, stillFresh } from "@hardness/domain/verify";
 
 import { type Early, STEADY_GRACE_MS, type SteadyRun, startSteady } from "./verify-steady.ts";
 import { RepoImageError } from "@application/sandbox/repo-images.ts";
@@ -205,7 +205,17 @@ const tailOf = (text: string): string => text.trimEnd().split("\n").slice(-TAIL_
 
 /** The mechanical fail rule: a confident finding at the blocker level (`blocker`, or the older `bug` and `security`). Only a blocker fails the stage. */
 export const verdictOf = (findings: Finding[]): "pass" | "fail" =>
-  findings.some((f) => f.confidence >= 0.8 && severityOf(f.severity) === "blocker") ? "fail" : "pass";
+  findings.some((f) => f.confidence >= FINDING_CONFIDENCE_BAR && severityOf(f.severity) === "blocker") ? "fail" : "pass";
+
+/** The review's findings under the confidence bar become notes (`holdBackUnsure`), in the result's list and in the answer's. */
+const heldAtBar = (pack: StageResult): StageResult => {
+  const answer = answerOf(pack.detail);
+  return {
+    ...pack,
+    ...(Array.isArray(pack.findings) ? { findings: holdBackUnsure(pack.findings as Finding[]) } : {}),
+    ...(answer && Array.isArray(answer.findings) ? { detail: { ...pack.detail, answer: { ...answer, findings: holdBackUnsure(answer.findings as Finding[]) } } } : {}),
+  };
+};
 
 const answerOf = (detail: Record<string, unknown> | undefined): Record<string, unknown> | undefined => {
   const answer = detail?.answer;
@@ -237,11 +247,25 @@ function escalationOf(error: unknown): StageResult | null {
   return null;
 }
 
+/** What the reviewer committed in its clone beyond test files since `from`; null when it committed nothing or only tests, `files: []` when the change cannot be read. */
+const sourceEditsOf = (deps: Pick<VerifyDeps, "git" | "headOf">) => async (path: string, from: string): Promise<{ files: string[] } | null> => {
+  try {
+    const tip = await (deps.headOf ?? deps.git.headCommit)(path);
+    if (!tip || tip === from) return null;
+    const files = sourceFilesChanged(await deps.git.diffNameStatus(path, from, tip));
+    return files.length > 0 ? { files } : null;
+  } catch {
+    return { files: [] };
+  }
+};
+const editNote = (files: string[]): string => `The reviewer changed ${files.length > 0 ? `files that are not tests (${files.slice(0, 10).join(", ")})` : "files, and the change could not be read"}. Its commits were not brought back to the branch.`;
+
 export function verifyRunner(deps: VerifyDeps): StageRunner {
   const detect = deps.detect ?? detectChecksOnDisk;
   const resolveIdentity = deps.gitIdentity ?? deps.git.gitIdentity;
   const repoPolicy: NonNullable<VerifyDeps["policy"]> = deps.policy ?? (async () => ({ checks: null, services: {} }));
   const changed = deps.changedPaths ?? deps.git.changedPaths;
+  const reviewerSourceEdits = sourceEditsOf(deps);
   const diffSince = deps.diffSince ?? branchDiff(deps.git);
   const diffStat = deps.diffStat ?? cardDiffStat(deps.git);
   /** The files the graph says depend on the change; empty without a graph or a readable one. */
@@ -414,6 +438,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       const detectedChecks: CheckSpec[] = declared ? [] : commands.map((c) => ({ name: c.name, run: c.cmd }));
       pack = await deps.runPack(reviewContext, { ...(state.radius.length ? { blastRadius: state.radius } : {}), ...(state.image ? { image: state.image } : {}), ...(detectedChecks.length ? { detectedChecks } : {}) });
       if (signal.aborted) return aborted();
+      pack = heldAtBar(pack);
       // Whether a second reviewer read the change, and how much of it: said on the report whichever way the stage ends.
       const opinion = secondOpinionOf(pack.detail?.helpers);
       if (opinion) classification = { secondOpinion: opinion };
@@ -439,7 +464,13 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       const reflowed = context.testsCommit && deps.reformattedTests ? new Set(await deps.reformattedTests(cwd, context.testsCommit).catch(() => [] as string[])) : null;
       if (reflowed && reflowed.size > 0) reviewed = reviewed.filter((f) => !reflowed.has(f.path));
       classification = { ...classification, ...(await classify(reviewed)) };
-      if (pack.outcome === "fail") return { ...pack, detail: { ...pack.detail, step: "review", ...classification, ...(await steadyReport()) } };
+      const edited = state.freshCommit ? await reviewerSourceEdits(cwd, state.freshCommit) : null;
+      const withNote = (r: StageResult): StageResult => {
+        if (!edited) return r;
+        const noted = normaliseFinding({ path: "", line: 0, start_line: null, severity: "nit", category: "convention", title: "the reviewer's commits were left off the branch", body: editNote(edited.files), suggestion_code: null, confidence: 1, review_note: true });
+        return { ...r, findings: [...(r.findings ?? []), noted], detail: { ...r.detail, reviewerSourceChange: { files: edited.files, note: editNote(edited.files) }, ...(Array.isArray(r.detail?.findings) ? { findings: [...(r.detail!.findings as unknown[]), noted] } : {}) } };
+      };
+      if (pack.outcome === "fail") return withNote({ ...pack, detail: { ...pack.detail, step: "review", ...classification, ...(await steadyReport()) } });
       // The docs-keeper names the doc sections the change made stale: nits after the classification, so no check or verdict reads them.
       if (deps.docsDrift && task.repoPath) {
         const slug = (await deps.docsDrift.slugOf(task.repoPath).catch(() => null)) ?? `local/${basename(task.repoPath).replace(/[^A-Za-z0-9_.-]/g, "-") || "repo"}`;
@@ -452,7 +483,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       }
       const standing = assemble(pack, reviewed, classification);
       const blockers = standing.outcome === "fail" ? 1 : 0;
-      if (verifySteps({ env: "matched", review: "done", blockers, checks: null }) === "fail") return { ...standing, detail: { ...standing.detail, ...(await steadyReport()) } };
+      if (verifySteps({ env: "matched", review: "done", blockers, checks: null }) === "fail") return withNote({ ...standing, detail: { ...standing.detail, ...(await steadyReport()) } });
+      // The checks would answer for code that holds the reviewer's source change: the run is the reviewer's fault, and Verify runs again (no finding for Build).
+      if (edited) return { outcome: "fail", findings: [], detail: { step: "review", error: `verifying changed files that are not tests: ${edited.files.length > 0 ? edited.files.slice(0, 10).join(", ") : "its change could not be read"}`, runFailed: true, reviewerSourceChange: { files: edited.files, note: editNote(edited.files) } } };
     }
     // The steady checks' answers, when they finished and the review left its clone's head where the checks' clone was made: a reviewer that committed
     // tests has them linted too, in its own clone, as before.

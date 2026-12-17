@@ -153,7 +153,8 @@ function partsOf({ task, plan, repoSlug, extra }: PrBodyInput): Parts {
   if (typeof parent === "number" && Number.isInteger(parent) && parent > 0) notes.push(`Stacked on #${parent}: review that first; this PR shows only its own change and moves to the default branch when #${parent} merges.`);
   const earlier = extra?.followsUp;
   if (typeof earlier === "number" && Number.isInteger(earlier) && earlier > 0) notes.push(`Follows up #${earlier}: that PR merged before these commits were made, so it does not have them.`);
-  const open = (extra?.findings ?? []).filter((f) => !f.resolution);
+  // A note about the review itself is for the report, not an open finding.
+  const open = (extra?.findings ?? []).filter((f) => !f.resolution && f.review_note !== true);
   if (open.length > 0) {
     const worst = open.filter((f) => severityOf(f.severity) === "blocker").concat(open.filter((f) => severityOf(f.severity) !== "blocker")).slice(0, FINDINGS_SHOWN);
     notes.push(`${open.length} finding${open.length === 1 ? "" : "s"} still open: ${worst.map((f) => `${flat(f.title, 120)}${f.path ? ` (\`${flat(f.path, 100).replace(/`/g, "")}\`)` : ""}`).join("; ")}${open.length > worst.length ? "; …" : ""}`);

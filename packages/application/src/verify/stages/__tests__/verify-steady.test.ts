@@ -24,7 +24,7 @@ function rig(opts: { pack?: (context: StageContext) => Promise<StageResult>; hea
   const removed: string[] = [];
   const broughtBack: string[] = [];
   let clock = 0;
-  const runner = verifyRunner({ git: gitPort, fs: fsPort,
+  const runner = verifyRunner({ git: { ...gitPort, diffNameStatus: async () => "A\tsrc/__tests__/added.test.ts" }, fs: fsPort,
     exec: async (_c, args, options) => {
       const call: Call = { cwd: options.cwd!, script: args[args.length - 1]!, share: (options as { share?: unknown }).share, at: clock++ };
       calls.push(call);

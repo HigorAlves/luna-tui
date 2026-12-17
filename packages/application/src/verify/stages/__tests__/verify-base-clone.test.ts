@@ -13,7 +13,7 @@ describe("the base clone of a Verify run", () => {
   it("is made from the card's own folder, never from Verify's clone of it, so it is the card's one clone per base commit that later rounds reuse", async () => {
     const BASE = "b".repeat(40);
     const clone = vi.fn(async (_card: string, _branch: string, _run: string, _sha: string) => ({ path: "/card.base-bbbbbbbbbbbb" }));
-    const runner = verifyRunner({ git: gitPort, fs: fsPort,
+    const runner = verifyRunner({ git: { ...gitPort, headCommit: async () => "a".repeat(40) }, fs: fsPort,
       exec: async (_c, _a, options) => (options.cwd === "/card.verify-run1" ? { code: 1, stdout: "error: broken\n", stderr: "" } : { code: 0, stdout: "", stderr: "" }),
       runPack: async () => ({ outcome: "pass", detail: { answer: { verdict: "pass", findings: [], results: [], summary: "ok" } } }),
       stateDir: mkdtempSync(join(tmpdir(), "verify-card-")),
@@ -39,7 +39,7 @@ describe("the base clone of a Verify run", () => {
     const CHECKOUT_FORK = "d".repeat(40);
     const clone = vi.fn(async (_card: string, _branch: string, _run: string, _sha: string) => ({ path: "/card.base" }));
     const scopeStartOf = vi.fn(async (_wt: string, _repo: string, start: string) => start);
-    const runner = verifyRunner({ git: { ...gitPort, branchBase: async () => CHECKOUT_FORK, scopeStartOf }, fs: fsPort,
+    const runner = verifyRunner({ git: { ...gitPort, headCommit: async () => "a".repeat(40), branchBase: async () => CHECKOUT_FORK, scopeStartOf }, fs: fsPort,
       exec: async (_c, _a, options) => (options.cwd === "/card.verify-run1" ? { code: 1, stdout: "error: broken\n", stderr: "" } : { code: 0, stdout: "", stderr: "" }),
       runPack: async () => ({ outcome: "pass", detail: { answer: { verdict: "pass", findings: [], results: [], summary: "ok" } } }),
       stateDir: mkdtempSync(join(tmpdir(), "verify-card-")),
@@ -61,7 +61,7 @@ describe("the base clone of a Verify run", () => {
 
   it("tells `progress` of each check as it starts: on the change, then a failing one on the base and on the second commit (a merge round's card line)", async () => {
     const steps: unknown[] = [];
-    const runner = verifyRunner({ git: gitPort, fs: fsPort,
+    const runner = verifyRunner({ git: { ...gitPort, headCommit: async () => "a".repeat(40) }, fs: fsPort,
       exec: async (_c, args, options) => (options.cwd === "/card.verify-run1" && args.join(" ").includes("unit") ? { code: 1, stdout: "error: broken\n", stderr: "" } : { code: 0, stdout: "", stderr: "" }),
       runPack: null,
       stateDir: mkdtempSync(join(tmpdir(), "verify-card-")),
