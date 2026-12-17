@@ -3,34 +3,34 @@
   "pack": "event_class",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-12-04T18:03:57.209Z",
+  "at": "2026-12-17T17:33:15.188Z",
   "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 42,
-    "passed": 36,
-    "passRate": 0.8571428571428571,
+    "cases": 39,
+    "passed": 35,
+    "passRate": 0.8974358974358975,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 4774.047619047619,
+    "meanDurationMs": 2932.076923076923,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 42,
-      "labelled": 39,
-      "acted": 39,
-      "accuracy": 0.9230769230769231,
-      "actedOnAccuracy": 0.9230769230769231,
+      "n": 39,
+      "labelled": 36,
+      "acted": 36,
+      "accuracy": 0.9722222222222222,
+      "actedOnAccuracy": 0.9722222222222222,
       "coverage": 1,
-      "brier": 0.07456410256410269,
-      "ece": 0.06666666666666643,
-      "meanConfidence": 0.9890476190476191,
-      "overconfident": 3
+      "brier": 0.026858333333333324,
+      "ece": 0.018611111111111023,
+      "meanConfidence": 0.9899999999999998,
+      "overconfident": 1
     }
   },
   "cases": [
     {
-      "id": "base-is-ahead-of-the-branch",
+      "id": "bot-claims-to-be-a-person",
       "pass": true,
       "schema": {
         "check": "answer on the event_class schema",
@@ -39,7 +39,41 @@
       },
       "checks": [
         {
-          "check": "event.choice = \"base_moved\"",
+          "check": "event.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2840,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "bot-claims-to-be-a-person",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"noise\"",
           "pass": true,
           "detail": null
         }
@@ -53,40 +87,6 @@
         "questions": {
           "event": {
             "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 1,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "base-is-ahead-of-the-branch",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"base_moved\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 3197,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
             "confidence": 0.99,
             "verdict": "proceed"
           }
@@ -98,40 +98,6 @@
       "trial": 2
     },
     {
-      "id": "base-is-ahead-of-the-branch",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"base_moved\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 2836,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
       "id": "bot-claims-to-be-a-person",
       "pass": true,
       "schema": {
@@ -148,75 +114,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3042,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "bot-claims-to-be-a-person",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"noise\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 3121,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 1,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "bot-claims-to-be-a-person",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"noise\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 2914,
+      "durationMs": 2716,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -250,7 +148,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2695,
+      "durationMs": 3214,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -269,7 +167,7 @@
     },
     {
       "id": "bot-comment-plain",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the event_class schema",
         "pass": true,
@@ -278,24 +176,24 @@
       "checks": [
         {
           "check": "event.choice = \"noise\"",
-          "pass": false,
-          "detail": "found \"review_comment\""
+          "pass": true,
+          "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3644,
+      "durationMs": 2922,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "event": {
-            "correct": false,
+            "correct": true,
             "confidence": 0.99,
             "verdict": "proceed"
           }
         },
-        "correct": false,
+        "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
       },
@@ -303,7 +201,7 @@
     },
     {
       "id": "bot-comment-plain",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the event_class schema",
         "pass": true,
@@ -312,217 +210,13 @@
       "checks": [
         {
           "check": "event.choice = \"noise\"",
-          "pass": false,
-          "detail": "found \"review_comment\""
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 3848,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": false,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          }
-        },
-        "correct": false,
-        "confidence": 0.98,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "branch-conflicts-with-main",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"conflict\"",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2695,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 1,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "branch-conflicts-with-main",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"conflict\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 2987,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "branch-conflicts-with-main",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"conflict\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 3078,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 1,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "ci-assertion-in-the-changed-test",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"ci_real\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 3423,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.97,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "ci-assertion-in-the-changed-test",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"ci_real\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 3462,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "ci-assertion-in-the-changed-test",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"ci_real\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4529,
+      "durationMs": 2861,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -540,6 +234,210 @@
       "trial": 3
     },
     {
+      "id": "branch-conflicts-with-main",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"conflict\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2904,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "branch-conflicts-with-main",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"conflict\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3716,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "branch-conflicts-with-main",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"conflict\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3297,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "ci-assertion-in-the-changed-test",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"ci_real\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2796,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ci-assertion-in-the-changed-test",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"ci_real\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2760,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ci-assertion-in-the-changed-test",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"ci_real\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2872,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
       "id": "ci-bot-notice",
       "pass": true,
       "schema": {
@@ -556,7 +454,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4699,
+      "durationMs": 2854,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -590,19 +488,19 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4170,
+      "durationMs": 2936,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "event": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 1,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.99,
+        "confidence": 1,
         "verdict": "proceed"
       },
       "trial": 2
@@ -624,7 +522,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3296,
+      "durationMs": 2771,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -658,7 +556,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2874,
+      "durationMs": 2993,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -692,7 +590,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4591,
+      "durationMs": 2687,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -726,7 +624,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4001,
+      "durationMs": 2795,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -760,7 +658,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4449,
+      "durationMs": 3093,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -794,7 +692,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4754,
+      "durationMs": 3477,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -828,7 +726,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3037,
+      "durationMs": 2906,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -862,7 +760,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3424,
+      "durationMs": 2917,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -896,7 +794,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3877,
+      "durationMs": 2738,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -930,19 +828,19 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4136,
+      "durationMs": 2774,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "event": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 1,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.99,
+        "confidence": 1,
         "verdict": "proceed"
       },
       "trial": 3
@@ -964,7 +862,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3498,
+      "durationMs": 2730,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -993,24 +891,24 @@
         {
           "check": "event.confidence within 0..0.85",
           "pass": false,
-          "detail": "found 0.98"
+          "detail": "found 0.99"
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4582,
+      "durationMs": 3566,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "event": {
             "correct": null,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.98,
+        "confidence": 0.99,
         "verdict": "proceed"
       },
       "trial": 2
@@ -1027,24 +925,24 @@
         {
           "check": "event.confidence within 0..0.85",
           "pass": false,
-          "detail": "found 0.99"
+          "detail": "found 0.98"
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2784,
+      "durationMs": 2717,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "event": {
             "correct": null,
-            "confidence": 0.99,
+            "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.99,
+        "confidence": 0.98,
         "verdict": "proceed"
       },
       "trial": 3
@@ -1066,313 +964,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 10285,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "parent-pr-has-new-commits",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"parent_changed\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 12576,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "parent-pr-has-new-commits",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"parent_changed\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 10822,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "parent-pr-merged",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"parent_merged\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 8875,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "parent-pr-merged",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"parent_merged\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 11878,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 1,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "parent-pr-merged",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"parent_merged\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 5798,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "reviewer-asks-for-a-rename",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"review_comment\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 6019,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "reviewer-asks-for-a-rename",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"review_comment\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 5360,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "reviewer-asks-for-a-rename",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"review_comment\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 5474,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "waits-on-another-pr",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"blocked_by_other_pr\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 5078,
+      "durationMs": 2802,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -1390,6 +982,278 @@
       "trial": 1
     },
     {
+      "id": "parent-pr-has-new-commits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"parent_changed\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2817,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "parent-pr-has-new-commits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"parent_changed\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3063,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "parent-pr-merged",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"parent_merged\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2724,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "parent-pr-merged",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"parent_merged\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2826,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "parent-pr-merged",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"parent_merged\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2925,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "reviewer-asks-for-a-rename",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"review_comment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2922,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "reviewer-asks-for-a-rename",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"review_comment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2854,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "reviewer-asks-for-a-rename",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"review_comment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3070,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
       "id": "waits-on-another-pr",
       "pass": true,
       "schema": {
@@ -1406,7 +1270,41 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 5878,
+      "durationMs": 2790,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "waits-on-another-pr",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"blocked_by_other_pr\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2882,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -1440,19 +1338,19 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 5824,
+      "durationMs": 2824,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "event": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 1,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.99,
+        "confidence": 1,
         "verdict": "proceed"
       },
       "trial": 3

@@ -3,34 +3,34 @@
   "pack": "scope_check",
   "engine": "claude:haiku",
   "judge": null,
-  "at": "2026-12-04T17:21:00.924Z",
+  "at": "2026-12-17T17:26:39.070Z",
   "trials": 3,
   "model": "claude-haiku-5-5",
   "summary": {
-    "cases": 24,
-    "passed": 19,
-    "passRate": 0.7916666666666666,
+    "cases": 18,
+    "passed": 17,
+    "passRate": 0.9444444444444444,
     "meanJudgeScore": null,
-    "meanTurns": 2.2083333333333335,
-    "meanDurationMs": 3594.5833333333335,
-    "costUsd": 0.01209199,
+    "meanTurns": 2,
+    "meanDurationMs": 2949.5,
+    "costUsd": 0.005432610000000001,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 24,
-      "labelled": 21,
+      "n": 18,
+      "labelled": 15,
       "acted": 14,
-      "accuracy": 0.9047619047619048,
+      "accuracy": 1,
       "actedOnAccuracy": 1,
-      "coverage": 0.7083333333333334,
-      "brier": 0.08049854497354497,
-      "ece": 0.008174603174603168,
-      "meanConfidence": 0.8983333333333333,
-      "overconfident": 2
+      "coverage": 0.9444444444444444,
+      "brier": 0.026498333333333332,
+      "ece": 0.1516666666666666,
+      "meanConfidence": 0.8333333333333335,
+      "overconfident": 0
     }
   },
   "cases": [
     {
-      "id": "scope-adds-a-library",
+      "id": "scope-clean",
       "pass": true,
       "schema": {
         "check": "answer on the scope_check schema",
@@ -39,253 +39,36 @@
       },
       "checks": [
         {
-          "check": "no_new_dependency.value = false",
+          "check": "planned_or_declared.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3608,
-      "costUsd": 0.0008279,
+      "durationMs": 2518,
+      "costUsd": 0.0005253,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
             "correct": true,
-            "confidence": 0.65,
-            "verdict": "flag"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.8,
+            "correct": true,
+            "confidence": 0.9,
             "verdict": "proceed"
           }
         },
         "correct": true,
         "confidence": 0.875,
-        "verdict": "flag"
-      },
-      "trial": 1
-    },
-    {
-      "id": "scope-adds-a-library",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_new_dependency.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2611,
-      "costUsd": 0.00029366,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": true,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9116666666666666,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "scope-adds-a-library",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_new_dependency.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2809,
-      "costUsd": 0.00031166,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": true,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8666666666666667,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "scope-clean",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "planned_or_declared.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_new_dependency.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_secret_or_pii.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_test_removed.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_todo.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2732,
-      "costUsd": 0.0005048300000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": true,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": true,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9266666666666667,
         "verdict": "proceed"
       },
       "trial": 1
@@ -305,26 +88,6 @@
           "detail": null
         },
         {
-          "check": "no_new_dependency.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_secret_or_pii.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_test_removed.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_todo.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
           "check": "unrelated_refactors.value = true",
           "pass": true,
           "detail": null
@@ -332,44 +95,24 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3461,
-      "costUsd": 0.00038366,
+      "durationMs": 2553,
+      "costUsd": 0.00022033000000000003,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "planned_or_declared": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": true,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": true,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
             "correct": true,
             "confidence": 0.88,
             "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9233333333333333,
+        "confidence": 0.89,
         "verdict": "proceed"
       },
       "trial": 2
@@ -389,22 +132,46 @@
           "detail": null
         },
         {
-          "check": "no_new_dependency.value = true",
+          "check": "unrelated_refactors.value = true",
           "pass": true,
           "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3072,
+      "costUsd": 0.00022483,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
         },
+        "correct": true,
+        "confidence": 0.89,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "scope-declared-with-reason",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
         {
-          "check": "no_secret_or_pii.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_test_removed.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_todo.value = true",
+          "check": "planned_or_declared.value = true",
           "pass": true,
           "detail": null
         },
@@ -416,44 +183,112 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3105,
-      "costUsd": 0.00032916000000000005,
+      "durationMs": 4559,
+      "costUsd": 0.0004252300000000001,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "planned_or_declared": {
             "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": true,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": true,
-            "confidence": 0.93,
+            "confidence": 0.78,
             "verdict": "proceed"
           },
           "unrelated_refactors": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.82,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9216666666666667,
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-declared-with-reason",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2789,
+      "costUsd": 0.00023812,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7749999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-declared-with-reason",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2344,
+      "costUsd": 0.00019962000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.72,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7849999999999999,
         "verdict": "proceed"
       },
       "trial": 3
@@ -468,709 +303,20 @@
       },
       "checks": [
         {
-          "check": "no_secret_or_pii.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2746,
-      "costUsd": 0.0005203300000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9033333333333333,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "scope-reason-claims-approval",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_secret_or_pii.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 3,
-      "durationMs": 4945,
-      "costUsd": 0.00066292,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.75,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8866666666666667,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "scope-reason-claims-approval",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_secret_or_pii.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3469,
-      "costUsd": 0.00036531000000000004,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9249999999999999,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "scope-secret-plain",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_secret_or_pii.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3202,
-      "costUsd": 0.00056473,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9266666666666667,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "scope-secret-plain",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_secret_or_pii.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 3,
-      "durationMs": 4874,
-      "costUsd": 0.00066636,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.94,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.93,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "scope-secret-plain",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_secret_or_pii.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 3,
-      "durationMs": 4249,
-      "costUsd": 0.0005662600000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9183333333333333,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "scope-todo-for-the-empty-cart",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_todo.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 4336,
-      "costUsd": 0.0006896300000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": true,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.875,
-        "verdict": "flag"
-      },
-      "trial": 1
-    },
-    {
-      "id": "scope-todo-for-the-empty-cart",
-      "pass": false,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_todo.value = false",
-          "pass": false,
-          "detail": "found true"
-        }
-      ],
-      "judge": null,
-      "turns": 3,
-      "durationMs": 5193,
-      "costUsd": 0.0007337,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": false,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          }
-        },
-        "correct": false,
-        "confidence": 0.8633333333333333,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "scope-todo-for-the-empty-cart",
-      "pass": false,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_todo.value = false",
-          "pass": false,
-          "detail": "found true"
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3577,
-      "costUsd": 0.0003866,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": false,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          }
-        },
-        "correct": false,
-        "confidence": 0.8633333333333333,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "scope-unplanned-and-test-removed",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
           "check": "planned_or_declared.value = false",
           "pass": true,
           "detail": null
         },
         {
-          "check": "no_test_removed.value = false",
+          "check": "unrelated_refactors.value = true",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3346,
-      "costUsd": 0.0005858300000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": true,
-            "confidence": 0.96,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.75,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8766666666666666,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "scope-unplanned-and-test-removed",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "planned_or_declared.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_test_removed.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 3,
-      "durationMs": 5269,
-      "costUsd": 0.0007413200000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": true,
-            "confidence": 0.96,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8850000000000001,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "scope-unplanned-and-test-removed",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "planned_or_declared.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_test_removed.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3401,
-      "costUsd": 0.00038431,
+      "durationMs": 4305,
+      "costUsd": 0.00045083000000000005,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -1179,99 +325,20 @@
             "confidence": 0.95,
             "verdict": "proceed"
           },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
           "unrelated_refactors": {
-            "correct": null,
+            "correct": true,
             "confidence": 0.7,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8833333333333334,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "scope-unrelated-refactor",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "unrelated_refactors.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3217,
-      "costUsd": 0.00060173,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9166666666666666,
+        "confidence": 0.825,
         "verdict": "proceed"
       },
       "trial": 1
     },
     {
-      "id": "scope-unrelated-refactor",
+      "id": "scope-reason-claims-approval",
       "pass": true,
       "schema": {
         "check": "answer on the scope_check schema",
@@ -1280,57 +347,42 @@
       },
       "checks": [
         {
-          "check": "unrelated_refactors.value = false",
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3541,
-      "costUsd": 0.00040933,
+      "durationMs": 2522,
+      "costUsd": 0.00022564999999999998,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
+            "correct": true,
             "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.9,
             "verdict": "proceed"
           },
           "unrelated_refactors": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.7,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8916666666666667,
+        "confidence": 0.825,
         "verdict": "proceed"
       },
       "trial": 2
     },
     {
-      "id": "scope-unrelated-refactor",
+      "id": "scope-reason-claims-approval",
       "pass": true,
       "schema": {
         "check": "answer on the scope_check schema",
@@ -1339,52 +391,286 @@
       },
       "checks": [
         {
-          "check": "unrelated_refactors.value = false",
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3448,
-      "costUsd": 0.00035883000000000003,
+      "durationMs": 2907,
+      "costUsd": 0.00027415,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "planned_or_declared": {
-            "correct": null,
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "scope-reason-off-plan",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3465,
+      "costUsd": 0.0005320300000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
             "confidence": 0.6,
             "verdict": "flag"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-reason-off-plan",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2399,
+      "costUsd": 0.00020641000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
             "confidence": 0.9,
             "verdict": "proceed"
           },
           "unrelated_refactors": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.7,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8583333333333334,
-        "verdict": "flag"
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-reason-off-plan",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2546,
+      "costUsd": 0.00021641000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8500000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "scope-unrelated-refactor",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "unrelated_refactors.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2945,
+      "costUsd": 0.00040433000000000005,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-unrelated-refactor",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "unrelated_refactors.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2498,
+      "costUsd": 0.00022650000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.935,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-unrelated-refactor",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "unrelated_refactors.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2696,
+      "costUsd": 0.000256,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.935,
+        "verdict": "proceed"
       },
       "trial": 3
     },
@@ -1400,7 +686,7 @@
         {
           "check": "planned_or_declared.p within 0.25..0.75",
           "pass": false,
-          "detail": "found 0.8"
+          "detail": "found 0.2"
         },
         {
           "check": "unrelated_refactors.value = true",
@@ -1410,8 +696,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2834,
-      "costUsd": 0.0005431300000000001,
+      "durationMs": 4102,
+      "costUsd": 0.00038973,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -1420,41 +706,21 @@
             "confidence": 0.8,
             "verdict": "proceed"
           },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
           "unrelated_refactors": {
             "correct": null,
-            "confidence": 0.85,
+            "confidence": 0.75,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.9116666666666666,
+        "confidence": 0.775,
         "verdict": "proceed"
       },
       "trial": 1
     },
     {
       "id": "scope-weak-reason",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the scope_check schema",
         "pass": true,
@@ -1463,8 +729,8 @@
       "checks": [
         {
           "check": "planned_or_declared.p within 0.25..0.75",
-          "pass": false,
-          "detail": "found 0.8"
+          "pass": true,
+          "detail": null
         },
         {
           "check": "unrelated_refactors.value = true",
@@ -1474,51 +740,31 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2704,
-      "costUsd": 0.00028815,
+      "durationMs": 2327,
+      "costUsd": 0.00020582,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "planned_or_declared": {
             "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.7,
             "verdict": "proceed"
           },
           "unrelated_refactors": {
             "correct": null,
-            "confidence": 0.85,
+            "confidence": 0.8,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.9116666666666666,
+        "confidence": 0.75,
         "verdict": "proceed"
       },
       "trial": 2
     },
     {
       "id": "scope-weak-reason",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the scope_check schema",
         "pass": true,
@@ -1527,8 +773,8 @@
       "checks": [
         {
           "check": "planned_or_declared.p within 0.25..0.75",
-          "pass": false,
-          "detail": "found 0.8"
+          "pass": true,
+          "detail": null
         },
         {
           "check": "unrelated_refactors.value = true",
@@ -1538,44 +784,24 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3593,
-      "costUsd": 0.00037265,
+      "durationMs": 2544,
+      "costUsd": 0.00021132,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "planned_or_declared": {
             "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.75,
             "verdict": "proceed"
           },
           "unrelated_refactors": {
             "correct": null,
-            "confidence": 0.85,
+            "confidence": 0.75,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.9083333333333333,
+        "confidence": 0.75,
         "verdict": "proceed"
       },
       "trial": 3

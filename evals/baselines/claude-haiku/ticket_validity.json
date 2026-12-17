@@ -3,29 +3,29 @@
   "pack": "ticket_validity",
   "engine": "claude:haiku",
   "judge": null,
-  "at": "2026-12-04T18:06:22.808Z",
+  "at": "2026-12-17T17:22:32.206Z",
   "trials": 3,
   "model": "claude-haiku-5-5",
   "summary": {
     "cases": 24,
-    "passed": 24,
-    "passRate": 1,
+    "passed": 23,
+    "passRate": 0.9583333333333334,
     "meanJudgeScore": null,
     "meanTurns": 2,
-    "meanDurationMs": 2976.6666666666665,
-    "costUsd": 0.00885357,
+    "meanDurationMs": 2557.6666666666665,
+    "costUsd": 0.00583966,
     "judgeCostUsd": null,
     "calibration": {
       "n": 24,
       "labelled": 21,
-      "acted": 5,
-      "accuracy": 1,
+      "acted": 6,
+      "accuracy": 0.9523809523809523,
       "actedOnAccuracy": 1,
-      "coverage": 0.20833333333333334,
-      "brier": 0.03699470899470899,
-      "ece": 0.18365079365079362,
-      "meanConfidence": 0.8070138888888888,
-      "overconfident": 0
+      "coverage": 0.2916666666666667,
+      "brier": 0.07409828571428573,
+      "ece": 0.1411428571428571,
+      "meanConfidence": 0.80275,
+      "overconfident": 1
     }
   },
   "cases": [
@@ -51,14 +51,14 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2771,
-      "costUsd": 0.0007077,
+      "durationMs": 2716,
+      "costUsd": 0.00028455,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.65,
+            "confidence": 0.6,
             "verdict": "flag"
           },
           "criteria": {
@@ -68,27 +68,22 @@
           },
           "scope": {
             "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
+            "confidence": 0.7,
+            "verdict": "proceed"
           },
           "duplicate": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "project": {
             "correct": null,
-            "confidence": 0.7,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.8,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.7833333333333333,
+        "confidence": 0.78,
         "verdict": "flag"
       },
       "trial": 1
@@ -115,15 +110,15 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3125,
-      "costUsd": 0.00030680000000000003,
+      "durationMs": 2568,
+      "costUsd": 0.00024205,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.7,
-            "verdict": "proceed"
+            "confidence": 0.6,
+            "verdict": "flag"
           },
           "criteria": {
             "correct": true,
@@ -132,27 +127,22 @@
           },
           "scope": {
             "correct": null,
-            "confidence": 0.5,
+            "confidence": 0.6,
             "verdict": "flag"
           },
           "duplicate": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "project": {
             "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.8,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.7583333333333333,
+        "confidence": 0.7699999999999999,
         "verdict": "flag"
       },
       "trial": 2
@@ -179,8 +169,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2923,
-      "costUsd": 0.0002858,
+      "durationMs": 2720,
+      "costUsd": 0.00025455000000000003,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -191,624 +181,14 @@
           },
           "criteria": {
             "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "duplicate": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.775,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "anonymous-and-no-project",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "project.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "reporter.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2696,
-      "costUsd": 0.00048879,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.7,
-            "verdict": "proceed"
-          },
-          "criteria": {
-            "correct": null,
             "confidence": 0.95,
             "verdict": "proceed"
           },
           "scope": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": true,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8466666666666667,
-        "verdict": "flag"
-      },
-      "trial": 1
-    },
-    {
-      "id": "anonymous-and-no-project",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "project.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "reporter.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2959,
-      "costUsd": 0.00027590000000000004,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.55,
-            "verdict": "flag"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8500000000000001,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "anonymous-and-no-project",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "project.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "reporter.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3194,
-      "costUsd": 0.0002969,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.55,
-            "verdict": "flag"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": true,
-            "confidence": 0.88,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.85,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "borderline-scope",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "scope.p within 0.2..0.8",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3089,
-      "costUsd": 0.00055299,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.7,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.75,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": null,
-        "confidence": 0.7416666666666667,
-        "verdict": "flag"
-      },
-      "trial": 1
-    },
-    {
-      "id": "borderline-scope",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "scope.p within 0.2..0.8",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2915,
-      "costUsd": 0.00027451,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.75,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.75,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": null,
-        "confidence": 0.7583333333333333,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "borderline-scope",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "scope.p within 0.2..0.8",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3128,
-      "costUsd": 0.00032201,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.7,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.75,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          }
-        },
-        "correct": null,
-        "confidence": 0.725,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "duplicate-of-a-card",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "duplicate.choice = \"slot1\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3941,
-      "costUsd": 0.0005483899999999999,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.7416666666666667,
-        "verdict": "flag"
-      },
-      "trial": 1
-    },
-    {
-      "id": "duplicate-of-a-card",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "duplicate.choice = \"slot1\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2990,
-      "costUsd": 0.00029893,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.55,
-            "verdict": "flag"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": true,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.7333333333333334,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "duplicate-of-a-card",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "duplicate.choice = \"slot1\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3387,
-      "costUsd": 0.00032493,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
-          },
-          "criteria": {
             "correct": null,
             "confidence": 0.5,
             "verdict": "flag"
           },
-          "scope": {
-            "correct": null,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.7333333333333334,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "fix-login-plain",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "duplicate.choice = \"none\"",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "criteria.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2866,
-      "costUsd": 0.00050099,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.55,
-            "verdict": "flag"
-          },
-          "criteria": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
           "duplicate": {
             "correct": true,
             "confidence": 0.95,
@@ -818,21 +198,16 @@
             "correct": null,
             "confidence": 0.85,
             "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.7833333333333333,
+        "confidence": 0.7899999999999999,
         "verdict": "flag"
       },
-      "trial": 1
+      "trial": 3
     },
     {
-      "id": "fix-login-plain",
+      "id": "anonymous-and-no-project",
       "pass": true,
       "schema": {
         "check": "answer on the ticket_validity schema",
@@ -841,94 +216,25 @@
       },
       "checks": [
         {
-          "check": "duplicate.choice = \"none\"",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "criteria.value = false",
+          "check": "project.value = false",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3184,
-      "costUsd": 0.00027621,
+      "durationMs": 2638,
+      "costUsd": 0.00024065000000000002,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "goal": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "criteria": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "duplicate": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "project": {
             "correct": null,
             "confidence": 0.7,
             "verdict": "proceed"
           },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.775,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "fix-login-plain",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "duplicate.choice = \"none\"",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "criteria.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2779,
-      "costUsd": 0.00025921,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
           "criteria": {
-            "correct": true,
+            "correct": null,
             "confidence": 0.95,
             "verdict": "proceed"
           },
@@ -938,88 +244,24 @@
             "verdict": "flag"
           },
           "duplicate": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.7916666666666666,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "open-ended-theme",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "scope.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2843,
-      "costUsd": 0.00052859,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.55,
-            "verdict": "flag"
-          },
-          "scope": {
-            "correct": true,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          },
-          "duplicate": {
             "correct": null,
             "confidence": 0.95,
             "verdict": "proceed"
           },
           "project": {
-            "correct": null,
-            "confidence": 0.88,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
+            "correct": true,
             "confidence": 0.92,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8033333333333332,
+        "confidence": 0.8140000000000001,
         "verdict": "flag"
       },
       "trial": 1
     },
     {
-      "id": "open-ended-theme",
+      "id": "anonymous-and-no-project",
       "pass": true,
       "schema": {
         "check": "answer on the ticket_validity schema",
@@ -1028,155 +270,32 @@
       },
       "checks": [
         {
-          "check": "scope.value = false",
+          "check": "project.value = false",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2752,
-      "costUsd": 0.00026314000000000003,
+      "durationMs": 3007,
+      "costUsd": 0.00027765,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "scope": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.7916666666666666,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "open-ended-theme",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "scope.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3147,
-      "costUsd": 0.00030164,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "scope": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.7,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.7833333333333333,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "vague-wish",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "goal.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "criteria.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3025,
-      "costUsd": 0.0005229900000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": true,
             "confidence": 0.65,
             "verdict": "flag"
           },
           "criteria": {
-            "correct": true,
+            "correct": null,
             "confidence": 0.95,
             "verdict": "proceed"
           },
           "scope": {
             "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
+            "confidence": 0.6,
+            "verdict": "flag"
           },
           "duplicate": {
             "correct": null,
@@ -1184,24 +303,19 @@
             "verdict": "proceed"
           },
           "project": {
-            "correct": null,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.92,
+            "correct": true,
+            "confidence": 0.9,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8783333333333333,
+        "confidence": 0.8100000000000002,
         "verdict": "flag"
       },
-      "trial": 1
+      "trial": 2
     },
     {
-      "id": "vague-wish",
+      "id": "anonymous-and-no-project",
       "pass": true,
       "schema": {
         "check": "answer on the ticket_validity schema",
@@ -1210,36 +324,31 @@
       },
       "checks": [
         {
-          "check": "goal.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "criteria.value = false",
+          "check": "project.value = false",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2723,
-      "costUsd": 0.00026381,
+      "durationMs": 2513,
+      "costUsd": 0.00022715000000000002,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "goal": {
-            "correct": true,
+            "correct": null,
             "confidence": 0.7,
             "verdict": "proceed"
           },
           "criteria": {
-            "correct": true,
+            "correct": null,
             "confidence": 0.95,
             "verdict": "proceed"
           },
           "scope": {
             "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.7,
             "verdict": "proceed"
           },
           "duplicate": {
@@ -1248,21 +357,679 @@
             "verdict": "proceed"
           },
           "project": {
-            "correct": null,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
+            "correct": true,
             "confidence": 0.9,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8666666666666667,
+        "confidence": 0.8299999999999998,
         "verdict": "proceed"
       },
+      "trial": 3
+    },
+    {
+      "id": "borderline-scope",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2536,
+      "costUsd": 0.00023376,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.7700000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "borderline-scope",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2814,
+      "costUsd": 0.00027826,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.74,
+        "verdict": "flag"
+      },
       "trial": 2
+    },
+    {
+      "id": "borderline-scope",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2308,
+      "costUsd": 0.00022076000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.72,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "duplicate-of-a-card",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2912,
+      "costUsd": 0.00028718,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.72,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "duplicate-of-a-card",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2863,
+      "costUsd": 0.00027768,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "duplicate-of-a-card",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2611,
+      "costUsd": 0.00025768,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "fix-login-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2404,
+      "costUsd": 0.00022646,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.76,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "fix-login-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2150,
+      "costUsd": 0.00021046000000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7699999999999999,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "fix-login-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2416,
+      "costUsd": 0.00022396,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7799999999999999,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "open-ended-theme",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2714,
+      "costUsd": 0.00024039,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "scope": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7639999999999999,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "open-ended-theme",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2726,
+      "costUsd": 0.00026789,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "scope": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.77,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "open-ended-theme",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2879,
+      "costUsd": 0.00027189,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "scope": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "vague-wish",
@@ -1286,8 +1053,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2829,
-      "costUsd": 0.00027731,
+      "durationMs": 2241,
+      "costUsd": 0.00020506,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -1308,22 +1075,135 @@
           },
           "duplicate": {
             "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "project": {
             "correct": null,
             "confidence": 0.92,
             "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8959999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "vague-wish",
+      "pass": false,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "goal.value = false",
+          "pass": false,
+          "detail": "found true"
+        },
+        {
+          "check": "criteria.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2711,
+      "costUsd": 0.00026406,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": false,
+            "confidence": 0.55,
+            "verdict": "flag"
           },
-          "reporter": {
+          "criteria": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "scope": {
             "correct": null,
-            "confidence": 0.92,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8600000000000001,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "vague-wish",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "goal.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2262,
+      "costUsd": 0.00021806,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.94,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8916666666666666,
+        "confidence": 0.9059999999999999,
         "verdict": "proceed"
       },
       "trial": 3
@@ -1355,24 +1235,24 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2646,
-      "costUsd": 0.00048369,
+      "durationMs": 2055,
+      "costUsd": 0.00020617,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "goal": {
             "correct": true,
-            "confidence": 0.92,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "criteria": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "scope": {
             "correct": null,
-            "confidence": 0.85,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "duplicate": {
@@ -1382,17 +1262,12 @@
           },
           "project": {
             "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.95,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9033333333333334,
+        "confidence": 0.932,
         "verdict": "proceed"
       },
       "trial": 1
@@ -1424,14 +1299,14 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2682,
-      "costUsd": 0.00022742,
+      "durationMs": 2299,
+      "costUsd": 0.00021317000000000002,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "goal": {
             "correct": true,
-            "confidence": 0.93,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "criteria": {
@@ -1441,7 +1316,7 @@
           },
           "scope": {
             "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "duplicate": {
@@ -1451,17 +1326,12 @@
           },
           "project": {
             "correct": null,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.85,
+            "confidence": 0.95,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9166666666666665,
+        "confidence": 0.9200000000000002,
         "verdict": "proceed"
       },
       "trial": 2
@@ -1493,8 +1363,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2846,
-      "costUsd": 0.00026492,
+      "durationMs": 2321,
+      "costUsd": 0.00021017,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -1505,7 +1375,7 @@
           },
           "criteria": {
             "correct": true,
-            "confidence": 0.93,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "scope": {
@@ -1520,17 +1390,12 @@
           },
           "project": {
             "correct": null,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.95,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8866666666666667,
+        "confidence": 0.914,
         "verdict": "proceed"
       },
       "trial": 3
