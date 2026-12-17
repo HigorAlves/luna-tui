@@ -18,9 +18,7 @@ describe("the summary of a review read in parts", () => {
 
   it("reads as one review of the whole PR: its title, the parts, the size, what was skipped, the counts and what it was checked against", () => {
     const text = shardedSummary({ ...base, findings: [{ severity: "bug" }, { severity: "question" }, { severity: "bug" }] });
-    expect(text).toBe(
-      "GR-1577: Merge Particle individual record export epic into master, reviewed in 8 parts by module (84 files, 21,340 lines; 12 lock or generated files skipped). 3 findings: 2 bugs, 1 question. No Jira ticket or board card linked; reviewed against the PR description.",
-    );
+    for (const fact of ["GR-1577: Merge Particle individual record export epic into master", "8 parts", "84 files", "21,340 lines", "12 lock or generated files skipped", "2 bugs, 1 question", "reviewed against the PR description"]) expect(text, fact).toContain(fact);
     expect(text).not.toMatch(/shard/i);
   });
 

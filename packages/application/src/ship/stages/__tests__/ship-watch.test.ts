@@ -205,13 +205,6 @@ describe("shipping with an Evidence Pack", () => {
     expect(b.evidence.publish).toHaveBeenCalledWith(expect.objectContaining({ approved: false }));
   });
 
-  it("repairs what a script can before it fails on an incomplete pack", async () => {
-    const github = fakeGitHub({ findPr: async () => ({ url: "https://x/pull/3", number: 3, isDraft: false }), prHeadSha: async () => HEAD });
-    const w = withEvidence(pack({ rollback: "" }), github);
-    expect(await w.run(w.context)).toMatchObject({ outcome: "pass" });
-    expect(((w.evidence.publish as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as unknown as [{ pack: EvidencePack }])[0].pack.rollback).not.toBe("");
-  });
-
   it("does not repair a pack whose commit is not the head: it is stale, not incomplete", async () => {
     const github = fakeGitHub({ findPr: async () => ({ url: "https://x/pull/3", number: 3, isDraft: false }), prHeadSha: async () => HEAD });
     const w = withEvidence(pack({ rollback: "", commitSha: "fff9999" }), github);

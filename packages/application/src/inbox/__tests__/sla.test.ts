@@ -63,13 +63,18 @@ describe("SlaClocks", () => {
   });
 
   it("uses the machine's cycle default and reads the running stage's start for the stage clock", async () => {
-    const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, sla: { stage: { implementing: 60 } } }) } });
-    const clocks = new SlaClocks({ pipeline, defaults: { gate: 3600, cycle: 86_400 } });
-    const task = await pipeline.createTask({ title: "x", repoPath: "/r/a" });
-    const sla = await clocks.for(task);
+    const created = new Date("2026-11-01T00:00:00Z");
+    const stageStart = new Date("2026-11-01T00:30:00Z");
+    const pipeline = {
+      policyFor: async () => ({ ...DEFAULT_POLICY, sla: { stage: { implementing: 60 } } }) as never,
+      runningStageStarts: async () => new Map([["t", stageStart]]),
+      approvals: async () => [],
+    };
+    const clocks = new SlaClocks({ pipeline, defaults: { gate: 3600, cycle: 86_400 }, now: () => new Date("2026-11-01T01:00:00Z") });
+    const sla = await clocks.for({ id: "t", state: "implementing", createdAt: created, stateSince: created, jira: null } as never);
     expect(sla?.cycle).toMatchObject({ targetSecs: 86_400, overdue: false });
     expect(sla?.gate).toBeNull();
-    expect(sla?.stage).toBeNull();
+    expect(sla?.stage).toMatchObject({ targetSecs: 60, since: stageStart.toISOString(), overdue: true });
   });
 });
 

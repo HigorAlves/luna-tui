@@ -165,7 +165,8 @@ describe("backfillProjects", () => {
     });
     await locked;
     const running = run();
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    // Wait until the step is blocked on the row lock, so the edit commits while it reads.
+    await vi.waitFor(async () => expect(Number((await db.query("select count(*) as n from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()"))[0].n)).toBeGreaterThanOrEqual(1), { timeout: 5_000, interval: 10 });
     release();
     await edit;
     expect(await running).toBe(2);

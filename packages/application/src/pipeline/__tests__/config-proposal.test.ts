@@ -11,7 +11,7 @@ import type { Candidate, ConfigChange } from "@hardness/domain/projects";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { previewOn } from "@hardness/testing/policies";
 import { ConfigRebuildError, Pipeline } from "@application/pipeline/pipeline.ts";
-import { ProjectSettings, valuesOfText } from "../project-settings.ts";
+import { ProjectSettings, valuesOfText } from "@application/projects/project-settings.ts";
 import { StubStages } from "@application/pipeline/stages/stubs.ts";
 
 let db: DataSource;

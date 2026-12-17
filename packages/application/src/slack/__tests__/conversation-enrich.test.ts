@@ -130,9 +130,7 @@ describe("the shortlist the board shows", () => {
   it("carries a flattened, capped title per slot, only for candidates that passed the audience filter", async () => {
     const long = `Export fails ${"z".repeat(400)}\nsecond line ana@example.com`;
     const near = { id: "c1", kind: "open" as const, title: long, text: "the export fails with a timeout", repo: "/r", closedAt: null };
-    const hidden = { id: "c2", kind: "open" as const, title: "export fails elsewhere", text: "the export fails with a timeout", repo: "/r", closedAt: null };
     const out = await enrichConversation(row({ repo: "/r" }), deps({ candidates: async () => [near] }), NOW);
-    void hidden;
     expect(out.shortlist).toHaveLength(1);
     expect(out.shortlist[0]!.title.length).toBeLessThanOrEqual(120);
     expect(out.shortlist[0]!.title).not.toMatch(/\n|@example/);

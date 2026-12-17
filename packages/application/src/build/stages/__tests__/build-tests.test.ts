@@ -1,5 +1,5 @@
 import type { PlanContext } from "@hardness/contracts";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import type { ApprovalRow } from "@hardness/domain/tasks";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
@@ -22,6 +22,10 @@ const tagged = (...ids: string[]) => ({ nameStatus: "A\tweb/cart.test.ts", diff:
 /** Fakes: the writer leaves the next queued working tree; the git calls and the implementer are recorded in order. */
 const allRed = { S1: "FAIL: cart.export is not a function", S2: "FAIL: cart.total is not a function" };
 const sweeps: SweepOutcome[] = [];
+// The queue is module state: a test that leaves entries must not feed the next one.
+beforeEach(() => {
+  sweeps.length = 0;
+});
 function fakes(trees: Array<{ nameStatus: string; diff: string }>, over: Partial<BuildTestsDeps> = {}, reds: Array<Record<string, string>> = [allRed]) {
   const calls: string[] = [];
   const bases: Array<string> = [];

@@ -25,7 +25,7 @@ interface World {
 
 const review = (over: Partial<PrReview> = {}): PrReview => ({ author: ME, state: "COMMENTED", commitId: "sha1", at: at(0), association: null, ...over });
 
-function setup(world: World = {}, options: { cards?: WatchedCard[]; policy?: { auto_rereview: "on" | "off"; quiet_minutes: number }; minutes?: number; sync?: (card: WatchedCard) => Promise<void>; merged?: (card: WatchedCard) => Promise<void>; active?: (repoPath: string | null) => Promise<boolean> } = {}) {
+function setup(world: World = {}, options: { cards?: WatchedCard[]; policy?: { auto_rereview: "on" | "off"; quiet_minutes: number }; minutes?: number; sync?: (card: WatchedCard) => Promise<void>; merged?: (card: WatchedCard) => Promise<void>; active?: (repoPath: string | null) => Promise<boolean>; order?: string[] } = {}) {
   const sent: Array<{ id: string; what: string; key?: string }> = [];
   const github = fakeGitHub({
     viewer: async () => ({ login: ME, teams: [] }),
@@ -41,7 +41,10 @@ function setup(world: World = {}, options: { cards?: WatchedCard[]; policy?: { a
   const watch = new PrWatch({
     github,
     watching: async () => options.cards ?? [card()],
-    send: async (id, what, key) => void sent.push({ id, what, ...(key ? { key } : {}) }),
+    send: async (id, what, key) => {
+      options.order?.push("send");
+      sent.push({ id, what, ...(key ? { key } : {}) });
+    },
     policy: async () => options.policy ?? { auto_rereview: "on", quiet_minutes: 15 },
     now: nowAt(options.minutes ?? 60),
     warn: () => {},
@@ -253,10 +256,7 @@ describe("the PR watch", () => {
 
   it("brings the card's workspace to the PR's current head before it loops the card back, and not for a merge", async () => {
     const order: string[] = [];
-    const looped = setup({ reviews: [review()], head: "sha2", headAt: at(5) }, { minutes: 30, sync: async (c) => void order.push(`sync ${c.id}`) });
-    const send = looped.watch as unknown as { options: { send: (...a: unknown[]) => Promise<unknown> } };
-    const inner = send.options.send;
-    send.options.send = async (...a) => (order.push("send"), inner(...a));
+    const looped = setup({ reviews: [review()], head: "sha2", headAt: at(5) }, { minutes: 30, order, sync: async (c) => void order.push(`sync ${c.id}`) });
     await looped.watch.tick();
     expect(order).toEqual(["sync t1", "send"]);
     const merged = setup({ state: "closed", merged: true }, { sync: async () => void order.push("never") });

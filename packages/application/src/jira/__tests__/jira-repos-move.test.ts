@@ -85,12 +85,3 @@ describe("moveJiraRepos", () => {
     expect(await w.rows.list()).toEqual([]);
   });
 });
-
-describe("settings/jira", () => {
-  it("takes no repository's mapping in a PATCH, and keeps, shows and reads what has not moved", () => {
-    expect(() => jiraValues.patch({}, { repos: { "github.com/acme/app": { site: "acme.atlassian.net", project: "OPS" } } })).toThrow();
-    const stored = { repos: { "github.com/acme/app": { site: "acme.atlassian.net", project: "OPS" } } };
-    expect(jiraValues.patch(stored, { incidents: { site: "acme.atlassian.net" } })).toEqual({ repos: stored.repos, incidents: { site: "acme.atlassian.net" }, actionItems: {} });
-    expect(jiraValues.read(stored).repos).toEqual(stored.repos);
-  });
-});

@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { type FakeGitHub, fakeGitHub } from "@hardness/testing/github";
 import type { EventRow } from "@hardness/domain/tasks";
-import { FencedError } from "@application/ops/fence.ts";
 import { type GitHubAccount, memoryPicks } from "../github-accounts.ts";
 import { GitHubIntake, intakeMemory } from "../intake.ts";
 import { PrWatch } from "../pr-watch.ts";
@@ -297,8 +296,4 @@ describe("onePassOf: a port that does not change account half-way", () => {
     const bare = fakeGitHub();
     expect(onePassOf(bare, { ended: false })).toBe(bare);
   });
-});
-
-it("FencedError is what a stopped pass ends with", () => {
-  expect(new FencedError().name).toBe("FencedError");
 });

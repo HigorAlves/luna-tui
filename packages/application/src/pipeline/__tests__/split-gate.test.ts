@@ -5,7 +5,7 @@ import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { NoCasesToEditError, NoPlanToEditError, Pipeline, RejectNotAllowedError } from "../pipeline.ts";
+import { NoCasesToEditError, NoPlanToEditError, Pipeline } from "../pipeline.ts";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import { StubStages } from "../stages/stubs.ts";
 import { PREVIEW_ON, previewOn } from "@hardness/testing/policies";
@@ -146,7 +146,6 @@ describe("a plan over the size limit", () => {
       expect(await count("tasks")).toBe(1);
     }
     await expect(pipeline.decide("00000000-0000-4000-8000-000000000000", "rejected")).rejects.toBeInstanceOf(Error);
-    expect(RejectNotAllowedError).toBeDefined();
   });
 
   it("has nothing to edit: editPlan and editCases answer their no-such-thing errors", async () => {

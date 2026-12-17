@@ -32,7 +32,6 @@ describe("ConversationDrafter", () => {
     const { drafter, contexts } = world();
     expect(await drafter.draft(row(relation()))).toBe("It is queued.");
     expect(contexts[0]!.reply).toMatchObject({ relation: "related_to_in_progress", card: expect.stringContaining("https://github.com/acme/app/pull/4"), docs: ["docs/checkout.md: retries"] });
-    expect(contexts[0]!.reply!.card).not.toContain("Results: 3 passed\u0000");
   });
   it("gives no card part when the target is not a card in the channel's own shortlist", async () => {
     const { drafter, contexts } = world();

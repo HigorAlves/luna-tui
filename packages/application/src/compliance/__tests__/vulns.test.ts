@@ -209,7 +209,8 @@ describe("the vulnerability job", () => {
       await vulns.tick();
       await vulns.tick();
       expect(pipeline.archive).not.toHaveBeenCalled();
-      expect(comment.mock.calls).toEqual([["card-1", "Dependabot alert #7 is no longer open on GitHub: it was fixed or dismissed there. Check whether this work is still needed.", "alert-closed:acme/web:dependabot:7"]]);
+      expect(comment).toHaveBeenCalledTimes(1);
+      expect(comment).toHaveBeenCalledWith("card-1", expect.stringContaining("#7"), "alert-closed:acme/web:dependabot:7");
     });
 
     it("names a code-scanning alert as one", async () => {

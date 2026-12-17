@@ -31,7 +31,7 @@ beforeAll(() => {
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe("egressPolicy", () => {
-  const base = { policies: policies(), proxyImage: "machine:dev", fs: fsPort, process: processPort };
+  const base = { policies: policies(), proxyImage: "machine:dev", fs: fsPort, process: processPort, nestedLockfiles: async () => [] };
 
   it("builds a check's list from the user's checkout: GitHub, its allow list, the registries its lockfiles name", async () => {
     const spec = await egressPolicy({ ...base, policies: policies() }).for({ repoPath: checkout, kind: "check" });
@@ -43,8 +43,9 @@ describe("egressPolicy", () => {
   it("never takes a host from the card's work folder: its luna.yaml and its lockfile do not move the list", async () => {
     const spec = await egressPolicy({ ...base, policies: policies() }).for({ repoPath: checkout, kind: "agent", owners: ["claude"] });
     expect(JSON.stringify(spec)).not.toContain("evil.example");
-    // and a policy asked for the work folder itself is the policy of that folder only when it is named as the repository
-    expect(await egressPolicy({ ...base, policies: policies() }).for({ repoPath: checkout, kind: "agent", owners: ["claude"] })).toEqual(spec);
+    // The work folder counts only when it is named as the repository.
+    const named = await egressPolicy({ ...base, policies: policies() }).for({ repoPath: work, kind: "agent", owners: ["claude"] });
+    expect(named.allow).toContain("evil.example:443");
   });
 
   it("gives an agent its engine's hosts and the machine's extra ones, and a check neither", async () => {
@@ -135,7 +136,7 @@ describe("the machine's sandbox policy over every repo host", () => {
     writeFileSync(join(dir, "pnpm-lock.yaml"), lock);
     return dir;
   };
-  const build = (machinePolicy: ReturnType<typeof MachinePolicySchema.parse>) => egressPolicy({ fs: fsPort, process: processPort, policies: new PolicyStore({ warn: () => {}, machinePolicy }), proxyImage: "machine:dev", machinePolicy });
+  const build = (machinePolicy: ReturnType<typeof MachinePolicySchema.parse>) => egressPolicy({ fs: fsPort, process: processPort, policies: new PolicyStore({ warn: () => {}, machinePolicy }), proxyImage: "machine:dev", machinePolicy, nestedLockfiles: async () => [] });
 
   it("drops a lockfile host egress.deny covers, keeps the ecosystem's own, and says why", async () => {
     const dir = repo();
@@ -168,7 +169,7 @@ describe("the machine's sandbox policy over every repo host", () => {
 
   it("changes nothing without a machine policy", async () => {
     const dir = repo();
-    const spec = await egressPolicy({ fs: fsPort, process: processPort, policies: policies(), proxyImage: "machine:dev" }).for({ repoPath: dir, kind: "check", deploy: ["pr.example.com:443"] });
+    const spec = await egressPolicy({ fs: fsPort, process: processPort, policies: policies(), proxyImage: "machine:dev", nestedLockfiles: async () => [] }).for({ repoPath: dir, kind: "check", deploy: ["pr.example.com:443"] });
     expect(spec.allow).toEqual(expect.arrayContaining(["cdn.pastebin.com:443", "pr.example.com:443"]));
   });
 });

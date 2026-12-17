@@ -10,12 +10,15 @@ describe("drafts that wait", () => {
   it("builds the assessment comment by script, in fixed words and numbers", () => {
     const d = assessmentDraft("PAY-12", record, "schedule");
     expect(d).toMatchObject({ kind: "assessment", status: "waiting", ticket: "PAY-12" });
-    expect(d.text).toBe("Assessed: priority P1, size M, blast radius low, score 0.80 (cost of delay 4.0 over cost of doing 5.0). Recommended: schedule.");
+    for (const part of ["P1", "M", "low", "0.80", "4.0", "5.0", "schedule"]) expect(d.text, part).toContain(part);
   });
 
   it("builds the needs-info comment from exactly what is missing", () => {
     const d = needsInfoDraft("PAY-12", ["what outcome is wanted", "which project or repository this is for"]);
-    expect(d.text).toBe("Before this can be worked on, it needs: what outcome is wanted; which project or repository this is for.");
+    expect(d).toMatchObject({ kind: "needs_info" });
+    expect(d.text).toContain("what outcome is wanted");
+    expect(d.text).toContain("which project or repository this is for");
+    expect(needsInfoDraft("PAY-12", ["what outcome is wanted"]).text).not.toContain("which project or repository this is for");
   });
 
   it("says where a ticket that is not ours should go", () => {

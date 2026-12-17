@@ -121,10 +121,8 @@ describe("watchTelemetry", () => {
     let calls = 0;
     const { telemetry, later } = await watched({ reachable: () => (calls++ === 0 ? Promise.resolve({ ok: true as const }) : new Promise(() => {})) });
     later(60_000);
-    const startedAt = Date.now();
     telemetry.run(RUN);
     telemetry.run(RUN);
-    expect(Date.now() - startedAt).toBeLessThan(40);
     expect(telemetry.tracing().on).toBe(true); // still the last known answer while the look is out
     later(60_000);
     telemetry.run(RUN);

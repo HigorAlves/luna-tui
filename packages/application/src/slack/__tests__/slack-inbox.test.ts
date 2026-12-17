@@ -14,7 +14,7 @@ import type { Assessed } from "../conversation-machine.ts";
 import { HeldSafetyError } from "@application/tickets/ticket-refusals.ts";
 import { AlreadyTaskError, BadRelationError, BuiltinWatchError, NoItemError, SlackInbox, SlackRefusedError } from "../slack-inbox.ts";
 import { NoSlackTokenError, type RawMessage, type SearchHit, noTokenSlack } from "../slack.ts";
-import type { TriageAnswer, TriageItem, Triager } from "../slack-triage.ts";
+import type { TriageAnswer, TriageContext, TriageItem, Triager } from "../slack-triage.ts";
 
 const NOW = new Date("2026-10-28T12:00:00Z");
 /** A Slack ts `minutes` before NOW. */
@@ -98,11 +98,13 @@ function setup(world: World = {}) {
   const store = new MemorySlackStore();
   const published: SlackSnapshot[] = [];
   const triaged: TriageItem[][] = [];
+  const contexts: TriageContext[] = [];
   const triager: Triager | null =
     world.triager === undefined
       ? {
-          triage: async (items) => {
+          triage: async (items, context) => {
             triaged.push(items);
+            contexts.push(context);
             const answers = new Map<string, TriageAnswer>();
             for (const item of items) {
               const a = (world.answer ?? answerAll)(item);
@@ -148,7 +150,7 @@ function setup(world: World = {}) {
     files: { read: async (p) => files.get(p) ?? null, write: async (p, t) => void files.set(p, t) },
     ...(world.retentionDays !== undefined ? { retentionDays: world.retentionDays } : {}),
   });
-  return { inbox, slack, store, published, triaged, files, created };
+  return { inbox, slack, store, published, triaged, contexts, files, created };
 }
 
 describe("SlackInbox.pollOnce", () => {
@@ -1112,6 +1114,8 @@ describe("SlackInbox actions", () => {
     await poll(again.inbox);
     expect(triaged.length).toBeGreaterThan(0);
     expect(again.triaged.length).toBe(1);
+    expect(again.contexts[0]!.learned.join("\n")).toContain("@marta");
+    expect(again.contexts[0]!.learned.join("\n")).not.toContain("U2");
   });
 
   it("reply threads under the item's root ts, not the latest folded message; a top-level DM gets no thread", async () => {

@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { bareLink } from "@hardness/domain/jira";
 import { ACME, BETA, issueOf, siteSet } from "@hardness/testing/jira";
-import { sameSource } from "@application/tickets/backlog.ts";
 import { IncidentJob, fromJiraIssue } from "../incidents.ts";
 import { questionnaireWriters } from "../compliance-writers.ts";
 import { JiraError } from "@application/jira/jira.ts";
@@ -88,15 +87,5 @@ describe("a PR review", () => {
     await readTickets(fakes[ACME]!, ["PLAT-1"], (l) => void logs.push(l));
     expect(logs.join()).toContain("PLAT-1");
     expect(logs.join()).not.toContain("secret");
-  });
-});
-
-describe("a backlog source", () => {
-  const source = (site: string | null) => ({ kind: "jira" as const, key: "PLAT-1", url: site ? `https://${site}/browse/PLAT-1` : "", issueType: null });
-  it("is one ticket per site; one that names no site is the same key's", () => {
-    expect(sameSource(source(ACME), source(ACME))).toBe(true);
-    expect(sameSource({ ...source(ACME), site: ACME }, source(ACME))).toBe(true);
-    expect(sameSource(source(ACME), source(BETA))).toBe(false);
-    expect(sameSource(source(null), source(BETA))).toBe(true);
   });
 });

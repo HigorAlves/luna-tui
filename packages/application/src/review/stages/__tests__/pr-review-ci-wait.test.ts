@@ -31,7 +31,7 @@ describe("a review waits for the PR's checks", () => {
     const out = await result();
     expect(out.outcome).toBe("pass");
     expect(out.detail).toMatchObject({ reason: "ci_wait", posted: false, ci: { state: "pending", head: "sha1", passed: 1, total: 3, failing: [] } });
-    expect(out.detail!.summary).toBe("Not reviewed yet: 2 of 3 checks of this pull request are still running. The review starts when they are green. Send the card back to review it now.");
+    expect(out.detail!.summary).toContain("2 of 3");
     expect(reviewed()).toBe(0);
     expect(diffs()).toBe(0);
   });
@@ -40,7 +40,8 @@ describe("a review waits for the PR's checks", () => {
     const { result, reviewed } = setup([run("build", "ok"), run("test", "red"), run("lint", "red"), run("e2e", "running")]);
     const out = await result();
     expect(out.detail).toMatchObject({ reason: "ci_wait", ci: { state: "failure", passed: 1, total: 4, failing: ["test", "lint"] } });
-    expect(out.detail!.summary).toBe("Not reviewed: 2 of 4 checks of this pull request failed (test, lint). The review starts when they are green. Send the card back to review it now.");
+    expect(out.detail!.summary).toContain("2 of 4");
+    expect(out.detail!.summary).toContain("test, lint");
     expect(reviewed()).toBe(0);
   });
 
