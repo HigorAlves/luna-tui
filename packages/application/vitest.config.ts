@@ -5,8 +5,10 @@ export default mergeConfig(
   baseConfig,
   defineConfig({
     test: {
-      // Tests share this package's Postgres database (freshTestDatabase() drops and recreates its schema in each file's beforeAll): serialize the files.
-      fileParallelism: false,
+      // Test files run side by side. Each vitest worker has its own database (`<base>_<suffix>[_<TEST_DB_RUN>]_<worker>`, see packages/testing/src/database.ts), so freshTestDatabase() in one file never drops the schema of another.
+      maxWorkers: 4,
+      // Four workers and Postgres share the CPUs: the 5 s default ended two database tests on a loaded machine.
+      testTimeout: 15_000,
       // Its own database, so packages that run database tests never share one.
       env: { TEST_DB_SUFFIX: "application" },
       // Every answer the tests see is held to GET /openapi.json (packages/testing/src/openapi-conformance.ts).
