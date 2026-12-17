@@ -178,3 +178,5 @@ export const waitsOnPerson = (state: TaskState, gateOpen: boolean): boolean => (
 export { JiraSiteText, jiraSiteOf } from "./jira/jira-site.ts";
 export * from "./planner/projects.ts";
 export * from "./settings/machine-settings.ts";
+export * from "./verify/select-checks.ts";
+export * from "./verify/failing-tests.ts";

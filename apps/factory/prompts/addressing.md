@@ -56,7 +56,7 @@ Give each review thread one category of the `receiving-code-review` skill: `ACTI
    - Before you choose `DISAGREE`, check your reason with a test, a search for callers or a document.
 5. For each `ACTION`, and each small `NITPICK`:
    1. When the thread names a behaviour, write a failing test first. Then make it pass.
-   2. Before each commit, run every check in Repo checks whose paths cover a file that you changed. A check with no paths covers every file.
+   2. Before each commit, call `run_checks`. Run a check by hand only when the `run_checks` tool is missing.
    3. Commit. {{> commit-rule}}
    4. Make one commit for each thread.
 6. Ask the helper `reply-drafter` one time, for all the review threads. Give it each thread: its id as given, the file and line, the comments and your category. For each `ACTION` and each `NITPICK` that you fixed, add what changed and the short commit id (`git rev-parse --short HEAD` after that commit). For a `NITPICK` that you did not fix, say so. It returns one reply for each thread, with a `resolve` flag.
@@ -85,9 +85,9 @@ Give each review thread one category of the `receiving-code-review` skill: `ACTI
 
 ## Answer
 
-- Answer `{kind: "done", summary, commit, replies[]}`.
+- Answer `{kind: "done", summary, replies[]}`.
 - `summary`: one or two sentences for the reviewer, in the person's voice.
-- `commit`: the output of `git rev-parse HEAD`.
+- Leave `commit` out: the machine reads it from git.
 - `replies[]`: one `{threadId, body, resolve}` for each thread above.
   - `threadId`: copy it exactly.
   - `body`: the reply. For a review thread, use the drafter's reply.

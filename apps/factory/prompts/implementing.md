@@ -73,16 +73,17 @@ When this is not `(none)`, the ticket spans several repositories and this ticket
 ### Repo checks
 {{context.checks}}
 
-Run each check from the directory that its line names.
-Run the checks in this list whose paths cover a file that you changed. You can skip a check when you changed none of its paths.
-A check whose name starts with `ci: ` failed in CI for this ticket. Run it and correct what it reports. Do not skip it.
+Call `run_checks` to run the checks. The machine picks the checks that cover your change, runs them, and returns what failed.
+A check whose name starts with `ci: ` failed in CI for this ticket. The tool always runs it. Correct what it reports.
+Run a check by hand only when the `run_checks` tool is missing. Run it from the directory that its line names.
 
 {{context.delegation}}{{context.writer}}{{context.writer.locked}}
 
 ## Procedure
 {{context.docsOnly}}
 1. Call `slice_list`.
-   - If the ledger has no slices, make one entry for each slice of the plan, in order: `{"id": 1, "title": "..."}`. Count the ids from 1. Then call `slice_init` with `{slices: [...]}`.
+   - The machine has made the ledger. Read it with `slice_list`.
+   - Call `slice_init` only when `slice_list` is empty. Make one entry for each slice of the plan, in order: `{"id": 1, "title": "..."}`. Count the ids from 1. Then call `slice_init` with `{slices: [...]}`.
    - If the prompt has no plan, make one slice for each finding, in order.
    - If the ledger has slices, keep them. Start at the first slice that is not `committed`.
    - On a resumed attempt, run `git status` first. Uncommitted changes are the work of the last run. Keep what the next slice needs, and commit it with that slice. Restore the rest.
@@ -131,7 +132,7 @@ Commit rule: {{> commit-rule}}
 
 ## Answer
 
-- `kind: "done"`: give `summary`, `commit`, `slices: {done, total}`, `diffSummary` and `outOfMap: [{path, reason}]`. `commit` is the output of `git rev-parse HEAD`. `outOfMap` is empty when you changed no file outside the touchpoints.
+- `kind: "done"`: give `summary`, `slices: {done, total}`, `diffSummary` and `outOfMap: [{path, reason}]`. Leave `commit` out: the machine reads it from git. `outOfMap` is empty when you changed no file outside the touchpoints.
 - `diffSummary` is `{what, why, files: [{path, reason}], flags_added: [], migrations: [], risks_noticed: []}`. Write one sentence of 300 characters or fewer in each field. List 50 files or fewer.
   The machine adds what git knows: the files in the code map, the new dependencies and the TODOs. Its value replaces yours. It adds each changed file that you did not list, with no reason.
 - `kind: "escalated"`: give `summary`, `reason`, `escalation` and `options[]`. Each option is one string that names a concrete path.

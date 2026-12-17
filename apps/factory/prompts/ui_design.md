@@ -40,7 +40,7 @@ When this list is not empty, your earlier commits conflicted with the implemente
 ### Repo checks
 {{context.checks}}
 
-Run each check from the directory that its line names. Run the checks in this list whose paths cover a file that you changed.
+Call `run_checks` to run the checks that cover your change. Run a check by hand only when the `run_checks` tool is missing. Run it from the directory that its line names.
 
 ### Code graph
 {{context.graph}}

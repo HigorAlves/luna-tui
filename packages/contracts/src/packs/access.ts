@@ -3,7 +3,7 @@
 import type { BridgeGrant } from "./mcp.ts";
 
 /** The luna tools: progress, the slice ledger, the settled decisions, the scope check and the board search (read-only), and the implementer's hand-off of a UI slice to the ui-designer and the wait for it (RFC 0013, phase 5). */
-export type LunaTool = "step" | "slice_init" | "slice_set" | "slice_list" | "decision_get" | "scope_check" | "card_search" | "scenario_red" | "slice_delegate" | "slice_wait";
+export type LunaTool = "step" | "slice_init" | "slice_set" | "slice_list" | "run_checks" | "decision_get" | "scope_check" | "card_search" | "scenario_red" | "slice_delegate" | "slice_wait";
 
 export interface Access {
   /** Read files and search the tree. */

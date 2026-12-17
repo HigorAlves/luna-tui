@@ -65,9 +65,9 @@ describe("pack grants that the text uses (SK-007, BV-081, PQ-040, PL-077, SK-072
       expect(pack.kind === "agent" && pack.access.skills, id).toBe(false);
     }
   });
-  it("gives addressing only the step tool, and no ledger", async () => {
+  it("gives addressing the step tool and run_checks, and no ledger", async () => {
     const { PACKS } = await import("../packs.ts");
-    expect(PACKS.addressing.kind === "agent" && PACKS.addressing.access.luna).toEqual(["step"]);
+    expect(PACKS.addressing.kind === "agent" && PACKS.addressing.access.luna).toEqual(["step", "run_checks"]);
   });
   it("drops decision_get where the prompt prints no decisions, slice_list from reviewing_memory, and web and gh from the test designers", async () => {
     const { PACKS } = await import("../packs.ts");
