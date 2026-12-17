@@ -79,8 +79,6 @@ struct SnapCommandTests {
         for id in [SnapCommand.ID.wideCenter, .leftSidebar, .rightSidebar] {
             #expect(try command(id).group == .centerAndSidebars)
         }
-        #expect(SnapCommand.Group.centerAndSidebars.label == "Center & Sidebars")
-        #expect(SnapCommand.Group.halves.label == "Half Screen")
         let order = SnapCommand.Group.allCases
         #expect(order.firstIndex(of: .centerAndSidebars)! < order.firstIndex(of: .screen)!, "before Screen")
     }
@@ -166,9 +164,6 @@ struct SnapCommandTests {
         #expect(try command(.palette).group == .palette)
         #expect(try command(.park).group == .palette)
         #expect(try command(.desk1).group == .desks)
-        #expect(SnapCommand.Group.moveAndSize.label == "Move & Size")
-        #expect(SnapCommand.Group.palette.label == "Palette")
-        #expect(SnapCommand.Group.desks.label == "Desks")
     }
 
     /// Only the commands that land on a grid frame are grid moves: restore
@@ -246,13 +241,6 @@ struct SnapCommandTests {
         #expect(merged.map(\.id) == SnapCommand.defaults.map(\.id), "every command, in the catalogue's order")
         let bound = merged.compactMap(\.shortcut)
         #expect(Set(bound).count == bound.count)
-    }
-
-    @Test func aCommandWithNoShortcutRoundTripsAsUnbound() throws {
-        var c = try command(.left)
-        c.shortcut = nil
-        let back = try JSONDecoder().decode(SnapCommand.self, from: try JSONEncoder().encode(c))
-        #expect(back.shortcut == nil)
     }
 
     // MARK: - Shortcut display

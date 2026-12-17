@@ -167,10 +167,11 @@ struct MachineWindowTests {
         let slots = try #require(try? w.ask(.slots(4)).get())
         #expect(slots.question == "Run 4 stages at once?" && machine.count("PATCH /slots") == 0)
         #expect(slots.send(.yes) == nil)
-        await eventually("set") { machine.count("PATCH /slots") == 1 }
+        // The pool is one row to the desk: the next act is refused while this one reads the floor again.
+        await eventually("set") { machine.count("PATCH /slots") == 1 && w.ops.busy.isEmpty }
         machine.answer("POST /drain", 200, #"{"max":4,"active":1,"draining":true}"#)
         #expect(try #require(try? w.ask(.drain).get()).send(.yes) == nil)
-        await eventually("drained") { machine.count("POST /drain") == 1 }
+        await eventually("drained") { machine.count("POST /drain") == 1 && w.ops.busy.isEmpty }
         machine.answer("POST /resume", 200, #"{"max":4,"active":1,"draining":false}"#)
         #expect(w.command(.resume) == nil)
         await eventually("resumed") { machine.count("POST /resume") == 1 }
@@ -233,30 +234,6 @@ struct MachineWindowTests {
         stop(c)
     }
 
-    /// Real key events, in a window: what destroys takes y, ↩ answers nothing, and a letter typed in a field does nothing.
-    @Test func theKeysAreHeardInAWindow() async throws {
-        let (c, w) = await up()
-        w.view = .backlog
-        await eventually("read") { w.item != nil }
-        let window = KeyWindow(MachineModeView(window: w), width: 900, height: 600)
-        defer { window.close() }
-        await window.settle { w.desk.hears && window.window.firstResponder is KeyCatcherView }
-        machine.answer("POST /backlog/b1/bump", 200, "{}")
-        machine.answer("POST /backlog/b1/decline", 200, "{}")
-        await window.press("b")
-        await eventually("bumped") { machine.count("POST /backlog/b1/bump") == 1 && w.ops.busy.isEmpty }
-        await window.press("d")
-        await eventually("asked") { w.desk.prompt != nil }
-        await window.press("enter")
-        await window.rest()
-        #expect(w.desk.prompt != nil && machine.count("POST /backlog/b1/decline") == 0)
-        await window.press("n")
-        await eventually("let go") { w.desk.prompt == nil }
-        await window.press("d", "y")
-        await eventually("declined") { machine.count("POST /backlog/b1/decline") == 1 }
-        stop(c)
-    }
-
     @Test func theFormSaysWhatItLacks() {
         var f = MachineJobForm(kind: .designSpec)
         #expect(f.missing == "Pick a repository")
@@ -276,5 +253,35 @@ struct MachineWindowTests {
         #expect(MachineOpsFoot.words(.live) == "Harness · live")
         #expect(MachineOpsFoot.words(.down("x")) == "Harness · not reachable")
         #expect(MachineAwayCard.line("It isn't running", readAt: now - 7200, now: now) == "It isn't running. What shows was read 2 h ago.")
+    }
+}
+
+/// The window's keys, with a real window: it needs the screen, so it runs apart from the rest.
+@MainActor
+@Suite(.tags(.ui))
+struct MachineWindowKeysTests {
+    /// Real key events, in a window: what destroys takes y, ↩ answers nothing, and a letter typed in a field does nothing.
+    @Test func theKeysAreHeardInAWindow() async throws {
+        let rig = MachineWindowTests()
+        let (c, w) = await rig.up()
+        w.view = .backlog
+        await eventually("read") { w.item != nil }
+        let window = KeyWindow(MachineModeView(window: w), width: 900, height: 600)
+        defer { window.close() }
+        await window.settle { w.desk.hears && window.window.firstResponder is KeyCatcherView }
+        rig.machine.answer("POST /backlog/b1/bump", 200, "{}")
+        rig.machine.answer("POST /backlog/b1/decline", 200, "{}")
+        await window.press("b")
+        await eventually("bumped") { rig.machine.count("POST /backlog/b1/bump") == 1 && w.ops.busy.isEmpty }
+        await window.press("d")
+        await eventually("asked") { w.desk.prompt != nil }
+        await window.press("enter")
+        await window.rest()
+        #expect(w.desk.prompt != nil && rig.machine.count("POST /backlog/b1/decline") == 0)
+        await window.press("n")
+        await eventually("let go") { w.desk.prompt == nil }
+        await window.press("d", "y")
+        await eventually("declined") { rig.machine.count("POST /backlog/b1/decline") == 1 }
+        rig.stop(c)
     }
 }

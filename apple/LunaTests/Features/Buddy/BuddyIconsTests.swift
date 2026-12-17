@@ -9,7 +9,7 @@ import LunaDesign
 /// Each buddy's menu bar icon: shipped in the asset catalog, and switched in
 /// as soon as the buddy is. The app's own icon is `AppIcons`'s, not the buddy's.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct BuddyIconsTests {
 
     @Test(arguments: BuddyID.allCases)

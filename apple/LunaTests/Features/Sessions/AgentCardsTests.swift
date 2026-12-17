@@ -7,7 +7,7 @@ import LunaDesign
 
 /// The cards at the end of a thread and the status line under it.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.process))
 struct AgentCardsTests {
     private var session: AgentSession {
         var s = AgentSession(id: UUID(), kind: .claudeCode, cwd: URL(fileURLWithPath: "/w"), title: "t")
@@ -80,22 +80,22 @@ struct AgentCardsTests {
         made[1].feed.yield(.started(sessionId: "thread-2"))
         try await store.send("do", to: a)
         try await store.send("do", to: b)
-        await Task.yield(); try? await Task.sleep(for: .milliseconds(20))
+        await soon { store.sessions.map(\.agentSessionId) == ["held-1", "thread-2"] }
         held.approvals = [ApprovalInfo(sessionId: "held-1", tool: "Write", command: "a.txt"),
                           ApprovalInfo(sessionId: "thread-2", tool: "Bash", command: "rm b")]
-        await Task.yield(); try? await Task.sleep(for: .milliseconds(20))
+        await soon { store.sessions.map(\.status) == [.approval, .approval] }
         #expect(store.sessions.map(\.status) == [.approval, .approval], "the second in line is waiting too")
         #expect(store.sessions[1].pendingApproval?.detail == "rm b")
         held.approvals = [held.approvals[1]]
-        await Task.yield(); try? await Task.sleep(for: .milliseconds(20))
+        await soon { store.sessions[0].status == .working }
         #expect(store.sessions[0].status == .working, "answered: the turn goes on")
         #expect(store.sessions[1].status == .approval && store.sessions[0].pendingApproval == nil)
         held.approvals = []
         held.questions = [PendingQuestion(sessionId: "held-1", header: "h", question: "q", options: ["a"])]
-        await Task.yield(); try? await Task.sleep(for: .milliseconds(20))
+        await soon { store.sessions[0].status == .question }
         #expect(store.sessions[0].status == .question && store.sessions[1].status == .working)
         held.questions = []
-        await Task.yield(); try? await Task.sleep(for: .milliseconds(20))
+        await soon { store.sessions[0].status == .working }
         #expect(store.sessions[0].status == .working)
         store.close(a); store.close(b)
     }

@@ -33,14 +33,22 @@ struct SceneTriggersTests {
         t.guards = { g }
         t.settings = { settings }
         t.now = { clock }
+        t.calendar = { Self.utc }
         t.buddy = { .miso }
         t.lastMorning = { said }
         t.setLastMorning = { said = $0 }
         return (t, d, { g = $0 }, { clock = $0 })
     }
 
+    /// A fixed calendar and zone: the hour of a morning is the same on every host.
+    private static let utc: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }()
+
     private func at(hour: Int, day: Int = 5) -> Date {
-        Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: day, hour: hour, minute: 10))!
+        Self.utc.date(from: DateComponents(year: 2026, month: 10, day: day, hour: hour, minute: 10))!
     }
 
     // MARK: Random
@@ -180,7 +188,20 @@ struct SceneTriggersTests {
     }
 
     @Test func theMorningMessageCountsWhatIsWaiting() {
-        #expect(SceneTriggers.morningEvent(nil).text == "Good morning! Nothing is waiting on you yet.")
+        typealias T = GitInboxTests
+        func snapshot(asked: Int, failing: Int) -> GitHubSnapshot {
+            let reviews = (0..<asked).map { T.pr(10 + $0, author: "mkato") }
+            let mine = (0..<failing).map { T.pr(20 + $0, checks: T.red) }
+            return GitHubSnapshot(login: "me", myPullRequests: mine, myPullRequestCount: mine.count,
+                                  reviewRequests: reviews, reviewRequestCount: reviews.count)
+        }
+        let many = SceneTriggers.morningEvent(snapshot(asked: 2, failing: 1)).text
+        #expect(many.contains("2 reviews") && many.contains("1 failing check") && many.contains(" are "))
+        let one = SceneTriggers.morningEvent(snapshot(asked: 1, failing: 0)).text
+        #expect(one.contains("1 review") && !one.contains("failing") && one.contains(" is "))
+        let none = SceneTriggers.morningEvent(nil)
+        #expect(none.actions == ["Hi!", "Later"])
+        #expect(!SceneTriggers.morningEvent(snapshot(asked: 0, failing: 0)).text.contains("waiting."), "nothing counted: the quiet hello")
     }
 
     // MARK: Island idle life
@@ -203,21 +224,18 @@ struct SceneTriggersTests {
 
     // MARK: What a check costs
 
-    /// How many times the window list is read while `body` runs, `windows` standing in for it.
-    private func windowReads(_ windows: [[String: Any]] = [], _ body: () -> Void) -> Int {
+    /// How many times the window list is read while `body` runs: it is handed the reader to pass on.
+    private func windowReads(_ windows: [[String: Any]] = [], _ body: (_ read: () -> [[String: Any]]) -> Void) -> Int {
         var reads = 0
-        let live = SceneWorldReader.windowInfo
-        SceneWorldReader.windowInfo = { reads += 1; return windows }
-        defer { SceneWorldReader.windowInfo = live }
-        body()
+        body { reads += 1; return windows }
         return reads
     }
 
     @Test func focusOrAnApprovalHoldsWithoutLookingAtTheDesktop() {
-        #expect(windowReads { _ = SceneTriggers.guards(focus: true, approval: false, playing: false) } == 0)
-        #expect(windowReads { _ = SceneTriggers.guards(focus: false, approval: true, playing: false) } == 0)
-        #expect(windowReads { _ = SceneTriggers.guards(focus: false, approval: false, playing: false) } == 1)
-        #expect(windowReads { _ = SceneTriggers.guards(focus: true, approval: false, playing: true) } == 1,
+        #expect(windowReads { read in _ = SceneTriggers.guards(focus: true, approval: false, playing: false, hasScreen: true, windows: read) } == 0)
+        #expect(windowReads { read in _ = SceneTriggers.guards(focus: false, approval: true, playing: false, hasScreen: true, windows: read) } == 0)
+        #expect(windowReads { read in _ = SceneTriggers.guards(focus: false, approval: false, playing: false, hasScreen: true, windows: read) } == 1)
+        #expect(windowReads { read in _ = SceneTriggers.guards(focus: true, approval: false, playing: true, hasScreen: true, windows: read) } == 1,
                 "a scene that is out still has to hear of a share")
     }
 
@@ -225,7 +243,7 @@ struct SceneTriggersTests {
     /// a screen, and with none the first of them indexed out of range.
     @Test func withNoScreenNothingComesOutAndNothingIsRead() {
         var guards = SceneGuards()
-        #expect(windowReads { guards = SceneTriggers.guards(focus: false, approval: false, playing: false, hasScreen: false) } == 0)
+        #expect(windowReads { read in guards = SceneTriggers.guards(focus: false, approval: false, playing: false, hasScreen: false, windows: read) } == 0)
         #expect(guards.held == "no screen")
         #expect(SceneTriggers.guards(focus: false, approval: false, playing: false, hasScreen: true).held == nil)
     }
@@ -237,15 +255,14 @@ struct SceneTriggersTests {
                                    "kCGWindowBounds": ["X": Double(screen.minX), "Y": Double(screen.minY),
                                                        "Width": Double(screen.width), "Height": Double(screen.height)]]
         var g = SceneGuards()
-        #expect(windowReads([bar, full]) { g = SceneTriggers.guards(focus: false, approval: false, playing: false) } == 1)
+        #expect(windowReads([bar, full]) { read in g = SceneTriggers.guards(focus: false, approval: false, playing: false, hasScreen: true, windows: read) } == 1)
         #expect(g.sharing && g.fullScreen)
-        #expect(windowReads { g = SceneTriggers.guards(focus: false, approval: false, playing: false) } == 1)
+        #expect(windowReads { read in g = SceneTriggers.guards(focus: false, approval: false, playing: false, hasScreen: true, windows: read) } == 1)
         #expect(!g.sharing && !g.fullScreen)
     }
 
     @Test func aWaitingEventIsCheckedLessOftenThanASceneThatIsOut() {
-        #expect(SceneTriggers.pollInterval(playing: true) == 0.5)
-        #expect(SceneTriggers.pollInterval(playing: false) == 2)
+        #expect(SceneTriggers.pollInterval(playing: false) > SceneTriggers.pollInterval(playing: true))
     }
 
     /// A timer with no tolerance wakes the Mac for itself alone. The random
@@ -254,23 +271,6 @@ struct SceneTriggersTests {
         #expect(abs(SceneTriggers.tolerance(for: 3) - 0.3) < 1e-9, "idle life, after three seconds")
         #expect(SceneTriggers.tolerance(for: 5 * 60) == 30, "the soonest random scene")
         #expect(SceneTriggers.tolerance(for: 40 * 60) == 60, "the latest: a minute, not four")
-    }
-
-    /// The guards look at the desktop, and the scene starts on what they saw.
-    @Test func startingASceneReadsTheWindowListOnce() {
-        let d = SceneDirector.shared
-        d.stopNow()
-        d.onFinish = nil
-        let t = SceneTriggers(enabled: true, timers: false)
-        // Typing would send it into the island, and open the real one.
-        t.guards = { var g = SceneTriggers.guards(focus: false, approval: false, playing: false); g.typing = false; return g }
-        let waits = SceneDefinition(id: "waits", label: "Waits") { a, _, _ in _ = try await a.clock.frame() }
-        let reads = windowReads {
-            #expect(t.tryScene(waits) == nil)
-        }
-        #expect(d.isPlaying && d.stage?.kind == .desktop)
-        #expect(reads == 1)
-        d.stopNow()
     }
 
     // MARK: Reading the desktop

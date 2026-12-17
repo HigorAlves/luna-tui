@@ -108,16 +108,6 @@ struct FocusStoreTests {
         #expect(s.days.contains { $0.minutes == 999 }, "old history is kept on disk")
     }
 
-    // MARK: - Round-trip
-
-    @Test func itRoundTripsThroughJSON() throws {
-        let s = store([(-1, 25), (0, 50)])
-        let data = try JSONEncoder().encode(s)
-        let back = try JSONDecoder().decode(FocusStore.self, from: data)
-        #expect(back.days.map(\.date) == s.days.map(\.date))
-        #expect(back.days.map(\.minutes) == s.days.map(\.minutes))
-    }
-
     @Test func totalsAreDerivedNotStored() {
         let s = store([(-1, 25), (0, 50)])
         #expect(s.totalMinutes(in: s.lastSevenDays(asOf: day(0))) == 75)

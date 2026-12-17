@@ -52,9 +52,8 @@ struct SessionCheckpointsTests {
 
 /// Rewind and edit and resend start the agent's conversation over, the same for every engine.
 @MainActor
+@Suite(.tags(.process))
 struct SessionGoingBackTests {
-    private func settle() async { await Task.yield(); try? await Task.sleep(for: .seconds(AgentSessionStore.streamBeat * 2)) }
-
     @Test func aRewindDropsTheTurnAndHandsTheRestOver() async throws {
         let fake = FakeTransport()
         let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in fake })
@@ -62,11 +61,11 @@ struct SessionGoingBackTests {
         fake.feed.yield(.started(sessionId: "abc"))
         try await store.send("one", to: id)
         fake.feed.yield(.message("did one")); fake.feed.yield(.turnEnded(TurnSummary()))
-        await settle()
+        await soon { store.sessions[0].status == .idle }
         try await store.send("two", to: id)
         let two = try #require(store.sessions[0].messages.last?.id)
         fake.feed.yield(.message("did two")); fake.feed.yield(.turnEnded(TurnSummary()))
-        await settle()
+        await soon { store.sessions[0].status == .idle }
         let words = try await store.rewind(id, to: two, files: false)
         #expect(words == "two")
         #expect(store.sessions[0].messages.map(\.text) == ["one", "did one"])
@@ -82,10 +81,10 @@ struct SessionGoingBackTests {
         try await store.send("one", to: id)
         let one = try #require(store.sessions[0].messages.last?.id)
         fake.feed.yield(.message("did one")); fake.feed.yield(.turnEnded(TurnSummary()))
-        await settle()
+        await soon { store.sessions[0].status == .idle }
         try await store.send("two", to: id)
         fake.feed.yield(.turnEnded(TurnSummary()))
-        await settle()
+        await soon { store.sessions[0].status == .idle }
         let fork = try #require(store.fork(id, through: one, on: .codex))
         let f = try #require(store.sessions.first { $0.id == fork })
         #expect(f.kind == .codex && f.title.hasPrefix("Fork on Codex"))

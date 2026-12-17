@@ -12,7 +12,7 @@ import LunaDesign
 /// in its own worktree; then the coordinator may `thread_send` to its own
 /// threads only. Six at most. No tool approves, answers, merges or closes.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.process))
 struct CoordinatorToolsTests {
     final class Fakes {
         var made: [FakeTransport] = []

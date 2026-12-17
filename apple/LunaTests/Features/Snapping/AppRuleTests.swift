@@ -49,16 +49,4 @@ struct AppRuleTests {
         #expect(AppRules.match([older, newer], bundleId: "com.apple.Terminal", firstWindowSinceLaunch: false) == nil)
     }
 
-    // MARK: - Saving
-
-    @Test func aRuleRoundTripsThroughJSON() throws {
-        let rules = [
-            rule("com.apple.Terminal", .everyNewWindow, .rightThird),
-            AppRule(bundleId: "com.apple.Safari", appName: "Safari",
-                    target: .init(frame: GridFrame(col: 2, row: 1, cols: 10, rows: 10), command: nil),
-                    display: .named("Studio Display"), when: .firstWindow),
-        ]
-        let back = try JSONDecoder().decode([AppRule].self, from: JSONEncoder().encode(rules))
-        #expect(back == rules)
-    }
 }

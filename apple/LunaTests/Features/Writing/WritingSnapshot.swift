@@ -12,7 +12,7 @@ import LunaCore
 /// and Settings → Writing light and dark. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/WritingSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct WritingSnapshot {
 
     private func write(_ view: some View, _ name: String, appearance: NSAppearance.Name = .darkAqua) throws {

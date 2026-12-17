@@ -7,7 +7,7 @@ import LunaDesign
 
 /// Sessions' sidebar with nothing in it: what it says gets the column.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct AgentSidebarTests {
     final class Measured { var width: CGFloat? }
 
@@ -27,7 +27,11 @@ struct AgentSidebarTests {
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host
         host.layoutSubtreeIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        let limit = Date().addingTimeInterval(2)
+        while measured.width == nil && Date() < limit {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+        }
+        #expect(measured.width != nil, "the empty state was never measured")
 
         #expect(measured.width == 260)
     }

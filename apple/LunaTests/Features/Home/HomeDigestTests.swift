@@ -134,22 +134,6 @@ struct HomeDigestTests {
         #expect(d.entries.count == HomeDigest.keepCount)
     }
 
-    @MainActor @Test func theIslandMarksTheAbsence() {
-        let state = IslandState.shared
-        let saved = (state.mode, state.view, state.digest)
-        defer { state.digest = saved.2; state.setView(saved.1); state.setMode(saved.0) }
-        state.setMode(.compact)
-        state.setView(.overview)
-        state.digest = HomeDigest(seenAt: Date().addingTimeInterval(-3600))
-        state.digest.note(.held, at: Date().addingTimeInterval(-60))
-        state.setMode(.expanded)
-        #expect(state.digestLine == nil, "opened with nobody there")
-        state.digest.looked()
-        #expect(state.digestLine == "While you were away: 1 message held", "the island's mode and view reach the digest")
-        state.setView(.claude)
-        #expect(state.digestLine == nil, "Home has said it")
-    }
-
     // MARK: Home's hero and quiet day
 
     private func session(_ state: BotState = .working, cwd: String = "/Users/me/Developer/luna-notch") -> AgentTask {
@@ -186,7 +170,9 @@ struct HomeDigestTests {
 
     @Test func theQuietDayCountsWhatShipped() {
         let today = "2026-10-30"
-        let noon = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 30, hour: 12))!
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let noon = utc.date(from: DateComponents(year: 2026, month: 10, day: 30, hour: 12))!
         var b = Board()
         var a = BoardTask(number: 1, title: "Usage pane charts", columnId: BoardStage.done.rawValue, order: 1)
         a.completedAt = noon; a.runs = [BoardRun(id: UUID(), agentSessionId: "x", kind: .claudeCode, startedAt: noon)]
@@ -194,7 +180,7 @@ struct HomeDigestTests {
         c.completedAt = noon
         b.tasks = [a, c]
         let day = HomeNow.day(board: b, today: today, focusedMinutes: 100, spentUSD: 8.4,
-                              lastFinished: .init(name: "Usage pane charts", at: noon.addingTimeInterval(-300)), now: noon)
+                              lastFinished: .init(name: "Usage pane charts", at: noon.addingTimeInterval(-300)), now: noon, calendar: utc)
         #expect(day.shipped == 1, "an agent ran it: shipped; a chore done is not")
         #expect(day.last == "Usage pane charts finished 5 m ago")
         #expect(HomeNow.quietLine(shipped: 2) == "All quiet. Two shipped today.")
@@ -231,26 +217,5 @@ struct HomeDigestTests {
         #expect(HomeNow.readyTicket(board: b) { _ in true }?.number == 2, "priority first, then the board's order")
         #expect(HomeNow.readyTicket(board: b) { $0.number != 2 }?.number == 4, "only what Start can run here")
         #expect(HomeNow.readyTicket(board: b) { _ in false } == nil)
-    }
-
-    /// Closed, one session working shows "3/5 · 1:12": its run's phase reaches the rung.
-    @MainActor @Test func oneRunsPhaseReachesTheClosedRung() {
-        let store = BoardStore.shared
-        let saved = store.board
-        defer { store.update { $0 = saved } }
-        store.update { $0 = Board() }
-        let t = store.addTask(title: "Hook state hardening", column: BoardStage.build.rawValue)
-        store.edit(t.id) { t in
-            var run = BoardRun(id: UUID(), agentSessionId: "hook", kind: .claudeCode, startedAt: Date())
-            run.phaseIndex = 3; run.totalPhases = 5
-            t.runs = [run]
-        }
-        let phases = IslandState.shared.runPhases()
-        #expect(phases["claude_hook"] == CompactRung.Phase(index: 3, total: 5))
-        var s = AgentTask(id: "claude_hook", name: "luna", color: "#EC4899", state: .working, steps: [], source: .claudeCode)
-        s.turnStartedAt = Date().addingTimeInterval(-72)
-        let rung = CompactRung.pick(.init(sessions: [s], phases: phases))
-        guard case .working(_, 1, let phase) = rung else { Issue.record("not working"); return }
-        #expect(phase.flatMap(CompactNowSlot.workingPrefix) == "3/5 · ")
     }
 }

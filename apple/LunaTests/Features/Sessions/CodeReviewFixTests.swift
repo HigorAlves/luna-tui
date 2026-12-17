@@ -7,7 +7,7 @@ import LunaDesign
 
 /// Fixes from the redesign's code review.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.process))
 struct CodeReviewFixTests {
 
     private let now = Date(timeIntervalSince1970: 1_800_000_000)

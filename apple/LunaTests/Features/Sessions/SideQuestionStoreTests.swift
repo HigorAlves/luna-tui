@@ -8,9 +8,8 @@ import LunaDesign
 /// A side question in the store (Labs: Session tools, pin 21): a hidden,
 /// read-only fork at the last finished turn; the running turn never touched.
 @MainActor
+@Suite(.tags(.process))
 struct SideQuestionStoreTests {
-    private func settle() async { await Task.yield(); try? await Task.sleep(for: .seconds(AgentSessionStore.streamBeat * 2)) }
-
     @Test func aSideQuestionForksReadOnlyAndLeavesTheTurnAlone() async throws {
         var made: [FakeTransport] = []
         var modes: [String] = []
@@ -22,7 +21,7 @@ struct SideQuestionStoreTests {
         try await store.send("Fix the ring", to: id)
         made[0].feed.yield(.message("It was the layer."))
         made[0].feed.yield(.turnEnded(TurnSummary()))
-        await settle()
+        await soon { store.sessions.first { $0.id == id }?.status == .idle }
         try await store.send("Now the dots", to: id)
         #expect(store.sessions.first { $0.id == id }?.status == .working)
 

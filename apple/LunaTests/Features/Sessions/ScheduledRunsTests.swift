@@ -82,7 +82,7 @@ struct ScheduledRunsTests {
     }
 
     @Test func theyAreKeptPerMac() throws {
-        let defaults = try #require(UserDefaults(suiteName: "ScheduledRunsTests-\(UUID().uuidString)"))
+        let defaults = TestTemporaries().defaults()
         let runs = ScheduledRuns(defaults: defaults, calendar: calendar, runner: { _ in nil })
         runs.save(weekdays())
         let again = ScheduledRuns(defaults: defaults, calendar: calendar, runner: { _ in nil })

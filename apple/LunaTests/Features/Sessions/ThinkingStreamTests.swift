@@ -79,6 +79,7 @@ struct ThinkingStreamTests {
 
 /// A thought is kept in the thread before the reply it led to, and with the session.
 @MainActor
+@Suite(.tags(.process))
 struct ThinkingThreadTests {
     @Test func aThoughtLandsBeforeItsReplyAndIsSaved() async throws {
         let fake = FakeTransport()
@@ -89,7 +90,7 @@ struct ThinkingThreadTests {
         fake.feed.yield(.messageStarted(id: "m1"))
         fake.feed.yield(.thinking("Look at the hook."))
         fake.feed.yield(.message("Because."))
-        try await Task.sleep(for: .milliseconds(100))
+        await soon { store.sessions[0].messages.last?.role == .assistant }
         let roles = store.sessions[0].messages.map(\.role)
         #expect(roles.suffix(2) == [.thought, .assistant])
         #expect(store.sessions[0].messages.first { $0.role == .thought }?.text == "Look at the hook.")

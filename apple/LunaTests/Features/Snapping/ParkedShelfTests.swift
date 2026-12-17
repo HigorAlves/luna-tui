@@ -416,7 +416,7 @@ struct ParkedShelfTests {
 
     /// A parked window is an Accessibility element and a frame, for as long
     /// as Luna runs: nothing about it is written anywhere.
-    @Test func theShelfWritesNothing() {
+    @Test(.tags(.serial)) func theShelfWritesNothing() {
         let before = Set(UserDefaults.standard.dictionaryRepresentation().keys)
         let r = rig()
         r.shelf.park(dragged(20, safariFrame))

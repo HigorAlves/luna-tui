@@ -62,7 +62,7 @@ struct MachineDomainsTests {
     private let workspace = NotificationCenter()
     private let stubRead = "GET /github/prs/lookup"
 
-    private func connection(github: Bool = true, quiet: TimeInterval = 45, listLimit: Duration = .seconds(5), endpoint: @escaping @MainActor () -> Result<MachineEndpoint, MachineEndpoint.Problem> = { .success(.default) }) -> MachineConnection {
+    private func connection(github: Bool = true, quiet: TimeInterval = 45, watchdog: ManualSleeper? = nil, listLimit: Duration = .seconds(5), endpoint: @escaping @MainActor () -> Result<MachineEndpoint, MachineEndpoint.Problem> = { .success(.default) }) -> MachineConnection {
         machine.answer("GET /health", 200, #"{"ok":true,"reposDir":"/r"}"#)
         machine.answer("GET /github/prs", 200, #"{"prs":[],"polledAt":"2026-11-27T10:01:00Z","error":null}"#)
         machine.answer("GET /jira/status", 200, #"{"configured":false,"site":null,"tokenExpiresAt":null,"error":null,"sites":[]}"#)
@@ -70,8 +70,11 @@ struct MachineDomainsTests {
         machine.answer("GET /tasks", 200, "[]")
         machine.answer(stubRead, 200, #"{"pr":null}"#)
         let waits = waits
+        let watch: @Sendable (TimeInterval) async throws -> Void = { seconds in
+            if let watchdog { await watchdog.sleep(.seconds(seconds)) } else { try await Task.sleep(for: .seconds(seconds)) }
+        }
         return MachineConnection(client: MachineClient(transport: machine, tokens: fake.labelledTokens), isTestHost: false, host: fake.host, running: { github ? [$0.github] : [] },
-                                 endpoint: endpoint, quietLimit: quiet, listLimit: listLimit, workspace: workspace, now: { [fake] in fake.now }, pause: { try await waits.pause($0) })
+                                 endpoint: endpoint, quietLimit: quiet, listLimit: listLimit, workspace: workspace, now: { [fake] in fake.now }, pause: { try await waits.pause($0) }, watch: watch)
     }
 
     private func stop(_ c: MachineConnection, _ others: StubDomain...) {
@@ -273,22 +276,32 @@ struct MachineDomainsTests {
     // MARK: A hung read
 
     @Test func aHungReadDoesntKeepAQuietStream() async {
-        let c = connection(quiet: 0.3)
+        let dog = ManualSleeper()
+        let c = connection(quiet: 0.3, watchdog: dog)
         machine.hold(stubRead)
         let other = StubDomain(c)
         c.configurationChanged()
+        await eventually("live, the read held") { c.status == .live && dog.waitingCount == 1 }
+        fake.now += 1
+        dog.fire()
         await eventually("dropped and opened again, the read still held") { machine.streams >= 2 }
         stop(c, other)
     }
 
     @Test func aPingKeepsTheStreamWhileAReadHangs() async {
-        let c = connection(quiet: 2)
+        let dog = ManualSleeper()
+        let c = connection(quiet: 2, watchdog: dog)
         machine.hold(stubRead)
         let other = StubDomain(c)
         c.configurationChanged()
-        for _ in 0..<25 {
+        await eventually("live, the read held") { c.status == .live && dog.waitingCount == 1 }
+        // Each step is shorter than the limit; together they are three times it.
+        for _ in 0..<4 {
+            fake.now += 1.5
             machine.send("ping")
-            try? await Task.sleep(for: .milliseconds(100))
+            for _ in 0..<20 { await Task.yield() }
+            dog.fire()
+            await eventually("watching again") { dog.waitingCount == 1 }
         }
         #expect(machine.streams == 1 && other.did == ["read"])
         stop(c, other)
@@ -547,18 +560,6 @@ struct MachineDomainsTests {
         await eventually("read") { other.statuses.last == .live }
         #expect(machine.streams == 1)
         stop(c, other)
-    }
-
-    // MARK: The fake
-
-    @Test func aHeldRequestEndsWithWhoAskedIt() async {
-        machine.hold("GET /health")
-        let client = MachineClient(transport: machine, tokenPath: "/tmp/t", token: fake.token)
-        let asked = Task { try await client.health() }
-        await eventually("asked") { machine.count("GET /health") == 1 }
-        asked.cancel()
-        await #expect(throws: MachineError.self) { try await asked.value }
-        machine.release("GET /health")
     }
 
     @Test func reconnectingNowOpensAStreamWithoutTheWaitAndOffOpensNone() async {

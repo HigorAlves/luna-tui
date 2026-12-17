@@ -11,11 +11,11 @@ struct PlanLimitsTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     @Test func aReadingSurvivesARelaunch() throws {
-        let defaults = try #require(UserDefaults(suiteName: "PlanLimitsTests-\(UUID())"))
+        let defaults = TestTemporaries().defaults()
         let kept = PlanLimits([RateLimitWindow(kind: "five_hour", percentUsed: 64, resetsAt: now.addingTimeInterval(3600))], measuredAt: now)
         kept.save(to: defaults)
         #expect(PlanLimits.load(from: defaults) == kept)
-        #expect(PlanLimits.load(from: try #require(UserDefaults(suiteName: "PlanLimitsTests-empty-\(UUID())"))) == nil)
+        #expect(PlanLimits.load(from: TestTemporaries().defaults()) == nil)
     }
 
     /// A window whose reset has passed says nothing any more.

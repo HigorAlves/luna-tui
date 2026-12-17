@@ -9,7 +9,7 @@ import LunaCore
 /// Renders the proposal cards, the bind chip and the notch's Inbox entry to PNGs, light and dark.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/SessionToolsSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct SessionToolsSnapshot {
     private var dir: URL { URL(fileURLWithPath: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"]!) }
 

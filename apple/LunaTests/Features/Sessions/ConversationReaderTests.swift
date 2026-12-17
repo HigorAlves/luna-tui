@@ -131,7 +131,7 @@ struct ConversationReaderTests {
 /// when the session ended came home afterwards and put its conversation back
 /// for good — `SessionEnd` asks for one itself, a line before the teardown.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.process))
 struct ConversationTeardownTests {
 
     /// A transcript of two turns in a place of the test's own, removed afterwards.
@@ -167,8 +167,9 @@ struct ConversationTeardownTests {
         IslandState.shared.conversations[session]
     }
 
-    private func eventually(_ condition: () -> Bool) async {
+    private func eventually(sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool) async {
         for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+        if !condition() { Issue.record("the condition was still false after about 5 s", sourceLocation: sourceLocation) }
     }
 
     @Test func endingASessionDropsItsOffset() throws {

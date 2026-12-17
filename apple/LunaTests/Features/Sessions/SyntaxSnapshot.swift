@@ -8,7 +8,7 @@ import LunaCore
 /// Renders code in diffs, light and dark: one sheet of eight languages on green and red rows, the session inspector's file diff and a
 /// ticket's Changes lines. Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test -only-testing:LunaTests/SyntaxSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct SyntaxSnapshot {
     private func lines(_ rows: [(DiffLine.Mark, String)]) -> [DiffLine] { rows.map { DiffLine(mark: $0.0, text: $0.1) } }
 

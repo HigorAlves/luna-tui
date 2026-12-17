@@ -10,6 +10,7 @@ import LunaDesign
 /// writes held on the queue (a fake hold here; `HeldReplyTests` holds one on
 /// `HookServer`'s own), Stop denying what waits, and the earlier turns carried
 /// as text.
+@Suite(.tags(.process))
 struct AppleAgentTransportTests {
     /// A model that runs a script: each turn calls its steps' tools, then
     /// streams its reply in pieces. What it was asked is kept.
@@ -64,7 +65,10 @@ struct AppleAgentTransportTests {
         var holds: [(ask: AppleAsk, session: String, reply: HookServer.StreamReply, token: UUID)] { lock.withLock { held } }
         var releases: [UUID] { lock.withLock { released } }
         func answer(_ body: String) { holds.last?.reply.send(body) }
-        func waitForHold(_ n: Int = 1) async { for _ in 0..<400 where holds.count < n { try? await Task.sleep(for: .milliseconds(5)) } }
+        func waitForHold(_ n: Int = 1, sourceLocation: SourceLocation = #_sourceLocation) async {
+            for _ in 0..<400 where holds.count < n { try? await Task.sleep(for: .milliseconds(5)) }
+            if holds.count < n { Issue.record("no hold after about 2 s", sourceLocation: sourceLocation) }
+        }
     }
 
     private func folder() throws -> URL {

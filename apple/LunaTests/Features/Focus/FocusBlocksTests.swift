@@ -11,7 +11,7 @@ import LunaDesign
 /// goal; what the timelines draw in focus red; the notch's offer as a kept
 /// block begins.
 @MainActor
-@Suite(.serialized)
+@Suite
 struct FocusBlocksTests {
     private let calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
@@ -107,14 +107,6 @@ struct FocusBlocksTests {
                 "the offer is the Focus tab's, not a line")
         #expect(PlanSay.offerMatters(block, today: "2026-11-02", now: at(14, 10), calendar: calendar))
         #expect(!PlanSay.offerMatters(block, today: "2026-11-02", now: at(14, 30), calendar: calendar), "over: never offered late")
-    }
-
-    @Test func anOfferPicksItsTicketAndNeverPairs() {
-        let session = FocusSession(engine: PomodoroEngine(history: nil))
-        session.pairOn = true
-        let ticket = UUID()
-        session.offer(BoardFocusBlock(day: "2026-11-02", startMinute: 600, minutes: 30, taskId: ticket))
-        #expect(session.chosenTicket == ticket && !session.pairOn && session.offered?.taskId == ticket)
     }
 
     @Test func blocksRideTheBoardsStateAndAnOlderOneReadsEmpty() throws {

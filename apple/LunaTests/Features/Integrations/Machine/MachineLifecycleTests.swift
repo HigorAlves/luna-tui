@@ -406,7 +406,7 @@ struct MachineLifecycleTests {
 
 /// The real runner, with harmless Makefiles in a temporary folder.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.process))
 struct MachineProcessRunnerTests {
     private let temp = TestTemporaries()
 
@@ -468,7 +468,7 @@ struct MachineProcessRunnerTests {
 
     /// make and the shell between are gone at once; what they ran takes its time to end, and is waited for.
     @Test func aCancelIsOverOnceTheWholeGroupIs() async throws {
-        let (saw, folder) = try await run("up:\n\t@/bin/sh -c '(trap \"sleep 1.5; touch done; exit 0\" TERM; echo started; while :; do sleep 0.05; done) & wait'\ndown:\n", during: { runner, saw in
+        let (saw, folder) = try await run("up:\n\t@/bin/sh -c '(trap \"sleep 0.3; touch done; exit 0\" TERM; echo started; while :; do sleep 0.05; done) & wait'\ndown:\n", during: { runner, saw in
             await eventually("started") { saw.lines.contains("started") }
             runner.cancel()
         })
@@ -492,23 +492,6 @@ struct MachineProcessRunnerTests {
         gate.open()
         await eventually("the first didn't") { one.last == .ended(code: SIGTERM) }
         #expect(one == [.ended(code: SIGTERM)] && two.first == .lines(["ran"]))
-    }
-
-    /// More than is kept is let go, oldest first, and a cancel doesn't wade through what is left.
-    @Test func aBacklogIsBoundedAndDroppedOnCancel() {
-        let backlog = MachineBacklog()
-        for n in 0..<(MachineBacklog.limit + 50) { backlog.add(Data("\(n)\n".utf8)) }
-        #expect(backlog.count == MachineBacklog.limit)
-        guard case .chunk(let oldest, true) = backlog.next() else { Issue.record("nothing"); return }
-        #expect(String(decoding: oldest, as: UTF8.self) == "50\n")
-        backlog.drop()
-        #expect(backlog.count == 0)
-        backlog.add(Data("after\n".utf8))
-        // What was let go may have been the start of a line: said, so the reader starts over.
-        guard case .chunk(let after, true) = backlog.next() else { Issue.record("nothing after"); return }
-        #expect(String(decoding: after, as: UTF8.self) == "after\n")
-        backlog.finish()
-        guard case .ended = backlog.next() else { Issue.record("not ended"); return }
     }
 
     /// A daemon that kept the output open: the command ended, so it is over.
@@ -557,7 +540,33 @@ struct MachineProcessRunnerTests {
         func open() { held?.resume(); held = nil }
     }
 
-    // MARK: Output
+    // MARK: Children
+
+    @Test func noOtherCommandIsHandedTheToken() async throws {
+        let out = try #require(await LoginShell.run(URL(fileURLWithPath: "/usr/bin/env"), [], path: "/usr/bin:/bin", timeout: 5,
+                                                    base: ["MACHINE_API_TOKEN": "mine", "KEPT": "1"]))
+        #expect(out.stdout.contains("KEPT=1") && !out.stdout.contains("MACHINE_API_TOKEN"))
+    }
+}
+
+/// The runner's backlog and its output reader: pure, no process.
+struct MachineOutputTests {
+    /// More than is kept is let go, oldest first, and a cancel doesn't wade through what is left.
+    @Test func aBacklogIsBoundedAndDroppedOnCancel() {
+        let backlog = MachineBacklog()
+        for n in 0..<(MachineBacklog.limit + 50) { backlog.add(Data("\(n)\n".utf8)) }
+        #expect(backlog.count == MachineBacklog.limit)
+        guard case .chunk(let oldest, true) = backlog.next() else { Issue.record("nothing"); return }
+        #expect(String(decoding: oldest, as: UTF8.self) == "50\n")
+        backlog.drop()
+        #expect(backlog.count == 0)
+        backlog.add(Data("after\n".utf8))
+        // What was let go may have been the start of a line: said, so the reader starts over.
+        guard case .chunk(let after, true) = backlog.next() else { Issue.record("nothing after"); return }
+        #expect(String(decoding: after, as: UTF8.self) == "after\n")
+        backlog.finish()
+        guard case .ended = backlog.next() else { Issue.record("not ended"); return }
+    }
 
     @Test func outputIsSplitInBytesAndWithoutEscapes() {
         var reader = MachineOutput()
@@ -580,18 +589,11 @@ struct MachineProcessRunnerTests {
         let lines = reader.feed(Data("\nnext\n".utf8))
         #expect(lines.count == 2 && lines[0].hasSuffix("…") && lines[0].utf8.count <= MachineOutput.lineLimit + 4 && lines[1] == "next")
     }
-
-    // MARK: Children
-
-    @Test func noOtherCommandIsHandedTheToken() async throws {
-        let out = try #require(await LoginShell.run(URL(fileURLWithPath: "/usr/bin/env"), [], path: "/usr/bin:/bin", timeout: 5,
-                                                    base: ["MACHINE_API_TOKEN": "mine", "KEPT": "1"]))
-        #expect(out.stdout.contains("KEPT=1") && !out.stdout.contains("MACHINE_API_TOKEN"))
-    }
 }
 
 /// The y and n of a confirmation that takes something away.
 @MainActor
+@Suite(.tags(.ui))
 struct YesNoKeysTests {
     private final class Said { var yes = 0, no = 0 }
 

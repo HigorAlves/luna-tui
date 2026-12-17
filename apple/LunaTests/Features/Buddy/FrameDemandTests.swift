@@ -16,6 +16,7 @@ import LunaDesign
 /// redrawing, never claims rest while anything on it still moves, and any
 /// command or input wakes it at once.
 @MainActor
+@Suite(.tags(.heavy))
 struct FrameDemandTests {
 
     /// The closed island's canvas: R is 0.3 of it, so the buddy's 10 pt radius.
@@ -217,7 +218,11 @@ struct FrameDemandTests {
         window.contentView = NSHostingView(rootView: TimelineProbe(schedule: schedule, ticks: ticks))
         window.orderFrontRegardless()
         defer { window.close() }
-        try await Task.sleep(for: .milliseconds(1300))
+        // The timeline says the rest has ended at 0.4 s; it gets 3 s to say so.
+        let limit = Date().addingTimeInterval(3)
+        while Date() < limit, !ticks.dates.contains(where: { $0.timeIntervalSince(start) >= 0.38 }) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
 
         let seconds = ticks.dates.map { $0.timeIntervalSince(start) }
         #expect(seconds.contains { $0 >= 0.38 }, "the rest ended and the timeline said so; ticks at \(seconds.prefix(6))")

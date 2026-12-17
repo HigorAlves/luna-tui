@@ -56,7 +56,7 @@ import LunaDesign
     }
 
     /// The shared desks are Settings' own; nothing of the test host's reaches a machine.
-    @Test func theTestHostsDesksReachNothing() async {
+    @Test(.tags(.serial)) func theTestHostsDesksReachNothing() async {
         await MachineCredentials.slack.load()
         #expect(MachineCredentials.slack.credentials.isEmpty && MachineCredentials.slack.problem != nil)
         MachineCredentials.slack.forget()

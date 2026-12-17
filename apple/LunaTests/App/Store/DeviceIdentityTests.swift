@@ -6,6 +6,7 @@ import LunaDesign
 
 /// Every synced record names the device that wrote it, so two Macs (or a Mac
 /// and an iPhone) never edit the same row.
+@Suite(.tags(.ui))
 struct DeviceIdentityTests {
 
     private func scratchDefaults() -> (UserDefaults, String) {
@@ -20,10 +21,6 @@ struct DeviceIdentityTests {
         #expect(UUID(uuidString: first) != nil)
         #expect(DeviceIdentity(defaults: defaults).id == first)
         #expect(defaults.string(forKey: Preference.deviceId.rawValue) == first)
-    }
-
-    @Test func theSharedIdIsStableWithinTheProcess() {
-        #expect(DeviceIdentity.current.id == DeviceIdentity.current.id)
     }
 
     /// The test host runs as Luna.app: its defaults are the user's own.

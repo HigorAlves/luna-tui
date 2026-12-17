@@ -2,8 +2,6 @@ import Testing
 import SwiftUI
 import Foundation
 import CoreGraphics
-@testable import Luna
-import LunaCore
 import LunaDesign
 @testable import BuddyEngine
 
@@ -11,35 +9,7 @@ import LunaDesign
 /// silhouettes: Luna's superellipse disc and Starfy's rounded star. The degrees
 /// that used to live in `BuddyShape.Degree` now come from `BuddySkin`,
 /// since they describe a buddy rather than the primitive.
-struct BuddyShapeTests {
-
-    @Test func superellipseTouchesItsHalfExtentsOnTheAxes() {
-        let pts = BuddyShape.superellipse(halfWidth: 114, halfHeight: 88,
-                                          degree: BuddySkin.luna.degree, segments: 72)
-        #expect(pts.count == 73, "one point per segment plus the closing repeat")
-        #expect(abs(pts[0].x - 114) < 1e-9)
-        #expect(abs(pts[0].y) < 1e-9)
-        #expect(abs(pts[18].x) < 1e-9)
-        #expect(abs(pts[18].y - 88) < 1e-9)
-    }
-
-    @Test func firstAndLastPointCoincideSoThePolygonCloses() {
-        let pts = BuddyShape.superellipse(halfWidth: 40, halfHeight: 30,
-                                          degree: 3.2, segments: 96)
-        #expect(pts.count == 97)
-        #expect(hypot(pts[0].x - pts[96].x, pts[0].y - pts[96].y) < 1e-6)
-    }
-
-    /// A higher degree is boxier.
-    @Test func higherDegreeIsBoxier() {
-        let round = BuddyShape.superellipse(halfWidth: 100, halfHeight: 100,
-                                            degree: BuddySkin.luna.degree, segments: 72)
-        let boxy  = BuddyShape.superellipse(halfWidth: 100, halfHeight: 100,
-                                            degree: 3.2, segments: 72)
-        let diagonal = 9   // a = pi/4
-        #expect(boxy[diagonal].x > round[diagonal].x,
-                "a higher degree must bulge further at 45 degrees")
-    }
+struct AppBuddyShapeTests {
 
     /// Luna is a moon, so her disc sits near a true ellipse (degree 2) rather
     /// than at the original squircle's 2.7. Pinning it stops a silent drift back.
@@ -52,25 +22,6 @@ struct BuddyShapeTests {
         #expect(BuddySkin.luna.halfWidth > BuddySkin.luna.halfHeight)
     }
 
-    @Test func degreeTwoIsExactlyAnEllipse() {
-        let pts = BuddyShape.superellipse(halfWidth: 50, halfHeight: 30,
-                                          degree: 2, segments: 72)
-        for p in pts {
-            #expect(abs(pow(p.x / 50, 2) + pow(p.y / 30, 2) - 1) < 1e-9)
-        }
-    }
-
-    @Test func rayRoundedRectStillHitsEdgesAndCorners() {
-        let right = BuddyShape.rayRoundedRect(ca: 1, sa: 0, halfWidth: 100, halfHeight: 94, cornerRadius: 42)
-        #expect(abs(right.x - 100) < 1e-9)
-        #expect(abs(right.y) < 1e-9)
-
-        let a = CGFloat.pi / 4
-        let corner = BuddyShape.rayRoundedRect(ca: cos(a), sa: sin(a),
-                                               halfWidth: 100, halfHeight: 94, cornerRadius: 42)
-        let centre = CGPoint(x: 100 - 42, y: 94 - 42)
-        #expect(abs(hypot(corner.x - centre.x, corner.y - centre.y) - 42) < 1e-9)
-    }
 }
 
 /// Starfy's silhouette. The load-bearing property is that the star keeps a
@@ -106,12 +57,6 @@ struct RoundStarTests {
             }
             #expect(peaks == n, "\(n)-point star produced \(peaks) lobes")
         }
-    }
-
-    @Test func aPointSitsStraightUp() {
-        let pts = star()
-        #expect(abs(pts[0].x) < 1e-9)
-        #expect(abs(pts[0].y + 100) < 1e-6, "t = 0 must be the top point, not a valley")
     }
 
     @Test func polygonCloses() {
@@ -154,25 +99,7 @@ struct RoundStarTests {
 /// The easing curves were duplicated between `Ease` and the greeting's private
 /// `GE`. They now share one home; these pin the one value that legitimately
 /// differs between the two design references.
-struct EaseTests {
-
-    @Test func allCurvesRunFromZeroToOne() {
-        for curve in [Ease.out, Ease.easeIn, Ease.inOut, Ease.lin, Ease.back] {
-            #expect(abs(curve(0)) < 1e-12)
-            #expect(abs(curve(1) - 1) < 1e-12)
-        }
-    }
-
-    @Test func backOvershootsAndTheTwoReferencesDifferSlightly() {
-        // Both overshoot past 1 before settling.
-        #expect(Ease.backOvershoot(0.8, Ease.Overshoot.body) > 1)
-        #expect(Ease.backOvershoot(0.8, Ease.Overshoot.greeting) > 1)
-
-        #expect(Ease.Overshoot.body == 1.3)
-        #expect(Ease.Overshoot.greeting == 1.70158)
-        #expect(Ease.Overshoot.greeting != Ease.Overshoot.body,
-                "kept distinct so neither animation changes")
-    }
+struct AppEaseTests {
 
     @Test func plainBackUsesTheBodyOvershoot() {
         for t in stride(from: 0.0, through: 1.0, by: 0.05) {
@@ -180,9 +107,4 @@ struct EaseTests {
         }
     }
 
-    @Test func easeInIsSlowAtTheStartAndOutIsFast() {
-        #expect(Ease.easeIn(0.25) < 0.25, "eases in")
-        #expect(Ease.out(0.25) > 0.25, "eases out")
-        #expect(Ease.lin(0.25) == 0.25)
-    }
 }

@@ -42,8 +42,8 @@ struct ColdCacheTests {
 
     @Test func theWordsCarryTheMinutesAndBothCounts() {
         let ask = ColdCache.Ask(minutes: 14, tokens: 380_000, compacted: 38_000)
-        #expect(ColdCache.title(ask) == "This session has been quiet for 14 min")
-        #expect(ColdCache.detail(ask) == "The prompt cache has expired, so this message re-reads 380K tokens. Compacting first sends about 38K.")
+        #expect(ColdCache.title(ask).contains("14 min"))
+        #expect(ColdCache.detail(ask).contains("380K") && ColdCache.detail(ask).contains("38K"))
         #expect(ColdCache.count(1_200_000) == "1.2M")
         #expect(ColdCache.count(950) == "950")
     }

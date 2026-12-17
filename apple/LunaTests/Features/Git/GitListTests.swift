@@ -9,7 +9,7 @@ import LunaDesign
 /// searches cut at a page, a row as VoiceOver hears it, the menu's word on
 /// how old GitHub's reasons are, and Git asked for while the window was closed.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.serial))
 struct GitListTests {
     private typealias T = GitInboxTests
 
@@ -47,7 +47,7 @@ struct GitListTests {
         let red = T.machinePull(T.pr(28, repo: "o/luna-notch", checks: T.red, hoursAgo: 24),
                                 blockers: [.answerThreads: "no unresolved threads", .review: "review is for other people's PRs", .merge: "a check is red"])
         #expect(GitPullRow.accessibilityLabel(red, now: T.now)
-                == "luna-notch #28, PR 28, by you, A check failed, lint failed · 1/2, waiting 1 d")
+                == "luna-notch #28, PR 28, by you, A check failed, lint failed · 1/2, Checked out, waiting 1 d")
         #expect(GitPullRow.accessibleActions(red, directBuild: true) == [.fixCI, .close, .openOnGitHub],
                 "the menu's that can run: not Answer threads, Review or Merge")
         #expect(GitPullRow.accessibleActions(red, directBuild: false) == [.openOnGitHub])

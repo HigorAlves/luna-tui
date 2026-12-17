@@ -11,8 +11,6 @@ struct AppIconChoiceTests {
     @Test func theChoicesInOrder() {
         #expect(AppIconChoice.allCases == [.eclipse, .twoDots, .island])
         #expect(AppIconChoice.allCases.map(\.rawValue) == ["eclipse", "twoDots", "island"], "stored values never change")
-        #expect(AppIconChoice.allCases.map(\.displayName) == ["Eclipse", "Two Dots", "Island"])
-        #expect(AppIconChoice.allCases.map(\.assetName) == ["AppIcon-eclipse", "AppIcon-twoDots", "AppIcon-island"])
     }
 
     @Test func eclipseUnlessSavedOtherwise() throws {

@@ -29,7 +29,6 @@ struct ModBridgeTaskTests {
     }
 
     @Test @MainActor func anUnknownTokenIsRefused() {
-        let luna = try! LunaStore(mode: .local(.testHost), inMemory: true)
         let store = BoardStore(folders: ProjectFolders(defaults: nil))
         let runs = RunController(store: { store }, sessions: AgentSessionStore(makeTransport: { _, _, _, _, _ in FakeTransport() }),
                                  catalog: HarnessCatalog(pluginsFile: URL(fileURLWithPath: "/nonexistent")))

@@ -10,7 +10,7 @@ import LunaDesign
 /// Home's quiet state never showed and the closed island kept a mini bot per
 /// integration.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.process))
 struct IntegrationsAreNotTasksTests {
 
     private func payload(_ event: String, session: String) -> [String: Any] {

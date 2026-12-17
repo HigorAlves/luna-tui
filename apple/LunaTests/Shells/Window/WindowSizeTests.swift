@@ -10,7 +10,7 @@ import LunaDesign
 /// window `openAgents` builds, drives it through the navigator and compares the window's frame with the size it was
 /// given. What Jira holds (no machine, a machine with no site, a site with issues) is the case's.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct WindowSizeTests {
     enum Jira: String, CaseIterable { case noMachine, notSetUp, issues }
 
@@ -37,11 +37,23 @@ struct WindowSizeTests {
         JiraWindow.shared.selected = nil
     }
 
-    func settle(_ window: NSWindow) async {
-        for _ in 0..<4 {
-            try? await Task.sleep(for: .milliseconds(120))
+    /// Lays out and draws every 20 ms until the window's frame and its content's fitting size are the
+    /// same on three passes in a row. A window that never settles fails the test after 2 s.
+    func settle(_ window: NSWindow, sourceLocation: SourceLocation = #_sourceLocation) async {
+        func look() -> [CGFloat] {
             window.contentView?.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
+            let fit = window.contentView?.fittingSize ?? .zero
+            return [window.frame.width, window.frame.height, fit.width, fit.height]
+        }
+        var last = look(), same = 0
+        let limit = Date().addingTimeInterval(2)
+        while same < 2 {
+            guard Date() < limit else { Issue.record("the window never settled", sourceLocation: sourceLocation); return }
+            try? await Task.sleep(for: .milliseconds(20))
+            let now = look()
+            same = now == last ? same + 1 : 0
+            last = now
         }
     }
 
@@ -93,7 +105,7 @@ extension WindowSizeTests {
 /// Luna's window on Jira, light and dark, at the minimum size and at a normal one. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/WindowSizeSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct WindowSizeSnapshot {
     @Test(arguments: [true, false])
     func jira(atMinimum: Bool) async throws {
@@ -125,7 +137,7 @@ struct WindowSizeSnapshot {
 /// picked (Git counting 3), and the five picks at the sidebar's narrowest. Opt-in, as `WindowSizeSnapshot`:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/ModeBarSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct ModeBarSnapshot {
     private let dir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] ?? "/")
 

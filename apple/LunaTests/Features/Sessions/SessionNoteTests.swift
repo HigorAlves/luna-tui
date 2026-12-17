@@ -6,6 +6,7 @@ import LunaDesign
 
 /// A session's note is the user's only: kept with the session, never sent to its agent.
 @MainActor
+@Suite(.tags(.ui))
 struct SessionNoteTests {
     @Test func theNoteIsKeptWithTheSession() throws {
         var s = AgentSession(id: UUID(), kind: .claudeCode, cwd: URL(fileURLWithPath: "/w/luna"))

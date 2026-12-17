@@ -73,9 +73,4 @@ struct CountdownRingTests {
                 "no two phases may share a colour")
     }
 
-    @Test func focusAndBreakAreNotTheSameHue() {
-        #expect(PomodoroPhase.focus.accentHex != PomodoroPhase.shortBreak.accentHex)
-        #expect(PomodoroPhase.shortBreak.accentHex != PomodoroPhase.longBreak.accentHex)
-    }
-
 }

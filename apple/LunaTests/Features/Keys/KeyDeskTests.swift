@@ -43,16 +43,22 @@ struct KeyDeskTests {
         var clock = Date(timeIntervalSince1970: 0)
         private static var kept: [Demo] = []
 
+        /// How far a window test has moved the router's clock on, to let "just arrived" pass without waiting.
+        private var passed: TimeInterval = 0
+
         init(attached: Bool = true) {
             router.announce = { _ in }
             // Keys pressed by these tests are a second apart.
-            if attached { router.now = { [unowned self] in clock } }
+            if attached { router.now = { [unowned self] in clock } } else { router.now = { [unowned self] in Date().addingTimeInterval(passed) } }
             // A window's last draw can outlive the test that closed it.
             Self.kept.append(self)
             if attached { token = desk.attach(to: router, source) }
         }
 
         func detach() { if let token { desk.detach(token) }; token = nil }
+
+        /// A moment later, as the router sees it: what it holds back for a moment is over.
+        func pass(_ seconds: TimeInterval = 1) { passed += seconds }
 
         func destroy() -> KeyPrompt {
             .destroy(KeyDeskTests.ticket, question: "Delete LUNA-1?", verb: "Delete", as: nil, stillValid: { [unowned self] _ in still }) { [unowned self] t in

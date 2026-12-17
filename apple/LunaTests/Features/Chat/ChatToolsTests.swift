@@ -109,7 +109,7 @@ struct ChatToolsTests {
     private let safari = PromptTarget(app: .init(name: "Safari", pid: 1, bundleId: "com.apple.Safari"))
 
     /// The tool's read puts what it read on the chip, with the window it read.
-    @Test func aReadShowsOnTheChip() async {
+    @Test(.tags(.ui)) func aReadShowsOnTheChip() async {
         let state = IslandState.shared
         let saved = (state.promptContext, state.promptTarget)
         defer { (state.promptContext, state.promptTarget) = saved }
@@ -128,7 +128,7 @@ struct ChatToolsTests {
 
     /// A dropped file is what "this" is: the window is not read, and the
     /// file stays — whatever the tool or Claude's path asks.
-    @Test func aReadNeverReplacesAFile() async {
+    @Test(.tags(.ui)) func aReadNeverReplacesAFile() async {
         let state = IslandState.shared
         let saved = (state.promptContext, state.promptTarget)
         defer { (state.promptContext, state.promptTarget) = saved }
@@ -147,7 +147,7 @@ struct ChatToolsTests {
 
     /// The chat changed while the app answered — a file dropped, the chip's
     /// × — and that is kept: the read does not land over it.
-    @Test func aReadLandsOnlyOnTheChatItWasFor() async {
+    @Test(.tags(.ui)) func aReadLandsOnlyOnTheChatItWasFor() async {
         let state = IslandState.shared
         let saved = (state.promptContext, state.promptTarget)
         defer { (state.promptContext, state.promptTarget) = saved }

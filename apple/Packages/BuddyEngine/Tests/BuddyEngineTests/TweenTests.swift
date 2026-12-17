@@ -1,30 +1,34 @@
 import Testing
 import Foundation
-@testable import Luna
-import LunaCore
-import LunaDesign
 @testable import BuddyEngine
 
 /// Pins the keyframe tween driver: values land exactly on targets, keyframes run
 /// in order, completion fires once, and the lock is released afterwards.
 @MainActor
 struct TweenTests {
+    private let clock = ManualClock()
 
-    /// Tween progress is derived from the wall clock, not from the `dt` argument,
-    /// so these tests sleep for real and then step the engine once.
-    private func step(_ engine: BotEngine, afterMs ms: UInt64) async throws {
-        try await Task.sleep(nanoseconds: ms * 1_000_000)
+    /// Tween progress is derived from the engine's clock, not from the `dt` argument,
+    /// so these tests move a clock of their own and then step the engine once.
+    private func makeEngine() -> BotEngine {
+        let engine = BotEngine()
+        engine.clock = { [clock] in clock.now }
+        return engine
+    }
+
+    private func step(_ engine: BotEngine, afterMs ms: UInt64) {
+        clock.advance(by: Double(ms) / 1000)
         engine.update(dt: Double(ms) / 1000)
     }
 
-    @Test func tweenLandsExactlyOnTarget() async throws {
-        let engine = BotEngine()
+    @Test func tweenLandsExactlyOnTarget() {
+        let engine = makeEngine()
         // `blush` is driven only by tweens — no smoothing competes for it.
         engine.anim(.blush, keys: [TweenKey(target: 0.75, duration: 40, ease: Ease.lin)])
 
         #expect(engine.locks.contains(.blush), "anim must lock the property")
 
-        try await step(engine, afterMs: 90)
+        step(engine, afterMs: 90)
 
         #expect(engine.blush == 0.75, "tween must settle on the exact target")
         #expect(engine.tweens[.blush] == nil, "finished tween must be removed")
@@ -36,46 +40,46 @@ struct TweenTests {
     /// so a tween ending away from the bounce value is pulled off its final
     /// keyframe in the very frame it completes. Pinned because it is real
     /// current behaviour, not because it is desirable.
-    @Test func smoothedPropertyIsRelaxedInTheFrameItsTweenCompletes() async throws {
-        let engine = BotEngine()
+    @Test func smoothedPropertyIsRelaxedInTheFrameItsTweenCompletes() {
+        let engine = makeEngine()
         #expect(engine.cfg.bounces == false, "idle does not bounce, so the target is 0")
         engine.anim(.oy, keys: [TweenKey(target: -0.5, duration: 40, ease: Ease.lin)])
 
-        try await step(engine, afterMs: 90)
+        step(engine, afterMs: 90)
 
         #expect(engine.tweens[.oy] == nil, "tween completed")
         #expect(engine.oy > -0.5, "already relaxed toward the bounce value")
         #expect(engine.oy < 0, "but not all the way")
     }
 
-    @Test func keyframesRunInOrder() async throws {
-        let engine = BotEngine()
+    @Test func keyframesRunInOrder() {
+        let engine = makeEngine()
         engine.anim(.ox, keys: [
             TweenKey(target: 1.0, duration: 40, ease: Ease.lin),
             TweenKey(target: 0.0, duration: 40, ease: Ease.lin),
         ])
 
-        try await step(engine, afterMs: 60)
+        step(engine, afterMs: 60)
         #expect(engine.ox == 1.0, "first keyframe target reached")
         #expect(engine.tweens[.ox] != nil, "second keyframe still pending")
 
-        try await step(engine, afterMs: 60)
+        step(engine, afterMs: 60)
         #expect(engine.ox == 0.0, "second keyframe target reached")
         #expect(engine.tweens[.ox] == nil)
     }
 
-    @Test func onCompleteFiresOnceAfterLastKeyframe() async throws {
-        let engine = BotEngine()
+    @Test func onCompleteFiresOnceAfterLastKeyframe() {
+        let engine = makeEngine()
         let calls = Counter()
         engine.anim(.hands, keys: [
             TweenKey(target: 1, duration: 30, ease: Ease.lin),
             TweenKey(target: 0, duration: 30, ease: Ease.lin),
         ], onComplete: { calls.bump() })
 
-        try await step(engine, afterMs: 50)
+        step(engine, afterMs: 50)
         #expect(calls.value == 0, "must not fire between keyframes")
 
-        try await step(engine, afterMs: 50)
+        step(engine, afterMs: 50)
         #expect(calls.value == 1, "fires exactly once at the end")
 
         engine.update(dt: 0.016)
@@ -85,8 +89,8 @@ struct TweenTests {
     /// The engine has two ways to move a property — keyframe tweens and
     /// exponential smoothing toward a target — and `locks` is what stops them
     /// fighting. This is the engine's central invariant.
-    @Test func lockStopsSmoothingFromFightingTheTween() async throws {
-        let engine = BotEngine()
+    @Test func lockStopsSmoothingFromFightingTheTween() {
+        let engine = makeEngine()
         // Hold yaw at 0 for a long time.
         engine.anim(.yaw, keys: [TweenKey(target: 0, duration: 5_000, ease: Ease.lin)])
         // Ask the smoother to pull yaw far away (lookX drives tgYaw = lookX * 0.62).
@@ -98,12 +102,12 @@ struct TweenTests {
         #expect(abs(engine.yaw) < 0.001, "locked property must ignore smoothing")
     }
 
-    @Test func smoothingResumesOnceTheLockIsReleased() async throws {
-        let engine = BotEngine()
+    @Test func smoothingResumesOnceTheLockIsReleased() {
+        let engine = makeEngine()
         engine.anim(.yaw, keys: [TweenKey(target: 0, duration: 30, ease: Ease.lin)])
         engine.lookX = 1.0
 
-        try await step(engine, afterMs: 50)
+        step(engine, afterMs: 50)
         #expect(!engine.locks.contains(.yaw))
 
         for _ in 0..<20 { engine.update(dt: 0.016) }
@@ -126,18 +130,4 @@ struct TweenTests {
                 "coarse \(coarse.yaw) vs fine \(fine.yaw)")
     }
 
-    @Test func easingsHitTheirEndpoints() {
-        for ease in [Ease.lin, Ease.out, Ease.inOut, Ease.back] {
-            #expect(abs(ease(0) - 0) < 1e-9)
-            #expect(abs(ease(1) - 1) < 1e-9)
-        }
-        // `back` is the only one that overshoots on the way in.
-        #expect(Ease.back(0.5) > 1.0 || Ease.back(0.9) > 1.0)
-    }
-}
-
-/// Reference box so a `@Sendable` completion closure can record calls.
-final class Counter: @unchecked Sendable {
-    private(set) var value = 0
-    func bump() { value += 1 }
 }

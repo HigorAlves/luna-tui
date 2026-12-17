@@ -32,7 +32,7 @@ struct MachineGroupWordsTests {
 /// Nothing reaches a network: the desks read a `FakeMachine`.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/MachineGroupSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct MachineGroupSnapshot {
     let machine = FakeMachine()
     var client: MachineClient { MachineClient(transport: machine, tokenPath: "/nowhere", token: { "t" }) }

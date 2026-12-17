@@ -27,6 +27,7 @@ struct InspectorColumnTests {
 /// A narrow window shortens a session's top bar, never drops its end: ⋯ and
 /// the inspector's toggle stay drawn whole however little room is left.
 @MainActor
+@Suite(.tags(.ui))
 struct SessionHeaderFitTests {
     @Test func theBarsEndSurvivesANarrowWindow() {
         var s = AgentSession(id: UUID(), kind: .claudeCode, cwd: URL(fileURLWithPath: "/w/luna-notch"), title: "Timeout for paused hooks")

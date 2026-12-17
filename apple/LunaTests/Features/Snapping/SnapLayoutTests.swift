@@ -14,10 +14,6 @@ struct SnapLayoutTests {
 
     // MARK: - The built-in cards
 
-    @Test func thereAreEightBuiltInCards() {
-        #expect(BuiltinCard.allCases.count == 8)
-    }
-
     /// Together the cards hold every grid size in the catalogue and nothing
     /// that is not one (restore, the display moves, the desks). A third can sit
     /// on two cards: beside its two thirds, and with the other thirds.
@@ -77,13 +73,6 @@ struct SnapLayoutTests {
             .builtin(.halves), .builtin(.topBottom), .builtin(.quarters), .builtin(.thirds),
             .builtin(.twoThirdsLeft), .builtin(.twoThirdsRight), .builtin(.sidebars), .builtin(.screen),
         ])
-    }
-
-    @Test func slotsRoundTripThroughJSON() throws {
-        var slots = PaletteSlots.default
-        slots.slots[3] = .custom(UUID())
-        let back = try JSONDecoder().decode(PaletteSlots.self, from: JSONEncoder().encode(slots))
-        #expect(back == slots)
     }
 
     @Test func theDefaultSlotsResolveToTheBuiltInCards() {

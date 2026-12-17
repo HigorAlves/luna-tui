@@ -386,9 +386,10 @@ struct AskControllerTests {
         func release() { held?.resume(); held = nil }
     }
 
-    /// Yields until `done` holds, or gives up after a while.
-    func until(_ done: () -> Bool) async {
+    /// Yields until `done` holds. At its limit it fails the test.
+    func until(_ done: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
         for _ in 0..<2_000 where !done() { await Task.yield() }
+        if !done() { Issue.record("never happened within 2,000 yields", sourceLocation: sourceLocation) }
     }
 
     /// ⌃⌥A down while the last take is still being understood: the

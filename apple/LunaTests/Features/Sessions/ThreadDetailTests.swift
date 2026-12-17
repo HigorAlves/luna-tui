@@ -49,7 +49,5 @@ struct ThreadDetailTests {
         var m = AgentMessage(marker: .stopped)
         m.sentAt = nil
         #expect(ThreadDetail.markerLine(m) == "You stopped the turn")
-        #expect(ThreadDetail.markerSymbol(.stopped) == "stop.circle")
-        #expect(ThreadDetail.markerSymbol(nil) == "minus")
     }
 }

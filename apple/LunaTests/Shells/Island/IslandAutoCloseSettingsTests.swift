@@ -9,11 +9,9 @@ import LunaDesign
 /// stepper — and nothing read them. `IslandStateMachine` used its hard-coded
 /// 15s / 60s instead, so turning either dial changed nothing at all.
 @MainActor
+@Suite
 struct IslandAutoCloseSettingsTests {
-
-    private func drainMainQueue() async {
-        try? await Task.sleep(for: .milliseconds(30))
-    }
+    private let ring = AlarmRing()
 
     @Test func settingsDriveBothDelays() {
         let fsm = IslandStateMachine()
@@ -41,31 +39,35 @@ struct IslandAutoCloseSettingsTests {
 
     /// The delays are not just stored — they are what the scheduled transition
     /// actually waits for.
-    @Test func theConfiguredDelayIsWhatHomeToCompactWaitsFor() async {
+    @Test func theConfiguredDelayIsWhatHomeToCompactWaitsFor() {
         let fsm = IslandStateMachine()
+        fsm.schedule = ring.schedule
         fsm.applySettings(autoClose: 10, absence: 10)    // long enough not to fire
         fsm.launch()                                      // -> greeting
         fsm.mouseLeft()                                   // greeting -> compact
         fsm.click()                                       // compact -> home
         #expect(fsm.state == .home)
 
+        let before = DispatchTime.now()
         fsm.mouseLeft()
-        await drainMainQueue()
+        ring.fire(upTo: before + 9)
         #expect(fsm.state == .home, "a 10s collapse delay must not have elapsed yet")
+        #expect(ring.live.contains { $0 >= before + 10 }, "the alarm waits the configured 10 s")
 
         fsm.applySettings(autoClose: 1, absence: 1)
         #expect(fsm.homeToCompactDelay == 1, "a later settings change reaches the FSM")
     }
 
     /// Off: the island stays open until you leave it closed yourself.
-    @Test func offNeverClosesWhenIdle() async {
+    @Test func offNeverClosesWhenIdle() {
         let fsm = IslandStateMachine()
+        fsm.schedule = ring.schedule
         fsm.applySettings(autoClose: 0, absence: 10)
         #expect(!fsm.closesWhenIdle)
         fsm.homeToCompactDelay = 0.01
         fsm.launch(); fsm.mouseLeft(); fsm.click()
         fsm.mouseLeft()
-        try? await Task.sleep(for: .milliseconds(80))
+        ring.fire(upTo: .now() + 1)
         #expect(fsm.state == .home, "Off must not collapse the island")
         fsm.applySettings(autoClose: 15, absence: 10)
         #expect(fsm.closesWhenIdle)

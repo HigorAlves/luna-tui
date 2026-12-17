@@ -1,8 +1,6 @@
 import Testing
 import Foundation
 import SwiftUI
-@testable import Luna
-import LunaCore
 import LunaDesign
 @testable import BuddyEngine
 
@@ -120,18 +118,7 @@ struct GeometryTests {
         #expect(abs(up.y - h) < 1e-6)
     }
 
-    /// Corner points must sit on the corner arc, i.e. exactly `cr` from the
-    /// arc centre — that is what makes the mailbox corners round rather than cut.
-    @Test func rayRoundedRectCornersLieOnTheCornerArc() {
-        let w: CGFloat = 100, h: CGFloat = 94, cr: CGFloat = 42
-        let a = CGFloat.pi / 4
-        let p = BuddyShape.rayRoundedRect(ca: cos(a), sa: sin(a), halfWidth: w, halfHeight: h, cornerRadius: cr)
-        let centre = CGPoint(x: w - cr, y: h - cr)
-        #expect(abs(hypot(p.x - centre.x, p.y - centre.y) - cr) < 1e-6)
-    }
-
     @Test func rayRoundedRectStaysInsideItsBounds() {
-        let engine = BotEngine()
         for i in 0..<360 {
             let a = CGFloat(i) * .pi / 180
             let p = BuddyShape.rayRoundedRect(ca: cos(a), sa: sin(a), halfWidth: 100, halfHeight: 94, cornerRadius: 42)

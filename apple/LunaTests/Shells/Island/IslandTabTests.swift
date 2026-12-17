@@ -39,11 +39,11 @@ struct IslandTabTests {
 
     /// The moments open on their own and belong to no tab; Drop and Settings
     /// are actions, not places.
-    @Test(arguments: [IslandView.error, .finished, .confused, .greeting, .scene,
-                      .upload, .uploading, .choose, .settings, .mail, .note, .snapping,
-                      .snapFill, .parked, .capture])
-    func someViewsLightNoTab(_ view: IslandView) {
-        #expect(IslandTab.of(view) == nil)
+    @Test func someViewsLightNoTab() {
+        let views: [IslandView] = [.error, .finished, .confused, .greeting, .scene,
+                                   .upload, .uploading, .choose, .settings, .mail, .note, .snapping,
+                                   .snapFill, .parked, .capture]
+        for view in views { #expect(IslandTab.of(view) == nil, "\(view)") }
     }
 
     // MARK: - Dots
@@ -66,9 +66,10 @@ struct IslandTabTests {
         #expect(IslandTab.today.dot(.init()) == nil)
     }
 
-    @Test(arguments: [IslandTab.home, .focus, .chat])
-    func theOtherTabsNeverCarryADot(_ tab: IslandTab) {
-        #expect(tab.dot(.init(needsYou: 3, sessionWaits: true, sessionWorks: true, minutesToNextEvent: 1)) == nil)
+    @Test func theOtherTabsNeverCarryADot() {
+        for tab in [IslandTab.home, .focus, .chat] {
+            #expect(tab.dot(.init(needsYou: 3, sessionWaits: true, sessionWorks: true, minutesToNextEvent: 1)) == nil, "\(tab)")
+        }
     }
 
     /// Each dot in the colour of what it is: amber waits, blue works, calendar blue.
@@ -79,7 +80,7 @@ struct IslandTabTests {
     }
 
     /// The current tab's icon is in the buddy's theme.
-    @MainActor @Test func theCurrentTabWearsTheTheme() {
+    @MainActor @Test(.tags(.ui)) func theCurrentTabWearsTheTheme() {
         let state = IslandState.shared, saved = state.buddySettings
         defer { state.buddySettings = saved }
         state.buddySettings.buddy = .miso

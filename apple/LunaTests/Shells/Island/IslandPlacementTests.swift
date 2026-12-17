@@ -111,8 +111,7 @@ struct IslandPlacementTests {
 
     /// Scenes ask `IslandGeometry` where the island is. Two answers to that
     /// question would put the buddy's way out of the island beside the island.
-    @Test func theIslandAndItsScenesChooseTheSameScreen() throws {
-        guard !NSScreen.screens.isEmpty else { return }
+    @Test(.tags(.ui), .enabled(if: !NSScreen.screens.isEmpty, "needs a screen")) func theIslandAndItsScenesChooseTheSameScreen() throws {
         let placement = try #require(IslandPlacement(screens: IslandScreen.current))
         #expect(placement.screenFrame == IslandGeometry.screen.frame)
     }

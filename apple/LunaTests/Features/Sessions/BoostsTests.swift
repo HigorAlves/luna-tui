@@ -10,7 +10,6 @@ import LunaDesign
 @MainActor
 struct BoostsTests {
     @Test func fourAreBuiltIn() {
-        #expect(Boosts.builtIns.map(\.title) == ["Show me options", "Draw it as a diagram", "Second opinion from Codex", "Make a checklist"])
         #expect(Boosts.builtIns.filter(\.secondOpinion).map(\.id) == ["second"])
     }
 
@@ -33,7 +32,7 @@ struct BoostsTests {
     }
 
     @Test func yoursAreMadeFromAPromptAndKeptPerMac() throws {
-        let defaults = try #require(UserDefaults(suiteName: "BoostsTests-\(UUID().uuidString)"))
+        let defaults = TestTemporaries().defaults()
         let store = BoostStore(defaults: defaults)
         let mine = Boosts.make(from: "  Answer in one short paragraph.  ")
         #expect(mine?.line == "Answer in one short paragraph.")

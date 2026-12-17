@@ -13,6 +13,7 @@ struct UsageInsightsTests {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "UTC")!
         c.firstWeekday = 2   // Monday
+        c.locale = Locale(identifier: "en_US_POSIX")
         return c
     }()
 

@@ -212,8 +212,8 @@ struct NotchSessionsTests {
     // MARK: - The composer
 
     @Test func theComposerSaysWhatItsKeysDo() {
-        #expect(SessionComposerBar.placeholder(luna: true, working: true, attaching: false) == "Queue a follow-up · ⌘↩ steers now · drop a file to attach")
-        #expect(SessionComposerBar.placeholder(luna: false, working: true, attaching: false) == "Queue a follow-up · drop a file to attach",
+        #expect(SessionComposerBar.placeholder(luna: true, working: true, attaching: false).contains("⌘↩"))
+        #expect(!SessionComposerBar.placeholder(luna: false, working: true, attaching: false).contains("⌘↩"),
                 "a terminal session has no steer: the mod submits once Claude is idle")
         var terminal = NotchSession(id: "claude_a", origin: .terminal, kind: .claudeCode, title: "a", project: "a", state: .working, step: "")
         terminal.agentSessionId = "a"

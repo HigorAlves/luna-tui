@@ -88,7 +88,7 @@ struct MCPServersTests {
                                         mcpOff: M.codexOff(["datagrip"]))
         let config = try #require(p["config"] as? [String: Any])
         #expect(config["mcp_servers.datagrip.enabled"] as? Bool == false)
-        let defaults = try #require(UserDefaults(suiteName: "mcp-off-\(UUID().uuidString)"))
+        let defaults = TestTemporaries().defaults()
         MCPServersOff.set("datagrip", off: true, .codex, defaults: defaults)
         MCPServersOff.set("wrike", off: true, .codex, defaults: defaults)
         MCPServersOff.set("wrike", off: false, .codex, defaults: defaults)

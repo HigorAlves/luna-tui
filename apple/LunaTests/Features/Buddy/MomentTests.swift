@@ -8,6 +8,7 @@ import LunaDesign
 /// Every buddy's own greeting and file drop: they play through, keep to the
 /// island's shared timing, and leave the buddy where the island expects it.
 @MainActor
+@Suite(.tags(.heavy))
 struct MomentTests {
 
     private func render(_ w: CGFloat, _ h: CGFloat, _ draw: @escaping (GraphicsContext) -> Void) -> CGImage? {

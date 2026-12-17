@@ -12,7 +12,7 @@ import LunaDesign
 /// `HookServer`, the board or GitHub: the queue is a review and a message
 /// handed in, and the island is a stub.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.serial))
 struct InboxDeckTests {
 
     final class Stub {
@@ -34,14 +34,17 @@ struct InboxDeckTests {
                           checks: .passing, review: .none, hasConflicts: false)
     }
 
-    /// Polls until `done`, or `seconds` pass: a beat's end, whenever the run lets it land.
-    private func waitUntil(seconds: Double, _ done: () -> Bool) async throws {
-        let end = Date().addingTimeInterval(seconds)
-        while !done(), Date() < end { try await Task.sleep(for: .milliseconds(100)) }
+    /// The deck's clock, held still: a card's first moment is a distance on it, not a race with the run.
+    final class Clock {
+        var now = Date()
     }
 
-    private func make(reviews: [Int] = [212], held: HookServer.HeldRequests = .init()) -> (InboxDeck, Stub) {
-        let deck = InboxDeck(held: held)
+    private func make(reviews: [Int] = [212], held: HookServer.HeldRequests = .init(), clock: Clock = Clock(),
+                      drafts: IslandDrafts? = nil) -> (InboxDeck, Stub) {
+        var collaborators = InboxDeck.Collaborators()
+        if let drafts { collaborators.drafts = drafts }
+        // The closing beat waits no real seconds: a test waits on its end, not on the clock.
+        let deck = InboxDeck(held: held, collaborators: collaborators, sleep: { _ in }, now: { clock.now })
         let stub = Stub()
         let prs = reviews.map(pr)
         deck.source = { now in var s = InboxQueue.Sources(now: now); s.reviews = prs; return s }
@@ -77,11 +80,12 @@ struct InboxDeckTests {
     }
 
     @Test func onePressOneAnswerAndNoneInTheCardsFirstMoment() throws {
-        let (deck, stub) = make(reviews: [1, 2])
+        let clock = Clock()
+        let (deck, _) = make(reviews: [1, 2], clock: clock)
         deck.islandShows(.inbox, open: true)
-        let later = Date().addingTimeInterval(1)
+        let later = clock.now.addingTimeInterval(1)
         // S snoozes the review up; held, its repeats do nothing.
-        #expect(deck.key(1, [], isRepeat: false, now: Date()))
+        #expect(deck.key(1, [], isRepeat: false, now: clock.now))
         #expect(deck.entries().count == 2, "the card just came up: no answer yet")
         #expect(deck.key(1, [], isRepeat: true, now: later))
         #expect(deck.entries().count == 2, "a held key's repeats answer nothing")
@@ -89,7 +93,6 @@ struct InboxDeckTests {
         #expect(deck.entries().count == 1)
         #expect(NeedsYou(entries: deck.entries()).reviews == 1, "the count follows the queue")
         #expect(!deck.key(13, .command, isRepeat: false), "⌘W is left alone")
-        _ = stub
     }
 
     @Test func theLastAnswerIsInboxZeroThenTheIslandCloses() async throws {
@@ -100,8 +103,7 @@ struct InboxDeckTests {
         #expect(stub.shown.last == .inboxZero)
         #expect(deck.closingIn == InboxDeck.zeroBeat)
         #expect(deck.holdsIsland)
-        // The beat is three one-second steps; under a full suite's load a step can run late.
-        try await waitUntil(seconds: Double(InboxDeck.zeroBeat) + 5) { stub.closed > 0 }
+        await eventually("the island closes after the beat") { stub.closed > 0 }
         #expect(stub.closed == 1)
     }
 
@@ -112,7 +114,7 @@ struct InboxDeckTests {
         deck.islandShows(.inbox, open: true)
         let e = try #require(deck.entries().first)
         deck.perform(.snooze, on: e)
-        try await waitUntil(seconds: Double(InboxDeck.zeroBeat) + 5) { stub.shown.last == .pomodoro }
+        await eventually("the recap comes back") { stub.shown.last == .pomodoro }
         #expect(stub.closed == 0)
         #expect(stub.shown.last == .pomodoro)
     }
@@ -210,25 +212,26 @@ struct InboxDeckTests {
 
     /// Opened again on the same card, the card waits out its first moment again.
     @Test func aVisitOpenedAgainSettlesAgain() {
-        let (deck, _) = make(reviews: [1, 2])
+        let clock = Clock()
+        let (deck, _) = make(reviews: [1, 2], clock: clock)
         deck.islandShows(.inbox, open: true)
         deck.islandShows(.overview, open: true)
         deck.islandShows(.inbox, open: true)
-        #expect(deck.key(1, [], isRepeat: false, now: Date()))
+        #expect(deck.key(1, [], isRepeat: false, now: clock.now))
         #expect(deck.entries().count == 2, "no snooze in the card's first moment")
     }
 
     /// An answer to a request that left meanwhile answered nothing: nothing recorded.
     @Test func aRequestGoneMeanwhileIsNotRecorded() {
         let held = HookServer.HeldRequests()
-        let (deck, _) = make(reviews: [], held: held)
+        let drafts = IslandDrafts()
+        let (deck, _) = make(reviews: [], held: held, drafts: drafts)
         var gone = PendingQuestion(sessionId: "zz-not-held", header: "h", question: "Gone meanwhile?", options: ["a"])
         gone.answerable = true
         deck.source = { now in var s = InboxQueue.Sources(now: now); s.questions = [gone]; return s }
         deck.islandShows(.inbox, open: true)
         let e = deck.entries()[0]
-        IslandDrafts.shared.setAnswer("yes", to: gone.stepId)
-        defer { IslandDrafts.shared.setAnswer("", to: gone.stepId) }
+        drafts.setAnswer("yes", to: gone.stepId)
         deck.perform(.answer, on: e)
         #expect(deck.visit.answered.isEmpty)
     }
@@ -274,7 +277,7 @@ struct InboxDeckTests {
         held.approvals = [ApprovalInfo(sessionId: "s", tool: "Bash", command: "ls")]
         _ = deck.entries()
         #expect(deck.builds == before + 2, "a held request coming: worked out again")
-        try await Task.sleep(for: .milliseconds(50))
+        await eventually("the readers are told") { deck.generation > generation }
         #expect(deck.generation > generation, "and the readers told")
         deck.source = { InboxQueue.Sources(now: $0) }
         #expect(deck.entries().isEmpty, "a new source forgets the queue at once")

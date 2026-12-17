@@ -7,7 +7,7 @@ import LunaDesign
 
 /// Luna's MCP server for one run: loopback only, its own token, the ticket
 /// tools and `notify`, each call handed to Luna's own handlers.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.process))
 struct LunaMCPHostTests {
     final class Calls: @unchecked Sendable {
         private let lock = NSLock()

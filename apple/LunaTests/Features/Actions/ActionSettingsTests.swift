@@ -89,7 +89,7 @@ struct ActionSettingsTests {
                                    others: others, except: .command(.left)) == "Talk to Chat")
     }
 
-    @Test func theHotkeyBindsAndUnbinds() {
+    @Test(.tags(.ui)) func theHotkeyBindsAndUnbinds() {
         let keys = ActionHotkeys()
         defer { keys.stop() }
         var s = ActionSettings(); s.askShortcut = KeyboardShortcut(keyCode: 50, modifiers: [.control, .option, .shift, .command])
@@ -108,7 +108,7 @@ struct ActionSettingsTests {
         #expect(keys.chat.status == .off && keys.talk.status == .off)
     }
 
-    @Test func aRecorderSuspendsIt() {
+    @Test(.tags(.ui)) func aRecorderSuspendsIt() {
         let suspension = ShortcutSuspension.shared
         suspension.begin()
         #expect(ActionHotkeys.shared.isSuspended)
@@ -118,7 +118,7 @@ struct ActionSettingsTests {
     }
 
     /// The test host runs as Luna.app: a change is kept in memory, never written over the user's.
-    @Test func theStateNeverWritesFromTheTestHost() {
+    @Test(.tags(.ui)) func theStateNeverWritesFromTheTestHost() {
         let state = IslandState.shared, saved = state.actions
         defer { state.actions = saved }
         let before = UserDefaults.standard.data(forKey: Preference.actions.rawValue)

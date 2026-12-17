@@ -6,7 +6,7 @@ import LunaDesign
 @testable import BuddyEngine
 
 /// Pin, snooze, park (Labs: Session tools): triage a long sidebar without closing anything.
-@Suite @MainActor struct SessionShelvesTests {
+@Suite(.tags(.ui)) @MainActor struct SessionShelvesTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func row(_ id: String, ago: TimeInterval = 0, terminal: Bool = false) -> SessionGroups.Row {
@@ -101,7 +101,7 @@ import LunaDesign
         store.snooze(id, until: Date().addingTimeInterval(3600))
         store.park(id, true)
         held.approvals = [ApprovalInfo(sessionId: "t1", tool: "Bash", command: "make")]
-        try? await Task.sleep(for: .milliseconds(100))
+        await soon { store.sessions[0].status == .approval }
         let s = store.sessions[0]
         #expect(s.status == .approval)
         #expect(s.snoozedUntil == nil && !s.parked)

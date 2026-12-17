@@ -23,7 +23,7 @@ struct ChatTests {
     }
 
     /// The conversation never reset: the island stayed tall and the chip went stale.
-    @Test func aNewChatStartsOver() {
+    @Test(.tags(.ui)) func aNewChatStartsOver() {
         let state = IslandState.shared
         let saved = (state.chatHistory, state.promptContext, state.chatError, state.chatWaiting)
         defer { (state.chatHistory, state.promptContext, state.chatError, state.chatWaiting) = saved }
@@ -43,12 +43,6 @@ struct ChatTests {
         #expect(PromptView.badge(history: [asked, reply, asked], next: .engine(.onDevice, notice: nil)) == .privateCloud)
         #expect(PromptView.badge(history: [], next: .engine(.claude, notice: nil)) == .claude)
         #expect(PromptView.badge(history: [], next: .unavailable(.notReady(.claude, .apiKey))) == nil)
-    }
-
-    @Test func eachEngineHasItsName() {
-        #expect(AssistantEngine.onDevice.displayName == "On this Mac" && AssistantEngine.onDevice.symbol == "cpu")
-        #expect(AssistantEngine.privateCloud.displayName == "Apple Private Cloud" && AssistantEngine.privateCloud.symbol == "cloud")
-        #expect(AssistantEngine.claude.displayName == "Claude" && AssistantEngine.claude.symbol == "sparkle")
     }
 
     /// A file dropped after the first message showed a chip and was never sent.

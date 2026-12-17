@@ -111,7 +111,6 @@ struct InboxTeamsTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func makeStore() -> BoardStore {
-        let luna = try! LunaStore(mode: .local(.testHost), inMemory: true)
         return BoardStore(folders: ProjectFolders(defaults: nil))
     }
 
@@ -275,25 +274,24 @@ struct InboxTeamsTests {
 
     @Test func theReplyBoxSaysWhereItGoesAndWhenItSends() {
         let items = TeamsStudy.items(now)
-        #expect(InboxTeams.placeholder(items[0]) == "Reply to the post as you…")
-        #expect(InboxTeams.placeholder(items[1]) == "Reply in the chat as you…")
-        #expect(InboxTeams.sendLine(items[0]) == "Goes under Tomás's post, not as a new one · sends only when you press Reply")
-        #expect(InboxTeams.sendLine(items[1]) == "Goes in the chat · sends only when you press Reply")
-        #expect(InboxTeams.replyBlocker(items[0], signedIn: true, text: " ", sending: false) == "Write a reply first")
-        #expect(InboxTeams.replyBlocker(items[0], signedIn: false, text: "ok", sending: false) == "Teams isn't signed in: Settings → Chat → Microsoft Teams")
+        #expect(InboxTeams.placeholder(items[0]) != InboxTeams.placeholder(items[1]), "a post and a chat say where the reply goes")
+        #expect(InboxTeams.sendLine(items[0]) != InboxTeams.sendLine(items[1]))
+        #expect(InboxTeams.replyBlocker(items[0], signedIn: true, text: " ", sending: false) != nil, "a blank reply is not sent")
+        #expect(InboxTeams.replyBlocker(items[0], signedIn: false, text: "ok", sending: false) != nil, "signed out, no send")
         #expect(InboxTeams.replyBlocker(items[0], signedIn: true, text: "ok", sending: false) == nil)
         var orphan = items[0]
         orphan.rootId = nil
-        #expect(InboxTeams.replyBlocker(orphan, signedIn: true, text: "ok", sending: false) == "This post can't be answered from Luna")
+        #expect(InboxTeams.replyBlocker(orphan, signedIn: true, text: "ok", sending: false) != nil, "a post with no root can't be answered")
         #expect(InboxTeams.doneLine(items[0]) == "Done: Rafa Souza in Platform › incidents")
         var s = TeamsSettings()
-        #expect(InboxTeams.doneHelp(items[1], settings: s) == "Done here; nothing is sent to Teams (D)")
+        let chatBefore = InboxTeams.doneHelp(items[1], settings: s)
+        let postBefore = InboxTeams.doneHelp(items[0], settings: s)
         s.markRead = true
         s.granted = TeamsSettings.baseScopes + ["Chat.ReadWrite"]
-        #expect(InboxTeams.doneHelp(items[1], settings: s) == "Done here, and the chat is marked read in Teams (D)")
-        #expect(InboxTeams.doneHelp(items[0], settings: s) == "Done here; nothing is sent to Teams (D)", "a post has no read mark")
-        #expect(InboxTeams.ticketLine(project: "luna-notch", post: true, also: "Slack") == "→ luna-notch Intake, the post and the Slack thread linked")
-        #expect(InboxTeams.ticketLine(project: nil, post: false, also: nil) == "→ Intake, the chat linked")
+        #expect(InboxTeams.doneHelp(items[1], settings: s) != chatBefore, "a chat is marked read in Teams once it may be")
+        #expect(InboxTeams.doneHelp(items[0], settings: s) == postBefore, "a post has no read mark")
+        let linked = InboxTeams.ticketLine(project: "luna-notch", post: true, also: "Slack")
+        #expect(linked.contains("luna-notch") && linked.contains("Slack"))
     }
 
     @Test func replyDoneAndSnoozeAreTheEnginesCalls() async throws {

@@ -10,39 +10,31 @@ import LunaDesign
 /// Settings → General → iCloud: one switch, on by default, and a line saying
 /// what is actually happening — which depends on the build and the account
 /// as much as on the switch.
+/// The strings say what leaves the Mac, so each one is checked.
+struct ICloudStatusTextTests {
+    @Test func theStatusLineSaysWhatHappens() {
+        let cloud = ICloudStatus.text(for: .cloud(container: CloudSync.container), account: .available)
+        let rows: [(String, String, String)] = [
+            ("syncing with an account", cloud, "On — syncing with your iCloud"),
+            ("turned off", ICloudStatus.text(for: .local(.turnedOff), account: .available), "Off — this Mac keeps its data to itself"),
+            // Until the account answers, the switch's word stands.
+            ("on before the account answers", ICloudStatus.text(for: .cloud(container: CloudSync.container), account: nil), "On — syncing with your iCloud"),
+            ("not entitled", ICloudStatus.text(for: .local(.notEntitled), account: nil), "This build can't use iCloud yet"),
+            ("the test host", ICloudStatus.text(for: .local(.testHost), account: nil), "This build can't use iCloud yet"),
+        ]
+        for (name, text, expected) in rows { #expect(text == expected, "\(name)") }
+        for account in [CKAccountStatus.noAccount, .restricted, .temporarilyUnavailable] {
+            #expect(ICloudStatus.text(for: .cloud(container: CloudSync.container), account: account)
+                    == "Sign in to iCloud in System Settings to sync", "on with \(account)")
+        }
+    }
+}
+
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct ICloudStatusTests {
 
     // MARK: - The status line
-
-    @Test func syncingWithAnAccount() {
-        #expect(ICloudStatus.text(for: .cloud(container: CloudSync.container), account: .available)
-                == "On — syncing with your iCloud")
-    }
-
-    @Test func turnedOff() {
-        #expect(ICloudStatus.text(for: .local(.turnedOff), account: .available)
-                == "Off — this Mac keeps its data to itself")
-    }
-
-    @Test func onWithNoAccount() {
-        for account in [CKAccountStatus.noAccount, .restricted, .temporarilyUnavailable] {
-            #expect(ICloudStatus.text(for: .cloud(container: CloudSync.container), account: account)
-                    == "Sign in to iCloud in System Settings to sync")
-        }
-    }
-
-    /// Until the account answers, the switch's word stands.
-    @Test func onBeforeTheAccountAnswers() {
-        #expect(ICloudStatus.text(for: .cloud(container: CloudSync.container), account: nil)
-                == "On — syncing with your iCloud")
-    }
-
-    @Test func aBuildWithoutTheEntitlement() {
-        #expect(ICloudStatus.text(for: .local(.notEntitled), account: nil) == "This build can't use iCloud yet")
-        #expect(ICloudStatus.text(for: .local(.testHost), account: nil) == "This build can't use iCloud yet")
-    }
 
     /// Never asked of CloudKit without the entitlement: `CKContainer` traps.
     @Test func noAccountIsAskedForWithoutTheEntitlement() async {

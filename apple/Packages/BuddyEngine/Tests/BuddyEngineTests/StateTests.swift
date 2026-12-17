@@ -1,8 +1,6 @@
 import Testing
 import Foundation
 import QuartzCore
-@testable import Luna
-import LunaCore
 import LunaDesign
 @testable import BuddyEngine
 

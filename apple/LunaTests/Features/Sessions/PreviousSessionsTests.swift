@@ -9,18 +9,11 @@ import LunaDesign
 /// Previous sessions (Labs: Session tools): Close keeps a session, with
 /// Restore, for as long as Settings → Sessions says; Delete for good asks
 /// first. With the flag off, Close deletes as it always did.
-@Suite @MainActor struct PreviousSessionsTests {
+@Suite(.tags(.ui)) @MainActor struct PreviousSessionsTests {
     private func archive() throws -> SessionArchive {
         let schema = Schema(versionedSchema: LunaSchemaCurrent.self)
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
         return SessionArchive(context: ModelContext(container))
-    }
-
-    private func defaults() -> UserDefaults {
-        let name = "PreviousSessionsTests.\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: name)!
-        d.removePersistentDomain(forName: name)
-        return d
     }
 
     private func idle(_ title: String, folder: String = "/w/luna") -> AgentSession {
@@ -124,7 +117,7 @@ import LunaDesign
     // MARK: - Kept how long
 
     @Test func keptThirtyDaysUnlessChosen() {
-        let d = defaults()
+        let d = TestTemporaries().defaults()
         #expect(SessionsSettings.previousKeepDays(in: d) == 30)
         for days in [7, 30, 90] {
             d.set(days, forKey: SessionsSettings.previousKeepKey)

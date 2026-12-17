@@ -7,7 +7,7 @@ import LunaDesign
 
 /// Fixes from the redesign's security review.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct ReviewFixTests {
 
     /// A file dropped for a session or for email is not for the chat: it

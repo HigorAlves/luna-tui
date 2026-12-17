@@ -8,7 +8,7 @@ import LunaDesign
 
 /// A pull request read on demand through the machine, and a person's comments, replies, resolves and re-runs.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.serial))
 struct GitPullDetailsTests {
     private typealias T = GitInboxTests
     private let machine = FakeMachine()

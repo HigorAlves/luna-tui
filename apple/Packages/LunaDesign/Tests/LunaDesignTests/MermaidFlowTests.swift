@@ -1,9 +1,6 @@
 import Testing
 import Foundation
-@testable import Luna
-import LunaCore
-import LunaDesign
-@testable import BuddyEngine
+@testable import LunaDesign
 
 /// Mermaid drawn on the Mac (Labs: Session tools, pin 22): a flowchart's
 /// nodes and edges, laid out in layers by the longest path.
@@ -55,7 +52,6 @@ struct MermaidFlowTests {
         #expect(MermaidFlow.parse("sequenceDiagram\n  A->>B: hi") == nil)
         #expect(MermaidFlow.parse("pie title Pets\n\"Dogs\" : 3") == nil)
         #expect(MermaidFlow.parse("graph TD") == nil, "nothing to draw")
-        #expect(MermaidFlow.unsupported == "Diagram type not supported")
     }
 }
 

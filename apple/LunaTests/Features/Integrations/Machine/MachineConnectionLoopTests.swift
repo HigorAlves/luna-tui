@@ -23,14 +23,20 @@ struct MachineConnectionLoopTests {
     private let machine = FakeMachine()
     private let fake = FakeHost()
 
-    private func connection(quiet: TimeInterval = 45) -> MachineConnection {
+    /// `watchdog` steps the quiet watchdog and reads the host's clock, so a quiet stream needs no real time.
+    private func connection(quiet: TimeInterval = 45, watchdog: ManualSleeper? = nil) -> MachineConnection {
         machine.answer("GET /health", 200, #"{"ok":true,"reposDir":"/Users/me/Developer"}"#)
         machine.answer("GET /github/prs", 200, snapshot())
         machine.answer("GET /jira/status", 200, #"{"configured":false,"site":null,"tokenExpiresAt":null,"error":null,"sites":[]}"#)
         machine.answer("GET /github/prs/all", 200, snapshot([pr(), pr(29)]))
         machine.answer("GET /tasks", 200, "[\(task("t1"))]")
         let client = MachineClient(transport: machine, tokenPath: "/tmp/t", token: fake.token)
-        return MachineConnection(client: client, isTestHost: false, host: fake.host, running: { [$0.github, $0.jira] }, quietLimit: quiet, pause: { _ in await Task.yield() })
+        let fake = fake
+        let watch: @Sendable (TimeInterval) async throws -> Void = { seconds in
+            if let watchdog { await watchdog.sleep(.seconds(seconds)) } else { try await Task.sleep(for: .seconds(seconds)) }
+        }
+        return MachineConnection(client: client, isTestHost: false, host: fake.host, running: { [$0.github, $0.jira] }, quietLimit: quiet,
+                                 now: watchdog == nil ? { Date() } : { fake.now }, pause: { _ in await Task.yield() }, watch: watch)
     }
 
     private func live(_ c: MachineConnection) async {
@@ -49,7 +55,11 @@ struct MachineConnectionLoopTests {
         // Where to resume, then the stream, then the reads: nothing falls between them. These tasks name no
         // seq (an older machine's), so nothing can resume after that list and the tasks are read again.
         #expect(machine.streams == 1)
-        #expect(machine.requests == ["GET /health", "GET /tasks", "GET /settings/github", "GET /jira/status", "GET /github/accounts", "GET /github/prs", "GET /github/prs/all", "GET /tasks"])
+        // The two domains read at once, so the Jira read may land anywhere among the GitHub reads; each keeps its own order.
+        let requests = machine.requests
+        #expect(Array(requests.prefix(2)) == ["GET /health", "GET /tasks"])
+        #expect(requests.dropFirst(2).filter { $0 != "GET /jira/status" } == ["GET /settings/github", "GET /github/accounts", "GET /github/prs", "GET /github/prs/all", "GET /tasks"])
+        #expect(requests.filter { $0 == "GET /jira/status" }.count == 1)
         #expect(c.github.tasks.keys.sorted() == ["t1"])
         #expect(c.reposDir == "/Users/me/Developer")
         // "Read … ago" is the machine's poll, not the moment it was heard.
@@ -144,8 +154,12 @@ struct MachineConnectionLoopTests {
     }
 
     @Test func aStreamThatGoesQuietIsDroppedAndOpenedAgain() async {
-        let c = connection(quiet: 0.15)
+        let dog = ManualSleeper()
+        let c = connection(quiet: 45, watchdog: dog)
         await live(c)
+        await eventually("watching") { dog.waitingCount == 1 }
+        fake.now += 46
+        dog.fire()
         await eventually("opened again") { machine.streams >= 2 }
         stop(c)
     }

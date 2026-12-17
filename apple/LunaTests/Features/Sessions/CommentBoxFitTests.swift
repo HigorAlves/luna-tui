@@ -10,6 +10,7 @@ import LunaDesign
 /// less the reader's gutter and the box's padding): nothing pushes the
 /// column wider, so no button or label is cut off at its edge.
 @MainActor
+@Suite(.tags(.ui))
 struct CommentBoxFitTests {
     /// The room a box's rows have in a 360 pt inspector.
     static let room: CGFloat = 280

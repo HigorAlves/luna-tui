@@ -10,10 +10,6 @@ import LunaDesign
 /// had to agree, and every keychain key was a raw literal in four places.
 struct IntegrationTests {
 
-    @Test func vercelAndGitHubAreTheIntegrations() {
-        #expect(Integration.allCases == [.vercel, .github])
-    }
-
     @Test func everyIntegrationHasANonEmptyIdentity() {
         for i in Integration.allCases {
             #expect(i.displayName.isEmpty == false)

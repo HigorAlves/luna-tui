@@ -9,7 +9,7 @@ import LunaDesign
 /// The machine's board as a window gives it: the registry's keys, the store's
 /// question as its prompt, its refusal said.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct MachineBoardKeysTests {
     private let second = UUID(uuidString: "0F8C1D1E-0000-4000-8000-000000000015")!
 
@@ -21,24 +21,32 @@ struct MachineBoardKeysTests {
         var body: some View { BoardView(selectedTask: $selected, filter: $filter, onOpenSession: { _ in }).environment(store).keyRoot(router) }
     }
 
-    private func board(_ body: (KeyWindow, MachineBoardRig, KeyRouter) async throws -> Void) async throws {
+    /// A clock the router reads, which a test moves by hand: the quiet after a prompt opens by itself ends when it says so.
+    private final class Clock: @unchecked Sendable {
+        var date = Date(timeIntervalSince1970: 1_000_000)
+        func pass(_ seconds: TimeInterval) { date += seconds }
+    }
+
+    private func board(_ body: (KeyWindow, MachineBoardRig, KeyRouter, Clock) async throws -> Void) async throws {
         let nav = BoardNavigator.shared, was = (nav.band, nav.ritual)
         nav.band = .board
         defer { nav.band = was.0 }
         let rig = MachineBoardRig(tickets: [TicketJSON.wire(), TicketJSON.wire(["id": .string(second.uuidString.lowercased()), "title": "Second", "number": 15, "order": 3, "manualPriority": "low"])])
         try await rig.live()
+        let clock = Clock()
         let router = KeyRouter()
+        router.now = { clock.date }
         router.tabReachesButtons = { false }
         let w = KeyWindow(Screen(store: rig.store, router: router), width: 1500, height: 700)
         await w.settle { router.front != nil }
-        await w.rest(200)
-        try await body(w, rig, router)
+        await w.focused()
+        try await body(w, rig, router, clock)
         w.close()
         nav.pageTask = nil
     }
 
     @Test func itsKeysAreTheRegistrysAndADeleteIsYAlone() async throws {
-        try await board { w, rig, router in
+        try await board { w, rig, router, clock in
             rig.machine.answer("DELETE \(rig.path)", 204, "")
             await w.press("j")
             await w.press("d")
@@ -54,32 +62,33 @@ struct MachineBoardKeysTests {
 
     /// Where the board's keys aren't (Today), the question is the same prompt, and its old letters are back after it.
     @Test func inTodayTheQuestionIsThePromptAndItsLettersComeBack() async throws {
-        try await board { w, rig, router in
+        try await board { w, rig, router, clock in
             let nav = BoardNavigator.shared
             nav.band = .today
             await w.settle { router.front == nil }
-            await w.rest(250)
+            await w.turn()
             var answers: [String?] = []
             rig.store.ask(BoardAsk(title: "Merge it?", message: "It can't be undone.", verb: "Merge", destructive: true) { answers.append($0) })
             await w.settle { router.presenting?.prompt != nil }
             let asked = try #require(router.presenting?.prompt)
             #expect(asked.accepts == .yOnly && w.window.attachedSheet == nil)
-            await w.rest(Int(InboxQueue.settle * 1000) + 200)
+            clock.pass(InboxQueue.settle + 0.2)
             await w.press("enter")
             #expect(answers.isEmpty)
             await w.press("y")
             #expect(answers == [nil])
             await w.settle { router.presenting == nil && router.front == nil }
-            await w.rest(300)
+            await w.turn()
             await w.press("f")
             await w.settle { nav.band == .board }
             #expect(nav.band == .board, "Today's own letter")
             // A reason is the prompt's field; put away, nothing is answered.
             nav.band = .today
-            await w.rest(250)
+            await w.settle { router.front == nil }
+            await w.turn()
             rig.store.ask(BoardAsk(title: "Send it back?", message: "Why", verb: "Send back", wantsReason: true) { answers.append($0) })
             await w.settle { router.presenting?.prompt != nil }
-            await w.rest(Int(InboxQueue.settle * 1000) + 200)
+            clock.pass(InboxQueue.settle + 0.2)
             await w.press("esc")
             await w.settle { router.presenting == nil }
             #expect(answers.count == 1 && rig.store.asking == nil)
@@ -96,7 +105,7 @@ struct MachineBoardKeysTests {
         let workspace = TicketWorkspace(id: TicketJSON.id, source: rig.domain, verbs: TicketVerbs(source: rig.domain, store: { store }, approver: { nil }))
         let w = KeyWindow(TicketPage(workspace: workspace, task: rig.task, order: [], onOpenSession: { _ in }, onBack: {}, onOpen: { _ in }).environment(store).keyRoot(router), width: 1200, height: 700)
         await w.settle { router.front != nil }
-        await w.rest(200)
+        await w.focused()
         await w.press("M")
         await w.settle { router.presenting?.palette != nil }
         #expect(router.presenting?.palette?.text == "dup ")
@@ -115,7 +124,7 @@ struct MachineBoardKeysTests {
 
     /// A move the machine asks about is a question on screen, and its y is the move.
     @Test func aQuestionOfTheStoresIsShownAndAnswered() async throws {
-        try await board { w, rig, router in
+        try await board { w, rig, router, clock in
             rig.says(["moves": [TicketJSON.move("Triage", nil, confirm: "It starts now.")]], seq: 120)
             rig.machine.answer("POST \(rig.path)/move", 200, TicketJSON.text(TicketJSON.wire(["state": "triage", "column": "Triage", "seq": 130])))
             rig.store.place(TicketJSON.id, to: .triage)
@@ -124,7 +133,7 @@ struct MachineBoardKeysTests {
             // Nobody pressed for it: no letter on its way answers it.
             await w.press("y")
             #expect(rig.machine.count("POST \(rig.path)/move") == 0)
-            await w.rest(Int(InboxQueue.settle * 1000) + 200)
+            clock.pass(InboxQueue.settle + 0.2)
             #expect(prompt.facts.contains { $0.value.contains("It starts now.") } && rig.machine.count("POST \(rig.path)/move") == 0 && rig.store.asking == nil)
             await w.press("y")
             await eventually("moved") { rig.machine.count("POST \(rig.path)/move") == 1 }
@@ -133,33 +142,23 @@ struct MachineBoardKeysTests {
     }
 
     @Test func aRefusedMoveIsSaid() async throws {
-        try await board { w, rig, _ in
+        try await board { w, rig, _, _ in
             AXWords.on(true)
             defer { AXWords.on(false) }
             rig.store.place(TicketJSON.id, to: .build)
             await w.settle { rig.store.refusal != nil }
-            await w.rest(300)
-            #expect(AXWords.of(w.host).contains { $0.contains("A ticket starts in Triage") })
+            await w.settle("the refusal is drawn") { AXWords.of(w.host).contains { $0.contains("A ticket starts in Triage") } }
         }
     }
 
     @Test func awayItSaysWhyAndSendsNothing() async throws {
-        try await board { w, rig, router in
+        try await board { w, rig, router, clock in
             rig.down()
             AXWords.on(true)
             defer { AXWords.on(false) }
-            await w.rest(300)
-            #expect(AXWords.of(w.host).contains { $0.contains("isn't running at 127.0.0.1:4318") })
+            await w.settle("the reason is drawn") { AXWords.of(w.host).contains { $0.contains("isn't running at 127.0.0.1:4318") } }
             // The page stands in for the board: no key of the board's is on to send anything.
             #expect(router.front?.table.rows.contains { TicketGateKeys.action(of: $0.id, part: $0.id.part) == .delete && $0.isOn } != true)
         }
-    }
-
-    @Test func theGridIsWalkedAndWhatNeedsYouIsStepped() {
-        let a = UUID(), b = UUID(), c = UUID(), d = UUID()
-        let grid = [[a, b], [], [c], [d]]
-        #expect(BoardView.moved(grid, from: nil, down: 1) == a && BoardView.moved(grid, from: a, down: 1) == b && BoardView.moved(grid, from: b, down: 9) == b)
-        #expect(BoardView.moved(grid, from: b, right: 1) == c && BoardView.moved(grid, from: c, right: -1) == a && BoardView.moved(grid, from: d, right: 1) == d)
-        #expect(BoardView.stepped([a, c], from: a, 1) == c && BoardView.stepped([a, c], from: c, 1) == a && BoardView.stepped([a, c], from: nil, -1) == c && BoardView.stepped([], from: a, 1) == nil)
     }
 }

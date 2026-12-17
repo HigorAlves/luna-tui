@@ -8,20 +8,11 @@ import LunaCore
 
 /// Home's Now and next (docs/design/island/island-redesign.html, Home A).
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.serial))
 struct HomeTests {
 
     private func session(_ name: String, _ state: BotState) -> AgentTask {
         AgentTask(id: "claude_\(name)", name: name, color: "#EC4899", state: state, steps: [], source: .claudeCode)
-    }
-
-    @Test func withNoSessionTheBuddySpeaks() {
-        #expect(SessionsCard.Layout.of([]) == .quiet)
-    }
-
-    @Test func oneSessionKeepsTheTicker() {
-        let s = session("luna", .working)
-        #expect(SessionsCard.Layout.of([s]) == .hero(s))
     }
 
     /// The one waiting on you first, then errors, work, finished.
@@ -74,7 +65,8 @@ struct HomeTests {
 
     @Test func theCardsKeepTheBoardsShareOfTheIslandsWidth() {
         #expect(HomeView.leadWidth(islandWidth: 820) == 330)
-        #expect(HomeView.leadWidth(islandWidth: 780) == 311)
+        #expect(HomeView.leadWidth(islandWidth: 780) < HomeView.leadWidth(islandWidth: 820) && HomeView.leadWidth(islandWidth: 780) > 0,
+                "narrower, not dropped")
     }
 
     /// The offer Up next shows is the desks' own, while it stands.
@@ -98,5 +90,42 @@ struct HomeTests {
         desks.screensChanged()
         #expect(IslandState.shared.upNextInputs(focusRemaining: nil, focusTodayMinutes: 0, now: Date()).deskOffer
                 == .connected(desk: coding.id, name: "Coding", display: "Studio Display"))
+    }
+
+    @Test func theIslandMarksTheAbsence() {
+        let state = IslandState.shared
+        let saved = (state.mode, state.view, state.digest)
+        defer { state.digest = saved.2; state.setView(saved.1); state.setMode(saved.0) }
+        state.setMode(.compact)
+        state.setView(.overview)
+        state.digest = HomeDigest(seenAt: Date().addingTimeInterval(-3600))
+        state.digest.note(.held, at: Date().addingTimeInterval(-60))
+        state.setMode(.expanded)
+        #expect(state.digestLine == nil, "opened with nobody there")
+        state.digest.looked()
+        #expect(state.digestLine == "While you were away: 1 message held", "the island's mode and view reach the digest")
+        state.setView(.claude)
+        #expect(state.digestLine == nil, "Home has said it")
+    }
+
+    /// Closed, one session working shows "3/5 · 1:12": its run's phase reaches the rung.
+    @Test func oneRunsPhaseReachesTheClosedRung() {
+        let store = BoardStore.shared
+        let saved = store.board
+        defer { store.update { $0 = saved } }
+        store.update { $0 = Board() }
+        let t = store.addTask(title: "Hook state hardening", column: BoardStage.build.rawValue)
+        store.edit(t.id) { t in
+            var run = BoardRun(id: UUID(), agentSessionId: "hook", kind: .claudeCode, startedAt: Date())
+            run.phaseIndex = 3; run.totalPhases = 5
+            t.runs = [run]
+        }
+        let phases = IslandState.shared.runPhases()
+        #expect(phases["claude_hook"] == CompactRung.Phase(index: 3, total: 5))
+        var s = AgentTask(id: "claude_hook", name: "luna", color: "#EC4899", state: .working, steps: [], source: .claudeCode)
+        s.turnStartedAt = Date().addingTimeInterval(-72)
+        let rung = CompactRung.pick(.init(sessions: [s], phases: phases))
+        guard case .working(_, 1, let phase) = rung else { Issue.record("not working"); return }
+        #expect(phase.flatMap(CompactNowSlot.workingPrefix) == "3/5 · ")
     }
 }

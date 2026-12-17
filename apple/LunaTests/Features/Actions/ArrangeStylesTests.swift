@@ -24,6 +24,9 @@ struct ArrangeStylesTests {
             let cols = Set(f.map(\.col)).count, rows = Set(f.map(\.row)).count
             #expect(portrait ? rows >= cols : cols >= rows, "\(n) portrait \(portrait)")
         }
+    }
+
+    @Test func anEvenGridsFixedShapes() {
         #expect(ArrangeStyles.frames(.evenGrid, count: 4, portrait: false).map(\.cols) == [12, 12, 12, 12])
         #expect(ArrangeStyles.frames(.evenGrid, count: 3, portrait: false).map(\.cols) == [8, 8, 8])
         #expect(ArrangeStyles.frames(.evenGrid, count: 3, portrait: true).map(\.rows) == [4, 4, 4])

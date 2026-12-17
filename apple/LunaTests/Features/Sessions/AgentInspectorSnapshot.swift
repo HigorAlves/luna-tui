@@ -11,7 +11,7 @@ import LunaCore
 /// AppKit, since its scroll views are AppKit's and `ImageRenderer` leaves them
 /// out. Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test …`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct AgentInspectorSnapshot {
     private func session() -> AgentSession {
         let t0 = Date(timeIntervalSince1970: 0)

@@ -11,7 +11,7 @@ import LunaCore
 /// held in memory, from a scripted machine. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/MachineOpsSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct MachineOpsSnapshot {
     private let set = MachineWindowTests()
     private static let now = Date(timeIntervalSince1970: 1_764_590_400)

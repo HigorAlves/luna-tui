@@ -260,7 +260,7 @@ struct NeedsYouTests {
 /// The state the closed island reads: when a turn started, and whether a
 /// finish happened while the island was closed.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct CompactRungStateTests {
 
     private func payload(_ event: String, session: String = "rung-session") -> [String: Any] {
@@ -312,7 +312,6 @@ struct CompactRungStateTests {
 
     /// Nothing by default; tests never write the user's defaults.
     @Test func theRestItemDefaultsToNothing() {
-        #expect(IslandRestItem.allCases == [.nothing, .nextEvent, .planUsage])
         #expect(CompactRung.Inputs().rest == .nothing)
     }
 }
@@ -350,7 +349,7 @@ struct CompactNowSlotTests {
         #expect(CompactNowSlot.inkHex(for: .meeting(minutes: 5, colorHex: "#3B82F6")) == NotchInk.textHex("#3B82F6"))
     }
 
-    @Test func theIslandsStateFeedsTheRung() {
+    @Test(.tags(.ui)) func theIslandsStateFeedsTheRung() {
         let state = IslandState.shared
         let saved = (state.pendingApprovalCount, state.pendingQuestion, state.unseenFinished, state.rateLimits, state.restItem)
         defer {

@@ -10,10 +10,7 @@ import LunaDesign
 @Suite struct SessionsSettingsTests {
     /// A throwaway store, so no test touches the user's own defaults.
     private func defaults() -> UserDefaults {
-        let name = "SessionsSettingsTests.\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: name)!
-        d.removePersistentDomain(forName: name)
-        return d
+        MemoryDefaults()
     }
 
     @Test func unsetSettingsAreWhatLunaAlwaysDid() {
@@ -123,12 +120,10 @@ import LunaDesign
     @Test func sessionsAndAgentsAreTwoPanes() {
         #expect(SettingsPane.sessions.rawValue == "sessions")
         #expect(SettingsPane.agents.rawValue == "agents")
-        #expect(SettingsPane.sessions.title == "Sessions")
-        #expect(SettingsPane.agents.title == "Agents")
     }
 }
 
-@Suite @MainActor struct ClearHistoryTests {
+@Suite(.tags(.ui)) @MainActor struct ClearHistoryTests {
     @Test func onlyIdleSessionsAreCleared() async throws {
         let store = AgentSessionStore(archive: nil)
         let idle = UUID(), busy = UUID()
@@ -150,10 +145,5 @@ import LunaDesign
         #expect(chatOnly.contains("notch's chat") && !chatOnly.contains("on a ticket"))
         let both = AgentsPane.keyLine(.codex, apiRuns: true, hasKey: true)
         #expect(both.contains("Codex · API on a ticket") && both.hasSuffix("in the Keychain"))
-    }
-
-    @Test func theAssistantAndHarnessesSendKeysToAgents() {
-        #expect(AssistantPane.footnote(.claude, access: .apiKey).contains("Settings → Agents"))
-        #expect(SessionsSettingsPane.startLine.contains("Luna session"))
     }
 }

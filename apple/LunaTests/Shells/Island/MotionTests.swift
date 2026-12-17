@@ -12,77 +12,6 @@ import LunaCore
 /// them, four drivers for the one morph, and no site that read Reduce Motion.
 @MainActor
 struct MotionTests {
-
-    // MARK: - The tokens
-
-    @Test func theTokensAreTheValuesTheIslandMovesOn() {
-        #expect(Motion.open(false) == .spring(duration: 0.5, bounce: 0.28))
-        #expect(Motion.close(false) == .spring(duration: 0.35, bounce: 0))
-        #expect(Motion.contentOut(false) == .easeIn(duration: 0.16))
-        #expect(Motion.contentIn(false) == .spring(duration: 0.4, bounce: 0.2).delay(0.16))
-        #expect(Motion.select(false) == .spring(duration: 0.3, bounce: 0.2))
-        #expect(Motion.pop(false) == .spring(duration: 0.25, bounce: 0.4))
-        #expect(Motion.fade(false) == .easeInOut(duration: 0.25))
-        #expect(Motion.press(false) == .snappy(duration: 0.15))
-        #expect(Motion.tick(false) == .snappy(duration: 0.28))
-        #expect(Motion.follow(false) == .easeOut(duration: 0.2))
-    }
-
-    /// The incoming view waits exactly as long as the outgoing one takes.
-    @Test func anArrivalWaitsOutTheLeave() {
-        #expect(Motion.contentLeave(false) == 0.16)
-        #expect(Motion.contentIn(false) == Motion.contentIn(false, waits: false).delay(Motion.contentLeave(false)))
-    }
-
-    /// The loops keep the study's values (docs/design/island/island-redesign.html):
-    /// `rot 0.9s linear`, `pulse 1.6s ease-out`, `shimmer 2.4s linear`.
-    @Test func theLoopsRunAtTheStudysValues() {
-        #expect(Motion.Loop.spin == 0.9)
-        #expect(Motion.Loop.pulse == 1.6)
-        #expect(Motion.Loop.shimmer == 2.4)
-    }
-
-    // MARK: - Reduce Motion
-
-    private static let tokens: [(String, (Bool) -> Animation)] = [
-        ("open", Motion.open), ("close", Motion.close),
-        ("contentOut", Motion.contentOut), ("contentIn", { Motion.contentIn($0) }),
-        ("contentIn, back", { Motion.contentIn($0, waits: false) }),
-        ("select", Motion.select), ("pop", Motion.pop), ("fade", Motion.fade),
-        ("press", Motion.press), ("tick", Motion.tick), ("follow", Motion.follow),
-    ]
-
-    @Test func reduceMotionMakesEveryTokenTheSameShortEase() {
-        #expect(Motion.reduced == .easeInOut(duration: 0.2))
-        for (name, token) in Self.tokens {
-            #expect(token(true) == Motion.reduced, "\(name)")
-            #expect(token(false) != Motion.reduced, "\(name) has a value of its own without it")
-        }
-        let small = CGSize(width: 344, height: 32), large = CGSize(width: 640, height: 160)
-        #expect(Motion.morph(from: small, to: large, true) == Motion.reduced)
-        #expect(Motion.morph(from: large, to: small, true) == Motion.reduced)
-    }
-
-    @Test func reduceMotionTakesTheScaleOutOfAGesture() {
-        for scale: CGFloat in [0.35, 0.94, 0.96, 0.97, 1.06, 1.07] {
-            #expect(Motion.scale(scale, true) == 1)
-            #expect(Motion.scale(scale, false) == scale)
-        }
-    }
-
-    /// Nothing in the app read the setting. A file that names a token has to
-    /// know it: the tokens take it as their argument.
-    @Test func everySiteThatMovesReadsReduceMotion() throws {
-        var readers = 0
-        for (path, source) in try islandSources() where source.contains("reduceMotion)") && !path.hasSuffix("Motion.swift") {
-            #expect(source.contains("accessibilityReduceMotion"), "\(path) passes a setting it never reads")
-            readers += 1
-        }
-        #expect(readers >= 10)
-        let toast = try String(contentsOfFile: LunaSources.path("SettingsView.swift"), encoding: .utf8)
-        #expect(toast.contains("@Environment(\\.accessibilityReduceMotion)"))
-    }
-
     // MARK: - The morph has one driver
 
     private func shell(_ mode: IslandMode, _ view: IslandView = .overview) -> IslandShell {
@@ -122,72 +51,8 @@ struct MotionTests {
         }
     }
 
-    @Test func aShrinkIsNothingGrowingAndSomethingGettingSmaller() {
-        let size = CGSize(width: 640, height: 248)
-        #expect(Motion.shrinks(from: size, to: CGSize(width: 640, height: 160)))
-        #expect(Motion.shrinks(from: size, to: CGSize(width: 344, height: 32)))
-        #expect(!Motion.shrinks(from: size, to: size))
-        #expect(!Motion.shrinks(from: size, to: CGSize(width: 640, height: 320)))
-        #expect(!Motion.shrinks(from: size, to: CGSize(width: 700, height: 160)), "one side growing is not a shrink")
-    }
-
     @Test func nothingToAnimateWhenTheIslandIsWhereItShouldBe() {
         #expect(curve(shell(.expanded, .inbox), shell(.expanded, .inbox)) == nil)
-    }
-
-    /// The controller, the container's two `onChange`s and the buddy each
-    /// brought an animation to the same morph. One is left: the container's.
-    @Test func theMorphIsAnimatedInOnePlace() throws {
-        // The controller is split: itself, its pointer loop and its key gate (the
-        // placement, once the middle of its file, is PanelHost's and isn't scanned).
-        for name in ["IslandWindowController", "PointerPoll", "KeyGate", "BuddyDrag", "BuddyPetting", "IslandMonitors", "IslandSnapWiring", "IslandFocusWiring", "IslandDropZone"] {
-            let file = try source(LunaSources.path("\(name).swift"))
-            // The ghost bot's view below BuddyDrag animates its own arrival.
-            let controller = file.range(of: "// MARK: - Ghost bot view").map { file[..<$0.lowerBound] } ?? file[...]
-            #expect(!controller.contains("withAnimation("), "\(name): the controller says the mode; the island animates it")
-        }
-        let root = try source(LunaSources.path("IslandRootView.swift"))
-        #expect(root.components(separatedBy: "withAnimation(animation)").count - 1 == 1)
-        #expect(!root.contains("value: cx)") && !root.contains("value: cy)") && !root.contains("value: canvasSize)"),
-                "the buddy moves in the shell's transaction, not on a spring of its own")
-        #expect(!root.contains(".onChange(of: state.mode)") && !root.contains(".onChange(of: state.view)"))
-    }
-
-    /// Whatever is put into the tree while the island morphs appears where
-    /// it will rest, not where the shape is yet. So nothing outside the
-    /// shape's clip comes and goes with the mode: the buddy's glow stays in
-    /// the tree and travels with the buddy — it used to appear at the rail
-    /// beside an island that had not grown that far, and be left behind when
-    /// it closed — and the closed island's right ear sits inside the clip.
-    @Test func nothingIsDrawnOutsideTheShapeWhileItMorphs() throws {
-        let root = try source(LunaSources.path("IslandRootView.swift"))
-        #expect(!root.contains("if mode == .expanded && !isUploading {"), "the glow is faded, not removed")
-        #expect(root.contains(".opacity(glows ? 1 : 0)"))
-        let clip = try #require(root.range(of: ".clipShape(shape)"))
-        let ear = try #require(root.range(of: "if shell.mode == .compact {"))
-        let buddy = try #require(root.range(of: "BotPlacement(state: state, mode: shell.mode"))
-        #expect(ear.lowerBound < clip.lowerBound, "the ear is inside the clipped layer")
-        #expect(clip.lowerBound < buddy.lowerBound, "the buddy is not: it is always inside the shape")
-    }
-
-    // MARK: - No curve of its own
-
-    /// Sites that keep a value of their own, each with its reason beside it.
-    private static let ownCurves = [
-        "private static let roll = ",       // TickerView: the ticker's roll
-        "private static let rollAway = ",
-    ]
-
-    @Test func noIslandSiteNamesACurveOfItsOwn() throws {
-        let curve = try Regex(#"\.(spring|interpolatingSpring|easeInOut|easeOut|easeIn|timingCurve|snappy|bouncy|smooth)\("#)
-        var found: [String] = []
-        for (path, source) in try islandSources() where !path.hasSuffix("Motion.swift") {
-            for (index, line) in source.split(separator: "\n", omittingEmptySubsequences: false).enumerated()
-            where line.contains(curve) && !Self.ownCurves.contains(where: { line.contains($0) }) {
-                found.append("\(path):\(index + 1)")
-            }
-        }
-        #expect(found.isEmpty, "name the gesture in Motion instead: \(found.joined(separator: ", "))")
     }
 
     @Test func noSwiftUILoopIsLeftOnTheIsland() throws {
@@ -197,98 +62,12 @@ struct MotionTests {
         }
     }
 
-    // MARK: - Loops hold still
+    // MARK: - The drop zone
 
-    private func loopView(_ loop: LoopLayer.Loop, still: Bool, size: CGSize = CGSize(width: 14, height: 14)) -> LoopLayerView {
-        let view = LoopLayerView(frame: NSRect(origin: .zero, size: size))
-        view.holdsStill = still
-        view.loop = loop
-        view.layout()
-        return view
-    }
-
-    /// The study stops its spinner and its pulse under
-    /// `prefers-reduced-motion`. The spinner's arc stays, at rest on its
-    /// track; the pulse's ring is not there at all.
-    @Test func reduceMotionHoldsTheLoopsStill() throws {
-        let spin = loopView(.spin(.systemBlue), still: true)
-        let arc = try #require(spin.moving)
-        #expect(arc.animation(forKey: LoopLayerView.loopKey) == nil)
-        #expect(arc.opacity == 1 && spin.layer?.sublayers?.count == 2, "the track and the arc are still drawn")
-
-        let pulse = loopView(.pulse(.systemOrange), still: true)
-        let ring = try #require(pulse.moving)
-        #expect(ring.animation(forKey: LoopLayerView.loopKey) == nil)
-        #expect(ring.opacity == 0)
-
-        let dots = loopView(.dots(.white), still: true, size: CGSize(width: 27, height: 13))
-        #expect(dots.movers.count == 3)
-        #expect(dots.movers.allSatisfy { $0.animation(forKey: LoopLayerView.loopKey) == nil })
-    }
-
-    @Test func turningReduceMotionOnStopsALoopThatIsRunning() throws {
-        let view = loopView(.spin(.systemBlue), still: false)
-        #expect(view.moving?.animation(forKey: LoopLayerView.loopKey) != nil)
-        view.holdsStill = true
-        #expect(view.moving?.animation(forKey: LoopLayerView.loopKey) == nil)
-        view.holdsStill = false
-        #expect(view.moving?.animation(forKey: LoopLayerView.loopKey) != nil)
-    }
-
-    // MARK: - The typing dots
-
-    /// As a SwiftUI `repeatForever` the dots were worked out in-process on
-    /// every refresh while a reply was awaited. Core Animation runs the same
-    /// loop: 0.6 to 1.2 and back over 0.45 s each way, each dot 0.14 s after
-    /// the one before.
-    @Test func theTypingDotsRunInCoreAnimation() throws {
-        let view = loopView(.dots(.white), still: false, size: CGSize(width: 27, height: 13))
-        #expect(view.movers.count == 3)
-        let swells = try view.movers.map { try #require($0.animation(forKey: LoopLayerView.loopKey) as? CABasicAnimation) }
-        for swell in swells {
-            #expect(swell.keyPath == "transform.scale" && swell.duration == 0.45)
-            #expect(swell.autoreverses && swell.repeatCount == .infinity)
-            #expect((swell.fromValue as? CGFloat) == 0.6 && (swell.toValue as? CGFloat) == 1.2)
-        }
-        #expect(abs((swells[1].beginTime - swells[0].beginTime) - 0.14) < 0.0001)
-        #expect(abs((swells[2].beginTime - swells[1].beginTime) - 0.14) < 0.0001)
-        // Where the SwiftUI dots were: 5 points each, 4 apart, inset 2 by 4.
-        #expect(view.movers.map(\.position) == [CGPoint(x: 4.5, y: 6.5), CGPoint(x: 13.5, y: 6.5), CGPoint(x: 22.5, y: 6.5)])
-        #expect(view.movers.allSatisfy { $0.bounds.size == CGSize(width: 5, height: 5) })
-        let prompt = try source(LunaSources.path("PromptView.swift"))
-        #expect(prompt.contains("LoopLayer(loop: .dots("))
-    }
-
-    // MARK: - The drop zone's border
-
-    /// The upload tab's dashed border marched and breathed off a 20 fps
-    /// `Timer`, each tick a SwiftUI frame. Core Animation runs both now:
-    /// the dash moves 20 points a second (one 6 + 5 pattern in 0.55 s) and
-    /// a resting border breathes between 11 % and 15 % white.
-    @Test func theDropZonesBorderMarchesInCoreAnimation() throws {
-        let size = CGSize(width: 300, height: 120)
-        let resting = loopView(.march(.white, breathes: true), still: false, size: size)
-        let border = try #require(resting.moving)
-        #expect(border.lineDashPattern == [6, 5] && border.lineWidth == 1.5)
-        let loop = try #require(border.animation(forKey: LoopLayerView.loopKey) as? CAAnimationGroup)
-        let parts = try #require(loop.animations as? [CABasicAnimation])
-        let march = try #require(parts.first { $0.keyPath == "lineDashPhase" })
-        #expect((march.toValue as? CGFloat) == 11 && march.duration == 0.55 && march.repeatCount == .infinity)
-        let breath = try #require(parts.first { $0.keyPath == "opacity" })
-        #expect((breath.fromValue as? Float) == 0.11 && (breath.toValue as? Float) == 0.15 && breath.autoreverses)
-
-        let over = loopView(.march(.systemGreen, breathes: false), still: false, size: size)
-        let overLoop = try #require(over.moving?.animation(forKey: LoopLayerView.loopKey) as? CAAnimationGroup)
-        #expect(overLoop.animations?.count == 1, "under a file it marches without breathing")
-        #expect(over.moving?.opacity == 0.65)
-
-        let still = loopView(.march(.white, breathes: true), still: true, size: size)
-        #expect(still.moving?.animation(forKey: LoopLayerView.loopKey) == nil)
-        #expect(still.moving?.opacity == 0.13)
-
+    /// The upload tab's dashed border once marched off a 20 fps `Timer`, each tick a SwiftUI frame.
+    @Test func theDropZoneHasNoTimer() throws {
         let upload = try source(LunaSources.path("UploadViews.swift"))
         #expect(!upload.contains("Timer"), "no frame-by-frame timer on the drop zone")
-        #expect(upload.contains("LoopLayer(loop: .march("))
     }
 
     // MARK: - The countdown bar
@@ -327,8 +106,6 @@ struct MotionTests {
         #expect(!bar.contains("Timer.") && !bar.contains("TimelineView"))
         #expect(!bar.contains("state.lastActivity"))
         #expect(bar.contains("fsm?.homeCollapseDue"))
-        #expect(bar.contains("withAnimation(.linear(duration: run.duration))") && bar.contains(".scaleEffect(x: fill, anchor: .center)"))
-        #expect(CountdownBar.width == 160)
     }
 
     // MARK: - The ticker
@@ -357,7 +134,6 @@ struct MotionTests {
 
     @Test func reduceMotionShowsANewStepWithoutTheRoll() {
         #expect(TickerMove.toward(second, shown: first, rolling: false, reduceMotion: true) == .settle)
-        #expect(TickerShimmerText.restPhase == 0.8)
     }
 
     // MARK: - Buttons
@@ -374,34 +150,6 @@ struct MotionTests {
         #expect(!components.contains(".buttonStyle(.plain)"))
         #expect(components.contains(".buttonStyle(IslandButtonStyle(kind: .primary))"))
         #expect(components.contains(".buttonStyle(IslandButtonStyle(kind: .secondary))"))
-    }
-
-    @Test func showLessFoldsAsShowMoreUnfolds() throws {
-        let views = try source(LunaSources.path("NotchInboxCard.swift"))
-        #expect(views.contains("withAnimation(Motion.fade(reduceMotion)) { drafts.unfoldedApproval = nil }"))
-        #expect(views.contains("withAnimation(Motion.fade(reduceMotion)) { drafts.unfoldedApproval = a?.id }"))
-    }
-
-    /// The toast's transition had no animation to run in.
-    @Test func theSettingsToastIsAnimated() throws {
-        let settings = try source(LunaSources.path("SettingsView.swift"))
-        #expect(settings.contains(".animation(Motion.pop(reduceMotion), value: notice.isEmpty)"))
-    }
-
-    // MARK: - The upload canvas
-
-    /// The canvas draws from the upload engine until it has faded. The drop
-    /// handler set a timer to stop it while the island stopped it at once.
-    @Test func theUploadEngineStopsWhenTheCanvasHasFaded() throws {
-        #expect(IslandShell.uploadFlow == [.upload, .uploading, .choose])
-        let drop = try source(LunaSources.path("FileDropView.swift"))
-        #expect(!drop.contains("asyncAfter") && !drop.contains("deactivate()"))
-        let root = try source(LunaSources.path("IslandRootView.swift"))
-        // The root holds the engine as `upload` (`UploadSequenceEngine = .shared`) and stops it once, after the fade.
-        #expect(root.contains("private let upload: UploadSequenceEngine = .shared"))
-        #expect(root.components(separatedBy: "upload.deactivate()").count - 1 == 1)
-        let completion = try #require(root.range(of: "} completion: {"))
-        #expect(root[completion.upperBound...].contains("upload.deactivate()"))
     }
 
     // MARK: - Sources

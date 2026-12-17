@@ -138,6 +138,7 @@ struct TaskScreenTests {
 
     @Test func theTimelineAndThePullRequestAreReadWhenTheirTabsOpenNeverBeforeAndNeverByATimer() async throws {
         let (rig, workspace) = try await rig(journey: false)
+        #expect(workspace.timelineMode == .stages, "the inspector folds the journey to stages")
         workspace.load()
         await eventually("read") { workspace.detail != nil }
         // Detail is what opens: nothing of the journey is read until Activity is; the Timeline's own view and the pull request wait for their tabs.
@@ -157,6 +158,7 @@ struct TaskScreenTests {
         let (page, wide) = try await rig(journey: true)
         wide.load()
         await eventually("journey") { wide.everything != nil }
+        #expect(wide.timelineMode == .everything, "the page shows everything")
         wide.timelineMode = .stages
         wide.pick(.timeline)
         try await Task.sleep(for: .milliseconds(60))
@@ -179,11 +181,6 @@ struct TaskScreenTests {
         workspace.load()
         try await Task.sleep(for: .milliseconds(60))
         #expect(rig.machine.count("GET \(rig.path)/pr") == before + 1)
-    }
-
-    @Test func theModeIsStagesInTheInspectorAndEverythingOnThePage() async throws {
-        let narrow = try await rig(journey: false).1, wide = try await rig(journey: true).1
-        #expect(narrow.timelineMode == .stages && wide.timelineMode == .everything)
     }
 
     @Test func theRailsEngineMarkIsTheStagesEngine() throws {

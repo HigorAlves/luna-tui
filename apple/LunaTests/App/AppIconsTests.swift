@@ -9,7 +9,7 @@ import LunaCore
 /// Luna's mark: Eclipse is the bundle's icon, and the running app wears the
 /// one picked in Settings → General.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct AppIconsTests {
     @Test(arguments: AppIconChoice.allCases)
     func everyChoiceShips(_ choice: AppIconChoice) throws {

@@ -1,8 +1,5 @@
 import Testing
 import Foundation
-@testable import Luna
-import LunaCore
-import LunaDesign
 @testable import BuddyEngine
 
 /// `BotProp` replaced string keys in the tween system. These pin the two things
@@ -11,29 +8,18 @@ import LunaDesign
 @MainActor
 struct BotPropTests {
 
+    /// Two props on one pose field would move each other: writing through one prop must leave
+    /// every other prop at its default.
     @Test func everyPropAddressesADistinctPoseField() {
-        var seen: [CGFloat: BotProp] = [:]
+        let defaults = BotPose()
         for (i, prop) in BotProp.allCases.enumerated() {
             var pose = BotPose()
             let marker = CGFloat(i + 1) * 1_000
             pose[keyPath: prop.keyPath] = marker
-            // Exactly one field changed, and reading back gives the marker.
-            #expect(pose[keyPath: prop.keyPath] == marker)
-            #expect(seen[marker] == nil)
-            seen[marker] = prop
-        }
-        #expect(BotProp.allCases.count == 15)
-    }
-
-    @Test func propsCoverEveryPoseFieldExactlyOnce() {
-        // Writing through every prop must leave no field at its default, which
-        // is what proves the enum is not missing a field.
-        var pose = BotPose()
-        for prop in BotProp.allCases { pose[keyPath: prop.keyPath] = 7 }
-        let defaults = BotPose()
-        for prop in BotProp.allCases {
-            #expect(pose[keyPath: prop.keyPath] == 7)
-            _ = defaults[keyPath: prop.keyPath]
+            #expect(pose[keyPath: prop.keyPath] == marker, "\(prop)")
+            for other in BotProp.allCases where other != prop {
+                #expect(pose[keyPath: other.keyPath] == defaults[keyPath: other.keyPath], "\(prop) also moved \(other)")
+            }
         }
     }
 

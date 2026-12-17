@@ -1,10 +1,7 @@
 import Testing
 import Foundation
 import Darwin
-@testable import Luna
-import LunaCore
-import LunaDesign
-import LunaRuntime
+@testable import LunaRuntime
 
 /// The socket under the mod's HTTP, on a path of its own.
 struct UnixSocketTests {
@@ -12,7 +9,6 @@ struct UnixSocketTests {
     @Test func whatIsWrittenArrivesWholeOnTheOtherEnd() throws {
         let path = "/tmp/luna-test-\(getpid())-\(UInt16.random(in: 0...UInt16.max)).sock"
         defer { unlink(path) }
-        #expect(HookServer.fitsSocketPath(path))
         let listener = try #require(UnixSocket.listen(at: path))
         defer { close(listener) }
 

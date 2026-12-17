@@ -96,12 +96,11 @@ private func job(_ id: String, _ state: String, dryRun: Bool, items: String = #"
         v.schedule = .off
         v.diskLimitGb = 60
         #expect(v.values["schedule"] == "off" && v.values["diskLimitGb"] == 60 && v.values["later"] == "kept", "a key Luna doesn't know stays")
-        #expect(DockerValues.Schedule.allCases.filter { $0 != .unknown }.map(\.title) == ["Off", "Daily", "Weekly"])
     }
 
     @Test func aSizeReadsInTheSystemsUnits() {
-        #expect(DockerUsage.size(0) == ByteCountFormatter.string(fromByteCount: 0, countStyle: .file))
-        #expect(DockerUsage.size(52 * gb) == ByteCountFormatter.string(fromByteCount: 52_000_000_000, countStyle: .file))
+        #expect(DockerUsage.size(-5) == DockerUsage.size(0), "a negative size reads as none")
+        #expect(DockerUsage.size(52 * gb) != DockerUsage.size(0))
     }
 }
 

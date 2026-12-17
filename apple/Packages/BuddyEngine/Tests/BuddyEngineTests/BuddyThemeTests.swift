@@ -1,8 +1,6 @@
 import Testing
 import LunaDesign
 import CoreGraphics
-@testable import Luna
-import LunaCore
 @testable import BuddyEngine
 
 /// Each buddy's theme, derived from one colour of its own body. The values

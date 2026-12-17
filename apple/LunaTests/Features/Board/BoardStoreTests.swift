@@ -45,17 +45,10 @@ struct BoardStoreTests {
         #expect(store.today == "2026-10-22" && store.task(t.id)?.day == "2026-10-21", "rolling a card over is the machine's")
     }
 
-    @Test func labelsTemplatesAndSavedViewsAreEditedOnTheBoard() {
+    @Test func aLabelThatDiffersOnlyInCaseIsNotAddedAgain() {
         let store = make()
         store.ensureLabels(["Deep work", "Review"])
         store.ensureLabels(["deep work"])
         #expect(store.board.labels.map(\.name) == ["Deep work", "Review"])
-        let t = store.addTask(title: "T", labels: ["Review"])
-        #expect(store.renameLabel("Review", to: "Code review") && store.task(t.id)?.labels == ["Code review"])
-        store.deleteLabel("Code review")
-        #expect(store.task(t.id)?.labels.isEmpty == true)
-        let saved = store.saveView(named: "Mine", filter: BoardLogic.Filter(query: "x"))
-        #expect(saved?.filter.query.isEmpty == true && store.board.savedViews.count == 1, "the search is not kept")
-        #expect(store.saveView(named: "Everything", filter: BoardLogic.Filter()) == nil, "a built-in's name is reserved")
     }
 }

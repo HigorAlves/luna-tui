@@ -9,6 +9,7 @@ import LunaDesign
 
 /// "Binds LUNA-14": your own words bind a ticket, its × takes that off, and the notch only opens a proposal's card.
 @MainActor
+@Suite(.tags(.ui))
 struct StartWorkTests {
     private let a = UUID(), b = UUID()
 

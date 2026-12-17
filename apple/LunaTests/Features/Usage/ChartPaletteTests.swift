@@ -10,7 +10,7 @@ import LunaCore
 /// heatmap ramp — are the chosen buddy's. The categorical series is a
 /// validated colourblind-safe set and stays the same for every buddy.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.serial))
 struct ChartPaletteTests {
 
     private func hex(_ color: Color, _ appearance: NSAppearance.Name) -> String {

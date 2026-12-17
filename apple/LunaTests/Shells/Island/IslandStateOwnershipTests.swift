@@ -14,24 +14,13 @@ import LunaDesign
 /// `mode` and `view` are `private(set)` now, so each has exactly one assignment
 /// point. These tests pin what that bought.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct IslandStateOwnershipTests {
 
     private func reset() {
         IslandState.shared.tasks.removeAll()
         IslandState.shared.setMode(.hidden)
         IslandState.shared.setView(.overview)
-    }
-
-    @Test func modeAndViewAreOnlyAssignableThroughTheirSetters() {
-        // Compile-time really, but assert the setters are the behaviour: if either
-        // property were made settable again this suite still passes, so the real
-        // guard is `private(set)` -- this documents the intent next to it.
-        reset()
-        IslandState.shared.setMode(.compact)
-        #expect(IslandState.shared.mode == .compact)
-        IslandState.shared.setView(.settings)
-        #expect(IslandState.shared.view == .settings)
     }
 
     // MARK: - syncMode: asks the state machine, never writes the mode
@@ -197,10 +186,4 @@ struct IslandStateOwnershipTests {
                 "assigning a view must never promote the mode on its own")
     }
 
-    @Test func theFsmAndTheIslandModeAgreeOnWhatHiddenMeans() {
-        // The FSM has 4 states against IslandMode's 3: home and greeting both map
-        // onto .expanded. This pins that mapping, which the controller relies on.
-        #expect(IslandMode.allCases.count == 3)
-        #expect(IslandStateMachine().state == .hidden)
-    }
 }

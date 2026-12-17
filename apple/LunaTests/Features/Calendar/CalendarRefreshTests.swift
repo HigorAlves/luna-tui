@@ -11,7 +11,7 @@ import LunaDesign
 /// publishes only what differs. The fetch and the permission are injected, so
 /// nothing here touches EventKit or the user's calendar.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.serial))
 struct CalendarRefreshTests {
 
     /// Stands in for EventKit: counts the fetches and says where they ran.
@@ -56,8 +56,9 @@ struct CalendarRefreshTests {
     }
 
     private func makeService(_ fetcher: Fetcher, status: EKAuthorizationStatus = .fullAccess,
-                             debounce: TimeInterval = 0.05) -> CalendarService {
-        CalendarService(fetch: { fetcher.fetch($0, $1) }, authorization: { status }, changeDebounce: debounce)
+                             sleeper: ManualSleeper? = nil) -> CalendarService {
+        let sleep: @MainActor (Duration) async -> Void = { duration in await sleeper?.sleep(duration) }
+        return CalendarService(fetch: { fetcher.fetch($0, $1) }, authorization: { status }, sleep: sleep)
     }
 
     /// `IslandState` is shared with the app the tests run in: its calendar is
@@ -69,10 +70,6 @@ struct CalendarRefreshTests {
         let saved = (state.calendarEvents, state.calendarAccess, state.calendarLoaded, state.calendarError)
         await body()
         (state.calendarEvents, state.calendarAccess, state.calendarLoaded, state.calendarError) = saved
-    }
-
-    private func eventually(_ condition: @Sendable () -> Bool) async {
-        for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
     @Test func aDayOutsideTheWindowIsReadOnceOffTheMainThreadAndOnlyWithAccess() async {
@@ -113,24 +110,25 @@ struct CalendarRefreshTests {
     @Test func twoChangesInsideTheDebounceWindowCauseOneFetch() async {
         await keepingCalendarState {
             let fetcher = Fetcher([event("a")])
-            let service = makeService(fetcher)
+            let sleeper = ManualSleeper()
+            let service = makeService(fetcher, sleeper: sleeper)
 
             service.storeChanged()
             service.storeChanged()
+            await sleeper.untilWaiting(1)
+            #expect(sleeper.asked.count == 2 && sleeper.waitingCount == 1, "the second change cancelled the first wait")
             #expect(fetcher.calls == 0, "nothing is fetched until the changes settle")
 
-            await eventually { fetcher.calls >= 1 }
+            sleeper.fire()
+            await eventually("the settled changes fetch") { fetcher.calls >= 1 }
             await service.fetching?.value
-            // Long enough for a second, undebounced fetch to have shown up.
-            try? await Task.sleep(for: .milliseconds(250))
+            // A cancelled wait that still fetched would have asked for a second fetch by now.
+            for _ in 0..<20 { await Task.yield() }
+            await service.fetching?.value
 
             #expect(fetcher.calls == 1)
             #expect(IslandState.shared.calendarEvents.map(\.id) == ["a"])
         }
-    }
-
-    @Test func storeChangesSettleForHalfASecond() {
-        #expect(CalendarService.changeDebounce == 0.5)
     }
 
     @Test func anIdenticalResultDoesNotNotifyObservers() async {
@@ -172,7 +170,7 @@ struct CalendarRefreshTests {
             let service = makeService(fetcher)
 
             service.refresh()
-            await eventually { fetcher.calls == 1 }   // out, and held there
+            await eventually("the fetch is out") { fetcher.calls == 1 }   // held there
             service.refresh()
             service.refresh()
             gate.signal()

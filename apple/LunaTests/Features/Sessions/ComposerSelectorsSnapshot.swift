@@ -9,7 +9,7 @@ import LunaCore
 /// to compare with docs/design/agents/agents-page.html#composer, light and dark.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test …`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct ComposerSelectorsSnapshot {
     private let models: [AgentKind: [AgentModel]] = [
         .claudeCode: [AgentModel(id: "default", label: "Default", resolvedModel: "claude-opus-5-5", efforts: ["low", "medium", "high", "xhigh", "max"],

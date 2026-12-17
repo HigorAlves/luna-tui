@@ -8,6 +8,7 @@ import LunaCore
 /// What scenes draw — the props on the stage and what the buddy holds —
 /// actually reaches the screen.
 @MainActor
+@Suite(.tags(.heavy))
 struct ScenePropRenderingTests {
 
     private func render(_ size: CGFloat = 200, _ draw: @escaping (GraphicsContext) -> Void) -> Double {

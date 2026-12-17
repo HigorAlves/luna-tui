@@ -7,6 +7,7 @@ import LunaDesign
 
 /// Sparkle updates the direct build from Luna's own site, never in the test
 /// host or a Debug build, and the App Store build never sees it.
+@Suite(.tags(.ui))
 struct UpdaterTests {
     @Test func theFeedIsOnLunasOwnSite() {
         #expect(AppLinks.updatesFeed.absoluteString == "https://luna-sigma-nine.vercel.app/updates/appcast.xml")

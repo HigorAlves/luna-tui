@@ -9,13 +9,12 @@ import LunaDesign
 /// rename and delete, which reach every task, template and saved view.
 @MainActor
 struct BoardLabelsTests {
-    private func make() throws -> (BoardStore, LunaStore) {
-        let luna = try LunaStore(mode: .local(.testHost), inMemory: true)
-        return (BoardStore(folders: ProjectFolders(defaults: nil)), luna)
+    private func make() -> BoardStore {
+        BoardStore(folders: ProjectFolders(defaults: nil))
     }
 
     @Test func newLabelsGoRoundThePalette() throws {
-        let (store, _) = try make()
+        let store = make()
         store.ensureLabels((1...10).map { "L\($0)" })
         #expect(store.board.labels.map(\.hue) == [0, 1, 2, 3, 4, 5, 6, 7, 0, 1])
         #expect(store.board.labels.allSatisfy { BoardPalette.hexes.indices.contains($0.hue) })
@@ -29,7 +28,7 @@ struct BoardLabelsTests {
     }
 
     @Test func renamingReachesEveryTaskTemplateAndView() throws {
-        let (store, _) = try make()
+        let store = make()
         store.ensureLabels(["deep", "Review"])
         let a = store.addTask(title: "A", labels: ["deep", "Review"])
         let b = store.addTask(title: "B", labels: ["Deep"])
@@ -48,7 +47,7 @@ struct BoardLabelsTests {
     }
 
     @Test func aRenameToAnotherLabelsNameOrNothingIsRefused() throws {
-        let (store, _) = try make()
+        let store = make()
         store.ensureLabels(["Deep", "Review"])
         #expect(!store.renameLabel("Deep", to: "review"))
         #expect(!store.renameLabel("Deep", to: "   "))
@@ -57,7 +56,7 @@ struct BoardLabelsTests {
     }
 
     @Test func deletingTakesItOffEveryTaskAndKeepsTheTasks() throws {
-        let (store, _) = try make()
+        let store = make()
         store.ensureLabels(["Deep", "Review"])
         let a = store.addTask(title: "A", labels: ["Deep", "Review"])
         let b = store.addTask(title: "B", labels: ["deep"])

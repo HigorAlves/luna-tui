@@ -12,7 +12,7 @@ import LunaCore
 /// Every fact is handed in. Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir
 /// xcodebuild … test -only-testing:LunaTests/EngineMenuSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct EngineMenuSnapshot {
     private var choices: HarnessChoices {
         var spend = HarnessSpend()

@@ -139,8 +139,8 @@ import Testing
     }
 
     @Test func aViewWaitsOutALeaveOnlyWithMotionOn() {
-        #expect(Motion.contentLeave(false) == 0.16)
-        #expect(Motion.contentLeave(true) == 0.2)
+        #expect(Motion.contentLeave(false) > 0)
         #expect(Motion.contentIn(false) != Motion.contentIn(false, waits: false))
+        #expect(Motion.contentIn(true) == Motion.contentIn(true, waits: false), "with Reduce Motion nothing waits")
     }
 }

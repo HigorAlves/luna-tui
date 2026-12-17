@@ -15,7 +15,6 @@ struct ChatEngineTests {
     /// The reply's mood is the emote the buddy plays: each one must be a
     /// shared emote, which every buddy has.
     @Test func everyMoodIsAnEmoteEveryBuddyHas() {
-        #expect(BuddyReply.Mood.allCases.count == 8)
         for mood in BuddyReply.Mood.allCases {
             #expect(mood.emote.rawValue == mood.rawValue)
             #expect(mood.emote.isShared)
@@ -24,12 +23,13 @@ struct ChatEngineTests {
 
     // MARK: - What Apple's model is told
 
-    @Test(arguments: [BuddyID.luna, .miso, .bruk])
-    func theInstructionsNameTheBuddyAndTheUser(_ buddy: BuddyID) {
-        let text = AppleChatEngine.instructions(for: ChatPersona(buddy: buddy, userName: "Higor"))
-        #expect(text.contains("You are \(buddy.displayName)"))
-        #expect(text.contains("Higor"))
-        #expect(text.contains("No markdown"))
+    @Test func theInstructionsNameTheBuddyAndTheUser() {
+        for buddy in [BuddyID.luna, .miso, .bruk] {
+            let text = AppleChatEngine.instructions(for: ChatPersona(buddy: buddy, userName: "Higor"))
+            #expect(text.contains("You are \(buddy.displayName)"), "\(buddy)")
+            #expect(text.contains("Higor"), "\(buddy)")
+            #expect(text.contains("No markdown"), "\(buddy)")
+        }
     }
 
     /// It has no web search: it must not say it does, nor go looking.

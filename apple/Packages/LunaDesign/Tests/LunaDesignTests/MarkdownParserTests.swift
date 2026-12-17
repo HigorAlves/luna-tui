@@ -1,8 +1,6 @@
 import Testing
 import Foundation
-@testable import Luna
-import LunaCore
-import LunaDesign
+@testable import LunaDesign
 
 /// The block parser. Everything Claude writes goes through this, so a wrong
 /// rule does not error — it quietly renders structure as punctuation.

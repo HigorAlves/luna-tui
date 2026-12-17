@@ -10,7 +10,7 @@ import LunaDesign
 /// URLs, no navigation away, `pick` the only bridge); Pick sends "I picked
 /// <name>" only from Luna's own button; removed with the session for good.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.ui))
 struct LivePagesTests {
     private func temp() -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("livepages-\(UUID().uuidString)")

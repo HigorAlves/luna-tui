@@ -313,15 +313,6 @@ private func apply(_ patch: [String: WireValue], to target: [String: WireValue])
         #expect(desk.notice?.contains("changed on the Harness") == true)
     }
 
-    @Test func invalidStaysAsTypedWithItsIssues() async throws {
-        let m = Projects()
-        let desk = try await opened(m)
-        desk.edit { $0.checks = [ProjectCheck(name: "unit", run: "")] }
-        m.on("PATCH /projects/\(appID)/settings", 422, #"{"error":"invalid","message":"m","issues":[{"path":["checks",0,"run"],"message":"must not be empty"}]}"#)
-        #expect(await desk.save() == false)
-        #expect(desk.issues.first?.place == "checks › 0 › run" && desk.isDirty)
-    }
-
     @Test func advancedIsCheckedBeforeItIsSavedAndNotSavedWhenRefused() async throws {
         let m = Projects()
         let desk = try await opened(m)
@@ -467,7 +458,7 @@ private func apply(_ patch: [String: WireValue], to target: [String: WireValue])
         desk.edit { $0.setInt(999, "policy", "max_concurrent") }
         m.on("PATCH /projects/\(appID)/settings", 422, #"{"error":"invalid","message":"m","issues":[{"path":["policy","max_concurrent"],"message":"too many"}]}"#)
         #expect(await desk.save() == false)
-        #expect(desk.issues.map(\.place) == ["policy › max_concurrent"] && desk.shown.number("policy", "max_concurrent") == 999 && desk.problem == nil)
+        #expect(desk.issues.map(\.place) == ["policy › max_concurrent"] && desk.shown.number("policy", "max_concurrent") == 999 && desk.problem == nil && desk.isDirty)
         #expect(desk.notice == "Not saved: settings (the Harness refused some settings: they are marked, and what you typed stays).")
     }
 

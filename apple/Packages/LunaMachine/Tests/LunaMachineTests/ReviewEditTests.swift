@@ -114,9 +114,6 @@ import Testing
         #expect(ReviewSeverity.parse("[BLOCKER] leaks a token")?.kind == .blocker)
         #expect(ReviewSeverity.parse("[Should fix] x")?.kind == .suggestion)
         #expect(ReviewSeverity.parse("[Question] why?")?.label == "Question")
-        let body = "[Nit] keep [this] text"
-        _ = ReviewSeverity.parse(body)
-        #expect(body == "[Nit] keep [this] text")
     }
 
     @Test func aTagThatIsNotLeadingOrNotAWordIsNotATag() {

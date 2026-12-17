@@ -8,7 +8,7 @@ import LunaDesign
 
 /// Consent is Luna's: a tool shows a card, and only the click on it sends, once, exactly what it drew.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.process))
 struct ProposalDeskTests {
     private let rig = SessionToolRig()
     private let three = #"{"tickets":[{"ref":"a","title":"A","project":"Luna","labels":["agents"]},{"title":"B","dependsOn":["a"],"start":true},{"title":"C"}]}"#
@@ -82,15 +82,23 @@ struct ProposalDeskTests {
 
     /// Revised again and again, the first call's time running out doesn't answer the last one's.
     @Test func aRevisedOnesCallIsItsOwn() async throws {
-        let rig = SessionToolRig(hold: .milliseconds(400))
+        // Each call's hold is its own sleeper, so the test ends the first one's time alone.
+        let firstHold = ManualSleeper(), secondHold = ManualSleeper()
+        var holds = 0
+        let rig = SessionToolRig(hold: .milliseconds(400), sleep: { duration in
+            holds += 1
+            await (holds == 1 ? firstHold : secondHold).sleep(duration)
+        })
         try await rig.live()
         let first = Task { await rig.call("ticket_propose", three) }
         await soon { !rig.proposals.waiting.isEmpty }
         let id = rig.proposals.waiting[0].id
-        try await Task.sleep(for: .milliseconds(250))
+        await firstHold.untilWaiting(1)
         let second = Task { await rig.call("ticket_propose", #"{"replaces":"\#(id.uuidString)","tickets":[{"title":"Only"}]}"#) }
         #expect(await first.value.text.contains("took its place"))
-        try await Task.sleep(for: .milliseconds(200))
+        await secondHold.untilWaiting(1)
+        firstHold.fire()
+        for _ in 0..<50 { await Task.yield() }
         rig.proposals.refuse(id)
         #expect(await second.value.text.contains("not now") && rig.told.lines.isEmpty, "it was still waiting")
     }
@@ -134,9 +142,13 @@ struct ProposalDeskTests {
     }
 
     @Test func notNowIsTheAnswerAndALateClickIsAMessage() async throws {
-        let rig = SessionToolRig(hold: .milliseconds(30))
+        let hold = ManualSleeper()
+        let rig = SessionToolRig(hold: .milliseconds(30), sleep: { await hold.sleep($0) })
         try await rig.live()
-        let late = await rig.call("ticket_propose", three)
+        let asking = Task { await rig.call("ticket_propose", three) }
+        await hold.untilWaiting(1)
+        hold.fire()
+        let late = await asking.value
         #expect(late.text.contains("Still waiting on the user") && rig.proposals.waiting.count == 1)
         let id = rig.proposals.waiting[0].id
         #expect(await rig.call("proposal_status").text.contains("waiting on the user"))

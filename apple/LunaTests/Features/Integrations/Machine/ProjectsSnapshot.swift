@@ -30,7 +30,7 @@ struct ProjectsWordsTests {
 /// Renders Settings → Machine → Projects, its Add sheet and each tab of a project's modal, light and dark.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/ProjectsSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct ProjectsSnapshot {
     let machine = FakeMachine()
     var client: MachineClient { MachineClient(transport: machine, tokenPath: "/nowhere", token: { "t" }) }

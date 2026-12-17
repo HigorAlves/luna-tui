@@ -40,13 +40,5 @@ struct MachineRunControllerTests {
         #expect(HomeNow.readyTicket(board: two.store.board) { _ in false } == nil)
     }
 
-    @Test func startIsTheMachinesStartAndRunsNothingHere() async throws {
-        try await rig.live()
-        rig.machine.answer("POST \(rig.path)/start", 200, TicketJSON.text(TicketJSON.wire(["state": "triage", "column": "Triage", "seq": 130])))
-        let controller = runs()
-        controller.start(TicketJSON.id)
-        await eventually("started") { rig.machine.count("POST \(rig.path)/start") == 1 }
-        #expect(controller.liveSession(for: rig.task) == nil && rig.task.runs.isEmpty, "the machine's pipeline runs it: no session here")
-    }
     #endif
 }

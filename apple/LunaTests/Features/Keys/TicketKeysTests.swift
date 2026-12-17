@@ -114,4 +114,18 @@ struct TicketKeysTests {
         guard case .off(_, let why) = Self.board(TicketKeyFacts(ticket: Self.ticket("implementing"))).resolve(KeyInput(KeyStroke("X"))) else { Issue.record("on"); return }
         #expect(why == "not now")
     }
+
+    @MainActor @Test func returnOpensTheTicketAndIsOffWithNoTicket() {
+        let on = BoardKeySurface.Facts(ticket: TicketKeyFacts(ticket: BoardMachineFacts(ticketId: "t", state: "draft", words: "d"), onBoard: true))
+        for (facts, wanted) in [(on, true), (BoardKeySurface.Facts(), false)] {
+            let rows = KeySource([.surface(BoardKeySurface.self, facts: { facts }, run: { _, _ in })]).table.rows
+            let open = rows.first { BoardKeySurface.action(of: $0.id) == .open }
+            #expect(open?.isOn == wanted && open?.keycap == "↩")
+        }
+    }
+
+    @MainActor @Test func escClosesTheTicketAndTheTicketsOwnKeysBackOut() {
+        let rows = KeySource([.surface(TicketPageKeys.self, facts: { TicketPageKeys.Facts() }, run: { _, _ in })]).table.rows
+        #expect(rows.contains { TicketPageKeys.action(of: $0.id) == .close && $0.keycap == "esc" && $0.isOn })
+    }
 }

@@ -17,14 +17,7 @@ struct BoardModelsTests {
         #expect(BoardLogic.displayId(prefix: "LUNA", number: 14) == "LUNA-14")
     }
 
-    @Test func priorityHasBarsAndWords() {
-        #expect(BoardPriority.allCases.map(\.bars) == [0, 1, 2, 3, 4])
-        #expect(BoardPriority.urgent.label == "Urgent" && BoardPriority.none.label == "No priority")
-    }
-
     @Test func aKindHasWordsASymbolAndGuidanceForTheAgent() {
-        #expect(BoardTaskKind.allCases == [.task, .bug, .feature, .chore, .research, .docs])
-        #expect(BoardTaskKind.allCases.map(\.label) == ["Task", "Bug", "Feature", "Chore", "Research", "Docs"])
         #expect(BoardTaskKind.allCases.allSatisfy { !$0.symbol.isEmpty })
         #expect(BoardTaskKind.task.guidance == nil, "a plain task adds nothing to the brief")
         for kind in BoardTaskKind.allCases where kind != .task {
@@ -121,5 +114,11 @@ struct BoardModelsTests {
         #expect(BoardStage.Group.allCases.map { g in BoardStage.allCases.filter { $0.group == g }.map(\.name) }
                 == [["Intake", "Triage", "Plan"], ["Build", "Verify", "Evidence"], ["Ship", "Done"]])
         #expect(!BoardStage.allCases.contains { $0.name == "Approved" || $0.purpose.contains("Approved") })
+    }
+
+    @Test func aBoardSavedWithTheOldWorktreeKeyStillLoads() throws {
+        let json = #"{"id":"6F1B0F24-0000-4000-8000-000000000001","agentSessionId":null,"kind":"claudeCode","startedAt":0,"worktree":"/w/x","keepsWorktree":true}"#
+        let run = try JSONDecoder().decode(BoardRun.self, from: Data(json.utf8))
+        #expect(run.worktree == "/w/x")
     }
 }

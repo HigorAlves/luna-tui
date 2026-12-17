@@ -218,8 +218,7 @@ struct BoardNavigatorRitualTests {
 @MainActor
 struct RitualMovesTests {
     private func make() -> BoardStore {
-        let luna = try! LunaStore(mode: .local(.testHost), inMemory: true)
-        return BoardStore(folders: ProjectFolders(defaults: nil), now: { Date() })
+        BoardStore(folders: ProjectFolders(defaults: nil), now: { Date() })
     }
 
     @Test func movingOnToWhereACardAlreadyIsChangesNothing() {

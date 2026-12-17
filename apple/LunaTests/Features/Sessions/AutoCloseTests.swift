@@ -8,7 +8,7 @@ import LunaDesign
 /// Close when it finishes; close empty sessions (Labs: Session tools). Safe
 /// because Close means Previous: nothing is deleted, nothing closes while it
 /// works or waits on you.
-@Suite @MainActor struct AutoCloseTests {
+@Suite(.tags(.process)) @MainActor struct AutoCloseTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func session(_ folder: String = "/w/luna", messages: Int = 1, status: AgentStatus = .idle) -> AgentSession {
@@ -55,9 +55,7 @@ import LunaDesign
     }
 
     @Test func offByDefault() {
-        let name = "AutoCloseTests.\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: name)!
-        d.removePersistentDomain(forName: name)
+        let d = TestTemporaries().defaults()
         #expect(!SessionsSettings.closesEmptySessions(in: d))
         d.set(true, forKey: SessionsSettings.closeEmptyKey)
         #expect(SessionsSettings.closesEmptySessions(in: d))
@@ -78,7 +76,7 @@ import LunaDesign
         fake.feed.yield(.message("done"))
         fake.feed.yield(.turnEnded(TurnSummary()))
         // Wait for the close itself, not a fixed time: under a full parallel run the 50 ms delay can land late.
-        for _ in 0..<60 where !store.sessions.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
+        await soon { store.sessions.isEmpty }
         #expect(store.sessions.isEmpty)
         #expect(store.previous.map(\.id) == [id], "closed to Previous, never deleted")
     }

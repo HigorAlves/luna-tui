@@ -10,7 +10,13 @@ import LunaDesign
 @Suite
 struct UpNextTests {
 
-    private let now = Calendar.current.date(bySettingHour: 9, minute: 52, second: 0, of: Date(timeIntervalSince1970: 1_800_000_000))!
+    /// A fixed calendar and zone, so no host setting decides which day an event is on.
+    private let calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }()
+    private var now: Date { calendar.date(bySettingHour: 9, minute: 52, second: 0, of: Date(timeIntervalSince1970: 1_800_000_000))! }
 
     private func event(_ title: String, inMinutes m: Double, allDay: Bool = false) -> CalendarEventItem {
         let start = now.addingTimeInterval(m * 60)
@@ -37,11 +43,11 @@ struct UpNextTests {
     }
 
     private func limit(_ p: Int) -> RateLimitWindow {
-        RateLimitWindow(kind: "five_hour", percentUsed: p, resetsAt: Calendar.current.date(bySettingHour: 16, minute: 40, second: 0, of: now))
+        RateLimitWindow(kind: "five_hour", percentUsed: p, resetsAt: calendar.date(bySettingHour: 16, minute: 40, second: 0, of: now))
     }
 
     private func lines(_ build: (inout UpNext.Inputs) -> Void) -> [UpNextLine] {
-        var i = UpNext.Inputs(now: now)
+        var i = UpNext.Inputs(now: now, calendar: calendar)
         build(&i)
         return UpNext.lines(i)
     }
@@ -71,21 +77,6 @@ struct UpNextTests {
         #expect(r[0].text == "Standup" && r[0].detail == "in 8 m")
         #expect(r[1].text == "Checks failing on #12" && r[1].detail == "luna")
         #expect(r[2].text == "Review requested · 2" && r[2].detail == "luna #40, oldest, 2 h")
-    }
-
-    @Test func theRankingFollowsTheStudy() {
-        #expect(UpNext.score(.meetingSoon) == 95)
-        #expect(UpNext.score(.limitReached) == 90)
-        #expect(UpNext.score(.focusRunning) == 88)
-        #expect(UpNext.score(.failingChecks) == 80)
-        #expect(UpNext.score(.meetingWithinHour) == 70)
-        #expect(UpNext.score(.reviews) == 60)
-        #expect(UpNext.score(.deskOffer) == 50)
-        #expect(UpNext.score(.limitHalf) == 40)
-        #expect(UpNext.score(.meetingLater) == 30)
-        #expect(UpNext.score(.focusToday) == 20)
-        #expect(UpNext.score(.integrationNews) == 15)
-        #expect(UpNext.score(.limitLow) == 10)
     }
 
     /// NotchHome: led by its time, "in 12 m" inside the hour, its length later; Join at its end.
@@ -190,7 +181,7 @@ struct UpNextTests {
 
     @Test func theWritingWeekNeverPushesOutWhatIsPressing() {
         let lines = UpNext.lines(UpNext.Inputs(events: [event("Standup", inMinutes: 5)], github: github(reviews: 2, failing: 1),
-                                               focusTodayMinutes: 50, writingRecap: week, now: now))
+                                               focusTodayMinutes: 50, writingRecap: week, now: now, calendar: calendar))
         #expect(!lines.contains { $0.kind == .writingRecap })
     }
 

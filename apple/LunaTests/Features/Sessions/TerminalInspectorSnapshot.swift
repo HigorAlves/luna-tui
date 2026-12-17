@@ -9,7 +9,7 @@ import LunaCore
 /// Renders a terminal session's inspector, each tab, light and dark, hosted in
 /// a window like AgentInspectorSnapshot. Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=…`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct TerminalInspectorSnapshot {
     @Test func renderEveryTab() throws {
         let dir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"]!)

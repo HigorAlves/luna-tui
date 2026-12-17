@@ -126,6 +126,7 @@ struct ModBridgeReplyTests {
 
 /// Commands travel from the notch to a session by long-poll: the mod asks,
 /// and Luna answers when it has something or the wait runs out.
+@Suite(.tags(.process))
 struct ModCommandQueueTests {
     /// Claude Code waits for the mod's in-flight poll before it takes the next
     /// queued prompt (stream-json input, 2.1.287: 6–23 s with a 25 s hold,
@@ -199,7 +200,7 @@ struct ModCommandQueueTests {
 
 /// Which sessions the notch can reach, and when a silent one is gone.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct SessionLifecycleTests {
 
     private func reset() {
@@ -288,7 +289,7 @@ struct SocketPathTests {
 /// What only the mod can report: figures Claude Code measures itself, and
 /// messages Claude sends to the notch on purpose.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct ModEventTests {
 
     private func reset() {
@@ -411,7 +412,7 @@ struct AttachmentPromptTests {
 
 /// A dropped file goes to the session the user is most likely talking to.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct DropTargetTests {
     private func reset() { IslandState.shared.tasks.removeAll { $0.id.hasPrefix("claude_") } }
 

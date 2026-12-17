@@ -91,14 +91,4 @@ struct RequestModelTests {
         #expect(RequestModels.pick(engine: .claude, claudeOnKey: false, appleReady: true) is AppleRequestModel)
         #expect(RequestModels.pick(engine: .claude, claudeOnKey: false, appleReady: false) == nil)
     }
-
-    @Test func aFakeCanUnderstand() async throws {
-        final class Fake: RequestModel {
-            func understand(_ utterance: String, vocabulary: RequestVocabulary) async throws -> LunaRequest {
-                LunaRequest(intent: .question)
-            }
-        }
-        let model: RequestModel = Fake()
-        #expect(try await model.understand("hi", vocabulary: vocabulary).intent == .question)
-    }
 }

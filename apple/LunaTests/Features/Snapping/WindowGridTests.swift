@@ -25,11 +25,6 @@ struct WindowGridTests {
 
     // MARK: - The grid itself
 
-    @Test func theGridIsMagnetsTwentyFourByTwelve() {
-        #expect(WindowGrid.columns == 24)
-        #expect(WindowGrid.rows == 12)
-    }
-
     @Test func aFullFrameIsTheWholeBounds() {
         #expect(rect(0, 0, 24, 12) == screen)
     }

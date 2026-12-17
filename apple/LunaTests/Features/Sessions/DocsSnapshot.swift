@@ -11,7 +11,7 @@ import LunaCore
 /// next version", the plan card), light and dark. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test …`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct DocsSnapshot {
     static let plans = NSHomeDirectory() + "/.claude/plans/hook-timeout.md"
     static let v1 = """

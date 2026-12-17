@@ -9,16 +9,10 @@ struct ProjectAddTests {
         RepoDiscovery.Repo(path: "/Users/me/Developer/\(name)", name: name, group: nil, remote: remote, branch: "main", changed: nil)
     }
 
-    @Test func aFolderIsAddedByItsGitHubRemote() {
-        #expect(ProjectAddSheet.pick(repo("discover", remote: "acme/discover"), projects: []) == .add("acme/discover"))
-    }
-
-    @Test func oneAlreadyAProjectIsMarkedNotAddedAgain() {
-        #expect(ProjectAddSheet.pick(repo("luna", remote: "HigorAlves/luna-notch"), projects: ["higoralves/LUNA-NOTCH"]) == .project("HigorAlves/luna-notch"))
-    }
-
-    @Test func aFolderWithNoGitHubRemoteCantBeOne() {
-        #expect(ProjectAddSheet.pick(repo("scratch", remote: nil), projects: []) == .noRemote)
+    @Test func pickAddsMarksOrRefusesAFolder() {
+        #expect(ProjectAddSheet.pick(repo("discover", remote: "acme/discover"), projects: []) == .add("acme/discover"), "a folder is added by its GitHub remote")
+        #expect(ProjectAddSheet.pick(repo("luna", remote: "HigorAlves/luna-notch"), projects: ["higoralves/LUNA-NOTCH"]) == .project("HigorAlves/luna-notch"), "one already a project is marked, not added again")
+        #expect(ProjectAddSheet.pick(repo("scratch", remote: nil), projects: []) == .noRemote, "a folder with no GitHub remote can't be one")
     }
 
     @Test func theTypedLinkWinsOverThePick() {

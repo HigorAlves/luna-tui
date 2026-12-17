@@ -10,7 +10,7 @@ import LunaCore
 /// docs/design/plan/plan-page.html, light and dark. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test -only-testing:LunaTests/BoardSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct BoardSnapshot {
     /// A Tuesday like the study's: a project with a folder, a ticket waiting, today's timeboxes.
     private func seed() -> BoardStore {

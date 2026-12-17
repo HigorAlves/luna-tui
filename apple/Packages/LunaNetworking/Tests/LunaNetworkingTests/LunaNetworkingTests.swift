@@ -107,8 +107,11 @@ final class Sleeps: @unchecked Sendable {
     }
 
     @Test func transportErrorsPropagateAndAreLoggedAsStatusZero() async {
+        final class Box: @unchecked Sendable { var entries: [HTTPLog.Entry] = [] }
+        let box = Box()
         let fake = FakeTransport([.drop(.notConnectedToInternet)])
-        await #expect(throws: URLError.self) { _ = try await HTTPClient(transport: fake).send(.get("https://x.test/")) }
+        await #expect(throws: URLError.self) { _ = try await HTTPClient(transport: fake, log: HTTPLog { box.entries.append($0) }).send(.get("https://x.test/")) }
+        #expect(box.entries.map(\.status) == [0])
     }
 }
 

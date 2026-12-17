@@ -6,14 +6,11 @@ import LunaDesign
 @testable import BuddyEngine
 
 /// The buddy the user picked and how it shows state, as stored. Tested
-/// through a throwaway `UserDefaults` suite, never the real one.
+/// through in-memory defaults, never the real ones.
 struct BuddySettingsTests {
 
     private func scratchDefaults() -> UserDefaults {
-        let name = "BuddySettingsTests.\(UUID().uuidString)"
-        let ud = UserDefaults(suiteName: name)!
-        ud.removePersistentDomain(forName: name)
-        return ud
+        MemoryDefaults()
     }
 
     @Test func theRosterIsTwelveBuddiesInTheStudyOrder() {

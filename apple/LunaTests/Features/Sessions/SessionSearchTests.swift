@@ -114,9 +114,11 @@ import LunaDesign
     }
 
     @Test func nothingLeavesTheMac() throws {
-        let file = try #require(try LunaSources.all().first { $0.name == "SessionSearch.swift" })
+        let source = try #require(LunaSources.urls(containing: "/SessionSearch.swift").first)
+        let code = try String(contentsOf: source, encoding: .utf8).components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
         for needle in ["URLSession", "URLRequest", "Process(", "HookServer.shared.send"] {
-            #expect(!file.contains(needle), "\(needle)")
+            #expect(!code.contains { $0.contains(needle) }, "\(needle)")
         }
     }
 }

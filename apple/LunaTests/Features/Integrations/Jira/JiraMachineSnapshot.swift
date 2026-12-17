@@ -11,7 +11,7 @@ import LunaCore
 /// JiraImport, JiraSettings, JiraAddSite): two sites, one whose token ends soon. Nothing is asked of a network. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/JiraMachineSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct JiraMachineSnapshot {
     typealias F = JiraFixture
     private let acme = "acme.atlassian.net", home = "higoralves.atlassian.net"

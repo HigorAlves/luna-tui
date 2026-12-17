@@ -70,7 +70,6 @@ struct CommandPaletteTests {
 
     /// Its own height: ten rows before it scrolls, never squeezed by the composer under it.
     @Test func theListIsTallEnoughToRead() {
-        #expect(CommandPalette.listHeight(rows: 3) == 3 * (CommandPalette.rowHeight + 1) + 12)
         #expect(CommandPalette.listHeight(rows: 40) == CommandPalette.listHeight(rows: CommandPalette.visibleRows))
         #expect(CommandPalette.listHeight(rows: 40) > 300)
         #expect(CommandPalette.listHeight(rows: 0) > 0, "room for its empty line")

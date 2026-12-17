@@ -7,7 +7,7 @@ import LunaRuntime
 
 /// The next turn's process, started early and waiting: adopted only when
 /// everything on its command line still holds (PandaCode's `warm.rs`).
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.process))
 struct ClaudeWarmPoolTests {
     private final class Owner {}
 
@@ -79,7 +79,7 @@ struct ClaudeWarmPoolTests {
     }
 
     @Test func theSettingCanTurnItOff() async throws {
-        let defaults = try #require(UserDefaults(suiteName: "luna-warm-\(UUID())"))
+        let defaults = TestTemporaries().defaults()
         #expect(ClaudeWarmPool.isOn(defaults), "on unless turned off")
         defaults.set(false, forKey: ClaudeWarmPool.settingKey)
         #expect(!ClaudeWarmPool.isOn(defaults))

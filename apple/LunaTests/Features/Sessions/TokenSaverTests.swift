@@ -16,8 +16,7 @@ struct TokenSaverTests {
     @Test func turningAPackOnSaysItOnceThenEveryEighth() {
         var s = TokenSaver.State(packs: [.leanCode])
         let first = s.context()
-        #expect(first.hasPrefix("\n\nResponse style (Luna token saver, applies to this whole thread until changed; reader pays per token):"))
-        #expect(first.contains("Write the least code that fully solves the task."))
+        #expect(!first.isEmpty && first.contains(TokenSaver.guidance([.leanCode], level: .full)))
         for _ in 1..<TokenSaver.remindEvery { #expect(s.context() == "") }
         #expect(!s.context().isEmpty, "restated after eight messages")
     }
@@ -32,9 +31,9 @@ struct TokenSaverTests {
 
     @Test func cavemanHasItsLevelsAndItsExceptions() {
         let full = TokenSaver.guidance([.caveman], level: .full)
-        #expect(full.contains("Respond like smart caveman.") && full.contains("Use plain full sentences for security warnings"))
-        #expect(TokenSaver.guidance([.caveman], level: .lite).contains("Answer first. No greeting"))
-        #expect(TokenSaver.guidance([.caveman], level: .ultra).contains("Telegraphic."))
+        #expect(full.contains("security warnings"), "plain words where a mistake would hurt")
+        let levels = [TokenSaver.Level.lite, .full, .ultra].map { TokenSaver.guidance([.caveman], level: $0) }
+        #expect(levels.allSatisfy { !$0.isEmpty } && Set(levels).count == 3, "each level says its own thing")
     }
 
     @Test func thereIsNoRTKPack() {

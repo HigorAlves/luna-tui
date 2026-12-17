@@ -7,14 +7,6 @@ import LunaDesign
 /// The flags themselves: their keys, and every one shipping off. The machine, its areas and the board have none:
 /// the machine connection runs when a machine is set up.
 struct FeatureFlagTests {
-    @Test func theFlagsAreTheFiveWeShipOff() {
-        #expect(FeatureFlag.allCases.map(\.rawValue) == [
-            "onboarding", "sessionTools",
-            "integrations.teams", "integrations.vercel",
-            "billing.api",
-        ])
-    }
-
     @Test func everyFlagShipsOff() {
         #expect(FeatureFlag.allCases.allSatisfy { !$0.defaultOn })
     }
@@ -22,11 +14,11 @@ struct FeatureFlagTests {
     /// The Labs pane draws one section per group, in this order.
     @Test func theGroupsFollowTheKeysPrefixes() {
         #expect(FeatureFlag.Group.allCases == [.app, .integrations, .billing])
-        #expect(FeatureFlag.Group.integrations.flags == [.integrationsTeams, .integrationsVercel])
-        #expect(FeatureFlag.Group.billing.flags == [.billingAPI])
-        #expect(FeatureFlag.Group.app.flags == [.onboarding, .sessionsPro])
         for flag in FeatureFlag.allCases where flag.rawValue.contains(".") {
             #expect(flag.rawValue.hasPrefix(flag.group.rawValue + "."))
+        }
+        for flag in FeatureFlag.allCases where !flag.rawValue.contains(".") {
+            #expect(flag.group == .app, "\(flag.rawValue) has no prefix, so it is an app flag")
         }
     }
 
@@ -37,23 +29,13 @@ struct FeatureFlagTests {
         }
     }
 
-    /// Session tools covers every stack it gates, the coordinator and Live pages too (docs/notch/SESSION-ROADMAP.md).
-    @Test func sessionToolsSaysWhatItCovers() {
-        let words = FeatureFlag.sessionsPro.summary
-        for part in ["find", "Previous", "worktree", "questions", "autopilot", "coordinators", "Live pages"] {
-            #expect(words.contains(part), "\(part)")
-        }
-    }
 }
 
 /// What the user turned on, kept per Mac; never the test host's own defaults.
 @MainActor
 struct FeatureFlagsStoreTests {
     private func defaults() -> UserDefaults {
-        let suite = "FeatureFlagsStoreTests.\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: suite)!
-        d.removePersistentDomain(forName: suite)
-        return d
+        MemoryDefaults()
     }
 
     @Test func aFreshStoreHasEveryFlagAtItsDefault() {

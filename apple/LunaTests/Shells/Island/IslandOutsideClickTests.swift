@@ -29,12 +29,12 @@ struct IslandOutsideClickTests {
 
     /// Home and every tab, Settings, the cards, Fill, the shelf, Writing,
     /// capture: a glance, put away by a click elsewhere.
-    @Test(arguments: [IslandView.overview, .empty, .inbox, .inboxZero, .plan, .claude, .session, .pomodoro,
-                      .prompt, .conversation, .settings, .finished, .error, .note, .sessionDone, .confused,
-                      .integration, .askDone, .ask, .snapFill, .parked, .snapping, .write, .coach, .speak,
-                      .capture, .upload, .scene])
-    func aPressOffTheOpenIslandClosesIt(_ view: IslandView) {
-        #expect(closes(view: view))
+    @Test func aPressOffTheOpenIslandClosesIt() {
+        let views: [IslandView] = [.overview, .empty, .inbox, .inboxZero, .plan, .claude, .session, .pomodoro,
+                                   .prompt, .conversation, .settings, .finished, .error, .note, .sessionDone, .confused,
+                                   .integration, .askDone, .ask, .snapFill, .parked, .snapping, .write, .coach, .speak,
+                                   .capture, .upload, .scene]
+        for view in views { #expect(closes(view: view), "\(view)") }
     }
 
     /// The Inbox with an approval up closes like any tab: closing answers
@@ -169,9 +169,8 @@ struct IslandOutsideClickTests {
 
     /// A dropped file waiting on the user, going up, or an email to send:
     /// they hold the user's file, so they stay.
-    @Test(arguments: [IslandView.choose, .uploading, .mail])
-    func aDroppedFileWaitingOrGoingUpStays(_ view: IslandView) {
-        #expect(!closes(view: view))
+    @Test func aDroppedFileWaitingOrGoingUpStays() {
+        for view in [IslandView.choose, .uploading, .mail] { #expect(!closes(view: view), "\(view)") }
     }
 
     @Test func aFileDraggedOverStays() {

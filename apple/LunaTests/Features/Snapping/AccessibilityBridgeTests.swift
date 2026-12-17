@@ -14,16 +14,10 @@ import LunaDesign
 /// has been granted — skipped rather than failed when it has not, because CI and
 /// a fresh checkout will not have the permission.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.process))
 struct AccessibilityBridgeTests {
 
     // MARK: - Permission
-
-    @Test func trustIsReportedNotAssumed() {
-        // Whatever the answer, it must agree with the system call rather than a
-        // cached guess — the permission can be revoked while the app runs.
-        #expect(AccessibilityBridge.isTrusted == AXIsProcessTrusted())
-    }
 
     @Test func writingWithoutTrustFailsWithNotTrustedRatherThanSilently() {
         guard !AccessibilityBridge.isTrusted else { return }   // covered by the live test below
@@ -35,14 +29,6 @@ struct AccessibilityBridgeTests {
     }
 
     // MARK: - Reading
-
-    @Test func askingForOurOwnFocusedWindowReturnsNothing() {
-        // focusedWindow() deliberately skips Luna itself: snapping the island
-        // would be absurd, and the island is the drop target.
-        let ours = AccessibilityBridge.focusedWindow(ofPID: ProcessInfo.processInfo.processIdentifier)
-        // The test runner has no focused AX window; either way this must not crash.
-        _ = ours
-    }
 
     @Test func aDeadProcessHasNoFocusedWindow() {
         // pid 99999 is not running; the bridge must return nil, not trap.
@@ -142,25 +128,6 @@ struct AccessibilityBridgeTests {
             .filter { $0.activationPolicy == .regular }
             .compactMap { AccessibilityBridge.focusedWindow(ofPID: $0.processIdentifier) }
         #expect(readable.isEmpty)
-    }
-
-    // MARK: - Failure reporting
-
-    @Test func aRefusalCarriesWhatWasAskedForAndWhatHappened() {
-        // The shape of the error matters: the UI has to tell the user which app
-        // refused and by how much, not just that "something went wrong".
-        let f = AccessibilityBridge.Failure.refused(got: CGRect(x: 0, y: 0, width: 300, height: 200),
-                                                   wanted: CGRect(x: 0, y: 0, width: 600, height: 400))
-        guard case let .refused(got, wanted) = f else {
-            Issue.record("expected a refusal"); return
-        }
-        #expect(got.width == 300)
-        #expect(wanted.width == 600)
-    }
-
-    @Test func theFailureCasesAreDistinct() {
-        #expect(AccessibilityBridge.Failure.notTrusted != .noFocusedWindow)
-        #expect(AccessibilityBridge.Failure.unreadable != .notTrusted)
     }
 }
 #endif

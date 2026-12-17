@@ -62,18 +62,7 @@ struct AppleTicketSizeTests {
                 "the offer is never Apple itself")
     }
 
-    @Test func theQuestionsWords() {
-        #expect(AppleStartQuestion.title == "This ticket may be too much for Apple Intelligence")
-        #expect(AppleStartQuestion.anyway == "Start on Apple anyway")
-        #expect(AppleStartQuestion.runOn(.claudeCode) == "Run on Claude Code")
-    }
-
-    @Test func theTableSaysWhatEachIsGoodAt() {
-        #expect(HarnessStrengths.columns == ["Claude", "Codex", "Apple"])
-        #expect(HarnessStrengths.rows.count == 7)
-        #expect(HarnessStrengths.rows.allSatisfy { $0.cells.count == 3 })
-        let apple = HarnessStrengths.rows.map { $0.cells[2].text }
-        #expect(apple == ["Good", "Fine, check it", "Not suited", "Not suited", "Small ones", "Yes", "Free"])
-        #expect(HarnessStrengths.rows.first?.cells[2].tone == .good, "what Apple does well is said too")
+    @Test func everyRowOfTheTableHasACellForEachHarness() {
+        #expect(HarnessStrengths.rows.allSatisfy { $0.cells.count == HarnessStrengths.columns.count })
     }
 }

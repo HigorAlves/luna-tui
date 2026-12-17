@@ -9,7 +9,7 @@ import LunaDesign
 
 /// The session tools while the Luna machine keeps the tickets: one list, read freely, its own ticket asked at each call.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.process))
 struct MachineSessionToolsTests {
     private let rig = SessionToolRig()
     private func names(_ tools: [[String: Any]]) -> [String] { tools.compactMap { $0["name"] as? String } }

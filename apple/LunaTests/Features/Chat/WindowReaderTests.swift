@@ -107,7 +107,7 @@ struct WindowReaderTests {
         }
     }
 
-    @Test func aRefusalIsSaidUnderTheChipAndANewChatClearsIt() {
+    @Test(.tags(.ui)) func aRefusalIsSaidUnderTheChipAndANewChatClearsIt() {
         let state = IslandState.shared
         let saved = (state.windowTextNote, state.promptContext)
         defer { (state.windowTextNote, state.promptContext) = saved }

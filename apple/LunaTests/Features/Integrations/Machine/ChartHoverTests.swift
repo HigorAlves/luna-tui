@@ -14,12 +14,6 @@ import LunaMachine
     @Test func aDayIsTheUTCDayInAnyTimeZone() {
         let late = utc(2026, 3, 5, 23), early = utc(2026, 3, 5, 1)
         #expect(ChartHover.start(of: late) == utc(2026, 3, 5) && ChartHover.start(of: early) == utc(2026, 3, 5))
-        for zone in ["America/Sao_Paulo", "Pacific/Auckland", "UTC"] {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = TimeZone(identifier: zone)!
-            // What a Chart bins by when it is not told: it moves with the zone, ours doesn't.
-            if zone != "UTC" { #expect(calendar.startOfDay(for: early) != utc(2026, 3, 5), "the fault this replaces, in \(zone)") }
-        }
         #expect(ChartHover.middle(of: utc(2026, 3, 5)) == utc(2026, 3, 5, 12))
     }
 
@@ -74,7 +68,7 @@ import LunaMachine
         #expect(ChartHover.day(atX: 10, width: 0, domain: domain, days: week) == nil && ChartHover.day(atX: 10, width: 700, domain: domain, days: []) == nil)
     }
 
-    @Test func theSameDayIsFoundInAnyTimeZone() {
+    @Test(.tags(.serial)) func theSameDayIsFoundInAnyTimeZone() {
         let domain = ChartHover.xDomain(days: week)
         let before = ChartHover.day(atX: 350, width: 700, domain: domain, days: week)
         for zone in ["America/Sao_Paulo", "Asia/Tokyo"] {

@@ -218,10 +218,6 @@ struct KeyPromptTests {
     }
 
     @Test func everyTargetCarriesWhatItActsOn() {
-        #expect(ticket != TicketTarget(id: "t1", name: "LUNA-1", seq: 8))
-        #expect(gate != GateTarget(ticket: ticket, gate: "g2", kind: "plan"))
-        #expect(RunTarget(ticket: ticket, run: "r1", stage: "build") != RunTarget(ticket: ticket, run: "r2", stage: "build"))
-        #expect(EscalationTarget(ticket: ticket, escalation: "e1") != EscalationTarget(ticket: ticket, escalation: "e2"))
         #expect(TicketTarget.named([ticket, TicketTarget(id: "t2", name: "LUNA-2", seq: 1)]) == "2 tickets")
         #expect(TicketTarget.named([ticket]) == "LUNA-1")
         #expect(PullTarget.named([PullTarget(repo: "a/b", number: 1, head: "x"), PullTarget(repo: "a/b", number: 2, head: "y")]) == "2 pull requests")

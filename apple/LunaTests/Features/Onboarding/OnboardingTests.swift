@@ -78,7 +78,7 @@ import LunaDesign
 
     @Test func onlyWhatLunaUsesIsAsked() {
         // Luna posts no notifications and records no screen: neither is a row.
-        #expect(OnboardingPermission.allCases.map(\.title) == ["Accessibility", "Calendar", "Microphone & Speech"])
+        #expect(OnboardingPermission.allCases == [.accessibility, .calendar, .microphone])
     }
 
     @Test func theOnboardingFlagIsOffUntilShipped() {
@@ -125,7 +125,6 @@ import LunaDesign
 struct DoneStepTests {
     @Test func setUpLaterHasNoDuplicates() {
         #expect(Set(DoneStep.setUpLater).count == DoneStep.setUpLater.count)
-        #expect(DoneStep.setUpLater == [.machine, .teams])
     }
 }
 #endif

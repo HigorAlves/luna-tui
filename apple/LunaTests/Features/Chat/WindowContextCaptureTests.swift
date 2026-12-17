@@ -14,7 +14,7 @@ import LunaDesign
 /// These drive `attachContext` with a capture of their own: the real one
 /// would question whatever app the person running the tests has in front.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct WindowContextCaptureTests {
 
     private let safari = PromptContext.window(appName: "Safari", title: "Luna", url: "https://example.com")

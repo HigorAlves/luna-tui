@@ -4,6 +4,12 @@ import Testing
 
 /// What a session proposes: read and refused in words, shown as it would be sent, sent once.
 struct SessionProposalTests {
+    /// One fixed calendar, so a host's calendar or zone cannot move the day a due date reads as.
+    private static let utc: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }()
     private let names = ProposalNames(projects: [.init(id: "p1", name: "Luna", prefix: "LUNA", repo: "github.com/acme/app"), .init(id: "p2", name: "Bia", prefix: "BIA", repo: nil)],
                                       labels: ["agents": "l1"], own: "p1")
 
@@ -39,8 +45,8 @@ struct SessionProposalTests {
             #expect(refusal(#"{"tickets":[{"title":"a","due":"\#(bad)"}]}"#)?.contains("due is a day") == true, "\(bad)")
         }
         let rows = try read(#"{"tickets":[{"title":"a","due":"2028-02-29"}]}"#).get()
-        let sent = try #require(MachineDate.read(ProposalContent.batch(rows).tickets[0].draft.dueAt))
-        #expect(Calendar.current.dateComponents([.year, .month, .day], from: sent) == DateComponents(year: 2028, month: 2, day: 29))
+        let sent = try #require(MachineDate.read(ProposalContent.batch(rows, calendar: Self.utc).tickets[0].draft.dueAt))
+        #expect(Self.utc.dateComponents([.year, .month, .day], from: sent) == DateComponents(year: 2028, month: 2, day: 29))
     }
 
     /// Text is never cut, and nothing hidden is in it: what is drawn is what goes.
@@ -53,11 +59,11 @@ struct SessionProposalTests {
 
     @Test func aBatchIsTheSessionsAndItsKeysAreItsRefs() throws {
         let rows = try read(#"{"tickets":[{"ref":"a","title":"A","due":"2026-12-24"},{"title":"B","dependsOn":["a"],"start":true}]}"#).get()
-        let batch = ProposalContent.batch(rows)
+        let batch = ProposalContent.batch(rows, calendar: Self.utc)
         #expect(batch.tickets.map(\.ref) == rows.map(\.key) && batch.tickets.map(\.idempotencyKey) == rows.map(\.key))
         #expect(batch.tickets[0].draft.source == .luna(.session), "the clocks never answer it")
         #expect(batch.tickets[0].draft.start == nil && batch.tickets[1].draft.start == true && batch.tickets[1].dependsOnRefs == [rows[0].key])
-        #expect(MachineDate.read(batch.tickets[0].draft.dueAt).map { Calendar.current.component(.day, from: $0) } == 24)
+        #expect(MachineDate.read(batch.tickets[0].draft.dueAt).map { Self.utc.component(.day, from: $0) } == 24)
     }
 
     // MARK: The book

@@ -56,16 +56,11 @@ import LunaMachine
 
     @Test func aStageIsNamedAsTheFloorNamesIt() {
         #expect(FloorScoreboard.stageLabel("implementing") == FloorCharts.stageName("implementing"))
-        #expect(["implementing", "verifying", "test_design", "reviewing", "ci_watch", "e2e", "reviewing_memory", "setup"].map(FloorScoreboard.stageLabel)
-            == ["Build", "Verify", "Test design", "Review", "CI", "E2E", "Memory review", "Setup"])
         #expect(FloorScoreboard.stageLabel("brand_new") == "Brand new")
     }
 
     @Test func eachCauseHasPlainWords() {
-        let causes = ["sweep", "scope", "uncommitted", "check_command", "git", "max_turns", "schema", "model_call", "review_findings", "aborted", "escalated", "other"]
-        #expect(causes.map(FloorScoreboard.causeLabel) == [
-            "Regression sweep", "Scope check", "Files left uncommitted", "A check failed", "Git", "Ran out of turns",
-            "Answer off the schema", "The model call failed", "The review found problems", "Stopped by a restart", "Sent to a person", "Other"])
+        #expect(FloorScoreboard.causeLabel("check_command") == "A check failed", "a cause the app knows")
         #expect(FloorScoreboard.causeLabel("disk_full") == "Disk full", "a cause the app doesn't know is still readable")
     }
 

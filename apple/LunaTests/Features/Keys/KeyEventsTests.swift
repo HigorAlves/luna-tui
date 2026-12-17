@@ -10,7 +10,7 @@ import LunaDesign
 /// tests can't see (focus lost between two overlays, the IME's own ↩, a
 /// surface left deaf when the one over it goes).
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct KeyEventsTests {
     private struct One: View {
         let demo: KeyDeskTests.Demo
@@ -40,7 +40,7 @@ struct KeyEventsTests {
         let demo = KeyDeskTests.Demo(attached: false)
         let w = KeyWindow(One(demo: demo))
         await w.settle { demo.desk.hears }
-        await w.rest(300)
+        await w.focused()
         return (w, demo)
     }
 
@@ -85,12 +85,14 @@ struct KeyEventsTests {
         let w = KeyWindow(Two(shown: shown, board: board, ticket: ticket))
         defer { w.close() }
         await w.settle { ticket.desk.hears }
-        await w.rest(500)
+        await w.focused()
+        board.pass()
         await w.press("a")
         #expect(ticket.ran == ["start a"])
         shown.ticket = false
         await w.settle { board.desk.hears }
-        await w.rest(300)
+        await w.focused()
+        board.pass()
         await w.press("a")
         #expect(board.ran == ["start a"], "\(String(describing: w.window.firstResponder))")
     }
@@ -103,7 +105,7 @@ struct KeyEventsTests {
         #expect(w.editor?.hasMarkedText() == true)
         await w.press("enter")
         #expect(d.desk.palette != nil && d.desk.sheet == nil)
-        await w.rest()
+        await w.turn()
         w.editor?.setMarkedText("help", selectedRange: NSRange(location: 4, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
         await w.press("esc")
         #expect(d.desk.palette != nil, "esc drops the composition, not the palette")
@@ -149,7 +151,8 @@ struct KeyEventsTests {
         let (w, d) = await one()
         defer { w.close() }
         d.desk.ask(d.words())
-        await w.rest(500)
+        await w.settle("(the prompt's field has the cursor)") { w.editor != nil }
+        d.pass()
         await w.press("enter")
         #expect(d.desk.prompt?.problem == "Say why it goes back")
         await w.type("yes n")
@@ -184,20 +187,20 @@ struct KeyEventsTests {
         let w = KeyWindow(Screen(text: text, demo: demo))
         defer { w.close() }
         await w.settle { w.editor != nil }
-        await w.rest(300)
         await w.type("da")
         #expect(text.value == "da" && demo.ran.isEmpty && demo.desk.overlay == nil, "\(text.value) \(demo.ran) \(String(describing: w.window.firstResponder))")
         // A prompt that opens itself meanwhile takes no letter: esc gives it the keys.
         demo.desk.ask(demo.destroy())
-        await w.rest(300)
+        await w.settle("(it waits)") { demo.router.parked }
         await w.press("y")
         #expect(demo.answers.isEmpty && text.value == "day")
         await w.press("esc")
-        await w.rest(500)
+        demo.pass()
         await w.press("y")
         #expect(demo.answers == ["delete LUNA-1"] && text.value == "day")
         text.ticket = false
-        await w.rest(300)
+        await w.settle { w.editor == nil }
+        await w.focused()
         await w.press("a")
         #expect(demo.ran == ["start a"], "its field gone, the surface hears")
         text.ticket = true
@@ -222,7 +225,7 @@ struct KeyEventsTests {
         await w.rest()
         #expect(d.desk.chord.prefix == nil)
         field.removeFromSuperview()
-        await w.rest(300)
+        await w.focused()
         await w.press("a")
         #expect(d.ran == ["start a"], "an AppKit field gone gives the keys back too")
     }
@@ -254,7 +257,7 @@ struct KeyEventsTests {
         let w = KeyWindow(Panes(a: a, b: b))
         defer { w.close() }
         await w.settle { a.desk.hears || b.desk.hears }
-        await w.rest(300)
+        await w.focused()
         for (x, demo) in [(200.0, a), (600, b), (200, a)] {
             await w.click(x: x, y: 300)
             await w.settle { demo.desk.hears }
@@ -279,15 +282,14 @@ struct KeyEventsTests {
         let facts = Shown(), desk = KeyDesk(wait: { _ in }), router = KeyRouter()
         let w = KeyWindow(Screen(facts: facts, desk: desk, router: router))
         defer { w.close() }
-        await w.settle { desk.hears }
-        await w.rest(300)
+        await w.settle { desk.hears && desk.shown.footer(1).first?.label == "start" }
         #expect(desk.shown.footer(1).first?.label == "start")
         facts.facts.state = .gate
-        await w.rest(300)
+        await w.settle { desk.shown.footer(1).first?.label == "approve the plan" }
         #expect(desk.shown.footer(1).first?.label == "approve the plan")
         await w.press("?")
         facts.facts.state = nil
-        await w.rest(300)
+        await w.settle { desk.sheetRows.first?.row.reason == "no ticket selected" }
         #expect(desk.sheetRows.first?.row.reason == "no ticket selected", "under its own sheet too")
     }
 
@@ -304,7 +306,9 @@ struct KeyEventsTests {
         await w.settle { demo.desk.hears }
         for id in 1...3 {
             turn.id = id
-            await w.rest(300)
+            await w.turn()
+            await w.settle { demo.desk.hears }
+            await w.focused()
             await w.press("a")
         }
         #expect(demo.ran.count == 3)

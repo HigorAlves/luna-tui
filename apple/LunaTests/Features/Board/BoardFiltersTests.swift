@@ -176,9 +176,8 @@ struct BoardFiltersTests {
     }
 
     @Test func displaysOnCardsAreTheStudys() {
-        #expect(BoardViewOptions.allProperties.map(BoardDisplayMenu.title) ==
-                ["ID", "Project", "Labels", "Estimate", "PR", "Type", "Branch", "Effort", "Updated"], "priority always leads a card: no switch; no agent chip, the design draws none")
-        #expect(BoardViewOptions.GroupBy.status.label == "Stage" && BoardViewOptions.DoneWindow.week.label == "This week")
+        #expect(!BoardViewOptions.allProperties.contains("priority"), "priority always leads a card: no switch")
+        #expect(!BoardViewOptions.allProperties.contains("agent"), "the design draws no agent chip")
     }
 
     @Test func aSavedViewReadsLenientlyAndOneBadViewLosesNoOther() throws {
@@ -204,8 +203,7 @@ struct BoardFiltersTests {
 @MainActor
 struct BoardSavedViewsTests {
     private func make() -> BoardStore {
-        let lunaStore = try! LunaStore(mode: .local(.testHost), inMemory: true)
-        return BoardStore(folders: ProjectFolders(defaults: nil), now: { Date() })
+        BoardStore(folders: ProjectFolders(defaults: nil), now: { Date() })
     }
 
     @Test func aViewKeepsItsTokensNotTheSearch() {

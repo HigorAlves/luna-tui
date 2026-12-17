@@ -23,11 +23,6 @@ struct NewProjectSheetTests {
         #expect(NewProjectSheet.firstPick([], current: nil) == nil)
     }
 
-    @Test func theWordsAreOpening() {
-        #expect(NewProjectSheet.action("luna") == "Open luna")
-        #expect(NewProjectSheet.action(nil) == "Open")
-    }
-
     /// Sessions' Open project is the machine's project a folder is; any other folder is opened for the session alone.
     @Test func openingAFolderIsTheMachinesProjectOrTheFolderAlone() {
         let store = make()

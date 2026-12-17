@@ -10,13 +10,9 @@ import LunaDesign
 /// counts) is quiet; one one-shot timer per working session, put off by each
 /// event, never a poll. Telling you fits; the nudge is your click.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.process))
 struct StallWatchTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
-
-    private func eventually(_ condition: () -> Bool) async {
-        for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
-    }
 
     @Test func eightMinutesWithNothingIsQuiet() {
         #expect(StallWatch.quietAfter == 8 * 60)
@@ -36,7 +32,6 @@ struct StallWatchTests {
         #expect(line?.hasPrefix("Last: Run xcodebuild test, started ") == true)
         #expect(line?.hasSuffix(", still running.") == true)
         #expect(StallWatch.lastLine([AgentMessage(role: .assistant, text: "Looking.")]) == nil)
-        #expect(StallWatch.nudge == "Are you stuck? Say where you are and what you're waiting on.")
     }
 
     @Test func aQuietSessionJoinsTheInboxWithItsThreeButtons() throws {
@@ -53,26 +48,44 @@ struct StallWatchTests {
 
     @Test func aWorkingSessionWithNoEventGoesQuietAndAnEventWakesIt() async throws {
         let fake = FakeTransport()
-        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in fake }, stallAfter: 0.15)
+        let clock = Clock(Date(timeIntervalSince1970: 1_800_000_000)), sleeper = ManualSleeper()
+        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in fake }, stallAfter: 0.15,
+                                      stallNow: { clock.now }, stallSleep: { await sleeper.sleep($0) })
+        /// The quiet time passes: the clock moves on and the wait ends.
+        func lapse() async {
+            await soon { sleeper.waitingCount == 1 }
+            clock.now = clock.now.addingTimeInterval(1)
+            sleeper.fire()
+        }
         let id = try await store.open(kind: .claudeCode, cwd: URL(fileURLWithPath: "/tmp/q"))
         try await store.send("Run the suite", to: id)
         #expect(store.sessions.first?.status == .working)
-        await eventually { store.quiet[id] != nil }
+        #expect(store.quiet[id] == nil, "not before the quiet time")
+        await lapse()
+        await soon { store.quiet[id] != nil }
         #expect(store.quiet[id] != nil)
         fake.feed.yield(.textDelta("Still going."))
-        await eventually { store.quiet[id] == nil }
+        await soon { store.quiet[id] == nil }
         #expect(store.quiet[id] == nil, "any event puts it off")
-        await eventually { store.quiet[id] != nil }
+        // A text piece alone does not start the wait again once it has ended; the next other event does.
+        fake.feed.yield(.usage(usedTokens: 10, contextWindow: nil))
+        await lapse()
+        await soon { store.quiet[id] != nil }
         store.keepWaiting(id)
         #expect(store.quiet[id] == nil)
         // Ask where it is: the nudge, steered into the turn under way.
-        await eventually { store.quiet[id] != nil }
+        await lapse()
+        await soon { store.quiet[id] != nil }
         await store.askWhereItIs(id)
         #expect(fake.steered.last?.0.contains(StallWatch.nudge) == true)
         #expect(store.quiet[id] == nil)
         fake.feed.yield(.turnEnded(TurnSummary()))
-        await eventually { store.sessions.first?.status == .idle }
-        try await Task.sleep(for: .milliseconds(300))
+        await soon { store.sessions.first?.status == .idle }
+        clock.now = clock.now.addingTimeInterval(3600)
+        sleeper.fire()
+        for _ in 0..<50 { await Task.yield() }
         #expect(store.quiet[id] == nil, "a session at rest is never quiet")
     }
+
+    private final class Clock { var now: Date; init(_ now: Date) { self.now = now } }
 }

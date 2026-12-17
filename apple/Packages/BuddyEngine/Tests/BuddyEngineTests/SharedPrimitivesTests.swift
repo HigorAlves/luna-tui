@@ -1,8 +1,6 @@
 import Testing
 import Foundation
 import CoreGraphics
-@testable import Luna
-import LunaCore
 import LunaDesign
 @testable import BuddyEngine
 
@@ -59,27 +57,6 @@ struct SharedPrimitivesTests {
 
     // MARK: - lerp / clamp / seg
 
-    @Test func lerpMatchesTheOldLocalCopies() {
-        #expect(Ease.lerp(0, 10, 0) == 0)
-        #expect(Ease.lerp(0, 10, 0.5) == 5)
-        #expect(Ease.lerp(0, 10, 1) == 10)
-        #expect(Ease.lerp(-4, 4, 0.25) == -2)
-    }
-
-    @Test func clampMatchesTheOldLocalCopies() {
-        #expect(Ease.clamp(-1, 0, 1) == 0)
-        #expect(Ease.clamp(0.5, 0, 1) == 0.5)
-        #expect(Ease.clamp(2, 0, 1) == 1)
-    }
-
-    @Test func segMatchesTheOldUsSegAndGSeg() {
-        for (t, a, b) in [(0.0, 0.0, 1.0), (0.5, 0.0, 1.0), (1.5, 0.0, 1.0),
-                          (-1.0, 0.0, 1.0), (0.3, 0.2, 0.4)] {
-            let expected = max(0, min(1, (t - a) / (b - a)))
-            #expect(abs(Ease.seg(t, a, b) - expected) < 1e-12)
-        }
-    }
-
     // MARK: - Superellipse: BuddyShape must reproduce UploadCanvasView's inline sampler
 
     /// The superellipse as the drop's old body was sampled, written out longhand.
@@ -112,11 +89,4 @@ struct SharedPrimitivesTests {
         }
     }
 
-    @Test func theSuperellipseClosesOnItself() {
-        let pts = BuddyShape.superellipse(halfWidth: 50, halfHeight: 40,
-                                          degree: 2.7, segments: 96)
-        #expect(pts.count == 97, "0...segments is inclusive, so the first point repeats")
-        #expect(abs(pts.first!.x - pts.last!.x) < 1e-9)
-        #expect(abs(pts.first!.y - pts.last!.y) < 1e-9)
-    }
 }

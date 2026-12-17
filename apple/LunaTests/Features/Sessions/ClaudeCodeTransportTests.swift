@@ -8,7 +8,7 @@ import LunaDesign
 /// Stand-in `claude -p` processes: shell scripts that answer `initialize`,
 /// then play a recorded turn (`ClaudeFixture`) or wait to be interrupted.
 /// Each writes its pid, arguments and stdin beside itself.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.process))
 struct ClaudeCodeTransportTests {
     private struct Fake {
         let dir: URL
@@ -124,8 +124,9 @@ struct ClaudeCodeTransportTests {
         switch e { case .turnEnded, .failed, .exited: true; default: false }
     }
 
-    private func eventually(_ condition: () -> Bool) async throws {
+    private func eventually(sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool) async throws {
         for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(30)) }
+        if !condition() { Issue.record("the condition was still false after about 3 s", sourceLocation: sourceLocation) }
     }
 
     @Test func aTurnIsOneProcessFromInitializeToResult() async throws {
@@ -326,9 +327,12 @@ struct ClaudeCodeTransportTests {
         let port = match.output.1
         #expect(args.contains("--mcp-config") && !args.contains("Bearer ") && !args.contains("Authorization"), "its token is in no argv: ps shows those to anyone")
         // The run is over: so is its server.
-        try await Task.sleep(for: .milliseconds(200))
         let url = try #require(URL(string: "http://127.0.0.1:\(port)/mcp"))
-        await #expect(throws: (any Error).self) { _ = try await URLSession.shared.data(from: url) }
+        var refused = false
+        for _ in 0..<100 where !refused {
+            do { _ = try await URLSession.shared.data(from: url); try await Task.sleep(for: .milliseconds(20)) } catch is CancellationError { throw CancellationError() } catch { refused = true }
+        }
+        #expect(refused, "its server stopped with the run")
         t.stop()
     }
 
@@ -367,7 +371,7 @@ struct ClaudeCodeTransportTests {
         reader = collect(t, until: Self.ended)
         try await t.send("two")
         _ = await reader.value
-        #expect(fake.launches.count >= 3)
+        try #require(fake.launches.count >= 3)
         #expect(fake.launches[2].contains("--model sonnet"), "turn two started cold with the new model")
         t.stop()
     }

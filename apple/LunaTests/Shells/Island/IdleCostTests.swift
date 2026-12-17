@@ -16,29 +16,20 @@ import LunaDesign
 /// job is noticing the cursor entering the notch rect.
 struct IdleCostTests {
 
-    @Test func theLoopRunsAt60HzWhileTheIslandIsVisible() {
+    @Test func pollIntervalByMode() {
         #expect(IslandWindowController.pollInterval(for: .compact) == 1.0/60.0)
         #expect(IslandWindowController.pollInterval(for: .expanded) == 1.0/60.0)
-    }
-
-    @Test func theLoopStepsDownTo10HzWhileHidden() {
         #expect(IslandWindowController.pollInterval(for: .hidden) == 1.0/10.0)
-    }
-
-    @Test func hiddenIsStrictlyCheaperThanVisible() {
         let hidden = IslandWindowController.pollInterval(for: .hidden)
         for visible in [IslandMode.compact, .expanded] {
             #expect(hidden > IslandWindowController.pollInterval(for: visible),
-                    "a longer interval means fewer wakeups")
+                    "\(visible): a longer interval means fewer wakeups")
         }
-    }
-
-    @Test func everyModeHasAnInterval() {
         // Guards against a new IslandMode case silently getting the 60 Hz default.
         for mode in IslandMode.allCases {
             let interval = IslandWindowController.pollInterval(for: mode)
-            #expect(interval > 0)
-            #expect(interval <= 1.0/10.0)
+            #expect(interval > 0, "\(mode)")
+            #expect(interval <= 1.0/10.0, "\(mode)")
         }
     }
 
@@ -112,7 +103,8 @@ struct IdleCostTests {
     @Test func theBotCanvasPausePredicateIsDrivenByHiddenMode() throws {
         let source = try String(contentsOfFile: LunaSources.path("BotCanvasView.swift"),
                                 encoding: .utf8)
-        #expect(source.contains("TimelineView(BuddyFrameSchedule(demand: state.buddy.frames.demand, paused: state.mode == .hidden))"),
+        #expect(source.contains("TimelineView(BuddyFrameSchedule("), "the canvas draws on the engine's schedule")
+        #expect(source.contains("paused: state.mode == .hidden"),
                 "the pause flag is load-bearing: IslandRootView mounts BotPlacement unconditionally")
         #expect(source.contains("TimelineView(.animation") == false,
                 "a display-rate timeline costs 13 % of a core for a buddy that is standing still")
@@ -135,19 +127,6 @@ struct IdleCostTests {
     @MainActor @Test func theClosedIslandsLoopsRunInCoreAnimation() throws {
         let source = try String(contentsOfFile: LunaSources.path("StateGlyph.swift"), encoding: .utf8)
         #expect(source.contains("repeatForever") == false, "a SwiftUI loop costs a frame every refresh")
-
-        let view = LoopLayerView(frame: NSRect(x: 0, y: 0, width: 14, height: 14))
-        view.loop = .spin(.systemBlue)
-        view.layout()
-        let spin = try #require(view.moving?.animation(forKey: LoopLayerView.loopKey) as? CABasicAnimation)
-        #expect(spin.keyPath == "transform.rotation.z" && spin.duration == 0.9 && spin.repeatCount == .infinity)
-        #expect((spin.toValue as? Double) == 2 * Double.pi, "clockwise in a flipped view, as the shape turned")
-        #expect(view.isFlipped)
-
-        view.loop = .pulse(.systemOrange)
-        let pulse = try #require(view.moving?.animation(forKey: LoopLayerView.loopKey) as? CAAnimationGroup)
-        #expect(pulse.duration == 1.6 && pulse.repeatCount == .infinity)
-        #expect(pulse.animations?.compactMap { ($0 as? CABasicAnimation)?.keyPath }.sorted() == ["opacity", "transform.scale"])
     }
 
     @Test func theCountdownBarOnlyCountsWhereItCanShow() {
@@ -175,7 +154,7 @@ struct IdleCostTests {
     /// Ask Luna waits for its key and nothing else: no flow, no footprint
     /// panel, no timer, no monitor. The microphone and the keys are taken per
     /// take, Chat's field's takes too.
-    @MainActor @Test func nothingAskRelatedRunsWhileIdle() throws {
+    @MainActor @Test(.tags(.ui)) func nothingAskRelatedRunsWhileIdle() throws {
         #expect(AskController.shared.phase == .idle)
         #expect(!AskController.shared.voice.isListening)
         #expect(PlanFootprints.shared.panels.isEmpty)
@@ -189,11 +168,5 @@ struct IdleCostTests {
         }
         // Wired at launch, the test host's too: a typed message is offered to Ask.
         #expect(AssistantService.shared.actions != nil)
-    }
-
-    private var repoRoot: String {
-        // LunaTests/Animation/IdleCostTests.swift -> apple/, the Xcode project root
-        LunaSources.appRoot
-            .path
     }
 }

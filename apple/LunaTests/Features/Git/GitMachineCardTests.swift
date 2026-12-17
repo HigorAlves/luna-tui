@@ -73,17 +73,6 @@ struct GitMachineCardTests {
         #expect(GitMachineCard.title(.init(id: "t1", state: "paused_rate_limit", action: .review), review: nil, waiting: false) == "Reviewing is paused on a usage limit")
     }
 
-    @MainActor @Test func theBodyIsNeverCutWhetherOrNotTheRestIsOpened() {
-        let height = { (lines: Int, showAll: Bool) -> CGFloat in
-            let body = (1...lines).map { "Line \($0)" }.joined(separator: "\n")
-            let view = MachineReviewText(review: ReviewDraft(event: .comment, body: body, comments: []), showAll: showAll).frame(width: 360)
-            return NSHostingView(rootView: view.lunaEnvironment()).fittingSize.height
-        }
-        // Every line counts: twelve lines are far taller than four, and opening the rest changes nothing.
-        #expect(height(12, false) > height(4, false) + 80)
-        #expect(height(12, false) == height(12, true))
-    }
-
     @MainActor @Test func retryingAFailedPostIsNeverOneClick() async throws {
         let machine = FakeMachine()
         let c = MachineConnection(client: MachineClient(transport: machine, tokenPath: "/tmp/t", token: { "t" }), isTestHost: true, host: FakeHost().host)
@@ -153,5 +142,21 @@ struct GitMachineCardTests {
         #expect(await c.github.reviewAgain(try failedPost("head_moved")) == .done)
         #expect(machine.requests == ["POST /tasks/t1/decision"])
         #expect(machine.body("POST /tasks/t1/decision") == ["decision": "sent_back", "gate": "g7"])
+    }
+}
+
+/// The one card test that lays a view out: it needs a real `NSHostingView`.
+@MainActor
+@Suite(.serialized, .tags(.ui))
+struct GitMachineCardViewTests {
+    @Test func theBodyIsNeverCutWhetherOrNotTheRestIsOpened() {
+        let height = { (lines: Int, showAll: Bool) -> CGFloat in
+            let body = (1...lines).map { "Line \($0)" }.joined(separator: "\n")
+            let view = MachineReviewText(review: ReviewDraft(event: .comment, body: body, comments: []), showAll: showAll).frame(width: 360)
+            return NSHostingView(rootView: view.lunaEnvironment()).fittingSize.height
+        }
+        // Every line counts: twelve lines are far taller than four, and opening the rest changes nothing.
+        #expect(height(12, false) > height(4, false) + 80)
+        #expect(height(12, false) == height(12, true))
     }
 }

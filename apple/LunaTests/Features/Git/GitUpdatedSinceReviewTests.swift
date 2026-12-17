@@ -21,8 +21,6 @@ struct GitUpdatedSinceReviewTests {
 
     @Test func theGroupSitsRightAfterReviewRequested() {
         #expect(GitSplit.sectionOrder.prefix(2) == [.reviewRequested, .updatedSinceReview])
-        #expect(GitSplit.updatedSinceReview.label == "Updated since your review")
-        #expect(GitSplit.updatedSinceReview.needsMe)
     }
 
     @Test func anUpdatedPRFromTheAllListJoinsTheInboxOnce() {

@@ -114,10 +114,8 @@ struct GitInboxTests {
         #expect(split(Self.pr(mergeState: "CLEAN", threads: 1)) == .changesRequested)
     }
 
-    @Test func fourGroupsNeedYouAndTheirLabelsAreLunaTuis() {
+    @Test func theGroupsThatNeedYouAreLunaTuis() {
         #expect(GitSplit.allCases.filter(\.needsMe) == [.reviewRequested, .updatedSinceReview, .readyToMerge, .ciFailed, .changesRequested])
-        #expect(GitSplit.allCases.map(\.label) == ["Review requested", "Updated since your review", "Ready to merge", "CI failed", "CI running", "Changes requested", "Mine"])
-        #expect(GitSplit.mine.sidebarLabel == "Mine, waiting" && GitSplit.mine.sectionLabel == "Mine, waiting on others")
     }
 
     // MARK: The list

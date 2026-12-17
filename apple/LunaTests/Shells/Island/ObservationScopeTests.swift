@@ -24,7 +24,7 @@ private final class Flag: @unchecked Sendable {
 ///
 /// These tests assert that scoping directly, via `withObservationTracking`.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct ObservationScopeTests {
 
     @Test func anIntegrationPollDoesNotInvalidateIslandStateReaders() async {

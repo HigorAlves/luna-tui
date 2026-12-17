@@ -9,7 +9,7 @@ import LunaDesign
 /// rows the arrows walk, the board ticket a pull request is, and a pull
 /// request shown from elsewhere.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.serial))
 struct GitStoreTests {
     private typealias T = GitInboxTests
 

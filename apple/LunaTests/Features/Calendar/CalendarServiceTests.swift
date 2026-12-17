@@ -83,12 +83,15 @@ struct CalendarServiceTests {
 
     // MARK: - Upcoming filter
 
+    /// One instant for the fixtures and every call, so no call reads the clock again.
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
     private func span(_ startOffset: TimeInterval, _ endOffset: TimeInterval,
                       title: String = "e") -> CalendarEventItem {
         CalendarEventItem(
             id: title, title: title,
-            startDate: Date().addingTimeInterval(startOffset),
-            endDate: Date().addingTimeInterval(endOffset),
+            startDate: now.addingTimeInterval(startOffset),
+            endDate: now.addingTimeInterval(endOffset),
             isAllDay: false, colorHex: nil
         )
     }
@@ -100,54 +103,63 @@ struct CalendarServiceTests {
     @Test func upcomingDropsEventsThatAlreadyFinished() {
         let finished = span(-7200, -3600, title: "Sleep")
         let ahead = span(3600, 7200, title: "Standup")
-        let result = CalendarService.upcoming([finished, ahead])
+        let result = CalendarService.upcoming([finished, ahead], now: now)
         #expect(result.map(\.title) == ["Standup"])
     }
 
     @Test func upcomingKeepsAnEventThatIsRunningNow() {
         let ongoing = span(-1800, 1800, title: "Workshop")
-        #expect(CalendarService.upcoming([ongoing]).map(\.title) == ["Workshop"])
+        #expect(CalendarService.upcoming([ongoing], now: now).map(\.title) == ["Workshop"])
     }
 
     @Test func upcomingIsSortedByStart() {
         let later = span(7200, 10800, title: "b")
         let sooner = span(3600, 5400, title: "a")
-        #expect(CalendarService.upcoming([later, sooner]).map(\.title) == ["a", "b"])
+        #expect(CalendarService.upcoming([later, sooner], now: now).map(\.title) == ["a", "b"])
     }
 
     // MARK: - In progress
 
     @Test func inProgressIsTrueOnlyBetweenStartAndEnd() {
-        #expect(CalendarService.isInProgress(span(-60, 60)))
-        #expect(!CalendarService.isInProgress(span(60, 120)), "not started")
-        #expect(!CalendarService.isInProgress(span(-120, -60)), "already over")
+        #expect(CalendarService.isInProgress(span(-60, 60), now: now))
+        #expect(!CalendarService.isInProgress(span(60, 120), now: now), "not started")
+        #expect(!CalendarService.isInProgress(span(-120, -60), now: now), "already over")
     }
 
     // MARK: - Countdown
 
     @Test func countdownSaysNowForAnEventInProgress() {
-        #expect(CalendarService.countdown(to: span(-60, 60)) == "Now")
+        #expect(CalendarService.countdown(to: span(-60, 60), now: now) == "Now")
     }
 
     /// Rounding, not truncation. The elapsed microseconds between building the
     /// fixture and reading the clock make this 11 min 59.99 s, which truncated
     /// to "in 11 min" and made the test flaky.
     @Test func countdownUsesMinutesUnderAnHour() {
-        #expect(CalendarService.countdown(to: span(720, 3000)) == "in 12 min")
+        #expect(CalendarService.countdown(to: span(720, 3000), now: now) == "in 12 min")
         // Deliberately off the .5 boundary: 90s sits exactly on it, so elapsed
         // microseconds flipped it between "in 1 min" and "in 2 min".
-        #expect(CalendarService.countdown(to: span(105, 3000)) == "in 2 min")
+        #expect(CalendarService.countdown(to: span(105, 3000), now: now) == "in 2 min")
     }
 
     @Test func countdownRoundsDownToWholeHours() {
         // 2h50m out must not claim "in 3 h" — it has not been that long yet.
-        let label = CalendarService.countdown(to: span(10200, 12000), calendar: cal)
-        #expect(label == "in 2 h" || label == "Tomorrow" || label.count <= 4,
-                "got \(label) — either hours today, or a day label if it crossed midnight")
+        let morning = cal.date(bySettingHour: 8, minute: 0, second: 0, of: now)!
+        let event = CalendarEventItem(id: "e", title: "e", startDate: morning.addingTimeInterval(10200),
+                                      endDate: morning.addingTimeInterval(12000), isAllDay: false, colorHex: nil)
+        #expect(CalendarService.countdown(to: event, now: morning, calendar: cal) == "in 2 h")
+    }
+
+    @Test func countdownNamesTomorrowForAnEventPastMidnight() {
+        let evening = cal.date(bySettingHour: 20, minute: 0, second: 0, of: now)!
+        let start = cal.date(byAdding: .hour, value: 14, to: evening)!
+        let event = CalendarEventItem(id: "e", title: "e", startDate: start,
+                                      endDate: start.addingTimeInterval(3600), isAllDay: false, colorHex: nil)
+        #expect(CalendarService.countdown(to: event, now: evening, calendar: cal) == "Tomorrow")
     }
 
     @Test func countdownBelowAMinuteDoesNotSayZero() {
-        #expect(CalendarService.countdown(to: span(30, 3600)) == "in <1 min")
+        #expect(CalendarService.countdown(to: span(30, 3600), now: now) == "in <1 min")
     }
 
     // MARK: - Day lookup

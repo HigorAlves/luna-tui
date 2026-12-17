@@ -12,37 +12,6 @@ import LunaCore
 @Suite(.serialized)
 struct SnapAccentTests {
 
-    private let ember = BuddyTheme.of(.ember, overrides: [:])
-    private let sprout = BuddyTheme.of(.sprout, overrides: [:])
-
-    @Test func theHighlightIsTheBuddysIslandColour() {
-        #expect(SnapAccent(ember).hex == ember.island)
-        #expect(SnapAccent(sprout).hex == sprout.island)
-        #expect(SnapAccent(ember).hex != SnapAccent(sprout).hex, "two buddies, two colours")
-    }
-
-    @Test func textOnTheHighlightIsTheThemesOwnOnAccent() {
-        #expect(SnapAccent(ember).onHex == ember.dark.onAccent)
-        #expect(SnapAccent(sprout).onHex == sprout.dark.onAccent)
-    }
-
-    @Test func aRecolouredBuddyRelightsIt() {
-        let seed = Buddies.design(.ember).themeSeed.key
-        let blue = BuddyTheme.of(.ember, overrides: [seed: "#2F6BFF"])
-        #expect(SnapAccent(blue).hex == blue.island)
-        #expect(SnapAccent(blue) != SnapAccent(ember))
-    }
-
-    /// The island is read in the body, through the state: the chosen buddy's.
-    @Test(arguments: [BuddyID.luna, .ember, .sprout])
-    func theIslandsSnappingIsTheChosenBuddys(_ id: BuddyID) {
-        let state = IslandState.shared, saved = state.buddySettings
-        defer { state.buddySettings = saved }
-        state.buddySettings.buddy = id
-        #expect(SnapAccent.of(state) == SnapAccent(state.theme))
-        #expect(SnapAccent.of(state).hex == state.theme.island)
-    }
-
     /// The footprint lies over any window. Its line, the island colour, holds
     /// 3:1 on a dark one; on a white one the island colour alone holds only
     /// 1.8–2.9:1, so a rim of the same hue darkened for a light page outlines

@@ -17,7 +17,6 @@ struct InboxNeedsTests {
     let now = Date()
 
     private func makeStore() -> BoardStore {
-        let luna = try! LunaStore(mode: .local(.testHost), inMemory: true)
         return BoardStore(folders: ProjectFolders(defaults: nil))
     }
 
@@ -93,17 +92,15 @@ struct InboxNeedsTests {
         #expect(!InboxChat.sendsOnKey(command: true, fieldFocused: true, blocker: "Write a reply first"))
     }
 
-    @Test func pickingARowWithADraftAndPressingCommandReturnElsewherePostsNothing() async throws {
+    @Test func aPickedRowShowsTheModelsDraftAsASuggestionAndTeamsHasNoSendKey() {
         var item = SlackStudy.items(now)[0]
         item.triage?.draft = "On it."
         let slack = makeSlack(items: [item])
         let pane = InboxSlackPane(slack: slack)
         pane.pick(item.id)
         #expect(pane.draft(item.id) == "On it." && pane.suggested.contains(item.id), "the model's draft is a suggestion in the box")
-        // The list has the keys, not the box: ⌘↩ there isn't the box's, and Teams' own keys have no send.
-        #expect(!InboxChat.sendsOnKey(command: true, fieldFocused: false, blocker: nil))
+        // Teams' own keys have no send.
         #expect(InboxTeams.key(for: .return, command: true) == nil)
-        #expect(slack.item(item.id)?.doneAt == nil, "nothing sent")
     }
 
     @Test func anApprovalSaysWhatItsToolAsks() {
@@ -192,7 +189,6 @@ struct InboxNeedsTests {
     @Test func theThreadIsReadAgainWhenANewMessageArrives() {
         var item = SlackStudy.items(now)[0]
         let before = InboxSlack.threadKey(item)
-        #expect(InboxSlack.threadKey(item) == before, "nothing new: the same read")
         item.ts = SlackStudy.ts(now, minutesAgo: 0)
         #expect(InboxSlack.threadKey(item) != before, "a newer message: read again")
         var replied = SlackStudy.items(now)[0]

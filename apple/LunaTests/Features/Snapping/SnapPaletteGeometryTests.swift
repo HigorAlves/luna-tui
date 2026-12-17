@@ -6,7 +6,7 @@ import LunaDesign
 
 /// Where everything on the palette sits, island-local and y-down: the cards,
 /// their zones, the ⇧ grid, the header's chips and the rail. The drawing and
-/// the hit-test both read these; `SnapPaletteViewTests` checks the drawing
+/// the hit-test both read these; `SnapPaletteColourTests` checks the drawing
 /// lands on them.
 @Suite
 struct SnapPaletteGeometryTests {

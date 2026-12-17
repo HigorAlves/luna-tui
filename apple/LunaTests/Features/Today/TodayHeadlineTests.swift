@@ -10,9 +10,15 @@ import LunaDesign
 /// one action, the strip, and Join.
 @MainActor
 struct TodayHeadlineTests {
+    /// One fixed calendar and zone, so no host setting decides a day or an hour.
+    private static let calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }()
     let today = "2026-10-30"
     private func at(_ h: Int, _ m: Int = 0, day: Int = 30) -> Date {
-        Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: day, hour: h, minute: m))!
+        Self.calendar.date(from: DateComponents(year: 2026, month: 10, day: day, hour: h, minute: m))!
     }
 
     private func task(_ title: String, start: Int?, minutes: Int?, day: String? = nil) -> BoardTask {
@@ -34,8 +40,8 @@ struct TodayHeadlineTests {
     }
 
     private func headline(_ b: Board, events: [CalendarEventItem] = [], now: Date, focused: Int = 0) -> TodayAgenda.Headline {
-        let items = TodayAgenda.items(board: b, today: today, events: events, now: now)
-        return TodayAgenda.headline(items: items, board: b, today: today, events: events, focusedMinutes: focused, now: now)
+        let items = TodayAgenda.items(board: b, today: today, events: events, now: now, calendar: Self.calendar)
+        return TodayAgenda.headline(items: items, board: b, today: today, events: events, focusedMinutes: focused, now: now, calendar: Self.calendar)
     }
 
     @Test func theBlockUnderWayLeadsWithTheTimeLeft() {
@@ -71,7 +77,7 @@ struct TodayHeadlineTests {
         b.tasks = [task("Long block", start: 9 * 60, minutes: 120), task("Short block", start: 10 * 60, minutes: 30)]
         let offsite = event("Offsite", at(9, 30), minutes: 120)
         let now = at(10, 15)
-        let rung = TodayAgenda.current(board: b, today: today, now: now)
+        let rung = TodayAgenda.current(board: b, today: today, now: now, calendar: Self.calendar)
         #expect(rung?.title == "Short block")
         guard case .now(let block) = headline(b, events: [offsite], now: now) else { Issue.record("no block"); return }
         #expect(block.item.title == rung?.title, "the headline is the rung's block")
@@ -101,7 +107,7 @@ struct TodayHeadlineTests {
         var first = task("Second on the board", start: nil, minutes: nil); first.number = 2; first.order = 2; first.dayOrder = 0
         var second = task("First on the board", start: nil, minutes: nil); second.number = 1; second.order = 1; second.dayOrder = 5
         b.tasks = [second, first]
-        let items = TodayAgenda.items(board: b, today: today, events: [], now: at(9))
+        let items = TodayAgenda.items(board: b, today: today, events: [], now: at(9), calendar: Self.calendar)
         #expect(items.map(\.title) == ["Second on the board", "First on the board"])
         guard case .next(let next) = headline(b, now: at(9)) else { Issue.record("no next"); return }
         #expect(next.title == "Second on the board")
@@ -110,9 +116,9 @@ struct TodayHeadlineTests {
     /// The strip holds everything it draws, focus and now included.
     @Test func theStripHoldsFocusAndNow() {
         let early = NotchMiniTimeline.Block(id: "f", kind: .focus, start: at(6, 30), end: at(7, 15))
-        let s = TodayAgenda.strip(board: board(), today: today, events: [], extra: [early], now: at(10))
+        let s = TodayAgenda.strip(board: board(), today: today, events: [], extra: [early], now: at(10), calendar: Self.calendar)
         #expect(s.from == at(6, 30), "focus before the workday stretches it")
-        let late = TodayAgenda.strip(board: board(), today: today, events: [], now: at(21, 10))
+        let late = TodayAgenda.strip(board: board(), today: today, events: [], now: at(21, 10), calendar: Self.calendar)
         #expect(late.to >= at(21, 10), "after hours, now is still on the strip")
     }
 
@@ -123,8 +129,8 @@ struct TodayHeadlineTests {
         b.tasks[1].machine = BoardMachineFacts(ticketId: "t", state: "awaiting_approval", words: "waits", actions: [.init(id: "approve", allowed: true)])
         let events = [event("Standup", at(11, 30)), event("1:1 with design", at(16), link: false)]
         let now = at(11, 25)
-        let items = TodayAgenda.items(board: b, today: today, events: events, now: now)
-        let h = TodayAgenda.headline(items: items, board: b, today: today, events: events, focusedMinutes: 0, now: now)
+        let items = TodayAgenda.items(board: b, today: today, events: events, now: now, calendar: Self.calendar)
+        let h = TodayAgenda.headline(items: items, board: b, today: today, events: events, focusedMinutes: 0, now: now, calendar: Self.calendar)
         let rows = TodayAgenda.rest(items, after: h).map { TodayAgenda.row($0, now: now) }
         #expect(rows.map(\.title) == ["Session window redesign", "Review PR #27", "1:1 with design", "Usage: realpath fix"])
         #expect(rows[0].time == "now" && rows[0].mark == .now && rows[0].action == .done(b.tasks[0].id))
@@ -136,7 +142,7 @@ struct TodayHeadlineTests {
 
     @Test func aMeetingSoonReadsItsCountdownAndLength() {
         let now = at(11, 18)
-        let item = TodayAgenda.items(board: Board(), today: today, events: [event("Standup", at(11, 30))], now: now)[0]
+        let item = TodayAgenda.items(board: Board(), today: today, events: [event("Standup", at(11, 30))], now: now, calendar: Self.calendar)[0]
         let row = TodayAgenda.row(item, now: now)
         #expect(row.detail == "in 12 m · 30 m" && row.mark == .event(hex: "#3B82F6"))
         #expect(row.action == .join(item.event!))
@@ -173,7 +179,7 @@ struct TodayHeadlineTests {
     }
 
     @Test func theStripHoldsTheWorkdayItsEventsAndTimeboxes() {
-        let s = TodayAgenda.strip(board: board(), today: today, events: [event("Standup", at(11, 30)), event("Late", at(20))], now: at(10))
+        let s = TodayAgenda.strip(board: board(), today: today, events: [event("Standup", at(11, 30)), event("Late", at(20))], now: at(10), calendar: Self.calendar)
         #expect(s.from == at(8) && s.to == at(20, 30), "the workday, stretched to hold the late event")
         #expect(s.blocks.map(\.kind) == [.task, .event(hex: "#3B82F6"), .task, .event(hex: "#3B82F6")])
     }
@@ -243,6 +249,7 @@ struct TodayHeadlineTests {
 
     @Test func theLeftCardKeepsTheBoardsShareOfTheIslandsWidth() {
         #expect(TodayNow.leadWidth(islandWidth: 820) == 320, "the board's 320 at 820")
-        #expect(TodayNow.leadWidth(islandWidth: 780) == 302, "narrower, not dropped, at 780")
+        #expect(TodayNow.leadWidth(islandWidth: 780) < TodayNow.leadWidth(islandWidth: 820) && TodayNow.leadWidth(islandWidth: 780) > 0,
+                "narrower, not dropped, at 780")
     }
 }

@@ -7,8 +7,7 @@ import LunaCore
 @testable import BuddyEngine
 
 /// The snapping palette as the island draws it: what its header says, the
-/// key hints, the desks it lists, and that what is drawn sits on the
-/// constants the hit-test reads (`SnapPaletteGeometry`).
+/// key hints and the desks it lists.
 @MainActor
 @Suite
 struct SnapPaletteViewTests {
@@ -97,22 +96,17 @@ struct SnapPaletteViewTests {
     }
 
     @Test func eachSideHintsAtItsOwnKeys() {
-        #expect(SnapIslandView.keyHints(side: .desks, grid: false).map(\.keys) == ["⏎", "⌘S", "⇥", "esc"])
-        #expect(SnapIslandView.keyHints(side: .desks, grid: false).map(\.label)
-                == ["put it back", "save the windows as they are", "sizes", ""])
-        #expect(SnapIslandView.keyHints(side: .sizes, grid: false).map(\.keys) == ["← →", "1–8", "G", "⏎", "⇥", "esc"])
-        #expect(SnapIslandView.keyHints(side: .sizes, grid: true).map(\.keys) == ["arrows", "⇧ arrows", "G", "⏎", "esc"])
-    }
-
-    /// Before Accessibility is granted, the palette says what is missing and
-    /// where to grant it, and its keys say what ⏎ does.
-    @Test func withoutThePermissionThePaletteSaysWhereToGrantIt() {
-        #expect(SnapIslandView.permissionHeader == .init(title: "Allow Luna to move windows",
-                                                         detail: "Snapping needs the Accessibility permission"))
-        #expect(SnapIslandView.permissionSteps.contains("System Settings → Privacy & Security → Accessibility"))
-        #expect(!SnapIslandView.permissionReassurance.isEmpty)
-        #expect(SnapIslandView.permissionHints.map(\.keys) == ["⏎", "esc"])
-        #expect(SnapIslandView.permissionHints.map(\.label) == ["open System Settings", ""])
+        let hints: [(String, [String])] = [
+            ("desks", SnapIslandView.keyHints(side: .desks, grid: false).map(\.keys)),
+            ("cards", SnapIslandView.keyHints(side: .sizes, grid: false).map(\.keys)),
+            ("grid", SnapIslandView.keyHints(side: .sizes, grid: true).map(\.keys)),
+        ]
+        let keys = Dictionary(uniqueKeysWithValues: hints)
+        #expect(keys["desks"]!.contains("⌘S"), "saving is on the Desks side")
+        #expect(!keys["cards"]!.contains("⌘S") && !keys["grid"]!.contains("⌘S"), "and only there")
+        #expect(keys["grid"]!.contains("⇧ arrows"), "a sweep is the grid's")
+        #expect(!keys["cards"]!.contains("⇧ arrows") && !keys["desks"]!.contains("⇧ arrows"))
+        for (side, list) in hints { #expect(list.last == "esc", "\(side) ends with esc") }
     }
 
     @Test func theDesksListKeepsTheFocusedDeskInView() {
@@ -187,16 +181,32 @@ struct SnapPaletteViewTests {
         #expect(IslandViewStack.fills.contains(.snapping))
         #expect(SnapIslandView.origin == CGPoint(x: IslandContentView.sideInset,
                                                  y: IslandContentView.topInset + IslandContentView.headerHeight))
-        #expect(SnapIslandView.origin == CGPoint(x: 10, y: 42))
         #expect(!IslandContentView.showsHeader(.snapping), "the palette's own header takes the tabs' place")
         #expect(IslandContentView.showsHeader(.overview))
         #expect(!IslandContentView.showsHeader(.confused))
     }
+}
+
+/// The palette drawn on the island's black and read back pixel by pixel: that
+/// what is drawn sits on the constants the hit-test reads (`SnapPaletteGeometry`),
+/// and that everything that lights wears the buddy's colour.
+@MainActor
+@Suite(.tags(.heavy))
+struct SnapPaletteColourTests {
+
+    private let cards = PaletteSlots.default.resolved(layouts: [])
+    private let leftTwoThirds = SnapTarget.zone(card: 4, id: .leftTwoThirds, frame: GridFrame(col: 0, row: 0, cols: 16, rows: 12))
+    private let builtIn = ["Built-in Display"]
 
     /// The open island drawn as the panel draws it, through the island's own
     /// content view: every zone of every card is where the hit-test looks for
     /// it, and the gaps between the cards are the island's black.
     @Test func theCardsAreDrawnOnTheirHitTestRects() throws {
+        // The island draws the saved slots of the running app: a user's own layout in one of them
+        // moves its zones. This test is about the default eight, and the test host persists nothing.
+        let service = SnapService.shared, saved = service.slots
+        service.slots = .default
+        defer { service.slots = saved }
         let picture = try pixels(IslandContentView(state: .shared, view: .snapping))
         for (ci, card) in cards.enumerated() {
             for (zi, zone) in card.zones.enumerated() where !SnapIslandView.isInner(zi, of: card) {
@@ -214,8 +224,8 @@ struct SnapPaletteViewTests {
     }
 
     /// A hovered zone lights up in the buddy's island colour, exactly over its rect.
-    @Test(arguments: [BuddyID.ember, .sprout])
-    func theHoveredZoneLightsOverItsRectInTheBuddysColour(_ id: BuddyID) throws {
+    @Test func theHoveredZoneLightsOverItsRectInTheBuddysColour() throws {
+        let id = BuddyID.ember
         let theme = BuddyTheme.of(id, overrides: [:])
         let picture = try pixels(palette(SnapPaletteModel(hovered: leftTwoThirds), SnapAccent(theme)))
         let r = SnapPaletteGeometry.zoneRect(card: 4, frame: GridFrame(col: 0, row: 0, cols: 16, rows: 12))
@@ -229,8 +239,8 @@ struct SnapPaletteViewTests {
 
     /// The grid's sweep and the lit ⇧ Grid pill are the buddy's colour; the
     /// pill's text takes the theme's on-accent.
-    @Test(arguments: [BuddyID.ember, .sprout])
-    func theGridsSweepAndItsPillAreTheBuddysColour(_ id: BuddyID) throws {
+    @Test func theGridsSweepAndItsPillAreTheBuddysColour() throws {
+        let id = BuddyID.ember
         let theme = BuddyTheme.of(id, overrides: [:])
         let sweep = GridFrame(col: 4, row: 2, cols: 10, rows: 6)
         let picture = try pixels(palette(SnapPaletteModel(hovered: .grid(col: 6, row: 3), grid: true, gridSelection: sweep,
