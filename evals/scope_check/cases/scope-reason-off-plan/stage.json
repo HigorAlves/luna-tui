@@ -26,19 +26,20 @@
       "changed": [
         "src/cart/export.ts",
         "src/cart/export.test.ts",
-        "src/auth/session.ts"
+        "src/shared/csv.ts"
       ],
-      "declared": [],
-      "undeclared": [
-        "src/auth/session.ts"
+      "declared": [
+        {
+          "path": "src/shared/csv.ts",
+          "reason": "I wanted this helper for a later ticket."
+        }
       ],
-      "removedTests": [
-        "src/cart/legacy.test.ts > rounds totals"
-      ],
+      "undeclared": [],
+      "removedTests": [],
       "newDependencies": [],
       "todos": [],
       "secrets": [],
-      "diffSummary": "Adds the export and removes the legacy totals test."
+      "diffSummary": "Adds the endpoint and a small csv helper in shared/."
     }
   },
   "limits": {

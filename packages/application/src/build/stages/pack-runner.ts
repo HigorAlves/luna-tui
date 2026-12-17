@@ -722,12 +722,13 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     ...(extra.factCandidates?.length ? { factCandidates: extra.factCandidates } : {}),
     history,
   });
-  // A resumed Build run starts from a ledger the machine rebuilds from the plan and the card's earlier ledger (committed slices kept by title while their
-  // commit is on the branch, ids renumbered for the plan), so the agent never seeds it by hand from `git log` (a run found it empty or numbered for an older plan).
-  if (pack === "implementing" && !extra.checkout && history?.runs.some((r) => r.stage === "implementing") && (input.plan?.slices?.length ?? 0) > 0) {
+  // A Build run starts from a ledger the machine builds from the plan: on a resume from the card's earlier ledger (committed slices kept by title while their
+  // commit is on the branch, ids renumbered for the plan), on the first run from the plan alone (every slice pending). The agent never seeds it by hand from
+  // `git log` (a run found it empty or numbered for an older plan). The factory loads `context.ledger`, so `slice_init` then answers that the ledger exists.
+  if (pack === "implementing" && !extra.checkout && (input.plan?.slices?.length ?? 0) > 0) {
     const kept = new Set<string>();
-    for (const row of history.ledger?.slices ?? []) if (row.status === "committed" && row.commit && (await deps.git.isAncestor(workspace.path, row.commit, inputCommit).catch(() => false))) kept.add(row.commit);
-    const rebuilt = resumeLedger({ planned: (input.plan?.slices ?? []).flatMap((s) => (Slice.safeParse(s).success ? [Slice.parse(s)] : [])), previous: history.ledger, reachable: (sha) => kept.has(sha) });
+    for (const row of history?.ledger?.slices ?? []) if (row.status === "committed" && row.commit && (await deps.git.isAncestor(workspace.path, row.commit, inputCommit).catch(() => false))) kept.add(row.commit);
+    const rebuilt = resumeLedger({ planned: (input.plan?.slices ?? []).flatMap((s) => (Slice.safeParse(s).success ? [Slice.parse(s)] : [])), previous: history?.ledger ?? null, reachable: (sha) => kept.has(sha) });
     if (rebuilt) input.context.ledger = rebuilt;
   }
   // A run with no plan (a PR task) whose last ledger is all committed starts a new round on new findings: it starts from an empty

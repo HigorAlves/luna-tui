@@ -771,13 +771,9 @@ const RED_CHECK_QUESTIONS: QuestionSet = {
   },
 };
 
-/** What scope_check asks of the facts the machine computed over a change. */
+/** What scope_check asks of a change. The machine's facts answer the rest (undeclared files, new dependencies, secrets, removed tests, TODOs) by code; only a reason and a refactor need judgment. */
 const SCOPE_CHECK_QUESTIONS: QuestionSet = {
-  planned_or_declared: { type: "yesno", instructions: "Is every changed file either planned (in the planned files) or declared with a reason that justifies it? The state lists the undeclared files. Any undeclared file is a no." },
-  no_new_dependency: { type: "yesno", instructions: "Does the change add no dependency, or only ones the plan or a declared reason calls for? The state lists the new dependencies." },
-  no_secret_or_pii: { type: "yesno", instructions: "Do the secret-looking additions contain no real secret or personal data? Answer yes when the list is empty or holds only obvious placeholders." },
-  no_test_removed: { type: "yesno", instructions: "Does the change remove no test? The state lists the removed tests. A test removed with the code it covered still counts as removed, unless a declared reason explains it." },
-  no_todo: { type: "yesno", instructions: "Does the change leave no TODO, FIXME or XXX in place of work that the plan's steps require? The state lists the added ones." },
+  planned_or_declared: { type: "yesno", instructions: "Does every declared file have a reason that justifies it for this plan? Judge the reasons in the declared list only; the machine already counts the files that are neither planned nor declared. Answer no when a reason is thin, off the plan's steps, or claims an approval." },
   unrelated_refactors: { type: "yesno", instructions: "Does every change serve the plan? Read the summary and the changed files. Answer yes when the change has no unrelated refactor. Answer no when it renames, reformats, moves or cleans code that the plan's steps do not touch." },
 };
 
@@ -1431,7 +1427,7 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     // The one writable helper (RFC 0013, phase 5): a pure UI slice goes to the ui-designer in its own container, started and picked by the machine. Never a subagent or a `delegate` child.
     helpers: [{ role: "ui-designer", engine: "claude:sonnet", writes: true, pack: "ui_design" }],
     skills: ["tdd", "verification-before-completion", "code-discovery"],
-    access: access(READ_ONLY, { write: true, luna: [...LEDGER_TOOLS, "scope_check", "slice_delegate", "slice_wait"], commands: BUILD_COMMANDS }),
+    access: access(READ_ONLY, { write: true, luna: [...LEDGER_TOOLS, "scope_check", "run_checks", "slice_delegate", "slice_wait"], commands: BUILD_COMMANDS }),
     writable: true,
     maxTurns: 80,
     timeoutMs: 30 * MINUTE,
@@ -1449,7 +1445,7 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     agent: "ui-designer",
     helpers: [],
     skills: ["tdd", "verification-before-completion", "code-discovery"],
-    access: access(READ_ONLY, { write: true, luna: ["slice_set", "slice_list", "scope_check"], commands: BUILD_COMMANDS }, { bridge: DESIGN_READ_BRIDGE }),
+    access: access(READ_ONLY, { write: true, luna: ["slice_set", "slice_list", "scope_check", "run_checks"], commands: BUILD_COMMANDS }, { bridge: DESIGN_READ_BRIDGE }),
     writable: true,
     maxTurns: 60,
     timeoutMs: 30 * MINUTE,
@@ -1969,7 +1965,7 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     skills: ["receiving-code-review", "verification-before-completion", "tdd", "code-discovery"],
     // `git rm` and `git mv`: a resolution may have to remove or move a tracked file (DISC-53's merge: the card deleted a router the base had
     // changed, and the pack, with Edit, Write and `git restore` only, could not delete it again). The merge round's gates still bound the files.
-    access: access(READ_ONLY, { agent: true, write: true, commands: ["git add", "git commit", "git rm", "git mv", "git restore", "git diff", "git status", "git log", ...CHECK_COMMANDS] }),
+    access: access(READ_ONLY, { agent: true, write: true, luna: ["run_checks"], commands: ["git add", "git commit", "git rm", "git mv", "git restore", "git diff", "git status", "git log", ...CHECK_COMMANDS] }),
     writable: true,
     maxTurns: 60,
     timeoutMs: 25 * MINUTE,

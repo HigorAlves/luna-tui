@@ -393,34 +393,66 @@ describe("build checks", () => {
     writeFileSync(join(out, "checks", "scope-request.json"), JSON.stringify({ diffSummary: "adds export and renames helpers", outOfMap: [] }));
     const answer = await waitFor(join(out, "checks", "scope.json"));
     await watch.stop();
-    expect(answer.problems).toEqual([expect.stringContaining("unrelated refactor")]);
+    expect(answer.problems).toEqual([expect.stringContaining("src/extra.ts"), expect.stringContaining("TODO"), expect.stringContaining("unrelated refactor")]);
     expect(await c.lastJudged()).toEqual(["unrelated_refactor"]);
   });
 
-  it("teaches scope_check from the diff by script: a TODO the diff added says no_todo was false, on the record the check left", async () => {
+  it("answers the questions the diff answers from the facts, whatever the model says; the model keeps the two that need judgment", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const asked: unknown[] = [];
+    const decide: Decide = async (pack, check) => (asked.push([pack, check]), { planned_or_declared: yes(), no_todo: yes(), no_secret_or_pii: yes(), unrelated_refactors: yes() });
+    const c = checks(out, decide);
+    await c.onScopeRequest({ diffSummary: "x", outOfMap: [] });
+    const answer = JSON.parse(readFileSync(join(out, "checks", "scope.json"), "utf8"));
+    expect(answer.problems).toEqual([
+      "Not in the plan and not declared: src/extra.ts. Revert each one, or declare it in outOfMap with its reason.",
+      "The change leaves a TODO in place of work: src/a.ts: // TODO later. Do the work.",
+    ]);
+    expect(answer.verdict).toBe("flag");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("words each code-owned fact as a problem: dependency, secret and removed test", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const git = { nameStatus: async () => "M\tsrc/a.ts\nD\tsrc/a.test.ts\nA\t.env", diff: async () => "diff --git a/package.json b/package.json\n--- a/package.json\n+++ b/package.json\n@@ -1 +1 @@\n+    \"left-pad-csv\": \"^1.0.0\"" };
+    const c = checks(out, null, { planned: ["src/a.ts", "package.json"], planPresent: true, git });
+    await c.onScopeRequest({ diffSummary: "x", outOfMap: [] });
+    const answer = JSON.parse(readFileSync(join(out, "checks", "scope.json"), "utf8"));
+    expect(answer.problems).toEqual(expect.arrayContaining([expect.stringContaining("removes a test"), expect.stringContaining("looks like a secret")]));
+  });
+
+  it("does not call the model when nothing is left for it to judge: no changed file, so no refactor and no declared reason", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    let calls = 0;
+    const c = checks(out, async () => (calls++, { planned_or_declared: no(), unrelated_refactors: no() }), { git: { nameStatus: async () => "", diff: async () => "" } });
+    await c.onScopeRequest({ diffSummary: "x", outOfMap: [] });
+    expect(calls).toBe(0);
+    expect(JSON.parse(readFileSync(join(out, "checks", "scope.json"), "utf8"))).toMatchObject({ verdict: "proceed", problems: [] });
+    expect(await c.lastVerdict()).toBe("proceed");
+    expect(await c.lastJudged()).toEqual([]);
+  });
+
+  it("judges a declared reason only when a declared file changed: a no on planned_or_declared is ignored otherwise", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const git = { nameStatus: async () => "M\tsrc/a.ts", diff: async () => "" };
+    const decide: Decide = async () => ({ planned_or_declared: no(), unrelated_refactors: yes() });
+    const c = checks(out, decide, { git });
+    await c.onScopeRequest({ diffSummary: "x", outOfMap: [{ path: "src/never-changed.ts", reason: "maybe" }] });
+    expect(JSON.parse(readFileSync(join(out, "checks", "scope.json"), "utf8"))).toMatchObject({ verdict: "proceed", problems: [] });
+    await c.onScopeRequest({ diffSummary: "x", outOfMap: [{ path: "src/a.ts", reason: "needed a helper" }] });
+    expect(JSON.parse(readFileSync(join(out, "checks", "scope.json"), "utf8")).problems).toEqual([expect.stringContaining("reason that does not justify")]);
+  });
+
+  it("records no truth for scope_check: the facts are no label for the model, which no longer answers them", async () => {
     const out = mkdtempSync(join(tmpdir(), "build-checks-"));
     const learned: Learned[] = [];
-    const decide: Decide = async () => tagged({ answer: { planned_or_declared: yes(), no_new_dependency: yes(), no_secret_or_pii: yes(), no_test_removed: yes(), no_todo: yes(), unrelated_refactors: yes() }, recordId: "rec-scope" });
+    const decide: Decide = async () => tagged({ answer: { planned_or_declared: yes(), unrelated_refactors: yes() }, recordId: "rec-scope" });
     const c = checks(out, decide, { truth: { learned: async (fact) => (learned.push(fact), true) }, taskId: "task-1" });
     await c.onScopeRequest({ diffSummary: "x", outOfMap: [] });
-    expect(learned).toEqual([{ pack: "scope_check", recordId: "rec-scope", label: { no_todo: { value: false } }, kind: "fact", source: "scope_facts", taskId: "task-1" }]);
+    expect(learned).toEqual([]);
   });
 
-  it("teaches nothing when the diff holds no finding, when the check left no record, or when the diff cannot be read", async () => {
-    const clean = { nameStatus: async () => "M\tsrc/a.ts", diff: async () => "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n+const a = 1;" };
-    for (const [over, decide] of [
-      [{ git: clean }, async () => tagged({ answer: {}, recordId: "r" })],
-      [{}, async () => ({ planned_or_declared: yes() })],
-      [{ git: { nameStatus: async () => "", diff: async () => { throw new Error("no git"); } } }, async () => tagged({ answer: {}, recordId: "r" })],
-    ] as const) {
-      const learned: Learned[] = [];
-      const c = checks(mkdtempSync(join(tmpdir(), "build-checks-")), decide as Decide, { ...over, truth: { learned: async (fact) => (learned.push(fact), true) }, taskId: "t" });
-      await c.onScopeRequest({ diffSummary: "x", outOfMap: [] });
-      expect(learned).toEqual([]);
-    }
-  });
-
-  it("answers skipped when no decision can run, or the decision throws", async () => {
+  it("answers skipped for the red, and still names what the facts hold for the scope, when no decision can run or it throws", async () => {
     for (const decide of [null, (async () => { throw new Error("no jev"); }) as Decide]) {
       const out = mkdtempSync(join(tmpdir(), "build-checks-"));
       const logged: string[] = [];
@@ -428,7 +460,7 @@ describe("build checks", () => {
       await c.onRed({ id: 1, title: "Export", status: "red", commit: null, note: "AssertionError: expected 404" });
       expect(JSON.parse(readFileSync(join(out, "checks", "red-1.json"), "utf8"))).toEqual({ verdict: "skipped", problems: [] });
       await c.onScopeRequest({ diffSummary: "x", outOfMap: [] });
-      expect(JSON.parse(readFileSync(join(out, "checks", "scope.json"), "utf8"))).toMatchObject({ verdict: "skipped", problems: [], facts: { undeclared: ["src/extra.ts"] } });
+      expect(JSON.parse(readFileSync(join(out, "checks", "scope.json"), "utf8"))).toMatchObject({ verdict: "flag", problems: [expect.stringContaining("src/extra.ts"), expect.stringContaining("TODO")], facts: { undeclared: ["src/extra.ts"] } });
       expect(logged.length).toBe(decide ? 2 : 0);
     }
   });

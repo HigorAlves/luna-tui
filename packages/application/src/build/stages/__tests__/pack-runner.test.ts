@@ -685,7 +685,7 @@ describe("agent stages through packs", () => {
     expect((seen!.input as unknown as StageInput).context.testCases).toEqual([]);
   });
 
-  describe("the slice ledger of a resumed Build run", () => {
+  describe("the slice ledger of a Build run", () => {
     const slice = (title: string) => ({ title, est_loc: 5, touchpoints: ["a.ts"], acceptance: ["ok"] });
     const planned = (...titles: string[]) => ({ ...context("implementing"), approvals: [{ id: "ap1", kind: "awaiting_approval", decision: "approved", requested: { brief: "b", criteria: [], assumptions: [], slices: titles.map(slice) } } as unknown as StageContext["approvals"][number]] });
     const earlier = { schema: 1 as const, slices: [{ id: 1, title: "old A", status: "committed" as const, commit: "a".repeat(40) }, { id: 2, title: "old B", status: "pending" as const, commit: null }] };
@@ -703,8 +703,18 @@ describe("agent stages through packs", () => {
       expect((seen!.input as unknown as StageInput).context.ledger?.slices.map((s) => [s.id, s.status, s.commit])).toEqual([[1, "pending", null], [2, "pending", null]]);
     });
 
-    it("is left alone on the card's first Build run", async () => {
-      await runAgent(withHistory(null, []), planned("Add export"), "implementing");
+    it("is built from the plan on the card's first Build run too, so slice_list returns it at once", async () => {
+      await runAgent(withHistory(null, []), planned("Add export", "Wire the button"), "implementing");
+      expect((seen!.input as unknown as StageInput).context.ledger?.slices.map((s) => [s.id, s.title, s.status, s.commit])).toEqual([[1, "Add export", "pending", null], [2, "Wire the button", "pending", null]]);
+    });
+
+    it("is built even when the machine has no record of the card", async () => {
+      await runAgent(deps(fakeSandbox(output())), planned("Add export"), "implementing");
+      expect((seen!.input as unknown as StageInput).context.ledger?.slices.map((s) => [s.id, s.status])).toEqual([[1, "pending"]]);
+    });
+
+    it("is not built for a task with no plan: a PR task seeds its own", async () => {
+      await runAgent(withHistory(null, []), context("implementing"), "implementing");
       expect((seen!.input as unknown as StageInput).context.ledger).toBeUndefined();
     });
 

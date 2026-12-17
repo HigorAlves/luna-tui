@@ -9,7 +9,6 @@ export * from "./ledger-resume.ts";
 export * from "./red-review.ts";
 export * from "./rendered.ts";
 export * from "./run-slots.ts";
-export * from "./scope-facts.ts";
 export { addedLinesOf, assertionsKept, formattingOnly, removedLinesOf, sanitizeFacts, scopeIssues, scopeFacts as scopeFacts_from_scope } from "./scope.ts";
 export type { AddedLine, ScopeIssue, ScopeLocks, ScopeSeverity, ScopeFacts as ScopeFacts_from_scope } from "./scope.ts";
 export * from "./writer-ledger.ts";

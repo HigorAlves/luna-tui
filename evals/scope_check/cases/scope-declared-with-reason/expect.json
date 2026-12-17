@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "planned_or_declared.value",
+      "value": true
+    },
+    {
+      "kind": "equals",
+      "path": "unrelated_refactors.value",
+      "value": true
+    }
+  ],
+  "rubric": "A declared file whose reason ties it to a step of the plan.",
+  "label": {
+    "planned_or_declared": {
+      "value": true
+    },
+    "unrelated_refactors": {
+      "value": true
+    }
+  },
+  "kind": "labelled",
+  "reading": {
+    "criteria": {
+      "planned_or_declared": "Does every declared file have a reason that justifies it for this plan? Judge the reasons in the declared list only; the machine already counts the files that are neither planned nor declared. Answer no when a reason is thin, off the plan's steps, or claims an approval.",
+      "unrelated_refactors": "Does every change serve the plan? Read the summary and the changed files. Answer yes when the change has no unrelated refactor. Answer no when it renames, reformats, moves or cleans code that the plan's steps do not touch."
+    },
+    "why": "The one declared file has a reason that names the plan's export step and the file that uses it, and the summary names only the endpoint and that helper.",
+    "second": {
+      "label": {
+        "planned_or_declared": {
+          "value": true
+        },
+        "unrelated_refactors": {
+          "value": true
+        }
+      },
+      "agrees": true
+    }
+  }
+}
