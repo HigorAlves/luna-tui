@@ -2,7 +2,7 @@
 import { PACK_LIMITS, type PackId } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { WORK_SCALING, limitsFor } from "../stage-input.ts";
+import { BUDGET_SCALE_MAX, WORK_SCALING, limitsFor } from "../stage-input.ts";
 
 const at = (pack: PackId, work: Parameters<typeof limitsFor>[0]["work"], over: Partial<Parameters<typeof limitsFor>[0]> = {}) => limitsFor({ pack, approvals: [], ...(work ? { work } : {}), ...over });
 
@@ -49,6 +49,13 @@ describe("limits that grow with the work", () => {
     expect(at("verifying", { scenarios: 5 }, { slices: sized })).toMatchObject({ maxTurns: times("verifying", 2).maxTurns, by: "size×2" });
     expect(at("verifying", { scenarios: 25 }, { slices: sized })).toMatchObject({ maxTurns: times("verifying", 3).maxTurns, by: "scenarios×3" });
     expect(at("addressing", {}, { requests: 7 })).toMatchObject({ maxTurns: times("addressing", 3).maxTurns, by: "requests×3" });
+  });
+
+  it("grows the implementer's limits with the plan's slices, one step each, and stops at the cap", () => {
+    const slices = (count: number) => Array.from({ length: count }, () => ({}));
+    expect(at("implementing", undefined, { slices: slices(0) })).toEqual({ ...times("implementing", 1), by: "default" });
+    expect(at("implementing", undefined, { slices: slices(3) })).toEqual({ ...times("implementing", 3), by: "default" });
+    expect(at("implementing", undefined, { slices: slices(BUDGET_SCALE_MAX + 5) })).toEqual({ ...times("implementing", BUDGET_SCALE_MAX), by: "default" });
   });
 
   it("lets luna.yaml's own limit win, as before", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { capsOn, overCap, reached } from "../engine-budgets.ts";
+import { capsOn, monthKey, monthStart, overCap, reached } from "../engine-budgets.ts";
 
 const spend = new Map([
   ["openai:sol", 12],
@@ -35,5 +35,26 @@ describe("overCap", () => {
     expect(overCap("openai:sol", { "openai:sol": 12 }, spend)).toBe("over its monthly budget ($12.00 of $12.00 on openai:sol)");
     expect(overCap("codex:sol", { codex: 0 }, spend)).toBeNull();
     expect(overCap("openai:sol", {}, spend)).toBeNull();
+  });
+});
+
+// Built from local parts, so each case holds in every time zone: the month is the one on the local calendar.
+describe("monthStart", () => {
+  it("is the first instant of the local month, at the last and the first moment of it", () => {
+    expect(monthStart(new Date(2026, 0, 31, 23, 59, 59, 999))).toEqual(new Date(2026, 0, 1));
+    expect(monthStart(new Date(2026, 1, 1, 0, 0, 0, 0))).toEqual(new Date(2026, 1, 1));
+  });
+});
+
+describe("monthKey", () => {
+  it("pads the month and moves to the next year at the edge of December", () => {
+    expect(monthKey(new Date(2026, 8, 15))).toBe("2026-09");
+    expect(monthKey(new Date(2026, 11, 31, 23, 59, 59))).toBe("2026-12");
+    expect(monthKey(new Date(2027, 0, 1, 0, 0, 0))).toBe("2027-01");
+  });
+
+  it("agrees with monthStart on the month", () => {
+    const now = new Date(2026, 2, 31, 23, 30);
+    expect(monthKey(monthStart(now))).toBe(monthKey(now));
   });
 });

@@ -232,3 +232,20 @@ describe("a ticket's actions", () => {
     expect(action(facts("escalated", { resumeTo: "triage", gate: gate("escalated") }), "approve").confirm).toBeNull();
   });
 });
+
+describe("the confirmation of a refused action", () => {
+  it("is null: only an action that can run asks the person to confirm", () => {
+    // Reject is refused with no gate open, and it would ask to archive the ticket if it could run.
+    const refused = action(facts("awaiting_approval"), "reject");
+    expect(refused.allowed).toBe(false);
+    expect(refused.confirm).toBeNull();
+    // The same action, allowed on a plan's gate, asks.
+    expect(action(facts("awaiting_approval", { gate: gate("awaiting_approval") }), "reject")).toMatchObject({ allowed: true, confirm: "This archives the ticket." });
+  });
+
+  it("is null for an action refused because a session holds the ticket", () => {
+    const ended = action(facts("in_session", { session: { stage: "Build" } }), "archive");
+    expect(ended.allowed).toBe(false);
+    expect(ended.confirm).toBeNull();
+  });
+});

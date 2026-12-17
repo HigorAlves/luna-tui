@@ -16,4 +16,21 @@ describe("jira settings", () => {
     expect(JiraSettings.safeParse({ repos: { "gitlab.com/a/b": { site: "a.b", project: "P" } } }).success).toBe(false);
     expect(JiraSettings.parse({})).toEqual({ repos: {}, incidents: {}, actionItems: {} });
   });
+
+  it("reads the keys of a record by state as task states, in `fields` as in `on`", () => {
+    const fields = { "Rework": {} };
+    const parse = (entry: Record<string, unknown>) => JiraRepoMapping.safeParse({ site: "acme.atlassian.net", project: "OPS", ...entry }).success;
+    expect(parse({ fields: { draft: { customfield_10045: "x" }, triage: {} } })).toBe(true);
+    expect(parse({ fields: { draft: {} } })).toBe(true);
+    expect(parse({ fields })).toBe(false);
+    expect(parse({ fields: { draft: {}, nope: {} } })).toBe(false);
+    expect(parse({ on: {} })).toBe(true);
+  });
+
+  it("refuses a field id that is not a Jira field id", () => {
+    const parse = (id: string) => JiraRepoMapping.safeParse({ site: "acme.atlassian.net", project: "OPS", fields: { draft: { [id]: "x" } } }).success;
+    expect(parse("customfield_10045")).toBe(true);
+    for (const bad of ["1field", "bad id", ""]) expect(parse(bad), bad).toBe(false);
+  });
 });
+
