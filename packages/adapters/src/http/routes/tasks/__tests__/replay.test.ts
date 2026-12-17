@@ -215,11 +215,11 @@ describe("GET /events?since=", () => {
     expect(changes(messages)).toEqual(["new"]);
   });
 
-  /** What main.ts publishes for a stage starting on a task: an activity entry and the watch tab's cue. */
+  /** What main.ts publishes for a stage starting on a task: an activity entry and the run's start. */
   const stageStarts = async (id: string) => {
     const created = (await pipeline.events(id)).find((e) => e.kind === "task.created")!;
     bus.publish({ type: "task.event", event: toEvent(created) });
-    bus.publish({ type: "stage.started", taskId: id, label: `#${id.slice(0, 8)}`, cwd: "/wt", container: `c-${id}` });
+    bus.publish({ type: "run.started", taskId: id, runId: `r-${id}`, stage: "triage", attempt: 1, engine: null, startedAt: "t" });
   };
   it("with source=notch passes a new notch task's first events, before the stream has sent its snapshot", async () => {
     const messages = listen(`/events?since=${await pipeline.lastSeq()}&source=notch`);
@@ -227,7 +227,7 @@ describe("GET /events?since=", () => {
     const n = await newTask("n", notch);
     // main.ts publishes task.created's activity entry at once, the task snapshot only after a read.
     await stageStarts(n.id);
-    await until(() => messages.some((m) => m.event === "stage.started" && m.taskId === n.id), "the stage start");
+    await until(() => messages.some((m) => m.event === "run.started" && m.taskId === n.id), "the stage start");
     expect(messages.filter((m) => m.event === "task.event")).toHaveLength(1);
   });
 
@@ -236,7 +236,7 @@ describe("GET /events?since=", () => {
     const messages = listen(`/events?since=${await seqOf(n.id)}&source=notch`);
     await until(() => ready(messages), "ready");
     await stageStarts(n.id);
-    await until(() => messages.some((m) => m.event === "stage.started" && m.taskId === n.id), "the stage start");
+    await until(() => messages.some((m) => m.event === "run.started" && m.taskId === n.id), "the stage start");
     expect(changes(messages)).toEqual([]);
   });
 
@@ -246,11 +246,11 @@ describe("GET /events?since=", () => {
     const messages = listen("/events?since=0&source=notch");
     await until(() => ready(messages), "ready");
     await stageStarts(p.id);
-    bus.publish({ type: "task.closed", id: p.id });
+    bus.publish({ type: "run.ended", taskId: p.id, runId: `r-${p.id}`, stage: "triage", status: "passed", outcome: "pass", endedAt: "t" });
     await stageStarts(n.id);
-    await until(() => messages.some((m) => m.event === "stage.started" && m.taskId === n.id), "the notch stage start");
-    expect(messages.filter((m) => m.event === "stage.started").map((m) => m.taskId)).toEqual([n.id]);
-    expect(messages.some((m) => m.event === "task.closed")).toBe(false);
+    await until(() => messages.some((m) => m.event === "run.started" && m.taskId === n.id), "the notch stage start");
+    expect(messages.filter((m) => m.event === "run.started").map((m) => m.taskId)).toEqual([n.id]);
+    expect(messages.some((m) => m.event === "run.ended")).toBe(false);
     expect(messages.filter((m) => m.event === "task.event")).toHaveLength(1);
   });
 

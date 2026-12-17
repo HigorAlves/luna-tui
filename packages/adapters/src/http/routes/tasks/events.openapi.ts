@@ -46,8 +46,6 @@ export const StreamMessageSchema = z
     z.object({ type: z.literal("task.event"), event: TaskEventSchema }),
     z.object({ type: z.literal("task.deleted"), id: z.string(), seq: z.number().int() }),
     z.object({ type: z.literal("task.metrics"), metrics: MetricsSchema }),
-    z.object({ type: z.literal("stage.started"), taskId: z.string(), label: z.string(), cwd: z.string(), container: z.string() }),
-    z.object({ type: z.literal("task.closed"), id: z.string() }),
     z.object({ type: z.literal("github.prs"), snapshot: PrSnapshotSchema }),
     z.object({ type: z.literal("github.prs.all"), snapshot: PrSnapshotSchema }),
     z.object({ type: z.literal("github.activity"), activity: z.array(PrActivitySchema) }),
@@ -77,7 +75,7 @@ export const eventsRoute = createRoute({
   tags: ["Events"],
   summary: "Live updates over Server-Sent Events",
   description:
-    "A `text/event-stream`. Each event's `event:` is the message type and its `data:` the message as JSON (`StreamMessage`): `task.updated` (task, seq), `task.deleted` (id, seq), `task.event`, `task.metrics`, `task.closed`, `task.shipped`, `stage.started`, `budget.alert`, `github.prs`, `github.prs.all`, `slack.items`; `entity.updated` and `entity.deleted` (planner entities, on the tasks' cursor), `run.started`, `run.ended`, and the `*.changed` invalidations (live only). " +
+    "A `text/event-stream`. Each event's `event:` is the message type and its `data:` the message as JSON (`StreamMessage`): `task.updated` (task, seq), `task.deleted` (id, seq), `task.event`, `task.metrics`, `task.shipped`, `budget.alert`, `github.prs`, `github.prs.all`, `slack.items`; `entity.updated` and `entity.deleted` (planner entities, on the tasks' cursor), `run.started`, `run.ended`, and the `*.changed` invalidations (live only). " +
     "`reset` (seq, reason) comes before `ready` in place of the replay when `since` is older than what was pruned or ahead of the sequence: read everything again and go on from its `seq`. " +
     "`ready` (data `{}`) follows the replay, and `ping` (data `{}`) every 15 seconds keeps the connection alive. " +
     "`since` replays the task changes past that sequence number first, `source` keeps one source's tasks, `names` keeps the cards' diagram events of those names, `areas` keeps the messages of those areas.",

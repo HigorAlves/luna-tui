@@ -105,7 +105,7 @@ describe("areas", () => {
     await feed.read();
     feed.offer({ type: "jira.changed", site: "https://acme.atlassian.net" });
     feed.offer({ type: "inbox.changed" });
-    feed.offer({ type: "task.closed", id: "a" });
+    feed.offer({ type: "run.ended", taskId: "a", runId: "r", stage: "triage", status: "passed", outcome: "pass", endedAt: "t" });
     feedTask(feed, "a", 9);
     expect(said()).toEqual(["label l1", "jira.changed"]);
     const gone = wire([], { last: 2, pruned: 2 }, { since: 1, areas: new Set(["jira"]) });
@@ -113,7 +113,7 @@ describe("areas", () => {
     expect(gone.said()).toEqual(["reset pruned 2"]);
   });
 
-  it("with a source, run messages of another source's task are left out, as stage.started is", async () => {
+  it("with a source, run messages of another source's task are left out", async () => {
     const { feed, said } = wire([], { last: 0, pruned: 0 }, { since: 0, source: "notch" });
     feed.offer({ type: "run.ended", taskId: "t", runId: "r", stage: "triage", status: "passed", outcome: "pass", endedAt: "t" });
     feed.offer({ type: "floor.changed" });

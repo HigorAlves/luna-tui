@@ -10,7 +10,6 @@ import { fileStore as economyStore } from "@hardness/adapters/economy";
 import { defaultBranchFile } from "@hardness/adapters/git";
 import { graphifyGraph } from "@hardness/adapters/graph";
 import { Bus } from "@hardness/adapters/http";
-import { StreamWatcher } from "@hardness/adapters/http";
 import { finishedRunsOf } from "@hardness/adapters/persistence";
 import { PgTaskStore } from "@hardness/adapters/persistence";
 import { economy as economyOver, noEconomy, type Propose } from "@hardness/application/economy";
@@ -39,7 +38,7 @@ export interface StackDeps {
   defaultBranch: (repoPath: string, slug?: string) => Promise<string | null>;
 }
 
-export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stubs" | "watcher" | "factProposer" | "economy" | "graph" | "engineSpend" | "raiseAlert" | "engineBudgets" | "credentials" | "triageSignals" | "planDecisions" | "designDecisions" | "buildDecisions" | "verifyDecisions" | "evidenceDecisions" | "shipDecisions" | "guardJudge" | "stackDeps" | "repoMap"> {
+export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stubs" | "factProposer" | "economy" | "graph" | "engineSpend" | "raiseAlert" | "engineBudgets" | "credentials" | "triageSignals" | "planDecisions" | "designDecisions" | "buildDecisions" | "verifyDecisions" | "evidenceDecisions" | "shipDecisions" | "guardJudge" | "stackDeps" | "repoMap"> {
   const { config, db, policies } = m;
   /** One port per service for every call the machine makes; without a credential each call says so (`live.ts`). */
   const { github } = m.live;
@@ -47,7 +46,6 @@ export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stu
 
   const bus = new Bus();
   const stubs = new StubStages();
-  const watcher = new StreamWatcher(bus);
   // The token economy (RFC 0007): each repository's envelope and cost ledger, folded from every finished run. `MACHINE_ECONOMY=off` keeps none and hands no run anything.
   /** The fact proposer: the `fact_propose` pack, run through PackRuns once it exists (bound below). */
   const factProposer: { run: Propose | null } = { run: null };
@@ -129,5 +127,5 @@ export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stu
   };
   /** Where each `owner/name` lives on this machine, for GitHub intake and the PR inbox alike. */
   const repoMap = new RepoMap({ exec: Container.get(PROCESS).exec, map: config.repoMap, reposDir: config.reposDir, file: join(config.stateDir, "repo-links.json") });
-  return { github, bus, stubs, watcher, factProposer, economy, graph, engineSpend, raiseAlert, engineBudgets, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, guardJudge, stackDeps, repoMap };
+  return { github, bus, stubs, factProposer, economy, graph, engineSpend, raiseAlert, engineBudgets, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, guardJudge, stackDeps, repoMap };
 }

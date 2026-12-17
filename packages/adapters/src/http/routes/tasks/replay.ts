@@ -43,12 +43,9 @@ function taskOf(message: StreamMessage): string | null {
   switch (message.type) {
     case "task.event":
       return message.event.taskId;
-    case "stage.started":
     case "run.started":
     case "run.ended":
       return message.taskId;
-    case "task.closed":
-      return message.id;
     case "task.shipped":
       return message.shipped.id;
     case "budget.alert":

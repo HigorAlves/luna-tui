@@ -66,4 +66,3 @@ export * from "./routes/tickets/planner.routes.ts";
 export * from "./routes/tickets/tickets.openapi.ts";
 export * from "./routes/tickets/tickets.routes.ts";
 export * from "./serialize.ts";
-export * from "./watch.ts";

@@ -13,7 +13,7 @@ import type { GitHub } from "@application/shared/github.ts";
 import { CAP_BYTES, CAP_LINES, CONTEXT_FILE, type FactPromotion, mergeRules, promotionsMarkdown } from "./stages/memory.ts";
 
 export interface CloseStep {
-  step: "rules" | "watch-tab" | "worktree";
+  step: "rules" | "worktree";
   ok: boolean;
   note: string;
 }
@@ -36,7 +36,6 @@ export interface CloseDeps {
   exec: (command: string, args: string[], options?: { cwd?: string }) => Promise<ExecResult>;
   /** Remove the worktree on close. On unless `false`: a card that ends frees its folder; the board's `w` removes it on demand. */
   worktreeRemove?: boolean;
-  watcher?: { close(taskId: string): Promise<void> };
   /** Opens the draft PR the rules of a merged task go in. */
   github?: Pick<GitHub, "openPr">;
   /** The `owner/name` of a worktree (default: its origin); tests inject one. */
@@ -184,12 +183,6 @@ export async function closeTask(task: CloseTarget, deps: CloseDeps): Promise<Clo
     ? await attempt("rules", () => applyRules(task, task.rules!, deps))
     : null;
 
-  const watchTab = await attempt("watch-tab", async () => {
-    if (!deps.watcher) return "skipped: no watcher";
-    await deps.watcher.close(task.id);
-    return "watch tab closed";
-  });
-
   const worktree = await attempt("worktree", async () => {
     if (!task.worktreePath || !task.repoPath) return "skipped: the task has no worktree";
     if (deps.worktreeRemove === false && !task.merged) return "kept: remove it from the board with w";
@@ -211,5 +204,5 @@ export async function closeTask(task: CloseTarget, deps: CloseDeps): Promise<Clo
   const done = rules?.ok && ids?.length ? rules : null;
   const promoted = done && task.merged && done.note === HOLDS ? ids : undefined;
   const pending = done && !promoted && (done.note === HOLDS || done.note.startsWith("committed")) ? { ids: ids!, branch: task.merged ? memoryBranch(task.id) : (task.branch ?? "") } : undefined;
-  return { steps: [...(rules ? [rules] : []), watchTab, worktree], worktreeRemoved, ...(promoted ? { promoted } : {}), ...(pending ? { pending } : {}) };
+  return { steps: [...(rules ? [rules] : []), worktree], worktreeRemoved, ...(promoted ? { promoted } : {}), ...(pending ? { pending } : {}) };
 }

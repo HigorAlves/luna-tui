@@ -16,7 +16,7 @@ import { decodeCursor, encodeCursor, journeyOf, pageOf } from "@hardness/domain/
 import { criteriaStatusOf, enginesViewOf, planViewOf, questionsViewOf, testsViewOf } from "@hardness/domain/tasks";
 
 export function tasksRoutes(deps: RouteDeps) {
-  const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, livePr, policies, runs, serialize, db, clock } = deps;
+  const { pipeline, bus, taskDiff, sla, slaAll, shipView, livePr, policies, runs, serialize, db, clock } = deps;
   const app = createOpenApiRouter();
   answerRefusals(app);
   app.openapi(r.listTasksRoute, async (c) => {
@@ -172,7 +172,6 @@ export function tasksRoutes(deps: RouteDeps) {
   app.openapi(r.deleteTaskRoute, async (c) => {
     const id = taskId(c);
     const seq = await pipeline.delete(id);
-    await watcher?.close(id);
     bus.publish({ type: "task.deleted", id, seq });
     return c.body(null, 204);
   });

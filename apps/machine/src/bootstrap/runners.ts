@@ -27,10 +27,9 @@ import type { Machine } from "./machine.ts";
 export const githubWatchOf = (m: Pick<Machine, "githubFence" | "settings">) => ({ fence: m.githubFence, trustedBots: async () => trustedBotsOf(m.settings.get("github").values) });
 
 export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReason" | "real" | "checksExec" | "proofRig" | "agentDeps" | "shipGateProbe" | "runnerFor" | "retroFactsFor">> {
-  const { config, policies, decisionTruth, github, stubs, watcher, economy, graph, engineSpend, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, stackDeps } = m;
+  const { config, policies, decisionTruth, github, stubs, economy, graph, engineSpend, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, stackDeps } = m;
   const { stubReason, real, resolveConflicts, verifyPack, reproduceChecks, checksExec, proofRig, agentDeps, shipGateProbe, compliance: complianceReview, docsDrift: docsDriftReview } = await buildRealStages(
     config,
-    watcher,
     (taskId) => m.pipeline.latestStageFinish(taskId, "e2e"),
     policies,
     // The retro reads the task's own record: the last implementing ledger and every run so far.

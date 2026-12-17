@@ -5,7 +5,7 @@ import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerSc
 import { existsSync, statSync } from "node:fs";
 import { z } from "zod";
 import { mkdir, readFile, rm } from "node:fs/promises";
-import { basename, join, relative } from "node:path";
+import { join, relative } from "node:path";
 
 import { writerSlices } from "@hardness/domain/build";
 import { baseShaEnv, checkEnv } from "@hardness/domain/verify";
@@ -70,7 +70,7 @@ import { PolicyStore } from "@application/projects/policy.ts";
 import { withReproduce } from "@application/verify/reproduce-checks.ts";
 import { RepoImageError } from "@application/sandbox/repo-images.ts";
 import { type GraphReadiness, graphEscalation, graphSkipped } from "@application/graph/graph-ready.ts";
-import type { EmittableKind, StageContext, StageResult, StageRunner, Watcher } from "@application/shared/ports.ts";
+import type { EmittableKind, StageContext, StageResult, StageRunner } from "@application/shared/ports.ts";
 
 export interface AgentDeps {
   /** The id of a local image, for the environment hash; absent, no environment is recorded. */
@@ -101,7 +101,6 @@ export interface AgentDeps {
   credentials: Credentials;
   worktreesDir: string;
   stateDir: string;
-  watcher: Watcher;
   /** A client of the machine's MCP servers for one run (RFC 0013): each stage gets its own, closed when it ends. Absent, no stage is given a bridged tool. */
   mcpFor?: () => Mcp;
   /** `allow` gives an untrusted card's stage bridged tools too (`untrusted: allow` in mcp.yaml); the default refuses. */
@@ -1182,11 +1181,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     // The graph's path for the pack, and what the stage container needs to continue the machine's trace.
     extraEnv: { ...(graphContext && graphDir ? { LUNA_GRAPH: GRAPH_FILE } : {}), ...(pack === "recording" ? RECORDING_ENV : {}), ...(context.traceEnv ?? {}), ...(qaCredentialNames.length > 0 ? { LUNA_QA_CREDENTIALS: qaCredentialNames.join(",") } : {}) },
     signal: noProgressMinutes > 0 || holdsOnNotice ? AbortSignal.any([context.signal, stall.signal]) : context.signal,
-    // The tab's label names the repo too: five repos' Build tabs read apart.
-    onStarted: (name) => {
-      startWatch();
-      void deps.watcher.follow(task.id, `#${task.id.slice(0, 8)} ${basename(task.repoPath!)} · ${task.title}`, workspace.path, name);
-    },
+    onStarted: () => startWatch(),
     onLine: (line) => ((watch as ReturnType<typeof buildWatch> | null)?.observe(line), detector.feed(line)),
   }).then(
     async (ended) => {
