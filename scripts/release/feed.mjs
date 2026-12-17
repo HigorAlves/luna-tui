@@ -1,5 +1,5 @@
-// releases.json, the changelog the site's /changelog renders (site/src/lib/
-// releases.ts reads the same shape):
+// releases.json, the changelog the site's /changelog renders (luna-notch's
+// site/src/lib/releases.ts reads the same shape):
 //   { schema: 1, releases: [{ version, tag, date (ISO), prerelease, build,
 //     sections: [{ id, title, items: [{ scope?, text }] }] }] }, newest first.
 

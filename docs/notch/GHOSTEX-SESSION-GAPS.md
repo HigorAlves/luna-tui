@@ -6,7 +6,7 @@ orchestration (`server/src`, `packages/gx-core`, `find`, `agent-sync`, `team-syn
 `apple/Luna`; the ones the priorities rest on were checked again by hand (one window-wide draft, close deletes, no thinking/reasoning
 shown, ticket runs in the project folder, no speech out).
 
-Paths: **G/** = `Ghostex/`, **L/** = `luna-notch/apple/Luna/`. Status: **Missing** (nothing in Luna), **Partial** (some of it, said
+Paths: **G/** = `Ghostex/`, **L/** = `apple/Luna/`. Status: **Missing** (nothing in Luna), **Partial** (some of it, said
 what). Luna's sixteen session tools (`docs/notch/SESSION-ROADMAP.md`) sit behind the `sessionTools` Labs flag, off by default; "Has" below
 counts them.
 

@@ -1,6 +1,6 @@
 # luna — the Claude Code mod for Luna
 
-Connects every Claude Code session to [Luna](https://github.com/HigorAlves/luna-notch), the notch companion for macOS:
+Connects every Claude Code session to [Luna](https://github.com/HigorAlves/luna-tui), the notch companion for macOS:
 
 - session activity drives the buddy and its notch pill: model, context fill, cost, the plan's rate limits;
 - permission requests and Claude's questions answered with a click in the notch;
@@ -14,12 +14,7 @@ A [Claude Code mod](https://code.claude.com/docs/en/plugins/mods/overview): Java
 ## Install
 Requires Claude Code 2.1.287+.
 
-Easiest: Luna's **Settings → Claude Code → Mod → Install Mod** (installs the copy built into the app). From a terminal, with access to this repository:
-
-```
-claude plugin marketplace add HigorAlves/luna-notch
-claude plugin install luna@luna
-```
+Install it from Luna: **Settings → Claude Code → Mod → Install Mod** (installs the copy built into the app). The App Store build shows the two commands to paste instead.
 
 With the mod installed, Luna's settings hooks (`luna-hook`) are no longer needed: Luna ignores their duplicates meanwhile, and the Mod pane offers to remove them.
 
@@ -36,4 +31,4 @@ Protocol and design: `docs/notch/MODS.md` in the repository.
 
 PolyForm Shield 1.0.0 — https://polyformproject.org/licenses/shield/1.0.0 (full text: `LICENSE` in the repository).
 
-Required Notice: Copyright 2026 Higor Alves (https://github.com/HigorAlves/luna-notch)
+Required Notice: Copyright 2026 Higor Alves (https://github.com/HigorAlves/luna-tui)

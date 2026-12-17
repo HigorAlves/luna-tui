@@ -136,10 +136,10 @@ Every event: `hook_event_name`, `session_id`, `cwd`, `transcript_path`, `permiss
 - Held requests queue by arrival, across sessions: head on screen, rest wait (not bounced to their terminals). Released only by `Stop`, `StopFailure`, `UserPromptSubmit` or `SessionEnd` from the same session — a held hook blocks the session's main loop, so its other tool events are subagents'.
 
 ### The mod
-Lives in `tools/plugins/luna/`. Three ways in:
+Lives in `tools/plugins/luna/`. Two ways in:
 - **Settings → Claude Code → Mod → Install Mod.** Luna.app carries the plugin as a marketplace (`scripts/notch/bundle-claude-plugin.sh`); the pane copies it to `~/Library/Application Support/Luna/ClaudePlugin`, runs `claude plugin marketplace add` + `claude plugin install luna@luna` (`ClaudePluginInstaller`). Update and uninstall: same way.
 - **App Store build**: cannot start another program → pane shows those two commands to paste, pointing at the app bundle.
-- **From GitHub** (with access): `claude plugin marketplace add HigorAlves/luna-notch`, then `claude plugin install luna@luna`.
+- **From GitHub**: no longer. The luna-notch repo's marketplace stays at its last version; this repo's root marketplace is `luna-tui`, and its id would not be `luna@luna`.
 
 What it does:
 - Forwards only events `HookServer` handles, and only the fields Luna reads (above). Rebuilds `PreToolUse`; announces `SessionStart` itself.

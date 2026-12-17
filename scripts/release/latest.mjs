@@ -1,4 +1,4 @@
-// latest.json, what the site's /download/beta reads (site/src/lib/download.ts):
+// latest.json, what the site's /download/beta reads (luna-notch's site/src/lib/download.ts):
 //   { schema: 1, beta: { version, build, dmgUrl, size, date } | null, stable: … | null }
 // `dmgUrl` is always the versioned DMG, never the latest-beta copy, which the
 // CDN may hold stale for up to 60 s. `beta` is the newest pre-release only: a
