@@ -90,6 +90,24 @@ jobs:
         if: failure()
         run: tail -n 200 apple/build/xcodebuild.log 2>/dev/null || true
 
+  coverage:
+    # Line coverage of the app's Logic and API folders and of each Swift package, against its floor
+    # (scripts/notch/coverage-floors.json). Apart from `debug`: a build with coverage is another build.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - name: Coverage against the floors
+        run: make app-coverage
+      - name: Xcode log
+        if: failure()
+        run: tail -n 200 apple/build/xcodebuild-test.log 2>/dev/null || true
+
   debug:
     # Every suite that no tag keeps out (apple/LunaTests/Support/Tags.swift) passes inside
     # Luna.app, in parallel: `make app-test-ci`. A suite that needs a window, a real process,

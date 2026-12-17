@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appRows, packageRow, percent, render, under } from './coverage.mjs';
+import { appRows, packageRow, percent, render, under, underFloors } from './coverage.mjs';
 
 const file = (path, coveredLines, executableLines) => ({ path, coveredLines, executableLines });
 
@@ -36,4 +36,10 @@ test('the floor names the rows under it', () => {
   assert.deepEqual(under(rows, 90), ['b']);
   assert.deepEqual(under(rows, 50), []);
   assert.match(render(rows), /^a +90\.0%/);
+});
+
+test('each row has its own floor, and 90 when the file names none', () => {
+  const rows = { 'App Logic': { covered: 89, executable: 100 }, 'Package Small': { covered: 20, executable: 100 }, 'Package Low': { covered: 17, executable: 100 } };
+  assert.deepEqual(underFloors(rows, { 'Package Small': 18, 'Package Low': 18 }), ['App Logic (89.0% < 90%)', 'Package Low (17.0% < 18%)']);
+  assert.deepEqual(underFloors(rows, { 'App Logic': 89, 'Package Small': 18, 'Package Low': 17 }), []);
 });

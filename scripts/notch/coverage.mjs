@@ -3,11 +3,13 @@
 // `Logic` folder and every `API` folder under apple/Luna, and each Swift package
 // under apple/Packages. No packages of its own.
 //
-//   node scripts/notch/coverage.mjs --xcresult apple/build/coverage.xcresult [--packages] [--min 90]
+//   node scripts/notch/coverage.mjs --xcresult apple/build/coverage.xcresult [--packages] [--min 90] [--floors scripts/notch/coverage-floors.json]
 //
 // --xcresult  the result bundle of a test run with coverage on (`make app-coverage` makes it)
 // --packages  also run `swift test --enable-code-coverage` in each package and report it
 // --min N     exit 1 when any row is under N percent
+// --floors F  exit 1 when a row is under its floor in the JSON file F (row name to percent); a row the file does not name has a floor of 90.
+//             A floor under 90 is the value measured when the gate came: it stops a fall, and goes up with each test added.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -64,20 +66,25 @@ export function render(rows) {
 // The rows under the floor, by name.
 export const under = (rows, floor) => Object.keys(rows).filter(name => percent(rows[name]) < floor);
 
+// The rows under their own floor, each with the floor it missed.
+export const underFloors = (rows, floors, fallback = 90) =>
+  Object.keys(rows).filter(name => percent(rows[name]) < (floors[name] ?? fallback)).map(name => `${name} (${percent(rows[name]).toFixed(1)}% < ${floors[name] ?? fallback}%)`);
+
 function run(command, args, options = {}) {
   return execFileSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 29, ...options });
 }
 
 function main(argv) {
-  const args = { xcresult: null, packages: false, min: null };
+  const args = { xcresult: null, packages: false, min: null, floors: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--xcresult') args.xcresult = argv[++i];
     else if (argv[i] === '--packages') args.packages = true;
     else if (argv[i] === '--min') args.min = Number(argv[++i]);
+    else if (argv[i] === '--floors') args.floors = argv[++i];
     else { console.error(`unknown argument: ${argv[i]}`); process.exit(2) }
   }
   if (!args.xcresult && !args.packages) {
-    console.error('usage: node scripts/notch/coverage.mjs [--xcresult <bundle>] [--packages] [--min <percent>]');
+    console.error('usage: node scripts/notch/coverage.mjs [--xcresult <bundle>] [--packages] [--min <percent>] [--floors <file>]');
     process.exit(2);
   }
   if (args.min !== null && Number.isNaN(args.min)) { console.error('--min needs a number'); process.exit(2) }
@@ -103,6 +110,13 @@ function main(argv) {
   }
 
   console.log(render(rows));
+  if (args.floors !== null) {
+    const low = underFloors(rows, JSON.parse(readFileSync(args.floors, 'utf8')));
+    if (low.length > 0) {
+      console.error(`under its floor: ${low.join(', ')}`);
+      process.exit(1);
+    }
+  }
   if (args.min !== null) {
     const low = under(rows, args.min);
     if (low.length > 0) {

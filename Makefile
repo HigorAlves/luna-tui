@@ -154,12 +154,12 @@ app-test-snapshots: app-generate ## [SNAPSHOT_DIR=] Draw every snapshot suite to
 
 # A new bundle name each run: xcodebuild refuses to write over a bundle that exists.
 COVERAGE_BUNDLE = $(BUILD_DIR)/coverage-$(shell date +%Y%m%d-%H%M%S).xcresult
-app-coverage: app-generate ## [MIN=] (reported even when a test fails) Line coverage: the app's Logic and API folders, and each Swift package
+app-coverage: app-generate ## [MIN=] Line coverage of the app's Logic and API folders and of each Swift package; fails under a floor (scripts/notch/coverage-floors.json)
 	@mkdir -p $(BUILD_DIR)
 	@bundle="$(COVERAGE_BUNDLE)"; \
 	$(UI) step "App tests with coverage" bash -c 'cd $(APPLE) && $(XCODEBUILD) test -testPlan All -parallel-testing-enabled NO -enableCodeCoverage YES -resultBundlePath "'"$$bundle"'" > "$(TEST_LOG)" 2>&1 \
 		|| { grep -E "(recorded an issue|Test .* failed|: error: |^error: )" "$(TEST_LOG)" | head -60; echo "the full log: $(TEST_LOG)"; exit 1; }'; \
-	node scripts/notch/coverage.mjs --xcresult "$$bundle" --packages $(if $(MIN),--min $(MIN))
+	node scripts/notch/coverage.mjs --xcresult "$$bundle" --packages --floors scripts/notch/coverage-floors.json $(if $(MIN),--min $(MIN))
 
 app-warnings: ## The warnings of the last build, one line each
 	@$(UI) header "Warnings" "of the last build ($(LOG))"
