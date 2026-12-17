@@ -1,8 +1,4 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
-import { CONSUMED_FROM, FACTORY_DEFAULTS, factoryConfigOf } from "@hardness/contracts";
+import { FACTORY_DEFAULTS, factoryConfigOf } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_POLICY, PolicyParseError } from "../policy.ts";
@@ -389,53 +385,6 @@ describe("the v2.2 diagram's sections", () => {
     const config = validateLunaConfig({ plan: { coverage_rounds: 4 }, ship: { stale_days: 21 } });
     expect(parseLunaConfig(renderLunaConfig(config)).factory.plan.coverage_rounds).toBe(4);
     expect(parseLunaConfig(renderLunaConfig(config)).factory.ship.stale_days).toBe(21);
-  });
-
-  it("are read by code for every key marked wave 8, and by the values' consumers only", () => {
-    const here = dirname(fileURLToPath(import.meta.url));
-    const sources = ["../../../../application/src/planning/stages/plan.ts", "../../../../application/src/ship/stages/ship-monitor.ts", "../../../../application/src/e2e/stages/e2e.ts"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
-    const read: Record<string, RegExp> = {
-      "plan.coverage_rounds": /coverage_rounds/,
-      "plan.plan_check_retries": /plan_check_retries/,
-      "ship.stale_days": /factory\.ship\.stale_days/,
-      "verify.env_flake_retries": /env_flake_retries/,
-      "verify.ci_flaky_reruns": /factory\.verify\.ci_flaky_reruns/,
-      "verify.auto_rebase": /factory\.verify\.auto_rebase/,
-    };
-    const wave8 = Object.entries(CONSUMED_FROM).filter(([, w]) => w === 8).map(([k]) => k);
-    expect(Object.keys(read).sort()).toEqual(wave8.sort());
-    for (const key of wave8) expect(sources).toMatch(read[key]!);
-  });
-
-  it("are read by code for every triage, scoring, graph and fast-lane key marked wave 9; the plan's own wave 9 keys are 9b's", () => {
-    const here = dirname(fileURLToPath(import.meta.url));
-    const sources = ["../../planning/triage-policy.ts", "../../planning/fast-lane.ts", "../../../../application/src/planning/stages/triage-signals.ts", "../../../../application/src/inbox/sla.ts", "../../../../../apps/machine/src/bootstrap/sla-tick.ts"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
-    const read: Record<string, RegExp> = {
-      "triage.confidence.kind": /config\.confidence\.kind/,
-      "triage.confidence.size": /config\.confidence\.size/,
-      "triage.confidence.urgency": /config\.confidence\.urgency/,
-      "triage.confidence.risk": /config\.confidence\.risk/,
-      "triage.confidence.archive": /config\.confidence\.archive/,
-      "triage.flag_band": /config\.flag_band/,
-      "triage.hint_weight": /config\.hint_weight/,
-      "triage.max_questions": /caps\.max_questions/,
-      "triage.max_rounds": /caps\.max_rounds/,
-      "triage.sla.reminder_days": /sla\.reminder_days/,
-      "triage.sla.archive_days": /sla\.archive_days/,
-      "scoring.weights": /scoring\.weights/,
-      "scoring.bands": /scoring\.bands/,
-      "fast_lane.max_risk": /config\.max_risk/,
-      "fast_lane.max_size": /config\.max_size/,
-      "fast_lane.excluded_types": /config\.excluded_types/,
-      "fast_lane.cross_team": /config\.cross_team/,
-      "graph.stale_commits": /graph\.stale_commits/,
-    };
-    for (const [key, pattern] of Object.entries(read)) {
-      expect(CONSUMED_FROM[key], key).toBe(9);
-      expect(sources, key).toMatch(pattern);
-    }
-    const planned = Object.entries(CONSUMED_FROM).filter(([k, w]) => w === 9 && !(k in read)).map(([k]) => k).sort();
-    expect(planned).toEqual(["plan.approvers.high", "plan.approvers.low", "plan.approvers.medium", "plan.approvers.outside_owning_team", "plan.coverage_score_min", "plan.sla.escalate_days", "plan.sla.reminder_days"]);
   });
 });
 

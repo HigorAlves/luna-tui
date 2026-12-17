@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { archivedNotice, questionsComment } from "@domain/pipeline/notices.ts";
+import { questionsComment } from "@domain/pipeline/notices.ts";
 import { carriesSecret, flattenLinks, postable, postableKeeping, withoutCategory } from "../postable.ts";
 
 describe("withoutCategory", () => {
@@ -71,11 +71,6 @@ describe("questionsComment", () => {
     expect(leaky.secret).toBe(true);
     expect(carriesSecret(leaky.body)).toBe(false);
     expect(questionsComment([{ question: "q", recommended: ["xoxb", "1".repeat(12)].join("-") }]).secret).toBe(true);
-  });
-
-  it("tells an archived card why in fixed words", () => {
-    expect(archivedNotice("no_answer")).toBe("Archived: nobody answered the questions in time.");
-    expect(archivedNotice("duplicate")).toBe("Archived: duplicate.");
   });
 });
 

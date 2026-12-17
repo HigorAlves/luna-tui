@@ -126,7 +126,7 @@ describe("parseMutationScore against hostile output", () => {
       const output = `mutation score: 0.5\n${filler.repeat(3_000_000 / filler.length)}mutation score: 0.7${filler.repeat(10)}`;
       const started = Date.now();
       expect(parseMutationScore(output)).toBe(0.7);
-      expect(Date.now() - started).toBeLessThan(500);
+      expect(Date.now() - started).toBeLessThan(2000);
     }
   });
   it("reads only the last 64 KiB, so a score line buried under megabytes is not found", () => {

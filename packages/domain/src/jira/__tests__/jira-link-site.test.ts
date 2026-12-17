@@ -40,7 +40,11 @@ describe("a link", () => {
     expect(sameLink({ ...link, timeZone: undefined, linkedAt: undefined }, { ...link, timeZone: null, linkedAt: null })).toBe(true);
     for (const change of [{ status: "Done" }, { priority: "High" }, { dueAt: "2026-12-24" }, { blocked: { wanted: "Done", current: null, why: "x", at: "t" } }, { linkedAt: "t" }, { timeZone: "UTC" }, { site: BETA }, { key: "PLAT-2" }]) expect(sameLink(link, { ...link, ...change })).toBe(false);
     expect(sameLink(null, link)).toBe(false);
+    expect(sameLink(link, null)).toBe(false);
     expect(sameLink(null, null)).toBe(true);
+    // A link that carries a blocked mark: dropping it or changing one field of it is a change.
+    const blocked = { ...link, blocked: { wanted: "Done", current: "Open", why: "w", at: "t" } };
+    for (const change of [{ blocked: null }, { blocked: { wanted: "Done", current: "Open", why: "other", at: "t" } }, { status: "Open" }, { dueAt: "2026-03-01" }, { timeZone: "UTC" }]) expect(sameLink(blocked, { ...blocked, ...change }), JSON.stringify(change)).toBe(false);
     // jsonb hands the blocked mark back in its own key order.
     expect(sameLink({ ...link, blocked: { wanted: "A", current: null, why: "x", at: "t" } }, { ...link, blocked: { at: "t", why: "x", current: null, wanted: "A" } })).toBe(true);
   });

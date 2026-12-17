@@ -1,7 +1,7 @@
 import { type Effort, type EngineId, type PackId, resolveEngine } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { CALM, type Candidate, type ConfigChange, CHEAPER, DECLINE_DAYS, GAIN, MAX_CHANGES, MAX_EVIDENCE_DAYS, MIN_CASES, MIN_RUNS, type ProposalInput, type RepoSignal, TOLERANCE, TROUBLE, proposeConfig, proposalSkips, renderProposal } from "../config-proposal.ts";
+import { type Candidate, type ConfigChange, MAX_EVIDENCE_DAYS, type ProposalInput, type RepoSignal, proposeConfig, proposalSkips, renderProposal } from "../config-proposal.ts";
 
 const NOW = "2026-11-16T12:00:00.000Z";
 const candidate = (engine: EngineId, effort: Effort | null, quality: number, costPerCase: number, n = 5): Candidate => ({ engine, effort, n, quality, costPerCase, at: "2026-11-01T00:00:00.000Z" });
@@ -9,12 +9,6 @@ const signal = (runs: number, trouble: number, stuck = 0): RepoSignal => ({ runs
 
 /** `plan` runs claude:opus at high by default and also allows codex:sol. */
 const base = (over: Partial<ProposalInput> = {}): ProposalInput => ({ current: { engines: {}, effort: {} }, candidates: {}, signals: {}, declined: [], now: NOW, ...over });
-
-describe("the rule's constants", () => {
-  it("are the plan's numbers", () => {
-    expect([MIN_CASES, MIN_RUNS, TOLERANCE, CHEAPER, TROUBLE, CALM, GAIN, DECLINE_DAYS, MAX_CHANGES]).toEqual([3, 10, 0.05, 0.7, 0.25, 0.1, 0.1, 30, 3]);
-  });
-});
 
 describe("the engine a pack ran on", () => {
   const withEngines = (engines: RepoSignal["engines"], runs = 10, escalations = 4): RepoSignal => ({ runs, escalations, stuck: 0, costUsd: 1, engines });

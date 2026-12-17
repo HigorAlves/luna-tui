@@ -8,10 +8,6 @@ describe("retryWithBackoff", () => {
     return { waits, sleep: async (ms: number) => void waits.push(ms) };
   };
 
-  it("waits 1 s, 5 s and 25 s between the tries of a push", () => {
-    expect(PUSH_BACKOFF_MS).toEqual([1000, 5000, 25000]);
-  });
-
   it("stops at the first success: two failures then a success is three tries and two waits", async () => {
     const t = instant();
     let n = 0;

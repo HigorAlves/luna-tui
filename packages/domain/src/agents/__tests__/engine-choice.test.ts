@@ -120,14 +120,16 @@ describe("reviewerEngine", () => {
 });
 
 describe("the engine's family is latched on a usage limit: the stand-in of each pack", () => {
-  it.each(Object.keys(PACKS) as (keyof typeof PACKS)[])("%s", (id) => {
-    const pack = PACKS[id];
-    const vision = "vision" in pack && pack.vision === true;
-    const got = limitCandidates(pack, [pack.engines.default]);
-    const wanted = standIns(pack.engines.default, pack.kind === "decision" ? "decision" : "agent");
-    if (vision) expect(got.filter((e) => !pack.engines.allowed.includes(e))).toEqual([]);
-    else for (const stand of wanted) expect(got).toContain(stand);
-    expect(got).not.toContain(pack.engines.default);
+  it("gives every pack its tier stand-ins on a usage limit, and never its own default", () => {
+    for (const id of Object.keys(PACKS) as (keyof typeof PACKS)[]) {
+      const pack = PACKS[id];
+      const vision = "vision" in pack && pack.vision === true;
+      const got = limitCandidates(pack, [pack.engines.default]);
+      const wanted = standIns(pack.engines.default, pack.kind === "decision" ? "decision" : "agent");
+      if (vision) expect(got.filter((e) => !pack.engines.allowed.includes(e)), id).toEqual([]);
+      else for (const stand of wanted) expect(got, `${id}: ${stand}`).toContain(stand);
+      expect(got, id).not.toContain(pack.engines.default);
+    }
   });
 });
 
@@ -144,9 +146,11 @@ describe("limitReviewerEngine", () => {
 });
 
 describe("no usage limit: the engine of a first run is the pack's pick, as before", () => {
-  it.each(Object.keys(PACKS) as (keyof typeof PACKS)[])("%s", (id) => {
-    const pack = PACKS[id];
-    expect(chooseEngine({ pack, missing: everything })).toEqual({ engine: pack.engines.default, source: "default", reason: null });
+  it("keeps every pack's default engine when no usage limit applies", () => {
+    for (const id of Object.keys(PACKS) as (keyof typeof PACKS)[]) {
+      const pack = PACKS[id];
+      expect(chooseEngine({ pack, missing: everything }), id).toEqual({ engine: pack.engines.default, source: "default", reason: null });
+    }
   });
   it("reviews on the other family for a default implementer, as before", () => {
     expect(reviewerEngine(PACKS.verifying, PACKS.implementing.engines.default, () => true)?.engine).toBe("codex:sol");

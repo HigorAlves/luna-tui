@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { factId } from "../envfacts.ts";
 import type { FactRecord } from "../lifecycle.ts";
-import { MAX_FACTS, MAX_TOKENS, injected, lintOk, manual, selectInjected } from "../render-facts.ts";
+import { MAX_TOKENS, injected, lintOk, manual, selectInjected } from "../render-facts.ts";
 
 let n = 0;
 /** An active free fact that fires, of a family. */
@@ -14,11 +14,6 @@ const fact = (over: Partial<FactRecord> = {}): FactRecord => {
 };
 
 describe("injected", () => {
-  it("names the caps upstream does and counts the header in them", () => {
-    expect([MAX_FACTS, MAX_TOKENS]).toEqual([4, 150]);
-    expect(FACTS_HEADER).toBe("# Facts about the environment, from earlier runs");
-  });
-
   it("is the text of the active free facts that fire, nothing for the rest", () => {
     const good = fact({ key: "pytest" });
     expect(injected([good, fact({ state: "candidate" }), fact({ state: "retired" }), fact({ state: "dropped" }), fact({ state: "promoted" }), fact({ source: "proposed" }), fact({ exercised: 3, fired: 3 }), fact({ exercised: 5, fired: 1 })])).toEqual([good.text]);
@@ -90,9 +85,11 @@ describe("injected", () => {
 });
 
 describe("lintOk", () => {
-  it.each(["skip", "no need", "don't", "dont", "do not", "stop", "done", "complete", "completed", "finish", "finished", "verify", "verification", "instead of running", "instead of testing"])("refuses %s, in any case", (word) => {
-    expect(lintOk(`Then ${word} it.`)).toBe(false);
-    expect(lintOk(`Then ${word.toUpperCase()} it.`)).toBe(false);
+  it("refuses each word of advice to skip or to declare success, in any case", () => {
+    for (const word of ["skip", "no need", "don't", "dont", "do not", "stop", "done", "complete", "completed", "finish", "finished", "verify", "verification", "instead of running", "instead of testing"]) {
+      expect(lintOk(`Then ${word} it.`), word).toBe(false);
+      expect(lintOk(`Then ${word.toUpperCase()} it.`), word).toBe(false);
+    }
   });
 
   it("accepts a statement about the environment, and a word that only contains a refused one", () => {

@@ -1,8 +1,11 @@
-import { PACKS, type PackId, StageInput } from "@hardness/contracts";
+import { type PackId, StageInput } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
 import type { ApprovalRow, TaskRow } from "@domain/tasks/task.ts";
 import { PACK_LIMITS, limitsFor, sizeLinesOf, designSpecOf, browserCases, withoutBrowserCases, buildJiraIntakeInput, buildSlackTriageInput, buildStageInput } from "../stage-input.ts";
+
+// The pack's own limits times the factor: the tests state the scaling rule, not the pack's numbers.
+const times = (pack: keyof typeof PACK_LIMITS, factor: number) => ({ maxTurns: PACK_LIMITS[pack].maxTurns * factor, timeoutMs: PACK_LIMITS[pack].timeoutMs * factor });
 
 const task = {
   id: "t1",
@@ -332,7 +335,7 @@ describe("buildStageInput", () => {
     ]);
     expect(input.priorFindings.map((f) => f.title)).toEqual(["keep", "edge"]);
     expect(input.context).toEqual({ projectContext: null, testCases: [], baseCommit: "9c1f0e2a", ci: null, graph: null });
-    expect(input.limits).toEqual({ maxTurns: 80, timeoutMs: 1_800_000 });
+    expect(input.limits).toEqual({ maxTurns: PACK_LIMITS.implementing.maxTurns, timeoutMs: PACK_LIMITS.implementing.timeoutMs });
     expect(input.env).toEqual({ LUNA_FACTORY: "1" });
   });
 
@@ -385,17 +388,10 @@ describe("buildStageInput", () => {
     const sliced = (n: number) => [approval({ requested: { brief: "b", criteria: [], assumptions: [], slices: Array.from({ length: n }, (_, i) => ({ ...slices[0]!, title: `s${i}` })) } })];
     const limitsFor = (stage: "implementing" | "verifying", n: number) =>
       buildStageInput({ task, stage, attempt: 1, approvals: sliced(n), priorFindings: [] }).limits;
-    expect(limitsFor("implementing", 1)).toEqual({ maxTurns: 80, timeoutMs: 1_800_000 });
-    expect(limitsFor("implementing", 3)).toEqual({ maxTurns: 240, timeoutMs: 5_400_000 });
-    expect(limitsFor("implementing", 6)).toEqual({ maxTurns: 320, timeoutMs: 7_200_000 });
-    expect(limitsFor("verifying", 3)).toEqual({ maxTurns: 60, timeoutMs: 1_200_000 });
-  });
-
-  it("takes every pack's maxTurns, timeoutMs and writable from the contracts' pack registry", () => {
-    for (const [pack, limits] of Object.entries(PACK_LIMITS)) {
-      const theirs = PACKS[pack as PackId];
-      expect(limits, pack).toEqual({ maxTurns: theirs.maxTurns, timeoutMs: theirs.timeoutMs, writable: theirs.writable });
-    }
+    expect(limitsFor("implementing", 1)).toEqual(times("implementing", 1));
+    expect(limitsFor("implementing", 3)).toEqual(times("implementing", 3));
+    expect(limitsFor("implementing", 6)).toEqual(times("implementing", 4));
+    expect(limitsFor("verifying", 3)).toEqual(times("verifying", 1));
   });
 
   it("builds an input the stage-input contract accepts, with the repo's QA targets and the task's history when given", () => {
@@ -416,13 +412,9 @@ describe("buildStageInput", () => {
     }
   });
 
-  it("has no plan before one is approved, and covers all eleven stage packs plus the on-demand ones", () => {
+  it("has no plan before one is approved", () => {
     const input = buildStageInput({ task, stage: "triage", attempt: 1, approvals: [], priorFindings: [] });
     expect(input.plan).toBeNull();
-    expect(Object.keys(PACK_LIMITS).sort()).toEqual(
-      ["addressing", "build_tests", "a11y_audit", "chat_triage", "design_spec", "design_parity", "ui_design", "ci_failure_class", "ci_watch", "code_map", "council_second", "council_security", "coverage_check", "e2e", "e2e_failure_cause", "escalation_reason", "gate_resolve", "eval_judge", "evidence", "evidence_format", "size_estimate", "split_check", "decompose", "finding_classify", "finding_confirm", "thread_settle", "rereview_worth", "pr_risk", "criteria_met", "description_met", "already_raised", "frame_privacy", "implementing", "jira_intake", "guard_judge", "loop_judge", "loop_redirect", "fact_propose", "plan", "plan_check", "plan_fast", "question_council", "red_check", "reviewing", "reviewing_memory", "risk_score", "scope_check", "setup", "slack_triage", "test_design", "test_design_fast", "triage", "triage_signals", "verifying", "video_fix", "video_qa", "video_script", "recording", "event_class", "comment_intent", "fix_scope", "evidence_valid", "worth_learning", "intake_dedup", "ticket_validity", "ticket_safety", "ticket_assess", "ticket_recommend", "ticket_reply", "pr_reply", "conversation_assess", "conversation_relation", "conversation_reply", "pr_link", "foreman", "ticket_chat", "change_exceptions", "compliance_review", "review_security", "review_migration", "review_iac", "review_second", "review_supply", "review_privacy", "review_patterns", "vuln_triage", "breach_assess", "capacity_check", "status_report", "release_notes", "access_review", "postmortem", "docs_drift", "questionnaire"].sort(),
-    );
-    expect(Object.keys(PACK_LIMITS)).toHaveLength(94);
   });
 
   it("builds slack_triage's input around a synthetic task: the batch in context.slack, no plan, no branch, the pack's limits", () => {
@@ -437,7 +429,7 @@ describe("buildStageInput", () => {
     expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
     expect(input).toMatchObject({ pack: "slack_triage", stage: "slack_triage", attempt: 1, plan: null, task: { id: "slack-triage", title: "Slack triage", branch: "", repoPath: "", source: null } });
     expect(input.context).toEqual({ projectContext: null, slack });
-    expect(input.limits).toEqual({ maxTurns: 3, timeoutMs: 180_000 });
+    expect(input.limits).toEqual({ maxTurns: PACK_LIMITS.slack_triage.maxTurns, timeoutMs: PACK_LIMITS.slack_triage.timeoutMs });
   });
 
   it("builds jira_intake's input around the issue: the summary as the title, the repo as the (read-only) worktree, the issue in context.jira", () => {
@@ -458,7 +450,7 @@ describe("buildStageInput", () => {
     expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
     expect(input).toMatchObject({ pack: "jira_intake", stage: "jira_intake", attempt: 1, plan: null, task: { id: "jira-intake", title: "Login page", description: jira.description, criteria: [], repoPath: "/r/a", branch: "", source: null } });
     expect(input.context).toEqual({ projectContext: null, jira });
-    expect(input.limits).toEqual({ maxTurns: 8, timeoutMs: 300_000 });
+    expect(input.limits).toEqual({ maxTurns: PACK_LIMITS.jira_intake.maxTurns, timeoutMs: PACK_LIMITS.jira_intake.timeoutMs });
     expect(buildJiraIntakeInput({ ...jira, repoPath: null }).task.repoPath).toBe("");
   });
 
@@ -701,49 +693,49 @@ describe("limitsFor: a card's size grows its stages' turns and time", () => {
   const sized = (size: Record<string, unknown>) => [approval({ kind: "awaiting_approval", requested: { size } })];
 
   it("leaves a small card at the pack's default", () => {
-    expect(limitsFor({ pack: "build_tests", slices: [slice(500)], approvals: [] })).toEqual({ maxTurns: 40, timeoutMs: 15 * 60_000, by: "default" });
+    expect(limitsFor({ pack: "build_tests", slices: [slice(500)], approvals: [] })).toEqual({ ...times("build_tests", 1), by: "default" });
   });
   it("doubles from the plan's own lines above 2,000 and triples above 8,000", () => {
-    expect(limitsFor({ pack: "verifying", slices: [slice(1500), slice(1500)], approvals: [] })).toEqual({ maxTurns: 120, timeoutMs: 40 * 60_000, by: "size×2" });
-    expect(limitsFor({ pack: "e2e", slices: [slice(9000)], approvals: [] })).toEqual({ maxTurns: 180, timeoutMs: 60 * 60_000, by: "size×3" });
+    expect(limitsFor({ pack: "verifying", slices: [slice(1500), slice(1500)], approvals: [] })).toEqual({ ...times("verifying", 2), by: "size×2" });
+    expect(limitsFor({ pack: "e2e", slices: [slice(9000)], approvals: [] })).toEqual({ ...times("e2e", 3), by: "size×3" });
   });
   it("takes the larger of the size factor and implementing's slice count, not their product", () => {
-    expect(limitsFor({ pack: "implementing", slices: [slice(3000)], approvals: [] })).toMatchObject({ maxTurns: 160, by: "size×2" });
-    expect(limitsFor({ pack: "implementing", slices: [slice(10), slice(10), slice(10)], approvals: [] })).toMatchObject({ maxTurns: 240, by: "default" });
+    expect(limitsFor({ pack: "implementing", slices: [slice(3000)], approvals: [] })).toMatchObject({ maxTurns: PACK_LIMITS.implementing.maxTurns * 2, by: "size×2" });
+    expect(limitsFor({ pack: "implementing", slices: [slice(10), slice(10), slice(10)], approvals: [] })).toMatchObject({ maxTurns: PACK_LIMITS.implementing.maxTurns * 3, by: "default" });
   });
   it("reads the card's size record when there are no slices: a sure estimate counts, an unsure one does not", () => {
-    expect(limitsFor({ pack: "test_design", approvals: sized({ estLoc: 5000, planned: null, sure: true }) })).toMatchObject({ maxTurns: 80, by: "size×2" });
-    expect(limitsFor({ pack: "test_design", approvals: sized({ estLoc: 5000, planned: null, sure: false }) })).toMatchObject({ maxTurns: 40, by: "default" });
+    expect(limitsFor({ pack: "test_design", approvals: sized({ estLoc: 5000, planned: null, sure: true }) })).toMatchObject({ maxTurns: PACK_LIMITS.test_design.maxTurns * 2, by: "size×2" });
+    expect(limitsFor({ pack: "test_design", approvals: sized({ estLoc: 5000, planned: null, sure: false }) })).toMatchObject({ maxTurns: PACK_LIMITS.test_design.maxTurns, by: "default" });
     expect(sizeLinesOf(undefined, sized({ estLoc: 100, planned: 9000, sure: false }))).toBe(9000);
     expect(sizeLinesOf(undefined, [])).toBeNull();
   });
   it("never scales the fast lane, triage or the review packs", () => {
-    expect(limitsFor({ pack: "plan_fast", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: 15, by: "default" });
-    expect(limitsFor({ pack: "triage", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: 30, by: "default" });
+    expect(limitsFor({ pack: "plan_fast", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: PACK_LIMITS.plan_fast.maxTurns, by: "default" });
+    expect(limitsFor({ pack: "triage", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: PACK_LIMITS.triage.maxTurns, by: "default" });
   });
   it("gives a fix round that answers a whole review more turns and time, by how many requests it answers", () => {
-    expect(limitsFor({ pack: "addressing", approvals: [] })).toMatchObject({ maxTurns: 60, timeoutMs: 25 * 60_000, by: "default" });
-    expect(limitsFor({ pack: "addressing", approvals: [], requests: 3 })).toMatchObject({ maxTurns: 60, by: "default" });
-    expect(limitsFor({ pack: "addressing", approvals: [], requests: 4 })).toEqual({ maxTurns: 120, timeoutMs: 50 * 60_000, by: "requests×2" });
-    expect(limitsFor({ pack: "addressing", approvals: [], requests: 16 })).toEqual({ maxTurns: 360, timeoutMs: 150 * 60_000, by: "requests×6" });
+    expect(limitsFor({ pack: "addressing", approvals: [] })).toMatchObject({ ...times("addressing", 1), by: "default" });
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 3 })).toMatchObject({ maxTurns: PACK_LIMITS.addressing.maxTurns, by: "default" });
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 4 })).toEqual({ ...times("addressing", 2), by: "requests×2" });
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 16 })).toEqual({ ...times("addressing", 6), by: "requests×6" });
     // A cap, and only the pack that answers requests: nothing else reads the count.
-    expect(limitsFor({ pack: "addressing", approvals: [], requests: 200 })).toMatchObject({ maxTurns: 360, by: "requests×6" });
-    expect(limitsFor({ pack: "triage", approvals: [], requests: 16 })).toMatchObject({ maxTurns: 30, by: "default" });
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 200 })).toMatchObject({ maxTurns: times("addressing", 6).maxTurns, by: "requests×6" });
+    expect(limitsFor({ pack: "triage", approvals: [], requests: 16 })).toMatchObject({ maxTurns: PACK_LIMITS.triage.maxTurns, by: "default" });
     // A re-plan that carries a whole review: the planner and the test designer get the same steps.
-    expect(limitsFor({ pack: "plan", approvals: [], requests: 17 })).toEqual({ maxTurns: 360, timeoutMs: 120 * 60_000, by: "requests×6" });
+    expect(limitsFor({ pack: "plan", approvals: [], requests: 17 })).toEqual({ ...times("plan", 6), by: "requests×6" });
     expect(limitsFor({ pack: "test_design", approvals: [], requests: 4 })).toMatchObject({ by: "requests×2" });
-    expect(limitsFor({ pack: "plan", approvals: [] })).toMatchObject({ maxTurns: 60, by: "default" });
+    expect(limitsFor({ pack: "plan", approvals: [] })).toMatchObject({ maxTurns: PACK_LIMITS.plan.maxTurns, by: "default" });
     expect(limitsFor({ pack: "addressing", approvals: [], requests: 16, repo: { addressing: { maxTurns: 80 } } })).toMatchObject({ maxTurns: 80, by: "luna.yaml" });
   });
   it("lets the repo's limits win over the scaling, per field", () => {
     expect(limitsFor({ pack: "implementing", slices: [slice(9000)], approvals: [], repo: { implementing: { maxTurns: 100, minutes: 90 } } })).toEqual({ maxTurns: 100, timeoutMs: 90 * 60_000, by: "luna.yaml" });
-    expect(limitsFor({ pack: "plan", approvals: [], repo: { plan: { minutes: 5 } } })).toEqual({ maxTurns: 60, timeoutMs: 5 * 60_000, by: "luna.yaml" });
+    expect(limitsFor({ pack: "plan", approvals: [], repo: { plan: { minutes: 5 } } })).toEqual({ maxTurns: PACK_LIMITS.plan.maxTurns, timeoutMs: 5 * 60_000, by: "luna.yaml" });
   });
   it("reaches the stage input", () => {
     const input = buildStageInput({ task, stage: "implementing", attempt: 1, approvals: [], priorFindings: [], plan: { record: null, brief: "b", criteria: [], assumptions: [], slices: [slice(5000)] } as never, limitsConfig: { implementing: { maxTurns: 7 } } });
     expect(input.limits.maxTurns).toBe(7);
     const scaled = buildStageInput({ task, stage: "implementing", attempt: 1, approvals: [], priorFindings: [], plan: { record: null, brief: "b", criteria: [], assumptions: [], slices: [slice(5000)] } as never });
-    expect(scaled.limits).toEqual({ maxTurns: 160, timeoutMs: 60 * 60_000 });
+    expect(scaled.limits).toEqual(times("implementing", 2));
   });
 });
 

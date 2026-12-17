@@ -57,6 +57,7 @@ describe("the notice a cancelled draft's source hears", () => {
     expect(archivedNotice("no_setup")).toBe("Archived: nobody set the repository up in time.");
     expect(archivedNotice("no_answer")).toBe("Archived: nobody answered the questions in time.");
     expect(archivedNotice("rejected")).toBe("Archived: rejected.");
+    expect(archivedNotice("duplicate")).toBe("Archived: duplicate.");
     expect(archivedNotice(undefined)).toBe("Archived: no reason given.");
   });
 });

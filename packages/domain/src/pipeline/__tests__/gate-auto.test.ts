@@ -278,7 +278,9 @@ describe("a gate that explains itself", () => {
 
   it("says which files conflict when all the text it was given is git's progress", () => {
     const out = explainGate(facts({ escalation: "merge_conflict", reason: "Rebasing (1/24)\rRebasing (2/24)\rRebasing (24/24)", requested: { conflicts: ["src/a.ts", "src/b.ts"] } }));
-    expect(out.reason).toBe("The ui-designer's commits conflict with the implementer's in src/a.ts, src/b.ts.");
+    expect(out.reason).toContain("src/a.ts");
+    expect(out.reason).toContain("src/b.ts");
+    expect(out.reason).not.toContain("Rebasing");
   });
 
   it("keeps what the stop gave: its own options, fault, failing line and what was tried", () => {

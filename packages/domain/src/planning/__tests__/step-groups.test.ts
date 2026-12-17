@@ -133,45 +133,46 @@ describe("groupsOf: properties over random plans", () => {
     return left.size > 0;
   };
 
-  for (let seed = 1; seed <= 200; seed++) {
-    it(`seed ${seed}: every step in one group, no plain file in two, a need in the group or listed, no circle, stable`, () => {
+  it("every step in one group, no plain file in two, a need in the group or listed, no circle, stable, over 200 seeded plans", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const at = `seed ${seed}`;
       const slices = plan(seed);
       const groups = groupsOf(slices);
-      expect(groups.flatMap((g) => g.steps).sort((a, b) => a - b)).toEqual(slices.map((_, i) => i + 1));
+      expect(groups.flatMap((g) => g.steps).sort((a, b) => a - b), at).toEqual(slices.map((_, i) => i + 1));
       const owner = new Map<string, number>();
       // A last step with unknown files is a group of its own that waits for every other step, so its files cannot be built at the same time as another group's.
       const unknownStep = (s: number) => slices[s - 1]!.touchpoints.length === 0 || slices[s - 1]!.touchpoints.some((f) => f.endsWith("/") || f.includes("*"));
       groups.filter((g) => groups.length === 1 || !g.steps.some(unknownStep)).forEach((g, gi) => g.files.filter((f) => !f.endsWith("/") && !f.includes("*")).forEach((f) => {
-        if (owner.has(f)) expect(owner.get(f), `file ${f}`).toBe(gi);
+        if (owner.has(f)) expect(owner.get(f), `${at}: file ${f}`).toBe(gi);
         owner.set(f, gi);
       }));
       const groupOf = new Map(groups.flatMap((g, gi) => g.steps.map((s) => [s, gi] as const)));
       slices.forEach((s, i) => (s.needs ?? []).filter((n) => n >= 1 && n <= i).forEach((n) => {
         const group = groups[groupOf.get(i + 1)!]!;
-        expect(groupOf.get(n) === groupOf.get(i + 1) || group.needs.includes(n), `step ${i + 1} needs ${n}`).toBe(true);
+        expect(groupOf.get(n) === groupOf.get(i + 1) || group.needs.includes(n), `${at}: step ${i + 1} needs ${n}`).toBe(true);
       }));
       for (const g of groups) {
-        expect(g.needs).toEqual([...new Set(g.needs)].sort((a, b) => a - b));
-        for (const n of g.needs) expect(g.steps.includes(n), `group ${g.steps} lists its own step ${n}`).toBe(false);
+        expect(g.needs, at).toEqual([...new Set(g.needs)].sort((a, b) => a - b));
+        for (const n of g.needs) expect(g.steps.includes(n), `${at}: group ${g.steps} lists its own step ${n}`).toBe(false);
       }
-      expect(circular(groups)).toBe(false);
-      expect(groups.map((g) => g.steps[0])).toEqual([...groups.map((g) => g.steps[0]!)].sort((a, b) => a - b));
-      expect(groups.reduce((sum, g) => sum + g.estLoc, 0)).toBe(slices.reduce((sum, s) => sum + s.est_loc, 0));
-      expect(groupsOf(slices)).toEqual(groups);
-      expect(groupsOf(structuredClone(slices))).toEqual(groups);
+      expect(circular(groups), at).toBe(false);
+      expect(groups.map((g) => g.steps[0]), at).toEqual([...groups.map((g) => g.steps[0]!)].sort((a, b) => a - b));
+      expect(groups.reduce((sum, g) => sum + g.estLoc, 0), at).toBe(slices.reduce((sum, s) => sum + s.est_loc, 0));
+      expect(groupsOf(slices), at).toEqual(groups);
+      expect(groupsOf(structuredClone(slices)), at).toEqual(groups);
       // Run to the end by always taking what is ready: every step gets built, and nothing is ready before its needs are done.
       const done = new Set<number>();
       for (let guard = 0; done.size < slices.length && guard < 100; guard++) {
         const ready = independent(groups, 3, done);
-        expect(ready.length, `something is ready (done ${[...done]})`).toBeGreaterThan(0);
+        expect(ready.length, `${at}: something is ready (done ${[...done]})`).toBeGreaterThan(0);
         for (const g of ready) {
-          g.needs.forEach((n) => expect(done.has(n)).toBe(true));
+          g.needs.forEach((n) => expect(done.has(n), `${at}: group ${g.steps} ran before its need ${n}`).toBe(true));
           g.steps.forEach((s) => done.add(s));
         }
       }
-      expect(done.size).toBe(slices.length);
-    });
-  }
+      expect(done.size, at).toBe(slices.length);
+    }
+  });
 });
 
 describe("remaining and independent", () => {
