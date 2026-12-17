@@ -1264,6 +1264,18 @@ export interface PrTimeBySize {
   targetMinutes: number | null;
   /** Tasks whose machine minutes met the target; null when the size has none. */
   metTarget: number | null;
+  /** Median helper (pack) calls and their cost per task; null when no helper row names a task of this size yet. */
+  helperCalls?: number | null;
+  helperCostUsd?: number | null;
+}
+
+/** The window's helper calls of one stage family (`client`; null when a call named none). */
+export interface HelperClientStats {
+  client: string | null;
+  calls: number;
+  failed: number;
+  minutes: number;
+  costUsd: number;
 }
 
 /** One stage's runs started in the window, without the wait stages. */
@@ -1292,6 +1304,7 @@ export interface Scoreboard {
   passRate: StagePassRate[];
   /** Failed and aborted runs per stage, by cause. */
   failures: Array<{ stage: string; causes: FailureCauseCount[] }>;
+  helpers?: HelperClientStats[];
 }
 
 export interface Metrics {

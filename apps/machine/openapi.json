@@ -2691,6 +2691,18 @@
                             "number",
                             "null"
                           ]
+                        },
+                        "helperCalls": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "helperCostUsd": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -2798,6 +2810,39 @@
                   "required": [
                     "stage",
                     "causes"
+                  ]
+                }
+              },
+              "helpers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "client": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "calls": {
+                      "type": "number"
+                    },
+                    "failed": {
+                      "type": "number"
+                    },
+                    "minutes": {
+                      "type": "number"
+                    },
+                    "costUsd": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "client",
+                    "calls",
+                    "failed",
+                    "minutes",
+                    "costUsd"
                   ]
                 }
               }
@@ -21115,6 +21160,18 @@
                             "number",
                             "null"
                           ]
+                        },
+                        "helperCalls": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "helperCostUsd": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -21222,6 +21279,39 @@
                   "required": [
                     "stage",
                     "causes"
+                  ]
+                }
+              },
+              "helpers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "client": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "calls": {
+                      "type": "number"
+                    },
+                    "failed": {
+                      "type": "number"
+                    },
+                    "minutes": {
+                      "type": "number"
+                    },
+                    "costUsd": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "client",
+                    "calls",
+                    "failed",
+                    "minutes",
+                    "costUsd"
                   ]
                 }
               }

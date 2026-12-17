@@ -298,9 +298,14 @@ describe("GET /metrics", () => {
     await run(a.id, "implementing", "passed", 60, 40);
     await run(a.id, "delivering", "passed", 40, 30);
     await run(b.id, "implementing", "failed", 50, 45, "scope check failed: out of bounds");
+    const helper = (client: string, ok: boolean, taskId: string | null, cost: number) =>
+      db.query("insert into pack_runs (pack, engine, client, ok, duration_ms, cost_usd, task_id, started_at, ended_at) values ('size_estimate', 'claude:haiku', $1, $2, 120000, $3, $4, $5, $5)", [client, ok, cost, taskId, at(55)]);
+    await helper("plan", true, a.id, 0.25);
+    await helper("plan", false, null, 0.5);
 
     const all = await getMetrics();
-    expect(all.scoreboard?.timeToPr.bySize).toEqual([{ size: "S", tasks: 1, wallMinutes: { median: 30, p90: 30 }, machineMinutes: { median: 30, p90: 30 }, targetMinutes: 30, metTarget: 1 }]);
+    expect(all.scoreboard?.timeToPr.bySize).toEqual([{ size: "S", tasks: 1, wallMinutes: { median: 30, p90: 30 }, machineMinutes: { median: 30, p90: 30 }, targetMinutes: 30, metTarget: 1, helperCalls: 1, helperCostUsd: 0.25 }]);
+    expect(all.scoreboard?.helpers).toEqual([{ client: "plan", calls: 2, failed: 1, minutes: 4, costUsd: 0.75 }]);
     expect(all.scoreboard?.timeToPr.open).toBe(1);
     expect(all.scoreboard?.failures).toEqual([{ stage: "implementing", causes: [{ cause: "scope", count: 1, minutes: 5 }] }]);
     const justB = await getMetrics("?repo=/r/b");

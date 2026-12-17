@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { PgPackRunStore } from "../pack-run-store.ts";
 import { StageRunEntity, TaskEntity } from "../../schemas.ts";
+import { computeMetrics } from "../../economy/metrics-query.ts";
 import { PgTaskStore } from "../../tasks/task-store.ts";
 import { NO_RETRIES } from "@hardness/domain/tasks";
 
@@ -69,6 +70,41 @@ describe("record", () => {
       { runtime: "claude", model_id: "claude-haiku-5-5", sdk_version: "0.3.311", fingerprint: "d".repeat(64) },
       { runtime: null, model_id: null, sdk_version: null, fingerprint: null },
     ]);
+  });
+});
+
+describe("task id", () => {
+  const card = () => db.getRepository(TaskEntity).save({ title: "x", description: "", criteria: [], repoPath: null, branch: null, worktreePath: null, state: "triage", retries: { ...NO_RETRIES }, resumeTo: null, reason: null });
+
+  it("stores the card's id, null when the call had none, and goes with the card when it is deleted", async () => {
+    const task = await card();
+    const packs = new PgPackRunStore(db);
+    await packs.record({ ...run(new Date(), 0.1), taskId: task.id });
+    await packs.record(run(new Date(), 0.2));
+    expect(await db.query(`select task_id from pack_runs order by cost_usd`)).toEqual([{ task_id: task.id }, { task_id: null }]);
+    await db.query(`delete from tasks where id = $1`, [task.id]);
+    expect(await db.query(`select cost_usd from pack_runs`)).toHaveLength(1);
+  });
+});
+
+describe("scoreboard helper numbers", () => {
+  it("reads the window's calls per stage family and the per-task medians from the rows", async () => {
+    const now = Date.now();
+    const task = await db.getRepository(TaskEntity).save({ title: "x", description: "", criteria: [], repoPath: null, branch: null, worktreePath: null, state: "closed", retries: { ...NO_RETRIES }, resumeTo: null, reason: null, record: { size: "S" } });
+    const stageRuns = db.getRepository(StageRunEntity);
+    await stageRuns.save({ taskId: task.id, stage: "implementing", attempt: 1, status: "passed", outcome: "pass", startedAt: new Date(now - 3_600_000), endedAt: new Date(now - 3_000_000) });
+    await stageRuns.save({ taskId: task.id, stage: "delivering", attempt: 1, status: "passed", outcome: "pass", startedAt: new Date(now - 3_000_000), endedAt: new Date(now - 2_900_000) });
+    const packs = new PgPackRunStore(db);
+    const call = (client: string, ok: boolean, taskId?: string) => packs.record({ ...run(new Date(now - 3_500_000), 0.5), client, ok, durationMs: 60_000, ...(taskId ? { taskId } : {}) });
+    await call("plan", true, task.id);
+    await call("plan", false, task.id);
+    await call("review", true);
+    const metrics = await computeMetrics(db, { since: new Date(now - 86_400_000), slots: { active: 0, max: 1, draining: false, latched: false } as never });
+    expect(metrics.scoreboard!.helpers).toEqual([
+      { client: "plan", calls: 2, failed: 1, minutes: 2, costUsd: 1 },
+      { client: "review", calls: 1, failed: 0, minutes: 1, costUsd: 0.5 },
+    ]);
+    expect(metrics.scoreboard!.timeToPr.bySize[0]).toMatchObject({ size: "S", helperCalls: 2, helperCostUsd: 1 });
   });
 });
 

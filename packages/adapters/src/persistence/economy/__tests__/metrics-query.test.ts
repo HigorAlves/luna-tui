@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type FlowRow, type ScoreRun, flowMetrics, scoreboard } from "../metrics-query.ts";
+import { type FlowRow, type HelperCall, type ScoreRun, flowMetrics, scoreboard } from "../metrics-query.ts";
 
 const at = (iso: string) => new Date(`2026-11-03T${iso}:00Z`);
 const row = (task: string, time: string, kind: string, payload: Record<string, unknown> = {}): FlowRow => ({ task_id: task, kind, payload, at: at(time) });
@@ -100,7 +100,7 @@ describe("scoreboard", () => {
   it("reports time to PR by size, with the target and how many met it", () => {
     expect(result.timeToPr.open).toBe(1);
     expect(result.timeToPr.bySize).toEqual([
-      { size: "S", tasks: 2, wallMinutes: { median: 42.5, p90: 48.5 }, machineMinutes: { median: 32.5, p90: 34.5 }, targetMinutes: 30, metTarget: 1 },
+      { size: "S", tasks: 2, wallMinutes: { median: 42.5, p90: 48.5 }, machineMinutes: { median: 32.5, p90: 34.5 }, targetMinutes: 30, metTarget: 1, helperCalls: null, helperCostUsd: null },
     ]);
   });
 
@@ -117,7 +117,27 @@ describe("scoreboard", () => {
     ]);
   });
 
+  describe("helper calls", () => {
+    const call = (task_id: string | null, client: string | null, ok: boolean, minutes: number, cost: number | null): HelperCall => ({ task_id, client, ok, duration_ms: minutes * 60_000, cost_usd: cost });
+
+    it("totals the window's calls per stage family: calls, failed, minutes and cost", () => {
+      const calls = [call("A", "plan", true, 1, 0.1), call("A", "plan", false, 2, 0.2), call(null, "plan", true, 3, null), call("B", "verify", true, 0.5, 0.05), call(null, null, true, 1, 0.01)];
+      expect(scoreboard(runs, runs, window, calls, []).helpers).toEqual([
+        { client: "plan", calls: 3, failed: 1, minutes: 6, costUsd: expect.closeTo(0.3, 8) },
+        { client: "verify", calls: 1, failed: 0, minutes: 0.5, costUsd: 0.05 },
+        { client: null, calls: 1, failed: 0, minutes: 1, costUsd: 0.01 },
+      ]);
+    });
+
+    it("gives the median calls and cost per task for the tasks whose PR opened in the window, null when no row has a task id", () => {
+      // A and B (both S) opened a PR; B has no helper rows and counts as zero.
+      const own = [call("A", "plan", true, 1, 0.2), call("A", "verify", true, 1, 0.4), call("A", "verify", true, 1, null)];
+      expect(scoreboard(runs, runs, window, [], own).timeToPr.bySize[0]).toMatchObject({ size: "S", helperCalls: 1.5, helperCostUsd: expect.closeTo(0.3, 8) });
+      expect(scoreboard(runs, runs, window, [], []).timeToPr.bySize[0]).toMatchObject({ helperCalls: null, helperCostUsd: null });
+    });
+  });
+
   it("is empty with no runs", () => {
-    expect(scoreboard([], [], window)).toEqual({ timeToPr: { bySize: [], open: 0 }, passRate: [], failures: [] });
+    expect(scoreboard([], [], window)).toEqual({ timeToPr: { bySize: [], open: 0 }, passRate: [], failures: [], helpers: [] });
   });
 });
