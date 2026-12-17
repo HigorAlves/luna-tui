@@ -8,3 +8,4 @@ export * from "./parity-plan.ts";
 export * from "./parity-publish.ts";
 export * from "./send-back.ts";
 export * from "./app-alias.ts";
+export * from "./skip-verdict.ts";

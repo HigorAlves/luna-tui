@@ -210,6 +210,23 @@ describe("e2eRunner", () => {
     expect(result.detail?.note).toEqual(expect.stringContaining("skipped"));
   });
 
+  it("does not take skipped as a pass while an approved browser scenario exists: a person is asked, with the reason", async () => {
+    const cases = [{ title: "export downloads a file", criterion: null, approach: "Given a report, When exported, Then a file downloads" }];
+    const ctx = { ...context(), approvals: [{ kind: "awaiting_approval", decision: "approved", requested: { cases } }] } as unknown as StageContext;
+    const runPack = packReturning(answered({ verdict: "skipped", summary: "no page" }));
+    const result = await e2eRunner({ ...ports, runPack, detectWeb: async () => true })(ctx);
+    expect(result.outcome).toBe("escalated");
+    expect(result.detail).toMatchObject({ step: "e2e", escalation: "other", reason: expect.stringContaining("1 approved browser scenario") });
+    expect(result.detail?.options).toEqual(expect.any(Array));
+  });
+
+  it("takes skipped as a pass when a rendered file changed and no browser scenario exists: the file can hold no page", async () => {
+    const runPack = packReturning(answered({ verdict: "skipped", summary: "no page" }));
+    const result = await e2eRunner({ ...ports, runPack, detectWeb: async () => true, changedFiles: async () => ["src/App.tsx"] })(context());
+    expect(result.outcome).toBe("pass");
+    expect(result.detail).toMatchObject({ skipped: true });
+  });
+
   it("keeps a pack failure as is, with the step recorded", async () => {
     const runPack = packReturning({ outcome: "fail", detail: { error: "timed out" } });
     const result = await e2eRunner({ ...ports, runPack, detectWeb: async () => true })(context());

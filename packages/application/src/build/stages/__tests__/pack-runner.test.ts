@@ -738,6 +738,29 @@ describe("agent stages through packs", () => {
     expect((seen!.input as unknown as StageInput).context.checks).toEqual([{ name: "board tests", run: "cargo test", cwd: "board" }]);
   });
 
+  describe("test design with no checks in luna.yaml", () => {
+    const plan = { record: null, brief: "", criteria: ["A criterion"], assumptions: [], slices: [], round: 1 };
+    const manifest = () => {
+      writeFileSync(join(repo, "package.json"), JSON.stringify({ scripts: { test: "vitest run", lint: "eslint ." } }));
+      git(repo, "add", "-A");
+      git(repo, "commit", "-q", "-m", "manifest");
+    };
+    it.each(["test_design", "test_design_fast"] as const)("hands %s the checks the machine detected in the worktree", async (pack) => {
+      manifest();
+      // Both packs run in the test_design state: the fast lane is a pack, not a state.
+      await runAgent(deps(fakeSandbox(output())), context("test_design"), pack, { plan });
+      expect((seen!.input as unknown as StageInput).context.checks).toEqual([{ name: "test", run: "npm run test" }, { name: "lint", run: "npm run lint" }]);
+    });
+    it("keeps the checks luna.yaml declares", async () => {
+      manifest();
+      writeFileSync(join(repo, "luna.yaml"), "checks:\n  - name: board tests\n    run: cargo test\n    cwd: board\n");
+      git(repo, "add", "-A");
+      git(repo, "commit", "-q", "-m", "config");
+      await runAgent(deps(fakeSandbox(output())), context("test_design"), "test_design", { plan });
+      expect((seen!.input as unknown as StageInput).context.checks).toEqual([{ name: "board tests", run: "cargo test", cwd: "board" }]);
+    });
+  });
+
   it("lists a CI finding's reproduce check with the repo's own, for Build only", async () => {
     writeFileSync(join(repo, "luna.yaml"), "checks:\n  - name: board tests\n    run: cargo test\n    cwd: board\n");
     git(repo, "add", "-A");

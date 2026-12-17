@@ -673,6 +673,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // Run slots (RFC 0014): the packs with a build watch ask the machine before a command that tests, builds or installs; the container starts at the writing size when the repository sets one.
   const slotted = deps.runSlots !== undefined && (pack === "implementing" || pack === "build_tests") && !helperRun && !extra.checkout && limits.writable;
   const writingSize = slotted ? writingSizeOf(size, policy.factory.sandbox.writing) : null;
+  // Plan runs the designers without detected checks, so the runner detects them: the designer would otherwise search the worktree by hand.
+  const designerChecks = (pack === "test_design" || pack === "test_design_fast") && !policy.checks?.length ? await detectedAsChecks(deps, workspace.path) : undefined;
   const input = buildStageInput({
     task: { ...task, branch: workspace.branch },
     stage: context.stage,
@@ -716,7 +718,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     // The recorder drives the one target the film is recorded against; the e2e pack picks from the repo's list.
     qaTargets: pack === "recording" ? (extra.video?.target ? [extra.video.target] : []) : BROWSER_PACKS.has(pack) ? (e2eTarget ? [e2eTarget] : []) : policy.qaTargets,
     ...(extra.video ? { video: extra.video } : {}),
-    checks: pack === "implementing" && extra.reproduceChecks?.length ? withReproduce(policy.checks, extra.reproduceChecks) : pack === "verifying" && !policy.checks?.length && extra.detectedChecks?.length ? extra.detectedChecks : policy.checks,
+    checks: pack === "implementing" && extra.reproduceChecks?.length ? withReproduce(policy.checks, extra.reproduceChecks) : pack === "verifying" && !policy.checks?.length && extra.detectedChecks?.length ? extra.detectedChecks : designerChecks ?? policy.checks,
     ...(economyInput ? { economy: economyInput } : {}),
     ...(slotted ? { runSlots: true } : {}),
     ...(extra.factCandidates?.length ? { factCandidates: extra.factCandidates } : {}),
@@ -1618,6 +1620,13 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     return merged({ ...mapped, detail: { ...mapped.detail, summary: output.summary, cases: Array.isArray(cases) ? cases : [], ...(replaces ? { replaces } : {}), ...(Array.isArray(answer?.drops) ? { drops: answer.drops } : {}) } });
   }
   return merged(mapped);
+}
+
+/** The checks the machine finds on disk, as the `CheckSpec`s Verify names them (test, lint, typecheck); none when nothing is found. */
+async function detectedAsChecks(deps: AgentDeps, worktreePath: string): Promise<CheckSpec[] | undefined> {
+  const found = await (deps.detect ?? detectChecksOnDisk)(worktreePath).catch(() => null);
+  const specs = (["test", "lint", "typecheck"] as const).flatMap((name) => (found?.[name] ? [{ name, run: found[name]!.join(" ") }] : []));
+  return specs.length > 0 ? specs : undefined;
 }
 
 /** The policy store for runners built without one (bootstrap passes the machine's). */
