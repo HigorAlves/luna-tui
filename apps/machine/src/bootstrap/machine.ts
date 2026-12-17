@@ -55,7 +55,7 @@ import type { TicketMachine, TicketScreen } from "@hardness/application/tickets"
 import type { Vulns } from "@hardness/application/compliance";
 import type { TaskRow } from "@hardness/domain/tasks";
 import type { Config } from "../config.ts";
-import type { BudgetAlert, EvidenceContext, Task, TaskState } from "@hardness/contracts";
+import type { BudgetAlert, CredentialOwner, EvidenceContext, Task, TaskState } from "@hardness/contracts";
 import type { SlackStore } from "@hardness/application/slack";
 import type { JiraArea } from "./areas/jira.ts";
 import type { slackArea } from "./areas/slack.ts";
@@ -125,7 +125,7 @@ export interface Machine {
   triageSignals: TriageSignalDeps;
   planDecisions: { decide: PlanDeps["decide"]; size: { decide: NonNullable<PlanDeps["size"]>["decide"]; similar?: NonNullable<PlanDeps["size"]>["similar"] }; split: { decompose: NonNullable<PlanDeps["split"]>["decompose"]; check: NonNullable<PlanDeps["split"]>["check"]; depthOf?: NonNullable<PlanDeps["split"]>["depthOf"]; via?: NonNullable<PlanDeps["split"]>["via"] }; repos?: PlanDeps["repos"] };
   designDecisions: DesignDecisions;
-  buildDecisions: { decide: Decide | null; budget?: (taskId: string) => Promise<{ spent: boolean; minutesLeft: number }> };
+  buildDecisions: { decide: Decide | null; budget?: (taskId: string) => Promise<{ spent: boolean; minutesLeft: number }>; /** The credentials whose usage window the pipeline holds now: the reviewer then stays on the working family. */ latched?: () => CredentialOwner[] };
   verifyDecisions: { decide: Decide | null; lastRed?: (taskId: string) => Promise<{ recordId: string; job: string } | null> };
   evidenceDecisions: { decide: ((context: EvidenceContext, repoPath: string | null) => Promise<Record<string, unknown>>) | null };
   shipDecisions: { decide: ShipDecide | null };

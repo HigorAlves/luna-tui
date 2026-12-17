@@ -42,7 +42,7 @@ import type { Credentials } from "@application/shared/ports/credentials.ts";
 import { followTestsCommit } from "@application/shared/latest-default.ts";
 import { type RunSpan, type Telemetry, noTelemetry } from "@application/agents/telemetry.ts";
 import { type DecisionTruth, QUESTIONS_OF, escalationResumedTruth, findingTruth, planTruth, sizeTruth, triageConfirmTruth, triageEditTruth, triageOutcomeTruth, worthLearningTruth } from "@application/agents/decision-truth.ts";
-import { fallbackCandidates } from "@hardness/domain/agents";
+import { limitCandidates } from "@hardness/domain/agents";
 import { type ConfigChange, DECLINE_DAYS, type ProposalInput, choicesOf, editedByHand, renderProposal } from "@hardness/domain/projects";
 import type { EngineBudgetWatch } from "@application/agents/engine-gates.ts";
 import { pickEngine } from "@application/agents/engine.ts";
@@ -3048,19 +3048,19 @@ export class Pipeline {
     return { owner: engine ? credentialOwner(engine) : "claude", engine };
   }
 
-  /** After `stage` hit a usage limit: the pack's next fallback engine that has not run it this time,
-   *  whose window is open and whose credential this machine has, else null. When there is one,
+  /** After `stage` hit a usage limit: the pack's next fallback engine, or the other family's stand-in, that has not run it this time,
+   *  whose window is open and whose credential this machine has, else null. A pinned engine (task or luna.yaml) swaps too, and the reason says so. When there is one,
    *  the window just hit is latched here (the pause does it otherwise), so the queue waits on it. */
   private async fallbackAfterLimit(id: string, stage: TaskState, tried: Set<EngineId>, resetsAt: unknown): Promise<{ engine: EngineId; reason: string } | null> {
     const pack = packForState(stage);
-    if (!pack || !PACKS[pack].engines.fallback?.length) return null;
+    if (!pack) return null;
     const task = await this.get(id);
     const { owner, engine } = await this.spentOn(task, stage);
     if (!engine) return null;
     tried.add(engine);
     const held = new Set([owner, ...this.openLatches().map(([latched]) => latched)]);
     let next: EngineId | null = null;
-    for (const candidate of fallbackCandidates(PACKS[pack], tried)) {
+    for (const candidate of limitCandidates(PACKS[pack], tried)) {
       if (held.has(credentialOwner(candidate))) continue;
       if ((await this.credentials.check(candidate, { repo: task.repoPath })).available) {
         next = candidate;
@@ -3072,7 +3072,30 @@ export class Pipeline {
     this.latch(owner, at !== null ? at * 1000 + RESUME_MARGIN_MS : Date.now() + LATCH_FALLBACK_MS);
     const until = this.latches.get(owner);
     await this.log(id, "usage.latched", { owner, engine, until: until ? new Date(until).toISOString() : null });
-    return { engine: next, reason: `fallback after ${engine} rate limit` };
+    return { engine: next, reason: await this.swapReason(task, pack, engine, next, "fallback after") };
+  }
+
+  /** Why a run moved off `engine`: a pinned engine (task or luna.yaml) is named as pinned. */
+  private async swapReason(task: TaskRow, pack: PackId, engine: EngineId, next: EngineId, plain: "fallback after" | "limit"): Promise<string> {
+    const { engines } = await this.policies.for(task.repoPath);
+    const pinned = ((await this.equipped(task)).stages?.[pack] ?? engines?.[pack]) === engine;
+    if (pinned) return `pinned ${engine} is at its usage limit; ran on ${next}`;
+    return plain === "limit" ? `${engine} is at its usage limit; ran on ${next}` : `fallback after ${engine} rate limit`;
+  }
+
+  /** The stand-in a new run of `stage` starts on when its normal engine's credential is latched on a usage limit: the same rule as a limit rerun
+   *  (`limitCandidates`), to an engine whose family is open and whose credential is here. Null when the normal engine's family is open, or none can run. */
+  private async latchedStandIn(task: TaskRow, stage: TaskState): Promise<{ engine: EngineId; reason: string } | null> {
+    const latched = new Set(this.openLatches().map(([owner]) => owner));
+    if (latched.size === 0) return null;
+    const pack = packForState(stage);
+    const engine = await this.engineFor(task, stage);
+    if (!pack || !engine || !latched.has(credentialOwner(engine))) return null;
+    for (const candidate of limitCandidates(PACKS[pack], [engine])) {
+      if (latched.has(credentialOwner(candidate))) continue;
+      if ((await this.credentials.check(candidate, { repo: task.repoPath })).available) return { engine: candidate, reason: await this.swapReason(task, pack, engine, candidate, "limit") };
+    }
+    return null;
   }
 
   /** True when a credential's window is latched and `stage` of the task would spend it. */
@@ -3080,7 +3103,7 @@ export class Pipeline {
     const latched = new Set(this.openLatches().map(([owner]) => owner));
     if (latched.size === 0) return false;
     const task = await this.store.getTask(id);
-    return task !== null && latched.has(await this.ownerFor(task, stage));
+    return task !== null && latched.has(await this.ownerFor(task, stage)) && (await this.latchedStandIn(task, stage)) === null;
   }
 
   /** The queued tasks whose next stage would spend a credential whose window is latched. */
@@ -3089,7 +3112,7 @@ export class Pipeline {
     const latched = new Set(this.openLatches().map(([owner]) => owner));
     if (latched.size === 0) return held;
     for (const task of (await this.store.listTasks()).filter((t) => t.queued)) {
-      if (latched.has(await this.ownerFor(task, task.state))) held.add(task.id);
+      if (latched.has(await this.ownerFor(task, task.state)) && (await this.latchedStandIn(task, task.state)) === null) held.add(task.id);
     }
     return held;
   }
@@ -4936,6 +4959,8 @@ export class Pipeline {
   }
 
   private async runStage(id: string, stage: TaskState, signal: AbortSignal, resume?: Resume, fallback?: { engine: EngineId; reason: string }): Promise<StageResult> {
+    // A new run whose normal engine is at its usage limit starts on the other family; a run in progress is never moved.
+    if (!fallback && !resume) fallback = (await this.latchedStandIn(await this.get(id), stage)) ?? undefined;
     // Re-attaching after a restart: the run row and its container already exist.
     const attempt = resume?.attempt ?? (await this.store.countStageRunAttempts(id, stage)) + 1;
     const runId = resume?.runId ?? (await this.store.insertStageRun({ taskId: id, stage, attempt }));

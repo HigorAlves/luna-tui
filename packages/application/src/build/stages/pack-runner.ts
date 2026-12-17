@@ -1,7 +1,7 @@
 // The stages that run as packs in a sandbox: the machine writes a StageInput, the container
 // runs the factory runner, and the machine ingests what the pack left in /out.
 import { createHash } from "node:crypto";
-import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, credentialOwner, helpersOn, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer, BUNDLES_DIR, GUARD_RUN_ENDED, STAGE_FILE } from "@hardness/contracts";
+import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, ENGINES, credentialOwner, helpersOn, type CredentialOwner, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer, BUNDLES_DIR, GUARD_RUN_ENDED, STAGE_FILE } from "@hardness/contracts";
 import { existsSync, statSync } from "node:fs";
 import { z } from "zod";
 import { mkdir, readFile, rm } from "node:fs/promises";
@@ -62,7 +62,7 @@ import { ingestStageOutput, toStageResult } from "@application/pipeline/stages/i
 import { prepareStageCredentials } from "./stage-credentials.ts";
 import { PACK_LIMITS, approvedScenarios, buildStageInput, limitsFor, workOf } from "@hardness/domain/pipeline";
 import { everApproved } from "@hardness/domain/planning";
-import { chooseEffort, reviewerEngine } from "@hardness/domain/agents";
+import { chooseEffort, limitReviewerEngine, reviewerEngine } from "@hardness/domain/agents";
 import { pickEngine } from "@application/agents/engine.ts";
 import type { Economy } from "@application/economy/economy.ts";
 import type { Graph } from "@application/graph/graph.ts";
@@ -135,6 +135,8 @@ export interface AgentDeps {
   hostCapacity?: () => HostCapacity | null;
   /** The run slots (RFC 0014): the host's lease keeper, how long a container's lease may last, and how a container this machine started is resized. Absent, no run asks for a slot and no container is resized. */
   runSlots?: { keeper: RunSlots; limitMs?: number; resize: (container: string, size: { cpu: number; memoryGb: number }) => Promise<{ ok: boolean; reason?: string }> };
+  /** The credentials whose usage window is latched now (the pipeline's): the reviewer then runs on the working family. Absent, none is. */
+  latched?: () => CredentialOwner[];
   /** The task's record (last implementing ledger, every run): implementing resumes its ledger from it, the retro reads it. */
   history?: (taskId: string) => Promise<{ ledger: Ledger | null; runs: RunSummary[] }>;
   /** The machine's code graphs: a repo's current one is mounted read-only at /graph in every stage. */
@@ -625,11 +627,18 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       : await pickEngine(deps.credentials, PACKS[pack], task.stages ?? null, suggestedEngines, task.repoPath);
   // The reviewer is another model family than the implementer when that family's credential is on the machine and nobody named an engine for it.
   if (pack === "verifying" && !resume?.engine && !context.engine && "source" in choice && choice.source === "default") {
-    const implementer = task.stages?.implementing ?? policy.engines?.implementing ?? PACKS.implementing.engines.default;
+    const configured = task.stages?.implementing ?? policy.engines?.implementing ?? PACKS.implementing.engines.default;
+    // A usage-limit swap may have put the implementer on the other family: the family is measured from the engine that really ran.
+    const ranOn = deps.history ? (await deps.history(task.id)).runs.findLast((r) => r.stage === "implementing" && r.outcome === "pass")?.engine : null;
+    const implementer = ranOn && ranOn in ENGINES ? (ranOn as EngineId) : configured;
     const ready = new Set<EngineId>();
     for (const engine of PACKS.verifying.engines.allowed) if ((await deps.credentials.check(engine, { repo: task.repoPath })).available) ready.add(engine);
     const other = reviewerEngine(PACKS.verifying, implementer, (e) => ready.has(e));
-    if (other) choice = { engine: other.engine, reason: other.reason };
+    const atLimit = new Set(deps.latched?.() ?? []);
+    if (other && atLimit.has(credentialOwner(other.engine))) {
+      const working = limitReviewerEngine(PACKS.verifying, implementer, (e) => ready.has(e) && !atLimit.has(credentialOwner(e)));
+      if (working) choice = { engine: working.engine, reason: working.reason, note: working.reason };
+    } else if (other) choice = { engine: other.engine, reason: other.reason };
   }
   // A resumed or handed engine is not re-chosen: a pack that reads images is still never started on a model that cannot (RFC 0013).
   const blind = visionProblem(PACKS[pack], choice.engine);

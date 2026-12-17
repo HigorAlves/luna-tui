@@ -40,7 +40,7 @@ import { join } from "node:path";
 import { type Credentials, NoCredentialError } from "@application/shared/ports/credentials.ts";
 import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { type ContextPackId, type PackContext, contextSchema, isContextPack } from "@hardness/domain/agents";
-import { engineProblem, fallbackCandidates } from "@hardness/domain/agents";
+import { engineProblem, fallbackCandidates, limitCandidates } from "@hardness/domain/agents";
 import type { EngineBudgetWatch } from "./engine-gates.ts";
 import { recordContext } from "@hardness/domain/agents";
 import { redact } from "@hardness/domain/shared";
@@ -81,6 +81,8 @@ export interface PackRunRecord extends RunFacts {
   model: string;
   /** Who asked, from the `X-Luna-Client` header (`notch`); null when unnamed. */
   client: string | null;
+  /** The card the call was made for; absent for a call with none (Slack triage, intake before a card exists). */
+  taskId?: string | undefined;
   ok: boolean;
   error: string | null;
   turns: number;
@@ -292,7 +294,7 @@ export class PackRuns implements PackRunsPort {
         } catch (thrown) {
           if (thrown instanceof RunCredentialBusyError && mayMove) {
             tried.push(engine);
-            const next = stop?.aborted ? null : await this.fallback(pack, tried);
+            const next = stop?.aborted ? null : await this.fallback(pack, tried, false);
             if (!next) throw thrown;
             this.log(`run: ${pack} moves to ${next}: ${engine}'s login is held by another run`);
             movedFrom = engine;
@@ -302,7 +304,7 @@ export class PackRuns implements PackRunsPort {
           if (!(thrown instanceof RunRateLimitedError)) throw thrown;
           tried.push(engine);
           limit = sooner(limit, thrown);
-          const next = stop?.aborted ? null : await this.fallback(pack, tried);
+          const next = stop?.aborted ? null : await this.fallback(pack, tried, true);
           if (!next) throw limit;
           this.log(`run: ${pack} moves to ${next} after ${engine} rate limit`);
           movedFrom = engine;
@@ -357,11 +359,12 @@ export class PackRuns implements PackRunsPort {
     throw only === "budget" ? new RunEngineBudgetError(message) : new RunNoCredentialError(message);
   }
 
-  /** The pack's next fallback after a usage limit on each of `tried`: one whose window neither a
-   *  tried engine nor the pipeline holds, and whose credential this machine has; else null. */
-  private async fallback(pack: ContextPackId, tried: EngineId[]): Promise<EngineId | null> {
+  /** The pack's next fallback after `tried` hit a usage limit or a held login: one whose window neither a
+   *  tried engine nor the pipeline holds, and whose credential this machine has; else null. Only a usage
+   *  limit (`limit`) adds the other family's stand-in: a held login keeps the pack's own fallback list. */
+  private async fallback(pack: ContextPackId, tried: EngineId[], limit: boolean): Promise<EngineId | null> {
     const held = new Set<CredentialOwner>([...tried.map(credentialOwner), ...(this.deps.latched?.() ?? [])]);
-    for (const candidate of fallbackCandidates(PACKS[pack], tried)) {
+    for (const candidate of limit ? limitCandidates(PACKS[pack], tried) : fallbackCandidates(PACKS[pack], tried)) {
       if (held.has(credentialOwner(candidate))) continue;
       if ((await this.deps.credentials.check(candidate)).available) return candidate;
     }
@@ -458,7 +461,7 @@ export class PackRuns implements PackRunsPort {
       await rm(runDir, { recursive: true, force: true }).catch(() => {});
     }
     const recordId = decided && answer ? await this.keep({ pack, engine, model: usage.model, client, taskId: origin.taskId, stage: origin.stage, own: origin.own === true, policy, context, answer, decided, usage, movedFrom, traceId: span.traceId() }) : undefined;
-    if (!(failure instanceof RunNoCredentialError)) await this.record({ pack, engine, model: usage.model, client, ok: failure === null, error: failure?.message ?? null, turns: usage.turns, durationMs: usage.durationMs, costUsd: usage.costUsd, startedAt: startedAt.toISOString(), endedAt: this.now().toISOString(), ...facts });
+    if (!(failure instanceof RunNoCredentialError)) await this.record({ pack, engine, model: usage.model, client, taskId: origin.taskId, ok: failure === null, error: failure?.message ?? null, turns: usage.turns, durationMs: usage.durationMs, costUsd: usage.costUsd, startedAt: startedAt.toISOString(), endedAt: this.now().toISOString(), ...facts });
     if (usage.costUsd) await this.deps.engineBudgets?.afterRun(engine, { taskId: null, repo: null }).catch((thrown: unknown) => console.warn(`run: could not check the engine's cap: ${thrown instanceof Error ? thrown.message : String(thrown)}`));
     const cost = usage.costUsd === null ? "" : ` · $${usage.costUsd.toFixed(4)}`;
     this.log(failure ? `run: ${pack} on ${engine}${client ? ` for ${client}` : ""} failed: ${failure.message}` : `run: ${pack} on ${engine}${client ? ` for ${client}` : ""}, ${usage.turns} turn(s)${cost}`);

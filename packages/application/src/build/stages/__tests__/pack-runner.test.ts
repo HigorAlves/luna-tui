@@ -1433,6 +1433,36 @@ describe("the engine a stage runs on", () => {
     });
   });
 
+  describe("the reviewer's family", () => {
+    const verifying = async (over: Partial<AgentDeps> = {}) => {
+      const { credentials } = recordingCredentials();
+      const result = await runAgent({ ...deps(fakeSandbox(output())), credentials, ...over }, context("verifying"), "verifying");
+      return { engine: (seen!.input as unknown as StageInput).engine, event: result.events?.find((e) => e.kind === "engine")?.payload };
+    };
+    const ran = (engine: string, outcome = "pass") => async () => ({ ledger: null, runs: [{ stage: "implementing", attempt: 1, outcome, turns: 1, costUsd: 0, engine, durationMs: 1 }] });
+
+    it("runs on the other family than a default implementer, as before, with no usage limit", async () => {
+      expect((await verifying()).engine).toBe("codex:sol");
+    });
+
+    it("measures the other family from the engine the implementer's last passed run really used (a limit swap put it on Codex)", async () => {
+      const got = await verifying({ history: ran("codex:luna") } as Partial<AgentDeps>);
+      expect(got.engine).toBe("claude:opus");
+    });
+
+    it("reviews on the working family, on another model than the implementer's, and says so, when the other family is at its usage limit", async () => {
+      const got = await verifying({ latched: () => ["codex"] } as Partial<AgentDeps>);
+      expect(got.engine).toBe("claude:opus");
+      expect(got.event).toMatchObject({ reason: expect.stringContaining("the cross-family review did not happen") });
+    });
+
+    it("keeps today's choice when the other family only lacks a credential", async () => {
+      const { credentials } = recordingCredentials(["codex:sol"]);
+      await runAgent({ ...deps(fakeSandbox(output())), credentials }, context("verifying"), "verifying");
+      expect((seen!.input as unknown as StageInput).engine).toBe("claude:opus");
+    });
+  });
+
   describe("the turns and time a run gets", () => {
     const slices = [{ title: "s", est_loc: 5000, touchpoints: ["a.ts"], acceptance: ["ok"] }];
     const plan = { record: null, brief: "b", criteria: ["c"], assumptions: [], slices, round: 1 };

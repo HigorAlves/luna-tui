@@ -2,7 +2,7 @@
 // luna.yaml, else the pack's default. An engine the pack does not allow is never run, and one
 // whose credential this machine lacks gives way to the default; either way the reason says so,
 // for the task's log. Pure: the caller says which credentials are missing. See RFC 0002.
-import { type CredentialOwner, type Effort, type EngineId, PACKS, type Pack, type PackId, type StageEfforts, type StageEngines, type StageLimits, credentialOwner, effortProblem, isReviewHelper, visionProblem } from "@hardness/contracts";
+import { type CredentialOwner, type Effort, type EngineId, PACKS, type Pack, type PackId, type StageEfforts, type StageEngines, type StageLimits, credentialOwner, effortProblem, standIns, isReviewHelper, visionProblem } from "@hardness/contracts";
 
 import { packStates } from "./packs.ts";
 
@@ -156,10 +156,37 @@ export function fallbackCandidates(pack: Pick<Pack, "engines"> & Partial<Choosab
   return (pack.engines.fallback ?? []).filter((engine) => !done.has(engine) && (pack.id === undefined || visionProblem({ id: pack.id, vision: pack.vision }, engine) === null));
 }
 
+/** The engines a pack may move to after a usage limit: `fallbackCandidates`, then the tier stand-in of each engine that ran, from the other family.
+ *  A stand-in need not be in `allowed`, except for a pack that reads images: only an engine it already allows (admitted by eval) takes it. */
+export function limitCandidates(pack: Pick<Pack, "engines" | "kind"> & Partial<Choosable>, tried: Iterable<EngineId>): EngineId[] {
+  const ran = [...tried];
+  const families = new Set(ran.map(credentialOwner));
+  const out = fallbackCandidates(pack, ran);
+  for (const engine of ran) {
+    for (const stand of standIns(engine, pack.kind === "decision" ? "decision" : "agent")) {
+      if (ran.includes(stand) || out.includes(stand) || families.has(credentialOwner(stand))) continue;
+      if (pack.vision && !pack.engines.allowed.includes(stand)) continue;
+      if (pack.id !== undefined && visionProblem({ id: pack.id, vision: pack.vision }, stand) !== null) continue;
+      out.push(stand);
+    }
+  }
+  return out;
+}
+
 /** The engine a reviewing pack runs on when it should not share the implementer's model family: the first allowed engine of another credential owner whose
  *  credential this machine has, with the line that says why. Null when there is none (one family's credential, or a pack that allows one family): the pack runs as it does today. */
 export function reviewerEngine(pack: Pick<Pack, "engines">, implementer: EngineId, available: (engine: EngineId) => boolean): { engine: EngineId; reason: string } | null {
   const own = credentialOwner(implementer);
   const engine = pack.engines.allowed.find((e) => credentialOwner(e) !== own && available(e));
   return engine ? { engine, reason: `the reviewer runs on another model family than the implementer (${implementer}): ${engine}` } : null;
+}
+
+/** The review when the other family is at its usage limit (`ready` holds only engines that can run now): the working family, on a model other than the implementer's
+ *  when the pack allows one. Null when no engine of the implementer's family can run. */
+export function limitReviewerEngine(pack: Pick<Pack, "engines">, implementer: EngineId, ready: (engine: EngineId) => boolean): { engine: EngineId; reason: string } | null {
+  const own = credentialOwner(implementer);
+  const same = pack.engines.allowed.filter((e) => credentialOwner(e) === own && ready(e));
+  const engine = same.find((e) => e !== implementer) ?? same[0];
+  if (!engine) return null;
+  return { engine, reason: `the cross-family review did not happen: the other family is at its usage limit; the reviewer ran on ${engine}${engine === implementer ? ", the implementer's own model" : `, not the implementer's ${implementer}`}` };
 }

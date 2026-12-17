@@ -122,6 +122,7 @@ export async function buildPacks(m: Machine): Promise<Pick<Machine, "packRuns" |
   if (packRuns) evidenceDecisions.decide = async (evidence) => tagged(await ownCalls(packRuns).run({ pack: "evidence_format", context: { evidence }, stage: "evidence" }, "evidence"));
   if (packRuns) shipDecisions.decide = async (pack, ship) => tagged(await ownCalls(packRuns).run({ pack, context: { ship }, stage: "ship" }, "ship"));
   buildDecisions.budget = (taskId) => m.pipeline.buildBudgetState(taskId);
+  buildDecisions.latched = () => m.pipeline.slots.latched.map((latch) => latch.owner);
   designDecisions.budget = (taskId) => m.pipeline.designBudgetState(taskId);
   designDecisions.cardOff = (taskId) => m.pipeline.designCardOff(taskId);
   designDecisions.waived = (taskId) => m.pipeline.designWaived(taskId);

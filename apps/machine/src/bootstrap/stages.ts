@@ -7,7 +7,7 @@ import { cardOf } from "@hardness/domain/shared";
 import { designRefOf } from "@hardness/domain/e2e";
 import type { EvidencePack, QuestionsContext, ShipContext, TaskRoute, TaskState } from "@hardness/contracts";
 
-import type { CheckSpec, CoverageSummary, Ledger, RunSummary } from "@hardness/contracts";
+import type { CheckSpec, CoverageSummary, CredentialOwner, Ledger, RunSummary } from "@hardness/contracts";
 
 import type { Config } from "../config.ts";
 import { machineCredentials, removeStaleCodexTemps } from "@hardness/adapters/credentials";
@@ -186,7 +186,7 @@ export async function buildRealStages(
   /** The machine's code graphs, mounted read-only in every stage; `ensure` asks for a first build of a repo with none. */
   graphs?: { graph: Graph; ensure: (repoPath: string) => void; rebuild?: (repoPath: string) => void },
   /** Build's checks (red_check, scope_check): `decide` is bound late, once PackRuns exists; null runs Build without them. */
-  buildDecisions?: { decide: Decide | null; /** Build's budget now, read between a failed sweep's fix runs: bound once the pipeline exists. */ budget?: (taskId: string) => Promise<{ spent: boolean; minutesLeft: number }> },
+  buildDecisions?: { decide: Decide | null; /** Build's budget now, read between a failed sweep's fix runs: bound once the pipeline exists. */ budget?: (taskId: string) => Promise<{ spent: boolean; minutesLeft: number }>; latched?: () => CredentialOwner[] },
   /** Verify's decisions (finding_classify, e2e_failure_cause), bound late like the others; null runs e2e without the failure cause. */
   verifyDecisions?: { decide: Decide | null; lastRed?: (taskId: string) => Promise<{ recordId: string; job: string } | null> },
   /** Evidence: the task's latest stage finishes, the pack's save and the format decision (`decide` bound late, once PackRuns exists; null picks captures or text). */
@@ -428,6 +428,8 @@ export async function buildRealStages(
     gitProblem: (() => { let problem: Promise<string | null> | undefined; return () => (problem ??= checkGit()); })(),
     exec: checksExec,
     hostExec: exec,
+    // Bound once the pipeline exists, as the budget is: before that no window is held.
+    latched: () => buildDecisions?.latched?.() ?? [],
     get decide() {
       return buildDecisions?.decide ?? null;
     },
