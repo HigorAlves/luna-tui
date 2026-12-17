@@ -9,7 +9,6 @@ import type { Bus } from "@hardness/adapters/http";
 import type { AppDeps, GuardJudgeServer } from "@hardness/adapters/http";
 import type { GuardJudge } from "@hardness/application/sandbox";
 import type { AgentDeps } from "@hardness/application/build";
-import type { StreamWatcher } from "@hardness/adapters/http";
 import type { graphifyGraph } from "@hardness/adapters/graph";
 import type { AccessReview } from "@hardness/application/compliance";
 import type { Backlog } from "@hardness/application/tickets";
@@ -113,7 +112,6 @@ export interface Machine {
   github: GitHub;
   bus: Bus;
   stubs: StubStages;
-  watcher: StreamWatcher;
   repoMap: RepoMap;
   factProposer: { run: Propose | null };
   economy: ReturnType<typeof economyOver>;

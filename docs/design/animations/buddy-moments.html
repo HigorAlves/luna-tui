@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buddy moments</title>
+<!--
+  Buddy moments — every buddy's own greeting and file drop.
+
+  The island's part is shared: it grows out of the notch, settles, and folds
+  into the compact island; the drop zone, the progress and the choices are
+  the same for everyone, and so is the timing, so a buddy can be swapped
+  without the island changing. What the buddy does inside is its own —
+  Luna rises like a moon, Miso sits in the file as if it were a box.
+
+  The buddies and their engine come from buddies.js; the moments from
+  moments.js. Every frame can be scrubbed: the engine runs on a virtual clock
+  and seeded randomness, and replays from zero.
+-->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px 60px; background: #0B0D12; color: #E8EAF0; font: 13px/1.5 -apple-system, system-ui, sans-serif; }
+  h1 { font-size: 18px; font-weight: 650; margin: 0 0 2px; letter-spacing: -.01em; }
+  .sub { color: #7D8494; margin: 0 0 20px; max-width: 760px; }
+  .picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .pick { width: 92px; padding: 8px 6px 9px; text-align: center; cursor: pointer; background: #12151D; border: 1px solid #1F2430; border-radius: 12px; color: inherit; font: inherit; }
+  .pick:hover { background: #161A24; }
+  .pick[aria-pressed="true"] { border-color: #2F6BFF; background: #141B2E; }
+  .pick canvas { margin: 0 auto; display: block; }
+  .pick strong { display: block; font-size: 12px; font-weight: 650; }
+  .pick em { display: block; font-style: normal; font-size: 10px; color: #7D8494; }
+  .pick.todo { opacity: .45; }
+  .panels { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  .card { background: #12151D; border: 1px solid #1F2430; border-radius: 14px; padding: 18px 20px 20px; }
+  .card h2 { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: #7D8494; margin: 0 0 4px; }
+  .card h3 { font-size: 15px; font-weight: 650; margin: 0 0 2px; }
+  .card p.blurb { color: #8A91A0; margin: 0 0 12px; max-width: 640px; min-height: 2.9em; }
+  .scene { border-radius: 12px; overflow: hidden; background: #07080A; }
+  .scene canvas { display: block; width: 640px; max-width: 100%; height: auto; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .bar input[type=range] { flex: 1; min-width: 240px; accent-color: #2F6BFF; }
+  .bar .t { font: 11px ui-monospace, "SF Mono", Menlo, monospace; color: #8A91A0; min-width: 70px; }
+  .bar .phase { font-size: 11.5px; color: #C3C9D6; }
+  button.b { font: inherit; font-size: 11px; font-weight: 550; color: #C3C9D6; background: #1A1F29; border: 1px solid #262C39; border-radius: 7px; padding: 4px 9px; cursor: pointer; }
+  button.b:hover { background: #222834; }
+  button.b[aria-pressed="true"] { background: #2F6BFF; border-color: #2F6BFF; color: #fff; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #5A8BFF; outline-offset: 2px; }
+  .speeds { display: flex; gap: 4px; margin-left: auto; }
+</style>
+</head>
+<body>
+<h1>Buddy moments</h1>
+<p class="sub">Every buddy's own greeting and file drop. The island's part is shared — the timing, the drop zone, the progress, the fold into the compact island — so any buddy fits; what happens inside is each buddy's own. Pick a buddy, scrub any frame, or slow it down.</p>
+
+<div class="picker" id="picker"></div>
+
+<div class="panels">
+  <div class="card">
+    <h2>Greeting</h2>
+    <h3 id="gTitle"></h3>
+    <p class="blurb" id="gBlurb"></p>
+    <div class="scene"><canvas id="greet" width="1280" height="400"></canvas></div>
+    <div class="bar">
+      <button class="b" id="gPlay" aria-pressed="true">Playing</button>
+      <button class="b" id="gRestart">Restart</button>
+      <span class="t" id="gT"></span><span class="phase" id="gPhase"></span>
+    </div>
+    <div class="bar"><input type="range" id="gScrub" min="0" step=".001" value="0" aria-label="Greeting time"></div>
+  </div>
+  <div class="card">
+    <h2>File drop</h2>
+    <h3 id="dTitle"></h3>
+    <p class="blurb" id="dBlurb"></p>
+    <div class="scene"><canvas id="drop" width="1280" height="500"></canvas></div>
+    <div class="bar">
+      <button class="b" id="dPlay" aria-pressed="true">Playing</button>
+      <button class="b" id="dRestart">Restart</button>
+      <span class="t" id="dT"></span><span class="phase" id="dPhase"></span>
+    </div>
+    <div class="bar"><input type="range" id="dScrub" min="0" step=".001" value="0" aria-label="File drop time"></div>
+  </div>
+</div>
+<div class="bar">
+  <span class="phase">Speed</span>
+  <div class="speeds" id="speeds" style="margin-left:0"></div>
+</div>
+
+<script src="buddies.js"></script>
+<script src="moments.js"></script>
+<script>
+const realNow = () => performance.now();
+let speed = 1;
+let sel = location.hash.slice(1) || 'luna';
+if(!CHARS[sel]) sel = 'luna';
+
+/* ---- the picker: a still portrait of each buddy ---- */
+const picks = {};
+for(const key of ORDER){
+  const C = CHARS[key], b = document.createElement('button');
+  b.className = 'pick' + (MOMENTS[key] ? '' : ' todo'); b.setAttribute('aria-pressed', key === sel);
+  const c = document.createElement('canvas'); c.width = 56; b.append(c);
+  b.insertAdjacentHTML('beforeend', `<strong>${C.name}</strong><em>${C.kind}</em>`);
+  b.onclick = () => { if(!MOMENTS[key]) return; sel = key; history.replaceState(null, '', '#' + key); for(const k in picks) picks[k].b.setAttribute('aria-pressed', k === sel); load() };
+  $('picker').append(b);
+  picks[key] = {b, c};
+}
+CLOCK.now = realNow;
+for(const key of ORDER){ const bot = new Bot(picks[key].c, {who:key, follow:false}); bot.update(1/60, 0); bot.draw(0) }
+
+/* ---- two stages ---- */
+function player(id, canvas, W, H, draw, length){
+  const st = new Stage($(canvas), W, H);
+  const s = {st, t:0, playing:true};
+  const play = v => { s.playing = v; $(id + 'Play').textContent = v ? 'Playing' : 'Paused'; $(id + 'Play').setAttribute('aria-pressed', v) };
+  $(id + 'Play').onclick = () => play(!s.playing);
+  $(id + 'Restart').onclick = () => { s.t = 0; play(true) };
+  $(id + 'Scrub').max = length;
+  $(id + 'Scrub').oninput = e => { s.t = +e.target.value; play(false); s.paint() };
+  s.paint = () => { $(id + 'Phase').textContent = draw(st, s.t); $(id + 'T').textContent = 't = ' + s.t.toFixed(2) + ' s'; $(id + 'Scrub').value = s.t };
+  s.tick = dt => { if(s.playing){ s.t += dt*speed; if(s.t > length) s.t = 0 } s.paint() };
+  return s;
+}
+const greet = player('g', 'greet', G.W, G.H, drawGreeting, G.T.loop);
+const drop = player('d', 'drop', D.W, D.H, drawDrop, D.T.end);
+
+function load(){
+  const M = MOMENTS[sel];
+  greet.st.load(M.greet, sel); drop.st.load(M.drop, sel);
+  greet.t = 0; drop.t = 0;
+  $('gTitle').textContent = `${CHARS[sel].name} — ${M.greet.title}`; $('gBlurb').textContent = M.greet.blurb;
+  $('dTitle').textContent = `${CHARS[sel].name} — ${M.drop.title}`; $('dBlurb').textContent = M.drop.blurb;
+}
+
+for(const v of [.25, .5, 1]){
+  const b = document.createElement('button'); b.className = 'b'; b.textContent = v === 1 ? '1×' : v === .5 ? '½×' : '¼×';
+  b.setAttribute('aria-pressed', v === speed);
+  b.onclick = () => { speed = v; for(const o of $('speeds').children) o.setAttribute('aria-pressed', o === b) };
+  $('speeds').append(b);
+}
+
+load();
+let last = realNow();
+function frame(){
+  const now = realNow(), dt = Math.min(.05, (now - last)/1000); last = now;
+  greet.tick(dt); drop.tick(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

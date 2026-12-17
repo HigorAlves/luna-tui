@@ -1,0 +1,8 @@
+Features/Integrations/Machine/Live/MachineCredentials.swift	1
+Features/Integrations/Machine/Live/MachineInboxDomain.swift	1
+Features/Integrations/Machine/Live/MachineLifecycle.swift	4
+Features/Integrations/Machine/Live/MachinePanes.swift	3
+Features/Integrations/Machine/Live/MachineSettings.swift	2
+Features/Integrations/Machine/Live/MachineSlackDomain.swift	1
+Features/Integrations/Machine/Settings/MachineJiraSettings.swift	1
+Features/Integrations/Machine/Window/MachineConnectCard.swift	2

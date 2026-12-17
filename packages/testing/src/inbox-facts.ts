@@ -1,4 +1,4 @@
-// Tickets, PRs and Slack items as the inbox's rules read them: the Rust board's own fixtures (inbox.rs, notify.rs, digest.rs, slack.rs).
+// Tickets, PRs and Slack items as the inbox's rules read them: the fixtures the inbox's tests share.
 import type { PrSplit, PullRequest, SlackItem, SlackPriority, SlackSplit, TaskState } from "@hardness/contracts";
 
 import { type InboxFacts, type TicketFacts, noFacts } from "@hardness/domain/inbox";

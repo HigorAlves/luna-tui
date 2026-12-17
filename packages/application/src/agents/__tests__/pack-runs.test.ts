@@ -160,7 +160,7 @@ describe("PackRuns", () => {
     expect(lines.filter((l) => l.includes("guard"))).toEqual(["run: chat_triage guard: 1 call(s) logged, 0 blocked"]);
   });
 
-  const ticketChat = { repo: { name: "luna-tui", path: "/work/luna-tui" }, message: "plan it", history: [], notes: "", draft: null };
+  const ticketChat = { repo: { name: "luna", path: "/work/luna" }, message: "plan it", history: [], notes: "", draft: null };
   const chatAnswer = { reply: "r", choices: [], notes: "", draft: null, ready: false };
 
   it("mounts a throwaway copy of the repo a caller names (readRepo), under the run folder and never the repo itself, for a pack that may read; refuses a pack that may not", async () => {
@@ -169,31 +169,31 @@ describe("PackRuns", () => {
       copies.push([repo, dest]);
       mkdirSync(dest, { recursive: true });
     };
-    await runs(fakeSandbox(output({ answer: chatAnswer })), { copyRepo }).run({ pack: "ticket_chat", context: { ticketChat } }, "board", undefined, { readRepo: "/work/luna-tui" });
-    expect(copies).toEqual([["/work/luna-tui", join(seen[0]!.runDir, "work")]]);
+    await runs(fakeSandbox(output({ answer: chatAnswer })), { copyRepo }).run({ pack: "ticket_chat", context: { ticketChat } }, "board", undefined, { readRepo: "/work/luna" });
+    expect(copies).toEqual([["/work/luna", join(seen[0]!.runDir, "work")]]);
     expect(seen[0]!.worktree).toBe(join(seen[0]!.runDir, "work"));
-    expect(seen[0]!.worktree).not.toBe("/work/luna-tui");
+    expect(seen[0]!.worktree).not.toBe("/work/luna");
     expect(seen[0]!.writable).toBe(false);
     expect(existsSync(seen[0]!.runDir)).toBe(false);
     seen.length = 0;
     const foreman = { question: "q", history: [], board: { now: "2026-11-16T12:00:00.000Z", cards: [], packs: [] } };
-    await expect(runs(fakeSandbox(output()), { copyRepo }).run({ pack: "foreman", context: { foreman } }, "board", undefined, { readRepo: "/work/luna-tui" })).rejects.toThrow(/read/);
+    await expect(runs(fakeSandbox(output()), { copyRepo }).run({ pack: "foreman", context: { foreman } }, "board", undefined, { readRepo: "/work/luna" })).rejects.toThrow(/read/);
     expect(seen).toEqual([]);
   });
 
   it("never falls back to the live repo: no copyRepo, or a copy that fails, runs nothing", async () => {
-    await expect(runs(fakeSandbox(output({ answer: chatAnswer }))).run({ pack: "ticket_chat", context: { ticketChat } }, "board", undefined, { readRepo: "/work/luna-tui" })).rejects.toThrow(RunFailedError);
+    await expect(runs(fakeSandbox(output({ answer: chatAnswer }))).run({ pack: "ticket_chat", context: { ticketChat } }, "board", undefined, { readRepo: "/work/luna" })).rejects.toThrow(RunFailedError);
     const copyRepo = async () => {
       throw new Error("git clone failed: fatal: not a repository");
     };
-    await expect(runs(fakeSandbox(output({ answer: chatAnswer })), { copyRepo }).run({ pack: "ticket_chat", context: { ticketChat } }, "board", undefined, { readRepo: "/work/luna-tui" })).rejects.toThrow(/not a repository/);
+    await expect(runs(fakeSandbox(output({ answer: chatAnswer })), { copyRepo }).run({ pack: "ticket_chat", context: { ticketChat } }, "board", undefined, { readRepo: "/work/luna" })).rejects.toThrow(/not a repository/);
     expect(seen).toEqual([]);
   });
 
   describe("ticket_chat has its own lane of one run, outside the shared places, and the newest call wins", () => {
     const copyRepo = async (_repo: string, dest: string) => void mkdirSync(dest, { recursive: true });
     const byPack = (pack: string) => (pack === "ticket_chat" ? output({ answer: chatAnswer }) : output());
-    const chatCall = (r: PackRuns, signal?: AbortSignal) => r.run({ pack: "ticket_chat", context: { ticketChat } }, "board", signal, { readRepo: "/work/luna-tui" });
+    const chatCall = (r: PackRuns, signal?: AbortSignal) => r.run({ pack: "ticket_chat", context: { ticketChat } }, "board", signal, { readRepo: "/work/luna" });
 
     it("takes no shared place: two shared calls running and a chat call still runs", async () => {
       const { gates, sandbox } = gated(byPack);
@@ -275,7 +275,7 @@ describe("PackRuns", () => {
       },
     };
     const copyRepo = async (_repo: string, dest: string) => void mkdirSync(dest, { recursive: true });
-    await expect(runs(fakeSandbox(output()), { credentials, copyRepo }).run({ pack: "ticket_chat", engine: "codex:sol", context: { ticketChat } }, "board", undefined, { readRepo: "/work/luna-tui" })).rejects.toBeInstanceOf(RunCredentialBusyError);
+    await expect(runs(fakeSandbox(output()), { credentials, copyRepo }).run({ pack: "ticket_chat", engine: "codex:sol", context: { ticketChat } }, "board", undefined, { readRepo: "/work/luna" })).rejects.toBeInstanceOf(RunCredentialBusyError);
     expect(waits).toEqual([60_000]);
   });
 

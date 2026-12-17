@@ -1,0 +1,637 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buddy icons</title>
+<!--
+  Luna's mark, the app icon and the menu bar icon, painted by the same
+  painters as everything else (../animations/buddies.js).
+
+  Luna's mark — Eclipse, the bundle's icon (Finder, Launchpad), and the two
+              other choices Settings → General offers for the running app's
+              icon: Two Dots and Island. Flat shapes on the 1024 grid, from
+              the icon study (claude.ai/artifact/Q8bEtmBujSs8htLwBpUbJG).
+
+  App icon  — the app ships Peek: the buddy rising out of the bottom of a
+              gradient squircle, on Apple's 824-in-1024 grid (the squircle
+              is a superellipse of degree 5, which lands on macOS's corner).
+              Portrait shows the whole buddy; Island sits it in the notch.
+  Menu bar  — a template image, 24 × 18 pt: the buddy's
+              silhouette in black with its eyes cut out (Solid), or its
+              outline with the eyes drawn in (Outline). macOS tints it for
+              light and dark menu bars.
+
+  Every size is drawn as vector, never scaled down from the 1024. Each card
+  saves a PNG, or the whole asset folder as a zip (AppIcon.appiconset or
+  MenuBarIcon.imageset, Contents.json included) to drop over the one in
+  apple/Luna/Assets.xcassets.
+
+  What the app ships comes from here too: scripts/notch/export-buddy-icons.py opens
+  this page with ?export and writes the bundle's AppIcon (Eclipse), each mark's
+  AppIcons/AppIcon-<choice> (AppIcons switches between them) and every buddy's
+  MenuBarIcon-<id> (BuddyIcons switches between those). The buddies' own app
+  icons below are a study; the app no longer ships them. Serve the repository root (python3 -m http.server)
+  and open /docs/design/icons/buddy-icons.html: the page reads buddies.js and
+  the shipped icons from the repository.
+-->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 32px 60px;
+    background: #0B0D12; color: #E8EAF0;
+    font: 13px/1.5 -apple-system, system-ui, sans-serif;
+  }
+  h1 { font-size: 18px; font-weight: 650; margin: 0 0 2px; letter-spacing: -.01em; }
+  .sub { color: #7D8494; margin: 0 0 24px; max-width: 760px; text-wrap: pretty; }
+  section { margin-bottom: 36px; }
+  section > h2 { font-size: 15px; font-weight: 650; margin: 0 0 4px; }
+  section > p { color: #7D8494; margin: 0 0 14px; max-width: 760px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 22px; margin-bottom: 16px; }
+  .group h3 {
+    font-size: 10px; font-weight: 650; text-transform: uppercase;
+    letter-spacing: .08em; color: #6B7280; margin: 0 0 6px;
+  }
+  .btns { display: flex; flex-wrap: wrap; gap: 5px; }
+  button.b {
+    font: inherit; font-size: 11px; font-weight: 550;
+    color: #C3C9D6; background: #1A1F29; border: 1px solid #262C39;
+    border-radius: 7px; padding: 4px 9px; cursor: pointer;
+  }
+  button.b:hover { background: #222834; }
+  button:focus-visible, canvas:focus-visible { outline: 2px solid #5A8BFF; outline-offset: 2px; }
+  button.b[aria-pressed="true"] { background: #2F6BFF; border-color: #2F6BFF; color: #fff; }
+  button.save { color: #E8EAF0; }
+  label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #C3C9D6; }
+  input[type=checkbox] { accent-color: #2F6BFF; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(226px, 1fr)); gap: 14px; }
+  .tile {
+    margin: 0; padding: 14px 14px 14px; display: flex; flex-direction: column; gap: 10px;
+    background: #12151D; border: 1px solid #1F2430; border-radius: 14px;
+  }
+  .tile.shipped { border-style: dashed; }
+  .tile figcaption { display: flex; align-items: baseline; gap: 6px; }
+  .tile strong { font-size: 13px; font-weight: 650; }
+  .tile em { font-style: normal; font-size: 11px; color: #7D8494; }
+  canvas, img { display: block; }
+
+  /* App icon */
+  .hero { width: 196px; height: 196px; margin: 0 auto; cursor: pointer; border-radius: 12px; }
+  .desk {
+    display: flex; align-items: flex-end; justify-content: center; gap: 14px;
+    padding: 10px 8px 8px; border-radius: 10px;
+    background: linear-gradient(160deg, #3A4A6B, #1C2233);
+  }
+  .desk.light { background: linear-gradient(160deg, #E9EDF5, #C9D2E3); }
+  .desk canvas, .desk img { flex: none; }
+
+  /* Menu bar icon */
+  .glyph {
+    height: 132px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+    border-radius: 10px; background: #F4F5F7;
+    background-image: linear-gradient(45deg, #E9EBEF 25%, transparent 25%, transparent 75%, #E9EBEF 75%),
+                      linear-gradient(45deg, #E9EBEF 25%, transparent 25%, transparent 75%, #E9EBEF 75%);
+    background-size: 12px 12px; background-position: 0 0, 6px 6px;
+  }
+  .glyph canvas, .glyph img { width: 120px; height: 90px; }
+  .bars { display: flex; flex-direction: column; gap: 6px; }
+  .mbar {
+    height: 24px; border-radius: 6px; padding: 0 10px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 14px;
+    font-size: 13px; font-weight: 500;
+  }
+  .mbar.light { background: rgba(246,246,248,.92); color: #111; }
+  .mbar.dark { background: #26272B; color: #F2F2F2; }
+  .mbar i { width: 16px; height: 11px; border-radius: 3px; background: currentColor; opacity: .55; }
+  .mbar canvas, .mbar img { width: 24px; height: 18px; }
+  .note { color: #6B7280; font-size: 11px; margin: 0; }
+  .shipped img.tpl-dark { filter: invert(1); }
+</style>
+
+<h1>Buddy icons</h1>
+<p class="sub">Luna’s mark, and each buddy as an app icon and a menu bar icon, drawn by the same painters as the roster. Click an icon to save its PNG. The dashed cards are what the app ships: Eclipse is the bundle’s icon, the three marks are the running app’s choices, and the menu bar follows the buddy.</p>
+
+<section>
+  <h2>Luna’s mark</h2>
+  <p>Eclipse is the bundle’s icon: Finder, Launchpad, Spotlight. Settings → General picks the running app’s icon (the Dock while a window is open, About, alerts) from all three.</p>
+  <div class="grid" id="markGrid"></div>
+</section>
+
+<section>
+  <h2>Buddy app icons</h2>
+  <p>A study: the app no longer ships these. The large icon is 1024 px. The strip below it shows the sizes macOS actually uses (Dock, Launchpad, Finder lists) at their real size on this screen.</p>
+  <div class="controls">
+    <div class="group"><h3>Style</h3><div class="btns" id="appStyle"></div></div>
+    <div class="group"><h3>Face</h3><div class="btns" id="appFace"></div></div>
+    <div class="group"><h3>Background</h3><div class="btns" id="appBg"></div></div>
+    <div class="group"><h3>Cheeks</h3><label class="check"><input type="checkbox" id="appBlush" checked> blush</label></div>
+  </div>
+  <div class="grid" id="appGrid"></div>
+</section>
+
+<section>
+  <h2>Menu bar icon</h2>
+  <p>A template image: only its shape counts, and macOS paints it black or white to suit the menu bar. 24 × 18 pt, saved at 1×, 2× and 3×. The bars show it at its real size.</p>
+  <div class="controls">
+    <div class="group"><h3>Style</h3><div class="btns" id="barStyle"></div></div>
+    <div class="group"><h3>Eyes</h3><div class="btns" id="barFace"></div></div>
+  </div>
+  <div class="grid" id="barGrid"></div>
+</section>
+
+<script src="../animations/buddies.js"></script>
+<script>
+  // Every buddy is drawn at one fixed instant, so its hem, tip and rays hold still.
+  CLOCK.now = () => 0;
+  const T = 0;
+  const DPR = Math.min(3, Math.max(1, Math.round(devicePixelRatio || 1)));
+  const ASSETS = '../../Luna/Assets.xcassets/';
+
+  /* ---------------- drawing a buddy ---------------- */
+
+  /**
+   * Paints `who` with its body centre at the origin, R pixels to a body
+   * radius, idle and facing forwards. `eyes(ctx, sd, w, h, face)` replaces
+   * the engine's eyes; it is called already moved and squashed onto each eye.
+   */
+  function paintBuddy(x, who, R, {eye='pill', blush=0, eyes=null}={}){
+    const C=CHARS[who], P=C.P;
+    const g=C.shape(R,0,T,{yaw:0,wave:null,em:null});
+    const onEach=(ctx,face,fn)=>{
+      for(const sd of[-1,1]){
+        const yaw=sd*P.eyeSp, cp=Math.cos(P.eyeP);
+        ctx.save();
+        ctx.translate(Math.sin(yaw)*cp*face.tx, face.cy-Math.sin(P.eyeP)*face.ty);
+        ctx.scale(Math.max(.18,Math.cos(yaw)), Math.max(.18,cp));
+        fn(ctx,sd,R*P.eyeW,R*P.eyeH);
+        ctx.restore();
+      }
+    };
+    const drawEyes = eyes
+      ? (ctx,face)=>onEach(ctx,face,(c,sd,w,h)=>eyes(c,sd,w,h,face))
+      : (ctx,face)=>onEach(ctx,face,(c,sd,w,h)=>{
+          if(face.led) ledGlow(c,w,h,face.led,face.glow);
+          eyeShape(c,eye,w,h,1,sd,face.ink,T,face.square);
+        });
+    const o={R,m:0,t:T,g,col:hexRgb(STATES.idle.col),cfg:STATES.idle,tint:0,bc:null,yaw:0,pitch:0,blush,
+             state:'idle',wave:null,mem:{},eyes:drawEyes,cue:'none',wash:false,em:null};
+    x.save(); x.translate(0,R*(P.cy||0)); C.paint(x,o); x.restore();
+  }
+
+  /** Alpha above this is the buddy's solid shape; below it, glow and antialiasing. */
+  const SOLID = 110;
+
+  /** Where a buddy reaches, and where its eyes sit, in units of R from its body centre. */
+  const META = {};
+  function meta(who){
+    if(META[who]) return META[who];
+    const N=1000, R=100, c=new OffscreenCanvas(N,N), x=c.getContext('2d'), eyes=[];
+    x.translate(N/2,N/2);
+    paintBuddy(x,who,R,{eyes:ctx=>{ const M=ctx.getTransform(); eyes.push([(M.e-N/2)/R,(M.f-N/2)/R]) }});
+    const d=x.getImageData(0,0,N,N).data;
+    let x0=N, y0=N, x1=0, y1=0;
+    for(let y=0;y<N;y++) for(let i=0;i<N;i++) if(d[(y*N+i)*4+3]>SOLID){
+      if(i<x0) x0=i; if(i>x1) x1=i; if(y<y0) y0=y; if(y>y1) y1=y;
+    }
+    const avg=k=>eyes.reduce((s,e)=>s+e[k],0)/eyes.length;
+    return META[who]={x0:(x0-N/2)/R, x1:(x1+1-N/2)/R, y0:(y0-N/2)/R, y1:(y1+1-N/2)/R, ex:avg(0), ey:avg(1)};
+  }
+
+  /* ---------------- the app icon ---------------- */
+
+  // Apple's macOS grid: an 824 px tile centred in the 1024 px canvas.
+  const TILE = {x:100, y:100, s:824};
+
+  /** The macOS icon tile: a superellipse of degree 5 matches its continuous corners. */
+  function squircle(cx, cy, a, n=5, N=720){
+    const p=new Path2D();
+    for(let i=0;i<N;i++){
+      const t=i/N*TAU, c=Math.cos(t), s=Math.sin(t);
+      const px=cx+Math.sign(c)*Math.pow(Math.abs(c),2/n)*a, py=cy+Math.sign(s)*Math.pow(Math.abs(s),2/n)*a;
+      i ? p.lineTo(px,py) : p.moveTo(px,py);
+    }
+    p.closePath();
+    return p;
+  }
+
+  /** Each buddy's own backdrop, picked to set off its body; Luna keeps the original squircle's orange. */
+  const OWN_BG = {
+    luna:     ['#FFC07E','#FF7846'],
+    buddy:    ['#7CC4FF','#2F6BFF'],
+    ghost:    ['#C3A8FF','#6A45E8'],
+    cat:      ['#8BE6D6','#1E9C93'],
+    sol:      ['#9BD8FF','#3A86F0'],
+    owl:      ['#7A86F5','#2B2F7E'],
+    flame:    ['#4A3A86','#16122E'],
+    cactus:   ['#FFC7D9','#FF7CA3'],
+    terminal: ['#B4EC8C','#3C9A4E'],
+    kai:      ['#FFE27A','#FFA91F'],
+    clip:     ['#A9F0D7','#2FBF91'],
+    orc:      ['#9BD37A','#2F6B3C'],
+  };
+  const BGS = {
+    own:    {label:'Own colour', of:who=>OWN_BG[who]},
+    orange: {label:'Luna’s orange', of:()=>OWN_BG.luna},
+    night:  {label:'Night', of:()=>['#323A5C','#0D1020']},
+    paper:  {label:'Paper', of:()=>['#FFFFFF','#DCE1EA']},
+  };
+  const STYLES = {peek:'Peek (shipped)', portrait:'Portrait', island:'Island'};
+  const FACES = {pill:'Calm', happy:'Happy', dot:'Round'};
+  const app = {style:'peek', face:'pill', bg:'own', blush:true};
+
+  /** The island the Island style seats the buddy in: flush with the top, flared ears, round bottom corners. */
+  const ISLAND = {w:TILE.s*.86, h:TILE.s*.66, r:TILE.s*.19, ear:TILE.s*.05};
+  function islandPath(){
+    const {w,h,r,ear}=ISLAND, x0=512-w/2, y0=TILE.y-4, x1=x0+w, y1=y0+h, p=new Path2D();
+    p.moveTo(x0-ear,y0); p.quadraticCurveTo(x0,y0,x0,y0+ear);
+    p.lineTo(x0,y1-r); p.arcTo(x0,y1,x0+r,y1,r);
+    p.lineTo(x1-r,y1); p.arcTo(x1,y1,x1,y1-r,r);
+    p.lineTo(x1,y0+ear); p.quadraticCurveTo(x1,y0,x1+ear,y0);
+    p.closePath();
+    return p;
+  }
+
+  /** Where the buddy goes in the 1024 canvas, and how big: R and its body centre. */
+  function placeOnIcon(who, style){
+    const m=meta(who), S=TILE.s;
+    if(style==='portrait'){
+      const R=Math.min(S*.66/(m.x1-m.x0), S*.62/(m.y1-m.y0));
+      return {R, cx:512-(m.x0+m.x1)/2*R, cy:TILE.y+S*.52-(m.y0+m.y1)/2*R, floor:TILE.y+S*.52+(m.y1-m.y0)/2*R};
+    }
+    if(style==='island'){
+      const R=Math.min(ISLAND.w*.70/(m.x1-m.x0), ISLAND.h*.70/(m.y1-m.y0));
+      return {R, cx:512-(m.x0+m.x1)/2*R, cy:TILE.y+ISLAND.h*.53-(m.y0+m.y1)/2*R};
+    }
+    // Peek, as the original squircle was: the eyes at 72 % of the tile, as wide as the tile allows, the rest cut off by its bottom edge.
+    const eyeY=TILE.y+S*.72;
+    const R=Math.min(S*.98/(m.x1-m.x0), (eyeY-TILE.y-S*.07)/(m.ey-m.y0));
+    return {R, cx:512-m.ex*R, cy:eyeY-m.ey*R};
+  }
+
+  /** The app icon for `who`, drawn at `px` × `px`. */
+  function drawIcon(c, who, px, o=app){
+    c.width=c.height=px;
+    const x=c.getContext('2d'), k=px/1024, S=TILE.s, tile=squircle(512,512,S/2);
+    x.setTransform(k,0,0,k,0,0);
+    const [c0,c1]=BGS[o.bg].of(who);
+    const bg=x.createLinearGradient(TILE.x,TILE.y,TILE.x+S,TILE.y+S);
+    bg.addColorStop(0,c0); bg.addColorStop(1,c1);
+    // the tile and its drop shadow (Apple's template: 10 px down, soft, 30 % black)
+    x.save(); x.shadowColor='rgba(0,0,0,.3)'; x.shadowBlur=22*k; x.shadowOffsetY=10*k;
+    x.fillStyle=bg; x.fill(tile); x.restore();
+    x.save(); x.clip(tile);
+    const hl=x.createRadialGradient(TILE.x+S*.22,TILE.y+S*.08,0,TILE.x+S*.22,TILE.y+S*.08,S*.95);
+    hl.addColorStop(0,'rgba(255,255,255,.20)'); hl.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=hl; x.fillRect(TILE.x,TILE.y,S,S);
+    if(o.style==='island'){
+      x.save(); x.shadowColor='rgba(0,0,0,.28)'; x.shadowBlur=30*k; x.shadowOffsetY=8*k;
+      x.fillStyle='#000'; x.fill(islandPath()); x.restore();
+    }
+    const p=placeOnIcon(who,o.style);
+    if(p.floor){
+      const m=meta(who), w=(m.x1-m.x0)*p.R*.42;
+      const fg=x.createRadialGradient(512,p.floor,0,512,p.floor,w);
+      fg.addColorStop(0,'rgba(0,0,0,.22)'); fg.addColorStop(1,'rgba(0,0,0,0)');
+      x.save(); x.translate(512,p.floor); x.scale(1,.16); x.translate(-512,-p.floor);
+      x.fillStyle=fg; x.beginPath(); x.arc(512,p.floor,w,0,TAU); x.fill(); x.restore();
+    }
+    // The buddy goes in a layer first, so it casts one soft shadow on the backdrop.
+    const lay=new OffscreenCanvas(px,px), lx=lay.getContext('2d');
+    lx.setTransform(k,0,0,k,p.cx*k,p.cy*k);
+    paintBuddy(lx,who,p.R,{eye:o.face,blush:o.blush?.55:0});
+    x.setTransform(1,0,0,1,0,0);
+    x.shadowColor=o.style==='island'?'rgba(0,0,0,0)':'rgba(0,0,0,.2)'; x.shadowBlur=34*k; x.shadowOffsetY=10*k;
+    x.drawImage(lay,0,0);
+    x.restore();
+    // a thin light rim inside the tile's edge
+    x.save(); x.setTransform(k,0,0,k,0,0); x.clip(tile);
+    x.strokeStyle='rgba(255,255,255,.22)'; x.lineWidth=4; x.stroke(tile); x.restore();
+    return c;
+  }
+
+  /* ---------------- Luna's mark: the bundle's icon and the running app's choices ---------------- */
+
+  /** Settings → General's choices, keyed by AppIconChoice's raw values. Eclipse is the bundle's icon. */
+  const MARK_ORDER = ['eclipse','twoDots','island'];
+  const MARKS = {
+    eclipse: {name:'Eclipse', note:'The bundle’s icon', bg:['#262B52','#07080F'], paint(x){
+      const glow=x.createRadialGradient(470,470,0,470,470,400);
+      glow.addColorStop(0,'rgba(252,243,220,.38)'); glow.addColorStop(1,'rgba(252,243,220,0)');
+      x.fillStyle=glow; x.fillRect(0,0,1024,1024);
+      markDisc(x,482,482,250,'#FCF3DC');                 // the moon
+      markDisc(x,550,550,228,'#06070B');                 // the island, passing in front of it
+      markPill(x,474,512,46,106,'#FCF3DC'); markPill(x,586,512,46,106,'#FCF3DC');
+    }},
+    twoDots: {name:'Two Dots', note:'A choice', bg:['#1A1C24','#0A0B0F'], paint(x){
+      markPill(x,384,356,104,240,'#F7F6F0'); markPill(x,536,356,104,240,'#F7F6F0');
+    }},
+    island: {name:'Island', note:'A choice', bg:['#FFB56E','#FF6A3D'], paint(x){
+      x.save(); x.globalAlpha=.18; x.fillStyle='#000';
+      x.beginPath(); x.ellipse(512,372,250,40,0,0,TAU); x.fill(); x.restore();
+      x.fillStyle='#050506'; x.fill(new Path2D('M252 80H772V256a112 112 0 0 1-112 112H364a112 112 0 0 1-112-112Z'));
+      markPill(x,440,182,42,96,'#FFFFFF'); markPill(x,542,182,42,96,'#FFFFFF');
+    }},
+  };
+  function markDisc(x,cx,cy,r,fill){ x.fillStyle=fill; x.beginPath(); x.arc(cx,cy,r,0,TAU); x.fill() }
+  function markPill(x,l,t,w,h,fill){ x.fillStyle=fill; x.beginPath(); x.roundRect(l,t,w,h,w/2); x.fill() }
+
+  /**
+   * `mark` drawn at `px` × `px`. `fit`: 'grid' is the macOS icon, the tile on
+   * Apple's 824-in-1024 grid with its shadow; 'tile' is the tile edge to edge
+   * (a favicon, the site's header); 'square' fills the square with no corners
+   * (a home-screen icon, which iOS rounds itself).
+   */
+  function drawMark(c, mark, px, fit='grid'){
+    c.width=c.height=px;
+    const x=c.getContext('2d'), S=TILE.s, tile=squircle(512,512,S/2), [c0,c1]=MARKS[mark].bg;
+    const k=fit==='grid' ? px/1024 : px/S, o=fit==='grid' ? 0 : -TILE.x*k;
+    x.setTransform(k,0,0,k,o,o);
+    const shape=fit==='square' ? new Path2D(`M${TILE.x} ${TILE.y}h${S}v${S}h${-S}Z`) : tile;
+    const bg=x.createLinearGradient(TILE.x,TILE.y,TILE.x+S*.6,TILE.y+S);
+    bg.addColorStop(0,c0); bg.addColorStop(1,c1);
+    x.save();
+    if(fit==='grid'){ x.shadowColor='rgba(0,0,0,.3)'; x.shadowBlur=22*k; x.shadowOffsetY=10*k }
+    x.fillStyle=bg; x.fill(shape); x.restore();
+    x.save(); x.clip(shape); MARKS[mark].paint(x); x.restore();
+    if(fit!=='square'){ x.save(); x.clip(tile); x.strokeStyle='rgba(255,255,255,.18)'; x.lineWidth=4; x.stroke(tile); x.restore() }
+    return c;
+  }
+
+  /* ---------------- the menu bar icon ---------------- */
+
+  const BAR = {w:24, h:18, pad:1};   // points, the status item's size
+  const BAR_STYLES = {solid:'Solid (shipped)', outline:'Outline'};
+  const BAR_FACES = {pill:'Calm', happy:'Happy', dot:'Round'};
+  const bar = {style:'solid', face:'pill'};
+  /** Template eyes are cut larger than the buddy's own, or they close up at 1×. */
+  const EYE_BOOST = 1.45, MIN_EYE = 2.6;
+
+  /** Halves a canvas until it is the size asked for: a clean box filter at every step. */
+  function shrink(src, w, h){
+    let cur=src;
+    while(cur.width/2>=w){
+      const n=new OffscreenCanvas(Math.round(cur.width/2),Math.round(cur.height/2)), nx=n.getContext('2d');
+      nx.imageSmoothingQuality='high'; nx.drawImage(cur,0,0,n.width,n.height); cur=n;
+    }
+    const out=document.createElement('canvas'); out.width=w; out.height=h;
+    const ox=out.getContext('2d'); ox.imageSmoothingQuality='high'; ox.drawImage(cur,0,0,w,h);
+    return out;
+  }
+
+  /** The template glyph at `scale` (1, 2, 3…): black on transparent, as macOS wants it. */
+  function glyph(who, scale, o=bar){
+    const SS=Math.pow(2,Math.max(1,Math.round(Math.log2(16/scale)))), k=scale*SS;   // drawn large, then halved down
+    const W=BAR.w*k, H=BAR.h*k, m=meta(who);
+    const R=Math.min((BAR.w-2*BAR.pad)/(m.x1-m.x0), (BAR.h-2*BAR.pad)/(m.y1-m.y0));
+    const cx=BAR.w/2-(m.x0+m.x1)/2*R, cy=BAR.h/2-(m.y0+m.y1)/2*R;
+    const L=new OffscreenCanvas(W,H), x=L.getContext('2d',{willReadFrequently:true}), eyes=[];
+    // Painted at full pixel size, not scaled up: painters leave out an antenna or a bolt when R is small.
+    x.setTransform(1,0,0,1,cx*k,cy*k);
+    paintBuddy(x,who,R*k,{eyes:(ctx,sd,w,h,face)=>eyes.push({M:ctx.getTransform(),sd,w,h,square:face.square})});
+    // the solid shape, in black
+    const id=x.getImageData(0,0,W,H), d=id.data;
+    for(let i=0;i<d.length;i+=4){ d[i]=d[i+1]=d[i+2]=0; d[i+3]=d[i+3]>SOLID?255:0 }
+    x.putImageData(id,0,0);
+    x.setTransform(1,0,0,1,0,0);
+    if(o.style==='outline'){
+      // Hollow it out: the shape shrunk by the line width (where every nearby copy still covers) is cut away.
+      const E=new OffscreenCanvas(W,H), ex=E.getContext('2d'), r=1.45*k;
+      ex.drawImage(L,0,0); ex.globalCompositeOperation='destination-in';
+      for(const [n,rr_] of [[32,r],[16,r*.5]]) for(let i=0;i<n;i++){ const a=i/n*TAU; ex.drawImage(L,Math.cos(a)*rr_,Math.sin(a)*rr_) }
+      x.globalCompositeOperation='destination-out'; x.drawImage(E,0,0);
+    }
+    x.globalCompositeOperation = o.style==='outline' ? 'source-over' : 'destination-out';
+    for(const e of eyes){
+      const sx=Math.hypot(e.M.a,e.M.b), boost=Math.max(EYE_BOOST, MIN_EYE*k/(e.w*sx));
+      x.setTransform(e.M); x.scale(boost,boost);
+      eyeShape(x,o.face,e.w,e.h,1,e.sd,'#000',T,e.square);
+    }
+    return shrink(L,BAR.w*scale,BAR.h*scale);
+  }
+
+  /** A template glyph painted in one colour, the way the menu bar shows it. */
+  function tinted(src, colour, into){
+    into.width=src.width; into.height=src.height;
+    const x=into.getContext('2d');
+    x.drawImage(src,0,0); x.globalCompositeOperation='source-in';
+    x.fillStyle=colour; x.fillRect(0,0,into.width,into.height);
+    return into;
+  }
+
+  /* ---------------- saving ---------------- */
+
+  const APPICON_SIZES = [16,32,128,256,512];
+  const APPICON_JSON = {images:APPICON_SIZES.flatMap(s=>[1,2].map(sc=>({idiom:'mac', size:`${s}x${s}`, scale:`${sc}x`, filename:`icon_${s}x${s}${sc>1?'@2x':''}.png`}))), info:{author:'xcode', version:1}};
+  /** The study's keys, as the app's BuddyID raw values. */
+  const APP_ID = {luna:'luna', buddy:'chip', ghost:'wisp', cat:'miso', sol:'sol', owl:'hoot', flame:'ember', cactus:'sprout', terminal:'pixel', kai:'kai', clip:'memo', orc:'bruk'};
+  /** A buddy's image set as the app names it, at 1×, 2× and 3×: Buddies/<kind>-<id>.imageset. macOS builds only the 1× and 2× renditions into the app. */
+  function imageSet(kind, file, who, extra={}){
+    const id=APP_ID[who], name=sc=>`${file}-${id}${sc>1?'@'+sc+'x':''}.png`;
+    return {dir:`${kind}-${id}.imageset/`, name, scales:[1,2,3],
+            contents:{images:[1,2,3].map(sc=>({idiom:'universal', scale:`${sc}x`, filename:name(sc)})), info:{author:'xcode', version:1}, ...extra}};
+  }
+  const menuBarSet = who => imageSet('MenuBarIcon','menubar',who,{properties:{'template-rendering-intent':'template'}});
+
+  const pngOf = c => new Promise(ok=>c.toBlob(b=>ok(b),'image/png'));
+  const bytes = async b => new Uint8Array(await b.arrayBuffer());
+  function save(blob, name){
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  }
+
+  // A zip with no compression (PNGs are compressed already): local headers, then the central directory.
+  const CRC = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0 } return t })();
+  const crc32 = b => { let c=~0; for(let i=0;i<b.length;i++) c=CRC[(c^b[i])&255]^(c>>>8); return ~c>>>0 };
+  function zip(files){
+    const enc=new TextEncoder(), local=[], central=[]; let off=0;
+    for(const f of files){
+      const name=enc.encode(f.name), data=f.data, crc=crc32(data), n=data.length;
+      const h=new DataView(new ArrayBuffer(30));
+      h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true);
+      h.setUint16(12,0x21,true); h.setUint32(14,crc,true); h.setUint32(18,n,true); h.setUint32(22,n,true);
+      h.setUint16(26,name.length,true);
+      local.push(new Uint8Array(h.buffer),name,data);
+      const c=new DataView(new ArrayBuffer(46));
+      c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true);
+      c.setUint16(14,0x21,true); c.setUint32(16,crc,true); c.setUint32(20,n,true); c.setUint32(24,n,true);
+      c.setUint16(28,name.length,true); c.setUint32(42,off,true);
+      central.push(new Uint8Array(c.buffer),name);
+      off+=30+name.length+n;
+    }
+    const size=central.reduce((s,a)=>s+a.length,0), e=new DataView(new ArrayBuffer(22));
+    e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true);
+    e.setUint32(12,size,true); e.setUint32(16,off,true);
+    return new Blob([...local,...central,new Uint8Array(e.buffer)],{type:'application/zip'});
+  }
+  const json = o => new TextEncoder().encode(JSON.stringify(o,null,2));
+
+  async function saveIconPNG(who){ save(await pngOf(drawIcon(document.createElement('canvas'),who,1024)), `${who}-app-icon-1024.png`) }
+  async function saveIconSet(who){
+    const files=[];
+    for(const img of APPICON_JSON.images){
+      const px=parseInt(img.size)*parseInt(img.scale);
+      files.push({name:'AppIcon.appiconset/'+img.filename, data:await bytes(await pngOf(drawIcon(document.createElement('canvas'),who,px)))});
+    }
+    files.push({name:'AppIcon.appiconset/Contents.json', data:json(APPICON_JSON)});
+    save(zip(files), `${who}-AppIcon.appiconset.zip`);
+  }
+  async function saveGlyphPNG(who){ save(await pngOf(glyph(who,3)), `${who}-menubar@3x.png`) }
+  /** The set the app switches to for this buddy; it replaces Buddies/MenuBarIcon-<id>.imageset. */
+  async function saveGlyphSet(who){
+    const set=menuBarSet(who), files=[];
+    for(const sc of set.scales) files.push({name:set.dir+set.name(sc), data:await bytes(await pngOf(glyph(who,sc)))});
+    files.push({name:set.dir+'Contents.json', data:json(set.contents)});
+    save(zip(files), `${set.dir.slice(0,-1)}.zip`);
+  }
+
+  /* ---------------- what the app ships (scripts/notch/export-buddy-icons.py) ---------------- */
+
+  /** The solid menu bar glyph, calm eyes. */
+  const SHIPPED = {bar:{style:'solid', face:'pill'}};
+
+  /**
+   * Every file the asset catalog takes, by its path inside apple/Luna/Assets.xcassets:
+   * {png: base64} or {text}; a key under site/ is a path in the repository
+   * instead (the site's favicon, home-screen icon and mark). Eclipse is the bundle's AppIcon; each mark is an
+   * AppIcons/AppIcon-<choice> image (the running app's icon, which AppIcons
+   * switches between), and every buddy a template MenuBarIcon-<id> (BuddyIcons).
+   */
+  function exportAll(){
+    const files={}, info={author:'xcode', version:1};
+    const png=c=>({png:c.toDataURL('image/png').split(',')[1]}), text=o=>({text:JSON.stringify(o,null,2)});
+    const mark=(m,px)=>png(drawMark(document.createElement('canvas'),m,px));
+    for(const img of APPICON_JSON.images) files['AppIcon.appiconset/'+img.filename]=mark('eclipse',parseInt(img.size)*parseInt(img.scale));
+    files['AppIcon.appiconset/Contents.json']=text(APPICON_JSON);
+    // The running app's icon, one set per choice, at 256 pt.
+    files['AppIcons/Contents.json']=text({info});
+    for(const m of MARK_ORDER){
+      const dir=`AppIcons/AppIcon-${m}.imageset/`, name=sc=>`app-icon-${m}${sc>1?'@'+sc+'x':''}.png`;
+      for(const sc of [1,2,3]) files[dir+name(sc)]=mark(m,256*sc);
+      files[dir+'Contents.json']=text({images:[1,2,3].map(sc=>({idiom:'universal', scale:`${sc}x`, filename:name(sc)})), info});
+    }
+    // The site wears Eclipse too; these paths are the repository's, not the catalog's.
+    const site=(px,fit)=>png(drawMark(document.createElement('canvas'),'eclipse',px,fit));
+    files['site/src/app/icon.png']=site(512,'tile');          // the favicon
+    files['site/src/app/apple-icon.png']=site(180,'square');  // a home-screen icon
+    files['site/public/icon.png']=site(256,'grid');           // the preview image, the README
+    files['site/public/mark.png']=site(64,'tile');            // the header
+    files['Buddies/Contents.json']=text({info});
+    for(const who of ORDER){
+      const bar=menuBarSet(who);
+      for(const sc of bar.scales) files['Buddies/'+bar.dir+bar.name(sc)]=png(glyph(who,sc,SHIPPED.bar));
+      files['Buddies/'+bar.dir+'Contents.json']=text(bar.contents);
+    }
+    return files;
+  }
+
+  /* ---------------- the page ---------------- */
+
+  const el = (tag, props={}, ...kids) => { const n=Object.assign(document.createElement(tag),props); n.append(...kids); return n };
+  function segmented(host, options, state, key, onChange){
+    for(const [v,label] of Object.entries(options)){
+      const b=el('button',{className:'b',type:'button',textContent:typeof label==='string'?label:label.label});
+      b.setAttribute('aria-pressed',state[key]===v);
+      b.onclick=()=>{ state[key]=v; for(const o of host.children) o.setAttribute('aria-pressed',o===b); onChange() };
+      host.append(b);
+    }
+  }
+  const sized = (c, css) => { c.style.width=c.style.height=css+'px'; return c };
+  const DESK = [64, 32, 16];
+
+  const appTiles = [];
+  function buildApp(){
+    const grid=$('appGrid');
+    const shipped=el('figure',{className:'tile shipped'},
+      el('img',{className:'hero',src:ASSETS+'AppIcon.appiconset/icon_512x512@2x.png',alt:'The app icon in the asset catalog'}),
+      el('div',{className:'desk'},...DESK.map(s=>sized(el('img',{src:ASSETS+'AppIcon.appiconset/'+{64:'icon_128x128.png',32:'icon_32x32@2x.png',16:'icon_16x16@2x.png'}[s],alt:''}),s))),
+      el('figcaption',{},el('strong',{textContent:'In the app'}),el('em',{textContent:'Assets.xcassets'})),
+      el('p',{className:'note',textContent:'Eclipse, the bundle’s icon. scripts/notch/export-buddy-icons.py refreshes it from Luna’s mark above.'}));
+    grid.append(shipped);
+    for(const who of ORDER){
+      const hero=sized(el('canvas',{className:'hero',tabIndex:0,title:'Save the 1024 px PNG'}),196);
+      const desk=DESK.map(s=>sized(el('canvas'),s));
+      hero.onclick=()=>saveIconPNG(who);
+      hero.onkeydown=e=>{ if(e.key==='Enter') saveIconPNG(who) };
+      const tile=el('figure',{className:'tile'},hero,el('div',{className:'desk'},...desk),
+        el('figcaption',{},el('strong',{textContent:CHARS[who].name}),el('em',{textContent:CHARS[who].kind})),
+        el('div',{className:'btns'},
+          el('button',{className:'b save',type:'button',textContent:'PNG 1024',onclick:()=>saveIconPNG(who)}),
+          el('button',{className:'b save',type:'button',textContent:'AppIcon.appiconset',onclick:()=>saveIconSet(who)})));
+      grid.append(tile);
+      appTiles.push({who,hero,desk});
+    }
+  }
+  function paintApp(){
+    for(const t of appTiles){
+      drawIcon(t.hero,t.who,196*DPR);
+      t.desk.forEach((c,i)=>drawIcon(c,t.who,DESK[i]*DPR));
+    }
+  }
+
+  const markTiles = [];
+  function buildMarks(){
+    const grid=$('markGrid');
+    for(const m of MARK_ORDER){
+      const hero=sized(el('canvas',{className:'hero',tabIndex:0,title:'Save the 1024 px PNG'}),196);
+      const desk=DESK.map(s=>sized(el('canvas'),s));
+      const savePNG=async()=>save(await pngOf(drawMark(document.createElement('canvas'),m,1024)), `${m}-1024.png`);
+      hero.onclick=savePNG;
+      hero.onkeydown=e=>{ if(e.key==='Enter') savePNG() };
+      grid.append(el('figure',{className:'tile shipped'},hero,el('div',{className:'desk'},...desk),
+        el('figcaption',{},el('strong',{textContent:MARKS[m].name}),el('em',{textContent:MARKS[m].note})),
+        el('div',{className:'btns'},el('button',{className:'b save',type:'button',textContent:'PNG 1024',onclick:savePNG}))));
+      markTiles.push({m,hero,desk});
+    }
+  }
+  function paintMarks(){
+    for(const t of markTiles){
+      drawMark(t.hero,t.m,196*DPR);
+      t.desk.forEach((c,i)=>drawMark(c,t.m,DESK[i]*DPR));
+    }
+  }
+
+  const barTiles = [];
+  function buildBar(){
+    const grid=$('barGrid');
+    const tpl=cls=>el('img',{className:cls,src:ASSETS+'Buddies/MenuBarIcon-luna.imageset/menubar-luna@3x.png',alt:''});
+    grid.append(el('figure',{className:'tile shipped'},
+      el('div',{className:'glyph'},tpl('')),
+      el('div',{className:'bars'},
+        el('div',{className:'mbar light'},tpl(''),el('i'),el('span',{textContent:'Thu 9:41'})),
+        el('div',{className:'mbar dark'},tpl('tpl-dark'),el('i'),el('span',{textContent:'Thu 9:41'}))),
+      el('figcaption',{},el('strong',{textContent:'In the app'}),el('em',{textContent:'Luna, until another buddy is picked'}))));
+    for(const who of ORDER){
+      const big=el('canvas',{tabIndex:0,title:'Save the @3x PNG'}), light=el('canvas'), dark=el('canvas');
+      big.onclick=()=>saveGlyphPNG(who);
+      big.onkeydown=e=>{ if(e.key==='Enter') saveGlyphPNG(who) };
+      grid.append(el('figure',{className:'tile'},
+        el('div',{className:'glyph'},big),
+        el('div',{className:'bars'},
+          el('div',{className:'mbar light'},light,el('i'),el('span',{textContent:'Thu 9:41'})),
+          el('div',{className:'mbar dark'},dark,el('i'),el('span',{textContent:'Thu 9:41'}))),
+        el('figcaption',{},el('strong',{textContent:CHARS[who].name}),el('em',{textContent:CHARS[who].kind})),
+        el('div',{className:'btns'},
+          el('button',{className:'b save',type:'button',textContent:'PNG @3x',onclick:()=>saveGlyphPNG(who)}),
+          el('button',{className:'b save',type:'button',textContent:'MenuBarIcon set',onclick:()=>saveGlyphSet(who)}))));
+      barTiles.push({who,big,light,dark});
+    }
+  }
+  function paintBar(){
+    for(const t of barTiles){
+      const big=glyph(t.who,5*DPR), real=glyph(t.who,DPR);
+      tinted(big,'#000',t.big);
+      tinted(real,'#000',t.light);
+      tinted(real,'#FFF',t.dark);
+    }
+  }
+
+  segmented($('appStyle'),STYLES,app,'style',paintApp);
+  segmented($('appFace'),FACES,app,'face',paintApp);
+  segmented($('appBg'),BGS,app,'bg',paintApp);
+  $('appBlush').onchange=e=>{ app.blush=e.target.checked; paintApp() };
+  segmented($('barStyle'),BAR_STYLES,bar,'style',paintBar);
+  segmented($('barFace'),BAR_FACES,bar,'face',paintBar);
+  buildMarks(); buildApp(); buildBar(); paintMarks(); paintApp(); paintBar();
+  if(new URLSearchParams(location.search).has('export')) document.body.append(el('pre',{id:'export',textContent:JSON.stringify(exportAll())}));
+</script>

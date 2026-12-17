@@ -1,0 +1,12 @@
+{
+  "name": "luna",
+  "owner": { "name": "Higor Alves", "url": "https://github.com/HigorAlves" },
+  "metadata": { "description": "Claude Code plugins for Luna, the notch companion for macOS." },
+  "plugins": [
+    {
+      "name": "luna",
+      "source": "./plugin/luna",
+      "description": "Connects Claude Code to Luna: approve, answer and send prompts to this session from the notch."
+    }
+  ]
+}

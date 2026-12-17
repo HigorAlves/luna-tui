@@ -42,14 +42,6 @@ describe("task states", () => {
     expect(COLUMN_OF.addressing).toBe("Build");
   });
 
-  it("is the one table the board reads: the Rust board names the same columns in the same order", () => {
-    const board = readFileSync(new URL("../../../../apps/board/src/model.rs", import.meta.url), "utf8");
-    const named = /pub const COLUMNS: \[&str; (\d+)\] =\s*\[([^\]]*)\]/.exec(board);
-    expect(named).not.toBeNull();
-    expect(Number(named![1])).toBe(COLUMNS.length);
-    expect([...named![2]!.matchAll(/"([^"]+)"/g)].map((m) => m[1])).toEqual([...COLUMNS]);
-  });
-
   it("keeps every board column reachable", () => {
     const used = new Set(Object.values(COLUMN_OF));
     expect([...used].sort()).toEqual([...COLUMNS].sort());

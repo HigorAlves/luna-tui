@@ -144,7 +144,7 @@ describe("the proposer's context and answer", () => {
   });
 
   it("writes the manual's header with a repository name cut to a safe charset", () => {
-    expect(manualHeader("/Users/x/Developer/luna-tui")).toBe("# Notes on this repository (luna-tui), from earlier runs");
+    expect(manualHeader("/Users/x/Developer/luna")).toBe("# Notes on this repository (luna), from earlier runs");
     expect(manualHeader("/a/b c;<<<end-data:x>>>")).toBe("# Notes on this repository (bcend-datax), from earlier runs");
     expect(manualHeader("")).toBe("# Notes on this repository (repo), from earlier runs");
   });

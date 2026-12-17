@@ -1,0 +1,144 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DMG background</title>
+<!--
+  The window Luna's disk image opens on: "Eclipse night", the look the owner
+  chose from three (navy deepening to the corners, a few stars, the crescent's
+  rim sliding in from the top right, a cream arc carrying Luna to
+  Applications). Drawn at the window's real size, 660 × 400 points.
+
+  Finder draws the two icons and their names itself, over this picture, where
+  apple/dmg/dmg-settings.py puts them; the page draws everything else, from the
+  #layout block below: the arc between the two icon slots, and a slate ledge
+  under each name. The ledge's grey (#72768F, luminance 0.18) is the one where
+  both Finder's black label text (Light) and its white (Dark) read, at about
+  4.6:1. Change #layout and dmg-settings.py together: scripts/release/dmg.test.mjs
+  fails when they disagree.
+
+  What the DMG ships comes from here: scripts/notch/export-dmg-background.py
+  opens this page with ?export (the bare 660 × 400 picture, nothing around it),
+  renders it at 1× and 2× in headless Chrome and joins the two into
+  apple/dmg/background.tiff. Never hand-edit the TIFF: change this page and
+  export again. Without ?export the page shows the picture in a Finder window,
+  with the icons and their names in Light and in Dark, to check it by eye.
+  Serve the repository root (python3 -m http.server) and open
+  /docs/design/dmg/dmg-background.html: the preview reads Eclipse from the asset catalog.
+
+  Text is -apple-system, so it renders the same on any Mac, as Finder's does.
+-->
+<script type="application/json" id="layout">
+{
+  "window": [660, 400],
+  "iconSize": 128,
+  "textSize": 12,
+  "icons": { "luna": [180, 200], "applications": [480, 200] },
+  "names": { "luna": "Luna", "applications": "Applications" },
+  "ledge": { "below": 74, "height": 18, "padX": 7, "radius": 5 }
+}
+</script>
+<style>
+  :root {
+    color-scheme: dark;
+    /* Luna's Eclipse, sampled from the icon. */
+    --navy: #1C1F3B; --navy-2: #2C3062; --cream: #F4EAD2;
+    /* Behind every label: luminance 0.18, where black and white text both reach about 4.6:1. */
+    --ledge: #72768F;
+    --sys: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #0D0E14; color: #E8E9F2; font: 400 14px/1.5 var(--sys); }
+
+  /* The picture: what background.tiff holds. */
+  .stage { position: relative; width: 660px; height: 400px; overflow: hidden;
+    background: radial-gradient(120% 90% at 30% 40%, var(--navy-2) 0%, var(--navy) 55%, #12142A 100%); }
+  .stars { position: absolute; inset: 0; background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, rgba(244,234,210,.55) 50%, transparent 51%),
+    radial-gradient(1px 1px at 78% 12%, rgba(244,234,210,.45) 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 88% 64%, rgba(244,234,210,.4) 50%, transparent 51%),
+    radial-gradient(1px 1px at 34% 82%, rgba(244,234,210,.35) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 60% 30%, rgba(244,234,210,.3) 50%, transparent 51%),
+    radial-gradient(1px 1px at 22% 58%, rgba(244,234,210,.3) 50%, transparent 51%),
+    radial-gradient(1px 1px at 70% 86%, rgba(244,234,210,.35) 50%, transparent 51%); }
+  /* The crescent's rim: a circle out of frame whose offset shadow shows as a cream edge. */
+  .moon { position: absolute; right: -120px; top: -150px; width: 360px; height: 360px; border-radius: 50%;
+    box-shadow: -26px 22px 0 0 rgba(244,234,210,.10); }
+  .cap { position: absolute; left: 0; right: 0; top: 38px; text-align: center; color: var(--cream);
+    font: 600 15px/1.2 var(--sys); letter-spacing: .01em; }
+  .sub { position: absolute; left: 0; right: 0; bottom: 22px; text-align: center; color: rgba(244,234,210,.55);
+    font: 500 11px/1 var(--sys); letter-spacing: .06em; text-transform: uppercase; }
+  .arrow { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .ledge { position: absolute; background: var(--ledge); }
+
+  /* The preview: the picture in a Finder window, with what Finder draws over it. */
+  .page { padding: 28px 32px 60px; display: flex; flex-direction: column; gap: 28px; }
+  .page h1 { font-size: 22px; margin: 0; }
+  .page p { margin: 0; color: #9A9EB8; max-width: 72ch; }
+  .wins { display: flex; flex-wrap: wrap; gap: 32px; }
+  figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  figcaption { color: #9A9EB8; font-size: 13px; }
+  .win { width: 660px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 24px 60px -20px rgba(0,0,0,.7); }
+  .tb { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #E7E7E7;
+    border-bottom: 1px solid #D2D2D2; color: #4B4B4B; font: 600 13px/1 var(--sys); }
+  .dark .tb { background: #2C2C2E; border-color: #1B1B1C; color: #DADADA; }
+  .tb i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .tb i:nth-child(1) { background: #FF5F57; } .tb i:nth-child(2) { background: #FEBC2E; } .tb i:nth-child(3) { background: #28C840; }
+  .tb span { margin: 0 auto; transform: translateX(-24px); }
+  .icon { position: absolute; display: block; }
+  .name { position: absolute; transform: translateX(-50%); color: #000; white-space: nowrap; }
+  .dark .name { color: #fff; }
+</style>
+
+<div id="root"></div>
+
+<script>
+(() => {
+  const L = JSON.parse(document.getElementById('layout').textContent);
+  const [W, H] = L.window, S = L.iconSize, half = S / 2;
+  const nameFont = `400 ${L.textSize}px ${getComputedStyle(document.documentElement).getPropertyValue('--sys')}`;
+  const measure = (() => { const c = document.createElement('canvas').getContext('2d'); c.font = nameFont; return (t) => c.measureText(t).width; })();
+
+  // The arc from Luna to Applications: 18 pt clear of each icon, rising 46 pt above their centre line.
+  function arrow() {
+    const [lx, ly] = L.icons.luna, [ax] = L.icons.applications;
+    const x0 = lx + half + 18, x1 = ax - half - 18, y = ly - 4, top = ly - 50;
+    const a = x0 + 38, b = x1 - 38; // the curve's control points, as the chosen mockup drew it (262 → 398)
+    return `<svg class="arrow" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+      <path d="M${x0} ${y} C ${a} ${top}, ${b} ${top}, ${x1} ${y}" fill="none" stroke="#F4EAD2" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2 7" opacity=".85"/>
+      <path d="M${x1 - 12} ${y - 10} L ${x1 + 2} ${y + 2} L ${x1 - 15} ${y + 6}" fill="none" stroke="#F4EAD2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+    </svg>`;
+  }
+
+  // A ledge under each name, as wide as Finder's text plus its padding.
+  function ledges() {
+    const g = L.ledge;
+    return Object.entries(L.icons).map(([id, [x, y]]) => {
+      const w = Math.ceil(measure(L.names[id]) + 2 * g.padX);
+      return `<div class="ledge" style="left:${x - w / 2}px;top:${y + g.below}px;width:${w}px;height:${g.height}px;border-radius:${g.radius}px"></div>`;
+    }).join('');
+  }
+
+  // over: what Finder draws on the picture, in the preview only.
+  const stage = (over = '') => `<div class="stage"><div class="stars"></div><div class="moon"></div>
+    <div class="cap">Drag Luna into Applications</div>${arrow()}${ledges()}${over}
+    <div class="sub">Beta · notarized by Apple</div></div>`;
+
+  const root = document.getElementById('root');
+  if (new URLSearchParams(location.search).has('export')) { root.innerHTML = stage(); return; }
+
+  // Finder's part, for the preview only: Eclipse, a folder, the names centred on their ledges.
+  const ICON = '../../../apple/Luna/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png';
+  const FOLDER = `<svg class="icon" viewBox="0 0 128 128" width="${S}" height="${S}" style="left:${L.icons.applications[0] - half}px;top:${L.icons.applications[1] - half}px" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6CC3F7"/><stop offset="1" stop-color="#2F8FE0"/></linearGradient><linearGradient id="fb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4AA8EE"/><stop offset="1" stop-color="#1F78CF"/></linearGradient></defs><path d="M10 30a8 8 0 0 1 8-8h30l10 10h52a8 8 0 0 1 8 8v8H10z" fill="url(#fb)"/><rect x="8" y="40" width="112" height="70" rx="9" fill="url(#fg)"/><g fill="none" stroke="#1F6FBE" stroke-width="3.2" stroke-linecap="round" opacity=".75"><path d="M64 54v38M50 60h28M48 92h32M56 66l-8 18M72 66l8 18"/></g></svg>`;
+  const finder = () => {
+    const [lx, ly] = L.icons.luna;
+    const names = Object.entries(L.icons).map(([id, [x, y]]) =>
+      `<span class="name" style="left:${x}px;top:${y + L.ledge.below}px;font:${nameFont};line-height:${L.ledge.height}px">${L.names[id]}</span>`).join('');
+    return `<img class="icon" src="${ICON}" width="${S}" height="${S}" style="left:${lx - half}px;top:${ly - half}px" alt="Luna">${FOLDER}${names}`;
+  };
+  const win = (mode) => `<figure><div class="win ${mode}"><div class="tb"><i></i><i></i><i></i><span>Luna</span></div>${stage(finder())}</div>
+    <figcaption>Finder in ${mode === 'dark' ? 'Dark' : 'Light'}: its ${mode === 'dark' ? 'white' : 'black'} names on the ledges.</figcaption></figure>`;
+  root.innerHTML = `<main class="page"><h1>Luna's disk image · Eclipse night</h1>
+    <p>The window the DMG opens on, at its real 660 × 400 points. The icons and their names are Finder's; everything else is the picture scripts/notch/export-dmg-background.py exports (open this page with ?export to see only that).</p>
+    <div class="wins">${win('light')}${win('dark')}</div></main>`;
+})();
+</script>

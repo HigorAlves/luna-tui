@@ -16,7 +16,7 @@ const context = (over: Partial<StageContext> = {}): StageContext => ({
 
 const planned = (over: Record<string, unknown> = {}): StageResult => ({
   outcome: "pass",
-  detail: { summary: "planned", brief: "Guard the empty list", criteria: ["no panic", "stays selected"], assumptions: ["board only"], slices, rollback: "revert the commit", ...over },
+  detail: { summary: "planned", brief: "Guard the empty list", criteria: ["no panic", "stays selected"], assumptions: ["machine only"], slices, rollback: "revert the commit", ...over },
   events: [{ at: "t", kind: "stage.note", payload: { from: "plan" } }],
   usage: { turns: 3, costUsd: 0.5 },
   run: { containerId: "plan-container", transcriptPath: "/runs/r1-plan/transcript.log" },
@@ -306,7 +306,7 @@ describe("planStage", () => {
     expect(decided.map((d) => d.pack)).toEqual(["risk_score", "coverage_check", "plan_check"]);
     expect(result.outcome).toBe("pass");
     expect(result.detail).toMatchObject({
-      brief: "Guard the empty list", criteria: ["no panic", "stays selected"], assumptions: ["board only"], slices, rollback: "revert the commit",
+      brief: "Guard the empty list", criteria: ["no panic", "stays selected"], assumptions: ["machine only"], slices, rollback: "revert the commit",
       cases: [{ title: "case 0", criterion: "no panic" }, { title: "case 1", criterion: "stays selected" }],
       risk: { level: "medium", scores: { blast_radius: 0, reversibility: 0, data_sensitivity: 0 } },
       verdicts: { coverage: "proceed", plan: "proceed", risk: "proceed" },
@@ -329,7 +329,7 @@ describe("planStage", () => {
         goal: "Guard the empty list",
         steps: [{ id: "P1", description: "guard j", files: ["board/src/keys.rs", "board/src/keys_new.rs"], new_files: ["board/src/keys_new.rs"], done_when: ["no panic", "stays selected"] }],
         acceptance_criteria: [{ id: "C1", text: "no panic" }, { id: "C2", text: "stays selected" }],
-        out_of_scope: ["the help text"], assumptions: ["board only"], rollback: "revert the commit", migration: "none", flags: ["guard_j"], version: 1,
+        out_of_scope: ["the help text"], assumptions: ["machine only"], rollback: "revert the commit", migration: "none", flags: ["guard_j"], version: 1,
       },
     });
   });

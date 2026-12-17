@@ -66,7 +66,6 @@ export async function runBuildTrial(c: LoadedBuildCase, delegation: "on" | "off"
     sandboxPort,
     worktreesDir: join(root, "worktrees"),
     stateDir: join(root, "state"),
-    watcher: { follow: async () => {}, close: async () => {} },
     // The design servers are replayed, never connected: the hand-written Figma answers of the case's ui_design folder.
     mcpFor: () => replayMcp(servers, c.mcpDir),
     mcpUntrusted: "deny",

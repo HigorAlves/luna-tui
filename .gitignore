@@ -1,5 +1,5 @@
 
-# Rust build output, wherever a crate sits (the board moved from board/ to apps/board/)
+# Rust build output, wherever a crate sits
 target/
 
 # Node
@@ -51,9 +51,26 @@ evals/.runs/
 graphify-out/
 .claude/settings.local.json
 .claude/worktrees/
-# Written by gpui-shell for the herdr app; it asks to be ignored
-gpui-kit.d.ts
-herdr-app/**/jsconfig.json
 
 # RFC 0016 post-move.mjs run state (not committed)
 scripts/restructure/.post-move-ledger.json
+
+# The macOS app (apple/). xcodegen writes these from project.yml; edit that instead.
+/apple/Luna.xcodeproj/
+/apple/Config/*.plist
+/apple/Config/*.entitlements
+# Xcode, SwiftPM and build output
+/apple/build/
+/apple/.build/
+/apple/Packages/*/.build/
+/apple/Packages/*/.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.profraw
+# Finder, iCloud
+._*
+*.icloud
+
+# Python bytecode (the scripts under scripts/notch/)
+__pycache__/

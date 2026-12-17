@@ -72,7 +72,7 @@ if grep -qx Jev <<<"$engines"; then
   fi
 fi
 
-# The machine's own API token: the board and Luna Notch send it.
+# The machine's own API token: Luna, the notch app, sends it.
 if [ -n "${MACHINE_API_TOKEN:-}" ] || cred_present machine-api-token; then
   success "The machine's API token is there"
 else

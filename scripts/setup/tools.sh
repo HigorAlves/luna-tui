@@ -3,12 +3,10 @@
 # lists what is missing with the command to run. Safe to run again: it skips what is there.
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
-USER_PATH="$PATH"
-rust_path
 
 usage() {
   cat <<EOF
-Installs Luna's tools (Docker, Node 24+, pnpm, Rust, gh, herdr, and optionally gum, Codex, Claude Code).
+Installs Luna's tools (Docker, Node 24+, pnpm, gh, and optionally gum, Codex, Claude Code).
 
 Usage: scripts/setup/tools.sh [--all] [--help]
 
@@ -63,10 +61,6 @@ else
     # $brew is "formula" or "--cask name": split on purpose.
     # shellcheck disable=SC2086
     ui_spin "brew install $name" brew install $brew
-    if [ "$name" = rust ]; then
-      rust_path
-      ui_spin "rustup default stable" rustup default stable
-    fi
   done
 fi
 
@@ -75,9 +69,4 @@ if command -v docker &>/dev/null && ! docker_running; then
   open -a Docker 2>/dev/null || true
   for _ in $(seq 1 60); do docker_running && break; sleep 2; done
   if docker_running; then success "Docker is running."; else warn "Docker is not answering yet; open Docker Desktop and run make doctor."; fi
-fi
-
-# Homebrew's rustup is keg-only: this run found cargo, but a new shell may not.
-if command -v cargo &>/dev/null && ! PATH="$USER_PATH" command -v cargo &>/dev/null; then
-  warn "Add Rust to your shell profile: export PATH=\"\$(brew --prefix rustup)/bin:\$HOME/.cargo/bin:\$PATH\""
 fi

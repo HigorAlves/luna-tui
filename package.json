@@ -16,10 +16,6 @@
     "typecheck": "turbo run typecheck",
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose stop postgres",
-    "board:build": "cargo build --release --manifest-path apps/board/Cargo.toml",
-    "board:link": "pnpm board:build && herdr plugin link ./apps/board",
-    "board:test": "cargo test --manifest-path apps/board/Cargo.toml",
-    "board:keys": "cargo run --manifest-path apps/board/Cargo.toml -- --keys-md apps/board/README.md",
     "golden": "pnpm --filter @hardness/machine golden",
     "eval": "pnpm --filter @hardness/evals eval",
     "mcp": "pnpm --filter @hardness/machine exec tsx --conditions=development scripts/mcp.ts",
@@ -31,13 +27,21 @@
     "build": "turbo run build",
     "boundaries": "depcruise packages apps/machine apps/factory evals --config .dependency-cruiser.cjs --ignore-known",
     "boundaries:baseline": "bash scripts/boundaries/baseline.sh",
-    "boundaries:fixture": "node scripts/boundaries/fixture.test.mjs"
+    "boundaries:fixture": "node scripts/boundaries/fixture.test.mjs",
+    "release": "node scripts/release/cut.mjs",
+    "release:dry-run": "bash scripts/release/dry-run.sh",
+    "test:release": "node --test \"scripts/release/**/*.test.mjs\"",
+    "test:codex-hook": "node --test tools/plugins/luna/codex/tests/luna-codex-hook.test.mjs"
   },
   "devDependencies": {
     "@hardness/adapters": "workspace:*",
     "@hardness/application": "workspace:*",
     "@hardness/domain": "workspace:*",
+    "@semantic-release/commit-analyzer": "13.0.1",
+    "@semantic-release/release-notes-generator": "14.1.1",
     "@swc/core": "1.16.22",
+    "@vercel/blob": "2.8.2",
+    "conventional-changelog-conventionalcommits": "9.3.1",
     "dependency-cruiser": "18.8.0",
     "turbo": "^2.11.13"
   }

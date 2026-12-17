@@ -48,7 +48,7 @@ import type { Machine } from "./machine.ts";
 
 /** Sets `pipeline`, `replies`, `jira` and `slaClocks` on the machine as it goes: what it recovers is already streamed and answered by them. */
 export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "serialize" | "ticketStores" | "projectDirectory" | "repoActive" | "checkoutOf" | "addressedRepos" | "repoRefs">> {
-  const { config, db, policies, telemetry, decisionTruth, github, bus, watcher, factProposer, economy, graph, raiseAlert, engineBudgets, buildDecisions, repoMap, agentDeps, shipGateProbe, runnerFor } = m;
+  const { config, db, policies, telemetry, decisionTruth, github, bus, factProposer, economy, graph, raiseAlert, engineBudgets, buildDecisions, repoMap, agentDeps, shipGateProbe, runnerFor } = m;
 
   const METRICS_DEBOUNCE_MS = 2_000;
   /** The supervisor pass: orphans escalated, paused timers re-armed, free slots filled. */
@@ -220,7 +220,7 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     maxPerStage: config.maxPerStage,
     budget: { taskUsd: config.taskBudgetUsd, dailyUsd: config.dailyBudgetUsd },
     restartPolicy: config.restartPolicy,
-    closeDeps: { git: Container.get(GIT), exec, worktreeRemove: true, watcher, github },
+    closeDeps: { git: Container.get(GIT), exec, worktreeRemove: true, github },
     sweepRunSecrets: (keep) => sweepRunSecrets(config.stateDir, keep),
     removeRunNetwork: (container) => removeRunNetwork(container),
     // A merged card's retro: the truth file, and the graph misses its Build Report also declared (never written into prompts or rules).

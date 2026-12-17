@@ -1,0 +1,38 @@
+name: PR title
+
+# A PR's title becomes its squash commit, which decides whether the merge cuts
+# a beta and how it reads in the notes (release.config.mjs). This holds it to
+# Conventional Commits; scripts/release/pr-title.mjs says what to fix.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # the checkout of scripts/release: the repository is private
+      pull-requests: read
+    steps:
+      # Only the script: it has no dependencies, so nothing is installed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/release
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      # The title reaches the script through env, never interpolated into it:
+      # a title is anyone's text.
+      - name: Check the title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/release/pr-title.mjs

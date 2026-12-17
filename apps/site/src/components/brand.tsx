@@ -37,7 +37,7 @@ export function Wordmark({ size = 28 }: { size?: number }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <Mark size={size} />
-      <span className="font-display-tight text-xl text-foreground">Luna TUI</span>
+      <span className="font-display-tight text-xl text-foreground">Luna</span>
     </span>
   )
 }

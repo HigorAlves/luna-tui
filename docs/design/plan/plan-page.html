@@ -1,0 +1,1089 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Luna Plan</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (the plan) with full-bleed mock frames of the Luna window in Plan mode and of the island; the Agents and Board studies' tokens, plus label hues. */
+:root {
+  --bg: #F3F3F1; --fg: #1A1B1E; --muted: #6A6C72; --line: #DCDCD8; --sheet: #FFFFFF; --chip: #ECECE8; --pick: #1A1B1E; --onpick: #FFFFFF;
+  --win: #FAFAF9; --side: #F0F0EE; --col: #F1F1EF; --card: #FFFFFF; --accent: #7A4FC4; --hair: #E4E4E0; --hour: #ECECE8;
+  --good: #14C37C; --bad: #FB7570; --work: #50ABFB; --think: #B888FA; --approve: #D69715; --question: #15B9CC; --idle: #A0A5AC;
+  --l-deep: #7C6CF0; --l-rel: #E0803A; --l-rev: #2E9E8F; --l-admin: #8A8F98; --l-home: #D9558B;
+  --ev: #4C8DF6; --evbg: #E3EDFD; --tb: #EEE7FA; --stage: #2B2E35; --isl: #000000; --onisl: #F2F2F4; --islmuted: #8B8D94; --islchip: #1C1D20;
+  --display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --body: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141517; --fg: #ECECEE; --muted: #96989E; --line: #2A2C30; --sheet: #1B1C1F; --chip: #25272B; --pick: #ECECEE; --onpick: #141517;
+  --win: #1C1D21; --side: #202125; --col: #202125; --card: #27292E; --accent: #B090F0; --hair: #2C2E33; --hour: #26282C;
+  --ev: #6FA4F8; --evbg: #1E2A3D; --tb: #2C2540; --stage: #0E0F12; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141517; --fg: #ECECEE; --muted: #96989E; --line: #2A2C30; --sheet: #1B1C1F; --chip: #25272B; --pick: #ECECEE; --onpick: #141517;
+  --win: #1C1D21; --side: #202125; --col: #202125; --card: #27292E; --accent: #B090F0; --hair: #2C2E33; --hour: #26282C;
+  --ev: #6FA4F8; --evbg: #1E2A3D; --tb: #2C2540; --stage: #0E0F12; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55; padding-block: 40px 80px; padding-inline: 16px; }
+main { max-width: 1180px; margin: 0 auto; display: grid; gap: 56px; }
+section { min-width: 0; }
+h1 { font-family: var(--display); font-size: clamp(32px, 5vw, 50px); line-height: 1.04; margin: 0; letter-spacing: -0.015em; text-wrap: balance; font-weight: 700; }
+h2 { font-family: var(--display); font-size: 26px; line-height: 1.15; margin: 0 0 14px; text-wrap: balance; font-weight: 700; }
+h3 { font-family: var(--display); font-size: 17px; margin: 0 0 6px; line-height: 1.25; font-weight: 700; }
+p { margin: 0 0 12px; max-width: 70ch; }
+a { color: var(--accent); }
+.eyebrow { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 10px; }
+.lede { font-size: 18px; color: var(--muted); max-width: 64ch; margin-top: 14px; }
+code, .mono { font-family: var(--mono); font-size: 12.5px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 20px 32px; }
+.cols > div { min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.tablewrap { overflow-x: auto; }
+.tablewrap table { min-width: 820px; }
+ul, ol { padding-left: 20px; margin: 0 0 12px; }
+li { margin-bottom: 6px; max-width: 72ch; }
+.note { border-left: 3px solid var(--approve); padding: 2px 0 2px 14px; color: var(--muted); max-width: 70ch; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; font-size: 14px; max-width: 80ch; }
+.kv dt { font-family: var(--mono); font-size: 12.5px; padding-top: 2px; }
+.kv dd { margin: 0; min-width: 0; color: var(--muted); }
+.st { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.st.have { background: color-mix(in srgb, var(--good) 16%, transparent); color: color-mix(in srgb, var(--good) 65%, var(--fg)); }
+.st.part { background: color-mix(in srgb, var(--approve) 18%, transparent); color: color-mix(in srgb, var(--approve) 70%, var(--fg)); }
+.st.none { background: var(--chip); color: var(--muted); }
+.st.plus { background: color-mix(in srgb, var(--accent) 16%, transparent); color: color-mix(in srgb, var(--accent) 75%, var(--fg)); }
+.st.later { background: transparent; border: 1px dashed var(--line); color: var(--muted); }
+
+/* Hero: Luna's three edges over Ellie */
+.edges { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 26px; }
+.edge { border-top: 2px solid var(--fg); padding-top: 10px; min-width: 0; }
+.edge b { font-family: var(--display); font-size: 16px; display: block; margin-bottom: 4px; }
+.edge p { font-size: 14px; color: var(--muted); margin: 0; }
+
+/* References */
+.refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.ref { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--sheet); min-width: 0; }
+.ref b { display: block; font-size: 14px; margin-bottom: 4px; }
+.ref p { font-size: 13.5px; margin: 0 0 6px; color: var(--muted); }
+.ref .take { font-size: 13px; color: var(--fg); background: var(--chip); border-radius: 6px; padding: 5px 8px; margin: 0; }
+.ref .take::before { content: "Take: "; font-weight: 600; }
+
+/* State switcher */
+.seg { display: inline-flex; background: var(--chip); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: wrap; margin-bottom: 14px; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--fg); padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--pick); color: var(--onpick); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.caption { font-size: 13.5px; color: var(--muted); margin-top: 12px; max-width: 86ch; }
+.caption b { color: var(--fg); font-weight: 600; }
+
+/* The window mock: 1260 x 720 */
+.frame { background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; padding: 24px 16px; overflow-x: auto; }
+.win { width: 1260px; height: 720px; margin: 0 auto; background: var(--win); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 18px 50px rgba(0,0,0,0.18); display: grid; grid-template-columns: 196px 1fr; overflow: hidden; position: relative; font-size: 12px; line-height: 1.35; }
+.side { background: var(--side); border-right: 1px solid var(--hair); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.lights { display: flex; gap: 7px; padding: 13px 14px 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.modes { display: flex; margin: 4px 10px 10px; background: var(--chip); border-radius: 7px; padding: 2px; }
+.modes span { flex: 1; text-align: center; padding: 3px 0; border-radius: 5px; font-size: 11.5px; color: var(--muted); }
+.modes span.on { background: var(--sheet); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+.search { margin: 0 10px 12px; height: 24px; border-radius: 6px; background: var(--sheet); border: 1px solid var(--hair); font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.search span:last-child { margin-left: auto; font-size: 10px; }
+.groups { display: flex; flex-direction: column; gap: 12px; padding: 0 8px; flex: 1; }
+.group h4 { margin: 0 0 3px 8px; font-size: 11px; color: var(--muted); font-weight: 600; }
+.row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 7px; }
+.row.sel { background: var(--accent); color: #fff; }
+.row.sel .cnt { color: rgba(255,255,255,0.85); }
+.row .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cnt { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sym { width: 13px; height: 13px; flex: none; border: 1.5px solid currentColor; border-radius: 3px; opacity: 0.75; }
+.sym.round { border-radius: 50%; } .sym.tray { border-top-color: transparent; border-radius: 2px 2px 4px 4px; }
+.sym.dot { border: 0; border-radius: 50%; width: 8px; height: 8px; margin: 0 2.5px; opacity: 1; }
+.sidefoot { padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.btn { border: 1px solid var(--hair); background: var(--sheet); border-radius: 6px; padding: 3px 11px; font-size: 11.5px; white-space: nowrap; color: var(--fg); display: inline-flex; align-items: center; gap: 5px; }
+.btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.kbd { font-family: var(--mono); font-size: 10px; border: 1px solid var(--hair); border-radius: 4px; padding: 0 4px; color: var(--muted); }
+
+.detail { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.tbar { display: flex; align-items: center; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--hair); min-height: 52px; }
+.tbar .t b { display: block; font-weight: 600; font-size: 13px; }
+.tbar .t span { font-size: 11px; color: var(--muted); }
+.tbar .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.buddy { width: 34px; height: 34px; position: relative; flex: none; }
+.buddy .b { position: absolute; inset: 5px 3px 3px; border-radius: 11px 11px 13px 13px; background: #E8B86D; }
+.buddy .b::before, .buddy .b::after { content: ""; position: absolute; top: 9px; width: 3.5px; height: 5px; border-radius: 2px; background: #1A1B1E; }
+.buddy .b::before { left: 8px; } .buddy .b::after { right: 8px; }
+.buddy .ring { position: absolute; inset: -2px; border-radius: 50%; border: 2px solid transparent; }
+.buddy.focus .ring { border-color: var(--accent) var(--accent) transparent transparent; }
+.nav { display: inline-flex; align-items: center; gap: 4px; }
+.nav .btn { padding: 3px 8px; }
+.viewseg { display: inline-flex; background: var(--chip); border-radius: 6px; padding: 2px; }
+.viewseg span { padding: 2px 9px; border-radius: 4px; font-size: 11px; color: var(--muted); }
+.viewseg span.on { background: var(--sheet); color: var(--fg); font-weight: 600; }
+
+.plan { flex: 1; display: grid; grid-template-columns: 204px 1fr 232px; min-height: 0; }
+.dump { border-right: 1px solid var(--hair); display: flex; flex-direction: column; min-height: 0; padding: 12px 10px; gap: 8px; overflow: hidden; }
+.dump .dh { display: flex; align-items: baseline; gap: 6px; padding: 0 4px; }
+.dump .dh b { font-size: 13px; }
+.dump .dh span { margin-left: auto; font-size: 10.5px; color: var(--muted); }
+.days { display: flex; gap: 10px; padding: 12px; overflow: hidden; min-width: 0; }
+.day { width: 190px; flex: none; display: flex; flex-direction: column; gap: 7px; min-height: 0; }
+.day.wide { width: auto; flex: 1; max-width: 560px; }
+.dayh { padding: 2px 4px 4px; }
+.dayh .d { display: flex; align-items: baseline; gap: 6px; }
+.dayh .d b { font-family: var(--display); font-size: 17px; font-weight: 700; }
+.dayh .d span { color: var(--muted); font-size: 11.5px; }
+.dayh .d .focusbtn { margin-left: auto; font-size: 10.5px; color: var(--muted); border: 1px solid var(--hair); border-radius: 5px; padding: 0 6px; }
+.cap { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cap .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--chip); overflow: hidden; }
+.cap .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.cap.over .bar i { background: var(--approve); }
+.cap.over { color: color-mix(in srgb, var(--approve) 75%, var(--fg)); }
+.addt { border: 1px dashed var(--line); border-radius: 8px; padding: 6px 9px; color: var(--muted); font-size: 11.5px; display: flex; }
+.addt span:last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+.tc { background: var(--card); border: 1px solid var(--hair); border-radius: 8px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); position: relative; }
+.tc .l1 { display: flex; gap: 7px; align-items: flex-start; }
+.tc .ck { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--idle); flex: none; margin-top: 1px; }
+.tc.done .ck { background: var(--good); border-color: var(--good); }
+.tc.done .tt { color: var(--muted); text-decoration: line-through; }
+.tc .tt { font-weight: 500; font-size: 12px; line-height: 1.3; min-width: 0; }
+.tc .meta { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 20px; }
+.m { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: var(--chip); color: var(--muted); display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.m.lbl::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--lc, var(--accent)); }
+.m.time { background: color-mix(in srgb, var(--accent) 13%, transparent); color: color-mix(in srgb, var(--accent) 80%, var(--fg)); }
+.m.due { background: color-mix(in srgb, var(--bad) 14%, transparent); color: color-mix(in srgb, var(--bad) 70%, var(--fg)); }
+.m.roll { background: color-mix(in srgb, var(--approve) 16%, transparent); color: color-mix(in srgb, var(--approve) 75%, var(--fg)); }
+.m.gh { background: var(--chip); }
+.tc.sel { outline: 2px solid var(--accent); outline-offset: -1px; }
+.tc.now { border-color: color-mix(in srgb, var(--accent) 50%, var(--hair)); background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+.tc .id { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.tc.small { padding: 6px 8px; }
+@property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.tc.live { border-color: transparent; }
+.tc.live::before { content: ""; position: absolute; inset: -1.5px; border-radius: 9.5px; pointer-events: none; padding: 1.5px;
+  background: conic-gradient(from var(--ang), var(--work) 0deg, var(--think) 100deg, color-mix(in srgb, var(--work) 25%, var(--hair)) 180deg, var(--work) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+  animation: orbit 3s linear infinite; }
+@keyframes orbit { to { --ang: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .tc.live::before { animation: none; } }
+.mini { width: 12px; height: 12px; border-radius: 50%; flex: none; background: #E8B86D; position: relative; }
+.mini::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px solid; border-color: var(--work) transparent var(--work) transparent; }
+.run { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); padding-left: 20px; }
+
+/* Timebox rail */
+.tbx { border-left: 1px solid var(--hair); display: flex; flex-direction: column; min-height: 0; }
+.tbx .th { display: flex; align-items: center; gap: 6px; padding: 10px 12px 8px; font-size: 11.5px; border-bottom: 1px solid var(--hair); }
+.tbx .th b { font-size: 12px; }
+.tbx .th span { margin-left: auto; color: var(--muted); font-size: 10.5px; }
+.allday { padding: 5px 12px; border-bottom: 1px solid var(--hair); font-size: 10.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.tl { position: relative; flex: 1; margin-left: 40px; margin-right: 10px; }
+.tl .h { position: absolute; left: -40px; right: 0; height: 0; border-top: 1px solid var(--hour); }
+.tl .h span { position: absolute; left: 0; top: -7px; font-size: 9.5px; color: var(--muted); width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.blk { position: absolute; left: 2px; right: 0; border-radius: 5px; padding: 3px 7px; font-size: 10.5px; line-height: 1.25; overflow: hidden; }
+.blk small { display: block; color: var(--muted); font-size: 9.5px; font-variant-numeric: tabular-nums; }
+.blk.ev { background: var(--evbg); border-left: 3px solid var(--ev); }
+.blk.task { background: var(--tb); border-left: 3px solid var(--accent); }
+.blk.task.done { opacity: 0.6; }
+.blk.task.done b { text-decoration: line-through; font-weight: 500; }
+.blk.ghost { background: transparent; border: 1.5px dashed var(--accent); }
+.blk.agent { background: transparent; border: 1.5px dashed var(--work); color: var(--muted); }
+.blk b { font-weight: 600; }
+.nowl { position: absolute; left: -6px; right: 0; height: 0; border-top: 1.5px solid var(--accent); }
+.nowl::before { content: ""; position: absolute; left: -3px; top: -4.5px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+/* Overlays */
+.ov { display: none; position: absolute; }
+.scrim { inset: 0; background: rgba(0,0,0,0.22); }
+.insp { right: 0; top: 0; bottom: 0; width: 340px; background: var(--sheet); border-left: 1px solid var(--hair); flex-direction: column; overflow: hidden; box-shadow: -10px 0 30px rgba(0,0,0,0.08); }
+.insp .ih { padding: 14px 16px 10px; border-bottom: 1px solid var(--hair); display: flex; flex-direction: column; gap: 6px; }
+.insp .crumb { display: flex; font-size: 10.5px; color: var(--muted); gap: 6px; }
+.insp .crumb span:last-child { margin-left: auto; }
+.insp .ttl { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.insp .ttl .ck { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--idle); flex: none; margin-top: 2px; }
+.fields { display: grid; grid-template-columns: 74px 1fr; gap: 7px 10px; padding: 12px 16px; font-size: 11.5px; border-bottom: 1px solid var(--hair); align-items: center; }
+.fields dt { color: var(--muted); }
+.fields dd { margin: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.val { border: 1px solid var(--hair); background: var(--win); border-radius: 6px; padding: 1px 8px; font-variant-numeric: tabular-nums; }
+.timer { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--hair); }
+.timer .big { font-family: var(--mono); font-size: 18px; font-variant-numeric: tabular-nums; }
+.timer .of { color: var(--muted); font-size: 11px; }
+.timer .r { margin-left: auto; display: flex; gap: 6px; }
+.subs { padding: 10px 16px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--hair); }
+.subs h5, .notes h5, .hand h5 { margin: 0 0 2px; font-size: 10.5px; color: var(--muted); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.sub { display: flex; gap: 7px; align-items: center; font-size: 11.5px; }
+.sub i { width: 11px; height: 11px; border: 1.5px solid var(--idle); border-radius: 3px; flex: none; }
+.sub.d i { background: var(--good); border-color: var(--good); }
+.sub.d span { color: var(--muted); text-decoration: line-through; }
+.notes { padding: 10px 16px; font-size: 11.5px; color: var(--muted); border-bottom: 1px solid var(--hair); }
+.notes p { margin: 0; font-size: 11.5px; }
+.hand { padding: 10px 16px; display: flex; flex-direction: column; gap: 6px; }
+.hand .opts { display: flex; gap: 6px; }
+
+.sheet { left: 50%; top: 52px; transform: translateX(-50%); width: 760px; background: var(--sheet); border: 1px solid var(--hair); border-radius: 14px; box-shadow: 0 28px 70px rgba(0,0,0,0.3); flex-direction: column; overflow: hidden; }
+.sheet .sh { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--hair); }
+.sheet .sh .say b { display: block; font-family: var(--display); font-size: 17px; }
+.sheet .sh .say span { color: var(--muted); font-size: 11.5px; }
+.sheet .sh .x { margin-left: auto; color: var(--muted); font-size: 11px; }
+.steps { display: flex; gap: 4px; padding: 10px 18px; border-bottom: 1px solid var(--hair); font-size: 11px; color: var(--muted); }
+.steps span { display: inline-flex; gap: 6px; align-items: center; padding: 2px 10px 2px 3px; border-radius: 999px; }
+.steps span i { width: 17px; height: 17px; border-radius: 50%; background: var(--chip); font-style: normal; font-size: 10px; display: inline-grid; place-items: center; font-family: var(--mono); }
+.steps span.done i { background: var(--good); color: #fff; }
+.steps span.on { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--fg); font-weight: 600; }
+.steps span.on i { background: var(--accent); color: #fff; }
+.sbody { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px 18px; }
+.sbody > div { min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.sbody h5 { margin: 0; font-size: 11px; color: var(--muted); font-weight: 600; display: flex; }
+.sbody h5 span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.warn { margin: 0 18px; border-radius: 8px; padding: 9px 12px; font-size: 11.5px; background: color-mix(in srgb, var(--approve) 13%, transparent); display: flex; gap: 10px; align-items: center; }
+.warn b { font-weight: 600; }
+.warn .r { margin-left: auto; display: flex; gap: 6px; }
+.sfoot { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--hair); font-size: 11px; color: var(--muted); margin-top: 6px; }
+.sfoot .r { margin-left: auto; display: flex; gap: 8px; }
+.tc .mv { margin-left: auto; font-size: 10px; color: var(--muted); border: 1px solid var(--hair); border-radius: 5px; padding: 0 5px; white-space: nowrap; }
+
+.win[data-state="task"] .insp { display: flex; }
+.win[data-state="waiting"] .insp2 { display: flex; }
+.win[data-state="columns"] .colsed { display: flex; }
+/* Waiting on you: a frame around the ticket with its label on the top edge */
+.tc.wait { border: 2px solid var(--approve); padding-top: 20px; margin-top: 2px; }
+.tc.wait::after { content: "Waiting on you"; position: absolute; top: -2px; left: -2px; background: var(--approve); color: #1A1B1E; font-size: 9.5px; font-weight: 600; padding: 1px 8px 2px; border-radius: 8px 0 8px 0; letter-spacing: 0.02em; }
+.mini.q::after { border-color: var(--approve); }
+.mv.startb { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
+.m.proj { background: transparent; border: 1px solid var(--hair); }
+.insp2 { right: 0; top: 0; bottom: 0; width: 380px; background: var(--sheet); border-left: 1px solid var(--hair); flex-direction: column; overflow: hidden; box-shadow: -10px 0 30px rgba(0,0,0,0.08); }
+.waitband { margin: 10px 16px 0; border: 2px solid var(--approve); border-radius: 9px; overflow: hidden; }
+.waitband .wb { background: var(--approve); color: #1A1B1E; font-size: 10.5px; font-weight: 600; padding: 3px 10px; display: flex; }
+.waitband .wb span:last-child { margin-left: auto; font-weight: 500; }
+.waitband .wq { padding: 9px 10px; display: flex; flex-direction: column; gap: 7px; font-size: 11.5px; }
+.waitband .wq b { font-weight: 600; }
+.opt { border: 1px solid var(--hair); border-radius: 6px; padding: 4px 8px; display: flex; gap: 8px; align-items: baseline; }
+.opt small { color: var(--muted); font-size: 10.5px; }
+.opt.pickd { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.thread { flex: 1; overflow: hidden; padding: 10px 16px; display: flex; flex-direction: column; gap: 10px; }
+.thread h5 { margin: 0; font-size: 10.5px; color: var(--muted); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.cmt { display: grid; grid-template-columns: 18px 1fr; gap: 8px; font-size: 11.5px; }
+.cmt .who { font-size: 10.5px; color: var(--muted); }
+.cmt .who b { color: var(--fg); font-weight: 600; }
+.cmt .bd { background: var(--win); border: 1px solid var(--hair); border-radius: 8px; padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
+.cmt .bd ul { margin: 0; padding-left: 15px; }
+.cmt .bd li { margin: 0; }
+.cmt .bd p { margin: 0; font-size: 11.5px; }
+.cmt .av { width: 16px; height: 16px; border-radius: 50%; background: var(--chip); margin-top: 2px; }
+.cmt .av.agent { background: #E8B86D; }
+.cmt.status { color: var(--muted); font-size: 10.5px; grid-template-columns: 18px 1fr; align-items: center; }
+.cmt.status .av { width: 8px; height: 8px; margin: 0 4px; background: var(--work); }
+.composer { border-top: 1px solid var(--hair); padding: 10px 16px; display: flex; flex-direction: column; gap: 6px; }
+.composer .box { border: 1px solid var(--hair); border-radius: 8px; padding: 7px 9px; color: var(--muted); font-size: 11.5px; min-height: 40px; background: var(--win); }
+.composer .r { display: flex; gap: 6px; align-items: center; font-size: 10.5px; color: var(--muted); }
+.composer .r .btn:first-of-type { margin-left: auto; }
+.colsed { right: 250px; top: 50px; width: 400px; background: var(--sheet); border: 1px solid var(--hair); border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); flex-direction: column; overflow: hidden; }
+.colsed .ch2 { display: flex; align-items: baseline; padding: 12px 14px 8px; gap: 8px; }
+.colsed .ch2 b { font-size: 13px; }
+.colsed .ch2 span { color: var(--muted); font-size: 11px; }
+.crow { display: grid; grid-template-columns: 12px 112px 1fr 44px 28px; gap: 8px; align-items: center; padding: 5px 14px; font-size: 11.5px; }
+.crow .hd { color: var(--muted); letter-spacing: -1px; font-size: 11px; }
+.crow .nm { border: 1px solid var(--hair); background: var(--win); border-radius: 6px; padding: 2px 7px; }
+.crow .nm.edit { border-color: var(--accent); }
+.crow .rl { font-size: 10.5px; color: var(--muted); }
+.crow .rl b { color: var(--fg); font-weight: 500; }
+.crow .lm { font-size: 10.5px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.crow .tg i { width: 22px; height: 13px; border-radius: 999px; background: var(--accent); display: block; position: relative; }
+.crow .tg i::after { content: ""; position: absolute; top: 2px; left: 11px; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
+.crow .tg.off i { background: var(--chip); } .crow .tg.off i::after { left: 2px; }
+.crow.hdr { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; padding-bottom: 2px; }
+.colsed .cf { border-top: 1px solid var(--hair); padding: 9px 14px; font-size: 10.5px; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+.colsed .cf .btn { margin-left: auto; }
+
+/* Projects and harness sections */
+.proj { background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+.pform { display: grid; grid-template-columns: 120px 1fr; gap: 9px 14px; font-size: 13.5px; align-items: center; }
+.pform dt { color: var(--muted); font-size: 12.5px; }
+.pform dd { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.pv { border: 1px solid var(--line); border-radius: 7px; padding: 3px 10px; background: var(--bg); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.pv.sel::after { content: " ▾"; color: var(--muted); font-size: 11px; }
+.pform .hint { font-size: 12px; color: var(--muted); }
+.pform .sect { grid-column: 1 / -1; font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); font-weight: 600; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin: 8px 0 22px; }
+.flow > div { border: 1px solid var(--line); background: var(--sheet); padding: 12px 14px; min-width: 0; position: relative; }
+.flow > div + div { border-left: 0; }
+.flow > div:first-child { border-radius: 10px 0 0 10px; }
+.flow > div:last-child { border-radius: 0 10px 10px 0; }
+.flow b { display: block; font-family: var(--display); font-size: 15px; margin-bottom: 4px; }
+.flow span { font-size: 13px; color: var(--muted); display: block; }
+.flow .who { font-family: var(--mono); font-size: 11px; color: var(--accent); margin-bottom: 6px; display: block; }
+pre.code { background: var(--chip); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 1.5; margin: 0 0 12px; }
+pre.code .k { color: var(--accent); }
+pre.code .c { color: var(--muted); }
+@media (max-width: 760px) { .proj { grid-template-columns: 1fr; } .flow { grid-template-columns: 1fr; } .flow > div + div { border-left: 1px solid var(--line); border-top: 0; } .flow > div:first-child { border-radius: 10px 10px 0 0; } .flow > div:last-child { border-radius: 0 0 10px 10px; } .pform { grid-template-columns: 1fr; } }
+.win[data-state="plan"] .scrim, .win[data-state="plan"] .sheet.planning { display: flex; }
+.win[data-state="shutdown"] .scrim, .win[data-state="shutdown"] .sheet.shutdown { display: flex; }
+.win[data-state="today"] .plan.week { display: none; }
+.win:not([data-state="today"]) .plan.today { display: none; }
+.plan.today { grid-template-columns: 1fr 420px; }
+.plan.today .days { padding: 16px 24px; }
+.plan.today .tbx { border-left: 1px solid var(--hair); }
+
+/* Island stage */
+.stage { background: var(--stage); border-radius: 14px; padding: 0 16px 28px; overflow-x: auto; }
+.screen { width: 1000px; margin: 0 auto; position: relative; min-height: 340px; background: linear-gradient(180deg, #3B4150 0%, #23262E 100%); border-radius: 0 0 12px 12px; display: flex; justify-content: center; }
+.isl { background: var(--isl); color: var(--onisl); border-radius: 0 0 22px 22px; position: relative; font-size: 12px; line-height: 1.35; display: none; }
+.stagewrap[data-state="ear"] .isl.ear, .stagewrap[data-state="today"] .isl.todaytab, .stagewrap[data-state="capture"] .isl.capture, .stagewrap[data-state="nudge"] .isl.nudge { display: flex; }
+.isl.ear { width: 330px; height: 34px; align-items: center; justify-content: space-between; padding: 0 12px; border-radius: 0 0 14px 14px; }
+.ibud { width: 22px; height: 22px; position: relative; }
+.ibud .b { position: absolute; inset: 3px 2px 2px; border-radius: 7px 7px 8px 8px; background: #E8B86D; }
+.ibud .b::before, .ibud .b::after { content: ""; position: absolute; top: 6px; width: 2.5px; height: 3.5px; border-radius: 1px; background: #1A1B1E; }
+.ibud .b::before { left: 5px; } .ibud .b::after { right: 5px; }
+.ibud.lg { width: 48px; height: 48px; }
+.ibud.lg .b { inset: 6px 4px 4px; border-radius: 14px 14px 16px 16px; }
+.ibud.lg .b::before, .ibud.lg .b::after { top: 13px; width: 5px; height: 7px; border-radius: 2px; }
+.ibud.lg .b::before { left: 11px; } .ibud.lg .b::after { right: 11px; }
+.rung { display: flex; align-items: center; gap: 7px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.rung .pie { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(#B090F0 0 62%, #2A2B30 62% 100%); }
+.isl.todaytab { width: 640px; height: 248px; padding: 14px 22px 16px 0; gap: 0; }
+.isl.capture { width: 640px; height: 160px; padding: 14px 22px 16px 0; }
+.isl.nudge { width: 640px; height: 160px; padding: 14px 22px 16px 0; }
+.irail { width: 96px; flex: none; display: flex; justify-content: center; padding-top: 18px; }
+.icon { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.itabs { display: flex; gap: 4px; font-size: 10.5px; color: var(--islmuted); }
+.itabs span { padding: 2px 8px; border-radius: 999px; }
+.itabs span.on { background: var(--islchip); color: var(--onisl); }
+.ihd { display: flex; align-items: baseline; gap: 8px; }
+.ihd b { font-family: var(--display); font-size: 16px; }
+.ihd span { color: var(--islmuted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ihd .meter { margin-left: auto; width: 120px; height: 4px; border-radius: 2px; background: #2A2B30; overflow: hidden; align-self: center; }
+.ihd .meter i { display: block; height: 100%; width: 57%; background: #B090F0; }
+.irow { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 10px; background: var(--islchip); }
+.irow.now { background: color-mix(in srgb, #B090F0 18%, #111); }
+.irow .when { font-size: 10px; color: var(--islmuted); font-variant-numeric: tabular-nums; text-transform: uppercase; letter-spacing: 0.04em; }
+.irow .what b { font-weight: 600; display: block; }
+.irow .what small { color: var(--islmuted); font-size: 10.5px; }
+.ibtn { font-size: 11px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,0.1); color: var(--onisl); white-space: nowrap; border: 1px solid rgba(255,255,255,0.12); }
+.ibtn.pri { background: #B090F0; color: #160F24; border-color: transparent; font-weight: 600; }
+.ifield { border-radius: 10px; background: var(--islchip); padding: 8px 12px; font-size: 13px; display: flex; gap: 8px; align-items: center; border: 1px solid rgba(176,144,240,0.55); }
+.ifield .cur { width: 1.5px; height: 15px; background: #B090F0; }
+.tok { border-radius: 4px; padding: 0 3px; }
+.tok.d { background: rgba(80,171,251,0.22); } .tok.l { background: rgba(124,108,240,0.3); } .tok.e { background: rgba(214,151,21,0.25); }
+.ichips { display: flex; gap: 6px; flex-wrap: wrap; font-size: 10.5px; }
+.ichips span { background: var(--islchip); border-radius: 999px; padding: 2px 9px; color: var(--onisl); display: inline-flex; gap: 5px; align-items: center; }
+.ichips span small { color: var(--islmuted); font-size: 10px; }
+.ihint { font-size: 10.5px; color: var(--islmuted); display: flex; gap: 12px; }
+.ihint .r { margin-left: auto; }
+.ikbd { font-family: var(--mono); font-size: 9.5px; border: 1px solid #3A3B40; border-radius: 4px; padding: 0 4px; }
+.ibubble { font-family: var(--display); font-size: 17px; line-height: 1.25; }
+.ibubble small { display: block; font-family: var(--body); font-size: 11px; color: var(--islmuted); margin-top: 3px; }
+.iacts { display: flex; gap: 8px; margin-top: 4px; }
+
+/* Analytics */
+.pane { background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; }
+.pane .card2 { min-width: 0; }
+.pane h4 { margin: 0 0 2px; font-size: 13px; }
+.pane .sub2 { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font-family: var(--body); font-size: 11px; }
+.chart .lab { fill: var(--fg); font-size: 11.5px; }
+.chart .grid { stroke: var(--hair); stroke-width: 1; }
+.legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 18px; height: 8px; border-radius: 2px; vertical-align: 0; margin-right: 5px; }
+.stat { border-top: 1px solid var(--line); padding: 10px 0; }
+.stat b { font-family: var(--display); font-size: 26px; font-variant-numeric: tabular-nums; display: block; line-height: 1.1; }
+.stat span { font-size: 12.5px; color: var(--muted); }
+
+.steplist { counter-reset: s; list-style: none; padding: 0; display: grid; gap: 12px; }
+.steplist li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 12px; max-width: none; margin: 0; }
+.steplist li::before { content: counter(s); font-family: var(--mono); font-size: 12px; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; color: var(--muted); }
+.steplist li > div { min-width: 0; }
+.steplist b { display: block; }
+.steplist span { color: var(--muted); font-size: 14px; }
+.dec { display: grid; gap: 12px; }
+.decq { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--sheet); }
+.decq b { display: block; margin-bottom: 4px; }
+.decq .rec { font-size: 13.5px; }
+.decq .rec::before { content: "Recommended: "; font-weight: 600; color: var(--accent); }
+.decq .alt { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+@media (max-width: 760px) {
+  .pane { grid-template-columns: 1fr; }
+  td:first-child { white-space: normal; }
+}
+</style>
+</head><body>
+
+<main>
+
+<header>
+  <div class="eyebrow">Study · the board, as Luna Plan shipped it · 21 October 2026</div>
+  <h1>Luna Plan: Ellie's planner, with agents that do the tickets</h1>
+  <p class="lede">Ellie is a daily planner built on three ideas: empty your head into one place, lay the week out as columns, and timebox the day against your calendar. This plan brings all three into Luna's board. Ellie's Brain dump is called Intake here, and the columns are yours: how many, what they're called, and which ones fill by date. It also brings the details that make Ellie work: estimates, actual time, rollover, recurring tasks, Quick Capture and the morning and evening rituals. Then it adds three things Ellie doesn't have.</p>
+  <div class="edges">
+    <div class="edge"><b>The notch is the floating timer</b><p>Ellie needs a floating window for its timer and a menu bar item for the calendar. Luna already has the island. The current timebox goes on the closed island's ear, and today's plan is Ellie's "Focus on today" mode one glance away.</p></div>
+    <div class="edge"><b>The buddy runs the rituals</b><p>Plan the day, shut it down, "time for Release notes": the buddy says these on the island. It follows the rules GitHub messages follow, so it never speaks during focus or over an approval.</p></div>
+    <div class="edge"><b>Press Start and an agent does the ticket</b><p>A project that names a folder gives each of its tickets a Start button. Start runs your harness there: plain Claude Code, Codex, orc, or anyone's own. When the agent needs you, the ticket gets a "Waiting on you" frame. What it did is posted as a comment on the ticket.</p></div>
+  </div>
+</header>
+
+<section id="parity">
+  <h2>Ellie, Luna today, Luna Plan</h2>
+  <p>Every feature in Ellie's guide, set against what Luna has now. "Partly" means Luna has something close that the plan reuses.</p>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Feature</th><th>Ellie</th><th>Luna today</th><th>Luna Plan</th></tr></thead>
+    <tbody>
+      <tr><td>Intake</td><td>Brain dump: a left panel, capture with no date</td><td><span class="st none">None</span> Board Backlog is per project, agent tasks only</td><td>Intake, the first column. Capture lands here. It can be renamed but not removed, and its tasks never roll over</td></tr>
+      <tr><td>Projects</td><td>Lists ("mini brain dumps"): Work, Personal, a trip</td><td><span class="st part">Partly</span> one board per project folder</td><td>One board, and every task can belong to a project (Work, Personal, luna-notch). A project that names a folder on this Mac can run agents. Projects take the place of Ellie's lists</td></tr>
+      <tr><td>Columns</td><td>Days as columns, scrolls forever</td><td><span class="st part">Partly</span> six fixed status columns per project, renamable</td><td>Your columns: add, rename, reorder, hide and limit them. A column can fill by date (Today, Tomorrow, Next 7 days, a weekday) or just hold tasks (Review, Someday). The default is Intake, Today, Tomorrow, This week, Review, Done</td></tr>
+      <tr><td>Rollover</td><td>At midnight, to the top or bottom, stops after 14 days</td><td><span class="st none">None</span></td><td>The same rules, for date columns only. It runs on the day change notification, not a timer. Recurring tasks don't roll by default</td></tr>
+      <tr><td>Timebox</td><td>Day timeline, drag a task onto a time</td><td><span class="st none">None</span></td><td>Timebox rail on the right. The estimate sets the block's height, blocks snap to 5, 15 or 30 minutes, and dragging a block back clears its time</td></tr>
+      <tr><td>Calendars</td><td>Google, Outlook and Apple, each connected separately</td><td><span class="st have">Have</span> EventKit, read only, 14 days (Calendar tab)</td><td>EventKit overlay on the rail. Every account in the Mac's Calendar app (iCloud, Google, Exchange) shows up with no separate sign-in</td></tr>
+      <tr><td>Event → task</td><td>Add as Task, three sync modes</td><td><span class="st none">None</span></td><td>"Add as task" on an event. The task keeps the event's time and never edits the event</td></tr>
+      <tr><td>Estimate / actual</td><td>Chip on the card, totals, actual from the timer</td><td><span class="st none">None</span></td><td>Estimate chip, actual time from focus, a total per day against your workday</td></tr>
+      <tr><td>Timer and Pomodoro</td><td>Count-up or Pomodoro, floating timer, menu bar</td><td><span class="st part">Partly</span> Pomodoro and a stopwatch with no task (FocusSessionRecord has no task)</td><td>Focus on a task. Its time adds to the task's actual. The island shows the countdown and the task's name</td></tr>
+      <tr><td>Subtasks</td><td>Checkbox and title. All done can complete the parent</td><td><span class="st part">Partly</span> the board's acceptance checklist</td><td>Subtasks, with the same two settings. They become the checklist when a task goes to an agent</td></tr>
+      <tr><td>Labels</td><td>One per task, filters, used in analytics</td><td><span class="st part">Partly</span> board labels (a list of strings)</td><td>Several labels per task, coloured from a fixed palette. The first label colours the timebox. A filter in the toolbar</td></tr>
+      <tr><td>Priority</td><td>High, Medium, Low</td><td><span class="st have">Have</span> <code>BoardPriority</code>, five levels</td><td>Reuses <code>BoardPriority</code> and its bars, so a task keeps its priority when it becomes a card</td></tr>
+      <tr><td>Due dates</td><td>Separate from the work day, reminders</td><td><span class="st none">None</span></td><td>A due date apart from the scheduled day, a Due soon list, the buddy's reminder</td></tr>
+      <tr><td>Recurring tasks</td><td>Presets and custom, "at a specific time", update all</td><td><span class="st none">None</span></td><td>Recurrence rules with a time of day that timeboxes the task. Changes apply to this task or to all open copies</td></tr>
+      <tr><td>Templates</td><td>Drag onto a day or the timebox</td><td><span class="st none">None</span></td><td>Templates in the sidebar. Drag one onto a day or the rail. "Save as template" from any task</td></tr>
+      <tr><td>Focus on today</td><td>One column beside today's calendar</td><td><span class="st none">None</span></td><td>Today mode in the window, plus the island's Today tab</td></tr>
+      <tr><td>Quick Capture</td><td>Global shortcut, <code>#label @list =45m tomorrow</code></td><td><span class="st part">Partly</span> N for quick add inside the board</td><td>⌃⌥Q opens capture in the notch, with the same tokens shown as chips before saving (⌃⌥N is snapping's)</td></tr>
+      <tr><td>Rituals</td><td>Daily Planning (4 steps), Shutdown (2 steps), reminders</td><td><span class="st none">None</span></td><td>The same steps, with the buddy asking. Reminder times live in Settings → Plan</td></tr>
+      <tr><td>Notifications</td><td>Timebox start, due date</td><td><span class="st part">Partly</span> island moments, GitHub's <code>say</code></td><td>The buddy says them on the island. Held during focus, approvals and questions</td></tr>
+      <tr><td>Analytics</td><td>Time by label, Brain dump age, CSV</td><td><span class="st part">Partly</span> the Usage pane (Swift Charts)</td><td>A Time card in Usage: time by label, estimate against actual, Intake age, CSV export</td></tr>
+      <tr><td>AI assistant</td><td>Chat bubble: timebox my day, add estimates, add labels</td><td><span class="st part">Partly</span> the notch's chat and Luna Actions</td><td>"Plan my day", "estimate these", "label these" through Ask, show, then do. Apple's models first</td></tr>
+      <tr><td>Search, bulk edit</td><td>Search, ⇧-select bulk bar</td><td><span class="st part">Partly</span> sidebar search over sessions</td><td>⌘F over titles, notes and subtasks. ⇧-click and ⌘A open a bulk bar</td></tr>
+      <tr><td>Join meeting</td><td>Menu bar calendar with a Join button</td><td><span class="st part">Partly</span> the island's Calendar tab</td><td>A Join button on events with a meeting link, from the event's URL or notes</td></tr>
+      <tr><td>Integrations</td><td>Notion, Todoist, Slack, Zapier, MCP, email to task</td><td><span class="st have">Have</span> GitHub, Vercel, the mod</td><td>GitHub review requests become tasks now. Later: Reminders import, and a mod tool that lets Claude Code add tasks</td></tr>
+      <tr><td>Agents do the ticket</td><td>No</td><td><span class="st have">Have</span> board runs on a card</td><td><span class="st plus">Luna only</span> Start on any ticket whose project has a folder. The ticket shows the run, a "Waiting on you" frame, and comments from the agent. Your reply continues the run</td></tr>
+      <tr><td>Your own harness</td><td>MCP, Zapier</td><td><span class="st none">None</span> Claude Code and Codex, plain</td><td><span class="st plus">Luna only</span> A harness (orc or anyone's) declares how to start a ticket and reports back through Luna's tools. A harness that reports nothing still works</td></tr>
+      <tr><td>iPhone, widgets, Siri</td><td>Yes</td><td><span class="st none">None</span></td><td><span class="st later">Not now</span> macOS first. The records are CloudKit-ready so an iPhone app can share them</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="window">
+  <h2>The board</h2>
+  <p>The Agents window becomes Luna's window, with two modes: <b>Board · Sessions</b>. Board is one board for everything, personal tasks and agent tickets alike, and it groups and filters by project. The per-project boards from PR #11 fold into it. Mockups are dated Tuesday 21 October at 14:20.</p>
+  <div class="seg" role="group" aria-label="Window state" data-for="pwin">
+    <button type="button" data-state="week" aria-pressed="true">Board</button>
+    <button type="button" data-state="columns" aria-pressed="false">Your columns</button>
+    <button type="button" data-state="waiting" aria-pressed="false">Waiting on you</button>
+    <button type="button" data-state="today" aria-pressed="false">Today</button>
+    <button type="button" data-state="task" aria-pressed="false">Task open</button>
+    <button type="button" data-state="plan" aria-pressed="false">Daily planning</button>
+    <button type="button" data-state="shutdown" aria-pressed="false">Shutdown</button>
+  </div>
+  <div class="frame">
+  <div class="win" id="pwin" data-state="week">
+    <aside class="side">
+      <div class="lights"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+      <div class="modes"><span class="on">Board</span><span>Sessions</span></div>
+      <div class="search"><span class="sym round" style="width:10px;height:10px"></span><span>Search tasks</span><span>⌘F</span></div>
+      <div class="groups">
+        <div class="group">
+          <div class="row sel"><span class="sym"></span><span class="t">Everything</span><span class="cnt">31</span></div>
+          <div class="row"><span class="sym round" style="color:var(--approve);opacity:1"></span><span class="t">Waiting on you</span><span class="cnt">1</span></div>
+          <div class="row"><span class="sym round"></span><span class="t">Agents working</span><span class="cnt">1</span></div>
+          <div class="row"><span class="sym round"></span><span class="t">Due soon</span><span class="cnt">2</span></div>
+        </div>
+        <div class="group"><h4>Projects</h4>
+          <div class="row"><span class="sym dot" style="background:var(--l-deep)"></span><span class="t">luna-notch</span><span class="cnt">12</span></div>
+          <div class="row"><span class="sym dot" style="background:var(--l-rev)"></span><span class="t">site</span><span class="cnt">3</span></div>
+          <div class="row"><span class="sym dot" style="background:var(--l-rel)"></span><span class="t">Luna 0.2 launch</span><span class="cnt">6</span></div>
+          <div class="row"><span class="sym dot" style="background:var(--l-home)"></span><span class="t">Personal</span><span class="cnt">5</span></div>
+        </div>
+        <div class="group"><h4>Templates</h4>
+          <div class="row"><span class="sym"></span><span class="t">Weekly review</span><span class="cnt">45m</span></div>
+          <div class="row"><span class="sym"></span><span class="t">Cut a beta</span><span class="cnt">30m</span></div>
+        </div>
+      </div>
+      <div class="sidefoot"><span class="btn" style="justify-content:center">New project</span></div>
+    </aside>
+
+    <div class="detail">
+      <div class="tbar">
+        <div class="buddy focus"><div class="ring"></div><div class="b"></div></div>
+        <div class="t"><b>Board</b><span>4 left today · 1h 40m to go · 1 waiting on you · Release notes in focus, 12 min left</span></div>
+        <div class="right">
+          <span class="btn ghost">Project: All</span>
+          <span class="btn">Columns</span>
+          <span class="viewseg"><span class="on">Board</span><span>Today</span></span>
+          <span class="nav"><span class="btn">‹</span><span class="btn">Today</span><span class="btn">›</span></span>
+          <span class="btn">Plan the day</span>
+          <span class="btn primary">New task <span class="kbd" style="color:#fff;border-color:rgba(255,255,255,0.4)">N</span></span>
+        </div>
+      </div>
+
+      <!-- Week -->
+      <div class="plan week">
+        <div class="dump">
+          <div class="dh"><b>Intake</b><span>avg age 9 days</span></div>
+          <div class="addt"><span>+ Add to Intake</span><span>⌃⌥Q</span></div>
+          <div class="tc small"><div class="l1"><span class="ck"></span><span class="tt">Clean up the feat/snapping-2 worktree</span></div><div class="meta"><span class="m time">15m</span><span class="m lbl" style="--lc:var(--l-admin)">Admin</span></div></div>
+          <div class="tc small"><div class="l1"><span class="ck"></span><span class="tt">Renew the Apple Developer membership</span></div><div class="meta"><span class="m due">Due 2 Nov</span><span class="m lbl" style="--lc:var(--l-admin)">Admin</span></div></div>
+          <div class="tc small"><div class="l1"><span class="ck"></span><span class="tt">Look into importing Reminders</span></div><div class="meta"><span class="m time">1h</span><span class="m lbl" style="--lc:var(--l-deep)">Deep work</span></div></div>
+          <div class="tc small"><div class="l1"><span class="ck"></span><span class="tt">Sketch the iPhone widget</span></div><div class="meta"><span class="m">no estimate</span></div></div>
+          <div class="tc small"><div class="l1"><span class="ck"></span><span class="tt">Reply to TestFlight feedback</span></div><div class="meta"><span class="m time">20m</span><span class="m lbl" style="--lc:var(--l-rev)">Review</span></div></div>
+          <div class="tc small"><div class="l1"><span class="ck"></span><span class="tt">Book the dentist</span></div><div class="meta"><span class="m lbl" style="--lc:var(--l-home)">Personal</span></div></div>
+          <div class="tc small"><div class="l1"><span class="ck"></span><span class="tt">Buy printer ink</span></div><div class="meta"><span class="m">41 days old</span></div></div>
+        </div>
+
+        <div class="days">
+          <div class="day">
+            <div class="dayh"><div class="d"><b>Today</b><span>Tue 21</span><span class="focusbtn">Focus</span></div>
+              <div class="cap"><span>3h 10m of 6h</span><span class="bar"><i style="width:53%"></i></span></div></div>
+            <div class="addt"><span>+ Add a task</span><span>3h 10m</span></div>
+            <div class="tc done"><div class="l1"><span class="ck"></span><span class="tt">Write the Plan spec</span></div><div class="meta"><span class="m">1h 42m of 1h 30m</span><span class="m lbl" style="--lc:var(--l-deep)">Deep work</span><span class="m">4/4</span></div></div>
+            <div class="tc now"><div class="l1"><span class="ck"></span><span class="tt">Release notes for beta.4</span></div><div class="meta"><span class="m time">14:00 · 45m</span><span class="m lbl" style="--lc:var(--l-rel)">Release</span><span class="m">1/3</span></div></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Review PR #25: DMG background</span></div><div class="meta"><span class="m time">15:00 · 30m</span><span class="m gh">GitHub</span><span class="m lbl" style="--lc:var(--l-rev)">Review</span></div></div>
+            <div class="tc wait"><div class="l1"><span class="ck"></span><span class="tt"><span class="id">LUNA-29</span> Today tab layout</span></div><div class="run"><span class="mini q"></span><span>orc flow · QA gate: pick a height</span></div></div>
+            <div class="tc live"><div class="l1"><span class="ck"></span><span class="tt"><span class="id">LUNA-31</span> Rollover tests</span></div><div class="run"><span class="mini"></span><span>Claude Code · editing PlanLogicTests.swift</span></div></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Answer the accountant</span></div><div class="meta"><span class="m time">20m</span><span class="m roll">Rolled from Mon</span></div></div>
+          </div>
+          <div class="day">
+            <div class="dayh"><div class="d"><b>Tomorrow</b><span>Wed 22</span></div>
+              <div class="cap"><span>2h 05m of 6h</span><span class="bar"><i style="width:35%"></i></span></div></div>
+            <div class="addt"><span>+ Add a task</span><span>2h 05m</span></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Promote beta.4 to stable</span></div><div class="meta"><span class="m time">30m</span><span class="m due">Due Wed</span><span class="m lbl" style="--lc:var(--l-rel)">Release</span></div></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Weekly review</span></div><div class="meta"><span class="m time">17:00 · 45m</span><span class="m">Weekly</span><span class="m">0/5</span></div></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt"><span class="id">LUNA-33</span> Capture view in the notch</span><span class="mv startb">Start</span></div><div class="meta"><span class="m proj">luna-notch</span><span class="m">orc flow</span></div></div>
+          </div>
+          <div class="day">
+            <div class="dayh"><div class="d"><b>This week</b><span>Thu – Sun</span></div>
+              <div class="cap over"><span>Thu 6h 30m of 6h</span><span class="bar"><i style="width:100%"></i></span></div></div>
+            <div class="addt"><span>+ Add a task</span><span>6h 30m</span></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Board ↔ Plan link</span></div><div class="meta"><span class="m time">3h</span><span class="m lbl" style="--lc:var(--l-deep)">Deep work</span></div></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Island Today tab</span></div><div class="meta"><span class="m time">2h 30m</span><span class="m lbl" style="--lc:var(--l-deep)">Deep work</span></div></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Gym</span></div><div class="meta"><span class="m time">07:30 · 1h</span><span class="m">Mon, Thu</span></div></div>
+          </div>
+        </div>
+
+        <div class="tbx">
+          <div class="th"><b>Tue 21</b><span>2 calendars</span></div>
+          <div class="allday"><span class="m" style="background:var(--evbg);color:var(--fg)">All day</span> Beta.4 freeze</div>
+          <div class="tl">
+            <div class="h" style="top:6px"><span>9:00</span></div>
+            <div class="h" style="top:64px"><span>10:00</span></div>
+            <div class="h" style="top:122px"><span>11:00</span></div>
+            <div class="h" style="top:180px"><span>12:00</span></div>
+            <div class="h" style="top:238px"><span>13:00</span></div>
+            <div class="h" style="top:296px"><span>14:00</span></div>
+            <div class="h" style="top:354px"><span>15:00</span></div>
+            <div class="h" style="top:412px"><span>16:00</span></div>
+            <div class="h" style="top:470px"><span>17:00</span></div>
+            <div class="h" style="top:528px"><span>18:00</span></div>
+            <div class="blk ev" style="top:35px;height:14px;padding-top:0"><b>Standup</b></div>
+            <div class="blk task done" style="top:64px;height:87px"><b>Write the Plan spec</b><small>10:00 – 11:30</small></div>
+            <div class="blk ev" style="top:209px;height:58px"><b>Lunch</b><small>12:30 – 13:30</small></div>
+            <div class="blk task" style="top:296px;height:43px;--accent:var(--l-rel);background:color-mix(in srgb, var(--l-rel) 16%, var(--win))"><b>Release notes for beta.4</b><small>14:00 – 14:45 · in focus</small></div>
+            <div class="nowl" style="top:315px"></div>
+            <div class="blk task" style="top:354px;height:29px;--accent:var(--l-rev);background:color-mix(in srgb, var(--l-rev) 14%, var(--win))"><b>Review PR #25</b><small>15:00 – 15:30</small></div>
+            <div class="blk ev" style="top:412px;height:29px"><b>Design sync</b><small>16:00 – 16:30 · Join</small></div>
+            <div class="blk" style="top:441px;height:24px;border:1px dashed var(--line);color:var(--muted)">Free 16:30 – 18:00</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Today (focus on today) -->
+      <div class="plan today">
+        <div class="days">
+          <div class="day wide">
+            <div class="dayh"><div class="d"><b>Today</b><span>Tuesday 21 October</span><span class="focusbtn">Exit Today</span></div>
+              <div class="cap"><span>3h 10m of 6h · 2h 15m done</span><span class="bar"><i style="width:53%"></i></span></div></div>
+            <div class="addt"><span>+ Add a task  ·  try "Call Sam 4pm =15m #Personal"</span><span>N</span></div>
+            <div class="tc done"><div class="l1"><span class="ck"></span><span class="tt">Write the Plan spec</span></div><div class="meta"><span class="m">1h 42m of 1h 30m</span><span class="m lbl" style="--lc:var(--l-deep)">Deep work</span><span class="m">4/4</span></div></div>
+            <div class="tc now"><div class="l1"><span class="ck"></span><span class="tt">Release notes for beta.4</span><span class="mv">12:04 left</span></div><div class="meta"><span class="m time">14:00 · 45m</span><span class="m lbl" style="--lc:var(--l-rel)">Release</span><span class="m">1/3</span></div></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Review PR #25: DMG background</span></div><div class="meta"><span class="m time">15:00 · 30m</span><span class="m gh">GitHub</span><span class="m lbl" style="--lc:var(--l-rev)">Review</span></div></div>
+            <div class="tc live"><div class="l1"><span class="ck"></span><span class="tt"><span class="id">LUNA-31</span> Rollover tests</span></div><div class="run"><span class="mini"></span><span>Claude Code · editing PlanLogicTests.swift · 6 min</span></div></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Answer the accountant</span></div><div class="meta"><span class="m time">20m</span><span class="m roll">Rolled from Mon</span></div></div>
+            <div class="tc wait"><div class="l1"><span class="ck"></span><span class="tt"><span class="id">LUNA-29</span> Today tab layout</span></div><div class="run"><span class="mini q"></span><span>orc flow · QA gate: pick a height</span></div></div>
+          </div>
+        </div>
+        <div class="tbx">
+          <div class="th"><b>Tue 21</b><span>Drag a task onto a time</span></div>
+          <div class="allday"><span class="m" style="background:var(--evbg);color:var(--fg)">All day</span> Beta.4 freeze</div>
+          <div class="tl">
+            <div class="h" style="top:6px"><span>12:00</span></div>
+            <div class="h" style="top:106px"><span>13:00</span></div>
+            <div class="h" style="top:206px"><span>14:00</span></div>
+            <div class="h" style="top:306px"><span>15:00</span></div>
+            <div class="h" style="top:406px"><span>16:00</span></div>
+            <div class="h" style="top:506px"><span>17:00</span></div>
+            <div class="blk ev" style="top:56px;height:98px"><b>Lunch</b><small>12:30 – 13:30</small></div>
+            <div class="blk task" style="top:206px;height:73px;--accent:var(--l-rel);background:color-mix(in srgb, var(--l-rel) 16%, var(--win))"><b>Release notes for beta.4</b><small>14:00 – 14:45 · in focus · 12 min left</small></div>
+            <div class="nowl" style="top:239px"></div>
+            <div class="blk task" style="top:306px;height:48px;--accent:var(--l-rev);background:color-mix(in srgb, var(--l-rev) 14%, var(--win))"><b>Review PR #25</b><small>15:00 – 15:30</small></div>
+            <div class="blk ghost" style="top:356px;height:32px"><b>Answer the accountant</b><small>15:30 – 15:50 · dropping here</small></div>
+            <div class="blk ev" style="top:406px;height:48px"><b>Design sync</b><small>16:00 – 16:30 · Join</small></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ov insp">
+        <div class="ih">
+          <div class="crumb"><span>Today · Release</span><span>⌘⇧I</span></div>
+          <div class="ttl"><span class="ck"></span><span>Release notes for beta.4</span></div>
+        </div>
+        <div class="timer">
+          <div><div class="big">12:04</div><div class="of">focus · 33 of 45 min</div></div>
+          <div class="r"><span class="btn">Pause</span><span class="btn">Done</span></div>
+        </div>
+        <dl class="fields">
+          <dt>Day</dt><dd><span class="val">Today</span></dd>
+          <dt>Time</dt><dd><span class="val">14:00 – 14:45</span></dd>
+          <dt>Estimate</dt><dd><span class="val">45m</span></dd>
+          <dt>Actual</dt><dd><span class="val">33m</span><span style="color:var(--muted)">from focus</span></dd>
+          <dt>Due</dt><dd><span class="val">Wed 22, 12:00</span></dd>
+          <dt>Priority</dt><dd><span class="val">High</span></dd>
+          <dt>Labels</dt><dd><span class="m lbl" style="--lc:var(--l-rel)">Release</span><span class="m">+</span></dd>
+          <dt>Repeat</dt><dd><span class="val">Does not repeat</span></dd>
+          <dt>Project</dt><dd><span class="val">Luna 0.2 launch</span></dd>
+        </dl>
+        <div class="subs">
+          <h5>Subtasks · 1 of 3</h5>
+          <div class="sub d"><i></i><span>Collect the merged PR titles</span></div>
+          <div class="sub"><i></i><span>Strip links into the private repo</span></div>
+          <div class="sub"><i></i><span>Read it once on the changelog page</span></div>
+        </div>
+        <div class="notes"><h5>Notes</h5><p>Feed notes are public. Keep the DMG change short.</p></div>
+        <div class="hand"><h5>Agent</h5>
+          <div style="font-size:10.5px;color:var(--muted)">Luna 0.2 launch has no folder on this Mac, so there's no Start here. Move the task to luna-notch, or give the project a folder, to run it.</div>
+        </div>
+      </div>
+
+      <div class="ov insp2">
+        <div class="ih">
+          <div class="crumb"><span>LUNA-29 · luna-notch · Today</span><span>⌘⇧I</span></div>
+          <div class="ttl"><span class="ck"></span><span>Today tab layout</span></div>
+          <div class="crumb"><span>orc flow · Claude Code · Opus 5.5 · feat/today-tab · PR #28 draft</span></div>
+        </div>
+        <div class="waitband">
+          <div class="wb"><span>Waiting on you · QA gate</span><span>phase 6 of 9 · 4 min</span></div>
+          <div class="wq"><b>The Today tab doesn't fit three rows and capture at 248. Which way?</b>
+            <div class="opt pickd"><span>Keep 248, capture opens on its own</span><small>matches the study</small></div>
+            <div class="opt"><span>Grow to 320 when capture is open</span><small>the session height</small></div>
+            <div style="display:flex;gap:6px"><span class="btn primary">Answer</span><span class="btn">Open in Sessions</span></div>
+          </div>
+        </div>
+        <div class="thread">
+          <h5>Comments</h5>
+          <div class="cmt status"><span class="av"></span><span>You pressed Start · 13:51 · moved to Today</span></div>
+          <div class="cmt"><span class="av agent"></span><div><div class="who"><b>orc flow</b> · implement done · 14:12</div>
+            <div class="bd"><p><b>Where it stands</b></p>
+              <ul><li>TodayTabView and its IslandConst entry, at read height</li><li>CompactRung.timebox, ranked below focus</li><li>Suite green, 312 of 312 · IslandLayoutTests updated</li></ul>
+              <p>Next: QA against island-redesign.html. PR #28 is a draft.</p></div></div></div>
+          <div class="cmt"><span class="av"></span><div><div class="who"><b>You</b> · 14:15</div><div class="bd"><p>Keep the buddy on the rail, the study has it at 56.</p></div></div></div>
+          <div class="cmt status"><span class="av" style="background:var(--approve)"></span><span>orc asked a question · 14:16</span></div>
+        </div>
+        <div class="composer">
+          <div class="box">Reply, and the agent picks it up from here…</div>
+          <div class="r"><span>Sent as the session's next prompt</span><span class="btn">Comment only</span><span class="btn primary">Send and continue</span></div>
+        </div>
+      </div>
+
+      <div class="ov colsed">
+        <div class="ch2"><b>Columns</b><span>6 columns · drag to reorder</span></div>
+        <div class="crow hdr"><span></span><span>Name</span><span>Fills by</span><span>Limit</span><span>Show</span></div>
+        <div class="crow"><span class="hd">⋮⋮</span><span class="nm">Intake</span><span class="rl"><b>Capture lands here</b> · can't be removed</span><span class="lm">–</span><span class="tg"><i></i></span></div>
+        <div class="crow"><span class="hd">⋮⋮</span><span class="nm">Today</span><span class="rl"><b>Today</b> · rolls over · timebox</span><span class="lm">6h</span><span class="tg"><i></i></span></div>
+        <div class="crow"><span class="hd">⋮⋮</span><span class="nm">Tomorrow</span><span class="rl"><b>Tomorrow</b></span><span class="lm">–</span><span class="tg"><i></i></span></div>
+        <div class="crow"><span class="hd">⋮⋮</span><span class="nm edit">This week</span><span class="rl"><b>Next 5 days</b> after tomorrow</span><span class="lm">–</span><span class="tg"><i></i></span></div>
+        <div class="crow"><span class="hd">⋮⋮</span><span class="nm">Review</span><span class="rl">Holds tasks · agents' finished runs land here</span><span class="lm">3</span><span class="tg"><i></i></span></div>
+        <div class="crow"><span class="hd">⋮⋮</span><span class="nm">Done</span><span class="rl">Done · keeps 7 days · collapsed</span><span class="lm">–</span><span class="tg off"><i></i></span></div>
+        <div class="cf"><span>A column that fills by date takes a task's day. Every other column holds tasks until you move them.</span><span class="btn">+ Add column</span></div>
+      </div>
+
+      <div class="ov scrim"></div>
+
+      <div class="ov sheet planning">
+        <div class="sh">
+          <div class="buddy"><div class="ring"></div><div class="b"></div></div>
+          <div class="say"><b>Thursday looks full. Can anything wait?</b><span>Daily planning · ⌘⇧P</span></div>
+          <span class="x">Esc to close</span>
+        </div>
+        <div class="steps">
+          <span class="done"><i>✓</i>Review yesterday</span>
+          <span class="done"><i>✓</i>Choose today</span>
+          <span class="on"><i>3</i>Check capacity</span>
+          <span><i>4</i>Timebox</span>
+        </div>
+        <div class="warn"><span><b>6h 30m planned</b> on Thursday. Your workday is 6h, not counting Personal.</span><span class="r"><span class="btn">Raise to 7h</span></span></div>
+        <div class="sbody">
+          <div>
+            <h5>Thursday 23<span>6h 30m</span></h5>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Board ↔ Plan link</span><span class="mv">Next week</span></div><div class="meta"><span class="m time">3h</span><span class="m lbl" style="--lc:var(--l-deep)">Deep work</span></div></div>
+            <div class="tc sel"><div class="l1"><span class="ck"></span><span class="tt">Island Today tab</span><span class="mv">To Friday</span></div><div class="meta"><span class="m time">2h 30m</span><span class="m lbl" style="--lc:var(--l-deep)">Deep work</span></div></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Gym</span><span class="mv">Keep</span></div><div class="meta"><span class="m time">07:30 · 1h</span><span class="m">Mon, Thu</span></div></div>
+          </div>
+          <div>
+            <h5>Friday 24<span>50m</span></h5>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Release retro notes</span></div><div class="meta"><span class="m time">40m</span><span class="m lbl" style="--lc:var(--l-rel)">Release</span></div></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Pay the studio invoice</span></div><div class="meta"><span class="m time">10m</span><span class="m due">Due Fri</span></div></div>
+            <div class="tc" style="border-style:dashed;opacity:0.65"><div class="l1"><span class="ck"></span><span class="tt">Island Today tab</span></div><div class="meta"><span class="m time">2h 30m</span><span class="m">moving here</span></div></div>
+          </div>
+        </div>
+        <div class="sfoot"><span>Changes are made to your real tasks as you go.</span><span class="r"><span class="btn ghost">Back</span><span class="btn primary">Continue to timebox</span></span></div>
+      </div>
+
+      <div class="ov sheet shutdown">
+        <div class="sh">
+          <div class="buddy"><div class="ring"></div><div class="b"></div></div>
+          <div class="say"><b>Nice day. 5 done, 2h 58m in focus.</b><span>Daily shutdown · 18:00</span></div>
+          <span class="x">Esc to close</span>
+        </div>
+        <div class="steps">
+          <span class="on"><i>1</i>Review today</span>
+          <span><i>2</i>Prepare tomorrow</span>
+        </div>
+        <div class="sbody">
+          <div>
+            <h5>Here's what you did today<span>2h 58m actual</span></h5>
+            <div class="tc done"><div class="l1"><span class="ck"></span><span class="tt">Write the Plan spec</span></div><div class="meta"><span class="m">1h 42m of 1h 30m</span></div></div>
+            <div class="tc done"><div class="l1"><span class="ck"></span><span class="tt">Release notes for beta.4</span></div><div class="meta"><span class="m">51m of 45m</span></div></div>
+            <div class="tc done"><div class="l1"><span class="ck"></span><span class="tt">Review PR #25</span></div><div class="meta"><span class="m">25m of 30m</span></div></div>
+            <div class="tc done"><div class="l1"><span class="ck"></span><span class="tt"><span class="id">LUNA-31</span> Rollover tests</span></div><div class="meta"><span class="m">Claude Code · PR #27 open</span></div></div>
+            <div class="tc done"><div class="l1"><span class="ck"></span><span class="tt">Water the plants</span></div></div>
+          </div>
+          <div>
+            <h5>What you missed<span>rolls to Wednesday</span></h5>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Answer the accountant</span><span class="mv">Rolled 2×</span></div><div class="meta"><span class="m time">20m</span></div></div>
+            <div class="tc"><div class="l1"><span class="ck"></span><span class="tt">Draft the App Store screenshots</span></div><div class="meta"><span class="m time">50m</span></div></div>
+            <div style="font-size:11px;color:var(--muted);padding:4px 2px">Drag a task across if its state is wrong.</div>
+          </div>
+        </div>
+        <div class="sfoot"><span>By label: Deep work 1h 42m · Release 51m · Review 25m</span><span class="r"><span class="btn primary">Roll 2 to tomorrow</span></span></div>
+      </div>
+    </div>
+  </div>
+  </div>
+  <p class="caption" id="pcap"><b>Board.</b> On the left, Intake. In the middle, your columns: Today, Tomorrow and This week fill by date, and Review and Done are off to the right. On the right, today's timebox over the Mac's calendars. LUNA-29 has its "Waiting on you" frame because orc stopped at a QA gate. LUNA-31's agent is working, so its card shows the live band. LUNA-33's project names a folder, so its card has Start. Icons in the app are SF Symbols: <code>tray</code>, <code>timer</code>, <code>checklist</code>, <code>arrow.triangle.2.circlepath</code>, <code>flag</code>, <code>arrow.uturn.forward</code>.</p>
+</section>
+
+<section id="island">
+  <h2>In the notch</h2>
+  <p>On the island, the plan is something you glance at without opening a window. It follows <code>island-redesign.html</code>: the buddy on the rail (Ø 48 at 56, 96), the content at <code>contentLeading</code>, the Today tab at the read height (248), and capture and nudges at glance height (160).</p>
+  <div class="seg" role="group" aria-label="Island state" data-for="iwrap">
+    <button type="button" data-state="ear" aria-pressed="true">Closed: timebox rung</button>
+    <button type="button" data-state="today" aria-pressed="false">Today tab</button>
+    <button type="button" data-state="capture" aria-pressed="false">Quick capture ⌃⌥Q</button>
+    <button type="button" data-state="nudge" aria-pressed="false">Timebox nudge</button>
+  </div>
+  <div class="stage stagewrap" id="iwrap" data-state="ear">
+    <div class="screen">
+      <div class="isl ear"><div class="ibud"><div class="b"></div></div><div class="rung"><span class="pie"></span><span>Release notes · 12m</span></div></div>
+
+      <div class="isl todaytab">
+        <div class="irail"><div class="ibud lg"><div class="b"></div></div></div>
+        <div class="icon">
+          <div class="itabs"><span>Home</span><span>Sessions</span><span class="on">Today</span><span>GitHub</span><span>Focus</span><span>Chat</span></div>
+          <div class="ihd"><b>Today</b><span>4 left · 1h 40m · 2h 15m done</span><span class="meter"><i></i></span></div>
+          <div class="irow now"><span class="when">Now</span><span class="what"><b>Release notes for beta.4</b><small>in focus · 12 min left · 1/3</small></span><span class="ibtn">Done</span></div>
+          <div class="irow"><span class="when">15:00</span><span class="what"><b>Review PR #25</b><small>30m · GitHub</small></span><span class="ibtn">Focus</span></div>
+          <div class="irow"><span class="when">16:00</span><span class="what"><b>Design sync</b><small>Calendar · 30 min</small></span><span class="ibtn">Join</span></div>
+        </div>
+      </div>
+
+      <div class="isl capture">
+        <div class="irail"><div class="ibud lg"><div class="b"></div></div></div>
+        <div class="icon">
+          <div class="ifield"><span>Send the proposal <span class="tok d">tomorrow at 10am</span> <span class="tok l">#Work</span> <span class="tok e">=45m</span></span><span class="cur"></span></div>
+          <div class="ichips"><span><small>Day</small> Wed 22, 10:00</span><span><small>Label</small> Work</span><span><small>Estimate</small> 45m</span><span><small>Column</small> Intake</span></div>
+          <div class="ihint"><span><span class="ikbd">⏎</span> Add</span><span><span class="ikbd">⌘⏎</span> Add and open</span><span><span class="ikbd">Esc</span> Cancel</span><span class="r">Luna reads it on the Mac. Nothing leaves.</span></div>
+        </div>
+      </div>
+
+      <div class="isl nudge">
+        <div class="irail"><div class="ibud lg"><div class="b"></div></div></div>
+        <div class="icon">
+          <div class="ibubble">Time for Review PR #25.<small>15:00 – 15:30 · Release notes is still open, 6 min over</small></div>
+          <div class="iacts"><span class="ibtn pri">Start focus</span><span class="ibtn">Finish Release notes first</span><span class="ibtn">Move to 15:30</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption" id="icap"><b>Closed.</b> A new <code>CompactRung.timebox</code> shows the current block's name and a pie of its time. Once you start focus on the task, the focus rung takes over and shows the same name. The rung ranks below needs-you, error, limited and focus, and above working. Core Animation draws the pie, so the countdown adds nothing per frame.</p>
+</section>
+
+
+<section id="projects">
+  <h2>Projects, Start, and a ticket that talks back</h2>
+  <p>A project is a name, a prefix and a colour that any task can carry. When you give a project a folder on this Mac and pick a harness, every ticket in it gets a Start button. The folder is kept per Mac: the project syncs through iCloud, but a path on one Mac means nothing on another, so a second Mac shows Start only after you pick the folder there too.</p>
+  <div class="proj">
+    <dl class="pform">
+      <dt>Project</dt><dd><span class="pv">luna-notch</span><span class="pv">LUNA</span></dd>
+      <dt>Folder</dt><dd><span class="pv">~/Developer/tools/luna-notch</span><span class="hint">on this Mac · a git repo</span></dd>
+      <dt>Harness</dt><dd><span class="pv sel">orc flow</span><span class="hint">from the orc plugin</span></dd>
+      <dt>Agent</dt><dd><span class="pv sel">Claude Code</span><span class="pv sel">Opus 5.5</span><span class="pv sel">Ask before edits</span></dd>
+      <dt>At once</dt><dd><span class="pv">2 runs</span><span class="hint">a third Start waits its turn</span></dd>
+      <div class="sect">When the agent</div>
+      <dt>starts</dt><dd><span class="hint">keep the ticket where it is</span><span class="pv sel">Don't move</span></dd>
+      <dt>needs you</dt><dd><span class="hint">frame it "Waiting on you", tell the notch</span></dd>
+      <dt>finishes a turn</dt><dd><span class="hint">post what was done as a comment</span></dd>
+      <dt>opens a PR</dt><dd><span class="pv sel">Move to Review</span></dd>
+      <dt>PR merges</dt><dd><span class="pv sel">Move to Done</span></dd>
+    </dl>
+    <div>
+      <h3>A run, from the ticket's side</h3>
+      <ol>
+        <li><b>Start</b> is only ever your click. Luna starts the harness's agent in the folder and sends it the ticket: title, notes, subtasks as acceptance, and the ticket id. The session is an ordinary one: it shows in Sessions, in the notch, and its approvals go through <code>HookServer</code>.</li>
+        <li><b>Working.</b> The card shows the live band, and the run row says what the agent is doing.</li>
+        <li><b>Waiting on you.</b> A held approval or question, or a harness saying it waits on you, puts the frame on the ticket. You can answer from the ticket. The approval and question cards are the notch's and use the same calls, so there is no second decision path.</li>
+        <li><b>A comment.</b> At the end of each turn the ticket gets a comment saying where things stand. The harness writes it if it can. Otherwise Luna takes the agent's last reply.</li>
+        <li><b>Your reply.</b> "Send and continue" makes your comment the session's next prompt. "Comment only" keeps it on the ticket.</li>
+        <li><b>Done.</b> A merged PR, or the harness saying done, moves the ticket by the project's rules. Nothing else moves a ticket.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="harness">
+  <h2>Bring your own harness</h2>
+  <p>orc is one way to work. Someone else will have a different plugin, a team script, or plain Claude Code. Luna shouldn't know about any of them. Instead it offers one small contract with three parts, and each part is optional.</p>
+  <div class="flow">
+    <div><span class="who">harness</span><b>Recipe</b><span>A <code>luna-harness.json</code> says which agent to start and what to send it for a ticket and for your reply.</span></div>
+    <div><span class="who">Luna</span><b>Run</b><span>Luna starts Claude Code or Codex in the project's folder, with <code>LUNA_TASK</code> set and the luna mod loaded.</span></div>
+    <div><span class="who">harness</span><b>Report</b><span>The agent or the harness's own scripts call Luna's ticket tools: status, phase, a comment, a ticked subtask.</span></div>
+    <div><span class="who">Luna</span><b>Ticket</b><span>The frame, the phase, the comment thread, column moves by the project's rules.</span></div>
+    <div><span class="who">you</span><b>Reply</b><span>Your comment goes through the recipe's reply template and becomes the next prompt.</span></div>
+  </div>
+  <div class="cols">
+    <div>
+      <h3>1. The recipe</h3>
+      <p>The recipe is data, never code Luna runs. A Claude Code plugin ships it at its root, and Luna finds it by reading <code>~/.claude/plugins/installed_plugins.json</code> (read only). You can also write one in Settings → AI Tools → Harnesses. Two are built in: Claude Code and Codex, which send the ticket as written.</p>
+<pre class="code"><span class="c">// orc/luna-harness.json</span>
+{
+  <span class="k">"schema"</span>: 1,
+  <span class="k">"name"</span>: "orc flow",
+  <span class="k">"agent"</span>: "claude-code",
+  <span class="k">"needsPlugin"</span>: "orc",
+  <span class="k">"start"</span>: "/orc:flow {{task.title}}\n\n{{task.notes}}\n\nAcceptance:\n{{task.subtasks}}",
+  <span class="k">"reply"</span>: "{{comment}}",
+  <span class="k">"phases"</span>: ["triage", "rfc", "plan", "start",
+              "implement", "qa", "ship", "address", "cleanup"],
+  <span class="k">"doneWhen"</span>: "prMerged"
+}</pre>
+      <p class="caption">Placeholders are the ticket's own fields, and nothing else gets filled in. <code>phases</code> is only for the ticket's progress line ("phase 6 of 9").</p>
+    </div>
+    <div>
+      <h3>2. The report</h3>
+      <p>In a session Luna started for a ticket, the luna mod registers four more tools next to <code>notify</code>. They work only for that ticket.</p>
+      <dl class="kv">
+        <dt>task_read</dt><dd>the ticket: title, notes, subtasks, comments</dd>
+        <dt>task_comment</dt><dd>post Markdown to the thread ("where it stands")</dd>
+        <dt>task_status</dt><dd><code>working</code>, <code>waitingOnYou</code> (with a reason), <code>blocked</code> or <code>done</code>, plus an optional phase</dd>
+        <dt>task_check</dt><dd>tick a subtask</dd>
+      </dl>
+      <p>The same four go on <code>luna.sock</code> as <code>/v1/tasks/{id}/…</code> routes, so a harness's shell script or hook can report without the model, for example orc's <code>orc-state phase set</code>.</p>
+    </div>
+    <div>
+      <h3>3. With no integration</h3>
+      <p>A harness that reports nothing still gets a useful ticket, from what Luna already sees:</p>
+      <ul>
+        <li>A held approval or question puts on the frame and shows the question.</li>
+        <li>At the end of a turn, the agent's last reply is posted as the comment.</li>
+        <li>A PR on the branch (read with <code>gh</code>) shows on the ticket and follows the project's rules.</li>
+        <li>A process that exits with an error marks the run as failed, and the ticket says so.</li>
+      </ul>
+      <h3>orc, concretely</h3>
+      <p>orc already stops at every gate with a question, so its gates become "Waiting on you" on the first day. Two small changes in the orc repo go further: ship <code>luna-harness.json</code>, and have <code>orc-state</code> post the phase and the resume digest to <code>/v1/tasks</code> when <code>LUNA_TASK</code> is set. The digest's Done and Next bullets are exactly the "where it stands" comment.</p>
+    </div>
+  </div>
+  <p class="note">What a harness can never do: approve or answer anything, start another run, move a ticket to Done, or read another ticket. Those stay with your clicks and the project's rules, as MODS.md already says of every socket route. Codex gets the same tools through a small MCP helper in Luna's bundle that talks to <code>luna.sock</code>. Until that is checked against <code>codex app-server</code>, Codex runs get the no-integration behaviour only.</p>
+</section>
+
+<section id="analytics">
+  <h2>Where the time went</h2>
+  <p>A Time card in Settings → Usage, drawn with Swift Charts like the cards already there. Example week of 13–19 October.</p>
+  <div class="pane">
+    <div class="card2">
+      <h4>Time by label</h4>
+      <div class="sub2">Estimated against actual, from focus and the timer</div>
+      <svg class="chart" viewBox="0 0 560 230" role="img" aria-label="Planned and actual hours by label">
+        <line class="grid" x1="110" y1="10" x2="110" y2="200"/>
+        <line class="grid" x1="200" y1="10" x2="200" y2="200"/>
+        <line class="grid" x1="290" y1="10" x2="290" y2="200"/>
+        <line class="grid" x1="380" y1="10" x2="380" y2="200"/>
+        <line class="grid" x1="470" y1="10" x2="470" y2="200"/>
+        <text x="110" y="218" text-anchor="middle">0</text><text x="200" y="218" text-anchor="middle">3h</text><text x="290" y="218" text-anchor="middle">6h</text><text x="380" y="218" text-anchor="middle">9h</text><text x="470" y="218" text-anchor="middle">12h</text>
+        <!-- scale: 30px per hour from x=110 -->
+        <text class="lab" x="100" y="31" text-anchor="end">Deep work</text>
+        <rect x="110" y="18" width="270" height="9" rx="2" fill="none" stroke="var(--l-deep)" stroke-width="1.5"/>
+        <rect x="110" y="29" width="320" height="9" rx="2" fill="var(--l-deep)"/>
+        <text x="436" y="38">10h 40m</text>
+        <text class="lab" x="100" y="71" text-anchor="end">Release</text>
+        <rect x="110" y="58" width="90" height="9" rx="2" fill="none" stroke="var(--l-rel)" stroke-width="1.5"/>
+        <rect x="110" y="69" width="85" height="9" rx="2" fill="var(--l-rel)"/>
+        <text x="206" y="78">2h 50m</text>
+        <text class="lab" x="100" y="111" text-anchor="end">Review</text>
+        <rect x="110" y="98" width="75" height="9" rx="2" fill="none" stroke="var(--l-rev)" stroke-width="1.5"/>
+        <rect x="110" y="109" width="95" height="9" rx="2" fill="var(--l-rev)"/>
+        <text x="211" y="118">3h 10m</text>
+        <text class="lab" x="100" y="151" text-anchor="end">Personal</text>
+        <rect x="110" y="138" width="90" height="9" rx="2" fill="none" stroke="var(--l-home)" stroke-width="1.5"/>
+        <rect x="110" y="149" width="75" height="9" rx="2" fill="var(--l-home)"/>
+        <text x="206" y="158">2h 30m</text>
+        <text class="lab" x="100" y="191" text-anchor="end">Admin</text>
+        <rect x="110" y="178" width="60" height="9" rx="2" fill="none" stroke="var(--l-admin)" stroke-width="1.5"/>
+        <rect x="110" y="189" width="40" height="9" rx="2" fill="var(--l-admin)"/>
+        <text x="176" y="198">1h 20m</text>
+      </svg>
+      <div class="legend"><span><i style="border:1.5px solid var(--muted)"></i>Estimated</span><span><i style="background:var(--muted)"></i>Actual</span></div>
+    </div>
+    <div class="card2">
+      <div class="stat"><b>+19%</b><span>Deep work ran over its estimates. Review ran over by 27%.</span></div>
+      <div class="stat"><b>9 days</b><span>Average age in Intake. 1 task is older than 30 days: Buy printer ink.</span></div>
+      <div class="stat"><b>21 of 26</b><span>Planned tasks done. 5 rolled over, 2 of them twice.</span></div>
+      <div class="stat"><span>Export CSV: title, labels, day, estimate, actual, completed.</span></div>
+    </div>
+  </div>
+  <p class="caption">Label hues are a fixed categorical palette, the same for every buddy, as CLAUDE.md asks of chart series. Only the card's single-hue parts take the buddy's theme.</p>
+</section>
+
+<section id="refs">
+  <h2>References</h2>
+  <p>Ellie isn't on Mobbin, so its behaviour comes from its guide (<a href="https://guide.ellieplanner.com/features/the-calendar-kanban">Calendar Kanban</a>, <a href="https://guide.ellieplanner.com/features/the-timebox">Timebox</a>, <a href="https://guide.ellieplanner.com/features/quick-capture">Quick Capture</a>, <a href="https://guide.ellieplanner.com/features/daily-planning-shutdown-rituals">Rituals</a>, <a href="https://guide.ellieplanner.com/features/tasks/estimated-actual-time">Estimated/Actual</a>, <a href="https://guide.ellieplanner.com/features/tasks/recurring-tasks">Recurring</a>, <a href="https://guide.ellieplanner.com/features/analytics">Analytics</a>). The layout and details come from these Mobbin screens.</p>
+  <div class="refs">
+    <div class="ref"><b><a href="https://mobbin.com/screens/2fbc2645-2e16-48e4-a2d3-5152f538332c">Amie: list beside the week</a></b><p>A task list on the left and the calendar on the right. The inline todo editor carries Subtodo, a duration and Repeat chips.</p><p class="take">Chips for estimate and repeat on the card itself, edited in place.</p></div>
+    <div class="ref"><b><a href="https://mobbin.com/screens/bee84100-3923-4963-83a5-0a3b98f77ff4">Amie: a task's context menu</a></b><p>Mark as done, Move to, Set priority, Schedule, Set duration, Repeat, Set deadline, Duplicate, each with a key.</p><p class="take">The card's right-click menu, with a one-key shortcut for each item.</p></div>
+    <div class="ref"><b><a href="https://mobbin.com/screens/9d91a836-e9f9-42ee-847c-c724bfcb76a5">Trello Planner: calendar beside the board</a></b><p>Drag a board card onto a time in a planner column. The card stays on the board.</p><p class="take">Board cards can be timeboxed and still keep their status column.</p></div>
+    <div class="ref"><b><a href="https://mobbin.com/screens/98725157-dec0-46de-a5d8-3e929a80e05e">ClickUp Planner: priorities and backlog</a></b><p>Priorities, Assigned to me and the backlog stacked beside a day timeline.</p><p class="take">Board backlogs listed in the planner's sidebar.</p></div>
+    <div class="ref"><b><a href="https://mobbin.com/screens/59d06cc1-1a15-4c3c-8834-99b5962067eb">Motion: day and upcoming tasks</a></b><p>A day calendar with a "scheduled on time" list on the right, grouped by day.</p><p class="take">A one-line health check: "All tasks are scheduled on time" becomes the capacity meter.</p></div>
+    <div class="ref"><b><a href="https://mobbin.com/screens/f3c55a25-0602-4a5c-bd59-f69c38d76a1d">Superlist: Today</a></b><p>Overdue and Today sections, with a prompt to review what is due.</p><p class="take">"Rolled from Mon" shown on the card, so rollover is visible.</p></div>
+    <div class="ref"><b><a href="https://mobbin.com/screens/16726ec0-266c-48fa-8f8c-8740e16de97e">Motion: capture with due date and duration</a></b><p>One field with Due and duration pickers that fill in as you type.</p><p class="take">Parsed tokens shown as chips before saving, as Ellie's Quick Capture does.</p></div>
+    <div class="ref"><b><a href="https://mobbin.com/screens/19f0ad0a-e719-4db3-b04e-f4c7bcf5610b">Amie: AI drafts a todo</a></b><p>The assistant drafts the task (date, 30m, Repeat, list) and waits for approval.</p><p class="take">Ask, show, then do: "Plan my day" draws dashed blocks and keeps them only on ⏎.</p></div>
+    <div class="ref"><b><a href="https://mobbin.com/screens/eb1f6f40-bd78-4605-9e0b-aac96b483533">Clockwise: a focus time block</a></b><p>A focus block on the day with a clear now line through it.</p><p class="take">The now line and a tinted block for the task in focus.</p></div>
+  </div>
+</section>
+
+<section id="model">
+  <h2>How it's built</h2>
+  <div class="cols">
+    <div>
+      <h3>Records: LunaSchemaV4</h3>
+      <p>There is one board, kept in SwiftData, so it syncs through the user's iCloud like focus and desks do. Every field is optional or defaulted, nothing is unique, and the migration from V3 is lightweight.</p>
+      <dl class="kv">
+        <dt>TaskRecord</dt><dd>title, notes, columnID, projectID, number (LUNA-31), day, startAt, estimateMinutes, actualSeconds, dueAt, priority, kind, labels, subtasks, order, completedAt, rolledCount, recurrenceID, templateID, eventRef, source, harnessID, model, mode, effort, branch, pullRequest</dd>
+        <dt>ColumnRecord</dt><dd>name, symbol, order, fill (none, today, tomorrow, nextDays(n), weekday), limit, hidden, collapsed, isIntake, keepsDays</dd>
+        <dt>ProjectRecord</dt><dd>name, prefix, colorHex, nextNumber, harnessID, agent defaults, maxRuns, the move rules (on PR opened, on merged). The folder is not stored here: it goes in device-local defaults keyed by project and device</dd>
+        <dt>RunRecord</dt><dd>taskID, deviceId, sessionID, agentSessionId, harnessID, state (working, waitingOnYou, blocked, done, failed, stopped), phase, phaseLabel, totalPhases, startedAt, endedAt</dd>
+        <dt>CommentRecord</dt><dd>taskID, runID, author (you, agent, Luna), harnessName, body (Markdown), kind (summary, note, question, answer, status), at</dd>
+        <dt>Label, Recurrence, Template</dt><dd>as in the first draft. <code>FocusSessionRecord</code> gains taskID</dd>
+      </dl>
+      <p class="note">The boards from PR #11 are imported once, the way <code>LegacyImport</code> works: each board becomes a project with its folder, its columns merge into yours by name, cards become tickets, and runs and activity become runs and status comments. The JSON stays where it is as a backup.</p>
+    </div>
+    <div>
+      <h3>Services</h3>
+      <dl class="kv">
+        <dt>Board/TaskStore</dt><dd>the one place that changes a task, a column or a comment (replaces <code>BoardStore</code>)</dd>
+        <dt>BoardLogic</dt><dd>pure functions: column fill, rollover, capacity, recurrence, ordering, the move rules</dd>
+        <dt>Board/RunController</dt><dd>Start, the queue for maxRuns, the run state from <code>HookServer</code> and the session, the turn-end comment</dd>
+        <dt>Harness/HarnessCatalog</dt><dd>the built-ins, recipes from installed plugins, the user's own. Validates schema 1 and refuses unknown placeholders</dd>
+        <dt>Harness/HarnessPrompt</dt><dd>fills a recipe's template from the ticket's fields only</dd>
+        <dt>ModBridge</dt><dd>gains <code>/v1/tasks/{id}/comment</code>, <code>status</code>, <code>check</code> and <code>GET /v1/tasks/{id}</code>, each checked against the run's ticket</dd>
+        <dt>tools/plugins/luna</dt><dd>registers <code>task_read</code>, <code>task_comment</code>, <code>task_status</code> and <code>task_check</code> when <code>LUNA_TASK</code> is set. Version bump, through <code>within()</code>, fails open</dd>
+        <dt>CaptureParser, TimeboxLayout, PlanClock, PlanSay</dt><dd>as in the first draft</dd>
+      </dl>
+    </div>
+    <div>
+      <h3>Views</h3>
+      <dl class="kv">
+        <dt>Views/Board/</dt><dd>BoardView (now the one board), ColumnView, TaskCard (with the frame), IntakeColumn, TimeboxRail, TaskInspector (Task, Runs, Changes, Comments), ColumnsEditor, ProjectSheet, PlanningSheet, ShutdownSheet</dd>
+        <dt>Views/Settings/</dt><dd>Agents → Harnesses (list, details, new). Settings → Board for the optional features and the ritual times</dd>
+        <dt>Views/Island/Today/</dt><dd>the Today tab, capture and the nudge. "Waiting on you" uses the needs-you rung that the closed island already has</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="rules">
+  <h2>The rules it keeps</h2>
+  <div class="cols">
+    <div><h3>Your click, only</h3><ul><li>Start, Answer, Approve and Send and continue are each one click by you. No harness, tool or route can do any of them.</li><li>A ticket moves only by your drag or the project's rules. A harness can report done, and the project's rules decide what that means.</li><li>Luna never writes to the repository. The agent works in its folder as it does today, and the branch and PR are read with git and <code>gh</code>.</li></ul></div>
+    <div><h3>Never block Claude Code</h3><ul><li>The new tools go through <code>within()</code> and fail open: with Luna gone, a tool call returns "Luna isn't running" and the run carries on.</li><li>Each tool forwards only the fields it names. No tool output or file contents reach Luna.</li></ul></div>
+    <div><h3>No idle cost</h3><ul><li>No polling. Run state comes from session events, and the PR is read at the end of a turn, not on a timer. <code>PlanClock</code> is the only timer and fires once.</li><li>The frame is drawn once and never animates. The live band is <code>LoopLayer.orbit</code>, as it is now.</li></ul></div>
+    <div><h3>Privacy</h3><ul><li>Tickets and comments stay in the user's private iCloud database. Nothing goes to any service the user didn't set up.</li><li>"Plan my day", estimates and labels use Apple's models through <code>AssistantRouter</code>. Claude runs only when chosen. Calendar is read only.</li></ul></div>
+    <div><h3>Look and motion</h3><ul><li>Every glyph is an SF Symbol. The frame uses the approval colour, which is a state colour and the same for every buddy. The buddy's theme colours selection, Start and the primary buttons.</li><li>Moves use <code>Motion.select</code>, every site reads Reduce Motion, and <code>AgentsMotionTests</code> scans the new views.</li></ul></div>
+    <div><h3>Both builds</h3><ul><li>The board, columns, timebox, rituals and capture ship in the App Store build too. Start, harnesses and Sessions are direct build only, because the sandbox can't start other programs. There, a project's folder field explains why.</li></ul></div>
+  </div>
+</section>
+
+<section id="steps">
+  <h2>Steps, in one PR</h2>
+  <p>One PR, <code>feat(board): Luna Plan</code>, built in the order below with a commit per step and a Size-budget-override trailer. Each step leaves the suite green. orc's two changes are a separate PR in the orc repo, after this one.</p>
+  <ol class="steplist">
+    <li><div><b>Studies</b><span>Write <code>docs/design/plan/plan-page.html</code> from this plan, with the columns editor, the "Waiting on you" frame and the comment thread. Add the Today tab, capture, nudge and timebox rung to <code>island-redesign.html</code>.</span></div></li>
+    <li><div><b>Records, logic and the import</b><span>LunaSchemaV4, TaskStore, BoardLogic. Tests: migration, CloudKit shape, column fill, rollover, recurrence ids, capacity, the import from board JSON.</span></div></li>
+    <li><div><b>Your columns</b><span>The columns editor, Intake first, date columns, limits, hide and collapse.</span></div></li>
+    <li><div><b>The one board</b><span>Board · Sessions, the sidebar's views and projects, group and filter by project, drag between columns, ⌘F, the bulk bar.</span></div></li>
+    <li><div><b>The task</b><span>Inspector and card chips for estimate, actual, due, priority, labels, subtasks, repeat and notes. Right-click menu with keys. Templates.</span></div></li>
+    <li><div><b>Timebox and Today</b><span>The rail with the EventKit overlay, drag to a time, Add as task on an event, join links, Today mode.</span></div></li>
+    <li><div><b>Focus on a task</b><span><code>FocusSessionRecord.taskID</code>, actual time from focus.</span></div></li>
+    <li><div><b>Projects and Start</b><span>The project sheet with a per-Mac folder, RunController, Start and its queue, the frame, the comment thread, the turn-end comment, Send and continue, answering from the ticket through <code>HookServer</code>, the move rules.</span></div></li>
+    <li><div><b>Harness kit</b><span>HarnessCatalog and HarnessPrompt, recipes from plugins, Settings → AI Tools → Harnesses, the four mod tools with the version bump, the <code>/v1/tasks</code> routes. Tests: placeholder refusal, the tools refusing another ticket, and failing open.</span></div></li>
+    <li><div><b>The island</b><span>Today tab, <code>CompactRung.timebox</code>, Up next lines, PlanSay nudges, waiting tickets on the needs-you rung. <code>IslandLayoutTests</code> and <code>IslandTabsSnapshot</code> updated.</span></div></li>
+    <li><div><b>Quick capture</b><span>⌃⌥Q into Intake, the token chips, Add as task on a drop.</span></div></li>
+    <li><div><b>Rituals</b><span>The Daily planning and Shutdown sheets, Today's limit as the workday threshold, reminder times.</span></div></li>
+    <li><div><b>Time in Usage and the AI</b><span>The Time card, CSV export, "plan my day" and "estimate these" as Luna Actions.</span></div></li>
+    <li><div><b>Docs</b><span><code>docs/notch/HARNESS.md</code> for harness authors: the recipe, the tools, the routes, what is refused. Update the CLAUDE.md map and rules, AGENTS.md §3b, MODS.md, SPEC.</span></div></li>
+  </ol>
+</section>
+
+<section id="later">
+  <h2>Not in this PR</h2>
+  <ul>
+    <li><b>The orc side.</b> Ship <code>luna-harness.json</code> in orc, and post the phase and digest from <code>orc-state</code>. This is a PR in the orc repo.</li>
+    <li><b>Codex's ticket tools</b>, through the MCP helper, once it is checked against <code>codex app-server</code>.</li>
+    <li><b>A command harness</b> for other CLIs (aider, opencode, a team script), using the <code>/v1/tasks</code> routes. It needs its own look at what Luna may start.</li>
+    <li><b>Columns per project</b>, if one set of columns turns out to be too few.</li>
+    <li><b>Reminders import</b> and <b>timeboxes written to a "Luna" calendar</b>.</li>
+    <li><b>Not planned:</b> Notion, Todoist, Slack, Zapier, email to task.</li>
+  </ul>
+</section>
+
+<section id="decisions">
+  <h2>Decisions for you</h2>
+  <div class="dec">
+    <div class="decq"><b>1. One board</b><div class="rec">One board in Luna's window (Board · Sessions). Projects are a field on each task, and the per-project boards are imported into it.</div><div class="alt">Or: keep a board per project and add the planner beside them as a third mode.</div></div>
+    <div class="decq"><b>2. Columns</b><div class="rec">One set of columns for the whole board. Each fills by date or just holds tasks. Intake is always first.</div><div class="alt">Or: each project has its own columns, and the planner's date columns sit on top.</div></div>
+    <div class="decq"><b>3. When a turn ends and nobody asked anything</b><div class="rec">Post the comment and leave the ticket working with no frame. The frame appears only for a held approval or question, or when the harness says it waits on you.</div><div class="alt">Or: every turn's end counts as "Waiting on you", which is simpler but frames tickets whose agent has only paused.</div></div>
+    <div class="decq"><b>4. The harness contract</b><div class="rec"><code>luna-harness.json</code> found in installed Claude Code plugins or written in Settings, plus the four mod tools and the <code>/v1/tasks</code> routes.</div><div class="alt">Or: tools only, with no recipe, so each harness is started with a slash command you type into the project's start prompt.</div></div>
+    <div class="decq"><b>5. Storage and calendar</b><div class="rec">SwiftData V4 synced through iCloud, folders per Mac. Calendar read only, with timeboxes kept inside Luna.</div><div class="alt">Or: also write timeboxes to a "Luna" calendar now.</div></div>
+    <div class="decq"><b>6. Capture key, island tab, optional features</b><div class="rec">⌃⌥Q into Intake (⌃⌥N was snapping's). Today replaces the island's Calendar tab. Settings → Board turns due dates, priority, templates, rituals and AI suggestions on or off.</div><div class="alt">Or: keep Calendar and add Today as a seventh tab, with everything always on.</div></div>
+  </div>
+</section>
+
+</main>
+
+<script>
+(function () {
+  var captions = {
+    pwin: {
+      week: document.getElementById('pcap').innerHTML,
+      columns: '<b>Your columns.</b> Add, rename, reorder, hide and limit columns. Each column either fills by date (Today, Tomorrow, the next N days, a weekday) or just holds tasks. Intake is always first and can be renamed but not removed. Today\'s limit is the workday threshold that the planning ritual checks against. Columns are the same for every project. Group by project to see one project\'s tickets.',
+      waiting: '<b>Waiting on you.</b> The ticket\'s frame and the inspector\'s band use the approval colour. Inside the band is what the agent needs: here orc\'s QA gate, which arrives as an ordinary held question, so Answer goes through <code>HookServer.answerQuestion</code>. The thread holds what was done, posted by the harness or taken from the agent\'s last reply, plus your comments. Send and continue makes your reply the session\'s next prompt.',
+      today: '<b>Today.</b> Ellie\'s Focus on today mode: one column and today\'s timeline. The task being dragged shows as a dashed block at 15:30 and snaps to 15 minutes. The column\'s add field takes the same tokens as Quick Capture.',
+      task: '<b>Task open.</b> The inspector (⌘⇧I) has the timer at the top, then every field Ellie has. A personal task\'s project has no folder, so the agent section says how to get Start. Actual time comes from focus and can be edited. A recurring task asks whether a change applies to this task or to all open copies.',
+      plan: '<b>Daily planning, step 3 of 4.</b> When a day\'s estimates go past the workday threshold, the buddy asks what can wait. Each card offers a move (to Friday, to next week). Changes are made to your real tasks as you go, as in Ellie. Opens from the island at 9:00, from ⌘⇧P, or from Plan the day.',
+      shutdown: '<b>Daily shutdown.</b> What you did, with actual time and an agent\'s finished run, beside what you missed. One button rolls the missed tasks to tomorrow. Step 2 lets you pull anything else into tomorrow.'
+    },
+    iwrap: {
+      ear: document.getElementById('icap').innerHTML,
+      today: '<b>Today tab.</b> Ellie\'s focus mode in the notch: now, next and the next event, each with one action (Done, Focus, Join). It opens at read height (248) from the buddy's nudge, Up next or the timebox rung; the Calendar tab stays as it was.',
+      capture: '<b>Quick capture, ⌃⌥Q.</b> The island opens at glance height with the field focused. Tokens are tinted as you type and the chips show what Luna understood before ⏎ saves it. Keys come through <code>takeKeys</code> and go back on close.',
+      nudge: '<b>Timebox nudge.</b> At a block\'s start the buddy says it and offers three buttons. Nothing moves until you press one. It is held during focus, over an approval or question, and while another view is open, then said later. Here it says the earlier block ran over.'
+    }
+  };
+  document.querySelectorAll('.seg[data-for]').forEach(function (seg) {
+    var target = document.getElementById(seg.getAttribute('data-for'));
+    var cap = seg.getAttribute('data-for') === 'pwin' ? document.getElementById('pcap') : document.getElementById('icap');
+    seg.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      var s = b.getAttribute('data-state');
+      target.setAttribute('data-state', s);
+      seg.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var c = captions[seg.getAttribute('data-for')][s]; if (c) cap.innerHTML = c;
+    });
+  });
+})();
+</script>
+</body></html>

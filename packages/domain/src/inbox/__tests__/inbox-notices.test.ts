@@ -1,4 +1,4 @@
-// What is worth a notice, and once: the Rust board's cases (apps/board/src/notify.rs), settled over the conditions that are open instead of a screen's memory.
+// What is worth a notice, and once, settled over the conditions that are open instead of a screen's memory.
 import type { NoticeKind } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 

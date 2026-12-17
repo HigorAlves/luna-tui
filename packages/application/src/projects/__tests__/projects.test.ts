@@ -57,10 +57,10 @@ function world(paths: Record<string, string> = {}, over: { machinePolicy?: Retur
 describe("Projects", () => {
   it("lists every repository the machine knows with one planner project each, made once, and its settings imported from its luna.yaml", async () => {
     const app = checkout("policy: { qa: none }\n");
-    const w = world({ "github.com/acme/luna-tui": app, "github.com/acme/ops": checkout(null) }, { remembered: [app] });
+    const w = world({ "github.com/acme/luna": app, "github.com/acme/ops": checkout(null) }, { remembered: [app] });
     const first = await w.projects.list();
-    expect(first.map((p) => p.repo)).toEqual(["github.com/acme/luna-tui", "github.com/acme/ops"]);
-    expect(first[0]).toMatchObject({ slug: "acme/luna-tui", name: "luna-tui", prefix: "LUNATUI", hue: 0, recipeId: null, checkout: { linked: true, cloned: true }, settings: { rev: 1, source: "imported", importedAt: expect.any(String) }, problems: [], client: null });
+    expect(first.map((p) => p.repo)).toEqual(["github.com/acme/luna", "github.com/acme/ops"]);
+    expect(first[0]).toMatchObject({ slug: "acme/luna", name: "luna", prefix: "LUNA", hue: 0, recipeId: null, checkout: { linked: true, cloned: true }, settings: { rev: 1, source: "imported", importedAt: expect.any(String) }, problems: [], client: null });
     expect(first[1]).toMatchObject({ prefix: "OPS", checkout: { linked: true, cloned: false }, settings: { rev: 0, source: "none", importedAt: null } });
     const again = await w.projects.list();
     expect(again.map((p) => p.id)).toEqual(first.map((p) => p.id));

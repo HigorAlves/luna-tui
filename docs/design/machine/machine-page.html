@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luna Harness mode</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* One reading column plus full-width mock frames of the window's Harness mode; same tokens as the Agents and Board studies. */
+:root {
+  --bg: #F3F3F1; --fg: #1A1B1E; --muted: #6A6C72; --line: #DCDCD8; --sheet: #FFFFFF; --chip: #ECECE8; --pick: #1A1B1E; --onpick: #FFFFFF;
+  --win: #FAFAF9; --side: #F0F0EE; --bar: #F4F4F2; --card: #FFFFFF; --accent: #7A4FC4; --hair: #E4E4E0; --grid: #E6E6E2;
+  --good: #14C37C; --bad: #FB7570; --work: #50ABFB; --think: #B888FA; --approve: #D69715; --idle: #A0A5AC;
+  --s1: #7A4FC4; --s2: #2F9E8F; --s3: #D98A3D; --s4: #6C8EBF;
+  --display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --body: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141517; --fg: #ECECEE; --muted: #96989E; --line: #2A2C30; --sheet: #1B1C1F; --chip: #25272B; --pick: #ECECEE; --onpick: #141517;
+  --win: #1C1D21; --side: #202125; --bar: #232428; --card: #27292E; --accent: #B090F0; --hair: #2C2E33; --grid: #32343A;
+  --s1: #B090F0; --s2: #52C2B2; --s3: #EFA862; --s4: #8FAEDB; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141517; --fg: #ECECEE; --muted: #96989E; --line: #2A2C30; --sheet: #1B1C1F; --chip: #25272B; --pick: #ECECEE; --onpick: #141517;
+  --win: #1C1D21; --side: #202125; --bar: #232428; --card: #27292E; --accent: #B090F0; --hair: #2C2E33; --grid: #32343A;
+  --s1: #B090F0; --s2: #52C2B2; --s3: #EFA862; --s4: #8FAEDB; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55; padding: 40px 16px 80px; margin: 0; }
+main { max-width: 1180px; margin: 0 auto; display: grid; gap: 52px; }
+h1 { font-family: var(--display); font-size: clamp(32px, 5vw, 46px); line-height: 1.05; margin: 0 0 10px; letter-spacing: -0.015em; text-wrap: balance; }
+h2 { font-family: var(--display); font-size: 25px; line-height: 1.15; margin: 0 0 14px; text-wrap: balance; }
+h3 { font-family: var(--display); font-size: 16px; margin: 0 0 6px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+a { color: var(--accent); }
+code { font-family: var(--mono); font-size: 12.5px; background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.lede { font-size: 18px; color: var(--muted); max-width: 60ch; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 28px; }
+.refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.ref { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--sheet); }
+.ref b { display: block; font-size: 14px; margin-bottom: 2px; }
+.ref .apps { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.ref p { font-size: 13.5px; margin: 0; }
+.seg { display: inline-flex; background: var(--chip); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--fg); padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--pick); color: var(--onpick); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+
+/* Mock window */
+.frame { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--win); display: grid; grid-template-columns: 188px 1fr; min-height: 640px; }
+.side { background: var(--side); border-right: 1px solid var(--hair); padding: 14px 10px; font-size: 13px; }
+.side .t { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 2px 8px 8px; }
+.side div.i { padding: 6px 8px; border-radius: 7px; color: var(--muted); display: flex; justify-content: space-between; }
+.side div.i.on { background: var(--chip); color: var(--fg); font-weight: 600; }
+.side .foot { margin-top: 22px; padding: 8px; font-size: 12px; color: var(--muted); display: grid; gap: 6px; }
+.pane { min-width: 0; }
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 16px; background: var(--bar); border-bottom: 1px solid var(--hair); position: sticky; top: 0; }
+.band .grow { flex: 1; }
+.health { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--good); }
+.dot.amber { background: var(--approve); } .dot.red { background: var(--bad); } .dot.grey { background: var(--idle); }
+.body { padding: 16px; display: grid; gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--hair); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.card h4 { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.card h4 small { color: var(--muted); font-weight: 400; font-size: 11.5px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.tile .l { font-size: 11px; color: var(--muted); }
+.tile .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile .d { font-size: 11.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.up { color: var(--good); } .down { color: var(--bad); } .warn { color: var(--approve); }
+.tile svg { display: block; width: 100%; height: 26px; margin-top: 4px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+.legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 5px; }
+svg text { font-family: var(--body); font-size: 10.5px; fill: var(--muted); }
+.chart { position: relative; }
+.tip { position: absolute; pointer-events: none; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 11.5px; box-shadow: 0 4px 14px rgb(0 0 0 / .14); display: none; min-width: 130px; z-index: 3; }
+.tip b { display: block; margin-bottom: 3px; }
+.tip div { display: flex; justify-content: space-between; gap: 12px; }
+.row { display: grid; grid-template-columns: 96px 1fr auto; gap: 8px; align-items: center; font-size: 12px; padding: 3px 0; }
+.bar { height: 7px; border-radius: 4px; background: var(--chip); position: relative; overflow: hidden; }
+.bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; }
+.mono { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.strip { display: flex; gap: 3px; flex-wrap: wrap; }
+.strip i { width: 11px; height: 18px; border-radius: 3px; display: inline-block; }
+.btn { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); }
+.empty { text-align: center; padding: 36px 16px; color: var(--muted); font-size: 13.5px; }
+.empty b { display: block; color: var(--fg); font-size: 15px; margin-bottom: 4px; }
+.skel { background: linear-gradient(90deg, var(--chip), var(--hair), var(--chip)); background-size: 200% 100%; border-radius: 6px; height: 14px; animation: sk 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+@keyframes sk { to { background-position: -200% 0; } }
+.away { border: 1px solid var(--approve); border-radius: 10px; padding: 10px 14px; font-size: 13px; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+/* Repos */
+.split { display: grid; grid-template-columns: 1fr 300px; min-height: 560px; }
+.split > .main { padding: 16px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.insp { border-left: 1px solid var(--hair); background: var(--side); padding: 14px; display: grid; gap: 10px; align-content: start; font-size: 12.5px; }
+.insp .card { background: var(--card); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.fchip { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
+.fchip[aria-pressed="true"] { background: var(--pick); color: var(--onpick); border-color: var(--pick); }
+.repos { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.rc { background: var(--card); border: 1px solid var(--hair); border-radius: 10px; padding: 11px 12px; display: grid; gap: 7px; cursor: pointer; text-align: left; font: inherit; color: var(--fg); }
+.rc[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.rc:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rc.need { border-color: var(--approve); }
+.rc .top { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-weight: 600; font-size: 13px; }
+.badge { font-size: 11px; font-weight: 500; border-radius: 999px; padding: 1px 8px; background: var(--chip); color: var(--muted); white-space: nowrap; }
+.badge.a { background: color-mix(in srgb, var(--approve) 18%, transparent); color: var(--approve); }
+.badge.r { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.badge.g { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
+.rc .facts { display: flex; gap: 14px; font-size: 11.5px; color: var(--muted); flex-wrap: wrap; }
+.rc .facts b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rc .strip i { width: 6px; height: 12px; border-radius: 2px; }
+.tl { display: grid; gap: 0; }
+.tl div { display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; padding: 5px 0; align-items: baseline; font-size: 12px; position: relative; }
+.tl div::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--good); margin-top: 3px; }
+.tl div.r::before { background: var(--bad); } .tl div.a::before { background: var(--approve); }
+.proof .ck { display: grid; grid-template-columns: 14px 1fr 52px auto; gap: 8px; align-items: center; font-size: 12px; padding: 3px 0; }
+.proof .ck .bar { height: 5px; }
+.term { background: #15161A; color: #D8D9DE; font-family: var(--mono); font-size: 11px; border-radius: 8px; padding: 8px; margin-top: 4px; white-space: pre-wrap; }
+@media (max-width: 960px) { .split { grid-template-columns: 1fr; } .insp { border-left: 0; border-top: 1px solid var(--hair); } }
+@media (max-width: 760px) { .frame { grid-template-columns: 1fr; } .side { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">Study · Luna window · Harness mode</div>
+  <h1>Harness mode, with charts</h1>
+  <p class="lede">Today the Floor is numbers and text. This study shows the same facts as trends, so you see what changed before you read a row.</p>
+</header>
+
+<section>
+  <h2>What the references taught us</h2>
+  <div class="refs">
+    <div class="ref"><b>KPI tile with sparkline and delta</b><div class="apps">Adaline · OpenAI Platform · Cursor</div><p>One number, its change against the last period, a tiny trend. You scan five tiles in two seconds.</p></div>
+    <div class="ref"><b>One range for the whole page</b><div class="apps">Profound · Vercel · Cursor</div><p>One 7d / 30d control drives every chart. No chart has its own range.</p></div>
+    <div class="ref"><b>Spend stacked, with a budget line</b><div class="apps">OpenAI Platform · Cursor · Writer</div><p>Stack by engine. A dashed line shows the limit, so a breach is visible at once.</p></div>
+    <div class="ref"><b>Tooltip lists every series</b><div class="apps">Writer · Vercel</div><p>Hover one day, read all values for it.</p></div>
+    <div class="ref"><b>Run history as a status strip</b><div class="apps">Vercel · Databricks</div><p>One colored mark per run. A red run stands out without a table.</p></div>
+    <div class="ref"><b>Empty state with one action</b><div class="apps">PandaDoc</div><p>"No data" alone is a dead end. Say why, and offer one next step.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>The window</h2>
+  <p>Switch the state to see each case. Hover the charts. The page follows your light or dark setting.</p>
+  <p class="chips"><span class="seg" role="group" aria-label="State" id="states"></span></p>
+  <div class="frame" id="frame" style="margin-top:14px"></div>
+</section>
+
+<section>
+  <h2>Rules</h2>
+  <div class="cols">
+    <div><h3>Range and compare</h3><p>One range control in the sticky band: 7 days or 30 days. Each delta compares with the period before it.</p></div>
+    <div><h3>Color</h3><p>Series colors come from <code>ChartPalette</code> and the buddy theme. State colors keep their meaning: green done, amber needs you, red failed.</p></div>
+    <div><h3>Not only color</h3><p>A bad state also gets a label or icon. The tooltip and a one-line summary give VoiceOver the same facts.</p></div>
+    <div><h3>Four states for every card</h3><p>Loading (skeleton), empty (reason and one action), away (the existing strip, with Retry) and ready.</p></div>
+    <div><h3>Motion</h3><p>Charts draw once. Reduce Motion turns the draw off. Nothing animates while the window is hidden.</p></div>
+    <div><h3>Repos: status first</h3><p>Cards sort by what needs you, then failing, ready and idle. Filters carry counts. A card shows its status as a label and icon, never color alone. The inspector keeps today's actions: Approve, Prove, Open luna.yaml.</p></div>
+    <div><h3>Cost</h3><p>A chart redraws only when its data changes. No <code>TimelineView</code>.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Data the charts need</h2>
+  <p><code>GET /metrics</code> has only 7-day and 30-day totals. Charts need one more route in luna, built into the same branch as PR 294.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Route</th><th>Returns</th><th>Feeds</th></tr>
+    <tr><td><code>GET /metrics/series?since=30d&amp;bucket=day</code></td><td>Per day: closed, waitingOnYou, escalated, firstPass, costUsd, by repo and by engine</td><td>Tiles, sparklines, closed and spend charts</td></tr>
+    <tr><td><code>GET /metrics/series</code> (same route)</td><td>Per day and hour: stage runs started</td><td>Work-by-hour heatmap</td></tr>
+    <tr><td><code>GET /runs?limit=30&amp;repo=</code></td><td>Last runs: id, outcome, duration, cost</td><td>Run strip</td></tr>
+    <tr><td><code>GET /repos</code> (add fields)</td><td>Per repository: status, <code>queued</code>, last 24 runs (outcome only), 7-day first pass, escalated and spend</td><td>Repos cards, filters, spend chart</td></tr>
+    <tr><td><code>GET /economy/series?repo=</code></td><td>Per day: effective tokens saved, facts confirmed and contradicted</td><td>Economy charts</td></tr>
+  </table></div>
+  <p style="margin-top:12px">With an older Harness that lacks these routes, tiles keep their numbers, charts show "No history yet" and the page says to update the Harness.</p>
+</section>
+</main>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const SVG = 'http://www.w3.org/2000/svg';
+// Deterministic sample data, so the study looks the same each time.
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const REPOS = [['luna-notch','--s1'],['luna','--s2'],['site','--s3'],['other','--s4']];
+const ENGINES = [['Claude Code','--s1'],['Codex','--s2'],['Apple','--s4']];
+const days = n => Array.from({length:n}, (_, i) => { const d = new Date(2026, 11, 15 - (n - 1 - i)); return d; });
+const fmtDay = d => d.toLocaleDateString('en', {month:'short', day:'numeric'});
+const usd = v => '$' + v.toFixed(v < 10 ? 2 : 0);
+
+function build(n) {
+  seed = 7;
+  const ds = days(n);
+  return ds.map(d => {
+    const wk = d.getDay() % 6 === 0 ? .25 : 1;
+    const closed = REPOS.map((_, r) => Math.round(rnd() * (r === 0 ? 5 : 3) * wk));
+    const spend = ENGINES.map((_, e) => +(rnd() * (e === 0 ? 7 : e === 1 ? 4 : .3) * wk).toFixed(2));
+    return {d, closed, spend};
+  });
+}
+
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const el = (n, a = {}, p) => { const e = document.createElementNS(SVG, n); for (const k in a) e.setAttribute(k, a[k]); p && p.appendChild(e); return e; };
+
+/* Stacked columns with hover tooltip and optional dashed line. */
+function stacked(host, data, series, {line, label, fmt}) {
+  const W = 560, H = 190, L = 34, B = 20, T = 8, R = 6;
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': label});
+  const tot = data.map(r => r.v.reduce((a, b) => a + b, 0));
+  const max = Math.max(...tot, line || 0) * 1.12 || 1;
+  const y = v => T + (H - T - B) * (1 - v / max);
+  for (let i = 0; i <= 3; i++) {
+    const v = max * i / 3; el('line', {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: css('--grid')}, svg);
+    el('text', {x: L - 5, y: y(v) + 3, 'text-anchor': 'end'}, svg).textContent = fmt(v);
+  }
+  const bw = (W - L - R) / data.length;
+  data.forEach((r, i) => {
+    let acc = 0;
+    r.v.forEach((v, s) => { if (!v) return; el('rect', {x: L + i * bw + bw * .16, width: bw * .68, y: y(acc + v), height: y(acc) - y(acc + v), fill: css(series[s][1]), rx: 1.5}, svg); acc += v; });
+    if (i % Math.ceil(data.length / 7) === 0) el('text', {x: L + i * bw + bw / 2, y: H - 5, 'text-anchor': 'middle'}, svg).textContent = fmtDay(r.d);
+  });
+  if (line) { el('line', {x1: L, x2: W - R, y1: y(line), y2: y(line), stroke: css('--bad'), 'stroke-dasharray': '4 3'}, svg); el('text', {x: W - R, y: y(line) - 4, 'text-anchor': 'end', fill: css('--bad')}, svg).textContent = 'Daily limit ' + fmt(line); }
+  const tip = document.createElement('div'); tip.className = 'tip';
+  const wrap = document.createElement('div'); wrap.className = 'chart'; wrap.append(svg, tip); host.append(wrap);
+  svg.addEventListener('pointermove', e => {
+    const box = svg.getBoundingClientRect(); const x = (e.clientX - box.left) / box.width * W;
+    const i = Math.max(0, Math.min(data.length - 1, Math.floor((x - L) / bw))); const r = data[i];
+    tip.innerHTML = `<b>${fmtDay(r.d)}</b>` + r.v.map((v, s) => `<div><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(${series[s][1]});margin-right:5px"></i>${series[s][0]}</span><span>${fmt(v)}</span></div>`).join('') + `<div><b>Total</b><b>${fmt(tot[i])}</b></div>`;
+    tip.style.display = 'block'; const tx = (L + i * bw) / W * box.width; tip.style.left = Math.min(tx + 14, box.width - 150) + 'px'; tip.style.top = '4px';
+  });
+  svg.addEventListener('pointerleave', () => tip.style.display = 'none');
+  const lg = document.createElement('div'); lg.className = 'legend'; lg.innerHTML = series.map(s => `<span><i style="background:var(${s[1]})"></i>${s[0]}</span>`).join(''); host.append(lg);
+}
+
+function spark(vals, color) {
+  const W = 120, H = 26, max = Math.max(...vals, 1), min = Math.min(...vals);
+  const pts = vals.map((v, i) => [i / (vals.length - 1) * W, H - 3 - (v - min) / ((max - min) || 1) * (H - 6)]);
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true'});
+  el('path', {d: 'M' + pts.map(p => p.join(',')).join('L') + `L${W},${H}L0,${H}Z`, fill: css(color), opacity: .13}, svg);
+  el('path', {d: 'M' + pts.map(p => p.join(',')).join('L'), fill: 'none', stroke: css(color), 'stroke-width': 1.6, 'stroke-linejoin': 'round'}, svg);
+  return svg;
+}
+
+function tile(host, l, v, delta, good, vals, color = '--s1') {
+  const t = document.createElement('div'); t.className = 'card tile';
+  const cls = good === null ? '' : good ? 'up' : 'down'; const arrow = delta === 0 ? '' : delta > 0 ? '▲' : '▼';
+  t.innerHTML = `<div class="l">${l}</div><div class="v">${v}</div><div class="d"><span class="${cls}">${arrow} ${Math.abs(delta)}%</span> vs previous</div>`;
+  t.append(spark(vals, color)); host.append(t);
+}
+
+function heat(host) {
+  seed = 3; const W = 560, H = 120, L = 28, cw = (W - L) / 24, ch = 14;
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'Work by weekday and hour'});
+  ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach((d, r) => {
+    el('text', {x: 0, y: r * 16 + 12}, svg).textContent = d;
+    for (let h = 0; h < 24; h++) { const base = r > 4 ? .1 : (h > 8 && h < 19 ? .8 : .15); const v = rnd() * base;
+      el('rect', {x: L + h * cw + 1, y: r * 16, width: cw - 2, height: ch, rx: 2, fill: css('--s1'), opacity: .08 + v * .9}, svg); }
+  }); host.append(svg);
+}
+
+function card(title, small, cls = '') { const c = document.createElement('div'); c.className = 'card ' + cls; c.innerHTML = `<h4>${title}<small>${small || ''}</small></h4>`; return c; }
+
+const SIDE = ['Floor','Backlog','Tickets','Compliance','Economy','Repos','Design report'];
+function shell(active, content, away) {
+  const f = $('#frame'); f.innerHTML = '';
+  const side = document.createElement('nav'); side.className = 'side';
+  side.innerHTML = `<div class="t">Harness</div>` + SIDE.map(s => `<div class="i ${s === active ? 'on' : ''}">${s}${s === 'Backlog' ? '<span class="mono">12</span>' : s === 'Compliance' ? '<span class="mono">3</span>' : ''}</div>`).join('')
+    + `<div class="foot"><span><i class="dot ${away ? 'red' : ''}"></i> ${away ? 'Not reachable' : 'Connected'}</span><span class="mono">127.0.0.1:4318</span></div>`;
+  const pane = document.createElement('div'); pane.className = 'pane'; f.append(side, pane); content(pane);
+}
+function band(pane, range, health) {
+  const b = document.createElement('div'); b.className = 'band';
+  b.innerHTML = `<span class="seg" role="group" aria-label="Range"><button aria-pressed="${range === 7}">7 days</button><button aria-pressed="${range === 30}">30 days</button></span>
+    <span class="health"><i class="dot ${health[0]}"></i>${health[1]}</span><span class="grow"></span><button class="btn">Copy as CSV</button><button class="btn">Refresh</button>`;
+  b.querySelectorAll('.seg button').forEach((x, i) => x.onclick = () => { R = i ? 30 : 7; render(); });
+  pane.append(b);
+}
+
+let R = 7, STATE = 'floor';
+function floor(pane) {
+  band(pane, R, ['', '2 of 3 slots busy · takes work']);
+  const body = document.createElement('div'); body.className = 'body'; pane.append(body);
+  const data = build(R);
+  const tiles = document.createElement('div'); tiles.className = 'tiles'; body.append(tiles);
+  const closed = data.map(r => r.closed.reduce((a, b) => a + b, 0)), spend = data.map(r => r.spend.reduce((a, b) => a + b, 0));
+  tile(tiles, 'Closed', closed.reduce((a, b) => a + b, 0), 18, true, closed);
+  tile(tiles, 'Needs you', 4, 33, false, [1,2,1,3,2,4,4], '--approve');
+  tile(tiles, 'Cycle time', '3h 12m', -9, true, [5,4,5,4,3,4,3], '--s2');
+  tile(tiles, 'Escalated', '11%', 3, false, [8,9,7,10,12,11,11], '--bad');
+  tile(tiles, 'Spent', usd(spend.reduce((a, b) => a + b, 0)), 12, null, spend, '--s3');
+  const g = document.createElement('div'); g.className = 'grid2'; body.append(g);
+  const c1 = card('Closed per day', 'by repository'); stacked(c1, data.map(r => ({d: r.d, v: r.closed})), REPOS, {label: 'Closed tickets per day by repository', fmt: v => Math.round(v)}); g.append(c1);
+  const c2 = card('Spend per day', 'by engine'); stacked(c2, data.map(r => ({d: r.d, v: r.spend})), ENGINES, {line: 14, label: 'Spend per day by engine with daily limit', fmt: usd}); g.append(c2);
+  const g3 = document.createElement('div'); g3.className = 'grid3'; body.append(g3);
+  const st = card('By stage', 'median · p90'); [['Plan',22,41],['Build',71,100],['Review',38,66],['Ship',9,17]].forEach(([n, m, p]) => {
+    st.insertAdjacentHTML('beforeend', `<div class="row"><span>${n}</span><span class="bar"><i style="width:${m}%;background:var(--s1)"></i><i style="left:${p}%;width:2px;border-radius:0;background:var(--fg);opacity:.55"></i></span><span class="mono">${m * 3} m</span></div>`); }); g3.append(st);
+  const fp = card('First pass and escalated', 'by repository'); REPOS.slice(0, 3).forEach(([n, c], i) => {
+    const a = [78, 64, 90][i], b = [11, 24, 4][i];
+    fp.insertAdjacentHTML('beforeend', `<div class="row"><span>${n}</span><span class="bar"><i style="width:${a}%;background:var(--good)"></i></span><span class="mono">${a}% · <span class="${b > 20 ? 'down' : ''}">${b}% esc.${b > 20 ? ' ⚠' : ''}</span></span></div>`); }); g3.append(fp);
+  const hm = card('When work runs', 'weekday × hour'); heat(hm); g3.append(hm);
+  const runs = card('Recent runs', 'last 30 · newest right'); const strip = document.createElement('div'); strip.className = 'strip'; seed = 11;
+  for (let i = 0; i < 30; i++) { const v = rnd(); const c = v < .08 ? '--bad' : v < .2 ? '--approve' : '--good'; strip.insertAdjacentHTML('beforeend', `<i title="Run ${i + 1}" style="background:var(${c})"></i>`); }
+  runs.append(strip); runs.insertAdjacentHTML('beforeend', `<div class="legend"><span><i style="background:var(--good)"></i>Passed</span><span><i style="background:var(--approve)"></i>Needed you</span><span><i style="background:var(--bad)"></i>Failed</span></div>`); body.append(runs);
+}
+function economy(pane) {
+  band(pane, R, ['', 'Learning on · luna-notch']);
+  const body = document.createElement('div'); body.className = 'body'; pane.append(body);
+  const tiles = document.createElement('div'); tiles.className = 'tiles'; body.append(tiles);
+  tile(tiles, 'Tokens saved', '1.8M', 22, true, [2,3,3,5,6,6,8], '--s2'); tile(tiles, 'Active facts', '38', 6, true, [30,31,33,34,36,37,38]); tile(tiles, 'Contradicted', '5', -17, true, [9,8,8,6,6,5,5], '--bad'); tile(tiles, 'Proposals', '2', 0, null, [1,2,2,2,2,2,2], '--approve');
+  const g = document.createElement('div'); g.className = 'grid2'; body.append(g);
+  const d = card('Effective tokens', 'stages vs overhead'); d.insertAdjacentHTML('beforeend', `<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 42 42" width="130" height="130" role="img" aria-label="Stages 72 percent, overhead 28 percent"><circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--chip)" stroke-width="6"/><circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--s1)" stroke-width="6" stroke-dasharray="72 28" transform="rotate(-90 21 21)"/><text x="21" y="22.5" text-anchor="middle" style="font-size:7px;fill:var(--fg);font-weight:600">72%</text></svg><div class="legend" style="display:grid;margin:0"><span><i style="background:var(--s1)"></i>Stages 4.1M</span><span><i style="background:var(--chip)"></i>Overhead 1.6M · 28%</span></div></div>`); g.append(d);
+  const sv = card('Saved per day', 'tokens'); stacked(sv, build(R).map(r => ({d: r.d, v: [r.closed[0] * 40, r.closed[1] * 22]})), [['Masked tools','--s1'],['Learned facts','--s2']], {label: 'Tokens saved per day', fmt: v => Math.round(v) + 'k'}); g.append(sv);
+  const fa = card('Facts', 'confirmed vs contradicted'); [['Build starts with pnpm',9,0],['Tests live in LunaTests',7,1],['Skip lint on docs',2,4]].forEach(([n, a, b]) => fa.insertAdjacentHTML('beforeend', `<div class="row" style="grid-template-columns:170px 1fr auto"><span>${n}</span><span class="bar"><i style="width:${a * 9}%;background:var(--good)"></i></span><span class="mono">${a} ✓ · <span class="${b > 2 ? 'down' : ''}">${b} ✗</span></span></div>`)); body.append(fa);
+  const ev = card('Envelopes', 'monthly'); [['Build',61],['Review',84],['Plan',23]].forEach(([n, p]) => ev.insertAdjacentHTML('beforeend', `<div class="row"><span>${n}</span><span class="bar"><i style="width:${p}%;background:var(${p >= 80 ? '--approve' : '--s1'})"></i></span><span class="mono ${p >= 80 ? 'warn' : ''}">${p}%${p >= 80 ? ' · near cap' : ''}</span></div>`)); body.append(ev);
+}
+function loading(pane) {
+  band(pane, R, ['grey', 'Reading…']); const body = document.createElement('div'); body.className = 'body'; pane.append(body);
+  body.innerHTML = `<div class="tiles">${'<div class="card"><div class="skel" style="width:50%"></div><div class="skel" style="height:22px;width:70%;margin:8px 0"></div><div class="skel" style="width:40%"></div></div>'.repeat(5)}</div><div class="grid2">${'<div class="card"><div class="skel" style="width:35%"></div><div class="skel" style="height:140px;margin-top:10px"></div></div>'.repeat(2)}</div>`;
+}
+function empty(pane) {
+  band(pane, R, ['', 'Connected · no history yet']); const body = document.createElement('div'); body.className = 'body'; pane.append(body);
+  body.innerHTML = `<div class="tiles">${['Closed','Needs you','Cycle time','Escalated','Spent'].map(l => `<div class="card tile"><div class="l">${l}</div><div class="v">—</div><div class="d">No runs yet</div></div>`).join('')}</div>
+  <div class="card"><div class="empty"><b>No runs in the last ${R} days</b>Charts appear after the Harness finishes its first ticket. Start one from the Backlog, or import past runs.<br><br><button class="btn">Open Backlog</button> <button class="btn">Import past runs</button></div></div>`;
+}
+function away(pane) {
+  const b = document.createElement('div'); b.className = 'body'; pane.append(b);
+  b.innerHTML = `<div class="away"><span><i class="dot red"></i> <b>The Harness doesn't answer.</b> Showing what Luna read 4 minutes ago. Nothing is hidden or guessed.</span><span><button class="btn">Retry</button> <button class="btn">Open Settings</button></span></div>`;
+  const t = document.createElement('div'); t.className = 'tiles'; b.append(t); tile(t, 'Closed', 31, 18, true, [3,4,5,4,6,5,4]); tile(t, 'Needs you', 4, 33, false, [1,2,1,3,2,4,4], '--approve'); tile(t, 'Spent', '$38', 12, null, [4,5,6,5,7,6,5], '--s3');
+  b.querySelectorAll('.tile').forEach(x => x.style.opacity = .6);
+}
+let FILTER = 'all', PICK = 'luna';
+const REPO_DATA = [
+  {n: 'luna', st: 'need', img: 'Base image waits for you', graph: '2 commits behind', runs: 14, pass: 64, esc: 24, spent: 31.4, q: 3},
+  {n: 'luna-notch', st: 'ok', img: 'Built 2 h ago', graph: 'Current', runs: 22, pass: 78, esc: 11, spent: 46.2, q: 1},
+  {n: 'site', st: 'ok', img: 'Built yesterday', graph: 'Current', runs: 6, pass: 90, esc: 4, spent: 6.1, q: 0},
+  {n: 'infra-notes', st: 'fail', img: 'Build failed 3 h ago', graph: 'Not built', runs: 2, pass: 40, esc: 50, spent: 1.9, q: 0},
+  {n: 'sandbox', st: 'idle', img: 'No run in 30 days', graph: 'Off', runs: 0, pass: 0, esc: 0, spent: 0, q: 0},
+];
+function repos(pane) {
+  band(pane, R, ['amber', '1 base image waits for you · 1 failing']);
+  const sp = document.createElement('div'); sp.className = 'split'; pane.append(sp);
+  const main = document.createElement('div'); main.className = 'main'; sp.append(main);
+  const counts = {all: 5, need: 1, fail: 1, ok: 2, idle: 1};
+  const names = {all: 'All', need: 'Needs you', fail: 'Failing', ok: 'Ready', idle: 'Idle'};
+  main.insertAdjacentHTML('beforeend', `<div class="filters" role="group" aria-label="Filter">${Object.keys(names).map(k => `<button class="fchip" data-k="${k}" aria-pressed="${k === FILTER}">${names[k]} · ${counts[k]}</button>`).join('')}<span style="flex:1"></span><button class="btn">Add repository…</button></div>`);
+  main.querySelectorAll('.fchip').forEach(b => b.onclick = () => { FILTER = b.dataset.k; render(); });
+  const tot = card('Spend by repository', R + ' days'); const mx = Math.max(...REPO_DATA.map(r => r.spent));
+  REPO_DATA.filter(r => r.spent).forEach((r, i) => tot.insertAdjacentHTML('beforeend', `<div class="row"><span>${r.n}</span><span class="bar"><i style="width:${r.spent / mx * 100}%;background:var(--s${i % 4 + 1})"></i></span><span class="mono">${usd(r.spent)}</span></div>`));
+  main.append(tot);
+  const grid = document.createElement('div'); grid.className = 'repos'; main.append(grid);
+  const order = {need: 0, fail: 1, ok: 2, idle: 3};
+  REPO_DATA.filter(r => FILTER === 'all' || r.st === FILTER).sort((a, b) => order[a.st] - order[b.st]).forEach((r, k) => {
+    seed = 40 + k * 5; const strip = Array.from({length: 24}, () => { const v = rnd(); const t = r.st === 'idle' ? '--idle' : v < (r.esc / 100) ? '--bad' : v < .25 ? '--approve' : '--good'; return `<i style="background:var(${t});opacity:${r.st === 'idle' ? .3 : 1}"></i>`; }).join('');
+    const badge = {need: '<span class="badge a">⚠ Needs you</span>', fail: '<span class="badge r">✕ Failing</span>', ok: '<span class="badge g">✓ Ready</span>', idle: '<span class="badge">Idle</span>'}[r.st];
+    const b = document.createElement('button'); b.className = 'rc' + (r.st === 'need' ? ' need' : ''); b.setAttribute('aria-pressed', r.n === PICK);
+    b.innerHTML = `<div class="top"><span>${r.n}</span>${badge}</div><div class="mono">${r.img} · graph ${r.graph.toLowerCase()}</div><div class="strip" aria-label="Last 24 runs">${strip}</div><div class="facts"><span><b>${r.runs}</b> runs</span><span><b>${r.pass}%</b> first pass</span><span><b>${usd(r.spent)}</b></span>${r.q ? `<span><b>${r.q}</b> queued</span>` : ''}</div>`;
+    b.onclick = () => { PICK = r.n; render(); }; grid.append(b);
+  });
+  if (!grid.children.length) grid.innerHTML = `<div class="card" style="grid-column:1/-1"><div class="empty"><b>No repository matches</b>Clear the filter to see all five.<br><br><button class="btn" id="clr">Show all</button></div></div>`;
+  const clr = grid.querySelector('#clr'); if (clr) clr.onclick = () => { FILTER = 'all'; render(); };
+
+  const insp = document.createElement('aside'); insp.className = 'insp'; sp.append(insp);
+  const r = REPO_DATA.find(x => x.n === PICK) || REPO_DATA[0];
+  insp.innerHTML = `<div><div class="mono" style="margin-bottom:2px">Repository</div><div style="font-size:15px;font-weight:600">${r.n}</div></div>`;
+  if (r.st === 'need') insp.insertAdjacentHTML('beforeend', `<div class="card" style="border:1.5px solid var(--approve)"><b>Base image waits for you</b><div class="term">node:22-bookworm@sha256:9c1e…</div><p style="margin:8px 0;font-size:12px">It runs with the stage's credential. Until you approve, it runs on the Harness's own image.</p><button class="btn" style="background:var(--pick);color:var(--onpick)">Approve…</button> <button class="btn">Not now</button></div>`);
+  insp.insertAdjacentHTML('beforeend', `<div class="card"><h4>Health <small>last 7 days</small></h4><div class="tl"><div class="${r.st === 'fail' ? 'r' : r.st === 'need' ? 'a' : ''}"><span>Image</span><span class="mono">${r.img}</span></div><div><span>Graph</span><span class="mono">${r.graph}</span></div><div><span>Policy</span><span class="mono">2 bounds</span></div></div></div>`);
+  insp.insertAdjacentHTML('beforeend', `<div class="card proof"><h4>luna.yaml proof <small><span class="badge g">✓ Proved · 2 m ago</span></small></h4>
+    ${[['lint', 21, 'ok'], ['test', 78, 'ok'], ['build', 54, 'ok'], ['e2e', 100, 'fail']].map(([n, w, s]) => `<div class="ck"><span class="${s === 'ok' ? 'up' : 'down'}" aria-label="${s === 'ok' ? 'passed' : 'failed'}">${s === 'ok' ? '✓' : '✕'}</span><span>${n}</span><span class="bar"><i style="width:${w}%;background:var(${s === 'ok' ? '--good' : '--bad'})"></i></span><span class="mono">${Math.round(w * .6)} s</span></div>`).join('')}
+    <div class="term">e2e  ✕ timeout after 60 s\n     waiting for http://localhost:3000</div><div style="margin-top:8px"><button class="btn">Prove again</button> <button class="btn">Open luna.yaml</button></div></div>`);
+}
+const STATES = {floor: ['Floor', p => floor(p), 'Floor'], repos: ['Repos', p => repos(p), 'Repos'], economy: ['Economy', p => economy(p), 'Economy'], loading: ['Loading', p => loading(p), 'Floor'], empty: ['Empty', p => empty(p), 'Floor'], away: ['Harness away', p => away(p), 'Floor']};
+function render() {
+  $('#states').innerHTML = Object.entries(STATES).map(([k, v]) => `<button aria-pressed="${k === STATE}" data-k="${k}">${v[0]}</button>`).join('');
+  $('#states').querySelectorAll('button').forEach(b => b.onclick = () => { STATE = b.dataset.k; render(); });
+  const [, fn, active] = STATES[STATE]; shell(active, fn, STATE === 'away');
+}
+render();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+</script>
+</body>
+</html>

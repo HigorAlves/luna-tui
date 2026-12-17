@@ -26,7 +26,6 @@ import { type Credentials } from "@hardness/application/shared";
 import { TransitionError } from "@hardness/domain/tasks";
 import { type RepoSignals, noRepoSignals } from "@hardness/application/projects";
 import { type ConfigProofs, ConfigProofError } from "@hardness/application/projects";
-import type { Watcher } from "@hardness/application/shared";
 import { ApproverRequiredError, ConfigRebuildError, CoverageGapsError, RerouteChoiceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoGateToHoldError, MergeError, DedupAnswerError, UnknownRepositoryError, NoCasesToEditError, NoContextGateError, NoPlanToEditError, NoQuestionsToPostError, NotRestorableError, NotWatchingError, OutsideApproverRequiredError, PlanApprovedError, type Pipeline, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, ReviewEditError, StaleGateError, RepoPathLockedError, SplitAutoApprovalError, SplitChangedError, SplitNotValidError, SameApproverError, SourceImmutableError, StageStartedError, TaskBusyError, TaskNotFoundError, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "@hardness/application/pipeline";
 import { NoFileError, NoWorktreeError } from "@adapters/git/diff.ts";
 import { ForkError, NoCheckoutError, OwnPrError, PrBusyError } from "@hardness/application/github";
@@ -61,7 +60,7 @@ export type { ApiAccess } from "./access.ts";
 
 /** What `GET /docs` says above the routes. */
 const OPENAPI_DESCRIPTION = [
-  "The machine's HTTP API: what the Luna TUI board, Luna Notch and scripts call. Every route but `/openapi.json` and `/docs` needs the machine's token: press **Authorize** and paste it (`MACHINE_API_TOKEN`, else `~/.config/hardness/machine-api-token`).",
+  "The machine's HTTP API: what Luna, the macOS app, and scripts call. Every route but `/openapi.json` and `/docs` needs the machine's token: press **Authorize** and paste it (`MACHINE_API_TOKEN`, else `~/.config/hardness/machine-api-token`).",
   "",
   "Live updates come from `GET /events` (Server-Sent Events). Errors are `{ error, message }` with a stable `error` code.",
 ].join("\n");
@@ -83,8 +82,6 @@ export interface AppDeps {
   tickets?: TicketMachine;
   /** The manager's drafts (RFC 0008): the store, the publisher an approve goes through, the monthly evidence job, the quarterly access review, the incidents and the `owner/name` of every repo the machine knows. Without it the `/compliance` routes answer 503. */
   compliance?: { drafts: ComplianceDrafts; publisher: CompliancePublisher; evidence: Pick<ChangeEvidence, "buildMonth">; repos: () => Promise<string[]>; access?: Pick<AccessReview, "orgs" | "buildQuarter">; incidents: Pick<IncidentJob, "list">; vulns?: Pick<Vulns, "list">; releaseNotes?: Pick<ReleaseNotes, "draft">; questionnaires?: Pick<Questionnaires, "rerun">; status?: Pick<StatusReport, "build"> };
-  /** Closes a task's herdr watch tab when it is deleted; closing it on `closed` is main.ts's job. */
-  watcher?: Watcher;
   /** Enables `POST /dev/stubs` when the stub stages are in use. */
   stubs?: StubStages;
   /** The PR inbox's poller; without it the `/github/*` routes are absent. */
@@ -152,7 +149,7 @@ export interface AppDeps {
   areas?: readonly Area[];
 }
 
-export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, screen, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, engineRelay = true, tracing, mcp, policies, qaImage = false, areas = [], about, notes, idempotency, resolveRepo }: AppDeps): Hono {
+export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, screen, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, engineRelay = true, tracing, mcp, policies, qaImage = false, areas = [], about, notes, idempotency, resolveRepo }: AppDeps): Hono {
   const app = createOpenApiRouter();
   // In the machine's tests every answer is held to the document (openapi/conformance.ts); first, so it sees the door's answers too.
   if (conformanceOn()) app.use(responseConformance(app, (violation) => violations.push(violation)));
@@ -280,7 +277,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
   });
 
   const livePr = new LivePr(prDesk ? { facts: (repo, number) => prDesk.light(repo, number), lookup: (repo, branch) => prDesk.lookup(repo, branch) } : undefined);
-  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, screen, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, engineRelay, tracing, mcp, policies, qaImage, about, notes, idempotency, resolveRepo, serialize, livePr };
+  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, screen, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, engineRelay, tracing, mcp, policies, qaImage, about, notes, idempotency, resolveRepo, serialize, livePr };
   for (const routes of CORE_ROUTES) app.route("/", routes(deps));
   for (const area of areas) if (area.routes) app.route("/", area.routes);
 

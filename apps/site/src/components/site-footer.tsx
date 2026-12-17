@@ -11,7 +11,7 @@ export function SiteFooter() {
         <div>
           <span className="inline-flex items-center gap-2 font-semibold tracking-tight">
             <Mark size={24} className="size-6" />
-            <span>Luna TUI</span>
+            <span>Luna</span>
           </span>
           <p className="mt-3 font-mono text-xs text-muted-foreground">{footer.tagline}</p>
         </div>

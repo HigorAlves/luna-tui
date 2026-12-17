@@ -1,4 +1,4 @@
-// Luna TUI mark: Luna's Eclipse with "Prompt" eyes, on Apple's 1024 icon grid.
+// Luna mark: Luna's Eclipse with "Prompt" eyes, on Apple's 1024 icon grid.
 // One builder shared by the exporter, the study page and the site codegen.
 
 const TILE = 824 // superellipse tile edge, centred at 512

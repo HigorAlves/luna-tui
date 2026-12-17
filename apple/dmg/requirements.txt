@@ -1,0 +1,13 @@
+# dmgbuild, which lays out Luna's DMG (apple/dmg/dmg-settings.py), and its two
+# dependencies: pinned by version and by the hash of each wheel, so the build
+# runs exactly this code. Pure Python, wheels only. Installed by CI's "Install
+# dmgbuild" step and by hand (docs/notch/RELEASING.md):
+#   python3 -m venv apple/.build/dmgbuild
+#   apple/.build/dmgbuild/bin/pip install --require-hashes --only-binary :all: --no-deps -r apple/dmg/requirements.txt
+# Bumping one: pip download --only-binary :all: --no-deps <name>==<version>, then pip hash the wheel.
+dmgbuild==1.6.7 \
+    --hash=sha256:37ee5771c377beb3203d9164aae8046ffed8531c06edf9227f5788b3c599b1bf
+ds_store==1.3.3 \
+    --hash=sha256:b92a371efbf1b4ccce2a04d1ed13fceacc4736c81ba09cf5aefb74c088160a35
+mac_alias==2.2.3 \
+    --hash=sha256:7362b521d2132ef92f606a37abfed5fcd849ceb2f28b6f9743e014b02af92f0d

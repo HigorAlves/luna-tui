@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { GateAuto } from "../card/gates.ts";
 
-/** What a person does about an item, in the order a client shows it. The first four are a ticket's (the Rust board's `Split`). */
+/** What a person does about an item, in the order a client shows it. The first four are a ticket's. */
 export const InboxSplit = z.enum(["approve", "review", "failed", "stale", "reply", "decide", "pr", "machine"]);
 export type InboxSplit = z.infer<typeof InboxSplit>;
 

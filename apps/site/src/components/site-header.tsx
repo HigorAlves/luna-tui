@@ -30,10 +30,10 @@ export function SiteHeader() {
       )}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
-        <Link aria-label="Luna TUI, home" href="/" className="-m-1 rounded-md p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <Link aria-label="Luna, home" href="/" className="-m-1 rounded-md p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <span className="inline-flex items-center gap-2 font-semibold tracking-tight">
             <Mark size={24} className="size-6" />
-            <span>Luna TUI</span>
+            <span>Luna</span>
           </span>
         </Link>
         <nav aria-label="Main" className="hidden xl:block">

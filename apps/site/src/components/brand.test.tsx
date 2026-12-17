@@ -24,7 +24,7 @@ describe("brand", () => {
   })
   it("Wordmark pairs the mark with the name", () => {
     const { container } = render(<Wordmark />)
-    expect(container.textContent).toBe("Luna TUI")
+    expect(container.textContent).toBe("Luna")
     expect(container.querySelector("svg")).not.toBeNull()
   })
 })

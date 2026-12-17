@@ -1,7 +1,7 @@
-// What needs a person, and why: the Rust board's rules (apps/board/src/{model.rs look_at, inbox.rs, digest.rs}), which the machine now keeps for every
-// client, with what waits beside the tickets: PRs, Slack, drafts, and what the machine itself waits for. Pure: no clock, no database, no model.
+// What needs a person, and why: rules the machine keeps for every client, with what waits beside the tickets: PRs, Slack,
+// drafts, and what the machine itself waits for. Pure: no clock, no database, no model.
 //
-// Where it differs from the board, on purpose:
+// On purpose:
 // - Stale counts from the last event of the ticket, not from `updated_at`, which any edit moves.
 // - A state that holds a stage or a gate (`awaiting_ship`, `reviewing_memory`) is in a split only while its gate is open, and a ship watch is idle.
 import { GateAuto, type DigestGroup, type InboxAction, type InboxCounts, type InboxItem, InboxSplit, type PrSplit, type PullRequest, RUN_OR_GATE, type SlackItem, type Task, isTerminal } from "@hardness/contracts";
@@ -133,7 +133,7 @@ export function statusLabel(task: TicketFacts["task"]): string {
   return STATUS[state] ?? state;
 }
 
-/** The gates a plain yes answers, so several may be answered together (the board's `committing_kind`): a plan, a split, a ship, a release, a design. */
+/** The gates a plain yes answers, so several may be answered together: a plan, a split, a ship, a release, a design. */
 export function togetherGate(task: TicketFacts["task"]): boolean {
   if (!task.waitingOnYou) return false;
   if (task.state === "awaiting_approval") return task.gate?.requested.outcome === undefined || task.gate.requested.outcome === "split";
@@ -209,7 +209,7 @@ function prEntry(pr: PullRequest): InboxEntry | null {
 export const slackNeedsYou = (item: SlackItem): boolean => item.split === "needs_reply" || item.split === "decide";
 const channelLabel = ({ channel }: SlackItem): string => (channel.kind === "dm" ? "dm" : channel.kind === "mpim" ? "group dm" : `#${channel.name}`);
 
-/** Why a key is off for this item, as the machine would refuse it (the board's `blocker`). */
+/** Why a key is off for this item, as the machine would refuse it. */
 function slackActions(item: SlackItem): InboxAction[] {
   const priority = item.triage?.priority ?? null;
   const step = (edge: string) => (priority === null ? "not triaged yet" : priority === edge ? `already ${edge}` : null);

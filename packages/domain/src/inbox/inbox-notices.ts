@@ -1,6 +1,6 @@
 // What is worth telling a person, and once. A condition is something a ticket, a PR or a Slack item is in (it needs you, it is overdue). The open ones
 // are kept in the database; a reading of everything is settled against them: one that was not open is entered and may be a notice, one that is gone is
-// left, and one that stays says nothing (the board's rules, apps/board/src/notify.rs). A notice also carries the episode, the moment the item entered
+// left, and one that stays says nothing. A notice also carries the episode, the moment the item entered
 // the condition, and is unique by it: a machine that lost count still says nothing twice. Pure.
 import type { Notice, NoticeKind, SlackItem } from "@hardness/contracts";
 

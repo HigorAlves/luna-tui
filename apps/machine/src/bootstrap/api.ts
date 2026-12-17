@@ -18,7 +18,7 @@ import type { Machine } from "./machine.ts";
 import { economyOf, repoHealth } from "./repo-health.ts";
 
 export function buildApp(m: Machine): ReturnType<typeof createApp> {
-  const { config, db, policies, telemetry, bus, stubs, watcher, engineBudgets, credentials, repoMap, stubReason, checksExec, proofRig, agentDeps, pulls, prDesk, prTasks, packRuns, qaImageReady, mcpClients, jiraTasks, backlog, ticketMachine, knownRepos, compliance } = m;
+  const { config, db, policies, telemetry, bus, stubs, engineBudgets, credentials, repoMap, stubReason, checksExec, proofRig, agentDeps, pulls, prDesk, prTasks, packRuns, qaImageReady, mcpClients, jiraTasks, backlog, ticketMachine, knownRepos, compliance } = m;
   const economy = economyOf(m);
   /** A person approves the exact base the repository's luna.yaml (on the user's checkout) names now, or the exact key of the Dockerfile its devcontainer builds now; any other is refused. */
   const approveBase = async (repo: string, base: string): Promise<{ ok: true } | { ok: false; reason: string }> => {
@@ -59,7 +59,6 @@ export function buildApp(m: Machine): ReturnType<typeof createApp> {
     backlog,
     tickets: ticketMachine,
     compliance,
-    watcher,
     stubs,
     pulls,
     prTasks,

@@ -1,0 +1,136 @@
+name: App
+
+# Every push to main and every pull request into it that changes the macOS app,
+# the mod, the Codex bridge or the release tooling: the machine's own changes
+# do not need a Mac runner. Release builds (signed, notarized) are
+# build-release.yml's, called by release.yml: tags pushed with GITHUB_TOKEN
+# never start this workflow anyway.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apple/**"
+      - "scripts/notch/**"
+      - "tools/plugins/luna/**"
+      - "scripts/release/**"
+      - "release.config.mjs"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "Makefile"
+      - ".github/workflows/app.yml"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/build-release.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "apple/**"
+      - "scripts/notch/**"
+      - "tools/plugins/luna/**"
+      - "scripts/release/**"
+      - "release.config.mjs"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "Makefile"
+      - ".github/workflows/app.yml"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/build-release.yml"
+
+permissions: {}
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  app:
+    # The runner image with Xcode 27. Xcode 26, still the default on
+    # macos-latest, runs out of type-checking time on code 27 compiles.
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apple
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version
+      - name: Package tests
+        # Every package under apple/Packages, each run even if an earlier one fails.
+        run: |
+          status=0
+          for package in Packages/*/; do
+            echo "::group::swift test ${package}"
+            swift test --package-path "$package" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+      - run: brew install xcodegen && xcodegen
+      - name: Release build, unsigned
+        run: >
+          xcodebuild -project Luna.xcodeproj -scheme Luna -configuration Release build
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+  debug:
+    # The App Store build compiles, and the suites that need no window, account
+    # or timing pass inside Luna.app (Makefile, CI_SUITES: the same list
+    # `make app-test-ci` runs here). Apart from the Release build, so the two run at once.
+    runs-on: xcode-27
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - name: App Store build, unsigned
+        run: make app-build SCHEME=LunaAppStore
+      - name: Machine, inbox, board and key suites
+        run: make app-test-ci
+      # make keeps Xcode's transcripts in files and prints only the errors: the last of each, when a step failed.
+      - name: Xcode logs
+        if: failure()
+        run: tail -n 200 apple/build/xcodebuild.log apple/build/xcodebuild-test.log 2>/dev/null || true
+
+  mod:
+    # `claude plugin validate` and `claude plugin test` need no sign-in.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # 2.1.287 is the first Claude Code that loads mods; latest is today's.
+        claude: ['2.1.287', latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Claude Code ${{ matrix.claude }}
+        env:
+          CLAUDE_VERSION: ${{ matrix.claude }}
+        run: |
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/cc" "@anthropic-ai/claude-code@$CLAUDE_VERSION"
+          echo "$RUNNER_TEMP/cc/node_modules/.bin" >> "$GITHUB_PATH"
+      - run: claude plugin validate --strict tools/plugins/luna
+      - run: claude plugin test tools/plugins/luna
+
+  release-tools:
+    # scripts/release: the notes, the feed's writers, release.sh's plan, the
+    # workflows' rules. Node only, no secrets.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The version comes from the root package.json's packageManager.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile && pnpm test:release

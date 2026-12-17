@@ -3,7 +3,6 @@
 # images and the machine. Reads only; never prints a secret. Exits 1 when something required is missing.
 set -uo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
-rust_path
 
 MISSING=0
 ok()    { echo -e "  ${GREEN}${CHECK}${NC} $1${2:+ ${CYAN}$2${NC}}"; }
@@ -78,16 +77,6 @@ case "$tracing" in
   on*) ok "machine traces" "${tracing#on } mode" ;;
   off*) off "machine traces" "$tracing" ;;
 esac
-if command -v herdr &>/dev/null; then
-  # Captured first: `herdr plugin list | grep -q` fails under pipefail when herdr is still writing as grep quits.
-  plugins=$(herdr plugin list 2>/dev/null) || plugins=""
-  case "$(board_link_state "$plugins" "$ROOT")" in
-    linked) ok "board" "linked in herdr" ;;
-    elsewhere) off "board" "linked to another checkout (make board)" ;;
-    disabled) off "board" "linked but disabled in herdr" ;;
-    *) off "board" "not linked (make board)" ;;
-  esac
-else off "board" "herdr is not installed"; fi
 
 echo
 if [ "$MISSING" -eq 0 ]; then success "Ready."; else error "$MISSING required item(s) missing. make setup walks you through them."; exit 1; fi

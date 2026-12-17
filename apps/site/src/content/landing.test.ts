@@ -13,7 +13,7 @@ export function tooLong(text: string, procedural = false) {
   return sentences(text).filter((s) => words(s).length > limit)
 }
 
-const ALLOWED_NAMES = new Set(["Luna", "GitHub", "Claude", "Anthropic", "Codex", "OpenAI", "Jev", "herdr", "Docker", "Postgres"])
+const ALLOWED_NAMES = new Set(["Luna", "GitHub", "Claude", "Anthropic", "Codex", "OpenAI", "Jev", "Docker", "Postgres"])
 // Capitalised words that are not names: product terms and the start of a label.
 const COMMON = new Set(["Build", "Node", "Rust", "Test-first", "Sandbox", "Stacked", "Engines", "Stage", "Free", "Metered", "Without", "Needs", "PR", "PRs", "AI", "S1", "S2", "S3"])
 // Defaults the code or docs state: the retry budget, the resume delay, Node 24+ and the stack's #1 to #3.

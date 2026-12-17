@@ -91,7 +91,7 @@ describe("matchWatches", () => {
   const watches = [
     watch({ id: "1", kind: "usergroup", value: "S04ABCD", label: "@platform-team", priority: "P1" }),
     watch({ id: "2", kind: "broadcast", value: "here", label: "@here", builtin: true }),
-    watch({ id: "3", kind: "keyword", value: "Luna-TUI", channels: ["C1"] }),
+    watch({ id: "3", kind: "keyword", value: "Luna-App", channels: ["C1"] }),
     watch({ id: "4", kind: "channel", value: "C9", label: "#oncall", priority: "P3" }),
     watch({ id: "5", kind: "broadcast", value: "channel", enabled: false }),
   ];
@@ -100,14 +100,14 @@ describe("matchWatches", () => {
     expect(matchWatches("hey <!subteam^S04ABCD|@platform-team> look", "C1", watches)).toEqual(["usergroup:S04ABCD"]);
     expect(matchWatches("<!here> deploy", "C1", watches)).toEqual(["broadcast:here"]);
     expect(matchWatches("<!here|@here> deploy", "C1", watches)).toEqual(["broadcast:here"]);
-    expect(matchWatches("the luna-tui board", "C1", watches)).toEqual(["keyword:Luna-TUI"]);
-    expect(matchWatches("the luna-tui board", "C2", watches)).toEqual([]);
+    expect(matchWatches("the luna-app board", "C1", watches)).toEqual(["keyword:Luna-App"]);
+    expect(matchWatches("the luna-app board", "C2", watches)).toEqual([]);
     expect(matchWatches("anything", "C9", watches)).toEqual(["channel:C9"]);
   });
 
   it("skips disabled watches and reports every match", () => {
     expect(matchWatches("<!channel> hi", "C1", watches)).toEqual([]);
-    expect(matchWatches("<!here> luna-tui", "C1", watches)).toEqual(["broadcast:here", "keyword:Luna-TUI"]);
+    expect(matchWatches("<!here> luna-app", "C1", watches)).toEqual(["broadcast:here", "keyword:Luna-App"]);
   });
 
   it("gives the floor of the matched watches", () => {

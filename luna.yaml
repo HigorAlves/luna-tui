@@ -35,9 +35,9 @@ checks:
     run: node apps/machine/scripts/golden-task.mjs --selftest
     paths: ["fixtures/**", "apps/machine/scripts/golden-*.mjs"]
     minutes: 2
-  # make setup's scripts: shellcheck (in the runner image), and the .env and credential writes on temp files.
+  # make setup's scripts: shellcheck (in the runner image), the .env and credential writes on temp files, and the Makefile's UI.
   - name: setup scripts
-    run: shellcheck -x -P SCRIPTDIR scripts/setup/*.sh scripts/setup/helpers/*.sh && bash scripts/setup/lib.test.sh
+    run: shellcheck -x -P SCRIPTDIR scripts/setup/*.sh scripts/setup/helpers/*.sh && bash scripts/setup/lib.test.sh && bash scripts/setup/make-ui.test.sh
     paths: ["scripts/setup/**"]
     minutes: 2
 
@@ -56,17 +56,6 @@ checks:
   - name: site build
     run: pnpm --filter site build
     paths: ["apps/site/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
-    minutes: 4
-
-  - name: board clippy
-    run: cargo clippy --all-targets -- -D warnings -A clippy::large_enum_variant
-    cwd: apps/board
-    paths: ["apps/board/**"]
-    minutes: 4
-  - name: board tests
-    run: cargo test
-    cwd: apps/board
-    paths: ["apps/board/**"]
     minutes: 4
 
 # The suites run against a real Postgres (freshTestDatabase drops and recreates a schema per file; each package's TEST_DB_SUFFIX

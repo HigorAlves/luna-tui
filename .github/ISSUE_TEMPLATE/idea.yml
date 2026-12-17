@@ -1,0 +1,15 @@
+name: An idea
+description: Something Luna or your buddy could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would happen, and where — the notch, a tab, Settings.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: When you would reach for it

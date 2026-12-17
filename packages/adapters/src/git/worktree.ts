@@ -18,7 +18,7 @@ export { slugOfRemote };
 
 export { slug };
 
-/** Branch and checkout path for a task, following herdr's `<dir>/<repo>/<branch>` layout. A
+/** Branch and checkout path for a task, in the `<dir>/<repo>/<branch>` layout. A
  *  Jira-linked task takes the repo's `jira.branch` pattern (`{type}/{key}` by default, so
  *  `bug/PLAT-123`); every other task `task/<id8>-<slug>`. The checkout folder is the branch
  *  with `/` as `-`, so `bug/PLAT-123` lives in `<repo>/bug-PLAT-123`. */

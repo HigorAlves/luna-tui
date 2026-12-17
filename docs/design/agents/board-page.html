@@ -1,0 +1,693 @@
+<title>Luna Board</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (the plan) with full-bleed mock frames of the Agents window in Board mode; the Agents study's tokens. */
+:root {
+  --bg: #F3F3F1; --fg: #1A1B1E; --muted: #6A6C72; --line: #DCDCD8; --sheet: #FFFFFF; --chip: #ECECE8; --pick: #1A1B1E; --onpick: #FFFFFF;
+  --win: #FAFAF9; --side: #F0F0EE; --bar: #F4F4F2; --col: #F1F1EF; --card: #FFFFFF; --accent: #7A4FC4; --code: #F0F0EE; --hair: #E4E4E0;
+  --good: #14C37C; --bad: #FB7570; --work: #50ABFB; --think: #B888FA; --approve: #D69715; --question: #15B9CC; --idle: #A0A5AC;
+  --display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --body: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141517; --fg: #ECECEE; --muted: #96989E; --line: #2A2C30; --sheet: #1B1C1F; --chip: #25272B; --pick: #ECECEE; --onpick: #141517;
+  --win: #1C1D21; --side: #202125; --bar: #232428; --col: #202125; --card: #27292E; --accent: #B090F0; --code: #26282C; --hair: #2C2E33; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141517; --fg: #ECECEE; --muted: #96989E; --line: #2A2C30; --sheet: #1B1C1F; --chip: #25272B; --pick: #ECECEE; --onpick: #141517;
+  --win: #1C1D21; --side: #202125; --bar: #232428; --col: #202125; --card: #27292E; --accent: #B090F0; --code: #26282C; --hair: #2C2E33; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55; padding-block: 40px 80px; padding-inline: 16px; }
+main { max-width: 1180px; margin: 0 auto; display: grid; gap: 56px; }
+h1 { font-family: var(--display); font-size: clamp(32px, 5vw, 48px); line-height: 1.05; margin: 0; letter-spacing: -0.015em; text-wrap: balance; font-weight: 700; }
+h2 { font-family: var(--display); font-size: 26px; line-height: 1.15; margin: 0 0 14px; text-wrap: balance; font-weight: 700; }
+h3 { font-family: var(--display); font-size: 17px; margin: 0 0 6px; line-height: 1.25; font-weight: 700; }
+p { margin: 0 0 12px; max-width: 68ch; }
+a { color: var(--accent); }
+.eyebrow { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.lede { font-size: 18px; color: var(--muted); max-width: 60ch; }
+code, .mono { font-family: var(--mono); font-size: 12.5px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 32px; }
+.cols > div { min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul, ol { padding-left: 20px; margin: 0 0 12px; }
+li { margin-bottom: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { background: var(--chip); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+.note { border-left: 3px solid var(--approve); padding: 2px 0 2px 14px; color: var(--muted); max-width: 68ch; }
+.rev { background: var(--chip); border-radius: 10px; padding: 12px 16px; font-size: 14px; max-width: 72ch; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; font-size: 14px; max-width: 72ch; }
+.kv dt { color: var(--muted); font-weight: 600; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; padding-top: 3px; }
+.kv dd { margin: 0; min-width: 0; }
+
+/* Reference cards */
+.refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.ref { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--sheet); min-width: 0; }
+.ref b { display: block; font-size: 14px; margin-bottom: 4px; }
+.ref .apps { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.ref p { font-size: 13.5px; margin: 0 0 6px; }
+.ref .take { font-size: 13px; color: var(--fg); background: var(--chip); border-radius: 6px; padding: 5px 8px; margin: 0; }
+.ref .take::before { content: "Take: "; font-weight: 600; }
+
+/* State switcher */
+.seg { display: inline-flex; background: var(--chip); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--fg); padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--pick); color: var(--onpick); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.caption { font-size: 13.5px; color: var(--muted); margin-top: 10px; max-width: 80ch; }
+
+/* The window mock: 1260 x 720 at full size */
+.frame { background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; padding: 24px 16px; overflow-x: auto; }
+.win { width: 1260px; height: 720px; margin: 0 auto; background: var(--win); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 18px 50px rgba(0,0,0,0.18); display: grid; grid-template-columns: 220px 1fr; overflow: hidden; position: relative; font-size: 12px; }
+.side { background: var(--side); border-right: 1px solid var(--hair); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.lights { display: flex; gap: 7px; padding: 13px 14px 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.modes { display: flex; margin: 4px 10px 10px; background: var(--chip); border-radius: 7px; padding: 2px; }
+.modes span { flex: 1; text-align: center; padding: 3px 0; border-radius: 5px; font-size: 11.5px; color: var(--muted); }
+.modes span.on { background: var(--sheet); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+.search { margin: 0 10px 12px; height: 24px; border-radius: 6px; background: var(--sheet); border: 1px solid var(--hair); font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.search span:last-child { margin-left: auto; font-size: 10px; }
+.groups { display: flex; flex-direction: column; gap: 12px; padding: 0 8px; flex: 1; }
+.group h4 { margin: 0 0 3px 8px; font-size: 11px; color: var(--muted); font-weight: 600; }
+.row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; }
+.row.sel { background: var(--accent); color: #fff; }
+.row.sel .sub { color: rgba(255,255,255,0.78); }
+.row .t { line-height: 1.2; min-width: 0; flex: 1; }
+.row .t div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { font-size: 11px; color: var(--muted); }
+.cnt { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.row.sel .cnt { color: rgba(255,255,255,0.85); }
+.newbtn { margin: 10px; padding: 5px 0; text-align: center; border-radius: 6px; border: 1px solid var(--hair); background: var(--sheet); font-size: 12px; }
+.detail { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.tbar { display: flex; align-items: center; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--hair); min-height: 52px; }
+.tbar .t b { display: block; font-weight: 600; font-size: 13px; }
+.tbar .t span { font-size: 11px; color: var(--muted); }
+.tbar .right { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+.pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.buddy { width: 40px; height: 40px; position: relative; flex: none; }
+.buddy .body { position: absolute; inset: 6px 4px 4px; border-radius: 12px 12px 14px 14px; background: #E8B86D; }
+.buddy .body::before, .buddy .body::after { content: ""; position: absolute; top: 11px; width: 4px; height: 6px; border-radius: 2px; background: #1A1B1E; }
+.buddy .body::before { left: 9px; } .buddy .body::after { right: 9px; }
+.buddy .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; }
+.buddy.working .ring { border-color: var(--work) transparent var(--work) transparent; }
+.btn { border: 1px solid var(--hair); background: var(--sheet); border-radius: 6px; padding: 3px 11px; font-size: 12px; white-space: nowrap; color: var(--fg); }
+.btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.ico { display: inline-block; width: 11px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; vertical-align: -1px; margin-right: 5px; opacity: 0.8; }
+.ico.round { border-radius: 50%; }
+.ico.half { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.ico.full { background: currentColor; }
+.ico.tray { border-radius: 2px 2px 4px 4px; border-top-color: transparent; }
+
+/* Board */
+.board { flex: 1; display: flex; gap: 10px; padding: 14px; overflow: hidden; min-height: 0; align-items: flex-start; }
+.col { width: 184px; flex: none; background: var(--col); border-radius: 10px; display: flex; flex-direction: column; max-height: 100%; min-height: 0; }
+.col.collapsed { width: 40px; align-items: center; padding: 10px 0; gap: 8px; height: 100%; }
+.col.collapsed .vt { writing-mode: vertical-rl; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.ch { display: flex; align-items: center; gap: 6px; padding: 9px 10px 7px; font-weight: 600; font-size: 12px; }
+.ch .n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ch .n.over { color: var(--approve); }
+.ch .acts { margin-left: auto; color: var(--muted); letter-spacing: 1px; font-size: 11px; }
+.cards { display: flex; flex-direction: column; gap: 7px; padding: 0 7px; overflow: hidden; min-height: 0; }
+.card { background: var(--card); border: 1px solid var(--hair); border-radius: 8px; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+.card.focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+/* The live card: a thin gradient band circling the border while an agent works. Nothing outside the card, nothing inside it. */
+@property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.card.live { position: relative; border-color: transparent; }
+.card.live::before { content: ""; position: absolute; inset: -1.5px; border-radius: 9.5px; pointer-events: none; padding: 1.5px;
+  background: conic-gradient(from var(--ang), var(--work) 0deg, var(--think) 100deg, color-mix(in srgb, var(--work) 25%, var(--hair)) 180deg, var(--work) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+  animation: orbit 3s linear infinite; }
+@keyframes orbit { to { --ang: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .card.live::before { animation: none; } }
+.card.ghost { opacity: 0.4; border-style: dashed; }
+.card .id { font-family: var(--mono); font-size: 10.5px; color: var(--muted); display: flex; align-items: center; }
+.card .id .pri { margin-left: auto; display: inline-flex; gap: 1.5px; align-items: flex-end; height: 9px; }
+.pri i { display: block; width: 2.5px; background: var(--muted); border-radius: 1px; opacity: 0.35; }
+.pri i:nth-child(1) { height: 3px; } .pri i:nth-child(2) { height: 5px; } .pri i:nth-child(3) { height: 7px; } .pri i:nth-child(4) { height: 9px; }
+.pri.p1 i:nth-child(1), .pri.p2 i:nth-child(-n+2), .pri.p3 i:nth-child(-n+3), .pri.p4 i { opacity: 1; }
+.pri.p4 i { background: var(--bad); }
+.card .ttl { font-size: 12px; line-height: 1.3; font-weight: 500; }
+.card .run { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); min-width: 0; }
+.card .run span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini { width: 14px; height: 14px; border-radius: 50%; flex: none; position: relative; background: #E8B86D; }
+.mini::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px solid transparent; }
+.mini.working::after { border-color: var(--work) transparent var(--work) transparent; }
+.mini.approval::after { border-color: var(--approve); }
+.mini.question::after { border-color: var(--question); }
+.mini.idle::after { border-color: var(--idle); }
+.mini.failed::after { border-color: var(--bad); }
+.mini.term { background: var(--chip); }
+.card .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: var(--chip); color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.tag.pr { background: color-mix(in srgb, var(--good) 14%, transparent); color: color-mix(in srgb, var(--good) 70%, var(--fg)); }
+.tag.pr.draft { background: var(--chip); color: var(--muted); }
+.tag.pr.fail { background: color-mix(in srgb, var(--bad) 14%, transparent); color: color-mix(in srgb, var(--bad) 70%, var(--fg)); }
+.tag.wait { background: color-mix(in srgb, var(--approve) 16%, transparent); color: color-mix(in srgb, var(--approve) 75%, var(--fg)); }
+.tag.lbl::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.tag.lbl.b::before { background: var(--work); } .tag.lbl.g::before { background: var(--good); } .tag.lbl.o::before { background: var(--approve); }
+.add { padding: 7px 10px 9px; font-size: 11.5px; color: var(--muted); }
+.add.typing { margin: 0 7px 7px; background: var(--card); border: 1px solid var(--accent); border-radius: 8px; color: var(--fg); padding: 8px 10px; }
+.add.typing small { display: block; color: var(--muted); margin-top: 4px; font-size: 10px; }
+.foot { padding: 6px 16px; border-top: 1px solid var(--hair); font-size: 11px; color: var(--muted); display: flex; gap: 10px; }
+.foot .r { margin-left: auto; }
+.kbd { font-family: var(--mono); font-size: 10px; border: 1px solid var(--hair); border-radius: 4px; padding: 0 4px; color: var(--muted); }
+
+/* Overlays */
+.ov { display: none; position: absolute; }
+.win[data-state="new"] .scrim, .win[data-state="new"] .newtask { display: flex; }
+.win[data-state="open"] .inspector { display: flex; }
+.win[data-state="display"] .display { display: flex; }
+.win[data-state="menu"] .colmenu { display: flex; }
+.win[data-state="empty"] .board, .win[data-state="empty"] .foot { display: none; }
+.win[data-state="empty"] .emptyb { display: flex; }
+.scrim { inset: 0; background: rgba(0,0,0,0.18); }
+.newtask { left: 50%; top: 110px; transform: translateX(-50%); width: 640px; background: var(--sheet); border: 1px solid var(--hair); border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); flex-direction: column; gap: 10px; padding: 14px 16px; }
+.newtask .crumb { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.newtask .crumb .x { margin-left: auto; }
+.newtask .title { font-size: 16px; font-weight: 600; }
+.newtask .desc { min-height: 64px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.newtask .desc b { color: var(--fg); font-weight: 500; }
+.chiprow { display: flex; align-items: center; gap: 6px; font-size: 11.5px; flex-wrap: wrap; }
+.pick { border: 1px solid var(--hair); background: var(--win); border-radius: 6px; padding: 2px 8px; display: inline-flex; gap: 5px; align-items: center; }
+.pick::after { content: "▾"; color: var(--muted); font-size: 10px; }
+.pick.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.newtask .foot2 { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--hair); padding-top: 10px; font-size: 11.5px; color: var(--muted); }
+.newtask .foot2 .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; }
+.toggle i { width: 24px; height: 14px; border-radius: 999px; background: var(--chip); position: relative; display: inline-block; }
+.toggle i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--sheet); box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+.toggle.on i { background: var(--accent); } .toggle.on i::after { left: 12px; }
+
+.inspector { right: 0; top: 0; bottom: 0; width: 330px; background: var(--sheet); border-left: 1px solid var(--hair); flex-direction: column; overflow: hidden; }
+.inspector .ih { padding: 12px 14px 8px; border-bottom: 1px solid var(--hair); display: flex; flex-direction: column; gap: 6px; }
+.inspector .ih .id { font-family: var(--mono); font-size: 10.5px; color: var(--muted); display: flex; gap: 8px; }
+.inspector .ih .id .x { margin-left: auto; }
+.inspector .ih b { font-size: 14px; line-height: 1.3; }
+.inspector .ih .acts { display: flex; gap: 6px; }
+.tabs { display: flex; gap: 14px; padding: 8px 14px 0; font-size: 11.5px; color: var(--muted); border-bottom: 1px solid var(--hair); }
+.tabs span { padding-bottom: 7px; }
+.tabs span.on { color: var(--fg); font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
+.props { display: grid; grid-template-columns: 76px 1fr; gap: 6px 10px; padding: 12px 14px; font-size: 11.5px; border-bottom: 1px solid var(--hair); }
+.props .k { color: var(--muted); }
+.sec { padding: 10px 14px; border-bottom: 1px solid var(--hair); font-size: 11.5px; display: flex; flex-direction: column; gap: 6px; }
+.sec h6 { margin: 0; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.sec p { font-size: 11.5px; margin: 0; max-width: none; }
+.chk { display: flex; gap: 7px; align-items: flex-start; }
+.chk i { width: 11px; height: 11px; border: 1.5px solid var(--muted); border-radius: 3px; flex: none; margin-top: 3px; }
+.chk.done i { background: var(--good); border-color: var(--good); }
+.chk.done span { color: var(--muted); text-decoration: line-through; }
+.runrow { display: flex; align-items: center; gap: 8px; }
+.runrow .m { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 10px; }
+.act { display: flex; gap: 8px; color: var(--muted); font-size: 11px; }
+.act b { color: var(--fg); font-weight: 500; }
+.act .w { margin-left: auto; white-space: nowrap; }
+
+.display { right: 14px; top: 56px; width: 300px; background: var(--sheet); border: 1px solid var(--hair); border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,0.2); flex-direction: column; padding: 10px 12px; gap: 8px; font-size: 11.5px; }
+.display .seg2 { display: flex; background: var(--chip); border-radius: 7px; padding: 2px; }
+.display .seg2 span { flex: 1; text-align: center; padding: 3px 0; border-radius: 5px; color: var(--muted); }
+.display .seg2 span.on { background: var(--sheet); color: var(--fg); font-weight: 600; }
+.display .r { display: flex; justify-content: space-between; align-items: center; }
+.display .r .v { color: var(--muted); }
+.display .r .v::after { content: " ▾"; font-size: 9px; }
+.display h6 { margin: 6px 0 0; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.display .propchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.display .propchips span { font-size: 10.5px; padding: 2px 7px; border-radius: 5px; background: var(--chip); color: var(--muted); }
+.display .propchips span.on { background: var(--accent); color: #fff; }
+
+.colmenu { left: 620px; top: 92px; width: 210px; background: var(--sheet); border: 1px solid var(--hair); border-radius: 9px; box-shadow: 0 16px 40px rgba(0,0,0,0.2); flex-direction: column; padding: 5px; font-size: 11.5px; }
+.colmenu div { padding: 5px 9px; border-radius: 5px; display: flex; gap: 8px; align-items: center; }
+.colmenu div .v { margin-left: auto; color: var(--muted); font-size: 10.5px; }
+.colmenu div.on { background: var(--accent); color: #fff; } .colmenu div.on .v { color: rgba(255,255,255,0.8); }
+.colmenu hr { border: 0; border-top: 1px solid var(--hair); margin: 4px 0; }
+.colmenu .danger { color: var(--bad); }
+
+.emptyb { display: none; flex: 1; align-items: center; justify-content: center; flex-direction: column; gap: 10px; text-align: center; }
+.emptyb .big { font-family: var(--display); font-size: 22px; font-weight: 700; }
+.emptyb p { max-width: 42ch; color: var(--muted); font-size: 12.5px; }
+
+/* Slices */
+.slices { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.slice { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--sheet); min-width: 0; font-size: 13.5px; }
+.slice b { display: block; font-size: 14px; margin-bottom: 4px; }
+.slice .test { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+.slice .test::before { content: "Red test: "; font-weight: 600; }
+@media (max-width: 720px) { .kv { grid-template-columns: 1fr; } .kv dt { padding-top: 8px; } }
+</style>
+
+<main>
+<header>
+  <div class="eyebrow">Luna · Agents window · design plan · rev 4 · 14 Oct 2026</div>
+  <h1 style="margin-top:10px">Luna Board</h1>
+  <p class="lede" style="margin-top:14px">A board beside the Sessions view: six columns from Backlog to Done, where a card is a piece of work and the agents are the ones who pick it up. Studied against Linear, Jira, Height, Notion, Asana, ClickUp, Todoist and the agent-task tools (Cursor, Codex, Replit, hilos, Obvious).</p>
+  <div class="chips" style="margin-top:16px">
+    <span class="chip">Backlog</span><span class="chip">Todo</span><span class="chip">In progress</span><span class="chip">Review</span><span class="chip">QA</span><span class="chip">Done</span>
+  </div>
+</header>
+
+<section>
+  <h2>Decisions at a glance</h2>
+  <dl class="kv">
+    <dt>Where</dt><dd>A second mode of the Agents window. The sidebar's top segment switches <b>Sessions · Board</b>. One board per project folder, the same folders the sidebar already groups sessions by.</dd>
+    <dt>A card</dt><dd>A task: title, brief, a type (Task, Bug, Feature, Chore, Research, Docs; the agent is told how to work each), priority, labels, an agent of choice, and zero or more runs. A run is an ordinary Luna session (Claude Code or Codex) started from the card, so the thread, approvals, diffs and cost all already exist.</dd>
+    <dt>What moves it</dt><dd>You, by drag or keyboard. Two automations only in v1: <b>Start</b> on a Todo card runs its agent and moves it to In progress; a merged PR moves Review or QA to Done. Everything else is a column setting you turn on later.</dd>
+    <dt>Creating</dt><dd>Three ways, keyboard first: a Linear-shaped sheet (⌘N or C), a quick-add field at the foot of any column, and <b>Save as task</b> from an open session.</dd>
+    <dt>Managing</dt><dd>A Display popover (layout, group, order, shown properties, done window, hidden columns) and a per-column menu (rename, limit, collapse, hide, automation). Columns are editable; the six are defaults, not law.</dd>
+    <dt>Storage</dt><dd>One JSON file per project under Luna's Application Support, written atomically. Nothing in the repo, nothing sent anywhere. Jira and Wrike sync are later, not v1.</dd>
+    <dt>Build</dt><dd>Direct build only (it starts processes), SF Symbols only, Swift Testing per slice, one PR on top of the Agents window. Eight slices, listed at the end.</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>What the top tools do, and what we take</h2>
+  <p>Twelve screens and three flows from Mobbin, read for one thing each. The links open the originals.</p>
+  <h3 style="margin-top:18px">Board anatomy</h3>
+  <div class="refs">
+    <div class="ref"><b>Column header is a status, a count and a limit</b><div class="apps">Linear</div>
+      <p>Each column shows the status glyph, the name, and <code>2 / 3</code> when a limit is set. A plus and an ellipsis sit on hover. Hidden columns (Backlog, Canceled) are listed in a rail on the right, not deleted. <a href="https://mobbin.com/screens/a6f3c2e2-cbe0-4559-bda7-54ee9d405692">Board</a> · <a href="https://mobbin.com/flows/6e4d3365-f190-4811-aaa9-df31dfcd8e22">Moving issues</a></p>
+      <p class="take">header = glyph · name · count/limit; hidden columns live in Display, never lost; the count turns amber past the limit.</p></div>
+    <div class="ref"><b>Dragging names the transition</b><div class="apps">Jira</div>
+      <p>While a card is dragged, the target column header reads <code>CONCEPTING → DESIGN</code>, and columns that can't accept it stay plain. Done columns carry a checkmark. <a href="https://mobbin.com/flows/bc08701d-f5f3-4b98-beef-584970abe4dc">Moving a task</a> · <a href="https://mobbin.com/screens/5b0595ae-11b8-4f2f-b056-3a3721184842">Swimlanes</a></p>
+      <p class="take">on drag, the target header shows "Todo → In progress" and, when an automation is armed, what will happen ("starts Claude Code").</p></div>
+    <div class="ref"><b>Cards carry identity, not paperwork</b><div class="apps">Linear · Asana · ClickUp</div>
+      <p>Linear's card is an ID, a title, priority bars, labels and a date. ClickUp's sprint card piles eight fields and reads worse. Asana's "Add task" at the column foot is always one click away. <a href="https://mobbin.com/screens/720724d3-f686-457f-8c00-fa7efa409b12">Linear dark</a> · <a href="https://mobbin.com/screens/0a9f2bf5-409a-4af8-9493-531dd6868124">Asana</a> · <a href="https://mobbin.com/screens/7e98b037-9d01-46b5-bd5b-50cb02ed249a">ClickUp sprint</a></p>
+      <p class="take">ID, title, priority bars, up to three tags (the type first, when it is not a plain task), and one live row for the run. No dates, no estimates, no avatars of people: this board has one person.</p></div>
+    <div class="ref"><b>Done is a drawer, not a column</b><div class="apps">Linear · Replit</div>
+      <p>Linear's display options have "Completed issues: all / last week / none". Replit's agent task board keeps Done on the far right with a collapsed "Cancelled" group inside it. <a href="https://mobbin.com/screens/94bb4d3b-a8e3-41e8-b8f1-b82d1f904b03">Display</a> · <a href="https://mobbin.com/screens/51bf908f-31a7-4d63-9938-5958dc9a6b23">Replit tasks</a></p>
+      <p class="take">Done is collapsed by default to a 40 pt rail with its count; expand to a column showing the last 7 days, with "Cancelled" folded inside.</p></div>
+  </div>
+
+  <h3 style="margin-top:28px">Creating a task</h3>
+  <div class="refs">
+    <div class="ref"><b>The compact sheet</b><div class="apps">Linear · Plane</div>
+      <p>A floating sheet, not a page: team crumb, big title, description, then one row of chips (status, priority, assignee, project, labels), a paperclip, "Create more" and the primary button. Every chip is a popover with search; the whole thing works without the mouse. <a href="https://mobbin.com/screens/ffa2e456-85c7-4005-b361-de79dc6b6dc7">Linear</a> · <a href="https://mobbin.com/screens/c90ad058-c216-4a38-8bd5-ef5fdc7963a3">Plane</a></p>
+      <p class="take">the same shape, with Luna's chips: Status · Type · Priority · Agent · Model · Mode · Labels, and the composer we already have for the brief (slash palette, @ attachments).</p></div>
+    <div class="ref"><b>The task is written for an agent</b><div class="apps">hilos · Codex</div>
+      <p>hilos opens with "A tracked work item. Agents can pick it up and link a PR; merging it completes the task", and its detail has a <b>Dispatch to agent</b> button. Codex's home is one field: "What should we code next?" with repo, branch and effort chips. <a href="https://mobbin.com/screens/aee386d9-580a-414f-b5b9-f7735c4b447a">hilos new task</a> · <a href="https://mobbin.com/screens/1bccd0ad-5b1c-4bf9-beba-5f856e59a13e">Dispatch</a> · <a href="https://mobbin.com/screens/ce38ca22-4439-40a6-8777-0eb2d6318530">Codex</a></p>
+      <p class="take">a "Start now" toggle on the sheet, and "Start with Claude Code" / "Start with Codex" on every Todo card; the brief is the first prompt.</p></div>
+    <div class="ref"><b>Quick add in place</b><div class="apps">Trello · Todoist · Microsoft Loop</div>
+      <p>Click the foot of a column, type a title, Return creates it there and keeps the field open for the next one; Escape closes. New columns are added the same way at the end. <a href="https://mobbin.com/screens/d62c52f6-851d-49b2-b58d-83503f645896">Trello</a> · <a href="https://mobbin.com/flows/7c73447c-009a-4f9c-8608-0d531aacc3c8">Loop</a></p>
+      <p class="take">quick add on every column; Return creates and stays, ⇧Return opens the sheet with the title filled in.</p></div>
+    <div class="ref"><b>The heavy form is the anti-pattern</b><div class="apps">Jira · Apollo · Deputy</div>
+      <p>Jira's Create Task is a scrolling form with reporter, assignee, labels and a rich editor before the button. It is thorough and nobody enjoys it. <a href="https://mobbin.com/screens/644fb651-a5c4-4422-811d-4f44dae2471a">Jira</a> · <a href="https://mobbin.com/flows/2be33b17-791d-428b-97d3-99560561f51c">Creating a task</a></p>
+      <p class="take">title is the only required field; everything else has a default that reads right on the card.</p></div>
+  </div>
+
+  <h3 style="margin-top:28px">Opening a task</h3>
+  <div class="refs">
+    <div class="ref"><b>Properties on the right, story on the left</b><div class="apps">Linear · Jira · Plane</div>
+      <p>Title and description first, then sub-issues, then activity; the sidebar lists status, priority, assignee, labels, project. Jira adds a Development block (create branch, create commit) and sub-task suggestions. <a href="https://mobbin.com/screens/cef36326-d8ec-4c6f-acd4-a9f1e1060d33">Linear</a> · <a href="https://mobbin.com/screens/fb68a64a-1e18-4cd5-a2ab-4a566e43c1f3">Jira</a> · <a href="https://mobbin.com/screens/acb49906-5e78-45fc-b820-75354c74c2e0">Plane</a></p>
+      <p class="take">the task opens in the inspector we already have (Properties · Runs · Changes · Activity). Development block = branch and PR, read from git.</p></div>
+    <div class="ref"><b>A run shows its PR state on the card</b><div class="apps">Cursor · Replit</div>
+      <p>Cursor's agent list shows each task with file count, +17 −1, and a PR state chip (Draft, Branch, Merged); filters by status (Running, Finished, Error) and by repo. Replit's board gives each draft a Start and a Review button. <a href="https://mobbin.com/screens/ef7c23a0-61cc-4d41-8988-7c3d84610f2f">Cursor</a> · <a href="https://mobbin.com/screens/51bf908f-31a7-4d63-9938-5958dc9a6b23">Replit</a></p>
+      <p class="take">PR chip on Review and QA cards: number, +/− lines, checks state. Hover actions on a card: Start, Open session, Open PR.</p></div>
+    <div class="ref"><b>Agent chat beside the board</b><div class="apps">Obvious</div>
+      <p>Obvious keeps the agent's thread on the left and a Backlog / In progress / Review board on the right, and the agent moves cards as it works. <a href="https://mobbin.com/screens/cca31710-03ea-4c10-8eb2-0e40d8facf98">Obvious</a> · <a href="https://mobbin.com/flows/9fc06bf0-241b-429a-a51b-92acf4e4b0c2">Adding a board</a></p>
+      <p class="take">not side by side (the window is already three panes), but one click apart: a card's run opens in Sessions, and a session's header links back to its card.</p></div>
+  </div>
+
+  <h3 style="margin-top:28px">Managing the board</h3>
+  <div class="refs">
+    <div class="ref"><b>One Display popover</b><div class="apps">Linear · Notion · Height</div>
+      <p>Linear: List/Board, grouping, sub-grouping, ordering, completed window, and the shown properties as toggle chips. Notion splits the same into a settings list (Layout, Property visibility, Filter, Sort, Group). Height adds "This view has unsaved changes: Revert / Save". <a href="https://mobbin.com/screens/94bb4d3b-a8e3-41e8-b8f1-b82d1f904b03">Linear</a> · <a href="https://mobbin.com/screens/0b10f8d0-2acb-4d7f-87f4-0bfd14e463bc">Notion</a> · <a href="https://mobbin.com/screens/3243f0d8-3212-48ff-89f5-754fc475cc76">Height</a></p>
+      <p class="take">Linear's single popover, saved per project the moment it changes (no Save step: one person, one view).</p></div>
+    <div class="ref"><b>The column menu</b><div class="apps">Todoist · Linear</div>
+      <p>Todoist's section menu: Edit, Move to, Duplicate, Copy link, Archive, Delete. Linear puts hide/collapse here and WIP limits in the team's workflow settings. <a href="https://mobbin.com/screens/a0183d99-a1b9-4e2d-8f1d-39c4b04b952d">Todoist</a> · <a href="https://mobbin.com/screens/410846e7-09d4-4ed8-baf2-ec94d96c29f4">Linear</a></p>
+      <p class="take">Rename · Set limit · Collapse · Hide · When a card enters… · Delete (custom columns only).</p></div>
+    <div class="ref"><b>Statuses are editable, in a list</b><div class="apps">Jira</div>
+      <p>"How do you track work?" is a plain list of status names with an × each and an add row, and a note that it can change later. <a href="https://mobbin.com/screens/8714c4ab-a2dd-4f3f-8caf-1aa03307827f">Jira</a></p>
+      <p class="take">the same list in Settings → AI Tools → Board, per project, with the six defaults prefilled and a Reset.</p></div>
+    <div class="ref"><b>Filters say what they hid</b><div class="apps">Linear · Jira</div>
+      <p>Linear's footer: "1 issue hidden by filters · Clear filters". Jira keeps a search field and a Filter button in the board's own bar. <a href="https://mobbin.com/screens/a6f3c2e2-cbe0-4559-bda7-54ee9d405692">Linear</a></p>
+      <p class="take">the same footer line; the sidebar search filters cards, and a Filter popover adds agent, label, priority and "has a run".</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Rules the design keeps</h2>
+  <ol>
+    <li><b>A card reads in one glance:</b> ID, title, priority, up to three tags, one live row. If a field needs explaining it belongs in the inspector.</li>
+    <li><b>The run is the card's heartbeat.</b> While an agent works, a thin gradient band circles the card's border, so what is being worked on reads at a glance. Every other state keeps the plain hairline: an approval, a question or a failure is said by the small ring on the run row and its tag, not by the card's border. Nothing else on the card moves.</li>
+    <li><b>Moves are yours.</b> No column moves a card without a setting you turned on, and a drag always says what it will trigger before you let go.</li>
+    <li><b>Keyboard first.</b> C creates, ↑↓←→ move focus, Space opens, ⌘1…6 moves to a column, ⌘⇧→ moves one right, ⌘F filters, Escape closes, ⌫ deletes with an undo toast.</li>
+    <li><b>Limits warn, never block.</b> Past a column's limit the count turns amber and the drop still lands.</li>
+    <li><b>One decision path.</b> A card's approval or question is the session's; the notch card and the inspector call the same HookServer method the Agents window already uses.</li>
+    <li><b>SF Symbols only, the island's state colours, the buddy's theme for selection and the primary button.</b> Same as the rest of the window.</li>
+    <li><b>The board never writes to the repo.</b> Tasks live in Application Support; a run's branch and PR are read from git, never created by the board.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>The window, state by state</h2>
+  <div class="seg" role="group" aria-label="Window state">
+    <button aria-pressed="true" data-state="board">Board</button>
+    <button aria-pressed="false" data-state="new">New task</button>
+    <button aria-pressed="false" data-state="open">Task open</button>
+    <button aria-pressed="false" data-state="display">Display</button>
+    <button aria-pressed="false" data-state="menu">Column menu</button>
+    <button aria-pressed="false" data-state="empty">Empty board</button>
+  </div>
+  <div class="frame" style="margin-top:14px">
+  <div class="win" id="win" data-state="board">
+    <aside class="side">
+      <div class="lights"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+      <div class="modes"><span>Sessions</span><span class="on">Board</span></div>
+      <div class="search"><span>⌕</span><span>Find a task</span><span>⌘F</span></div>
+      <div class="groups">
+        <div class="group"><h4>Projects</h4>
+          <div class="row sel"><div class="t"><div>luna-notch</div><div class="sub">feat/agent-bridge · 3 running</div></div><span class="cnt">14</span></div>
+          <div class="row"><div class="t"><div>Ghostex</div><div class="sub">main · 1 waiting</div></div><span class="cnt">6</span></div>
+          <div class="row"><div class="t"><div>site</div><div class="sub">main</div></div><span class="cnt">2</span></div>
+        </div>
+        <div class="group"><h4>Views</h4>
+          <div class="row"><div class="t"><div>Running now</div></div><span class="cnt">3</span></div>
+          <div class="row"><div class="t"><div>Waiting for me</div></div><span class="cnt">2</span></div>
+        </div>
+      </div>
+      <div class="newbtn">＋ New task <span class="kbd">⌘N</span></div>
+    </aside>
+    <section class="detail">
+      <div class="tbar">
+        <div class="buddy working"><div class="ring"></div><div class="body"></div></div>
+        <div class="t"><b>luna-notch</b><span>~/Developer/tools/luna-notch · ⎇ feat/agent-bridge</span></div>
+        <span class="pill" style="background:color-mix(in srgb, var(--work) 16%, transparent); color:var(--work)">3 running</span>
+        <span class="pill" style="background:color-mix(in srgb, var(--approve) 16%, transparent); color:var(--approve)">1 waiting</span>
+        <div class="right">
+          <span class="btn ghost">Filter</span>
+          <span class="btn ghost">Display</span>
+          <span class="btn ghost">Inspector</span>
+          <span class="btn primary">New task</span>
+        </div>
+      </div>
+      <div class="board">
+        <div class="col">
+          <div class="ch"><i class="ico tray"></i>Backlog <span class="n">4</span><span class="acts">⋯ ＋</span></div>
+          <div class="cards">
+            <div class="card"><div class="id">LUNA-21<span class="pri p1"><i></i><i></i><i></i><i></i></span></div><div class="ttl">Retire the island's API-key chat tab</div><div class="tags"><span class="tag lbl">island</span></div></div>
+            <div class="card"><div class="id">LUNA-20<span class="pri p2"><i></i><i></i><i></i><i></i></span></div><div class="ttl">One prompt to two agents, side by side</div><div class="tags"><span class="tag lbl b">agents</span></div></div>
+            <div class="card"><div class="id">LUNA-19<span class="pri p0"><i></i><i></i><i></i><i></i></span></div><div class="ttl">Frame-demand schedule for the hero buddy</div><div class="tags"><span class="tag lbl g">perf</span></div></div>
+            <div class="card ghost"><div class="id">LUNA-18</div><div class="ttl">Mod forwards slash_commands for terminal rows</div></div>
+          </div>
+          <div class="add">＋ Add task</div>
+        </div>
+        <div class="col">
+          <div class="ch"><i class="ico round"></i>Todo <span class="n">3</span><span class="acts">⋯ ＋</span></div>
+          <div class="cards">
+            <div class="card focus"><div class="id">LUNA-17<span class="pri p3"><i></i><i></i><i></i><i></i></span></div><div class="ttl">Resume Luna-run sessions after a restart</div><div class="run"><span class="mini term"></span><span>Claude Code · not started</span></div><div class="tags"><span class="tag lbl b">agents</span><span class="tag">▶ Start</span></div></div>
+            <div class="card"><div class="id">LUNA-16<span class="pri p2"><i></i><i></i><i></i><i></i></span></div><div class="ttl">"Open in terminal" types the command</div><div class="tags"><span class="tag lbl b">agents</span></div></div>
+          </div>
+          <div class="add typing">Codex live path after codex login<small>↩ create · ⇧↩ open the sheet · esc</small></div>
+        </div>
+        <div class="col">
+          <div class="ch"><i class="ico round half"></i>In progress <span class="n over">3 / 2</span><span class="acts">⋯ ＋</span></div>
+          <div class="cards">
+            <div class="card live"><div class="id">LUNA-14<span class="pri p3"><i></i><i></i><i></i><i></i></span></div><div class="ttl">Attachments as chips with @ mentions</div><div class="run"><span class="mini working"></span><span>Claude Code · Editing AgentComposer.swift</span></div><div class="tags"><span class="tag lbl">composer</span><span class="tag">$0.84</span></div></div>
+            <div class="card"><div class="id">LUNA-13<span class="pri p2"><i></i><i></i><i></i><i></i></span></div><div class="ttl">Slash palette from the on-disk catalog</div><div class="run"><span class="mini approval"></span><span>Claude Code · wants to run xcodebuild</span></div><div class="tags"><span class="tag wait">Approve</span><span class="tag lbl">composer</span></div></div>
+            <div class="card"><div class="id">LUNA-12<span class="pri p1"><i></i><i></i><i></i><i></i></span></div><div class="ttl">Effort chip and Auto mode</div><div class="run"><span class="mini idle"></span><span>Codex · turn ended 4 min ago</span></div><div class="tags"><span class="tag lbl b">agents</span></div></div>
+          </div>
+          <div class="add">＋ Add task</div>
+        </div>
+        <div class="col">
+          <div class="ch"><i class="ico"></i>Review <span class="n">2</span><span class="acts">⋯ ＋</span></div>
+          <div class="cards">
+            <div class="card live"><div class="id">LUNA-11<span class="pri p2"><i></i><i></i><i></i><i></i></span></div><div class="ttl">Chat text size in Settings → Agents</div><div class="run"><span class="mini working"></span><span>Claude Code · reviewing PR #10</span></div><div class="tags"><span class="tag pr">⎇ #10 · +412 −36 · ✓</span></div></div>
+            <div class="card"><div class="id">LUNA-10<span class="pri p1"><i></i><i></i><i></i><i></i></span></div><div class="ttl">Menu bar icons on macOS 27</div><div class="tags"><span class="tag pr draft">⎇ #9 · draft</span><span class="tag lbl o">menu</span></div></div>
+          </div>
+          <div class="add">＋ Add task</div>
+        </div>
+        <div class="col">
+          <div class="ch"><i class="ico"></i>QA <span class="n">1</span><span class="acts">⋯ ＋</span></div>
+          <div class="cards">
+            <div class="card"><div class="id">LUNA-9<span class="pri p3"><i></i><i></i><i></i><i></i></span></div><div class="ttl">Inspector answers for terminal rows</div><div class="run"><span class="mini failed"></span><span>Codex · 2 checks failed</span></div><div class="tags"><span class="tag pr fail">⎇ #8 · ✕ checks</span></div></div>
+          </div>
+          <div class="add">＋ Add task</div>
+        </div>
+        <div class="col collapsed"><i class="ico round full" style="margin:0"></i><span class="vt">Done · 11</span></div>
+      </div>
+      <div class="foot"><span>2 hidden by filters · Clear</span><span class="r"><span class="kbd">C</span> new · <span class="kbd">space</span> open · <span class="kbd">⌘1–6</span> move</span></div>
+      <div class="emptyb">
+        <div class="buddy"><div class="ring"></div><div class="body"></div></div>
+        <div class="big">What should we work on first?</div>
+        <p>Write a task, give it to Claude Code or Codex, and watch it move. Or start from a session: Save as task keeps a chat you want to finish.</p>
+        <div style="display:flex;gap:8px"><span class="btn primary">New task</span><span class="btn">Import from TODO.md</span></div>
+      </div>
+    </section>
+
+    <div class="ov scrim"></div>
+    <div class="ov newtask">
+      <div class="crumb"><span>luna-notch</span><span>›</span><span>New task</span><span class="x">Save as draft · ⤢ · ✕</span></div>
+      <div class="title">Resume Luna-run sessions after a restart</div>
+      <div class="desc">When Luna relaunches, every session it ran should come back with <b>--resume</b> on its id and the thread restored from <b>~/.claude/projects</b>. Acceptance: close Luna mid-turn, reopen, the row is there with its last message and the composer works.<br><br><span style="color:var(--muted)">/ for commands · @ to mention <b>AgentSessionStore.swift</b></span></div>
+      <div class="chiprow">
+        <span class="pick on">○ Todo</span><span class="pick">▮▮▮ High</span><span class="pick">◐ Claude Code</span><span class="pick">Fable</span><span class="pick">Accept edits</span><span class="pick">● agents</span><span class="pick">⎇ feat/agent-bridge</span>
+      </div>
+      <div class="foot2"><span>📎</span><span class="toggle on"><i></i>Start now</span><span class="toggle"><i></i>Create more</span><span class="r"><span class="btn">Cancel</span><span class="btn primary">Create and start <span class="kbd" style="color:#fff;border-color:rgba(255,255,255,0.5)">⌘↩</span></span></span></div>
+    </div>
+
+    <div class="ov inspector">
+      <div class="ih">
+        <div class="id"><span>LUNA-13</span><span>In progress</span><span class="x">✕</span></div>
+        <b>Slash palette from the on-disk catalog</b>
+        <div class="acts"><span class="btn primary">Open session</span><span class="btn">Move to Review</span><span class="btn ghost">⋯</span></div>
+      </div>
+      <div class="tabs"><span class="on">Task</span><span>Runs 2</span><span>Changes 6</span><span>Activity</span></div>
+      <div class="props">
+        <span class="k">Status</span><span>◐ In progress</span>
+        <span class="k">Priority</span><span>▮▮ Medium</span>
+        <span class="k">Agent</span><span>Claude Code · Fable · Accept edits · High</span>
+        <span class="k">Labels</span><span>● composer</span>
+        <span class="k">Branch</span><span>⎇ feat/agent-bridge</span>
+        <span class="k">PR</span><span style="color:var(--muted)">none yet</span>
+        <span class="k">Cost</span><span>$1.12 across 2 runs</span>
+      </div>
+      <div class="sec"><h6>Brief</h6><p>Read <code>~/.claude/commands</code>, <code>~/.claude/skills</code>, the newest version of each plugin in the cache and the project's <code>.claude</code>; list them with their <code>description:</code> lines whenever the user types <code>/</code>.</p></div>
+      <div class="sec"><h6>Acceptance</h6>
+        <div class="chk done"><i></i><span>/orc lists the plugin's skills on a terminal row</span></div>
+        <div class="chk done"><i></i><span>descriptions come from the file's frontmatter</span></div>
+        <div class="chk"><i></i><span>palette renders at composer width with a header and count</span></div>
+      </div>
+      <div class="sec"><h6>Runs</h6>
+        <div class="runrow"><span class="mini approval"></span><span>Claude Code · wants to run xcodebuild</span><span class="m">now</span></div>
+        <div class="runrow"><span class="mini idle"></span><span>Claude Code · first pass, 14 turns</span><span class="m">$0.71</span></div>
+      </div>
+      <div class="sec"><h6>Activity</h6>
+        <div class="act"><b>You</b> moved Todo → In progress<span class="w">22 min</span></div>
+        <div class="act"><b>Luna</b> started Claude Code<span class="w">22 min</span></div>
+        <div class="act"><b>Claude Code</b> asked to run xcodebuild<span class="w">now</span></div>
+      </div>
+    </div>
+
+    <div class="ov display">
+      <div class="seg2"><span class="on">Board</span><span>List</span></div>
+      <div class="r"><span>Group by</span><span class="v">Status</span></div>
+      <div class="r"><span>Order</span><span class="v">Manual</span></div>
+      <div class="r"><span>Done shown</span><span class="v">Last 7 days</span></div>
+      <div class="r"><span>Show runs on cards</span><span class="toggle on"><i></i></span></div>
+      <div class="r"><span>Show cost</span><span class="toggle on"><i></i></span></div>
+      <h6>Properties</h6>
+      <div class="propchips"><span class="on">ID</span><span class="on">Priority</span><span class="on">Agent</span><span class="on">PR</span><span class="on">Labels</span><span>Branch</span><span>Updated</span><span>Effort</span></div>
+      <h6>Hidden columns</h6>
+      <div class="r"><span>Cancelled</span><span class="v">Show</span></div>
+      <div class="r"><span>Blocked</span><span class="v">Show</span></div>
+    </div>
+
+    <div class="ov colmenu">
+      <div>Rename</div>
+      <div>Set limit<span class="v">2</span></div>
+      <div>Collapse</div>
+      <div>Hide column</div>
+      <hr>
+      <div class="on">When a card enters…<span class="v">Start agent ▸</span></div>
+      <div>Move to<span class="v">▸</span></div>
+      <hr>
+      <div class="danger">Delete column</div>
+    </div>
+  </div>
+  </div>
+  <p class="caption" id="cap">Board. Five columns open, Done folded to a rail. Only the cards an agent is working on have the thin circling gradient border (LUNA-14, LUNA-11); every other card keeps its hairline, and LUNA-13's pending approval shows on its run row and tag. The column is past its limit of two, so the count is amber. The Todo column's quick-add field is open. Hover actions on the focused card: Start, Open, Move.</p>
+</section>
+
+<section>
+  <h2>The live card</h2>
+  <div class="cols">
+    <div><h3>What it looks like</h3>
+      <p>Only the border: a 1.5 pt band in place of the card's hairline, a conic gradient from the island's working blue through its thinking lavender back to a faint blue, turning once every 3 seconds. No glow outside the card, no wash inside it; the fill and the text stay exactly as on any other card.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Run state</th><th>Border</th></tr></thead>
+        <tbody>
+          <tr><td>Working</td><td>thin gradient band, turning</td></tr>
+          <tr><td>Approval or question waiting</td><td>the normal hairline; amber or cyan ring on the run row, plus the Approve / Answer tag</td></tr>
+          <tr><td>Failed</td><td>the normal hairline; red ring on the run row</td></tr>
+          <tr><td>Turn ended, idle</td><td>the normal hairline, unread dot instead</td></tr>
+          <tr><td>No run</td><td>the normal hairline</td></tr>
+        </tbody>
+      </table></div></div>
+    <div><h3>How it is built</h3>
+      <p>Not a SwiftUI animation. A conic gradient layer turned by Core Animation under a mask of the border band, the way the island's working ring already does it (<code>RingLoopView</code> through <code>LoopLayer</code>), so a board full of working cards costs no SwiftUI frames. The mask is the 1.5 pt ring at the card's corner radius and nothing more.</p>
+      <p>Reduce Motion keeps the gradient and stops the turn. A selected card keeps its focus outline inside the band. When the window is hidden the layers pause with it. Snapshots and previews draw the still band.</p>
+      <p>The band is the only thing on the board that moves: no pulsing counts, no shimmering tags.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>What each column means when an agent is doing the work</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Column</th><th>SF Symbol</th><th>A card here is</th><th>Luna does</th><th>Leaves when</th></tr></thead>
+    <tbody>
+      <tr><td><b>Backlog</b></td><td><code>tray</code></td><td>An idea with a title. No brief required, no agent.</td><td>Nothing. Hidden by default in the Running now view.</td><td>You drag it to Todo, or write a brief and press Start.</td></tr>
+      <tr><td><b>Todo</b></td><td><code>circle</code></td><td>Ready: has a brief and an agent of choice.</td><td>Shows <b>Start</b> on hover. Start opens a session in the project folder with the card's model, mode and effort, sends the brief, moves the card.</td><td>Start, or a drag.</td></tr>
+      <tr><td><b>In progress</b></td><td><code>circle.lefthalf.filled</code></td><td>A run exists, or you are on it yourself.</td><td>The gradient band circles the card while the agent works; a live row shows the last step; approvals and questions add a tag and colour the run row's ring; an unread dot when the turn ended. Limit defaults to 2 (one process each).</td><td>You drag it on. A finished turn stays here: the agent does not decide it is done.</td></tr>
+      <tr><td><b>Review</b></td><td><code>eye</code></td><td>Changes to look at: a diff, a PR, or both.</td><td>PR chip from git (number, +/−, checks). Actions: Open PR, Ask for a review (starts a run with the review brief), Open changes.</td><td>Drag, or the PR merges (automation, on by default).</td></tr>
+      <tr><td><b>QA</b></td><td><code>checkmark.shield</code></td><td>Verified by hand or by a QA run.</td><td>Optional column automation: run a slash command on entry (this repo would use <code>/orc:qa</code>). Evidence folder link when the run writes one.</td><td>Drag, or the PR merges.</td></tr>
+      <tr><td><b>Done</b></td><td><code>checkmark.circle.fill</code></td><td>Merged or closed. Cancelled folds inside.</td><td>Collapsed rail with a count; expanded shows the last 7 days (Display sets the window).</td><td>Never auto-leaves. Reopen = drag back.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note" style="margin-top:14px">Automations are column settings ("When a card enters…"): Nothing · Start the card's agent · Run a command · Open the PR. v1 ships only Start (In progress) and merged → Done. The others are the same setting with another value, so the UI is in place from day one.</p>
+</section>
+
+<section>
+  <h2>Creating a task, three ways</h2>
+  <div class="cols">
+    <div><h3>1 · The sheet (⌘N, C, or the button)</h3>
+      <p>Linear's shape. Project crumb, a big title field, the same composer the Sessions view uses for the brief (slash palette, @ attachments, markdown), then one chip row: <b>Status · Type · Priority · Agent · Model · Mode · Labels · Branch</b>. Each chip is a searchable popover; Tab walks them. Two toggles: <b>Start now</b> (create and run) and <b>Create more</b> (keep the sheet open, clear the title). <b>⌘↩</b> creates. Title is the only required field.</p></div>
+    <div><h3>2 · Quick add at a column's foot</h3>
+      <p>Click "Add task" or press <b>N</b> with a column focused: a one-line field at the foot. <b>↩</b> creates in that column with defaults and keeps the field for the next one; <b>⇧↩</b> opens the sheet with the title filled; <b>Esc</b> closes. A quick-added Todo card has no brief, so Start first opens the sheet.</p></div>
+    <div><h3>3 · Save as task, from a session</h3>
+      <p>A session's header gets <b>Save as task</b>. The title is the session's, the brief is its first prompt, the run is linked, and the card lands in In progress (or Review when a PR exists on its branch). This is the bridge from "I started chatting" to "this is tracked work", and it is the reason the board lives in the Agents window.</p></div>
+  </div>
+  <h3 style="margin-top:12px">What the brief becomes</h3>
+  <p>Start sends one prompt: the title as the first line, the brief, then "Acceptance:" with the checklist, then the attachments footer the composer already writes. Nothing hidden, nothing a user could not type. The card's model, mode and effort are the session's flags; changing them on the card restarts the session on its id, exactly as the chip does today.</p>
+</section>
+
+<section>
+  <h2>Opening a task</h2>
+  <p>Space or a click opens the card in the inspector pane, the one the window already has. Double-click or ⌘↩ opens the same content as a sheet when you want room. Four tabs:</p>
+  <div class="cols">
+    <div><h3>Task</h3><p>Properties grid (Status, Priority, Agent · Model · Mode · Effort, Labels, Branch, PR, Cost), the brief as editable markdown, the acceptance checklist, and the activity log at the bottom (moves, starts, approvals, PR events, each with who and when).</p></div>
+    <div><h3>Runs</h3><p>Every session started from the card: state ring, agent, model, turns, cost, and <b>Open</b> to jump into Sessions with it selected. <b>Start another run</b> is here too, for a second attempt or a review pass.</p></div>
+    <div><h3>Changes</h3><p>The files the runs touched, the same list the session inspector shows, merged across runs, with +/− and a click to the diff.</p></div>
+    <div><h3>Activity</h3><p>The full log when the Task tab's tail is not enough: status changes, runs, approvals and questions with their answers, PR opened, checks, merged.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Managing the board</h2>
+  <div class="cols">
+    <div><h3>Display (toolbar, <code>slider.horizontal.3</code>)</h3>
+      <ul>
+        <li>Layout: Board · List (List is the same cards grouped as rows, for a long backlog).</li>
+        <li>Group by: Status (default) · Type · Agent · Priority · Label.</li>
+        <li>Order: Manual · Updated · Priority · Created.</li>
+        <li>Done shown: Last 7 days · All · None.</li>
+        <li>Show runs on cards, show cost: toggles.</li>
+        <li>Properties: chips for ID, Type, Priority, Agent, PR, Labels, Branch, Updated, Effort.</li>
+        <li>Hidden columns: each with Show.</li>
+      </ul>
+      <p>Saved per project as it changes. No Save or Revert step: one person, one view.</p></div>
+    <div><h3>Column menu (<code>ellipsis</code> on the header)</h3>
+      <ul>
+        <li>Rename, Set limit (0 = none), Collapse, Hide.</li>
+        <li>When a card enters…: Nothing · Start the card's agent · Run a command… · Open the PR.</li>
+        <li>Move to (reorder), Delete column (custom columns only; the six defaults can be hidden).</li>
+      </ul>
+      <p>Add a column with the + at the end of the board (Trello). Columns are listed and editable in Settings → AI Tools → Board, with Reset to defaults.</p></div>
+    <div><h3>Filter (toolbar, <code>line.3.horizontal.decrease</code>)</h3>
+      <ul>
+        <li>Sidebar search matches title, ID and labels.</li>
+        <li>Filter popover: Type · Agent · Priority · Label · Has a run · Waiting for me.</li>
+        <li>Footer: "N hidden by filters · Clear".</li>
+        <li>Two saved views in the sidebar: Running now, Waiting for me.</li>
+      </ul></div>
+    <div><h3>Keyboard</h3>
+      <ul>
+        <li><b>C</b> new task · <b>N</b> quick add in the focused column.</li>
+        <li><b>↑↓</b> card, <b>←→</b> column, <b>Space</b> open, <b>⌘↩</b> open as sheet.</li>
+        <li><b>⌘1…6</b> move to that column, <b>⌘⇧→ / ←</b> move one over.</li>
+        <li><b>S</b> start the focused card's agent, <b>O</b> open its session, <b>P</b> open its PR.</li>
+        <li><b>⌫</b> delete with an undo toast, <b>Esc</b> close.</li>
+      </ul></div>
+  </div>
+</section>
+
+<section>
+  <h2>The glyphs</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Element</th><th>SF Symbol</th><th>Element</th><th>SF Symbol</th></tr></thead>
+    <tbody>
+      <tr><td>Sessions · Board switch</td><td><code>bubble.left.and.bubble.right</code> · <code>rectangle.split.3x1</code></td><td>New task</td><td><code>plus</code></td></tr>
+      <tr><td>Priority (none … urgent)</td><td><code>cellularbars</code> with variable value; urgent tinted red</td><td>Labels</td><td><code>tag</code></td></tr>
+      <tr><td>Agent: Claude Code / Codex</td><td>the buddy / <code>cpu</code></td><td>Branch · PR</td><td><code>arrow.triangle.branch</code> · <code>arrow.triangle.pull</code></td></tr>
+      <tr><td>Checks pass / fail</td><td><code>checkmark.circle.fill</code> / <code>xmark.circle.fill</code></td><td>Approval waiting</td><td><code>hand.raised.fill</code> (amber)</td></tr>
+      <tr><td>Start · Open session · Open PR</td><td><code>play.fill</code> · <code>bubble.left</code> · <code>arrow.up.right.square</code></td><td>Display · Filter · Column menu</td><td><code>slider.horizontal.3</code> · <code>line.3.horizontal.decrease</code> · <code>ellipsis</code></td></tr>
+      <tr><td>Column limit</td><td><code>gauge.with.dots.needle.33percent</code></td><td>Collapse · Hide</td><td><code>rectangle.compress.vertical</code> · <code>eye.slash</code></td></tr>
+      <tr><td>Automation</td><td><code>bolt</code></td><td>Cost</td><td><code>dollarsign.circle</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Data and where it lives</h2>
+  <div class="cols">
+    <div><h3>Task</h3>
+      <p class="mono" style="font-size:12.5px;line-height:1.6">id · number (LUNA-14) · title · brief · columnId · kind (task, bug, feature, chore, research, docs) · priority (none, low, medium, high, urgent) · labels · agent? · model? · mode? · effort? · checklist [{text, done}] · runs [sessionId] · branch? · pr? {number, url, state, additions, deletions, checks} · order · createdAt · updatedAt · activity [{at, who, what}]</p></div>
+    <div><h3>Board</h3>
+      <p class="mono" style="font-size:12.5px;line-height:1.6">projectPath · prefix (LUNA) · columns [{id, name, symbol, limit, hidden, collapsed, onEnter}] · tasks · view {layout, groupBy, order, doneWindow, properties, showRuns, showCost} · nextNumber</p></div>
+    <div><h3>On disk</h3>
+      <p>One file per project: <code>~/Library/Application Support/Luna/boards/&lt;sha256 of the path&gt;.json</code>, written atomically after a 300 ms debounce, read once at open. Not in the repo, not synced. Export to Markdown is a later follow-up, as are Jira and Wrike.</p></div>
+    <div><h3>Live links</h3>
+      <p>A card watches its runs through the store the window already observes: status, last step, cost, unread. Branch and PR come from <code>SessionGitContext</code> plus one <code>gh pr view --json</code> per branch, refreshed when a run's turn ends and on window focus; absent when gh is not installed, never an error.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Build plan: eight slices, one PR</h2>
+  <p>Each slice starts red. Pure decisions are <code>nonisolated static</code> helpers so the tests run off the main actor, as the Agents window does.</p>
+  <div class="slices">
+    <div class="slice"><b>1 · Board model and store</b>BoardTask, BoardColumn, BoardView, Board; BoardStore loads, saves atomically, numbers tasks, moves with order, enforces nothing but reports limits.<div class="test">a board round-trips through JSON; moving a card keeps order; the limit report names the column.</div></div>
+    <div class="slice"><b>2 · Columns and cards</b>BoardView under the Sessions · Board switch, six columns, Done rail, card anatomy, the live band as a Core Animation loop, drag and drop with the transition header, limit tint.<div class="test">card line text and band style for each state; the band's mask matches the card's corner radius pixel for pixel; the drag header reads "Todo → In progress · starts Claude Code".</div></div>
+    <div class="slice"><b>3 · New task sheet and quick add</b>The sheet with the chip row and both toggles; quick add at the foot; ⌘N, C, N.<div class="test">the brief composes title, brief, acceptance and attachments; quick add creates in its column with defaults.</div></div>
+    <div class="slice"><b>4 · Start, and the live row</b>Start opens a session through AgentSessionStore with the card's flags, links the run, moves the card; the live row follows the session's status.<div class="test">with a fake transport, Start links one run and moves the card; the row text for working, approval, idle, failed.</div></div>
+    <div class="slice"><b>5 · Task inspector</b>Task, Runs, Changes, Activity tabs in the existing inspector; sheet variant; Save as task from a session header.<div class="test">activity rows render who, what, when; Save as task copies title, first prompt and run; lands in Review when a PR exists.</div></div>
+    <div class="slice"><b>6 · Branch and PR</b>Branch from git, PR from gh (direct build only), chips on Review and QA, merged → Done automation.<div class="test">the PR chip text for open, draft, failing, merged; a merged PR moves only from Review or QA.</div></div>
+    <div class="slice"><b>7 · Display, column menu, filters</b>Display popover saved per project, column menu with limits and onEnter, filters with the hidden footer, the two saved views.<div class="test">filters count what they hid; hiding a column keeps its tasks; onEnter Start triggers only on entry.</div></div>
+    <div class="slice"><b>8 · Keyboard, settings, docs</b>The shortcut table, Settings → AI Tools → Board (columns list, Reset), docs/notch/AGENTS.md §Board, the design study under docs/design/agents/.<div class="test">every shortcut maps to one action; the settings list round-trips to the board's columns.</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Decisions for you before building</h2>
+  <ol>
+    <li><b>One board per project folder</b> (recommended, matches the sidebar) or one board across projects with a project column on cards?</li>
+    <li><b>In progress limit of 2</b> as the default, or none? A limit is only a tint.</li>
+    <li><b>QA's automation:</b> ship the "Run a command" option in v1 wired to <code>/orc:qa</code> for this repo, or leave QA as a plain column until the first real use?</li>
+    <li><b>Done window:</b> last 7 days by default, or all?</li>
+  </ol>
+  <p class="rev">Not in v1: Jira and Wrike sync, multiple people, due dates and estimates, swimlanes, sub-tasks beyond the checklist, the App Store build (the sandbox cannot start a run; the board would show but Start would be absent).</p>
+</section>
+</main>
+
+<script>
+(function () {
+  var win = document.getElementById('win'), cap = document.getElementById('cap');
+  var caps = {
+    board: 'Board. Five columns open, Done folded to a rail. Only the cards an agent is working on have the thin circling gradient border (LUNA-14, LUNA-11); every other card keeps its hairline, and LUNA-13’s pending approval shows on its run row and tag. The column is past its limit of two, so the count is amber. The Todo column’s quick-add field is open. Hover actions on the focused card: Start, Open, Move.',
+    new: 'New task. Linear’s compact sheet with Luna’s chip row: Status, Priority, Agent, Model, Mode, Labels, Branch. The brief uses the Sessions composer, so / and @ work. Start now is on, so the primary button reads Create and start.',
+    open: 'Task open. The card in the inspector pane: properties, brief, acceptance checklist, its two runs with their state rings, and the activity tail. Open session jumps to the thread in Sessions.',
+    display: 'Display. Layout, group, order, the Done window, two card toggles, the shown properties as chips, and the hidden columns with a Show each. Saved per project as it changes.',
+    menu: 'Column menu on In progress. Rename, Set limit, Collapse, Hide, then the automation: When a card enters… Start agent. Delete is only enabled on custom columns.',
+    empty: 'Empty board. The buddy asks what to work on first; New task opens the sheet, Import reads a TODO.md into Backlog.'
+  };
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.seg button').forEach(function (o) { o.setAttribute('aria-pressed', 'false'); });
+      b.setAttribute('aria-pressed', 'true');
+      win.setAttribute('data-state', b.dataset.state);
+      cap.textContent = caps[b.dataset.state];
+    });
+  });
+})();
+</script>

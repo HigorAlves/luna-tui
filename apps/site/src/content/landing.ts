@@ -2,11 +2,10 @@
 import facts from "./facts.json"
 import { installCommands } from "./install"
 
-export const REPO = "https://github.com/HigorAlves/luna-tui"
+export const REPO = "https://github.com/HigorAlves/luna"
 export const DOCS = `${REPO}/blob/main/docs`
 export const INSTALL_DOC = `${DOCS}/install.md`
 export const LUNA = "https://luna-sigma-nine.vercel.app/"
-export const HERDR = "https://herdr.dev"
 
 export const nav = [
   { label: "How it works", href: "#how" },
@@ -20,12 +19,12 @@ export const nav = [
   { label: "FAQ", href: "#faq" },
 ]
 
-export const cta = { primary: "Install Luna TUI", secondary: "See it run", github: "GitHub" }
+export const cta = { primary: "Install Luna", secondary: "See it run", github: "GitHub" }
 
 export const hero = {
   eyebrow: "A software factory for one person",
   title: "Turn your tickets into the PR you'd have shipped.",
-  lead: "A board in your terminal that runs a software factory. Agents work in sealed containers; you keep the final say.",
+  lead: "A software factory on your Mac. Agents work in sealed containers; Luna shows the work in your notch, and you keep the final say.",
   checks: ["Runs 100% local", "You keep the final say"],
   equation: [
     { name: "Ticket", tag: "issue" },
@@ -126,7 +125,7 @@ export const github = {
 export const board = {
   eyebrow: "Your board",
   title: "The board says where. The factory says what.",
-  lead: "Columns follow task state, so a ticket is always where its work is. Open as many boards as you like; they all see one machine.",
+  lead: "Columns follow task state, so a ticket is always where its work is. Luna's board, in the Mac app, reads it all from one machine.",
   cards: [
     { title: "#43 Login error copy", stage: "Triage", detail: "needs you · plan", runs: 4 },
     { title: "#39 Totals ignore quantity", stage: "Build", detail: "implementing · slice 2/3", runs: 11 },
@@ -139,15 +138,15 @@ export const board = {
     },
     {
       title: "One key per gate",
-      body: "a does the obvious next step, r sends back with a reason, X aborts, f opens the stage's watch pane.",
+      body: "Approve, send back with a reason, or abort, from the card or from the notch.",
     },
     {
       title: "Watch any stage",
-      body: "Each running stage gets a herdr tab that follows its container. Look over the agent's shoulder whenever you want.",
+      body: "Each running stage streams its container's log to the ticket. Look over the agent's shoulder whenever you want.",
     },
     {
       title: "Offline is a state",
-      body: "Stop the machine and the board turns red with the reason, keeps running, and reconnects on its own.",
+      body: "Stop the machine and Luna says why, keeps running, and reconnects on its own.",
     },
   ],
 }
@@ -330,13 +329,13 @@ export const factory = {
   mascot: { button: "Ping", replies: ["Slice committed.", "Tests stay locked.", "Back to work."] },
   setup: {
     title: `Set it up in ${installCommands.length} commands`,
-    lead: "Clone, install, link the board, then one command builds the stage images and starts Postgres and the machine in Docker. No account, no server to babysit.",
+    lead: "Clone and install. One command builds the stage images and starts Postgres and the machine in Docker. Then build Luna. No account, no server to babysit.",
     tabs: [
-      { id: "agents", label: "Board + agents", commands: installCommands },
+      { id: "agents", label: "Machine + agents", commands: installCommands },
       {
         id: "stubs",
-        label: "Board only",
-        commands: ["pnpm install", "pnpm board:build && herdr plugin link ./apps/board", "MACHINE_AGENTS=off pnpm start"],
+        label: "Machine only",
+        commands: ["pnpm install", "MACHINE_AGENTS=off pnpm start", "make app-run"],
       },
     ],
     copy: "Copy",
@@ -383,7 +382,7 @@ export const pricing = {
   lead: "Luna runs locally on the Claude and Codex subscriptions you already have. Metered API keys are optional.",
   plans: [
     {
-      name: "Board only",
+      name: "Machine only",
       price: "$0",
       suffix: "",
       body: "The whole pipeline, every gate, on stub stages.",
@@ -392,7 +391,7 @@ export const pricing = {
       href: INSTALL_DOC,
     },
     {
-      name: "Board + agents",
+      name: "Machine + agents",
       price: "$0",
       suffix: "+ your Claude",
       body: "Real stage packs in sealed containers.",
@@ -421,7 +420,7 @@ export const faq = {
   items: [
     {
       q: "What runs on my computer?",
-      a: "Postgres and the machine (an HTTP API) in Docker, one throwaway container per stage, and the board in herdr. Nothing is hosted.",
+      a: "Postgres and the machine (an HTTP API) in Docker, one throwaway container per stage, and Luna, the Mac app. Nothing is hosted.",
     },
     {
       q: "Can the agent see my whole disk?",
@@ -448,8 +447,8 @@ export const faq = {
       a: "The task moves to a fallback engine first. It pauses only when no fallback is left, then resumes 30 seconds after the window resets. Luna resets its worktree first, so nothing half-done carries over.",
     },
     {
-      q: "Do I need herdr?",
-      a: "For the board, yes: it's a herdr plugin. The machine and its HTTP API run on their own, and pnpm golden drives them without a board.",
+      q: "Do I need the Mac app?",
+      a: "To see and answer the work, yes: Luna is the machine's client. The machine and its HTTP API run on their own, and pnpm golden drives them without it.",
     },
     {
       q: "How much does it cost?",
@@ -460,7 +459,7 @@ export const faq = {
 
 export const finalCta = {
   title: "Your next ticket deserves a PR with proof.",
-  lead: "Install the board and watch the golden task ship in minutes.",
+  lead: "Install Luna and watch the golden task ship in minutes.",
 }
 
 export const footer = {
@@ -487,7 +486,6 @@ export const footer = {
       title: "Family",
       links: [
         { label: "Luna for the notch", href: LUNA },
-        { label: "herdr", href: HERDR },
       ],
     },
   ],

@@ -3,7 +3,7 @@ import type { ChannelKind, SlackWatch } from "@hardness/contracts";
 
 export type SlackScope = "opted_in" | "all";
 
-/** The conversations a person opted in: the channel of every enabled `channel` watch (the board's `W` editor) and every channel a known repository's `luna.yaml` lists. A DM or a group DM is in by its own id in one of the two. */
+/** The conversations a person opted in: the channel of every enabled `channel` watch and every channel a known repository's `luna.yaml` lists. A DM or a group DM is in by its own id in one of the two. */
 export function optedIn(watches: SlackWatch[], claimed: Iterable<string>): Set<string> {
   const opted = new Set<string>(claimed);
   for (const watch of watches) if (watch.enabled && watch.kind === "channel") opted.add(watch.value);

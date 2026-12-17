@@ -84,7 +84,7 @@ export type RecurrenceRule = z.infer<typeof RecurrenceRule>;
 const json = z.record(z.string(), z.unknown()).refine((value) => JSON.stringify(value).length <= 64_000, "is too large");
 const text = z.string().max(20_000);
 
-/** What a recipe's text may name, and nothing else (the notch's docs/HARNESS.md). */
+/** What a recipe's text may name, and nothing else (docs/notch/HARNESS.md). */
 export const RECIPE_PLACEHOLDERS = ["task.title", "task.description", "task.notes", "task.acceptance", "task.pr", "task.branch", "task.job", "task.subtasks", "task.id", "task.kind", "task.labels", "task.brief", "project.name", "comment"] as const;
 const recipeText = text.refine((value) => [...value.matchAll(/\{\{\s*([^{}]*?)\s*\}\}/g)].every((m) => (RECIPE_PLACEHOLDERS as readonly string[]).includes(m[1]!)), "names a placeholder that is not one of a recipe's");
 

@@ -43,7 +43,7 @@ export interface OpsAreaDeps extends Pick<RouteDeps, "credentials" | "engineBudg
 const CLEANUP_HISTORY_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** What moves a number of the floor. */
-const FLOOR: ReadonlySet<string> = new Set(["task.updated", "task.deleted", "run.started", "run.ended", "stage.started", "budget.alert", "repos.changed", "economy.changed", "slack.items", "slack.changed"]);
+const FLOOR: ReadonlySet<string> = new Set(["task.updated", "task.deleted", "run.started", "run.ended", "budget.alert", "repos.changed", "economy.changed", "slack.items", "slack.changed"]);
 
 export function floorDeps(deps: OpsAreaDeps): FloorDeps {
   const { db, pipeline, economy } = deps;

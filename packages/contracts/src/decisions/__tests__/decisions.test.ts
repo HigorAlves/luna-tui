@@ -37,7 +37,7 @@ describe("DecisionRecord", () => {
     const wave18 = {
       origin: "machine",
       private: true,
-      repo: "luna-tui",
+      repo: "luna",
       acted: { overall: "flag", below: ["worth"], overrides: true },
       usage: { costUsd: 0.002, durationMs: 1200, movedFrom: "claude:haiku" },
       redacted: 2,

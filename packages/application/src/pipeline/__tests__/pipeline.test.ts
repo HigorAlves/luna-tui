@@ -322,7 +322,7 @@ describe("the plan gate", () => {
   const planned: StageResult = {
     outcome: "pass",
     detail: {
-      brief: "Guard the empty list", criteria: ["no panic"], assumptions: ["board only"], slices, rollback: "revert the commit", cases,
+      brief: "Guard the empty list", criteria: ["no panic"], assumptions: ["machine only"], slices, rollback: "revert the commit", cases,
       risk: { level: "low", scores: { blast_radius: 0, reversibility: 0, data_sensitivity: 0 } },
       verdicts: { coverage: "proceed", plan: "proceed", risk: "proceed" }, rounds: { tests: 1, plan: 1 }, flagged: [],
     },
@@ -2082,7 +2082,6 @@ describe("a card from Slack in a trace", () => {
 
 describe("closing", () => {
   it("runs the close step after the last approval and logs the report", async () => {
-    const seen: string[] = [];
     const closing = new TestPipeline(db, stubs.runnerFor, {
       policies: previewOn,
       inline: true, hasConfig: () => true,
@@ -2090,7 +2089,6 @@ describe("closing", () => {
         git: gitPort,
         exec: async () => ({ code: 0, stdout: "", stderr: "" }),
         worktreeRemove: false,
-        watcher: { close: async (id) => void seen.push(id) },
       },
     });
     const created = await closing.createTask({ title: "Login page", criteria: ["Bad password shows an error"] });
@@ -2100,8 +2098,7 @@ describe("closing", () => {
     expect((await closing.get(created.id)).state).toBe("closed");
     const event = (await closing.events(created.id)).find((e) => e.kind === "task.closed");
     const report = event?.payload as unknown as CloseReport;
-    expect(report.steps.map((s) => s.step)).toEqual(["watch-tab", "worktree"]);
-    expect(seen).toEqual([created.id]);
+    expect(report.steps.map((s) => s.step)).toEqual(["worktree"]);
   });
 
   it("logs a failed step instead of failing the approval", async () => {
@@ -2110,19 +2107,18 @@ describe("closing", () => {
       inline: true, hasConfig: () => true,
       closeDeps: {
         git: gitPort,
-        exec: async () => ({ code: 0, stdout: "", stderr: "" }),
-        worktreeRemove: false,
-        watcher: { close: async () => Promise.reject(new Error("herdr down")) },
+        exec: async () => ({ code: 1, stdout: "", stderr: "disk gone" }),
       },
     });
     const created = await closing.createTask({ title: "Login page", criteria: ["x"] });
     await closing.start(created.id);
+    await new PgTaskStore(db).updateTask(created.id, { worktreePath: "/wt/card", repoPath: "/repos/app" });
     for (let i = 0; i < 2; i++) await closing.decide(created.id, "approved");
 
     expect((await closing.get(created.id)).state).toBe("closed");
     const event = (await closing.events(created.id)).find((e) => e.kind === "task.closed");
     expect((event?.payload as unknown as CloseReport).steps).toContainEqual(
-      expect.objectContaining({ step: "watch-tab", ok: false }),
+      expect.objectContaining({ step: "worktree", ok: false }),
     );
   });
 });
@@ -5385,8 +5381,7 @@ describe("a PR closed without a merge archives its card", () => {
   it("the watch answering prClosed archives the card with pr_closed and runs the close step", async () => {
     stubs.plan("awaiting_ship", closed);
     const closes: string[] = [];
-    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, releaseKept: async (id) => void closes.push(id), closeDeps: { git: gitPort, exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false, watcher: { close: async (id) => void watched.push(id) } } });
-    const watched: string[] = [];
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, releaseKept: async (id) => void closes.push(id), closeDeps: { git: gitPort, exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false } });
     const task = await newTask();
     await p.start(task.id);
     await p.decide(task.id, "approved", undefined, undefined, { approver: "ana" });
@@ -5394,9 +5389,8 @@ describe("a PR closed without a merge archives its card", () => {
     const out = await reasons(p, task.id);
     expect(out.task).toMatchObject({ state: "archived", archiveReason: "pr_closed" });
     expect(closes).toContain(task.id);
-    // The real close step ran (its report is logged and the watch tab closed), not just the kept-sandbox release.
+    // The real close step ran (its report is logged), not just the kept-sandbox release.
     expect(out.kinds).toContain("task.closed");
-    expect(watched).toContain(task.id);
     expect(out.kinds).not.toContain("ship.merged");
   });
 

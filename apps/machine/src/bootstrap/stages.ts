@@ -16,7 +16,6 @@ import { HOST_GIT } from "@hardness/domain/shared";
 import { EvidenceStore } from "@hardness/application/evidence";
 import { publishChosen } from "@hardness/application/evidence";
 import type { Graph } from "@hardness/application/graph";
-import type { Watcher } from "@hardness/application/shared";
 import type { TruthSink } from "@hardness/application/agents";
 import type { Decide } from "@hardness/application/verify";
 import { mcpFactory } from "./mcp.ts";
@@ -174,7 +173,6 @@ const stubbed = (stubReason: string | null): RealStagesResult => ({ stubReason, 
 /** Real agents for Triage and Implementer when everything they need is there; stubs otherwise. */
 export async function buildRealStages(
   config: Config,
-  watcher: Watcher,
   latestE2e: EvidenceDeps["latestE2e"],
   policies: PolicyStore = new PolicyStore(),
   history?: TaskHistory,
@@ -424,7 +422,6 @@ export async function buildRealStages(
     design: designDecisions,
     // The helper's pick needs git 2.40: the check runs once, the first time a run asks.
     gitProblem: (() => { let problem: Promise<string | null> | undefined; return () => (problem ??= checkGit()); })(),
-    watcher,
     exec: checksExec,
     hostExec: exec,
     get decide() {

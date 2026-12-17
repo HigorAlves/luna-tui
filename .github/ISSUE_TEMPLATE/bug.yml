@@ -1,0 +1,27 @@
+name: Something is broken
+description: Luna does something it shouldn't, or doesn't do what it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: From launch, what you did. A screen recording helps.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What you saw, and what you were expecting instead
+    validations:
+      required: true
+  - type: input
+    id: luna
+    attributes:
+      label: Luna version and build
+      description: Settings → About. Say whether it is the App Store build.
+  - type: input
+    id: mac
+    attributes:
+      label: Mac and macOS
+      placeholder: MacBook Pro 14" M4, macOS 26.1

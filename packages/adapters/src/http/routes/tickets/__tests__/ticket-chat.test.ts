@@ -30,7 +30,7 @@ interface Call {
 }
 
 const ROOT = realpathSync(mkdtempSync(join(tmpdir(), "ticket-chat-")));
-const REPO = join(ROOT, "luna-tui");
+const REPO = join(ROOT, "luna");
 mkdirSync(REPO);
 const READY = { reply: "Here is the ticket.", choices: [], notes: "touches board/src/app.rs", draft: { title: "Plan a ticket", description: "d", criteria: ["a"] }, ready: true };
 
@@ -98,7 +98,7 @@ describe("POST /ticket-chat", () => {
 
   it("refuses a relative repo path", async () => {
     const { ask } = setup(READY);
-    expect((await ask({ repo: "luna-tui", message: "hi" })).status).toBe(400);
+    expect((await ask({ repo: "luna", message: "hi" })).status).toBe(400);
   });
 
   it("answers 503 agents_off when the machine runs no packs", async () => {
@@ -118,19 +118,19 @@ describe("POST /ticket-chat", () => {
   it("runs the pack on the repo, read-only, as the board client, and answers the planner's answer", async () => {
     const { ask, calls } = setup(READY);
     const history = [{ who: "person", text: "a" }];
-    const response = await ask({ repo: `${REPO}/../luna-tui`, engine: "codex:sol", message: "plan it", history, notes: "n", draft: null });
+    const response = await ask({ repo: `${REPO}/../luna`, engine: "codex:sol", message: "plan it", history, notes: "n", draft: null });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(READY);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.client).toBe("board");
     expect(calls[0]!.options).toEqual({ readRepo: REPO });
-    expect(calls[0]!.input).toEqual({ pack: "ticket_chat", engine: "codex:sol", context: { ticketChat: { repo: { name: "luna-tui", path: REPO }, message: "plan it", history, notes: "n", draft: null } } });
+    expect(calls[0]!.input).toEqual({ pack: "ticket_chat", engine: "codex:sol", context: { ticketChat: { repo: { name: "luna", path: REPO }, message: "plan it", history, notes: "n", draft: null } } });
   });
 
   it("defaults history, notes and draft, and leaves the engine to the pack", async () => {
     const { ask, calls } = setup(READY);
     await ask({ repo: REPO, message: "plan it" });
-    expect(calls[0]!.input).toEqual({ pack: "ticket_chat", context: { ticketChat: { repo: { name: "luna-tui", path: REPO }, message: "plan it", history: [], notes: "", draft: null } } });
+    expect(calls[0]!.input).toEqual({ pack: "ticket_chat", context: { ticketChat: { repo: { name: "luna", path: REPO }, message: "plan it", history: [], notes: "", draft: null } } });
   });
 
   it("answers 409 engine_busy when the engine's login is held by another run, and says to try the other engine", async () => {
@@ -172,7 +172,7 @@ describe("POST /ticket-chat", () => {
     const runs: PackRunsPort = { run: async (input) => (calls.push(input), { answer: {}, usage: { model: "m", engine: "claude:opus", turns: 1, durationMs: 1, costUsd: 0 } }) };
     const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     const app = createApp({ db, pipeline, bus: new Bus(), runs });
-    const context = { ticketChat: { repo: { name: "luna-tui", path: "/x" }, message: "m", history: [], notes: "", draft: null } };
+    const context = { ticketChat: { repo: { name: "luna", path: "/x" }, message: "m", history: [], notes: "", draft: null } };
     const response = await app.request("/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pack: "ticket_chat", context }) });
     expect(response.status).toBe(400);
     expect((await response.json()).message).toContain("POST /ticket-chat");

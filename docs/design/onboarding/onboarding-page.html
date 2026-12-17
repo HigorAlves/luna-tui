@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luna · Onboarding study</title>
+<style>
+  /* The first-run window, as the Swift views draw it: its own window, one centred
+     card per step, the buddy's theme (Eclipse here) on selection and the primary
+     button only. OnboardingView and its steps follow this page. */
+  :root {
+    --page: #f4f2ee; --window: #ffffff; --card: #f6f5f2; --stroke: rgba(0,0,0,.09);
+    --ink: #1c1b1f; --ink2: rgba(28,27,31,.62); --accent: #e8762f; --accent-ink: #fff;
+    --ok: #14c37c; --idle: #c7c7cf; --warn-bg: rgba(232,118,47,.10);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #0c0c10; --window: #15141a; --card: #1d1c23; --stroke: rgba(255,255,255,.09);
+            --ink: #f3f1f6; --ink2: rgba(243,241,246,.6); --warn-bg: rgba(232,118,47,.16); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 24px 64px; background: var(--page); color: var(--ink);
+         font: 13px/1.4 -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; } .lede { color: var(--ink2); margin: 0 0 28px; max-width: 70ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 28px; }
+  figure { margin: 0; } figcaption { font-size: 11px; color: var(--ink2); margin: 0 0 8px 4px; letter-spacing: .02em; }
+  .win { background: var(--window); border: 1px solid var(--stroke); border-radius: 16px; height: 440px;
+         box-shadow: 0 18px 50px rgba(0,0,0,.18); display: flex; flex-direction: column; overflow: hidden; }
+  .lights { padding: 14px 16px; display: flex; gap: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+  .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .step { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 40px 28px; gap: 6px; }
+  .mark { width: 72px; height: 72px; border-radius: 22px; background: radial-gradient(circle at 35% 30%, #fce9bd, #e8762f 70%); margin-bottom: 10px; }
+  h2 { font-size: 24px; margin: 6px 0 0; letter-spacing: -.01em; } p { color: var(--ink2); margin: 0; max-width: 46ch; }
+  .nav { display: flex; gap: 10px; align-items: center; margin-top: 18px; }
+  .btn { background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 7px 16px; font-weight: 600; }
+  .back { width: 30px; height: 30px; border-radius: 50%; background: var(--card); display: grid; place-items: center; color: var(--accent); }
+  .skip { color: var(--accent); font-size: 12px; margin-top: 10px; }
+  .buddies { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 14px; width: 100%; max-width: 440px; }
+  .buddy { aspect-ratio: 1; border-radius: 12px; background: var(--card); border: 2px solid transparent; display: grid; place-items: center; }
+  .buddy b { width: 26px; height: 26px; border-radius: 50%; background: var(--c); } .buddy.on { border-color: var(--accent); }
+  .row { display: flex; gap: 12px; align-items: center; text-align: left; padding: 10px 14px; border-top: 1px solid var(--stroke); }
+  .row:first-child { border-top: 0; } .row .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--idle); flex: none; }
+  .row .dot.ok { background: var(--ok); } .row div { flex: 1; } .row small { display: block; color: var(--ink2); font-size: 11px; }
+  .row .go { color: var(--accent); font-size: 12px; } .row .done { color: var(--ok); font-size: 12px; }
+  .list { background: var(--card); border-radius: 12px; width: 100%; max-width: 480px; margin-top: 12px; }
+  .pill { font-size: 10px; padding: 1px 7px; border-radius: 999px; background: var(--warn-bg); color: var(--accent); font-weight: 600; }
+  .count { font-size: 11px; color: var(--ink2); margin-top: 6px; }
+  .helper { position: absolute; }
+  .handoff { margin: 12px auto 0; display: inline-flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--stroke); }
+  .handoff .mark { width: 32px; height: 32px; border-radius: 9px; margin: 0; }
+  .keys { display: grid; grid-template-columns: auto auto; gap: 6px 18px; margin-top: 10px; text-align: left; }
+  kbd { font: 600 11px ui-monospace, monospace; background: var(--card); border: 1px solid var(--stroke); border-radius: 5px; padding: 1px 6px; }
+  .links { color: var(--accent); font-size: 12px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h1>Onboarding</h1>
+<p class="lede">First run, in its own window. One card per step; Back and Continue throughout; "Skip for now" on the first step only. Every permission is a click, and what Luna doesn't use (Notifications, Screen Recording, Full Disk Access) is never asked for.</p>
+<div class="grid">
+
+<figure><figcaption>0 · Welcome</figcaption>
+<div class="win"><div class="lights"><i></i><i></i><i></i></div>
+  <div class="step"><div class="mark"></div><h2>Welcome to Luna</h2>
+    <p>A little buddy in your notch that keeps an eye on your Claude Code sessions, your day and your pull requests. Two minutes to set it up.</p>
+    <div class="nav"><span class="btn">Continue →</span></div><span class="skip">Skip for now</span></div></div></figure>
+
+<figure><figcaption>1 · Make it yours</figcaption>
+<div class="win"><div class="lights"><i></i><i></i><i></i></div>
+  <div class="step"><h2>Choose your buddy</h2><p>It lives in the notch. The window's colours follow it.</p>
+    <div class="buddies">
+      <div class="buddy on"><b style="--c:#e8762f"></b></div><div class="buddy"><b style="--c:#7a4fc4"></b></div><div class="buddy"><b style="--c:#2f7fd0"></b></div>
+      <div class="buddy"><b style="--c:#14c37c"></b></div><div class="buddy"><b style="--c:#d94a6a"></b></div><div class="buddy"><b style="--c:#caa24a"></b></div>
+    </div>
+    <div class="list"><div class="row"><div>App icon<small>Eclipse, Two Dots or Island</small></div><span class="go">Eclipse ▾</span></div>
+      <div class="row"><div>Open at login<small>So the buddy is there when you start work</small></div><span class="go">On</span></div></div>
+    <div class="nav"><span class="back">←</span><span class="btn">Continue →</span></div></div></div></figure>
+
+<figure><figcaption>2 · Connect your agents</figcaption>
+<div class="win"><div class="lights"><i></i><i></i><i></i></div>
+  <div class="step"><h2>Connect your agents</h2><p>Luna runs Claude Code and Codex on the sign-in you already have.</p>
+    <div class="list">
+      <div class="row"><span class="dot ok"></span><div>Claude Code<small>Signed in · Claude Max</small></div><span class="done">Ready</span></div>
+      <div class="row"><span class="dot"></span><div>Codex<small>Not signed in · run codex login</small></div><span class="go">Manage</span></div>
+      <div class="row"><span class="dot ok"></span><div>Apple Intelligence<small>On this Mac, free and private</small></div><span class="done">Ready</span></div>
+      <div class="row"><span class="dot"></span><div>Luna mod for Claude Code <span class="pill">Recommended</span><small>Lets sessions in your terminal reach the notch</small></div><span class="go">Install</span></div>
+    </div>
+    <div class="count">An API key is optional: Settings → Agents.</div>
+    <div class="nav"><span class="back">←</span><span class="btn">Continue →</span></div></div></div></figure>
+
+<figure><figcaption>3 · Permissions</figcaption>
+<div class="win"><div class="lights"><i></i><i></i><i></i></div>
+  <div class="step"><h2>Permissions</h2><p>Only what Luna uses, each from your click.</p>
+    <div class="list">
+      <div class="row"><span class="dot"></span><div>Accessibility<small>Snap windows, and read the one you point at</small></div><span class="go">Grant…</span></div>
+      <div class="row"><span class="dot ok"></span><div>Calendar<small>Your next meeting, in the notch</small></div><span class="done">Granted</span></div>
+      <div class="row"><span class="dot"></span><div>Microphone &amp; Speech<small>Only while you hold the talk key</small></div><span class="go">Grant…</span></div>
+    </div>
+    <div class="count">1 of 3 granted</div>
+    <div class="nav"><span class="back">←</span><span class="btn">Continue →</span></div></div></div></figure>
+
+<figure><figcaption>3b · Hand-off to System Settings (a small panel beside it)</figcaption>
+<div class="win"><div class="lights"><i></i><i></i><i></i></div>
+  <div class="step"><h2>Turn on Luna</h2><p>System Settings is open on Accessibility. Switch Luna on in the list; if it isn't there, drag the icon in.</p>
+    <div class="handoff"><div class="mark"></div><div style="text-align:left"><b>Luna</b><small style="display:block;color:var(--ink2)">Drag me into the list</small></div></div>
+    <div class="count">Back in Luna, this updates by itself.</div></div></div></figure>
+
+<figure><figcaption>4 · You're set</figcaption>
+<div class="win"><div class="lights"><i></i><i></i><i></i></div>
+  <div class="step"><div class="mark"></div><h2>You're all set</h2>
+    <p>The buddy is in your notch. Hover it, or use the keys.</p>
+    <div class="keys"><kbd>⌘⇧B</kbd><span>Luna's window</span><kbd>⌃⌥O</kbd><span>Open Chat</span><kbd>⌃⌥V</kbd><span>Talk to Chat (hold)</span></div>
+    <div class="links">Set up later: GitHub · Jira · Slack · Teams</div>
+    <div class="nav"><span class="btn">Open the notch</span></div></div></div></figure>
+
+</div>
+</body>
+</html>

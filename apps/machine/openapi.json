@@ -3,7 +3,7 @@
   "info": {
     "title": "Luna machine API",
     "version": "1",
-    "description": "The machine's HTTP API: what the Luna TUI board, Luna Notch and scripts call. Every route but `/openapi.json` and `/docs` needs the machine's token: press **Authorize** and paste it (`MACHINE_API_TOKEN`, else `~/.config/hardness/machine-api-token`).\n\nLive updates come from `GET /events` (Server-Sent Events). Errors are `{ error, message }` with a stable `error` code."
+    "description": "The machine's HTTP API: what Luna, the macOS app, and scripts call. Every route but `/openapi.json` and `/docs` needs the machine's token: press **Authorize** and paste it (`MACHINE_API_TOKEN`, else `~/.config/hardness/machine-api-token`).\n\nLive updates come from `GET /events` (Server-Sent Events). Errors are `{ error, message }` with a stable `error` code."
   },
   "servers": [
     {
@@ -3208,54 +3208,6 @@
             "required": [
               "type",
               "metrics"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "stage.started"
-                ]
-              },
-              "taskId": {
-                "type": "string"
-              },
-              "label": {
-                "type": "string"
-              },
-              "cwd": {
-                "type": "string"
-              },
-              "container": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "type",
-              "taskId",
-              "label",
-              "cwd",
-              "container"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "task.closed"
-                ]
-              },
-              "id": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "type",
-              "id"
             ]
           },
           {
@@ -24756,7 +24708,7 @@
           "Events"
         ],
         "summary": "Live updates over Server-Sent Events",
-        "description": "A `text/event-stream`. Each event's `event:` is the message type and its `data:` the message as JSON (`StreamMessage`): `task.updated` (task, seq), `task.deleted` (id, seq), `task.event`, `task.metrics`, `task.closed`, `task.shipped`, `stage.started`, `budget.alert`, `github.prs`, `github.prs.all`, `slack.items`; `entity.updated` and `entity.deleted` (planner entities, on the tasks' cursor), `run.started`, `run.ended`, and the `*.changed` invalidations (live only). `reset` (seq, reason) comes before `ready` in place of the replay when `since` is older than what was pruned or ahead of the sequence: read everything again and go on from its `seq`. `ready` (data `{}`) follows the replay, and `ping` (data `{}`) every 15 seconds keeps the connection alive. `since` replays the task changes past that sequence number first, `source` keeps one source's tasks, `names` keeps the cards' diagram events of those names, `areas` keeps the messages of those areas.",
+        "description": "A `text/event-stream`. Each event's `event:` is the message type and its `data:` the message as JSON (`StreamMessage`): `task.updated` (task, seq), `task.deleted` (id, seq), `task.event`, `task.metrics`, `task.shipped`, `budget.alert`, `github.prs`, `github.prs.all`, `slack.items`; `entity.updated` and `entity.deleted` (planner entities, on the tasks' cursor), `run.started`, `run.ended`, and the `*.changed` invalidations (live only). `reset` (seq, reason) comes before `ready` in place of the replay when `since` is older than what was pruned or ahead of the sequence: read everything again and go on from its `seq`. `ready` (data `{}`) follows the replay, and `ping` (data `{}`) every 15 seconds keeps the connection alive. `since` replays the task changes past that sequence number first, `source` keeps one source's tasks, `names` keeps the cards' diagram events of those names, `areas` keeps the messages of those areas.",
         "parameters": [
           {
             "schema": {

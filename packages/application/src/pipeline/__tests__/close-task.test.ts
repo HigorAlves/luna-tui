@@ -50,7 +50,7 @@ describe("closeTask: a card whose PR merged", () => {
     const report = await closeTask({ ...task(path), merged: { prUrl: "https://github.com/o/a/pull/7", number: 7 } }, { git: gitPort, exec: merged.exec, worktreeRemove: false });
     expect(merged.calls).toEqual([{ command: "git", args: [...HOST_GIT, "-C", "/repo", "worktree", "remove", "--force", path], cwd: undefined }]);
     expect(report.worktreeRemoved).toBe(true);
-    expect(report.steps.map((s) => s.step)).toEqual(["watch-tab", "worktree"]);
+    expect(report.steps.map((s) => s.step)).toEqual(["worktree"]);
     const other = fakeExec();
     const kept = await closeTask(task(worktree()), { git: gitPort, exec: other.exec, worktreeRemove: false });
     expect(other.calls).toEqual([]);
@@ -59,26 +59,6 @@ describe("closeTask: a card whose PR merged", () => {
 });
 
 describe("closeTask", () => {
-  it("closes the watch tab, and reports a failure to", async () => {
-    const closed: string[] = [];
-    const ok = await closeTask(task(null), {
-      git: gitPort,
-      exec: fakeExec().exec,
-      worktreeRemove: false,
-      watcher: { close: async (id) => void closed.push(id) },
-    });
-    expect(closed).toEqual(["t1"]);
-    expect(ok.steps.find((s) => s.step === "watch-tab")).toMatchObject({ ok: true });
-
-    const bad = await closeTask(task(null), {
-      git: gitPort,
-      exec: fakeExec().exec,
-      worktreeRemove: false,
-      watcher: { close: async () => Promise.reject(new Error("herdr down")) },
-    });
-    expect(bad.steps.find((s) => s.step === "watch-tab")).toMatchObject({ ok: false, note: "herdr down" });
-  });
-
   it("keeps the worktree when removal is switched off", async () => {
     const path = worktree();
     const kept = fakeExec();
@@ -119,7 +99,7 @@ describe("closeTask rules step", () => {
     // A rule under no heading files under Patterns to follow, never as a binding Critical rule (FE-008).
     expect(body).toContain("## Patterns to follow");
     expect(body).toContain("- Run pnpm verify before any commit.");
-    expect(report.steps.map((s) => s.step)).toEqual(["rules", "watch-tab", "worktree"]);
+    expect(report.steps.map((s) => s.step)).toEqual(["rules", "worktree"]);
     expect(report.steps[0]).toMatchObject({ step: "rules", ok: true });
     const flat = calls.map((c) => c.join(" "));
     expect(flat.some((c) => c.includes("add docs/agents/project-context.md"))).toBe(true);

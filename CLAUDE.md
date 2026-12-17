@@ -1,4 +1,4 @@
-# Luna TUI: rules for agents working in this repo
+# Luna: rules for agents working in this repo
 
 ## Every model call goes through a pack, an engine and a native runtime
 
@@ -22,11 +22,13 @@ The machine's code is three packages and a composition root ([RFC 0016](docs/rfc
 - **`pnpm boundaries` must stay green**: it enforces all of the above, plus factory → contracts only and each SDK only in its runtime folder. `.dependency-cruiser-known-violations.json` (cycles between features) may only shrink; never add to it to make a check pass.
 - **Never add the layer packages to `packages/testing/package.json`**: the root `package.json` provides them to the test helpers, which keeps the workspace graph acyclic for turbo.
 
-## Keep the TUI's integrations
+## Keep the machine's integrations
 
-The machine keeps Jira, Slack and the PR loops. Luna Notch is their client ([RFC 0015](docs/rfcs/0015-headless-backend-for-luna-notch.md)). Never remove a loop because the notch has one: the notch's own clients go instead, one domain at a time.
+The machine keeps Jira, Slack and the PR loops. Luna, the macOS app in `apple/`, is their only client ([RFC 0015](docs/rfcs/0015-headless-backend-for-luna-notch.md)). Never remove a loop because the notch has one: the notch's own clients go instead, one domain at a time.
 
-Delete the TUI (`apps/board`), or anything that exists only for it, only after the user confirms (RFC 0015, B8). Until then it keeps working. No new feature goes into `apps/board`.
+## The macOS app
+
+`apple/` is Luna, the macOS notch app (Swift, Xcode). Its rules and map are in `apple/CLAUDE.md`, its docs in `docs/notch/`, its design studies in `docs/design/`. Build and test it with the root Makefile's `make app-*` targets. The `luna` plugin (the mod, its `setup` skill and the Codex bridge) is in `tools/plugins/luna/`. App releases come from tags (`scripts/release/`, `docs/notch/RELEASING.md`), and only commits that change the app's paths count.
 
 ## Where things are
 

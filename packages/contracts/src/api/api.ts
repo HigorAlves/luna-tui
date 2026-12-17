@@ -974,10 +974,6 @@ export interface TaskDetail {
  * - `task.event`: one entry from the task's activity log.
  * - `task.deleted`: the task is gone; `seq` is its tombstone's place in the sequence.
  * - `task.metrics`: fresh factory metrics (7d window), sent after tasks change state.
- * - `stage.started`: a stage container is running; the board remembers it, so `f` can open a
- *   herdr tab at `cwd` labelled `label` that follows `container`'s logs, and points an
- *   already-open tab at it.
- * - `task.closed`: the task is done or deleted; the board closes its watch tab.
  * - `budget.alert`: a spend crossed 80, 90 or 100% of a ceiling (a task's, a repo's month's, the day's).
  * - `github.prs`: the PR inbox changed; carries the whole snapshot.
  * - `github.activity`: what changed in the inbox since the poll before, for a client to say.
@@ -985,7 +981,7 @@ export interface TaskDetail {
  * - `task.shipped`: the task's PR merged; what shipped, where, and how to check it.
  * - `entity.updated`, `entity.deleted`: a planner entity changed or went; replayed with the tasks, on the same cursor.
  * - `reset`: what `since` needs is gone, so nothing is replayed; read everything again and go on from its `seq`.
- * - `run.started`, `run.ended`: a stage run, with no host path (beside `stage.started` and `task.closed`).
+ * - `run.started`, `run.ended`: a stage run; a client follows its log through the run routes.
  * - `*.changed`: an invalidation, live only: read the list again.
  */
 export type StreamMessage =
@@ -994,8 +990,6 @@ export type StreamMessage =
   | { type: "task.event"; event: TaskEvent }
   | { type: "task.deleted"; id: string; seq: number }
   | { type: "task.metrics"; metrics: Metrics }
-  | { type: "stage.started"; taskId: string; label: string; cwd: string; container: string }
-  | { type: "task.closed"; id: string }
   | { type: "github.prs"; snapshot: PrSnapshot }
   /** Every open PR in the repos you can reach (`GET /github/prs/all`), polled beside the inbox. */
   | { type: "github.prs.all"; snapshot: PrSnapshot }

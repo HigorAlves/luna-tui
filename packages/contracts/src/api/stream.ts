@@ -45,7 +45,7 @@ export type StreamArea = (typeof STREAM_AREAS)[number];
 
 const AREA_OF: Record<string, StreamArea> = {
   "task.updated": "tasks", "task.deleted": "tasks", "task.event": "tasks", "task.shipped": "tasks",
-  "stage.started": "runs", "task.closed": "runs", "run.started": "runs", "run.ended": "runs",
+  "run.started": "runs", "run.ended": "runs",
   "task.metrics": "metrics", "budget.alert": "budgets", "budgets.changed": "budgets",
   "entity.updated": "planner", "entity.deleted": "planner",
   "github.prs": "github", "github.prs.all": "github", "github.activity": "github",

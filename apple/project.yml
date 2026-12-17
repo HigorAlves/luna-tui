@@ -1,0 +1,249 @@
+name: Luna
+options:
+  bundleIdPrefix: dev.higoralves
+  deploymentTarget:
+    macOS: "26.0"
+  xcodeVersion: "27.0"
+  createIntermediateGroups: true
+
+# The one third-party dependency (CLAUDE.md): Sparkle updates the direct build.
+# Pinned to one version; only the Luna target links it.
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.0
+  # Luna's own: the client for the Luna machine. Both builds link it; the App Store's
+  # uses it for Settings → Luna machine only.
+  LunaMachine:
+    path: Packages/LunaMachine
+  LunaCore:
+    path: Packages/LunaCore
+  LunaDesign:
+    path: Packages/LunaDesign
+  LunaRuntime:
+    path: Packages/LunaRuntime
+  LunaNetworking:
+    path: Packages/LunaNetworking
+  BuddyEngine:
+    path: Packages/BuddyEngine
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    ENABLE_HARDENED_RUNTIME: YES
+    CODE_SIGN_STYLE: Manual
+    # -strict-concurrency=complete is implied by Swift 6 language mode, so it is
+    # dropped. These three upcoming features build clean across app and tests.
+    OTHER_SWIFT_FLAGS: "-enable-upcoming-feature NonisolatedNonsendingByDefault -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature MemberImportVisibility"
+    # The build number. A release passes the commit count of its tag
+    # (scripts/notch/release.sh), so this only names local builds.
+    CURRENT_PROJECT_VERSION: "2"
+  configs:
+    Debug:
+      CODE_SIGNING_REQUIRED: NO
+      CODE_SIGNING_ALLOWED: NO
+    Release:
+      CODE_SIGNING_REQUIRED: YES
+      CODE_SIGNING_ALLOWED: YES
+      CODE_SIGN_IDENTITY: "Developer ID Application"
+      DEVELOPMENT_TEAM: 7XT3263AUJ
+      OTHER_CODE_SIGN_FLAGS: "--timestamp"
+      # A plain `build` signs with get-task-allow so a debugger can attach, and
+      # Apple's notary service rejects any app that carries it.
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+
+# Both apps are one source tree; the App Store build differs in its sandbox,
+# its signing and what it may ask macOS for. Config/'s plists and entitlements
+# are written by xcodegen from the properties below, like the project itself.
+targetTemplates:
+  LunaApp:
+    type: application
+    platform: macOS
+    sources:
+      - path: Luna
+        type: group
+        excludes: ["Assets.xcassets", "Resources/sounds", "**/CLAUDE.md"]
+      - path: Luna/Assets.xcassets
+        buildPhase: resources
+      - path: Luna/Resources/sounds
+        type: folder
+        buildPhase: resources
+    info:
+      properties: &plistShared
+        CFBundleName: Luna
+        CFBundleDisplayName: Luna
+        CFBundlePackageType: APPL
+        # A release stamps both from its tag: release.sh passes MARKETING_VERSION
+        # and CURRENT_PROJECT_VERSION to xcodebuild, overriding the settings below.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: YES
+        NSHighResolutionCapable: YES
+        NSSupportsAutomaticGraphicsSwitching: YES
+        NSCalendarsFullAccessUsageDescription: &calendarsWhy "Luna shows your upcoming events in the notch. Your calendar stays on your Mac."
+        NSCalendarsUsageDescription: *calendarsWhy
+        NSMicrophoneUsageDescription: "Luna listens only while you hold a talk shortcut or the chat's mic, or for up to a minute after you click that mic, and the audio never leaves your Mac."
+        NSSpeechRecognitionUsageDescription: "Luna turns what you say into text on your Mac, only while it listens for you."
+    settings:
+      base:
+        PRODUCT_NAME: Luna
+        MACOSX_DEPLOYMENT_TARGET: "26.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    postBuildScripts:
+      # Settings → Mod installs the luna mod from inside the app. A file the mod
+      # ships must be listed in both lists and in bundle-claude-plugin.sh.
+      - name: Bundle the luna Claude Code plugin
+        script: "\"$SRCROOT/../scripts/notch/bundle-claude-plugin.sh\""
+        # Never print the build's environment in the log: a release build's
+        # secrets would land there (xcode-project.test.mjs checks every phase).
+        showEnvVars: false
+        inputFiles:
+          - $(SRCROOT)/../scripts/notch/bundle-claude-plugin.sh
+          - $(SRCROOT)/../tools/plugins/luna/marketplace.json
+          - $(SRCROOT)/../tools/plugins/luna/.claude-plugin/plugin.json
+          - $(SRCROOT)/../tools/plugins/luna/hooks/hooks.json
+          - $(SRCROOT)/../tools/plugins/luna/hooks/register.js
+          - $(SRCROOT)/../tools/plugins/luna/README.md
+          - $(SRCROOT)/../tools/plugins/luna/skills/setup/SKILL.md
+          - $(SRCROOT)/../tools/plugins/luna/skills/setup/references/check-splitting.md
+          - $(SRCROOT)/../tools/plugins/luna/skills/setup/references/devcontainer.md
+          - $(SRCROOT)/../tools/plugins/luna/skills/setup/references/luna-yaml.md
+          - $(SRCROOT)/../tools/plugins/luna/codex/luna-codex-hook.js
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/.claude-plugin/marketplace.json
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/.claude-plugin/plugin.json
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/hooks/hooks.json
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/hooks/register.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/README.md
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/skills/setup/SKILL.md
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/skills/setup/references/check-splitting.md
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/skills/setup/references/devcontainer.md
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ClaudePlugin/plugin/luna/skills/setup/references/luna-yaml.md
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/CodexHook/luna-codex-hook.js
+
+targets:
+  # Developer ID build: not sandboxed, so it can drive Terminal, Mail and
+  # other apps' windows (snapping).
+  Luna:
+    templates: [LunaApp]
+    info:
+      path: Config/Info.plist
+      properties:
+        <<: *plistShared
+        CFBundleIdentifier: dev.higoralves.Luna
+        # Right-click → Services → Polish with Luna (WritingServicesProvider).
+        # Per target, not in plistShared: xcodegen appends a merged array twice.
+        NSServices: &services
+          - NSMenuItem:
+              default: Polish with Luna
+            NSMessage: polishWithLuna
+            NSPortName: Luna
+            NSSendTypes: [NSStringPboardType, public.utf8-plain-text]
+            NSRequiredContext: {}
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        NSAppleEventsUsageDescription: "Luna brings a session's terminal to the front, types a reply's command into your terminal, and hands a dropped file to Mail, each when you ask it to."
+        NSAccessibilityUsageDescription: "Luna looks at the window in front so you can attach it to a chat, and moves windows when you snap them."
+        # Sparkle (Updater): the feed is on Luna's own site (AppLinks.updatesFeed).
+        # The owner sets the public key once, before the first release, and it
+        # never changes after: installed copies would refuse every update.
+        # No system profile is sent; Sparkle asks before checking automatically.
+        SUFeedURL: https://luna-sigma-nine.vercel.app/updates/appcast.xml
+        SUPublicEDKey: Kbf5exFo6wqSm48HOo0Fz+PRHMpd1paXk88cx4+0X4g=
+        SUEnableSystemProfiling: NO
+    dependencies:
+      - package: Sparkle
+      - package: LunaMachine
+      - package: LunaCore
+      - package: LunaDesign
+      - package: LunaRuntime
+      - package: LunaNetworking
+      - package: BuddyEngine
+    entitlements:
+      path: Config/Luna.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
+        com.apple.security.personal-information.calendars: true
+        com.apple.security.device.audio-input: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.higoralves.Luna
+        ENABLE_SANDBOX: NO
+        # The last hand-built release; a beta's version comes from its tag.
+        MARKETING_VERSION: 0.1.1
+
+  # Mac App Store build: sandboxed, so no Apple Events and no Accessibility
+  # (`#if !APPSTORE` leaves snapping and window context out).
+  LunaAppStore:
+    templates: [LunaApp]
+    dependencies:
+      - package: LunaMachine
+      - package: LunaCore
+      - package: LunaDesign
+      - package: LunaRuntime
+      - package: LunaNetworking
+      - package: BuddyEngine
+    info:
+      path: Config/InfoAppStore.plist
+      properties:
+        <<: *plistShared
+        CFBundleIdentifier: dev.higoralves.LunaAppStore
+        NSServices: *services
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        LSApplicationCategoryType: public.app-category.developer-tools
+        ITSAppUsesNonExemptEncryption: NO
+    entitlements:
+      path: Config/LunaAppStore.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.files.bookmarks.app-scope: true
+        com.apple.security.personal-information.calendars: true
+        com.apple.security.device.audio-input: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.higoralves.LunaAppStore
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "Apple Development"
+        DEVELOPMENT_TEAM: 7XT3263AUJ
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: APPSTORE
+        # The App Store's own version, untouched by the beta releases.
+        MARKETING_VERSION: "1.0"
+
+  LunaTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: LunaTests
+        excludes: ["**/*.allow"]
+    dependencies:
+      - target: Luna
+    settings:
+      base:
+        MACOSX_DEPLOYMENT_TARGET: "26.0"
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_ALLOWED: NO
+
+schemes:
+  Luna:
+    build:
+      targets:
+        Luna: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: true
+      targets:
+        - LunaTests
+    archive:
+      config: Release
+  LunaAppStore:
+    build:
+      targets:
+        LunaAppStore: all
+    run:
+      config: Debug
+    archive:
+      config: Release

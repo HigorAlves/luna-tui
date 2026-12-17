@@ -1,0 +1,468 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Buddy roster</title>
+<!--
+  Every buddy side by side, the shipped ones (Luna, Chip) among them.
+  Luna is redrawn here: maria and craters placed where they are on the real
+  near side, projected onto a sphere that turns with the gaze. No phase shadow.
+
+  Wisp   — a ghost. Dome on top, a rippling scalloped hem, two arm nubs.
+  Miso   — a cat. Luna's kind of head with two ears, whiskers and a nose.
+  Sol    — a sun. Luna's counterpart: a small disc inside a ring of rays.
+  Hoot   — an owl. Ear tufts, a pale facial disc around each eye, a beak.
+  Ember  — a flame. The whole body takes the state colour.
+  Sprout — a cactus in a pot. It flowers when a task finishes and droops
+           when things go wrong.
+  Pixel  — a small CRT terminal. A Chip variant: no antenna, a larger
+           screen with scanlines and a prompt.
+  Kai    — a guy in a big wig and round glasses. The wig slips crooked
+           when something goes wrong.
+  Memo   — a coated paperclip with big eyes and bigger eyebrows; it bends
+           its wire into a ? or a heart. An original paperclip assistant,
+           not a copy of Microsoft's Clippy.
+  Bruk   — an orc. A green head with a heavy brow, two lower tusks, pointed
+           ears and a horned iron helmet; the brow drops when something is
+           wrong, and the helmet tips forward on a flex. A fantasy orc of
+           its own, not Blizzard's.
+
+  Every buddy goes through one harness: the engine's pose, states, emotes
+  and eye shapes, and the mailbox morph (greetings and file drops are in
+  buddy-moments.html). Each is a
+  polygon sampled by angle, so the mailbox morph is the same per-vertex lerp
+  BuddyShape.body already does, whatever the silhouette.
+
+  Every glow is a radial gradient, never shadowBlur, so what is drawn here
+  ports 1:1 to the Swift engine.
+-->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 32px 60px;
+    background: #0B0D12;
+    color: #E8EAF0;
+    font: 13px/1.5 -apple-system, system-ui, sans-serif;
+  }
+  h1 { font-size: 18px; font-weight: 650; margin: 0 0 2px; letter-spacing: -.01em; text-wrap: balance; }
+  .sub { color: #7D8494; margin: 0 0 24px; max-width: 760px; }
+  .panels { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; margin-bottom: 20px; }
+  .card {
+    background: #12151D; border: 1px solid #1F2430; border-radius: 14px;
+    padding: 18px 20px 20px;
+  }
+  .card h2 {
+    font-size: 11px; font-weight: 650; text-transform: uppercase;
+    letter-spacing: .08em; color: #7D8494; margin: 0 0 14px;
+  }
+  .stage { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+  .roster { display: flex; flex-wrap: wrap; gap: 12px; }
+  .pick {
+    width: 176px; padding: 10px 10px 12px; text-align: center; cursor: pointer;
+    background: #12151D; border: 1px solid #1F2430; border-radius: 14px; color: inherit;
+    font: inherit; display: block;
+  }
+  .pick:hover { background: #161A24; }
+  .pick[aria-pressed="true"] { border-color: #2F6BFF; background: #141B2E; }
+  .pick canvas { margin: 0 auto; }
+  .pick strong { display: block; font-size: 13px; font-weight: 650; margin-top: 4px; }
+  .pick em { display: block; font-style: normal; font-size: 10.5px; line-height: 1.35; color: #7D8494; margin-top: 2px; }
+  .cells { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+  .cell { text-align: center; }
+  .cell canvas { margin: 0 auto; }
+  .cell span { display: block; font-size: 10px; color: #6B7280; margin-top: 4px; }
+  .cell.island canvas { background: #000; border-radius: 6px; }
+  .cuerow { margin-bottom: 14px; }
+  .cuerow h3 { font-size: 11px; font-weight: 600; color: #9AA3B2; margin: 0 0 8px; }
+  .cuerow .cells { gap: 10px; }
+  .zoom { image-rendering: pixelated; }
+  .controls { display: flex; flex-wrap: wrap; gap: 22px; margin-bottom: 20px; }
+  .group { min-width: 210px; }
+  .group h3 {
+    font-size: 10px; font-weight: 650; text-transform: uppercase;
+    letter-spacing: .08em; color: #6B7280; margin: 0 0 8px;
+  }
+  .btns { display: flex; flex-wrap: wrap; gap: 5px; max-width: 430px; }
+  button.b {
+    font: inherit; font-size: 11px; font-weight: 550;
+    color: #C3C9D6; background: #1A1F29; border: 1px solid #262C39;
+    border-radius: 7px; padding: 4px 9px; cursor: pointer;
+  }
+  button.b:hover { background: #222834; }
+  button:focus-visible,
+  input:focus-visible { outline: 2px solid #5A8BFF; outline-offset: 2px; }
+  button.b[aria-pressed="true"] { background: #2F6BFF; border-color: #2F6BFF; color: #fff; }
+  button .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: -0.5px; }
+  label.row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  label.row > span:first-child { width: 86px; color: #8A91A0; font-size: 11px; }
+  label.row output { width: 38px; text-align: right; color: #C3C9D6; font-variant-numeric: tabular-nums; }
+  input[type=range] { flex: 1; accent-color: #2F6BFF; min-width: 90px; }
+  input[type=checkbox] { accent-color: #2F6BFF; }
+  input[type=color] { width: 34px; height: 20px; padding: 0; border: 1px solid #262C39; border-radius: 5px; background: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .bar input[type=range] { min-width: 220px; }
+  .bar .t { font: 11px ui-monospace, "SF Mono", Menlo, monospace; color: #8A91A0; min-width: 78px; }
+  .bar .phase { font-size: 11px; color: #C3C9D6; }
+  .scene { border-radius: 12px; overflow: hidden; background: #07080A; }
+  .scene canvas { width: 640px; max-width: 100%; height: auto; }
+  .note { color: #6B7280; font-size: 11px; max-width: 620px; margin: 10px 0 0; }
+  pre {
+    margin: 0; padding: 14px 16px; border-radius: 10px; background: #0B0D12; border: 1px solid #1F2430;
+    font: 11px/1.55 ui-monospace, "SF Mono", Menlo, monospace; color: #C3C9D6; overflow-x: auto;
+  }
+</style>
+
+<h1>Buddy roster</h1>
+<p class="sub">Nine candidate main buddies next to Luna and Chip. Pick one to see it at every size, in every state, and through the mailbox morph (its greeting and file drop are in buddy-moments.html). Move the pointer to make them look around.</p>
+
+<div class="roster" id="roster"></div>
+
+<div class="controls" style="margin-top:20px">
+  <div class="group" style="min-width:440px">
+    <h3>State</h3>
+    <div class="btns" id="stateBtns"></div>
+    <h3 style="margin-top:14px">Emote</h3>
+    <div class="btns" id="emoteBtns"></div>
+    <h3 style="margin-top:14px">Only <span class="selShort"></span></h3>
+    <div class="btns" id="sigBtns"></div>
+  </div>
+  <div class="group" style="min-width:300px">
+    <h3>Colour</h3>
+    <div class="btns" id="swatches"></div>
+    <p class="note">With no session focused the island shows the “Claude Code” task, so its near-white colour is the look seen most often. A task colour replaces the body colour only.</p>
+  </div>
+  <div class="group">
+    <h3>Mailbox (file drop)</h3>
+    <label class="row"><span>morph</span><input type="range" id="mbMorph" min="0" max="1" step=".01" value="0"><output></output></label>
+    <label class="row"><span>mouth</span><input type="range" id="mbMouth" min="0" max=".5" step=".01" value="0"><output></output></label>
+    <label class="row"><span>file over</span><input type="checkbox" id="mbHover"></label>
+    <label class="row"><span>chewing</span><input type="checkbox" id="mbChew"></label>
+  </div>
+  <div class="group" style="min-width:300px">
+    <h3>State cue</h3>
+    <div class="btns" id="cueBtns"></div>
+    <label class="row"><span>tint body</span><input type="checkbox" id="wash"></label>
+    <p class="note">What shows the state besides the face and motion. Applies to every buddy. Compare them all below.</p>
+  </div>
+  <div class="group">
+    <h3>View</h3>
+    <label class="row"><span>animate</span><input type="checkbox" id="animate" checked></label>
+    <label class="row"><span>bounds</span><input type="checkbox" id="bounds"></label>
+    <label class="row"><span>badge</span><input type="checkbox" id="badge"></label>
+  </div>
+</div>
+
+<div class="panels">
+  <div class="card">
+    <h2><span class="selName"></span> — own palette (230px)</h2>
+    <div class="stage"><canvas id="bigOwn" width="230" height="230"></canvas></div>
+  </div>
+  <div class="card">
+    <h2><span class="selName"></span> — task colour (230px)</h2>
+    <div class="stage"><canvas id="bigTask" width="230" height="230"></canvas></div>
+  </div>
+  <div class="card">
+    <h2>True sizes — task colour</h2>
+    <div class="cells" id="sizes"></div>
+  </div>
+</div>
+
+<div class="panels">
+  <div class="card">
+    <h2>All twelve in the notch — 20pt, shown ×4, task colour</h2>
+    <div class="cells" id="lineup"></div>
+  </div>
+</div>
+
+<div class="panels">
+  <div class="card">
+    <h2><span class="selName"></span> — every state</h2>
+    <div class="cells" id="stateStrip"></div>
+  </div>
+</div>
+
+<div class="panels">
+  <div class="card">
+    <h2><span class="selName"></span> — state cues compared, 20pt in the notch, shown ×3</h2>
+    <div id="cueGrid"></div>
+  </div>
+</div>
+
+<div class="panels">
+  <div class="card">
+    <h2><span class="selName"></span> — every emote, replaying (★ only this buddy)</h2>
+    <div class="cells" id="emoteStrip"></div>
+  </div>
+</div>
+
+<div class="panels">
+  <div class="card">
+    <h2><span class="selName"></span> — every eye shape</h2>
+    <div class="cells" id="eyeStrip"></div>
+  </div>
+</div>
+
+<p class="note">Each buddy's greeting and file drop are in <a href="buddy-moments.html">buddy-moments.html</a>.</p>
+
+<div class="controls" id="params"></div>
+
+<div class="card">
+  <h2><span class="selName"></span> — current values</h2>
+  <pre id="values"></pre>
+  <div class="bar"><button class="b" id="copy">Copy</button></div>
+  <p class="note">Lengths are multiples of R (0.3 × the canvas side), measured from the body centre with y pointing down. Chip's own study prints a ready Swift literal; for the candidates these values are what a port would start from.</p>
+</div>
+
+<script src="buddies.js"></script>
+<script>
+
+/* ---------------- controls ---------------- */
+const ui = {};
+for (const id of ['mbMorph','mbMouth','mbHover','mbChew','animate','bounds','badge','wash']) ui[id] = $(id);
+
+const CUES = [['glow','Glow (today)'],['ring','Ring'],['pip','Pip'],['ringpip','Ring + pip'],['none','Face only']];
+let cueMode = 'ringpip';
+const cueBtns = $('cueBtns');
+for (const [k,label] of CUES) {
+  const b = document.createElement('button'); b.className = 'b'; b.textContent = label;
+  b.setAttribute('aria-pressed', k === cueMode);
+  b.onclick = () => { cueMode = k; pressOnly(cueBtns, b); repaint() };
+  cueBtns.appendChild(b);
+}
+ui.wash.addEventListener('change', () => repaint());
+
+function syncOutputs(){
+  for (const l of document.querySelectorAll('label.row')) {
+    const r = l.querySelector('input[type=range]'), o = l.querySelector('output');
+    if (r && o) o.textContent = r.value;
+  }
+}
+function pressOnly(container, button){
+  for (const c of container.children) c.setAttribute('aria-pressed', c === button);
+}
+
+const bots = [];
+// The selected buddy is in the URL (#luna, #buddy…) so a reload keeps it.
+let sel = CHARS[location.hash.slice(1)] ? location.hash.slice(1) : 'luna';
+let swatch = null;                                   // null: each buddy's own palette
+const CLAUDE = hexRgb(SWATCHES[0].color);
+const taskColour = () => swatch || CLAUDE;
+// The engine reads its page settings from VIEW (buddies.js); here they come from the controls.
+Object.defineProperties(VIEW, {
+  selected:   {get: () => sel},
+  cue:        {get: () => cueMode},
+  wash:       {get: () => ui.wash.checked},
+  morph:      {get: () => parseFloat(ui.mbMorph.value)},
+  mouth:      {get: () => parseFloat(ui.mbMouth.value)},
+  chewing:    {get: () => ui.mbChew.checked},
+  fileOver:   {get: () => ui.mbHover.checked},
+  badge:      {get: () => ui.badge.checked},
+  bounds:     {get: () => ui.bounds.checked},
+  swatch:     {get: () => swatch},
+  taskColour: {get: () => taskColour},
+});
+
+const stateBtns = $('stateBtns');
+for (const k in STATES) {
+  const b = document.createElement('button'); b.className = 'b';
+  b.textContent = STATES[k].label;
+  b.onclick = () => { pressOnly(stateBtns, b); bots.forEach(x => x.follow && x.setState(k)); repaint() };
+  stateBtns.appendChild(b);
+}
+stateBtns.firstChild.setAttribute('aria-pressed', true);
+
+const emoteBtns = $('emoteBtns');
+for (const k in EMOTES) {
+  const b = document.createElement('button'); b.className = 'b';
+  b.textContent = k;
+  b.onclick = () => { bots.forEach(x => x.follow && x.emote(k)); repaint() };
+  emoteBtns.appendChild(b);
+}
+for (const [label, fn] of [['wave', x => x.wave()], ['roll', x => x.rollEyes()], ['slap', x => x.slap()]]) {
+  const b = document.createElement('button'); b.className = 'b';
+  b.textContent = label;
+  b.onclick = () => bots.forEach(x => x.follow && fn(x));
+  emoteBtns.appendChild(b);
+}
+
+/** Signature emotes: the keys a buddy has that no shared emote does. */
+const signature = key => Object.entries(CHARS[key].emotes||{}).filter(([k])=>!EMOTES[k]);
+function buildSignature(){
+  const el = $('sigBtns'); el.innerHTML = '';
+  for (const [k,def] of signature(sel)) {
+    const b = document.createElement('button'); b.className = 'b'; b.textContent = def.label||k;
+    b.onclick = () => { bots.forEach(x => x.follow && x.emote(k)); repaint() };
+    el.appendChild(b);
+  }
+  for (const n of document.querySelectorAll('.selShort')) n.textContent = CHARS[sel].name;
+}
+
+/* Every emote of the selected buddy, each replaying on its own. */
+let emoteBots = [];
+function buildEmoteStrip(){
+  const el = $('emoteStrip'); el.innerHTML = '';
+  for (const b of emoteBots){ const i = bots.indexOf(b); if (i >= 0) bots.splice(i,1) }
+  emoteBots = [];
+  const keys = [...Object.keys(EMOTES), ...Object.keys(MOTIONS), ...signature(sel).map(([k])=>k)];
+  keys.forEach((k,i) => {
+    const def = (CHARS[sel].emotes||{})[k], sig = !EMOTES[k] && !MOTIONS[k];
+    const b = addCell(el, 92, (sig ? '★ ' : '') + ((def&&def.label)||k), {follow:false});
+    b.loopEmote = k; b.nextLoop = NOW() + 500 + i*140;
+    emoteBots.push(b);
+  });
+}
+
+const swatchEl = $('swatches');
+{
+  const b = document.createElement('button'); b.className = 'b';
+  b.textContent = 'Own palette';
+  b.onclick = () => { swatch = null; pressOnly(swatchEl, b); repaint() };
+  b.setAttribute('aria-pressed', true);
+  swatchEl.appendChild(b);
+}
+for (const sw of SWATCHES) {
+  const b = document.createElement('button'); b.className = 'b';
+  b.innerHTML = `<span class="dot" style="background:${sw.color}"></span>${sw.name}`;
+  b.onclick = () => { swatch = hexRgb(sw.color); pressOnly(swatchEl, b); repaint() };
+  swatchEl.appendChild(b);
+}
+
+/* ---------------- instances ---------------- */
+function addCell(container, px, label, opts, cls=''){
+  const cell = document.createElement('div');
+  cell.className = 'cell ' + cls;
+  cell.innerHTML = `<canvas width="${px}" height="${px}"></canvas><span>${label}</span>`;
+  container.appendChild(cell);
+  const bot = new Bot(cell.querySelector('canvas'), opts);
+  bots.push(bot);
+  return bot;
+}
+
+const rosterEl = $('roster');
+for (const key of ORDER) {
+  const C = CHARS[key];
+  const b = document.createElement('button');
+  b.className = 'pick'; b.dataset.key = key;
+  b.innerHTML = `<canvas width="150" height="150"></canvas><strong>${C.name} · ${C.kind}</strong><em>${C.blurb}</em>`;
+  b.onclick = () => select(key);
+  rosterEl.appendChild(b);
+  bots.push(new Bot(b.querySelector('canvas'), {who:key, brand:'pick'}));
+}
+
+bots.push(
+  new Bot($('bigOwn'),  {brand:'own',  main:true}),
+  new Bot($('bigTask'), {brand:'task', main:true}),
+);
+
+/* The app's canvas is the buddy's diameter / 0.6, so R = 0.3 × canvas. */
+const sizesEl = $('sizes');
+for (const d of [58, 44, 20, 14])
+  addCell(sizesEl, Math.round(d/.6), `${d}pt`, {brand:'task', notch:d===20}, 'island');
+addCell(sizesEl, Math.round(20/.6), '20pt ×4', {brand:'task', zoom:4, notch:true}, 'island');
+
+const lineupEl = $('lineup');
+for (const key of ORDER)
+  addCell(lineupEl, Math.round(20/.6), CHARS[key].name, {who:key, brand:'task', zoom:4, notch:true}, 'island');
+
+const stateStrip = $('stateStrip');
+for (const k in STATES) addCell(stateStrip, 92, STATES[k].label, {follow:false, state:k});
+
+const cueGrid = $('cueGrid');
+for (const [k,label] of CUES) {
+  const row = document.createElement('div'); row.className = 'cuerow';
+  row.innerHTML = `<h3>${label}</h3><div class="cells"></div>`;
+  cueGrid.appendChild(row);
+  for (const st in STATES) addCell(row.querySelector('.cells'), Math.round(20/.6), STATES[st].label, {follow:false, state:st, cue:k, zoom:3}, 'island');
+}
+
+const eyeStrip = $('eyeStrip');
+for (const shape of EYE_SHAPES) addCell(eyeStrip, 76, shape, {follow:false, state:'working', eye:shape});
+
+/* Each one looks at the pointer from where it sits on the page. */
+addEventListener('mousemove', e => {
+  for (const b of bots) {
+    if (!b.follow) continue;
+    const r = b.c.getBoundingClientRect();
+    b.look = {x:Math.tanh((e.clientX-(r.left+r.width/2))/260), y:-Math.tanh((e.clientY-(r.top+r.height/2))/200)};
+  }
+  if (!ui.animate.checked) repaint();
+});
+
+/* ---------------- selection, sliders and values ---------------- */
+function buildParams(){
+  const C = CHARS[sel], el = $('params');
+  el.innerHTML = '';
+  for (const [title, rows] of C.params) {
+    const g = document.createElement('div'); g.className = 'group';
+    g.innerHTML = `<h3>${title}</h3>`;
+    for (const [key,label,min,max,stp] of rows) {
+      const l = document.createElement('label'); l.className = 'row';
+      l.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${stp}" value="${C.P[key]}"><output></output>`;
+      l.querySelector('input').addEventListener('input', e => { C.P[key] = parseFloat(e.target.value) });
+      g.appendChild(l);
+    }
+    el.appendChild(g);
+  }
+  if (C.colors.length) {
+    const g = document.createElement('div'); g.className = 'group';
+    g.innerHTML = '<h3>Palette</h3>';
+    for (const [key,label] of C.colors) {
+      const l = document.createElement('label'); l.className = 'row';
+      l.innerHTML = `<span>${label}</span><input type="color" value="${C.P[key]}">`;
+      l.querySelector('input').addEventListener('input', e => { C.P[key] = e.target.value.toUpperCase() });
+      g.appendChild(l);
+    }
+    el.appendChild(g);
+  }
+  if (!C.params.length) {
+    el.innerHTML = `<p class="note" style="margin:0">${C.name} is not adjustable here — it is a shipped buddy, shown for reference.</p>`;
+  }
+}
+function valuesText(){
+  const C = CHARS[sel];
+  const rows = Object.entries(C.P).map(([k,v]) => `  ${k}: ${typeof v === 'number' ? Math.round(v*1000)/1000 : `"${v}"`}`);
+  return `${C.name} (${C.kind.toLowerCase()})\n{\n${rows.join(',\n')}\n}`;
+}
+function syncValues(){ $('values').textContent = valuesText() }
+$('copy').onclick = () => navigator.clipboard && navigator.clipboard.writeText(valuesText());
+
+function select(key){
+  sel = key;
+  history.replaceState(null, '', '#'+key);
+  for (const b of rosterEl.children) b.setAttribute('aria-pressed', b.dataset.key === key);
+  for (const n of document.querySelectorAll('.selName')) n.textContent = `${CHARS[key].name} the ${CHARS[key].kind.toLowerCase()}`;
+  for (const b of bots) if (!b.fixedWho) b.mem = {};
+  buildParams();
+  buildSignature();
+  buildEmoteStrip();
+  repaint();
+}
+
+/* ---------------- playback ---------------- */
+/* The motion is the subject here, so this runs on load and offers a pause
+   rather than the other way round. The controls stay live while paused. */
+let last = NOW(), raf = null, frozen = NOW()/1000;
+
+function step(dt, t){ for (const b of bots){ b.update(dt,t); b.draw(t) } }
+function repaint(){
+  syncOutputs(); syncValues();
+  if (!ui.animate.checked){ step(0, frozen) }
+}
+function frame(){
+  const now = NOW(), dt = Math.min(.05, (now-last)/1000);
+  last = now; frozen = now/1000;
+  step(dt, frozen);
+  raf = requestAnimationFrame(frame);
+}
+function setAnimate(on){
+  if (on && raf === null){ last = NOW(); raf = requestAnimationFrame(frame) }
+  else if (!on && raf !== null){ cancelAnimationFrame(raf); raf = null }
+  if (!on){ step(0, frozen) }
+}
+
+ui.animate.addEventListener('change', () => setAnimate(ui.animate.checked));
+document.addEventListener('input', repaint);
+select(sel);
+setAnimate(ui.animate.checked);
+step(0, frozen);
+</script>

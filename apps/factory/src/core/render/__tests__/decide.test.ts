@@ -127,7 +127,7 @@ describe("a plan as the state", () => {
     record: { source: "github", kind: "bug", goal: "Stop the panic", size: "small", urgency: "high", risk: "low", signals: {}, qa: [], decision: "plan", reason: "one function", at: "2026-11-04T00:00:00.000Z", model: "m" },
     brief: "Guard the empty list in the key handler",
     criteria: ["no panic on j", "list stays selected"],
-    assumptions: ["board only"],
+    assumptions: ["machine only"],
     slices: [{ title: "guard j", est_loc: 12, touchpoints: ["board/src/keys.rs"], acceptance: ["no panic on j"] }],
     rollback: "Revert the commit; nothing else changes.",
     cases: [{ title: "j on empty", criterion: "no panic on j", approach: "cargo test keys::empty" }],

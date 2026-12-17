@@ -1,0 +1,5 @@
+# The repository's runner labels, for actionlint: xcode-27 is the larger macOS
+# runner with Xcode 27 (build.yml, build-release.yml).
+self-hosted-runner:
+  labels:
+    - xcode-27

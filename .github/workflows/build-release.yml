@@ -1,0 +1,252 @@
+# One release's build: the tag's commit, archived and exported for Developer
+# ID, notarized, stapled and checked by Gatekeeper, as a zip (Sparkle) and a DMG
+# (people), both put on the GitHub release; then the signed zip, the DMG and
+# the feed go to Vercel Blob. release.yml calls it; run it by
+# hand for a tag to redo a failed build (every write is an upsert).
+# Without the signing secrets it builds nothing and says so: the run is green.
+name: Build release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release's tag, v0.2.0 or v0.2.0-beta.1
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, v0.2.0 or v0.2.0-beta.1
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: build-release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: write # the assets on the release
+    # The signing and feed secrets are the release Environment's, which only
+    # main, release and v* tags may deploy from (docs/notch/RELEASING.md).
+    environment: release
+    # One writer of the feed at a time, across tags and workflows: two builds
+    # must never upsert appcast.xml, releases.json or latest.json together.
+    concurrency:
+      group: luna-feed
+      cancel-in-progress: false
+    env:
+      TAG: ${{ inputs.tag }}
+      HAS_SIGNING: ${{ secrets.DEVELOPER_ID_P12_BASE64 != '' && secrets.DEVELOPER_ID_P12_PASSWORD != '' && secrets.NOTARY_KEY_ID != '' && secrets.NOTARY_KEY_P8_BASE64 != '' }}
+      HAS_FEED: ${{ secrets.SPARKLE_ED_PRIVATE_KEY != '' && secrets.BLOB_READ_WRITE_TOKEN != '' }}
+    steps:
+      - name: No signing secrets
+        if: env.HAS_SIGNING != 'true'
+        run: |
+          {
+            echo "### No builds for $TAG: signing secrets are not set"
+            echo "Set DEVELOPER_ID_P12_BASE64, DEVELOPER_ID_P12_PASSWORD, NOTARY_KEY_ID and NOTARY_KEY_P8_BASE64 (docs/notch/RELEASING.md), then run Build release for $TAG."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::No builds for $TAG: signing secrets are not set"
+
+      # The whole history, every branch: the build number is `git rev-list
+      # --count` of the tag's commit, and Which version reads the ancestry.
+      # refs/tags/: a branch or a SHA is never checked out.
+      - if: env.HAS_SIGNING == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The tag is someone's input on a manual run: only one Release made goes
+      # further, a release tag whose commit is on origin/main (a stable is a
+      # beta's commit or main's, so on main too). Checked here, in the
+      # workflow, not by a script from the checkout, which whoever made the
+      # tag controls.
+      - name: Which version
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          if ! [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]; then
+            echo "::error::$TAG is not a release tag (v0.2.0 or v0.2.0-beta.1)"
+            exit 1
+          fi
+          if ! commit=$(git rev-parse -q --verify "refs/tags/$TAG^{commit}"); then
+            echo "::error::no tag $TAG"
+            exit 1
+          fi
+          if ! git rev-parse -q --verify refs/remotes/origin/main > /dev/null \
+            || ! git merge-base --is-ancestor "$commit" refs/remotes/origin/main; then
+            echo "::error::$TAG ($commit) is not on origin/main: only the tags Release made are built"
+            exit 1
+          fi
+          echo "$TAG ($commit) is on origin/main"
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - if: env.HAS_SIGNING == 'true'
+        run: xcodebuild -version && brew install xcodegen
+
+      # dmgbuild lays out the DMG (apple/dmg/dmg-settings.py) inside the build
+      # step, so it is installed now, before any key is on the runner, by a
+      # step that holds no secret: wheels only, every one's hash pinned, into
+      # the venv release.sh looks in.
+      # dmgbuild needs Python 3.10 or later; the runner's own python3 isn't promised to be.
+      - if: env.HAS_SIGNING == 'true'
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.13'
+
+      - name: Install dmgbuild
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          python3 -m venv apple/.build/dmgbuild
+          apple/.build/dmgbuild/bin/pip install --require-hashes --only-binary :all: --no-deps -r apple/dmg/requirements.txt
+
+      # A keychain of its own, in RUNNER_TEMP, with a password nobody knows;
+      # put first in the search list, where release.sh finds the identity.
+      - name: Temporary keychain
+        if: env.HAS_SIGNING == 'true'
+        env:
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/luna-release.keychain-db"
+          password=$(openssl rand -base64 24)
+          echo "::add-mask::$password"
+          security create-keychain -p "$password" "$keychain"
+          echo "KEYCHAIN_PATH=$keychain" >> "$GITHUB_ENV"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf %s "$DEVELOPER_ID_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$DEVELOPER_ID_P12_PASSWORD" -A -t cert -f pkcs12
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          existing=()
+          while IFS= read -r line; do
+            line=${line#"${line%%[![:space:]]*}"}; line=${line#\"}; line=${line%\"}
+            [ -n "$line" ] && existing+=("$line")
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+
+      - name: Notary API key
+        if: env.HAS_SIGNING == 'true'
+        env:
+          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+        run: |
+          umask 077
+          printf %s "$NOTARY_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Build, sign, notarize, package
+        if: env.HAS_SIGNING == 'true'
+        env:
+          NOTARY_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER_ID }} # empty for an Individual key: release.sh leaves --issuer out
+        run: bash scripts/notch/release.sh "$VERSION" --build-number "$(git rev-list --count HEAD)" --out "$RUNNER_TEMP/out"
+
+      # Signed and notarized: the keychain (its key open to any process, -A)
+      # and the notary key go now, before any npm package runs below. The
+      # always() step at the end is the backstop for a run that failed.
+      - name: Drop the signing keys
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          security delete-keychain "$KEYCHAIN_PATH"
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/cert.p12"
+          echo "KEYCHAIN_PATH=" >> "$GITHUB_ENV"
+
+      # The Sparkle key goes to this step alone, never to the build's: Xcode's
+      # script phases print their environment, escaped past GitHub's masking.
+      # release.sh signs the zip the build left and adds the signature to its
+      # release.env, building nothing.
+      - name: Sign the zip for Sparkle
+        if: env.HAS_SIGNING == 'true' && env.HAS_FEED == 'true'
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: bash scripts/notch/release.sh "$VERSION" --sparkle-sign-only --out "$RUNNER_TEMP/out"
+
+      - name: Put the zip and the DMG on the release
+        if: env.HAS_SIGNING == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "$TAG" "$RUNNER_TEMP/out/Luna-$VERSION.zip" "$RUNNER_TEMP/out/Luna-$VERSION.dmg" --clobber
+          echo "Release $TAG: Luna-$VERSION.zip and Luna-$VERSION.dmg uploaded." >> "$GITHUB_STEP_SUMMARY"
+
+      # The archive (with its dSYMs), the zip, the DMG and release.env, for a week.
+      - if: env.HAS_SIGNING == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Luna-${{ env.VERSION }}
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+          if-no-files-found: error
+
+      - if: env.HAS_SIGNING == 'true' && env.HAS_FEED == 'true'
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - if: env.HAS_SIGNING == 'true' && env.HAS_FEED == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - if: env.HAS_SIGNING == 'true' && env.HAS_FEED == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # The notes cut.mjs wrote, which the feed and the changelog show.
+      - name: Read the release
+        if: env.HAS_SIGNING == 'true' && env.HAS_FEED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release view "$TAG" --json body,publishedAt,isPrerelease,tagName > "$RUNNER_TEMP/gh-release.json"
+
+      - name: Publish the feed
+        if: env.HAS_SIGNING == 'true' && env.HAS_FEED == 'true'
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+        run: node scripts/release/publish-feed.mjs --release-env "$RUNNER_TEMP/out/release.env" --github-release "$RUNNER_TEMP/gh-release.json"
+
+      - name: No feed secrets
+        if: env.HAS_SIGNING == 'true' && env.HAS_FEED != 'true'
+        run: |
+          echo "Feed not updated for $TAG: SPARKLE_ED_PRIVATE_KEY and BLOB_READ_WRITE_TOKEN must both be set (docs/notch/RELEASING.md). The release has its zip and DMG." >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::Feed not updated for $TAG: SPARKLE_ED_PRIVATE_KEY and BLOB_READ_WRITE_TOKEN must both be set"
+
+      # Whatever happened: the keychain and every key file go (already, after a
+      # build that worked).
+      - name: Clean up
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN_PATH:-}" ]; then security delete-keychain "$KEYCHAIN_PATH" || true; fi
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/cert.p12"
+
+  # A failed or cancelled build (a tag without its assets) opens the issue.
+  notice:
+    needs: package
+    if: failure() || cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # one open "Release pipeline failed" issue, commented on each time
+    steps:
+      - name: Open or comment on the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          number=$(gh issue list --state open --search 'in:title "Release pipeline failed"' --json number -q '.[0].number')
+          body="$TAG — $RUN_URL"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "Release pipeline failed" --body "$body"
+          fi

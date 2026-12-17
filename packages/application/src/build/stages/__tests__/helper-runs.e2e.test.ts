@@ -201,7 +201,6 @@ async function rig(c: Case) {
     credentials: fixedCredentials({ ANTHROPIC_API_KEY: "x" }),
     worktreesDir: join(root, "worktrees"),
     stateDir,
-    watcher: { follow: () => {} } as never,
     sandbox,
     git: gitPort,
     fs: fsPort,
