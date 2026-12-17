@@ -49,6 +49,8 @@ export interface Retries {
   verifyStalls?: number;
   /** The watch's last fire (head sha plus the last activity it saw): the same key is never acted on twice. Kept across loop-backs. */
   watchKey?: string;
+  /** The last head_moved reason (it names the pack's commit and the head) and how many times in a row it came back: Evidence ran again and nothing changed. */
+  headMoved?: { reason: string; times: number };
 }
 
 /** The watch key of a review card that waits for its PR's checks: the review did not run, and the PR watch sends the card back when they are green. A card that comes back still carrying it was sent back by a person. */
@@ -494,7 +496,12 @@ function stageDone(task: Snapshot, event: Extract<PipelineEvent, { type: "stage_
     // The PR head moved after the evidence pack was made: Evidence runs again, retries kept; its format is kept too.
     // From the watch or the merge; a fix that changed what a scenario shows asks for a new browser run first, and Evidence re-makes the media from it.
     if (event.escalation === "head_moved" && task.route === "feature" && (state === "shipping" || state === "awaiting_ship")) {
-      return { ...run(event.refresh === "verify" ? "verifying" : event.refresh === "media" ? "e2e" : "evidence", retries), reason: event.reason };
+      // The same reason twice means the pack and the head are where they were: Evidence made the same pack, so a person looks (`certainRepeat`'s rule for a stage that escalates).
+      const reason = event.reason ?? "";
+      const times = retries.headMoved?.reason === reason ? retries.headMoved.times + 1 : 1;
+      const counted: Retries = { ...retries, headMoved: { reason, times } };
+      if (times >= 2) return escalate(`stuck: the PR head moved and Evidence ran again, but the same move came back, so another run would end the same way: ${reason.slice(0, 300)}`, "evidence", counted);
+      return { ...run(event.refresh === "verify" ? "verifying" : event.refresh === "media" ? "e2e" : "evidence", counted), reason: event.reason };
     }
     // Too complex, but the run committed slices: a big plan that needs more than one run. It goes on, on the same engine, while each run
     // commits something; a run that commits nothing falls through to the stronger engine's one shot and then to a person.
