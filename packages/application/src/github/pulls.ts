@@ -71,7 +71,7 @@ export interface GitHubPullsOptions {
   publishActivity?: (activity: PrActivity[]) => void;
   github: GitHub;
   /** The accounts whose PRs are listed, each with its own client; absent, `github` is the one account. */
-  accounts?: () => Promise<ConnectedAccount[]>;
+  accounts?: (pass: Pick<Pass, "ended">) => Promise<ConnectedAccount[]>;
   /** Which account each repository uses as it stands now; absent, the one account is every repository's. */
   routing?: () => Promise<(target: string) => Route>;
   /** Runs git for the clone; tests inject a fake. */
@@ -140,13 +140,16 @@ const FACTS_MAX_AGE_MS = 30 * 60_000;
 type Viewer = { login: string; teams: string[] };
 
 /** What a list knows of one account between polls. */
+/** A pass makes its own clients, so the token (`key`) says whether the account is the same; a port without one has the client itself. */
+const clientOf = (account: ConnectedAccount): object | string => account.key ?? account.github;
+
 interface AccountState {
   error: string | null;
   polledAt: string | null;
   /** A spent budget: the account is not asked before this, while another one can be. */
   restUntil: number;
-  /** The client the state is about: another one (a new token) starts afresh. */
-  github: GitHub;
+  /** What the state is about (see `clientOf`): another one (a new token) starts afresh. */
+  client: object | string;
 }
 
 /** One account's part of a poll: what it sees now, or (`fresh: false`) what it saw when it was last read. */
@@ -200,7 +203,7 @@ export class GitHubPulls implements PullsPort {
   private warnedAuth = false;
   private warnedCapped = "";
   /** Who each account is, asked once per client. */
-  private readonly viewers = new Map<string, { github: GitHub; me: Viewer }>();
+  private readonly viewers = new Map<string, { client: object | string; me: Viewer }>();
   private readonly states: Record<Feed, Map<string, AccountState>> = { inbox: new Map(), all: new Map() };
   /** Which accounts saw each PR at the last poll that read them. */
   private readonly seenBy: Record<Feed, Map<string, string[]>> = { inbox: new Map(), all: new Map() };
@@ -319,20 +322,21 @@ export class GitHubPulls implements PullsPort {
     return this.viewers.get(id)?.me.login ?? null;
   }
 
-  private async accounts(): Promise<ConnectedAccount[]> {
+  private async accounts(pass: Pass): Promise<ConnectedAccount[]> {
     if (!this.options.accounts) return [{ id: ONLY_ACCOUNT, host: GITHUB_HOST, login: null, github: this.options.github }];
-    const accounts = await this.options.accounts();
+    const accounts = await this.options.accounts(pass);
     // With none, the port says so in its own words.
     if (accounts.length === 0) await this.options.github.searchMyPrs();
     return accounts;
   }
 
-  private async whoIs({ id, github }: ConnectedAccount, pass: Pass): Promise<Viewer> {
+  private async whoIs(account: ConnectedAccount, pass: Pass): Promise<Viewer> {
+    const { id, github } = account;
     const kept = this.viewers.get(id);
-    if (kept?.github === github) return kept.me;
+    if (kept?.client === clientOf(account)) return kept.me;
     const me = await pass.guard(github).viewer("");
     pass.check();
-    this.viewers.set(id, { github, me });
+    this.viewers.set(id, { client: clientOf(account), me });
     return me;
   }
 
@@ -341,7 +345,7 @@ export class GitHubPulls implements PullsPort {
    * asked; the poll fails as a whole only when none could be read.
    */
   private async readAccounts<T>(feed: Feed, pass: Pass, ask: (account: ConnectedAccount) => Promise<T[]>): Promise<Array<AccountRead<T>>> {
-    const accounts = await this.accounts();
+    const accounts = await this.accounts(pass);
     pass.check();
     const states = this.states[feed];
     const ids = new Set(accounts.map((a) => a.id));
@@ -350,8 +354,8 @@ export class GitHubPulls implements PullsPort {
     const at = this.now().getTime();
     const stateOf = (a: ConnectedAccount): AccountState => {
       const kept = states.get(a.id);
-      if (kept?.github === a.github) return kept;
-      const state = { error: null, polledAt: kept?.polledAt ?? null, restUntil: 0, github: a.github };
+      if (kept?.client === clientOf(a)) return kept;
+      const state = { error: null, polledAt: kept?.polledAt ?? null, restUntil: 0, client: clientOf(a) };
       states.set(a.id, state);
       return state;
     };

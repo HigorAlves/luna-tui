@@ -1,6 +1,8 @@
 // The GitHub port over several accounts: each call goes to the account of the repository (or owner) it names, and to no other (packages/domain/src/github/github-routing.ts).
 // A call with no account chosen is refused with `NoAccountError`; a call its account refuses is not tried as another. The accounts, their tokens and the
 // picks are read on every call, so a swap counts from the next one on. A client lives as long as its token.
+import { createHash } from "node:crypto";
+
 import { GITHUB_HOST, type Route, routeOf } from "@hardness/domain/github";
 import type { ConnectedAccount, GitHubAccount, GitHubAccountStore, GitHubPicks } from "./github-accounts.ts";
 import type { Pass } from "@application/ops/fence.ts";
@@ -49,6 +51,9 @@ const suspendedOf = (accounts: readonly GitHubAccount[]): Set<string> => new Set
 
 const prKey = (repo: string, number: number): string => `${repo.toLowerCase()}#${number}`;
 
+/** Says whether two clients have the same token, without keeping the token in a second place. */
+const tokenKey = (token: string): string => createHash("sha256").update(token).digest("hex");
+
 export class RoutedGitHub {
   readonly github: GitHub;
   private clients = new Map<string, Client>();
@@ -77,20 +82,25 @@ export class RoutedGitHub {
 
   /** A port over the accounts, picks and tokens of one moment (the first call's), whose clients send nothing once the pass has ended. */
   frozen(pass: Pick<Pass, "ended">): GitHub {
+    return this.pinned(pass).github;
+  }
+
+  private pinned(pass: Pick<Pass, "ended">): RoutedGitHub {
     const { store, picks, connect } = this.options;
     const all = once(() => picks.all());
     const list = once(async () => (await store.list()).map((account) => ({ ...account, token: once(() => account.token()) })));
     const frozen = new RoutedGitHub({ store: { list }, picks: { all, setOwner: (...args) => picks.setOwner(...args), setRepo: (...args) => picks.setRepo(...args), forget: (account) => picks.forget(account) }, connect: (token) => connect(token, () => !pass.ended), ...(this.options.refused ? { refused: this.options.refused } : {}), ...(this.options.welcome ? { welcome: this.options.welcome } : {}), ...(this.options.now ? { now: this.options.now } : {}) });
     frozen.logins = this.logins;
     frozen.found = this.found;
-    return frozen.github;
+    return frozen;
   }
 
   /** Every github.com account with its client. One whose token cannot be read is there too, and each of its calls says why. */
-  async accounts(): Promise<ConnectedAccount[]> {
+  async accounts(pass?: Pick<Pass, "ended">): Promise<ConnectedAccount[]> {
+    if (pass) return this.pinned(pass).accounts();
     const accounts = await this.listed();
     for (const id of this.clients.keys()) if (!accounts.some((a) => a.id === id)) this.clients.delete(id);
-    return Promise.all(accounts.map(async (account) => ({ id: account.id, host: account.host, login: account.login, github: await this.connected(account).then((c) => c.github, (error: unknown) => refusingGitHub(asGitHubError(error))) })));
+    return Promise.all(accounts.map(async (account) => ({ id: account.id, host: account.host, login: account.login, ...(await this.connected(account).then((c) => ({ github: c.github, key: tokenKey(c.token) }), (error: unknown) => ({ github: refusingGitHub(asGitHubError(error)) }))) })));
   }
 
   /** Which account each repository (or owner) uses as things stand now, or why none: one read for a whole list. */

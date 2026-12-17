@@ -19,7 +19,7 @@ export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWa
   const pulls = new GitHubPulls({
     github,
     process: Container.get(PROCESS),
-    accounts: () => m.live.routed.accounts(),
+    accounts: (pass) => m.live.routed.accounts(pass),
     routing: () => m.live.routed.routing(),
     // Read at each poll: settings/machine may change it.
     get intervalMs() {

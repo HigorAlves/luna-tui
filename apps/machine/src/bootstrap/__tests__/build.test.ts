@@ -77,7 +77,7 @@ afterEach(async () => {
   for (const stop of stops.splice(0).reverse()) await stop();
 });
 
-async function machine(env: Record<string, string> = {}, options: { keep?: string; fresh?: boolean; holdUser?: (token: string) => Promise<void> | undefined } = {}) {
+async function machine(env: Record<string, string> = {}, options: { keep?: string; fresh?: boolean; holdUser?: (token: string) => Promise<void> | undefined; holdSearch?: () => Promise<void> | undefined } = {}) {
   if (options.fresh !== false) await (await freshTestDatabase()).destroy();
   const dir = options.keep ?? mkdtempSync(join(tmpdir(), "build-"));
   const config: Config = loadConfig({
@@ -85,8 +85,12 @@ async function machine(env: Record<string, string> = {}, options: { keep?: strin
   });
   const { calls, doFetch: given } = world();
   // A test may hold GitHub's answer of who a token is: it then arrives when the test says, not when the machine asks.
+  const sent: Array<{ path: string; afterStop: boolean }> = [];
+  let stopCalled = false;
   const doFetch = (async (input: string, init: RequestInit = {}) => {
-    const held = new URL(input).pathname === "/user" ? options.holdUser?.(new Headers(init.headers).get("authorization") ?? "") : undefined;
+    const path = new URL(input).pathname;
+    sent.push({ path, afterStop: stopCalled });
+    const held = path === "/user" ? options.holdUser?.(new Headers(init.headers).get("authorization") ?? "") : path === "/search/issues" ? options.holdSearch?.() : undefined;
     if (held) await held;
     return given(input, init);
   }) as unknown as typeof fetch;
@@ -94,14 +98,17 @@ async function machine(env: Record<string, string> = {}, options: { keep?: strin
   const app = buildApp(m);
   const running = await startMachine(m, domains);
   let stopped: Promise<void> | undefined;
-  const stop = () => (stopped ??= running.stop());
+  const stop = () => {
+    stopCalled = true;
+    return (stopped ??= running.stop());
+  };
   stops.push(stop);
   const call = async (method: string, at: string, body?: unknown, headers: Record<string, string> = {}) => {
     const response = await app.request(at, { method, headers: { host: "127.0.0.1:4317", authorization: `Bearer ${API}`, ...(body ? { "content-type": "application/json" } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const text = await response.text();
     return { status: response.status, text, body: (text ? JSON.parse(text) : null) as Record<string, never> };
   };
-  return { m, domains, call, calls, dir, stop };
+  return { m, domains, call, calls, dir, stop, sent };
 }
 const until = async (done: () => boolean) => {
   for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5));
@@ -327,6 +334,20 @@ describe("the machine", () => {
     expect([query.mock.calls.length, calls.length]).toEqual([asked, called]);
     expect(m.db.isInitialized).toBe(false);
     expect(outside).toEqual([]);
+  });
+
+  it("sends no search to GitHub once stop was called, though the poll's first search was still waiting for its answer", async () => {
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => void (release = resolve));
+    let asked = false;
+    const { stop, sent } = await machine({ GITHUB_TOKEN: OLD }, { holdSearch: () => ((asked = true), held) });
+    await until(() => asked);
+    // The search is one method of two requests: the second waits its turn behind the first, and stop does not wait that long.
+    const stopping = stop();
+    release();
+    await stopping;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(sent.filter((c) => c.path === "/search/issues" && c.afterStop)).toEqual([]);
   });
 });
 
