@@ -8,7 +8,7 @@
 
 <img src="readme/hello-luna.gif" width="640" alt="Luna rising like a moon over a starry island, waving hi">
 
-[![App](https://github.com/HigorAlves/luna-tui/actions/workflows/app.yml/badge.svg)](https://github.com/HigorAlves/luna-tui/actions/workflows/app.yml) ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-black?logo=apple) ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![GitHub stars](https://img.shields.io/github/stars/HigorAlves/luna-tui?style=social)
+[![App](https://github.com/HigorAlves/luna-tui/actions/workflows/app.yml/badge.svg)](https://github.com/HigorAlves/luna-tui/actions/workflows/app.yml) ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-black?logo=apple) ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue) ![GitHub stars](https://img.shields.io/github/stars/HigorAlves/luna-tui?style=social)
 
 **[Get the beta](#get-luna) · [See it live](https://luna-sigma-nine.vercel.app/)**
 
@@ -106,13 +106,21 @@ make app-test
 claude plugin validate --strict tools/plugins/luna && claude plugin test tools/plugins/luna
 ```
 
+## License
+
+Source-available, not open source: [PolyForm Shield 1.0.0](../../LICENSE).
+
+- **Allowed**: read it, build it, run it — at home or at work — change it, fork it to send changes back.
+- **Not allowed**: sell Luna or a fork of it, or ship anything that competes with it, free or paid, under any name.
+- Name, buddies, icons and sounds: [LICENSE-ASSETS.md](../../LICENSE-ASSETS.md).
+
 More: [contributing](../contributing.md) · [SPEC.md](SPEC.md) (behaviour) · [MODS.md](MODS.md) (mod protocol) · [apple/CLAUDE.md](../../apple/CLAUDE.md) (rules every change keeps, person or agent).
 
 ---
 
 <div align="center">
 
-Made by Higor Alves with Claude Code.
+Made by Higor Alves with Claude Code. Code: [PolyForm Shield 1.0.0](../../LICENSE). Name, buddies, icons, sounds: [Luna's own](../../LICENSE-ASSETS.md).
 
 **If your buddy made you smile, a ⭐ helps.**
 

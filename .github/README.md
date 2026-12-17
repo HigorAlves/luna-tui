@@ -64,4 +64,8 @@ Packages (`@hardness/*`), env vars (`HARDNESS_MACHINE_URL`) and `~/.config/hardn
 
 ## Contributing
 
-We welcome issues and pull requests. Read [docs/contributing.md](../docs/contributing.md).
+We welcome issues and pull requests. Read [docs/contributing.md](../docs/contributing.md). A first pull request asks you to sign the [CLA](../CLA.md).
+
+## License
+
+Source-available, not open source: [PolyForm Shield 1.0.0](../LICENSE). The name, the buddies, the icons and the sounds are covered by [LICENSE-ASSETS.md](../LICENSE-ASSETS.md).

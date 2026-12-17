@@ -31,4 +31,4 @@ Protocol and design: `docs/notch/MODS.md` in the repository.
 
 PolyForm Shield 1.0.0 — https://polyformproject.org/licenses/shield/1.0.0 (full text: `LICENSE` in the repository).
 
-Required Notice: Copyright 2026 Higor Alves (https://github.com/HigorAlves/luna-tui)
+Required Notice: Copyright 2026 Higor Alves (https://github.com/HigorAlves/luna)
