@@ -12,3 +12,4 @@ export * from "./second-opinion.ts";
 export * from "./verify-order.ts";
 export * from "./check-budget.ts";
 export * from "./check-reuse.ts";
+export * from "./failing-tests.ts";

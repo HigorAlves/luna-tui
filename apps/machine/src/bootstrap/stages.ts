@@ -613,7 +613,7 @@ export async function buildRealStages(
           // No LUNA_BASE_SHA here: a check asked again on the base must answer for the whole suite, not for a change that is not in this clone.
           run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: checkEnv(process.env), services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
         });
-        if ("redOnBase" in confirmed && confirmed.redOnBase?.length) await context.emit?.("build.sweep_red_on_base", { checks: confirmed.redOnBase, base: confirmed.base ?? null }).catch(() => {});
+        if (("redOnBase" in confirmed && confirmed.redOnBase?.length) || confirmed.quarantined?.length) await context.emit?.("build.sweep_red_on_base", { checks: confirmed.redOnBase ?? [], base: confirmed.base ?? null, ...(confirmed.quarantined?.length ? { quarantined: confirmed.quarantined } : {}) }).catch(() => {});
         // A check red on the base too, with the default branch moved past that base: the card's own commits are replayed onto it once and swept again
         // (DISCOVER-300 began on a develop from before the fix that lets its database tests run here). A conflict or uncommitted work changes nothing.
         if (rebaseAllowed && confirmed.status === "failed" && confirmed.baseRed?.length) {
