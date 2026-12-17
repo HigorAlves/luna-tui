@@ -161,7 +161,7 @@ async function run(ctx: RunContext, options: EveOptions): Promise<RunOutcome> {
         setTimeout(() => ending.cancel?.(), STOP_GRACE_MS).unref();
       })
     : null;
-  const turn = new TurnFollower(pack, maxTurns, emit, engine.modelId, tap);
+  const turn = new TurnFollower(pack, maxTurns, emit, engine.modelId, tap, engine.pricing);
   turn.result.model = engine.modelId;
   const debug = env.LUNA_STAGE_DEBUG === "1";
   // Everything the run makes is made inside the try, so a throw anywhere still stops the server,

@@ -118,6 +118,28 @@ describe("TurnFollower", () => {
     expect(turn.result).toMatchObject({ ok: true, structured: { kind: "done", summary: "x" }, turns: 2 });
   });
 
+  it("takes the cost eve reports, and prices the tokens from the catalog only when eve reports none", () => {
+    const pricing = { inputPerMTokUsd: 2, outputPerMTokUsd: 8 };
+    const usage = (data: Record<string, number>) => ({ type: "usage.recorded", data: { usage: { cacheReadTokens: 0, cacheWriteTokens: 0, ...data } } });
+    const events: RunEvent[] = [];
+    const priced = new TurnFollower(PACK, 3, (e) => events.push(e), "m", null, pricing);
+    priced.take(usage({ inputTokens: 1_000_000, outputTokens: 500_000 }));
+    priced.take(usage({ inputTokens: 1_000_000, outputTokens: 0, costUsd: 0.5 }));
+    expect(priced.result.costUsd).toBe(6.5);
+    expect(events.map((e) => (e.payload as { costUsd?: number }).costUsd)).toEqual([6, 0.5]);
+
+    const unpriced = follower();
+    unpriced.take(usage({ inputTokens: 100, outputTokens: 10 }));
+    expect(unpriced.result).toMatchObject({ costUsd: null, tokens: { input: 100, output: 10 } });
+  });
+
+  it("prices a Codex run's cache reads at the cached price, from the real catalog", () => {
+    const turn = new TurnFollower(PACK, 3, () => {}, "m", null, resolveEngine("codex:luna").pricing);
+    turn.take({ type: "usage.recorded", data: { usage: { inputTokens: 1_000_000, cacheReadTokens: 600_000, cacheWriteTokens: 0, outputTokens: 100_000 } } });
+    // 400k x 0.20 + 600k x 0.02 + 100k x 1.00, per million.
+    expect(turn.result.costUsd).toBeCloseTo(0.08 + 0.012 + 0.1, 8);
+  });
+
   it("reports a paused turn or eve's usage limit as the pack's own budget, never a rate limit", () => {
     const paused = follower();
     expect(paused.take({ type: "turn.paused", data: { awaiting: [{ interactionId: "i" }] } })).toBe(true);

@@ -10,6 +10,15 @@ import { type AgentPack, AGENT_PACKS, ENGINES, EngineBudgets, EngineId, MODELS, 
 
 const ROOT = join(import.meta.dirname, "..", "..", "..", "..", "..");
 
+describe("Codex prices", () => {
+  it("are the API prices the catalog names, per engine", () => {
+    expect(resolveEngine("codex:luna").pricing).toEqual({ inputPerMTokUsd: 0.2, cachedInputPerMTokUsd: 0.02, outputPerMTokUsd: 1 });
+    expect(resolveEngine("openai:luna").pricing).toEqual(resolveEngine("codex:luna").pricing);
+    expect(resolveEngine("codex:sol").pricing).toEqual({ inputPerMTokUsd: 2, cachedInputPerMTokUsd: 0.2, outputPerMTokUsd: 12 });
+    expect(resolveEngine("openai:sol").pricing).toEqual({ inputPerMTokUsd: 2, cachedInputPerMTokUsd: 0.2, outputPerMTokUsd: 10 });
+  });
+});
+
 describe("the model catalog and the engines", () => {
   it("pins every Claude engine to a full model ID, and resolves an engine to its runtime, ID and caps", () => {
     expect(resolveEngine("claude:opus")).toEqual({ id: "claude:opus", runtime: "claude", modelId: "claude-opus-5-5", caps: MODELS["anthropic/opus-5.5"].caps });

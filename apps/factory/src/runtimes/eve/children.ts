@@ -171,7 +171,7 @@ export class SubagentChildren {
 
   private async follow(child: Child, stream: ChildStream, session: ParentSession): Promise<void> {
     const { pack, engine, limits } = child.prepared;
-    const turn = new TurnFollower(pack, limits.maxTurns, child.emit, engine.modelId);
+    const turn = new TurnFollower(pack, limits.maxTurns, child.emit, engine.modelId, null, engine.pricing);
     const abort = new AbortController();
     const started = Date.now();
     let cancelled = false;
