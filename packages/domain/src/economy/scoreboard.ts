@@ -8,12 +8,14 @@ export const prTargetMinutes = (size: string | null): number | null => (size ===
 /** Stages that wait on a person or a system; their time is not work. */
 export const SCOREBOARD_SKIPPED_STAGES: ReadonlySet<string> = new Set(["awaiting_ship", "evidence"]);
 
-export type FailureCause = "sweep" | "scope" | "uncommitted" | "check_command" | "git" | "max_turns" | "schema" | "model_call" | "aborted" | "escalated" | "other";
+export type FailureCause = "sweep" | "scope" | "uncommitted" | "check_command" | "git" | "max_turns" | "schema" | "model_call" | "aborted" | "escalated" | "review_findings" | "other";
 
 /** The first matching rule wins; an aborted run is `aborted` whatever its error says. */
-export function failureCause(run: { status: string; outcome: string | null; error: string | null }): FailureCause {
+export function failureCause(run: { status: string; outcome: string | null; error: string | null; stage?: string }): FailureCause {
   if (run.status === "aborted") return "aborted";
   const error = run.error ?? "";
+  // Verify fails with no error text when its review found blockers: the findings are the reason, and they go back to Build.
+  if (error === "" && run.outcome === "fail" && run.stage === "verifying") return "review_findings";
   if (error === "") return run.outcome === "escalated" ? "escalated" : "other";
   if (error.startsWith("the regression sweep failed:")) return "sweep";
   if (error.startsWith("scope check failed:")) return "scope";

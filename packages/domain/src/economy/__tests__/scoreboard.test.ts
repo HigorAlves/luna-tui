@@ -22,6 +22,12 @@ describe("failureCause", () => {
     expect(failureCause(failed(error))).toBe(cause);
   });
 
+  it("calls a Verify run that failed with no error a review that found problems; the same bare failure of another stage stays other", () => {
+    expect(failureCause({ ...failed(null, "fail"), stage: "verifying" })).toBe("review_findings");
+    expect(failureCause({ ...failed(null, "fail"), stage: "shipping" })).toBe("other");
+    expect(failureCause({ ...failed("`pnpm test` failed: exit 1", "fail"), stage: "verifying" })).toBe("check_command");
+  });
+
   it("calls an aborted run aborted, whatever its error", () => {
     expect(failureCause({ status: "aborted", outcome: null, error: "git gone" })).toBe("aborted");
   });
