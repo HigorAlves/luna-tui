@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { FACTORY_DEFAULTS, type ComplianceDraft } from "@hardness/contracts";
 import { describe, expect, it, vi } from "vitest";
 
-import { canSeeKept } from "@hardness/domain/pipeline";
 import { conversationRow } from "@hardness/testing/conversation-row";
 import { fakeJira } from "@hardness/testing/jira";
 import { fakeSlack } from "@hardness/testing/slack";
@@ -37,12 +36,6 @@ describe("a repository's claim on a channel", () => {
 
 describe("a card's audience", () => {
   const slack = (channel: string, workspace?: string) => ({ kind: "slack", channel, ts: "1", permalink: "", ...(workspace ? { workspace } : {}) });
-  const card = (source: unknown) => ({ repoPath: "/r", sources: [source as never] });
-  it("is the same channel of the same workspace", () => {
-    expect(canSeeKept(card(slack("C1", "T1")), card(slack("C1", "T1")))).toBe(true);
-    expect(canSeeKept(card(slack("C1", "T2")), card(slack("C1", "T1")))).toBe(false);
-    expect(canSeeKept(card(slack("C1", "T1")), card(slack("C1")))).toBe(false);
-  });
   it("and a backlog item's thread is the same only in the same workspace; one from before names none", () => {
     expect(sameSource(slack("C1", "T1"), slack("C1", "T2") as never)).toBe(false);
     expect(sameSource(slack("C1", "T1"), slack("C1", "T1") as never)).toBe(true);

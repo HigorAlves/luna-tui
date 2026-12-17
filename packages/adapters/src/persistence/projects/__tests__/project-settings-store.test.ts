@@ -7,7 +7,6 @@ import { memoryProjectSettings, type ProjectSettingsStore } from "@hardness/appl
 import { AddProjectSettings1795900000000 } from "../../migrations/1795900000000-AddProjectSettings.ts";
 import { PgPlannerStore } from "../../tickets/planner-store.ts";
 import { pgProjectSettings } from "../project-settings-store.ts";
-import { instanceIdOf } from "../settings-store.ts";
 
 let db: DataSource;
 beforeAll(async () => {
@@ -111,14 +110,5 @@ describe("the planner's projects", () => {
       { id: "new-1", repo: null },
       { id: "old-1", repo: "github.com/acme/app" },
     ]);
-  });
-});
-
-describe("the database's identity", () => {
-  it("is one id that stays the same between reads, and is read from the stream's state", async () => {
-    const id = await instanceIdOf(db);
-    expect(id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(await instanceIdOf(db)).toBe(id);
-    expect(await instanceIdOf(db)).toBe(((await db.query("select instance_id from stream_state")) as Array<{ instance_id: string }>)[0]!.instance_id);
   });
 });

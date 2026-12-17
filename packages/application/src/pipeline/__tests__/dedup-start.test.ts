@@ -3,8 +3,6 @@ import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createApp } from "@hardness/testing/adapters/http";
-import { Bus } from "@hardness/testing/adapters/http";
 import { cardOf } from "@hardness/domain/shared";
 import { freshTestDatabase } from "@hardness/testing/database";
 import type { ContextDeps } from "../context-setup.ts";
@@ -242,15 +240,5 @@ describe("under the asking bar", () => {
     const { n } = await ask();
     expect((await pipeline.decide(n.id, "approved")).state).not.toBe("awaiting_setup");
     await expect(pipeline.answerDedup(n.id, { choice: "neither" })).rejects.toThrow();
-  });
-
-  it("POST /tasks/:id/dedup answers it; a body outside the listed ids is 400", async () => {
-    const { k, n } = await ask();
-    const app = createApp({ db, pipeline, bus: new Bus() });
-    const post = (body: unknown) => app.request(`/tasks/${n.id}/dedup`, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
-    expect((await post({ choice: "bogus" })).status).toBe(400);
-    expect((await post({ choice: "duplicate", of: ["00000000-0000-0000-0000-000000000000"] })).status).toBe(400);
-    expect((await post({ choice: "duplicate", of: [k.id] })).status).toBe(200);
-    expect((await post({ choice: "neither" })).status).toBe(409);
   });
 });

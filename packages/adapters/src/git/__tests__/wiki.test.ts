@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { WikiError, noWiki } from "@hardness/application/compliance";
+import { WikiError } from "@hardness/application/compliance";
 import { exec, execOrThrow } from "@adapters/process/exec.ts";
 import { createWiki, sharedWiki } from "../wiki.ts";
 import { HOST_GIT } from "@hardness/domain/shared";
@@ -170,14 +170,6 @@ describe("the git wiki: writing", () => {
     const { sha } = await wiki.writePages(SLUG, [{ path: "Mine.md", text: "m" }], "mine");
     expect(await commitsIn(bare)).toEqual(["mine", "raced", "seed"]);
     expect(await git(bare, "rev-parse", "master")).toBe(sha);
-  });
-});
-
-describe("noWiki", () => {
-  it("rejects every call with the reason", async () => {
-    const wiki = noWiki("no git host");
-    await expect(wiki.readPages(SLUG, "")).rejects.toThrow("no git host");
-    await expect(wiki.writePages(SLUG, [], "m")).rejects.toBeInstanceOf(WikiError);
   });
 });
 

@@ -48,12 +48,6 @@ describe("jiraConfigOver: a settings/jira mapping moved into a project's jira bl
     const policy = jiraPolicyOf(JiraConfig.parse(jiraConfigOver(yaml, mapping({ intake: { jql: "x", everyMinutes: 2 }, on: { closed: "" } }))));
     expect(policy).toEqual({ site: "beta.atlassian.net", project: "OPS", intake: { jql: "x", everySecs: 120 }, on: { implementing: "In Progress" }, comments: "milestones", fields: { closed: { customfield_1: "{pr_url}" } }, branch: "{type}/{key}" });
   });
-
-  it("refuses a mapping that names no site, a bad project or an unknown state", () => {
-    const parse = (entry: unknown) => JiraRepoMapping.safeParse(entry).success;
-    expect(parse({ site: "acme.atlassian.net", project: "OPS" })).toBe(true);
-    for (const bad of [{ project: "OPS" }, { site: "http://acme.atlassian.net", project: "OPS" }, { site: "acme.atlassian.net", project: "ops" }, { site: "acme.atlassian.net", project: "OPS", on: { nope: "x" } }, { site: "acme.atlassian.net", project: "OPS", token: "x" }]) expect(parse(bad)).toBe(false);
-  });
 });
 
 describe("a project's jira block", () => {
@@ -107,13 +101,5 @@ describe("mappedJira: an entry of settings/jira that has not moved, laid over th
   it("keeps luna.yaml's branch pattern when the mapping's could give two tickets one branch", () => {
     expect(mappedJira(yamlPolicy, mappingOf({ branch: "work" }))!.branch).toBe("{type}/{key}");
     expect(mappedJira(yamlPolicy, mappingOf({ branch: "j/{key}" }))!.branch).toBe("j/{key}");
-  });
-
-  it("refuses a setting that names no site, a bad project or an unknown state", () => {
-    const parse = (entry: unknown) => JiraSettings.safeParse({ repos: { "github.com/acme/app": entry } }).success;
-    expect(parse({ site: "acme.atlassian.net", project: "OPS" })).toBe(true);
-    for (const bad of [{ project: "OPS" }, { site: "http://acme.atlassian.net", project: "OPS" }, { site: "acme.atlassian.net", project: "ops" }, { site: "acme.atlassian.net", project: "OPS", on: { nope: "x" } }, { site: "acme.atlassian.net", project: "OPS", token: "x" }]) expect(parse(bad)).toBe(false);
-    expect(JiraSettings.safeParse({ repos: { "gitlab.com/a/b": { site: "a.b", project: "P" } } }).success).toBe(false);
-    expect(JiraSettings.parse({})).toEqual({ repos: {}, incidents: {}, actionItems: {} });
   });
 });

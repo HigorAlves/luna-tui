@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import { ensureClone, removeCardSiblings, removeLeftovers } from "../clone.ts";
 import { configureMachineRepos, machineGitDir } from "../machine-repo.ts";
-import { workspaceFor } from "../worktree.ts";
+import { helperWorkspace } from "../helper.ts";
+import { headCommit, workspaceFor } from "../worktree.ts";
 import { gitTemplate, plainRepo } from "./git-template.ts";
 
 const ID = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
@@ -70,5 +71,14 @@ describe("what the machine leaves beside a card's folder", () => {
     expect(removed).toEqual([legacy]);
     expect(existsSync(machineGitDir(legacy))).toBe(false);
     expect(existsSync(current)).toBe(true);
+  });
+
+  it("leaves a workspace a restart cut off where the card's sibling cleanup removes it", async () => {
+    const { workspace } = await card("restart-cut-");
+    const tip = await headCommit(workspace.path);
+    const made = await helperWorkspace.make(workspace.path, tip, "11111111-2222-3333-4444-555555555555", 1, 1);
+    await removeCardSiblings(workspace.path);
+    expect(existsSync(made.path)).toBe(false);
+    expect(existsSync(machineGitDir(made.path))).toBe(false);
   });
 });

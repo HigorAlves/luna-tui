@@ -3,6 +3,7 @@
   "include": [
     "src",
     "runner/egress",
+    "runner/__tests__",
     "runner-video/tools/lib"
   ],
   "compilerOptions": {

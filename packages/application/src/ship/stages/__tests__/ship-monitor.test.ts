@@ -1141,14 +1141,6 @@ describe("the watch's stops follow the escalation contract", () => {
     const { run } = review(world, { prHeadSha: async () => "d".repeat(40) });
     expect(detailOf(await run())).toMatchObject({ fault: "change", options: [expect.stringContaining("run the watch again")] });
   });
-
-  it("an ordinary Ship stop never gets the machine's own answer: the readiness stop and the merge stay a person's", async () => {
-    const { STOPS, stopKindOf } = await import("@hardness/domain/pipeline");
-    const stop = (extra: Record<string, unknown>) => stopKindOf({ reason: "a stop", resumeTo: "awaiting_ship", route: "feature", requested: { options: ["x"], ...extra } });
-    expect(STOPS[stop({})].auto).toBeNull();
-    expect(STOPS[stop({ gate: "ship_approval" })].auto).toBeNull();
-    expect(STOPS[stopKindOf({ reason: "ship failed", resumeTo: "shipping", route: "feature", requested: { unsureDecision: true } })].auto).toBeNull();
-  });
 });
 
 

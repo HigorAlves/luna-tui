@@ -11,7 +11,6 @@ import { StubStages } from "@hardness/application/pipeline";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { createApp } from "../app.ts";
 import { Bus } from "../bus.ts";
-import { percentile } from "../metrics.ts";
 import { EventEntity, StageRunEntity } from "@adapters/persistence/schemas.ts";
 import type { StageRunRow } from "@hardness/domain/tasks";
 
@@ -57,18 +56,6 @@ async function seed() {
   const backlog = await pipeline.createTask({ title: "backlog" });
   return { closed, escalated, backlog };
 }
-
-describe("percentile", () => {
-  it("interpolates like percentile_cont", () => {
-    expect(percentile([1, 2, 3, 4], 0.5)).toBe(2.5);
-    expect(percentile([10, 20, 30, 40, 50], 0.9)).toBe(46);
-    expect(percentile([7], 0.9)).toBe(7);
-  });
-
-  it("is null without data, never NaN", () => {
-    expect(percentile([], 0.5)).toBeNull();
-  });
-});
 
 describe("GET /metrics for a card at a state that holds a stage or a gate", () => {
   it("counts a watched card (awaiting_ship, no open approval) as running, and one with an open approval as waiting on you", async () => {

@@ -18,7 +18,8 @@ function run(fixture: string, env: Record<string, string> = {}) {
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }
 
-describe("the OpenAPI check of every test file (openapi-conformance.ts)", () => {
+// Each test starts a child vitest, which takes seconds on a loaded machine.
+describe("the OpenAPI check of every test file (openapi-conformance.ts)", { timeout: 60_000 }, () => {
   it("fails a file that answers with a body that breaks the document", () => {
     const { status, output } = run("breaking");
     expect(status).not.toBe(0);

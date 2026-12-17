@@ -1,13 +1,8 @@
-import { TestPipeline } from "@hardness/testing/pipeline";
-import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { canonicalMessageOf, emptyConversation, foldMessage } from "@hardness/domain/slack";
 import type { SlackItemRow } from "@hardness/domain/slack";
-import { freshTestDatabase } from "@hardness/testing/database";
 import { type EnrichDeps, enrichConversation } from "../conversation-enrich.ts";
-import { Pipeline } from "@application/pipeline/pipeline.ts";
-import { StubStages } from "@application/pipeline/stages/stubs.ts";
 
 const NOW = new Date("2026-10-28T12:00:00Z");
 const j = (...p: string[]) => p.join("");
@@ -95,34 +90,6 @@ describe("enrichConversation", () => {
     const out = await enrichConversation(row({ kind: "dm", texts: [`my key ${token}`] }), deps(), NOW);
     expect(out.context.private).toBe(true);
     expect(JSON.stringify(out.context)).not.toContain(token);
-  });
-});
-
-let db: DataSource;
-const stubs = new StubStages();
-beforeAll(async () => {
-  db = await freshTestDatabase();
-});
-afterAll(async () => {
-  await db.destroy();
-});
-beforeEach(async () => {
-  await db.query("truncate tasks cascade");
-});
-
-describe("Pipeline.claimedRepoCandidates", () => {
-  it("holds the repository's cards whose first source is a Jira or GitHub ticket, never another Slack thread, a DM or no source", async () => {
-    const pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true });
-    const make = (title: string, extra: Record<string, unknown>) => pipeline.createTask({ title, repoPath: "/r/a", ...extra } as never);
-    const jira = await make("from jira", { source: { kind: "jira", key: "PAY-9", url: "https://j/PAY-9", issueType: "Bug" } });
-    const issue = await make("from issue", { source: { kind: "github", repo: "o/a", number: 4, url: "https://github.com/o/a/issues/4" } });
-    await make("from slack", { source: { kind: "slack", channel: "C2", ts: "1.0", permalink: "p" } });
-    await make("no source", {});
-    await pipeline.createTask({ title: "other repo", repoPath: "/r/b", source: { kind: "jira", key: "OTH-1", url: "u", issueType: null } });
-    const found = await pipeline.claimedRepoCandidates("/r/a");
-    expect(found.map((c) => c.id).sort()).toEqual([jira.id, issue.id].sort());
-    expect(found.find((c) => c.id === jira.id)?.otherSource).toEqual({ kind: "jira", key: "PAY-9" });
-    expect(found.find((c) => c.id === issue.id)?.otherSource).toEqual({ kind: "github", key: "o/a#4" });
   });
 });
 

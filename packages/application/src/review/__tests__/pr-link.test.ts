@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { fakeJira } from "@hardness/testing/jira";
+import { bareLink } from "@hardness/domain/jira";
+import { ACME, BETA, fakeJira } from "@hardness/testing/jira";
 import { type LinkableCard, type PrLinkDeps, linkReview, matchByFact } from "../pr-link.ts";
 
 const PR_URL = "https://github.com/o/a/pull/12";
@@ -69,6 +70,14 @@ describe("matchByFact", () => {
     const found = await matchByFact(cards, pr(), ["DISC-1"], "me", none);
     expect(found).toHaveLength(3);
     expect(found.every((f) => f.fact === "jira")).toBe(true);
+  });
+
+  it("matches a named key to a card of the repository's own site, and to any card when the site is not known", async () => {
+    const siteCard = (id: string, site: string): LinkableCard => ({ id, title: id, description: "", criteria: [], state: "implementing", route: "feature", repoPath: "/r", branch: null, source: null, jira: bareLink("PLAT-1", `https://${site}/browse/PLAT-1`), stateSince: null }) as never;
+    const cards = [siteCard("a", ACME), siteCard("b", BETA)];
+    const found = async (site: string | null) => (await matchByFact(cards, pr(), ["PLAT-1"], "self", none, site)).map((f) => f.card.id);
+    expect(await found(BETA)).toEqual(["b"]);
+    expect(await found(null)).toEqual(["a", "b"]);
   });
 
   it("does not read a card's events when a cheaper fact already matched, nor for a card with no branch and no source", async () => {

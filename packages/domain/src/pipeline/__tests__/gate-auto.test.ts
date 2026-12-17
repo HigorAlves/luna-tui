@@ -106,6 +106,13 @@ describe("the Ship stops the machine may answer: only an unsure reading of a rev
       expect(plan({ facts: f }), f.reason).toHaveProperty("autoOff");
     }
   });
+
+  it("an ordinary Ship stop never gets the machine's own answer: the readiness stop and the merge stay a person's", () => {
+    const stop = (extra: Record<string, unknown>) => stopKindOf({ reason: "a stop", resumeTo: "awaiting_ship", route: "feature", requested: { options: ["x"], ...extra } });
+    expect(STOPS[stop({})].auto).toBeNull();
+    expect(STOPS[stop({ gate: "ship_approval" })].auto).toBeNull();
+    expect(STOPS[stopKindOf({ reason: "ship failed", resumeTo: "shipping", route: "feature", requested: { unsureDecision: true } })].auto).toBeNull();
+  });
 });
 
 describe("the kind of a stop", () => {

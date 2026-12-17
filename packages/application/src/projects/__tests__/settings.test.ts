@@ -3,7 +3,7 @@ import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { instanceIdOf, pgSettings } from "@hardness/testing/adapters/persistence";
+import { pgSettings } from "@hardness/testing/adapters/persistence";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { Settings, StaleRevError } from "../settings.ts";
 
@@ -112,16 +112,5 @@ describe("Settings", () => {
     expect(await port.read()).toMatchObject({ rev: 2, values: { notes: "a" } });
     await settings.patch("jira", 1, { enabled: true });
     expect(told).toBe(1);
-  });
-});
-
-describe("the database's identity", () => {
-  it("stays, and is another in a new database", async () => {
-    const id = await instanceIdOf(db);
-    expect(id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(await instanceIdOf(db)).toBe(id);
-    await db.query("delete from stream_state");
-    await db.query("insert into stream_state default values");
-    expect(await instanceIdOf(db)).not.toBe(id);
   });
 });

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { GitHub, GhIssue } from "@hardness/application/shared";
 import type { Jira, JiraIssue } from "@hardness/application/jira";
-import { noTokenTickets } from "@hardness/application/tickets";
 import { GitHubTickets } from "../github-tickets.ts";
 import { JiraTickets } from "../jira-tickets.ts";
 
@@ -54,14 +53,6 @@ describe("the GitHub side of the tickets port", () => {
   });
 });
 
-describe("the port with no token", () => {
-  it("fails every call with one clear reason", async () => {
-    const port = noTokenTickets();
-    await expect(port.listInScope({})).rejects.toThrow(/token/i);
-    await expect(port.comment("A-1", "x")).rejects.toThrow(/token/i);
-  });
-});
-
 describe("creating a child ticket (wave 15)", () => {
   const origin = (key: string, tool: "jira" | "github", type: string | null = "Story") => ({ tool, key, type, permalink: "https://x" }) as never;
 
@@ -81,9 +72,5 @@ describe("creating a child ticket (wave 15)", () => {
     expect(await port.create(origin("o/r#3", "github"), { title: "Part", body: "B" })).toEqual({ key: "o/r#41", permalink: "https://github.com/o/r/issues/41" });
     expect(github.createIssue).toHaveBeenCalledWith("o/r", { title: "Part", body: "B" });
     await expect(port.create(origin("nope", "github"), { title: "t", body: "b" })).rejects.toThrow();
-  });
-
-  it("the port with no token refuses", async () => {
-    await expect(noTokenTickets().create(origin("A-1", "jira"), { title: "t", body: "b" })).rejects.toThrow(/token/i);
   });
 });

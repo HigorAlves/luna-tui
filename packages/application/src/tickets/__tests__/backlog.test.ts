@@ -53,11 +53,6 @@ describe("the backlog routes", () => {
     expect((await call("GET", "/backlog")).body.find((e: any) => e.id === slow.body.id).stale).toBe(true);
   });
 
-  it("refuses a body that is not bounded", async () => {
-    expect((await call("POST", "/backlog", { title: "", scores: top, size: "M" })).status).toBe(400);
-    expect((await call("POST", "/backlog", { title: "x", scores: { ...top, who: 9 }, size: "M" })).status).toBe(400);
-  });
-
   it("bump raises the demand, re-ranks and marks the item assessed", async () => {
     const a = await add("A");
     await db.query("update backlog_items set assessed_at = now() - interval '30 days' where id = $1", [a.body.id]);

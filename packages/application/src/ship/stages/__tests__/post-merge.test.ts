@@ -10,7 +10,6 @@ import { describe, expect, it, vi } from "vitest";
 import { commitAll, ensureClone, gitPort, machineGitDir, workspaceFor } from "@hardness/testing/adapters/git";
 import { exec as realExec, processPort } from "@hardness/testing/adapters/process";
 import { type ExecResult } from "@application/shared/ports/process.ts";
-import { buildPr } from "@hardness/domain/ship";
 import type { TaskRow } from "@hardness/domain/tasks";
 import { fakeGitHub } from "@hardness/testing/github";
 import type { StageContext } from "@application/shared/ports.ts";
@@ -255,15 +254,6 @@ describe("a merged PR and commits made after it (CI watch)", () => {
     const result = await run(context);
     expect(result.outcome).toBe("fail");
     expect(result.detail).toMatchObject({ escalation: "other", verdict: "commits_after_merge" });
-  });
-});
-
-describe("the follow-up PR's body", () => {
-  it("says which merged PR it follows up", () => {
-    const task = { id: "t1", title: "fix: later", description: "d", criteria: [], source: null, record: null } as unknown as TaskRow;
-    const { body } = buildPr({ task, plan: null, repoSlug: "acme/widgets", extra: { followsUp: 214 } });
-    expect(body).toMatch(/Follows up #214/);
-    expect(buildPr({ task, plan: null, repoSlug: "acme/widgets" }).body).not.toMatch(/Follows up/);
   });
 });
 

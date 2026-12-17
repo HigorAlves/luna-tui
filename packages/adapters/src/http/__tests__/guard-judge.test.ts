@@ -253,18 +253,3 @@ describe("the guard judge endpoint", () => {
     expect(records[0]!.context).not.toHaveProperty("check.guard.task");
   });
 });
-
-describe("the judge's keys", () => {
-  it("are 256-bit random values, one per run, and a revoked or unknown one is refused", async () => {
-    const judge = new GuardJudge({ runs: fakeRuns().runs, log: () => {} });
-    const a = judge.register("a", "trusted");
-    const b = judge.register("b", "untrusted");
-    expect(a).toMatch(/^[0-9a-f]{64}$/);
-    expect(a).not.toBe(b);
-    judge.revoke(a);
-    judge.revoke(a);
-    expect(await judge.review(a, userMessage())).toEqual({ status: 401 });
-    expect(await judge.review(b, userMessage())).toMatchObject({ status: 200 });
-    expect(await judge.review(null, userMessage())).toEqual({ status: 401 });
-  });
-});

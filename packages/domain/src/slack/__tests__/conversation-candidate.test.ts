@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { conversationRow } from "@hardness/testing/conversation-row";
+import { buildContextPackInput } from "@domain/pipeline/stage-input.ts";
 import { candidateOf } from "../conversation-candidate.ts";
 
 describe("candidateOf", () => {
@@ -23,5 +24,16 @@ describe("candidateOf", () => {
       expect(out.title).toBe("A private Slack conversation");
       expect(out.text).toBe("A private Slack conversation: open it in Slack. https://x.slack.com/p1");
     }
+  });
+
+  it("gives the issue, dedup and ticket contexts built from what a private thread yields no thread text", () => {
+    const row = conversationRow({ text: "the plan is to let Bob go on friday", kind: "dm" });
+    const { title, text } = candidateOf(row);
+    const inputs = [
+      buildContextPackInput("triage_signals", { issue: { title, description: text } } as never, "claude:haiku"),
+      buildContextPackInput("intake_dedup", { dedup: { title, text, candidates: [] } } as never, "claude:haiku"),
+      buildContextPackInput("ticket_validity", { ticket: { key: "C1", title, description: text, type: null, priority: null, reporter: null, reachable: false, labels: [], sprint: null, dueAt: null, comments: [], linked: [], epic: null, recent: [], files: [], candidates: [] } } as never, "claude:haiku"),
+    ];
+    for (const input of inputs) expect(JSON.stringify(input)).not.toContain("Bob");
   });
 });

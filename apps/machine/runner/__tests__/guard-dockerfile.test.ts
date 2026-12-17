@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const machineDir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "apps", "machine");
+const machineDir = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const guardDir = join(machineDir, "runner", "guard");
 const read = (path: string): string => readFileSync(path, "utf8");
 

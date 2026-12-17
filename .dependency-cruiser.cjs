@@ -84,6 +84,13 @@ module.exports = {
       to: { circular: true, pathNot: "^$1/" },
     },
     {
+      name: "retro-modules-stay-apart",
+      comment: "close-task.ts and retro-outputs.ts take what they share from retro-text.ts; neither imports the other.",
+      severity: "error",
+      from: { path: "^packages/application/src/pipeline/(close-task|retro-outputs)\\.ts$" },
+      to: { path: "^packages/application/src/pipeline/(close-task|retro-outputs)\\.ts$", pathNot: "^packages/application/src/pipeline/$1\\.ts$" },
+    },
+    {
       name: "claude-sdk-only-in-claude-runtime",
       comment: "CLAUDE.md: Claude models run only through the Agent SDK, inside apps/factory/src/runtimes/claude/.",
       severity: "error",
@@ -110,6 +117,15 @@ module.exports = {
       severity: "error",
       from: {},
       to: { path: ["node_modules/@anthropic-ai/sdk(/|$)", "node_modules/eve/.*models/anthropic"] },
+    },
+  ],
+  required: [
+    {
+      name: "close-task-takes-helpers-from-retro-text",
+      comment: "close-task.ts reads the retro's shared helpers from retro-text.ts, not from retro-outputs.ts.",
+      severity: "error",
+      module: { path: "^packages/application/src/pipeline/close-task\\.ts$" },
+      to: { path: "^packages/application/src/pipeline/retro-text\\.ts$" },
     },
   ],
   options: {
