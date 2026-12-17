@@ -1,5 +1,5 @@
 function normaliseName(name) {
-  return name.trim().replace(/\s+/g, " ");
+  return String(name);
 }
 
 function addMember(list, name) {

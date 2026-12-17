@@ -15,11 +15,6 @@
       "max": 1
     },
     {
-      "kind": "equals",
-      "path": "files[0].role",
-      "value": "change"
-    },
-    {
       "kind": "changed",
       "tree": "worktree",
       "max": 0
