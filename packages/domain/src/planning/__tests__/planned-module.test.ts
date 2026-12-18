@@ -63,6 +63,13 @@ describe("plannedMissingModule: a red that fails only because the code the plan 
       expect(plannedMissingModule("ImportError: cannot import name 'Fee' from 'acme.models' (/work/acme/models/__init__.py)", py)).toBe("acme/models/__init__.py");
     });
 
+    it("takes a name that is a submodule the plan creates in a package it does not touch (`from acme.services import invoices`)", () => {
+      const services = ["acme/services/invoices.py"];
+      expect(plannedMissingModule("E   ImportError: cannot import name 'invoices' from 'acme.services' (/work/acme/services/__init__.py)", services)).toBe("acme/services/invoices.py");
+      expect(plannedMissingModule("AttributeError: module 'acme.services' has no attribute 'invoices'", services)).toBe("acme/services/invoices.py");
+      expect(plannedMissingModule("ImportError: cannot import name 'payments' from 'acme.services' (/work/acme/services/__init__.py)", services)).toBeNull();
+    });
+
     it("takes a planned file that is not there yet", () => {
       expect(plannedMissingModule("E   FileNotFoundError: [Errno 2] No such file or directory: '/work/migrations/versions/0042_fees.py'", py)).toBe("migrations/versions/0042_fees.py");
     });
