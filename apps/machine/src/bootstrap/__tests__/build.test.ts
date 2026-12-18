@@ -241,6 +241,8 @@ describe("the machine", () => {
   it("polls no workspace while the area is off, though a person refreshes the list, and polls it once it is on", async () => {
     const { m, call, calls, domains } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" });
     await vi.waitFor(() => expect(domains.running().slack).toEqual(["T1"]));
+    // The machine writes the workspace it found into the same settings: the rev is read after that write, or the PATCH is stale.
+    await vi.waitFor(() => expect(m.slack.settings.current().imported?.workspace).toBe("T1"));
     expect(await call("PATCH", "/settings/slack", { enabled: false }, { "if-match": String(m.settings.get("slack").rev) })).toMatchObject({ status: 200 });
     await vi.waitFor(() => expect(domains.running().slack).toEqual([]));
     await m.slack.hub.settled();
@@ -254,7 +256,8 @@ describe("the machine", () => {
   it("asks Slack nothing while its area is off: at boot, for a credential, or by the minute; only for a person's click, a test, or the switch", async () => {
     const first = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" });
     await vi.waitFor(() => expect(first.domains.running().slack).toEqual(["T1"]));
-    await first.call("PATCH", "/settings/slack", { enabled: false }, { "if-match": String(first.m.settings.get("slack").rev) });
+    await vi.waitFor(() => expect(first.m.slack.settings.current().imported?.workspace).toBe("T1"));
+    expect(await first.call("PATCH", "/settings/slack", { enabled: false }, { "if-match": String(first.m.settings.get("slack").rev) })).toMatchObject({ status: 200 });
     await first.stop();
     const { m, call, calls, domains } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" }, { keep: first.dir, fresh: false });
     const asked = () => calls.filter((c) => c.host === "slack.com").map((c) => `${c.path} ${c.authorization.includes("second") ? "second" : c.authorization.includes("third") ? "third" : "env"}`);
