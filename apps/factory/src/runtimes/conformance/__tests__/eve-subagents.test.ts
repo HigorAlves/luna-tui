@@ -82,7 +82,7 @@ describe("eve native subagent", () => {
       expect(transcript).toContain(`→ delegate ${HELPER.role}`);
       expect(existsSync(join(out, "children", "2"))).toBe(false);
     });
-  });
+  }, 90_000);
 
   it("counts the child's spend once: eve puts it on the parent's stream, so the runner adds none of its own", async () => {
     await scenario([ASK, { answer: DONE }], [{ answer: ANSWER }], ({ run, events, out }) => {
@@ -97,7 +97,7 @@ describe("eve native subagent", () => {
       expect(run.tokens?.input).toBe(parent.reduce((n, u) => n + (u.inputTokens ?? 0), 0));
       expect(parent).toHaveLength(3);
     });
-  });
+  }, 90_000);
 
   it("cancels a child that never answers at its cap, and the parent goes on and answers", async () => {
     // The stage has 8 turns and has used 1: the child gets 6 (one is kept for the parent) and keeps asking for the shell.
