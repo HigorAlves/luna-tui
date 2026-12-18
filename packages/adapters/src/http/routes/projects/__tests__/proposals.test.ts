@@ -13,6 +13,7 @@ import { freshTestDatabase } from "@hardness/testing/database";
 import { previewOn } from "@hardness/testing/policies";
 import { createApp } from "../../../app.ts";
 import { Bus } from "../../../bus.ts";
+import { diskGit } from "@hardness/testing/disk-git";
 
 let db: DataSource;
 beforeAll(async () => {
@@ -30,9 +31,9 @@ const row = (engine: string, effort: string, quality: number, costPerCase: numbe
 const candidates = { plan: [row("claude:opus", "high", 0.67, 1), row("codex:sol", "high", 0.83, 1.2)] };
 
 describe("POST /repos/proposals", () => {
-  let settings = new ProjectSettings({ warn: () => {} });
+  let settings = new ProjectSettings({ git: diskGit, warn: () => {} });
   const pipeline = () => {
-    settings = new ProjectSettings({ warn: () => {} });
+    settings = new ProjectSettings({ git: diskGit, warn: () => {} });
     return new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, settings });
   };
   const known: string[] = [];

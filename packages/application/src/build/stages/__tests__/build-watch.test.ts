@@ -168,6 +168,7 @@ describe("the watch's no-progress stop", () => {
 const redLedger = (note: string | null) => JSON.stringify({ schema: 1, slices: [{ id: 1, title: "Export", status: "red", commit: null, note }] });
 const yes = (p = 0.95) => ({ value: true, p });
 const no = (p = 0.05) => ({ value: false, p });
+const unclear = { choice: "unclear", confidence: 0.5 };
 const waitFor = async (path: string) => {
   for (let i = 0; i < 100 && !existsSync(path); i++) await settle(10);
   return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
@@ -254,7 +255,7 @@ describe("a scenario's red check", () => {
 
   it("judges with the same questions as a slice's red: a confident no is a problem, whatever the verdict", async () => {
     const seen: unknown[] = [];
-    const decide: Decide = async (pack, check, repo) => (seen.push([pack, check, repo]), { right_reason: no(), not_tautological: yes() });
+    const decide: Decide = async (pack, check, repo) => (seen.push([pack, check, repo]), { right_reason: no(), not_tautological: yes(), fails_at: unclear });
     const answer = await judgeRedCheck(decide, scenarioCheck, "/repo", {});
     expect(seen).toEqual([["red_check", scenarioCheck, "/repo"]]);
     expect(answer.verdict).not.toBe("proceed");
@@ -262,12 +263,25 @@ describe("a scenario's red check", () => {
   });
 
   it("leaves a waived question out of the verdict and the problems, and still judges the others (a missing module the plan creates)", async () => {
-    const wrongReasonOnly: Decide = async () => ({ right_reason: no(), not_tautological: yes() });
+    const wrongReasonOnly: Decide = async () => ({ right_reason: no(), not_tautological: yes(), fails_at: unclear });
     expect(await judgeRedCheck(wrongReasonOnly, scenarioCheck, "/repo", {}, undefined, ["right_reason"])).toMatchObject({ verdict: "proceed", problems: [] });
-    const tautological: Decide = async () => ({ right_reason: no(), not_tautological: no() });
+    const tautological: Decide = async () => ({ right_reason: no(), not_tautological: no(), fails_at: unclear });
     const answer = await judgeRedCheck(tautological, scenarioCheck, "/repo", {}, undefined, ["right_reason"]);
     expect(answer.verdict).not.toBe("proceed");
     expect(answer.problems).toEqual([expect.stringContaining("would still pass without the behaviour")]);
+  });
+
+  it("maps fails_at: setup_broken and before_body to a right-reason problem, outcome_assertion and unclear to none, and says how sure the asking was", async () => {
+    const at = (choice: string, over: Record<string, unknown> = {}): Decide => async () => ({ right_reason: yes(0.97), not_tautological: yes(0.9), fails_at: { choice, confidence: 0.9 }, ...over });
+    for (const choice of ["setup_broken", "before_body"]) {
+      const answer = await judgeRedCheck(at(choice), scenarioCheck, "/repo", {});
+      expect(answer.problems).toEqual([expect.stringContaining("reason other than the missing behaviour")]);
+      expect(answer.failsAt).toBe(choice);
+    }
+    for (const choice of ["outcome_assertion", "unclear"]) expect(await judgeRedCheck(at(choice), scenarioCheck, "/repo", {})).toMatchObject({ verdict: "proceed", problems: [], failsAt: choice, confidence: 0.9 });
+    // The planned-module waiver still applies, and a setup that needs the change is the setup send-back (a right-reason problem too).
+    expect((await judgeRedCheck(at("before_body"), scenarioCheck, "/repo", {}, undefined, ["right_reason"])).problems).toEqual([]);
+    expect((await judgeRedCheck(at("setup_needs_change"), scenarioCheck, "/repo", {})).problems).toEqual([expect.stringContaining("reason other than the missing behaviour")]);
   });
 
   it("is skipped, with no problem, when no decision can run or it throws", async () => {
@@ -282,7 +296,7 @@ describe("build checks", () => {
     const asked: unknown[] = [];
     const decide: Decide = async (pack, check, repo) => {
       asked.push({ pack, check, repo });
-      return { right_reason: no(), not_tautological: yes() };
+      return { right_reason: no(), not_tautological: yes(), fails_at: unclear };
     };
     const c = checks(out, decide);
     writeFileSync(join(out, "ledger.json"), redLedger("AssertionError: expected 404 to be 200"));
@@ -296,7 +310,7 @@ describe("build checks", () => {
 
   it("waives right_reason for a slice's red on a module the plan creates, as the tests step does, and still asks if the test is tautological", async () => {
     const out = mkdtempSync(join(tmpdir(), "build-checks-"));
-    const decide: Decide = async () => ({ right_reason: no(), not_tautological: yes() });
+    const decide: Decide = async () => ({ right_reason: no(), not_tautological: yes(), fails_at: unclear });
     const c = checks(out, decide, { slices: [{ title: "Export", est_loc: 10, touchpoints: ["src/new/export.ts"], acceptance: ["returns csv"] }] });
     await c.onRed({ id: 1, title: "Export", status: "red", commit: null, note: "Error: Cannot find module './export' imported from src/new/export.test.ts" } as never);
     const planned = JSON.parse(readFileSync(join(out, "checks", "red-1.json"), "utf8"));
@@ -308,7 +322,7 @@ describe("build checks", () => {
 
   it("tells the implementer a tautological red without naming holdsToday, which is the tests step's field", async () => {
     const out = mkdtempSync(join(tmpdir(), "build-checks-"));
-    const c = checks(out, async () => ({ right_reason: yes(), not_tautological: no() }));
+    const c = checks(out, async () => ({ right_reason: yes(), not_tautological: no(), fails_at: unclear }));
     await c.onRed({ id: 1, title: "Export", status: "red", commit: null, note: "AssertionError: expected 0 to be 0" } as never);
     const answer = JSON.parse(readFileSync(join(out, "checks", "red-1.json"), "utf8"));
     expect(answer.problems).toEqual([expect.stringContaining("checks its own setup")]);
@@ -334,7 +348,7 @@ describe("build checks", () => {
     const out = mkdtempSync(join(tmpdir(), "build-checks-"));
     const told: Learned[] = [];
     let n = 0;
-    const decide: Decide = async () => tagged({ answer: { right_reason: yes(), not_tautological: yes() }, recordId: `red-${++n}` });
+    const decide: Decide = async () => tagged({ answer: { right_reason: yes(), not_tautological: yes(), fails_at: unclear }, recordId: `red-${++n}` });
     const c = checks(out, decide, { truth: { learned: async (fact) => (told.push(fact), true) }, taskId: "task-4" });
     const slice = { id: 1, title: "Export", status: "red", commit: null, note: "AssertionError: first failure" } as never;
     await c.onRed(slice);
@@ -470,7 +484,7 @@ describe("build checks", () => {
 
   it("proceeds when every answer is a confident yes, and computes the final facts with the declared files", async () => {
     const out = mkdtempSync(join(tmpdir(), "build-checks-"));
-    const decide: Decide = async () => ({ right_reason: yes(), not_tautological: yes() });
+    const decide: Decide = async () => ({ right_reason: yes(), not_tautological: yes(), fails_at: unclear });
     const c = checks(out, decide);
     await c.onRed({ id: 1, title: "Export", status: "red", commit: null, note: "AssertionError: expected 404" });
     expect(JSON.parse(readFileSync(join(out, "checks", "red-1.json"), "utf8"))).toEqual({ verdict: "proceed", problems: [] });
@@ -508,7 +522,7 @@ describe("bounds a run's checks", () => {
       decide: async (pack, check) => {
         seen.push(check);
         return pack === "red_check"
-          ? { right_reason: { value: true, p: 0.9 }, not_tautological: { value: true, p: 0.9 } }
+          ? { right_reason: { value: true, p: 0.9 }, not_tautological: { value: true, p: 0.9 }, fails_at: unclear }
           : { planned_or_declared: { value: true, p: 0.9 }, no_new_dependency: { value: true, p: 0.9 }, no_secret_or_pii: { value: true, p: 0.9 }, no_test_removed: { value: true, p: 0.9 }, no_todo: { value: false, p: 0.1 }, unrelated_refactors: { value: true, p: 0.9 } };
       },
       overrides: {},
@@ -693,7 +707,7 @@ describe("the loop judge's mailbox", () => {
     const out = mkdtempSync(join(tmpdir(), "loop-watch-"));
     let release: () => void = () => {};
     const slow = new Promise<void>((resolve) => (release = resolve));
-    const c = checks(out, async () => ({ right_reason: yes(), not_tautological: yes() }));
+    const c = checks(out, async () => ({ right_reason: yes(), not_tautological: yes(), fails_at: unclear }));
     writeFileSync(join(out, "ledger.json"), redLedger("AssertionError: x"));
     const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, onRed: c.onRed, onLoopRequest: async () => (await slow, { stuck: true, confidence: 1, cause: "x" }) });
     request(out, 1, { digest: "d" });

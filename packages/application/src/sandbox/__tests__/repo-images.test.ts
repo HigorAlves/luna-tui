@@ -19,6 +19,8 @@ function fakeDocker(over: Partial<ImageDocker> = {}) {
       return { ok: true };
     },
     buildDockerfile: async () => ({ ok: true, log: "" }),
+    imageId: async (image) => `id-${image}`,
+    probeToolchains: async (image) => (calls.push(`probe ${image}`), { ok: true, output: "luna-tool:python=Python 3.11.2\n" }),
     ...over,
   };
   return { docker, calls };
@@ -37,6 +39,85 @@ describe("the toolchain warnings of a repository's base", () => {
     expect((await images.ensure("/r")).image).toMatch(/^hardness-runner-slug-/);
     expect(asked).toEqual([{ node: "24" }]);
     expect(images.warnings("/r")).toEqual(["toolchains node: the image has 22.3, luna.yaml wants 24"]);
+  });
+});
+
+describe("the toolchain check before a card runs", () => {
+  const withToolchains = (image: Parameters<typeof make>[0], docker: ImageDocker, toolchains: () => Record<string, string>, approvals: RepoImagesDeps["approvals"] = approveAll) =>
+    repoImages({ machineImage: MACHINE, imageOf: async () => image, toolchainsOf: async () => toolchains(), slugOf: (p) => `slug-${p}`, docker, approvals });
+
+  it("probes the machine's image when the repository has no base, and says why", async () => {
+    const { docker, calls } = fakeDocker();
+    const images = withToolchains(undefined, docker, () => ({ python: "3.11.15" }));
+    await images.ensure("/r");
+    expect(await images.toolchainCheck("/r")).toEqual({ stop: ["toolchains python: the image has 3.11.2, the settings want 3.11.15"], note: [], why: "no_base" });
+    expect(calls).toEqual([`probe ${MACHINE}`]);
+    expect(images.warnings("/r")).toEqual(["toolchains python: the image has 3.11.2, the settings want 3.11.15"]);
+  });
+
+  it("probes a base that waits for approval on the machine's image, and names the base", async () => {
+    const { docker, calls } = fakeDocker();
+    const images = withToolchains({ base: "python:3.11.15" }, docker, () => ({ python: "3.11.15" }), { isApproved: async () => false });
+    await images.ensure("/r");
+    const got = await images.toolchainCheck("/r");
+    expect(got).toMatchObject({ why: "pending", base: "python:3.11.15" });
+    expect(got.stop).toHaveLength(1);
+    expect(calls).toEqual([`probe ${MACHINE}`]);
+  });
+
+  it("probes the base itself, never the built image, when the repository has an approved base", async () => {
+    const { docker, calls } = fakeDocker();
+    const images = withToolchains({ base: "python:3.11.15" }, docker, () => ({ python: "3.11.15" }));
+    await images.ensure("/r");
+    expect(await images.toolchainCheck("/r")).toMatchObject({ why: "own_base", base: "python:3.11.15" });
+    expect(calls.filter((c) => c.startsWith("probe"))).toEqual(["probe python:3.11.15"]);
+  });
+
+  it("says a refused base and a failed build ran on the machine's image", async () => {
+    const refused = withToolchains({ base: "alpine:3" }, fakeDocker({ checkBase: async () => ({ ok: false, reason: "alpine is musl" }) }).docker, () => ({ python: "3.11" }));
+    await refused.ensure("/r");
+    expect(await refused.toolchainCheck("/r")).toMatchObject({ why: "refused", base: "alpine:3", reason: "alpine is musl" });
+    const failed = withToolchains({ base: "debian:12" }, fakeDocker({ build: async () => ({ ok: false, log: "no space left" }) }).docker, () => ({ python: "3.11" }));
+    await failed.ensure("/r").catch(() => undefined);
+    expect(await failed.toolchainCheck("/r")).toMatchObject({ why: "build_failed", base: "debian:12", reason: "no space left" });
+  });
+
+  it("probes once for one image and one set of toolchains, and again for other toolchains or another image", async () => {
+    const { docker, calls } = fakeDocker();
+    let toolchains: Record<string, string> = { python: "3.11" };
+    const images = withToolchains(undefined, docker, () => toolchains);
+    await images.ensure("/r");
+    await images.toolchainCheck("/r");
+    await images.toolchainCheck("/r");
+    expect(calls).toEqual([`probe ${MACHINE}`]);
+    toolchains = { python: "3.12" };
+    expect((await images.toolchainCheck("/r")).stop).toHaveLength(1);
+    expect(calls).toHaveLength(2);
+    docker.imageId = async () => "id-new";
+    await images.toolchainCheck("/r");
+    expect(calls).toHaveLength(3);
+  });
+
+  it("stops nothing when the probe fails, notes it, and asks again next time", async () => {
+    let fail = true;
+    const { docker } = fakeDocker({ probeToolchains: async () => (fail ? { ok: false, reason: "docker timed out" } : { ok: true, output: "luna-tool:python=Python 3.12.1\n" }) });
+    const images = withToolchains(undefined, docker, () => ({ python: "3.12" }));
+    await images.ensure("/r");
+    const got = await images.toolchainCheck("/r");
+    expect(got.stop).toEqual([]);
+    expect(got.note[0]).toContain("docker timed out");
+    fail = false;
+    expect(await images.toolchainCheck("/r")).toMatchObject({ stop: [], note: [] });
+  });
+
+  it("does nothing for a repository with no toolchains, or none it knows", async () => {
+    const { docker, calls } = fakeDocker();
+    for (const toolchains of [{} as Record<string, string>, { mystery: "1" }]) {
+      const images = withToolchains(undefined, docker, () => toolchains);
+      await images.ensure("/r");
+      expect(await images.toolchainCheck("/r")).toEqual({ stop: [], note: [], why: "no_base" });
+    }
+    expect(calls).toEqual([]);
   });
 });
 
@@ -204,16 +285,18 @@ describe("the image a repository's stages run in", () => {
 
 describe("the image built from a repository's approved Dockerfile", () => {
   const KEY = `dockerfile=sha256:${"c".repeat(64)}`;
-  const dockerfile = { path: ".devcontainer/Dockerfile", context: "/r/.devcontainer", contextRel: ".devcontainer", args: { A: "1" }, text: "FROM debian:12\n", key: KEY };
+  const dockerfile = { path: ".devcontainer/Dockerfile", commit: "c0ffee", contextRel: ".devcontainer", args: { A: "1" }, text: "FROM debian:12\n", key: KEY };
   const dfDocker = (over: Partial<ImageDocker> = {}) => {
     const calls: string[] = [];
     const have = new Set<string>();
     const docker: ImageDocker = {
+      imageId: async () => null,
+      probeToolchains: async () => ({ ok: true, output: "" }),
       layerKey: async () => "layer-1",
       checkBase: async (base, _s, _t, options) => (calls.push(`check ${base}${options?.local ? " local" : ""}`), { ok: true, digest }),
       exists: async (tag) => have.has(tag),
       build: async (spec) => (calls.push(`build ${spec.tag} from ${spec.base}`), have.add(spec.tag), { ok: true }),
-      buildDockerfile: async (spec) => (calls.push(`dockerfile ${spec.tag} ${spec.key} ${spec.context} ${JSON.stringify(spec.args)}`), have.add(spec.tag), { ok: true, log: "step 1\nstep 2\ndone" }),
+      buildDockerfile: async (spec) => (calls.push(`dockerfile ${spec.tag} ${spec.key} ${spec.repoPath} ${spec.commit} ${spec.contextRel} ${JSON.stringify(spec.args)}`), have.add(spec.tag), { ok: true, log: "step 1\nstep 2\ndone" }),
       ...over,
     };
     return { docker, calls };
@@ -250,7 +333,7 @@ describe("the image built from a repository's approved Dockerfile", () => {
     const { docker, calls } = dfDocker();
     const { image } = await build({ dockerfile }, docker).ensure("/r", undefined, "card-1");
     const tag = `hardness-devcontainer-slug-/r:${"c".repeat(12)}`;
-    expect(calls).toEqual([`dockerfile ${tag} ${KEY} /r/.devcontainer {"A":"1"}`, `check ${tag} local`, `build ${image} from ${tag}`]);
+    expect(calls).toEqual([`dockerfile ${tag} ${KEY} /r c0ffee .devcontainer {"A":"1"}`, `check ${tag} local`, `build ${image} from ${tag}`]);
     expect(image).toMatch(/^hardness-runner-slug-/);
     const built = events.find((e) => (e as { kind: string }).kind === "image.dockerfile_built") as { image: string; log: string; taskId: string };
     expect(built).toMatchObject({ image: tag, taskId: "card-1", path: ".devcontainer/Dockerfile", log: expect.stringContaining("step 2") });

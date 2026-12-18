@@ -44,4 +44,17 @@ describe("voteRed", () => {
   it("a skipped asking stays skipped", async () => {
     expect((await voteRed(asking({ verdict: "skipped", problems: [] }).judge, check, null)).verdict).toBe("skipped");
   });
+  it("a confident split proceeds and is marked", async () => {
+    const j = asking({ ...no, confidence: 0.98 }, { ...yes, confidence: 0.99 });
+    const vote = await voteRed(j.judge, check, null);
+    expect(vote).toMatchObject({ verdict: "proceed", problems: [], split: true });
+    expect(j.calls()).toBe(2);
+  });
+  it("an unconfident split keeps the majority rule", async () => {
+    const j = asking({ ...no, confidence: 0.98 }, { ...yes, confidence: 0.6 }, { ...no, confidence: 0.98 });
+    const vote = await voteRed(j.judge, check, null);
+    expect(vote.verdict).toBe("flag");
+    expect(vote.split).toBeUndefined();
+    expect(j.calls()).toBe(RED_ASKINGS);
+  });
 });

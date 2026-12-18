@@ -798,6 +798,8 @@ export const CheckSpec = z.object({
   minutes: z.number().positive().optional(),
   /** Names of secrets this check receives, from the owner's store; the values are never in a luna.yaml. */
   secrets: z.array(SecretNameSchema).max(10).optional(),
+  /** A shell line that runs a few of the check's test files, with one `{files}` where the files go. Build's own run of the tagged tests uses it in place of its guess. */
+  narrow: z.string().min(1).refine((line) => line.split("{files}").length === 2, "must hold exactly one {files}").optional(),
 });
 export type CheckSpec = z.infer<typeof CheckSpec>;
 
@@ -1263,8 +1265,15 @@ export const CheckContext = z.object({
   exists: z.boolean().optional(),
   /** red: the failing output's tail: the test writer's own report of it. */
   output: z.string().optional(),
-  /** red: the tagged test's source, read by the machine from the worktree (capped): the writer's report alone is not evidence of why the test fails. */
+  /** red: the tagged test's source, read by the machine from the worktree (capped): the writer's report alone is not evidence of why the test fails. It may be a numbered excerpt (`  251 | code`, and `> 252 | code` at the failing line). */
   test: z.string().optional(),
+  /** red: the test's language and runner, the line the runner failed at, and the plan's touchpoints, as facts for the judge. */
+  language: z.string().optional(),
+  runner: z.string().optional(),
+  failingLine: z.number().int().optional(),
+  touchpoints: z.array(z.string()).optional(),
+  /** red: who wrote `output`. "machine" is the test runner's own lines; "writer" (and absent) is the report of the agent that ran the test. */
+  outputSource: z.enum(["machine", "writer"]).optional(),
   planned: z.array(z.string()).optional(),
   changed: z.array(z.string()).optional(),
   declared: z.array(z.object({ path: z.string(), reason: z.string() })).optional(),

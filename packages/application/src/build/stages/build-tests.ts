@@ -6,13 +6,14 @@ import { workingNow } from "@hardness/domain/build";
 import { approvedScenarios } from "@hardness/domain/pipeline";
 import { isCommandCheck } from "@hardness/domain/verify";
 import { plannedMissingModule } from "@hardness/domain/planning";
-import { redReviewFix, redReviewLine, redReviewOutcome } from "@hardness/domain/build";
+import { NOT_TAUTOLOGICAL_PROBLEM, RIGHT_REASON_PROBLEM, commonModeFailure, machineRedLines, redReviewFix, redReviewLine, redReviewOutcome, redSite, testFacts, testPassedInRun } from "@hardness/domain/build";
 import { isDocsOnly } from "@hardness/domain/shared";
 import { safe } from "@hardness/domain/shared";
 import { isPlainRepoPath } from "@hardness/contracts";
-import { type ScenarioTagFacts, scenarioTags } from "@hardness/domain/planning";
+import { type ScenarioTagFacts, numberedExcerpt, scenarioTags } from "@hardness/domain/planning";
+import type { TruthSink } from "@application/agents/decision-truth.ts";
 import type { StageContext, StageResult, StageRunner } from "@application/shared/ports.ts";
-import { voteRed } from "./red-vote.ts";
+import { type RedAnswer, voteRed } from "./red-vote.ts";
 import { addUsage } from "./usage.ts";
 import { type SweepOutcome, environmentDetail } from "@application/verify/stages/sweep.ts";
 
@@ -34,9 +35,15 @@ export interface BuildTestsDeps {
   /** The test writer, as a sub-run; a second round carries what the first left out as `plan.review`. `noTestScenarios` are the scenarios the machine asks no test for: the writer is not shown them. `machineChecks` names the same ids to the writer, so it writes no test for them (FT-002). */
   runWriter: (context: StageContext, extra: { plan?: PlanContext; noTestScenarios?: string[]; machineChecks?: string[] }) => Promise<StageResult>;
   /** The red_check decision for one scenario's test; `skipped` when it did not answer in time (it never blocks). `problems` are what a confident no said is wrong. */
-  judgeRed: (check: CheckContext, repoPath: string | null, waive?: readonly string[]) => Promise<{ verdict: string; problems: string[] }>;
+  judgeRed: (check: CheckContext, repoPath: string | null, waive?: readonly string[]) => Promise<RedAnswer>;
   /** The source of the scenario's tagged test, read from the worktree, capped; null when it cannot be read. The judge reads it beside the writer's report. */
   readTest?: (worktree: string, file: string, scenario: string) => Promise<string | null>;
+  /** The whole source of a tagged test file, capped; null when it cannot be read. With it the step finds the line where a red fails and numbers the excerpt. */
+  readSource?: (worktree: string, file: string) => Promise<string | null>;
+  /** The machine's own run of the tagged test files (the repo's test checks, narrowed to them), in the card's sandbox: the runner's output text, or null when no check can be narrowed to them or the run cannot start. */
+  runTagged?: (context: StageContext, worktree: string, files: string[]) => Promise<{ text: string } | null>;
+  /** Told, when the implementer turns a scenario's test green with the test file unchanged, that the red judged for it had the right reason. */
+  truth?: TruthSink | null;
   /** Pushes the tests commit to the checkpoint ref before the implementer runs (a push that fails is a note, never a failure). */
   checkpoint: (context: StageContext, worktree: string, follows: "red" | "green") => Promise<void>;
   /** The regression sweep by script, after the implementer's last slice is green. */
@@ -64,6 +71,8 @@ export interface BuildTestsDeps {
     rebasedCopy?: (worktree: string, sha: string, base: string) => Promise<string | null>;
     /** The branch the worktree is on now. */
     branch: (worktree: string) => Promise<string>;
+    /** Which of `files` differ between `base` and the worktree's HEAD. */
+    changedSince?: (worktree: string, base: string, files: string[]) => Promise<string[]>;
   };
 }
 
@@ -114,6 +123,8 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       const minutes = [state?.minutesLeft, own].filter((m): m is number => m !== undefined);
       return minutes.length > 0 ? { ...context, budgetMinutes: Math.min(...minutes) } : context;
     };
+    /** The records of each scenario's judged red (its last accepted round), so the implementer's green can say they were right. */
+    const redRecords = new Map<string, string[]>();
     /** The implementer, and after its last slice the regression sweep: a failing check sends it round again with the check's name and output. */
     const SWEEP_FINDING_TAIL = 5_000;
     const implementSwept = async (extra: Parameters<BuildTestsDeps["implement"]>[1]): Promise<StageResult> => {
@@ -164,6 +175,7 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
         if (sweep.status !== "failed") {
           // The build is green and swept: each scenario's test is green (the implementer runs the full suite before it commits a slice).
           for (const t of extra.scenarioTests ?? []) await context.emit?.("scenario.green", { scenario: t.scenario });
+          await greenTruth(extra);
           return done(result);
         }
         const names = sweep.failed.map((f) => safe(f.name).slice(0, 60));
@@ -188,6 +200,18 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
           return { ...done({ outcome: "fail", detail: { error: `the regression sweep failed: ${names.join(", ")}`, sweepFailures: names } }), findings };
         }
         result = await implement(next, { ...extra, sweepFailures: sweep.failed });
+      }
+    };
+    /** A scenario's test that is green, in a file nobody changed since the tests step committed it, settles that its red had the right reason. */
+    const greenTruth = async (extra: Parameters<BuildTestsDeps["implement"]>[1]): Promise<void> => {
+      const where = task.worktreePath;
+      const tests = extra.scenarioTests ?? [];
+      if (!deps.truth || !deps.git.changedSince || !extra.scopeBase || !where || tests.length === 0) return;
+      const changed = await deps.git.changedSince(where, extra.scopeBase, [...new Set(tests.map((t) => t.file))]).catch(() => null);
+      if (!changed) return;
+      for (const t of tests) {
+        if (changed.includes(t.file)) continue;
+        for (const recordId of redRecords.get(t.scenario) ?? []) await deps.truth.learned({ pack: "red_check", recordId, label: { right_reason: { value: true } }, kind: "fact", source: "scenario_green", taskId: task.id }).catch(() => false);
       }
     };
     const approvedAll = approvedScenarios(context.approvals);
@@ -275,6 +299,9 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
     // A red judged right once keeps its verdict while its test and its output are the same: a round sends the writer back as a whole, and
     // re-asking every scenario every round gave a slightly noisy judge enough draws to flag one it had accepted twice before.
     const accepted = new Set<string>();
+    // A red that fails at a setup line is sent back once; the same scenario failing there again is accepted, and the step says so.
+    const setupSent = new Set<string>();
+    const setupRed = new Set<string>();
     for (;;) {
       const round = await budgeted();
       if (!round) return { ...spentResult(), ...(writerUsage ? { usage: writerUsage } : {}) };
@@ -319,6 +346,22 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
         continue;
       }
       const reds = redsOf(written.detail?.scenarioReds);
+      // One run of the tagged files for the round: the judge reads the runner's own lines, not the writer's account of them.
+      const taggedFiles = [...new Set(Object.values(facts.tagged))];
+      let ran = deps.runTagged && taggedFiles.length > 0 ? await deps.runTagged(round, where, taggedFiles).catch(() => null) : null;
+      // One error in every scenario's lines is the run's fault (a setup file a narrowed run skips), not the tests': the writer's own report is read instead.
+      if (ran && deps.readSource) {
+        const read = await Promise.all(required.map(async (s) => {
+          const file = facts.tagged[s.id!];
+          const source = file ? await deps.readSource!(where, file).catch(() => null) : null;
+          return file && source ? { id: s.id!, file, source } : null;
+        }));
+        const shared = read.every((r) => r !== null) ? commonModeFailure(ran.text, read as Array<NonNullable<(typeof read)[number]>>) : null;
+        if (shared) {
+          await context.note?.(`The machine's run of the tagged tests is not used: every scenario fails with the same error, "${safe(shared).slice(0, 200)}". The check may need a \`narrow\` command in luna.yaml.`);
+          ran = null;
+        }
+      }
       // Two at a time, as the machine runs pack calls (PACK_RUNS_MAX): all at once overflowed its queue, and the overflow came back as skipped.
       const judged = await inTurns(
         required,
@@ -333,9 +376,30 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
             return { id, verdict: "summary", problems: [summary], fixes: [summary], outcomes: [] };
           }
           const file = facts.tagged[id];
-          const test = file && deps.readTest ? await deps.readTest(where, file, id).catch(() => null) : null;
-          const check: CheckContext = { kind: "red", scenario: { id, title: s.title, given: s.given ?? null, when: s.when ?? null, then: s.then ?? null, approach: s.approach }, exists: id in facts.tagged, output, ...(test ? { test } : {}) };
-          const same = `${id}\u0000${test ?? ""}\u0000${output}`;
+          const source = file && deps.readSource ? await deps.readSource(where, file).catch(() => null) : null;
+          const scenario = { id, title: s.title, then: s.then ?? null };
+          if (ran && file && source && testPassedInRun(ran.text, file, source, id)) {
+            await context.emit?.("scenario.red_check", { scenario: id, verdict: "flag", asked: 0, flagged: 0, testRead: true, outputSource: "machine", problems: [NOT_TAUTOLOGICAL_PROBLEM.slice(0, 200)] });
+            return { id, verdict: "flag", problems: [redReviewLine(scenario, NOT_TAUTOLOGICAL_PROBLEM)], fixes: [redReviewFix(scenario, NOT_TAUTOLOGICAL_PROBLEM)], outcomes: redReviewOutcome(scenario, NOT_TAUTOLOGICAL_PROBLEM) ?? [] };
+          }
+          const machineLines = ran && file && source ? machineRedLines(ran.text, file, source, id) : null;
+          const shown = machineLines ?? output;
+          const site = file && source ? redSite(machineLines ? ran!.text : output, file, source, id) : undefined;
+          const excerpt = file && deps.readTest ? await deps.readTest(where, file, id).catch(() => null) : null;
+          const numbered = source ? numberedExcerpt(source, id, site?.line ?? undefined) : null;
+          const test = numbered ?? excerpt;
+          const check: CheckContext = {
+            kind: "red",
+            scenario: { id, title: s.title, given: s.given ?? null, when: s.when ?? null, then: s.then ?? null, approach: s.approach },
+            exists: id in facts.tagged,
+            output: shown,
+            ...(test ? { test } : {}),
+            ...(file ? testFacts(file, commands) : {}),
+            ...(site?.line ? { failingLine: site.line } : {}),
+            touchpoints,
+            outputSource: machineLines ? "machine" : "writer",
+          };
+          const same = `${id}\u0000${test ?? ""}\u0000${shown}`;
           if (accepted.has(same)) {
             await context.emit?.("scenario.red_check", { scenario: id, verdict: "proceed", asked: 0, flagged: 0, testRead: test !== null, kept: true });
             return { id, verdict: "proceed", problems: [], fixes: [], outcomes: [] };
@@ -343,20 +407,31 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
           // New code's test cannot import what the plan creates yet: a missing module the plan names is the right reason, so that question is
           // waived (red_check reads an import error as a wrong reason, and a card that adds a lambda failed every scenario on it). Whether the
           // test would pass without the behaviour is still asked.
-          const planned = plannedMissingModule(output, touchpoints, file);
+          const planned = plannedMissingModule(shown, touchpoints, file);
           const vote = await voteRed(deps.judgeRed, check, task.repoPath, planned !== null ? ["right_reason"] : undefined);
           if (vote.verdict === "proceed") accepted.add(same);
+          const failsAt = vote.askings.at(-1)?.failsAt;
+          // The setup send-back is made once: a second red at a setup line, flagged for nothing else, is accepted.
+          const setupNow = site?.kind === "setup" || vote.askings.some((a) => a.failsAt === "setup_needs_change");
+          const setupOnly = vote.verdict === "flag" && vote.problems.length > 0 && vote.problems.every((p) => p === RIGHT_REASON_PROBLEM);
+          const acceptedSetup = setupOnly && setupNow && setupSent.has(id);
+          if (acceptedSetup) setupRed.add(id);
+          else if (setupOnly && setupNow) setupSent.add(id);
+          const verdict = acceptedSetup ? "proceed" : vote.verdict;
+          if (verdict === "proceed" || vote.verdict === "skipped") redRecords.set(id, vote.askings.flatMap((a) => (a.recordId ? [a.recordId] : [])));
           // The task's events say what each scenario's judge said, so an escalation is never only a sentence.
-          await context.emit?.("scenario.red_check", { scenario: id, verdict: vote.verdict, asked: vote.askings.length, flagged: vote.askings.filter((a) => a.flagged).length, testRead: test !== null, ...(planned !== null ? { planned } : {}), ...(vote.problems.length ? { problems: vote.problems.map((p) => safe(p).slice(0, 200)) } : {}) });
-          // The writer is told what to change: the outcome to assert, or the fixture to write, not only the judge's words.
-          const scenario = { id, title: s.title, then: s.then ?? null };
+          await context.emit?.("scenario.red_check", { scenario: id, verdict, asked: vote.askings.length, flagged: vote.askings.filter((a) => a.flagged).length, testRead: test !== null, outputSource: check.outputSource, ...(site ? { site: { kind: site.kind, line: site.line } } : {}), ...(failsAt ? { failsAt } : {}), ...(planned !== null ? { planned } : {}), ...(acceptedSetup ? { setupRed: true } : {}), ...(!acceptedSetup && vote.problems.length ? { problems: vote.problems.map((p) => safe(p).slice(0, 200)) } : {}) });
+          if (vote.split) await context.emit?.("red_check.split", { scenario: id });
+          if (acceptedSetup) return { id, verdict, problems: [], fixes: [], outcomes: [] };
+          // The writer is told what to change: the outcome to assert, or the fixture to write, not only the judge's words. A setup that needs the change is told as a setup.
+          const shownSite = site && site.kind !== "setup" && failsAt === "setup_needs_change" && site.line ? { line: site.line, kind: "setup" as const } : site;
           const flagged = vote.problems.map((p) => safe(p).slice(0, 400));
           return {
             id,
-            verdict: vote.verdict,
-            problems: flagged.map((p) => redReviewLine(scenario, p, output)),
-            fixes: flagged.map((p) => redReviewFix(scenario, p, output)),
-            outcomes: flagged.flatMap((p) => redReviewOutcome(scenario, p) ?? []),
+            verdict,
+            problems: flagged.map((p) => redReviewLine(scenario, p, shown, shownSite)),
+            fixes: flagged.map((p) => redReviewFix(scenario, p, shown, shownSite)),
+            outcomes: flagged.flatMap((p) => redReviewOutcome(scenario, p, shownSite, shown) ?? []),
           };
         },
       );
@@ -376,7 +451,7 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       await deps.checkpoint(context, where, "red").catch(() => {});
       const result = await implementSwept({ scenarioTests: testsOf(facts), scopeBase: sha, testsFiles: protectedOf(pending.nameStatus, facts), ...(facts.inline.length ? { inlineTests: facts.inline } : {}) });
       const skipped = judged.some((j) => j.verdict === "skipped");
-      return withStep(result, { status: "committed", commit: sha, ...checksNote, ...(holdsToday.length ? { holdsToday } : {}), tests: Object.keys(facts.tagged).length, scenarioTests: testsOf(facts), ...(skipped ? { redCheck: "skipped" } : {}) });
+      return withStep(result, { status: "committed", commit: sha, ...checksNote, ...(holdsToday.length ? { holdsToday } : {}), tests: Object.keys(facts.tagged).length, scenarioTests: testsOf(facts).map((t) => (setupRed.has(t.scenario) ? { ...t, setupRed: true } : t)), ...(skipped ? { redCheck: "skipped" } : {}) });
     }
   };
 }

@@ -10,11 +10,13 @@ import { fsPort } from "@hardness/testing/adapters/fs";
 import { processPort } from "@hardness/testing/adapters/process";
 import { egressPolicy, trackedNestedLockfiles } from "../egress-policy.ts";
 import { PolicyStore } from "@application/projects/policy.ts";
+import { ProjectSettings } from "@application/projects/project-settings.ts";
+import { diskGit } from "@hardness/testing/disk-git";
 
 let root: string;
 let checkout: string;
 let work: string;
-const policies = () => new PolicyStore({ warn: () => {} });
+const policies = () => new PolicyStore({ warn: () => {}, settings: new ProjectSettings({ git: diskGit, warn: () => {} }) });
 
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "egress-policy-"));
@@ -136,7 +138,7 @@ describe("the machine's sandbox policy over every repo host", () => {
     writeFileSync(join(dir, "pnpm-lock.yaml"), lock);
     return dir;
   };
-  const build = (machinePolicy: ReturnType<typeof MachinePolicySchema.parse>) => egressPolicy({ fs: fsPort, process: processPort, policies: new PolicyStore({ warn: () => {}, machinePolicy }), proxyImage: "machine:dev", machinePolicy, nestedLockfiles: async () => [] });
+  const build = (machinePolicy: ReturnType<typeof MachinePolicySchema.parse>) => egressPolicy({ fs: fsPort, process: processPort, policies: new PolicyStore({ warn: () => {}, machinePolicy, settings: new ProjectSettings({ git: diskGit, warn: () => {} }) }), proxyImage: "machine:dev", machinePolicy, nestedLockfiles: async () => [] });
 
   it("drops a lockfile host egress.deny covers, keeps the ecosystem's own, and says why", async () => {
     const dir = repo();

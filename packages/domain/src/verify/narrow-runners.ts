@@ -15,7 +15,7 @@ interface Rule {
 const startsWith = (words: string[], head: readonly string[]): string[] | null => (head.every((w, i) => words[i] === w) ? words.slice(head.length) : null);
 const unique = (items: string[]): string[] => [...new Set(items)];
 /** A relative path of plain segments: no option look-alike, no climbing out, no space. */
-const plainPath = (path: string): boolean => /^[\w][\w.-]*(?:\/[\w.-]+)*$/.test(path) && !path.split("/").some((s) => s === "..");
+export const plainPath = (path: string): boolean => /^[\w][\w.-]*(?:\/[\w.-]+)*$/.test(path) && !path.split("/").some((s) => s === "..");
 
 const PYTEST_HEADS: readonly (readonly string[])[] = [["pytest"], ["python", "-m", "pytest"], ["python3", "-m", "pytest"], ["uv", "run", "pytest"], ["poetry", "run", "pytest"]];
 /** Options that take the next word as their value. Any other long option with no `=` followed by a word is too ambiguous to place. */
@@ -97,15 +97,40 @@ const cargo: Rule = {
 /** One rule per runner; the first that narrows wins. `make` and the commands not listed here are not narrowed. */
 export const RUNNER_RULES: readonly Rule[] = [pytest, go, cargo];
 
+// A runner's first words, where a command starts.
+const RUN_HEAD = /(?:^|\s)(?=(?:pytest|python3? -m pytest|uv run pytest|poetry run pytest|go test|cargo test)(?:\s|$))/g;
+// The setup ends where a command can start: after `&&` or `;`, or after a variable the command sets.
+const SETUP_END = /(?:&&|;)\s*$|(?:^|\s)[A-Za-z_]\w*=\S*\s+$/;
+
+/**
+ * A line that sets things up with shell syntax (a config file, a secret) and ends with the runner: the setup, kept word for word, and the
+ * run. The setup is the check's own, from the repository's settings; only the run is narrowed, and its words are checked as any line's are.
+ */
+function runAtEnd(line: string): { setup: string; run: string } | null {
+  const starts = [...line.matchAll(RUN_HEAD)].map((m) => m.index! + (m[0].length > 0 ? 1 : 0)).reverse();
+  for (const at of starts) {
+    const setup = line.slice(0, at);
+    const run = line.slice(at);
+    if (setup === "" || SETUP_END.test(setup)) return { setup, run };
+  }
+  return null;
+}
+
 /** A check's command narrowed to `files` by the runner it starts, in the form it came in (argv, or one `sh -c` line); null when no rule can. */
 export function narrowedByRunner(argv: string[], files: string[]): string[] | null {
   let words = argv;
   let wrap = (w: string[]): string[] => w;
   if (argv[0] === "sh" && argv[1] === "-c" && argv.length === 3) {
     const line = LINE.exec(argv[2]!);
-    if (!line) return null;
-    words = line[3]!.trim().split(/\s+/);
-    wrap = (w) => ["sh", "-c", `${line[1]}${line[2]}${w.join(" ")}`];
+    if (line) {
+      words = line[3]!.trim().split(/\s+/);
+      wrap = (w) => ["sh", "-c", `${line[1]}${line[2]}${w.join(" ")}`];
+    } else {
+      const split = runAtEnd(argv[2]!);
+      if (!split) return null;
+      words = split.run.trim().split(/\s+/);
+      wrap = (w) => ["sh", "-c", `${split.setup}${w.join(" ")}`];
+    }
   }
   if (!words.every((w) => WORD.test(w))) return null;
   for (const rule of RUNNER_RULES) {

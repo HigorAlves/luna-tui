@@ -1,0 +1,49 @@
+{
+  "schema": 3,
+  "stage": "red_check",
+  "pack": "red_check",
+  "attempt": 1,
+  "task": {
+    "id": "red-check",
+    "title": "Red check",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "red",
+      "scenario": {
+        "id": "S3",
+        "title": "an invoice lists the tax codes of its lines",
+        "given": "a cart with one item of code a and one of code b",
+        "when": "the invoice is built",
+        "then": "the invoice lists both codes"
+      },
+      "exists": true,
+      "language": "python",
+      "runner": "pytest",
+      "outputSource": "machine",
+      "failingLine": 61,
+      "touchpoints": [
+        "acme/invoices.py",
+        "acme/tax.py"
+      ],
+      "test": "  57 | def test_invoice_lists_tax_codes():  # @scenario:S3\n  58 |     cart = make_cart(items=['pen', 'ink'])\n  59 |     invoice = build_invoice(cart)\n  60 |     codes = set(invoice.tax_codes)\n> 61 |     assert codes == {'a', 'b'}",
+      "output": "tests/test_invoice.py:61: AssertionError\nE   AssertionError: assert set() == {'a', 'b'}\nE     Extra items in the right set:\nE     'a'\nFAILED tests/test_invoice.py::test_invoice_lists_tax_codes - AssertionError: assert set() == {'a', 'b'}"
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

@@ -47,6 +47,42 @@ describe("plannedMissingModule: a red that fails only because the code the plan 
     expect(plannedMissingModule("Error: Cannot find module '/work/apps/lambdas/evaluation/src/app'", touchpoints)).toBe("apps/lambdas/evaluation/src/app");
   });
 
+  describe("Python: the runner's own words for a module, a name or a file the plan creates", () => {
+    // A plan that adds a package, a model in a package's __init__, and a migration.
+    const py = ["acme/billing", "acme/billing/fees.py", "acme/models/__init__.py", "acme/models/fee.py", "migrations/versions/0042_fees.py", "tools/report.py"];
+
+    it("takes a missing module by its dotted name: a package folder, a .py file or its __init__.py", () => {
+      expect(plannedMissingModule("E   ModuleNotFoundError: No module named 'acme.billing'", py)).toBe("acme/billing");
+      expect(plannedMissingModule("ModuleNotFoundError: No module named 'acme.billing.fees'", py)).toBe("acme/billing/fees.py");
+      expect(plannedMissingModule("ModuleNotFoundError: No module named 'acme.models.fee'", py)).toBe("acme/models/fee.py");
+      expect(plannedMissingModule("ModuleNotFoundError: No module named 'tools.report'", py)).toBe("tools/report.py");
+    });
+
+    it("takes a name the plan adds to a module it touches", () => {
+      expect(plannedMissingModule("AttributeError: module 'acme.models' has no attribute 'Fee' (tests/test_fee.py:48)", py)).toBe("acme/models/__init__.py");
+      expect(plannedMissingModule("ImportError: cannot import name 'Fee' from 'acme.models' (/work/acme/models/__init__.py)", py)).toBe("acme/models/__init__.py");
+    });
+
+    it("takes a name that is a submodule the plan creates in a package it does not touch (`from acme.services import invoices`)", () => {
+      const services = ["acme/services/invoices.py"];
+      expect(plannedMissingModule("E   ImportError: cannot import name 'invoices' from 'acme.services' (/work/acme/services/__init__.py)", services)).toBe("acme/services/invoices.py");
+      expect(plannedMissingModule("AttributeError: module 'acme.services' has no attribute 'invoices'", services)).toBe("acme/services/invoices.py");
+      expect(plannedMissingModule("ImportError: cannot import name 'payments' from 'acme.services' (/work/acme/services/__init__.py)", services)).toBeNull();
+    });
+
+    it("takes a planned file that is not there yet", () => {
+      expect(plannedMissingModule("E   FileNotFoundError: [Errno 2] No such file or directory: '/work/migrations/versions/0042_fees.py'", py)).toBe("migrations/versions/0042_fees.py");
+    });
+
+    it("leaves a dependency, a module the plan does not touch and a file outside the plan to the judge", () => {
+      expect(plannedMissingModule("ModuleNotFoundError: No module named 'stripe'", py)).toBeNull();
+      expect(plannedMissingModule("ModuleNotFoundError: No module named 'acme.billling'", py)).toBeNull();
+      expect(plannedMissingModule("AttributeError: module 'acme.users' has no attribute 'Fee'", py)).toBeNull();
+      expect(plannedMissingModule("FileNotFoundError: [Errno 2] No such file or directory: '/work/config/local.cfg'", py)).toBeNull();
+      expect(plannedMissingModule("ModuleNotFoundError: No module named 'acme.billing..fees'", py)).toBeNull();
+    });
+  });
+
   it("leaves everything else to the judge: an assertion, a third-party package, a typo outside the plan, an export of a package the plan does not touch", () => {
     expect(plannedMissingModule("AssertionError: expected 404 to be 200", touchpoints)).toBeNull();
     expect(plannedMissingModule("Error: Cannot find module 'lodash-es'", touchpoints)).toBeNull();

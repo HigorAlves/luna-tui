@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { type SandboxExec } from "@application/shared/ports/sandbox.ts";
 import type { BlockedRow } from "@application/shared/ports/sandbox.ts";
 import type { ExecResult } from "@application/shared/ports/process.ts";
+import { lostInstallOf } from "@hardness/domain/sandbox";
 import { safe } from "@hardness/domain/shared";
 import { sandboxSizeOf } from "@hardness/domain/shared";
 import type { EgressPolicy } from "./egress-policy.ts";
@@ -77,6 +78,11 @@ export async function ensurePrepared(deps: PrepareDeps, input: InstallInput): Pr
     ran.push(command);
   }
   const notes: string[] = failed ? [failed] : [];
+  // The command exits 0 and the install is gone with its container, so only a note can tell the card.
+  for (const command of ran) {
+    const lost = lostInstallOf(command);
+    if (lost) notes.push(lost);
+  }
   // As after an install: what the commands left cannot change the card's code. A nested repository is removed, a tracked file they touched is put back.
   const leftRepos = deps.removeNested(input.workspace);
   if (leftRepos.length > 0) notes.push(`the prepare commands left a nested repository (${leftRepos.join(", ")}); it was removed`);

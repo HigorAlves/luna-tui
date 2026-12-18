@@ -15,6 +15,8 @@ import { type AgentDeps, agentRunners, runAgent } from "../pack-runner.ts";
 import type { StageContext } from "@application/shared/ports.ts";
 import type { Graph, GraphStamp } from "@application/graph/graph.ts";
 import { agent, git, output, seen, root, repo, stateDir, fakeSandbox, deps, extraMounts, runners, context, setup } from "./pack-runner-fixture.ts";
+import { ProjectSettings } from "@application/projects/project-settings.ts";
+import { diskGit } from "@hardness/testing/disk-git";
 
 beforeEach(setup);
 
@@ -535,7 +537,7 @@ describe("agent stages through packs", () => {
       { kind: "awaiting_test_check", requested: { cases }, decision: "approved", reason: null, response: null },
     ] as never;
     // A store of its own: the repo's file is imported the first time it is seen, and the shared one saw the repo without it.
-    const run = agentRunners({ ...deps(fakeSandbox(output())), policies: new PolicyStore() });
+    const run = agentRunners({ ...deps(fakeSandbox(output())), policies: new PolicyStore({ settings: new ProjectSettings({ git: diskGit }) }) });
     await run.implementing!({ ...context("implementing"), approvals });
     expect((seen!.input as unknown as StageInput).context.testCases).toEqual([]);
   });

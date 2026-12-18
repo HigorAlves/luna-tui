@@ -2,7 +2,7 @@
 // how far behind it is, which Graphify built it, whether a build is running, and the last failure of either.
 import type { RepoActivity, RepoHealth } from "@hardness/contracts";
 
-import { repoStatus } from "@hardness/domain/sandbox";
+import { lostInstallOf, repoStatus } from "@hardness/domain/sandbox";
 import { safe } from "@hardness/domain/shared";
 import type { GraphStamp } from "@application/graph/graph.ts";
 import type { RepoImageSource } from "./repo-image-source.ts";
@@ -14,7 +14,7 @@ export interface RepoHealthDeps {
   repos: string[];
   /** The repositories the machine knows now; read on each call, added to `repos`. */
   knownRepos?: () => Promise<string[]>;
-  policy: (repoPath: string) => Promise<{ graph?: boolean; factory?: { sandbox?: { image?: { base?: string | null } } }; bounds?: { egress: string[]; image: string[] } }>;
+  policy: (repoPath: string) => Promise<{ graph?: boolean; factory?: { sandbox?: { image?: { base?: string | null }; prepare?: string[] } }; bounds?: { egress: string[]; image: string[] } }>;
   /** What the machine's policy dropped from the hosts a repo's lockfiles, QA targets and preview named (`EgressPolicy.bounds`). */
   egressBounds?: (repoPath: string) => Promise<string[]>;
   /** Where the base comes from (luna.yaml, else the devcontainer) and what the devcontainer asked that is not applied. */
@@ -47,7 +47,8 @@ export async function repoHealthOf(deps: RepoHealthDeps): Promise<RepoHealth[]> 
       const bounds = [...(policy.bounds?.image ?? []), ...(source?.bounds ?? []), ...(policy.bounds?.egress ?? []), ...hostBounds].map((line) => safe(line).slice(0, 400));
       const dockerfile = await deps.images.pendingDockerfile?.(repo).catch(() => null);
       const dockerfileNote = dockerfile ? [`Dockerfile ${dockerfile.path} ${dockerfile.changed ? "changed since approval" : "awaits approval"}`] : [];
-      const notes = [...(source?.notes ?? []), ...dockerfileNote, ...(deps.images.warnings?.(repo) ?? [])].map((line) => safe(line).slice(0, 400));
+      const prepareNotes = (policy.factory?.sandbox?.prepare ?? []).flatMap((command) => lostInstallOf(command) ?? []);
+      const notes = [...(source?.notes ?? []), ...dockerfileNote, ...prepareNotes, ...(deps.images.warnings?.(repo) ?? [])].map((line) => safe(line).slice(0, 400));
       const runs = await deps.activity?.(repo).catch(() => null);
       const lastFailure = own?.lastFailure ?? null;
       return {

@@ -71,15 +71,41 @@ describe("docker for a repository's image", () => {
     const scripts: string[] = [];
     const run = async (_c: string, a: string[]): Promise<ExecResult> => {
       if (a[0] === "image") return ok(`${digest}|linux|${process.arch === "arm64" ? "arm64" : "amd64"}\n`);
-      if (a[0] === "run") return (scripts.push(a.at(-1)!), ok("/lib/ld-linux-aarch64.so.1\n/usr/bin/git\nluna-tool:node=v22.3.0\nluna-tool:go=\n"));
+      if (a[0] === "run") return (scripts.push(a.at(-1)!), ok("/lib/ld-linux-aarch64.so.1\n/usr/bin/git\nluna-tool:node=v22.3.0\nluna-tool-missing:go\n"));
       return ok();
     };
     const got = await dockerImages({ exec: run }).checkBase("debian:12", undefined, { node: "24", go: "1.22", mystery: "1" });
-    expect(got).toEqual({ ok: true, digest, toolchainWarnings: ["toolchains node: the image has 22.3, luna.yaml wants 24", "toolchains go: the image has none, luna.yaml wants 1.22"] });
+    expect(got).toEqual({ ok: true, digest, toolchainWarnings: ["toolchains node: the image has 22.3.0, the settings want 24", "toolchains go: the image has none, the settings want 1.22"] });
     expect(scripts[0]).toContain("luna-tool:node=");
     expect(scripts[0]).not.toContain("mystery");
     // no toolchains: the probe and its answer are what they were
     expect(await dockerImages({ exec: run }).checkBase("debian:12")).toEqual({ ok: true, digest });
+  });
+
+  it("probes the toolchains of an image with the same flags as the base check: no pull, no network, read-only", async () => {
+    const seen: string[][] = [];
+    const run = async (_c: string, a: string[]): Promise<ExecResult> => (seen.push(a), ok("luna-tool:python=Python 3.11.2\n"));
+    const got = await dockerImages({ exec: run }).probeToolchains("hardness-runner:dev", { python: "3.11.15", mystery: "1" });
+    expect(got).toEqual({ ok: true, output: "luna-tool:python=Python 3.11.2\n" });
+    const args = seen[0]!;
+    expect(args.slice(0, 12)).toEqual(["run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "64", "--memory"]);
+    expect(args).toContain("hardness-runner:dev");
+    expect(args).not.toContain("pull");
+    expect(args.at(-1)).toContain("command -v python3");
+    expect(args.at(-1)).not.toContain("mystery");
+  });
+
+  it("says why a probe did not run: a docker failure or a time out is a reason, never a throw", async () => {
+    const failed = async (): Promise<ExecResult> => ({ code: 125, stdout: "", stderr: "no such image" });
+    expect(await dockerImages({ exec: failed }).probeToolchains("x:1", { node: "22" })).toEqual({ ok: false, reason: "no such image" });
+    const thrown = async (): Promise<ExecResult> => { throw new Error("timed out"); };
+    expect(await dockerImages({ exec: thrown }).probeToolchains("x:1", { node: "22" })).toEqual({ ok: false, reason: "timed out" });
+  });
+
+  it("reads the id of an image, or says it has none", async () => {
+    const run = async (_c: string, a: string[]): Promise<ExecResult> => (a.at(-1) === "x:1" ? ok(`${digest}\n`) : { code: 1, stdout: "", stderr: "no" });
+    expect(await dockerImages({ exec: run }).imageId("x:1")).toBe(digest);
+    expect(await dockerImages({ exec: run }).imageId("y:1")).toBeNull();
   });
 
   it("builds with argv only: an empty context, no network, no build argument, no secret, a time limit", async () => {
@@ -122,29 +148,58 @@ describe("a base without git", () => {
 });
 
 describe("a repository's approved Dockerfile", () => {
-  const spec = { tag: "hardness-devcontainer-x:abc", key: `dockerfile=sha256:${"a".repeat(64)}`, text: "FROM debian:12\nRUN true\n", context: "/repo/.devcontainer", args: { B: "2", A: "1" } };
+  const spec = { tag: "hardness-devcontainer-x:abc", key: `dockerfile=sha256:${"a".repeat(64)}`, text: "FROM debian:12\nRUN true\n", repoPath: "/repo", commit: "abc123", contextRel: ".devcontainer", args: { B: "2", A: "1" } };
 
   it("builds from the approved bytes in a temp file, on the default network, with only the key's label and its build args", async () => {
     const seen: Array<{ command: string; args: string[]; file: string }> = [];
     const run = async (command: string, args: string[]): Promise<ExecResult> => {
-      seen.push({ command, args, file: readFileSync(args[args.indexOf("-f") + 1]!, "utf8") });
+      seen.push({ command, args, file: args.includes("-f") ? readFileSync(args[args.indexOf("-f") + 1]!, "utf8") : "" });
       return { code: 0, stdout: "built", stderr: "warn" };
     };
     expect(await dockerImages({ exec: run }).buildDockerfile(spec)).toEqual({ ok: true, log: "built\nwarn" });
-    const { command, args, file } = seen[0]!;
+    const { command, args, file } = seen.find((c) => c.command === "docker")!;
     expect(command).toBe("docker");
     expect(args.slice(0, 4)).toEqual(["build", "--progress", "plain", "--label"]);
     expect(args).toContain(`dev.hardness.dockerfile=${spec.key}`);
     expect(args.filter((_a, i) => args[i - 1] === "--build-arg")).toEqual(["A=1", "B=2"]);
     expect(args.slice(args.indexOf("-t"), args.indexOf("-t") + 2)).toEqual(["-t", spec.tag]);
-    expect(args.at(-1)).toBe("/repo/.devcontainer");
+    expect(args.at(-1)).toMatch(/luna-devcontainer-[^/]+\/context$/);
     expect(file).toBe(spec.text);
     expect(args.some((a) => /--network|--secret|--ssh|--allow|--add-host/.test(a))).toBe(false);
+  });
+
+  it("exports the context from the commit with git archive, never from the working tree, and removes the temp folder", async () => {
+    const seen: string[][] = [];
+    let ctx = "";
+    const run = async (command: string, args: string[]): Promise<ExecResult> => {
+      seen.push([command, ...args]);
+      if (command === "docker") ctx = args.at(-1)!;
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    await dockerImages({ exec: run }).buildDockerfile(spec);
+    await dockerImages({ exec: run }).buildDockerfile({ ...spec, contextRel: "." });
+    const archives = seen.filter((c) => c.includes("archive"));
+    expect(archives.map((c) => c.at(-1))).toEqual(["abc123:.devcontainer", "abc123:"]);
+    expect(archives[0]).toEqual(expect.arrayContaining(["git", "-C", "/repo", "archive", "--format=tar", "-o"]));
+    const tar = seen.find((c) => c[0] === "tar")!;
+    expect(tar).toEqual(["tar", "-xf", expect.stringMatching(/ctx\.tar$/), "-C", expect.stringMatching(/\/context$/)]);
+    expect(existsSync(ctx)).toBe(false);
+  });
+
+  it("fails with the log, and builds nothing, when the context cannot be exported", async () => {
+    const seen: string[] = [];
+    const run = async (command: string): Promise<ExecResult> => {
+      seen.push(command);
+      return command === "git" ? { code: 128, stdout: "", stderr: "fatal: not a tree" } : { code: 0, stdout: "", stderr: "" };
+    };
+    expect(await dockerImages({ exec: run }).buildDockerfile(spec)).toEqual({ ok: false, log: "fatal: not a tree" });
+    expect(seen).not.toContain("docker");
   });
 
   it("puts the Dockerfile's own .dockerignore beside the temp file, where BuildKit reads it, and none when there is none", async () => {
     const seen: Array<string | null> = [];
     const run = async (_c: string, args: string[]): Promise<ExecResult> => {
+      if (!args.includes("-f")) return { code: 0, stdout: "", stderr: "" };
       const beside = `${args[args.indexOf("-f") + 1]!}.dockerignore`;
       seen.push(existsSync(beside) ? readFileSync(beside, "utf8") : null);
       return { code: 0, stdout: "", stderr: "" };

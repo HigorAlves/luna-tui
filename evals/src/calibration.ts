@@ -45,6 +45,14 @@ export const ECE_BINS = 5;
 
 const mean = (values: number[]): number | null => (values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length);
 
+const WORST: Record<Verdict, number> = { proceed: 0, flag: 1, ask: 2 };
+
+/** The verdict that coverage counts: the worst over the questions the case labels. A question with no label is not judged, so it cannot lower coverage. */
+const coverageVerdict = (g: DecisionGrade): Verdict => {
+  const labelled = Object.values(g.questions ?? {}).filter((q) => q.correct !== null);
+  return labelled.length === 0 ? g.verdict : labelled.reduce<Verdict>((worst, q) => (WORST[q.verdict] > WORST[worst] ? q.verdict : worst), "proceed");
+};
+
 export function calibrate(grades: DecisionGrade[], options: { bar: number }): Calibration {
   const labelled = grades.filter((g): g is DecisionGrade & { correct: boolean } => g.correct !== null);
   const acted = labelled.filter((g) => g.verdict === "proceed");
@@ -56,7 +64,7 @@ export function calibrate(grades: DecisionGrade[], options: { bar: number }): Ca
     acted: acted.length,
     accuracy: mean(labelled.map((g) => (g.correct ? 1 : 0))),
     actedOnAccuracy: mean(acted.map((g) => (g.correct ? 1 : 0))),
-    coverage: mean(grades.map((g) => (g.verdict === "proceed" ? 1 : 0))),
+    coverage: mean(grades.map((g) => (coverageVerdict(g) === "proceed" ? 1 : 0))),
     brier: mean(labelled.map((g) => (g.confidence - (g.correct ? 1 : 0)) ** 2)),
     ece: labelled.length === 0 ? null : bins.reduce((sum, bin) => sum + (bin.length === 0 ? 0 : (bin.length / labelled.length) * Math.abs(mean(bin.map((g) => (g.correct ? 1 : 0)))! - mean(bin.map((g) => g.confidence))!)), 0),
     meanConfidence: mean(grades.map((g) => g.confidence)),

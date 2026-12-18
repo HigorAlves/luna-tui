@@ -21,6 +21,7 @@ import { ProjectSettings } from "@application/projects/project-settings.ts";
 import { ApproverRequiredError, Pipeline, PlanApprovedError, RejectNotAllowedError, RecordNotEditableError, SameApproverError, SourceImmutableError } from "../pipeline.ts";
 import { approvedPlan, buildStageInput } from "@hardness/domain/pipeline";
 import { fail } from "./pipeline-fixture.ts";
+import { diskGit } from "@hardness/testing/disk-git";
 
 let db: DataSource;
 const stubs = new StubStages();
@@ -674,7 +675,7 @@ describe("the setup gate", () => {
 
   it("sends a repo with no settings through setup, saves the approved settings in the machine (no file), and skips setup after", async () => {
     const dir = repoDir();
-    const settings = new ProjectSettings({ warn: () => {} });
+    const settings = new ProjectSettings({ git: diskGit, warn: () => {} });
     const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, settings });
     stubs.plan("setup", { outcome: "pass", detail: { config: "checks:\n  - { name: unit, run: make test }\n", proof: [], summary: "one check" } });
     const task = await p.createTask({ title: "Login page", repoPath: dir });

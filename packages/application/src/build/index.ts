@@ -7,6 +7,7 @@ export * from "./stages/pack-runner.ts";
 export * from "./stages/parallel-build.ts";
 export * from "./stages/red-vote.ts";
 export * from "./stages/run-slot-mailbox.ts";
+export * from "./stages/run-tagged.ts";
 export * from "./stages/scenario-reds.ts";
 export * from "./stages/stage-credentials.ts";
 export * from "./stages/usage.ts";

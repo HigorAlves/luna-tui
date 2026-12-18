@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { HOST_GIT } from "@hardness/domain/shared";
 import type { ImageDocker } from "@hardness/application/sandbox";
 import { toolchainProbe, toolchainWarnings } from "@hardness/domain/sandbox";
 import { exec as hostExec } from "@adapters/process/exec.ts";
@@ -16,6 +17,8 @@ type Run = (command: string, args: string[], options?: { timeoutMs?: number; sig
 export const BUILD_TIMEOUT_MS = 10 * 60_000;
 const PULL_TIMEOUT_MS = 10 * 60_000;
 const CHECK_TIMEOUT_MS = 60_000;
+/** The flags of a probe container: no network, no capability, read-only, small. Pulls nothing. */
+const PROBE_FLAGS = ["run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "64", "--memory", "256m"];
 export const LAYER_KEY_LABEL = "dev.hardness.build";
 
 /** The host's architecture in docker's words. */
@@ -59,6 +62,18 @@ export function dockerImages(deps: { exec?: Run } = {}): ImageDocker {
       const user = hostUser();
       return user ? `${key}+${user}` : key;
     },
+    async imageId(image) {
+      const out = await run("docker", ["image", "inspect", "--format", "{{.Id}}", image]);
+      return out.code === 0 && out.stdout.trim() ? out.stdout.trim() : null;
+    },
+    async probeToolchains(image, toolchains, signal) {
+      try {
+        const out = await run("docker", [...PROBE_FLAGS, "--entrypoint", "sh", image, "-c", toolchainProbe(toolchains)], { timeoutMs: CHECK_TIMEOUT_MS, ...(signal ? { signal } : {}) });
+        return out.code === 0 ? { ok: true, output: out.stdout } : { ok: false, reason: out.stderr.trim() || out.stdout.trim() || `docker exited with ${out.code}` };
+      } catch (error) {
+        return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+      }
+    },
     async exists(tag) {
       return (await run("docker", ["image", "inspect", tag])).code === 0;
     },
@@ -81,8 +96,7 @@ export function dockerImages(deps: { exec?: Run } = {}): ImageDocker {
       const tools = toolchainProbe(toolchains);
       const probe = await run(
         "docker",
-        ["run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "64", "--memory", "256m",
-         "--entrypoint", "sh", base, "-c", `ls /lib64/ld-linux-* /lib/ld-linux-* /lib/*-linux-gnu/ld-linux-* 2>/dev/null | head -1; command -v git${tools ? `; ${tools}` : ""}`],
+        [...PROBE_FLAGS, "--entrypoint", "sh", base, "-c", `ls /lib64/ld-linux-* /lib/ld-linux-* /lib/*-linux-gnu/ld-linux-* 2>/dev/null | head -1; command -v git${tools ? `; ${tools}` : ""}`],
         { timeoutMs: CHECK_TIMEOUT_MS, ...(signal ? { signal } : {}) },
       );
       const lines = probe.stdout.trim().split("\n").map((l) => l.trim());
@@ -96,12 +110,21 @@ export function dockerImages(deps: { exec?: Run } = {}): ImageDocker {
     async buildDockerfile(spec) {
       const dir = await mkdtemp(join(tmpdir(), "luna-devcontainer-"));
       try {
+        // The context comes out of the commit's objects, so a checkout of another branch cannot change what is built.
+        const tar = join(dir, "ctx.tar");
+        const context = join(dir, "context");
+        await mkdir(context);
+        const { repoPath } = spec;
+        const archive = await run("git", [...HOST_GIT, "-C", repoPath, "archive", "--format=tar", "-o", tar, `${spec.commit}:${spec.contextRel === "." ? "" : spec.contextRel}`], { timeoutMs: BUILD_TIMEOUT_MS, ...(spec.signal ? { signal: spec.signal } : {}) });
+        if (archive.code !== 0) return { ok: false, log: [archive.stdout, archive.stderr].filter(Boolean).join("\n") };
+        const unpacked = await run("tar", ["-xf", tar, "-C", context], { timeoutMs: BUILD_TIMEOUT_MS, ...(spec.signal ? { signal: spec.signal } : {}) });
+        if (unpacked.code !== 0) return { ok: false, log: [unpacked.stdout, unpacked.stderr].filter(Boolean).join("\n") };
         const file = join(dir, "Dockerfile");
         await writeFile(file, spec.text, "utf8");
         // BuildKit reads `<Dockerfile>.dockerignore` beside the -f file over the context's .dockerignore: the approved copy goes there too.
         if (spec.ignore !== undefined) await writeFile(`${file}.dockerignore`, spec.ignore, "utf8");
         const args = Object.entries(spec.args).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).flatMap(([k, v]) => ["--build-arg", `${k}=${v}`]);
-        const out = await run("docker", ["build", "--progress", "plain", "--label", `dev.hardness.dockerfile=${spec.key}`, ...args, "-t", spec.tag, "-f", file, spec.context], { timeoutMs: BUILD_TIMEOUT_MS, ...(spec.signal ? { signal: spec.signal } : {}) });
+        const out = await run("docker", ["build", "--progress", "plain", "--label", `dev.hardness.dockerfile=${spec.key}`, ...args, "-t", spec.tag, "-f", file, context], { timeoutMs: BUILD_TIMEOUT_MS, ...(spec.signal ? { signal: spec.signal } : {}) });
         const log = [out.stdout, out.stderr].filter(Boolean).join("\n");
         return out.code === 0 ? { ok: true, log } : { ok: false, log };
       } finally {

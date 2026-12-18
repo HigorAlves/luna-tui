@@ -16,6 +16,8 @@ import type { StageContext } from "@application/shared/ports.ts";
 import type { Graph, GraphStamp } from "@application/graph/graph.ts";
 import { engineBudgetGate, gatedCredentials, runtimeKillSwitch } from "@application/agents/engine-gates.ts";
 import { agent, git, output, seen, setSeen, root, repo, fakeSandbox, deps, runners, context, setup } from "./pack-runner-fixture.ts";
+import { ProjectSettings } from "@application/projects/project-settings.ts";
+import { diskGit } from "@hardness/testing/disk-git";
 
 beforeEach(setup);
 
@@ -150,7 +152,7 @@ describe("the engine a stage runs on", () => {
       const same = await runAgent(deps(fakeSandbox(output({ run: runInfo("low") }))), { ...context("triage"), note }, "triage");
       expect(same.events?.find((e) => e.kind === "engine")).toBeUndefined();
       writeFileSync(join(repo, "luna.yaml"), "policy:\n  graph: off\n");
-      await runAgent({ ...deps(fakeSandbox(output({ run: runInfo("high") }))), policies: new PolicyStore() }, { ...context("triage"), note }, "triage");
+      await runAgent({ ...deps(fakeSandbox(output({ run: runInfo("high") }))), policies: new PolicyStore({ settings: new ProjectSettings({ git: diskGit }) }) }, { ...context("triage"), note }, "triage");
       expect(note).not.toHaveBeenCalled();
     });
   });

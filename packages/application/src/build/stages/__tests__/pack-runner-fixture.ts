@@ -14,6 +14,9 @@ import type { TaskRow } from "@hardness/domain/tasks";
 import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { type AgentDeps, agentRunners } from "../pack-runner.ts";
 import type { StageContext } from "@application/shared/ports.ts";
+import { diskGit } from "@hardness/testing/disk-git";
+import { PolicyStore } from "@application/projects/policy.ts";
+import { ProjectSettings } from "@application/projects/project-settings.ts";
 
 export const agent = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
 
@@ -93,6 +96,7 @@ export function deps(sandbox: (run: SandboxRun) => Promise<SandboxResult>): Agen
     worktreesDir: join(root, "worktrees"),
     stateDir,
     sandbox,
+    policies: new PolicyStore({ settings: new ProjectSettings({ git: diskGit }) }),
     git: gitPort,
     fs: fsPort,
     process: processPort,

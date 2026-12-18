@@ -14,6 +14,7 @@ import { Projects, SettingsInvalidError } from "../projects.ts";
 import { StaleSettingsError, NoConfigFileError } from "../project-settings.ts";
 import { OutsideReposError } from "@application/github/pr-desk.ts";
 import { AlreadyCloningError, CloneError } from "@application/github/pulls.ts";
+import { diskGit } from "@hardness/testing/disk-git";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -31,7 +32,7 @@ function world(paths: Record<string, string> = {}, over: { machinePolicy?: Retur
   const planner = new Planner(store);
   const addressOf = Object.fromEntries(Object.entries(paths).map(([repo, path]) => [path, repo]));
   const rows = memoryProjectSettings();
-  const settings = new ProjectSettings({ store: rows, addressOf: async (path) => addressOf[path] ?? null, checkoutOf: async (repo) => paths[repo] ?? null, warn: () => {} });
+  const settings = new ProjectSettings({ git: diskGit, store: rows, addressOf: async (path) => addressOf[path] ?? null, checkoutOf: async (repo) => paths[repo] ?? null, warn: () => {} });
   const secretValues = new Map<string, Map<string, string>>();
   const sent: unknown[] = [];
   const cloned: string[] = [];

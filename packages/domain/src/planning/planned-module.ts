@@ -12,6 +12,10 @@ const MISSING_EXPORT = /["']([^"']+)["'] is not exported\b[^\n]*?\bfrom package\
 const EXISTS_FALSE = /(\S+\.[\w]+)\s+exists:\s+expected false to be true/;
 // ENOENT on a file under the container's checkout (/work/...) or a repo-relative one.
 const ENOENT = /ENOENT[^\n]*?['"]((?:\/work\/)?[\w@.-][^'"\n]*)['"]/;
+// Python names a module by its dotted name, and a missing file by its path: the same reds as above, in the runner's own words.
+const PY_MISSING_MODULE = /No module named ['"]([\w.]+)['"]/;
+const PY_MISSING_NAME = /module ['"]([\w.]+)['"] has no attribute ['"](\w+)['"]|cannot import name ['"](\w+)['"] from ['"]([\w.]+)['"]/;
+const NO_SUCH_FILE = /No such file or directory: ['"]((?:\/work\/)?[\w@.-][^'"\n]*)['"]/;
 // The stage container checks the repo out at /work: a path under it is repo-relative.
 const clean = (path: string): string => posix.normalize(path.replace(/\\/g, "/")).replace(/^\/work\//, "").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
 const noExt = (path: string): string => path.replace(/\.(?:m?[jt]sx?|c[jt]s)$/, "");
@@ -75,5 +79,28 @@ export function plannedMissingModule(output: string, touchpoints: readonly strin
     const manifest = touchpoints.map(clean).find((t) => t.endsWith(`/${name}/package.json`) || t === `${name}/package.json`);
     return manifest ?? null;
   }
+  const module = PY_MISSING_MODULE.exec(output)?.[1];
+  if (module) return plannedPython(module, touchpoints);
+  const missingName = PY_MISSING_NAME.exec(output);
+  if (missingName) {
+    const [owner, name] = missingName[1] ? [missingName[1], missingName[2]!] : [missingName[4]!, missingName[3]!];
+    // The name is a symbol the plan adds to the module, or a submodule it creates in that package (`from pkg import new_module`).
+    return plannedPython(owner, touchpoints) ?? plannedPython(`${owner}.${name}`, touchpoints);
+  }
+  const noFile = NO_SUCH_FILE.exec(output);
+  if (noFile) {
+    const path = clean(noFile[1]!);
+    return planned(path, touchpoints) ? path : null;
+  }
   return null;
+}
+
+/** A dotted Python module as the planned path it is: a `.py` file, a package's `__init__.py` or the package folder. A touchpoint named
+ *  exactly wins over one inside a planned folder, so the answer is the file the plan names. A bare name only counts when the plan names it. */
+function plannedPython(dotted: string, touchpoints: readonly string[]): string | null {
+  if (dotted.startsWith(".") || dotted.endsWith(".") || dotted.includes("..")) return null;
+  const path = dotted.replace(/\./g, "/");
+  const candidates = [`${path}.py`, `${path}/__init__.py`, path];
+  const named = new Set(touchpoints.map(clean));
+  return candidates.find((c) => named.has(c)) ?? candidates.find((c) => planned(c, touchpoints)) ?? null;
 }

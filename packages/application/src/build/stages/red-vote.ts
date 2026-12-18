@@ -8,7 +8,16 @@ export const RED_ASKINGS = 3;
 export interface RedAnswer {
   verdict: string;
   problems: string[];
+  /** The lowest confidence of the yes/no questions the asking answered; absent when none was read. */
+  confidence?: number;
+  /** The `fails_at` choice the asking made. */
+  failsAt?: string;
+  /** The decision record the asking left. */
+  recordId?: string;
 }
+
+/** The pack's proceed bar (`red_check` policy): an asking at or above it is confident. */
+export const CONFIDENT = 0.7;
 
 /** `waive`: questions the machine already settled (see judgeRedCheck); absent, every question is asked. */
 export type RedJudge = (check: CheckContext, repoPath: string | null, waive?: readonly string[]) => Promise<RedAnswer>;
@@ -22,7 +31,9 @@ export interface RedVote {
   /** What the flagged askings said was wrong, each once. */
   problems: string[];
   /** The askings made, in order: what each said. */
-  askings: { flagged: boolean; verdict: string; problems: string[] }[];
+  askings: { flagged: boolean; verdict: string; problems: string[]; confidence?: number; failsAt?: string; recordId?: string }[];
+  /** The askings disagreed and each was confident: the vote proceeds (a model that splits at p .98 and .99 on the same input is noise, not a finding). */
+  split?: true;
 }
 
 /** Asks until the majority is settled: a first answer that is not a flag stands; a flag is asked again, and a second flag stands; a split asks a third time. */
@@ -30,9 +41,10 @@ export async function voteRed(judge: RedJudge, check: CheckContext, repoPath: st
   const askings: RedVote["askings"] = [];
   for (let n = 0; n < RED_ASKINGS; n++) {
     const answer = await (waive ? judge(check, repoPath, waive) : judge(check, repoPath));
-    askings.push({ flagged: flagged(answer), verdict: answer.verdict, problems: answer.problems });
+    askings.push({ flagged: flagged(answer), verdict: answer.verdict, problems: answer.problems, ...(answer.confidence !== undefined ? { confidence: answer.confidence } : {}), ...(answer.failsAt ? { failsAt: answer.failsAt } : {}), ...(answer.recordId ? { recordId: answer.recordId } : {}) });
     const flags = askings.filter((a) => a.flagged).length;
     const clear = askings.length - flags;
+    if (flags > 0 && clear > 0 && askings.every((a) => (a.confidence ?? 0) >= CONFIDENT)) return { verdict: "proceed", problems: [], askings, split: true };
     if (flags > RED_ASKINGS / 2) break;
     if (clear > RED_ASKINGS / 2) break;
     // One asking that did not flag is settled at once: the common path is one call.

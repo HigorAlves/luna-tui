@@ -18,6 +18,39 @@ export function noIdentityDetail(where: string): Record<string, unknown> {
   };
 }
 
+/** Why the repository's image is the one it is, as `repoImages.toolchainCheck` reports it. */
+export interface ToolchainStop {
+  stop: string[];
+  why: "no_base" | "pending" | "refused" | "build_failed" | "own_base";
+  base?: string;
+  reason?: string;
+}
+
+/** The escalation detail when the image lacks a toolchain the project's settings want. It names the settings, not luna.yaml: the file is imported once, and an edit to it changes nothing after. */
+export function toolchainDetail(check: ToolchainStop): Record<string, unknown> {
+  const lines = check.stop.join("; ");
+  const base = check.base ?? "";
+  const reason =
+    check.why === "no_base"
+      ? `the repository runs on the machine's image: no sandbox.image.base, and no devcontainer image or approved Dockerfile on its default branch. ${lines}`
+      : check.why === "pending"
+        ? `the base ${base} waits for approval, so the repository runs on the machine's image. ${lines}`
+        : check.why === "own_base"
+          ? `the base ${base} does not have the toolchains the settings want. ${lines}`
+          : `the base ${base} could not be used (${check.reason ?? "no reason given"}), so the repository runs on the machine's image. ${lines}`;
+  return {
+    escalation: "env_broken",
+    envBroken: true,
+    step: "toolchain",
+    reason,
+    options: [
+      "add a devcontainer (or sandbox.image.base) whose image has the tool, merge it, then resume",
+      ...(check.why === "pending" ? ["approve the base on the board (A), then resume"] : []),
+      "change toolchains in the project's settings (Luna: Machine → Projects), then resume",
+    ],
+  };
+}
+
 /** The escalation detail for such an error; null for any other error (the caller rethrows it). */
 export function envBrokenDetail(error: unknown): Record<string, unknown> | null {
   if (error instanceof InstallFailedError || error instanceof SecretsMissingError) return error.detail;

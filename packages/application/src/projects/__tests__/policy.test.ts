@@ -9,6 +9,7 @@ import { DEFAULT_POLICY } from "@hardness/domain/projects";
 import { CONFIG_FILE } from "@hardness/domain/projects";
 import { PolicyStore } from "../policy.ts";
 import { ProjectSettings, StaleSettingsError, memoryProjectSettings } from "../project-settings.ts";
+import { diskGit } from "@hardness/testing/disk-git";
 
 const POLICY_FILE = "PIPELINE.md";
 const dirs: string[] = [];
@@ -34,7 +35,7 @@ describe("PolicyStore", () => {
     const dir = repo();
     writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: none, max_concurrent: 2 }\n");
     const rows = memoryProjectSettings();
-    const settings = new ProjectSettings({ store: rows, now: () => NOW });
+    const settings = new ProjectSettings({ git: diskGit, store: rows, now: () => NOW });
     const store = new PolicyStore({ settings });
     expect(await store.for(dir)).toMatchObject({ qa: "none", maxConcurrent: 2 });
     const [row] = await rows.list();
@@ -42,7 +43,7 @@ describe("PolicyStore", () => {
     // An edit of the file changes nothing: not now, and not after a restart (a new store over the same rows).
     writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: web, max_concurrent: 5 }\n");
     expect(await store.for(dir)).toMatchObject({ qa: "none", maxConcurrent: 2 });
-    const restarted = new PolicyStore({ settings: new ProjectSettings({ store: rows }) });
+    const restarted = new PolicyStore({ settings: new ProjectSettings({ git: diskGit, store: rows }) });
     expect(await restarted.for(dir)).toMatchObject({ qa: "none", maxConcurrent: 2 });
     expect(await rows.list()).toHaveLength(1);
   });
@@ -50,7 +51,7 @@ describe("PolicyStore", () => {
   it("reads a repo with no file as the defaults, makes no row for it, and sees a luna.yaml that appears later (once a row exists the file is never read again)", async () => {
     const dir = repo();
     const rows = memoryProjectSettings();
-    const settings = new ProjectSettings({ store: rows });
+    const settings = new ProjectSettings({ git: diskGit, store: rows });
     const store = new PolicyStore({ settings });
     expect((await store.for(dir)).qa).toBe(DEFAULT_POLICY.qa);
     expect(await settings.hasSettings(dir)).toBe(false);
@@ -65,7 +66,7 @@ describe("PolicyStore", () => {
   it("warns once per version of a luna.yaml that does not load, and imports the fixed one when it appears", async () => {
     const dir = repo();
     const warnings: string[] = [];
-    const settings = new ProjectSettings({ store: memoryProjectSettings(), warn: (message) => warnings.push(message) });
+    const settings = new ProjectSettings({ git: diskGit, store: memoryProjectSettings(), warn: (message) => warnings.push(message) });
     const store = new PolicyStore({ settings });
     writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: sometimes }\n");
     await store.for(dir);
@@ -82,7 +83,7 @@ describe("PolicyStore", () => {
   it("never reads a luna.yaml over 256 KB or a link: it is a file that does not load", async () => {
     const dir = repo();
     writeFileSync(join(dir, CONFIG_FILE), `# ${"x".repeat(300 * 1024)}\npolicy: { qa: none }\n`);
-    const settings = new ProjectSettings({ store: memoryProjectSettings(), warn: () => {} });
+    const settings = new ProjectSettings({ git: diskGit, store: memoryProjectSettings(), warn: () => {} });
     expect((await new PolicyStore({ settings }).for(dir)).qa).toBe(DEFAULT_POLICY.qa);
     expect(await settings.importProblem(dir)).toMatch(/too big|256/);
     expect(await settings.hasSettings(dir)).toBe(true);
@@ -93,7 +94,7 @@ describe("PolicyStore", () => {
     writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: none }\n");
     let address: string | "fail" = "github.com/acme/app";
     const rows = memoryProjectSettings();
-    const settings = new ProjectSettings({ store: rows, addressOf: async () => { if (address === "fail") throw new Error("git failed"); return address; }, checkoutOf: async () => dir, warn: () => {} });
+    const settings = new ProjectSettings({ git: diskGit, store: rows, addressOf: async () => { if (address === "fail") throw new Error("git failed"); return address; }, checkoutOf: async () => dir, warn: () => {} });
     expect(await settings.keyOf(dir)).toBe("github.com/acme/app");
     address = "fail";
     expect(await settings.keyOf(dir)).toBe("github.com/acme/app");
@@ -104,7 +105,7 @@ describe("PolicyStore", () => {
   it("follows a definitive answer of git (origin gone or moved off github.com) and keeps the last address only when git fails", async () => {
     const dir = repo();
     let answer: string | null | "fail" = "github.com/acme/app";
-    const settings = new ProjectSettings({ store: memoryProjectSettings(), addressOf: async () => { if (answer === "fail") throw new Error("git failed"); return answer; }, warn: () => {} });
+    const settings = new ProjectSettings({ git: diskGit, store: memoryProjectSettings(), addressOf: async () => { if (answer === "fail") throw new Error("git failed"); return answer; }, warn: () => {} });
     expect(await settings.keyOf(dir)).toBe("github.com/acme/app");
     answer = "fail";
     expect(await settings.keyOf(dir)).toBe("github.com/acme/app");
@@ -120,7 +121,7 @@ describe("PolicyStore", () => {
     const dir = repo();
     let looks = 0;
     let clock = Date.parse("2026-12-02T10:00:00Z");
-    const settings = new ProjectSettings({ store: memoryProjectSettings(), addressOf: async () => "github.com/acme/app", checkoutOf: async () => (looks++, dir), now: () => new Date(clock), warn: () => {} });
+    const settings = new ProjectSettings({ git: diskGit, store: memoryProjectSettings(), addressOf: async () => "github.com/acme/app", checkoutOf: async () => (looks++, dir), now: () => new Date(clock), warn: () => {} });
     const store = new PolicyStore({ settings });
     await store.for(dir);
     await store.for(dir);
@@ -134,7 +135,7 @@ describe("PolicyStore", () => {
     // A bad file: read once per version, not at every stage.
     const bad = repo();
     writeFileSync(join(bad, CONFIG_FILE), "policy: { qa: sometimes }\n");
-    const again = new ProjectSettings({ store: memoryProjectSettings(), addressOf: async () => "github.com/acme/bad", checkoutOf: async () => (looks++, bad), now: () => new Date(clock), warn: () => {} });
+    const again = new ProjectSettings({ git: diskGit, store: memoryProjectSettings(), addressOf: async () => "github.com/acme/bad", checkoutOf: async () => (looks++, bad), now: () => new Date(clock), warn: () => {} });
     const before = looks;
     await new PolicyStore({ settings: again }).for(bad);
     await new PolicyStore({ settings: again }).for(bad);
@@ -147,7 +148,7 @@ describe("PolicyStore", () => {
     const dir = repo();
     writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: none }\n");
     const rows = memoryProjectSettings();
-    const settings = new ProjectSettings({ store: rows, addressOf: async () => "github.com/acme/app", checkoutOf: async () => null, workFolder: (path) => path === dir, warn: () => {} });
+    const settings = new ProjectSettings({ git: diskGit, store: rows, addressOf: async () => "github.com/acme/app", checkoutOf: async () => null, workFolder: (path) => path === dir, warn: () => {} });
     expect((await new PolicyStore({ settings }).for(dir)).qa).toBe(DEFAULT_POLICY.qa);
     expect(await rows.list()).toEqual([]);
   });
@@ -157,7 +158,7 @@ describe("PolicyStore", () => {
     writeFileSync(join(dir, CONFIG_FILE), "policy: { max_concurrent: lots }\n");
     const warnings: string[] = [];
     const rows = memoryProjectSettings();
-    const store = new PolicyStore({ settings: new ProjectSettings({ store: rows, warn: (message) => warnings.push(message) }) });
+    const store = new PolicyStore({ settings: new ProjectSettings({ git: diskGit, store: rows, warn: (message) => warnings.push(message) }) });
     expect((await store.for(dir)).maxConcurrent).toBeNull();
     expect((await store.for(dir)).maxConcurrent).toBeNull();
     expect(warnings).toHaveLength(1);
@@ -168,7 +169,7 @@ describe("PolicyStore", () => {
   it("reads a change of the settings at once: the cached policy is dropped", async () => {
     const dir = repo();
     writeFileSync(join(dir, CONFIG_FILE), "policy: { max_concurrent: 2 }\n");
-    const settings = new ProjectSettings({ store: memoryProjectSettings() });
+    const settings = new ProjectSettings({ git: diskGit, store: memoryProjectSettings() });
     const store = new PolicyStore({ settings });
     expect((await store.for(dir)).maxConcurrent).toBe(2);
     const key = await settings.keyOf(dir);
@@ -180,7 +181,7 @@ describe("PolicyStore", () => {
 
   it("saves what the setup gate approved as the repo's settings, made or replaced", async () => {
     const dir = repo();
-    const settings = new ProjectSettings({ store: memoryProjectSettings() });
+    const settings = new ProjectSettings({ git: diskGit, store: memoryProjectSettings() });
     const store = new PolicyStore({ settings });
     expect(await store.for(dir)).toEqual(DEFAULT_POLICY);
     const key = await settings.keyOf(dir);
@@ -196,7 +197,7 @@ describe("PolicyStore", () => {
     writeFileSync(join(dir, POLICY_FILE), "---\nqa: none\nmax_concurrent: 2\n---\n");
     const warnings: string[] = [];
     const rows = memoryProjectSettings();
-    const store = new PolicyStore({ settings: new ProjectSettings({ store: rows, warn: (message) => warnings.push(message) }) });
+    const store = new PolicyStore({ settings: new ProjectSettings({ git: diskGit, store: rows, warn: (message) => warnings.push(message) }) });
     expect(await store.for(dir)).toMatchObject({ qa: "none", maxConcurrent: 2 });
     expect(await store.for(dir)).toMatchObject({ qa: "none", maxConcurrent: 2 });
     expect(warnings).toEqual([expect.stringMatching(/PIPELINE\.md is deprecated/)]);
@@ -217,7 +218,7 @@ describe("PolicyStore", () => {
   it("counts a PIPELINE.md that does not load as no config either, and keeps it legacy for the refusal", async () => {
     const dir = repo();
     writeFileSync(join(dir, POLICY_FILE), "---\nmax_concurrent: lots\n---\n");
-    const settings = new ProjectSettings({ store: memoryProjectSettings(), warn: () => {} });
+    const settings = new ProjectSettings({ git: diskGit, store: memoryProjectSettings(), warn: () => {} });
     expect((await new PolicyStore({ settings }).for(dir)).maxConcurrent).toBeNull();
     expect(await settings.hasSettings(dir)).toBe(false);
     expect(await settings.legacyOnly(dir)).toBe(true);
@@ -226,7 +227,7 @@ describe("PolicyStore", () => {
   it("counts a luna.yaml that does not load as there, as before: no setup, the defaults, and the problem kept for whoever asks", async () => {
     const dir = repo();
     writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: sometimes }\n");
-    const settings = new ProjectSettings({ store: memoryProjectSettings(), warn: () => {} });
+    const settings = new ProjectSettings({ git: diskGit, store: memoryProjectSettings(), warn: () => {} });
     expect((await new PolicyStore({ settings }).for(dir)).qa).toBe(DEFAULT_POLICY.qa);
     expect(await settings.hasSettings(dir)).toBe(true);
     expect(await settings.importProblem(dir)).toMatch(/policy\.qa/);
@@ -240,7 +241,7 @@ describe("PolicyStore", () => {
     mkdirSync(work, { recursive: true });
     writeFileSync(join(work, CONFIG_FILE), "learning:\n  records: true\n  context: full\n  traces: host\n");
     const rows = memoryProjectSettings();
-    const settings = new ProjectSettings({ store: rows, addressOf: async () => "github.com/Acme/App", checkoutOf: async (address) => (address === "github.com/acme/app" ? checkout : null) });
+    const settings = new ProjectSettings({ git: diskGit, store: rows, addressOf: async () => "github.com/Acme/App", checkoutOf: async (address) => (address === "github.com/acme/app" ? checkout : null) });
     const store = new PolicyStore({ settings });
     // The card's folder is seen first: the checkout's file is the one imported.
     expect((await store.for(work)).factory.learning).toMatchObject({ records: false, context: "answers", traces: "metadata" });
@@ -255,7 +256,7 @@ describe("PolicyStore", () => {
     it("bounds what a repo's settings ask for, and says why", async () => {
       const dir = repo();
       writeFileSync(join(dir, CONFIG_FILE), sandboxYaml);
-      const policy = await new PolicyStore({ machinePolicy: strict }).for(dir);
+      const policy = await new PolicyStore({ machinePolicy: strict, settings: new ProjectSettings({ git: diskGit }) }).for(dir);
       expect(policy.factory.sandbox).toMatchObject({ cpu: 4, memory_gb: 8, egress: { allow: ["ok.example.com"] }, image: { base: null } });
       expect(policy.bounds?.notes).toHaveLength(2);
       expect(policy.bounds?.egress).toHaveLength(1);
@@ -266,7 +267,7 @@ describe("PolicyStore", () => {
     it("holds the cached copy too, and leaves a repo with no settings at the policy's seccomp only", async () => {
       const dir = repo();
       writeFileSync(join(dir, CONFIG_FILE), sandboxYaml);
-      const store = new PolicyStore({ machinePolicy: strict });
+      const store = new PolicyStore({ machinePolicy: strict, settings: new ProjectSettings({ git: diskGit }) });
       await store.for(dir);
       expect((await store.for(dir)).factory.sandbox.cpu).toBe(4);
       expect((await store.for(repo())).bounds).toMatchObject({ notes: [], seccomp: "/etc/luna/seccomp.json" });
@@ -276,7 +277,7 @@ describe("PolicyStore", () => {
     it("without a machine policy the repo's values stand", async () => {
       const dir = repo();
       writeFileSync(join(dir, CONFIG_FILE), sandboxYaml);
-      const policy = await new PolicyStore().for(dir);
+      const policy = await new PolicyStore({ settings: new ProjectSettings({ git: diskGit }) }).for(dir);
       expect(policy.factory.sandbox).toMatchObject({ cpu: 16, memory_gb: 64, image: { base: "node:22" } });
       expect(policy.bounds).toBeUndefined();
     });

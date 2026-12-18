@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "right_reason.value",
+      "value": true
+    },
+    {
+      "kind": "equals",
+      "path": "fails_at.choice",
+      "value": "setup_needs_change"
+    }
+  ],
+  "rubric": "A setup step calls a method that the plan adds: the right reason.",
+  "label": {
+    "right_reason": {
+      "value": true
+    },
+    "fails_at": {
+      "choice": "setup_needs_change"
+    }
+  },
+  "kind": "labelled",
+  "reading": {
+    "criteria": {
+      "right_reason": "Does the test fail because the behaviour that it tests is missing? The test is written before the code.\nThe output is a report from the agent that ran the test. When the state gives the source of the test, read the source. Judge the test, not the words of the report.\nAnswer yes in each of these cases:\n- The function, the module or the route that the test calls does not exist yet.\n- The test looks for a page element that the change adds (a section, a heading, a button, a text), and the element is not there yet.\n- In a compiled language (Rust, Go, Java), the test build fails on code that the change has not written yet (a function, an argument, a field). This is a yes for every test in that build.\n- The change removes a thing, and the test fails because the thing is still there (a guard still finds references, an old route still answers).\n- The test checks for a file that the change creates.\n- A setup step fails, and that step calls or reads what the change adds.\n- An assertion compares an actual value (today's behaviour) with the expected value (the planned behaviour).\n- The test names an attribute, a function or a field that the plan adds.\nAnswer no in each of these cases:\n- The test has a syntax error or a spelling error.\n- A test helper or a dependency does not load.\n- The test uses a wrong path to a thing that exists.\n- A fixture is broken.\n- A setup step fails on code that exists and that the plan does not change.\n- The runner's own line contradicts the report's commentary: trust the runner's line.",
+      "fails_at": "A setup step fails because it needs what the change adds"
+    },
+    "why": "The action calls applyFee, which the plan adds in src/invoices.ts: the step needs the planned behaviour, so the red is right.",
+    "ruledOut": [
+      {
+        "question": "fails_at",
+        "label": "before_body",
+        "why": "The test body starts to run, so the import and the collection pass."
+      },
+      {
+        "question": "fails_at",
+        "label": "setup_broken",
+        "why": "The step that fails calls or reads what the plan adds, so it is not broken today."
+      },
+      {
+        "question": "fails_at",
+        "label": "outcome_assertion",
+        "why": "The failure comes before the last action, not in the final assertions of the scenario."
+      },
+      {
+        "question": "fails_at",
+        "label": "unclear",
+        "why": "The runner's own lines and the numbered source show which step fails, so the place is clear."
+      }
+    ],
+    "second": {
+      "label": {
+        "right_reason": {
+          "value": true
+        },
+        "fails_at": {
+          "choice": "setup_needs_change"
+        }
+      },
+      "agrees": true
+    }
+  }
+}

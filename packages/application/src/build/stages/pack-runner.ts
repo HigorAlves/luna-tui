@@ -38,7 +38,7 @@ import { writingSizeOf } from "@hardness/domain/build";
 import type { RunSlots } from "../run-slots.ts";
 import { SLOT_LEASE_MS, slotMailbox } from "./run-slot-mailbox.ts";
 import { safetyReleasedOf, type Trust, trustOf, untrustedNote, untrustedOriginOf } from "@hardness/domain/shared";
-import { envBrokenDetail } from "@application/verify/env-broken.ts";
+import { envBrokenDetail, toolchainDetail, type ToolchainStop } from "@application/verify/env-broken.ts";
 import { type DetectedChecks } from "@hardness/domain/build";
 import { detectChecksOnDisk } from "@application/shared/detect-disk.ts";
 import { onLatestDefault } from "@application/shared/latest-default.ts";
@@ -92,7 +92,11 @@ export interface AgentDeps {
   /** The machine's own stage guard image (`RUNNER_GUARD_IMAGE`). Absent, no run is guarded (tests). */
   guardImage?: string;
   /** Resolves the image a repository's stages run in (its own, built from its base, or `image`); absent, every repository runs in `image`. */
-  repoImages?: { ensure(repoPath: string, signal?: AbortSignal, taskId?: string): Promise<{ image: string }> };
+  repoImages?: {
+    ensure(repoPath: string, signal?: AbortSignal, taskId?: string): Promise<{ image: string }>;
+    /** What the image lacks of the project's `toolchains`; a stop line ends the stage before an agent runs. */
+    toolchainCheck?(repoPath: string, signal?: AbortSignal): Promise<ToolchainStop>;
+  };
   /** The image with browsers, used by the e2e pack. */
   qaImage: string;
   /** The image with the video tools, used by the recording pack; absent falls back to the QA image. */
@@ -492,6 +496,11 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       if (!(error instanceof RepoImageError)) throw error;
       return { outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, step: "image", reason: `the repository's image could not be built: ${error.reason}`, options: ["fix sandbox.image.base in luna.yaml, or remove it to use the machine's image, then resume"] } };
     }
+  }
+  // A tool the image lacks would fail the card late (Build, after ten minutes of test design); stop it here, once, with the way out.
+  if (deps.repoImages?.toolchainCheck && !extra.checkout && !extra.image) {
+    const check = await deps.repoImages.toolchainCheck(task.repoPath, context.signal);
+    if (check.stop.length > 0) return { outcome: "escalated", detail: toolchainDetail(check) };
   }
   chosen.image = stageImage;
   if (pack === "triage" && deps.graphReady) {

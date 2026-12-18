@@ -520,3 +520,14 @@ describe("policy.auto_resolve in a luna.yaml", () => {
     expect(parseLunaConfig("policy:\n  auto_resolve: wide\n").autoResolve).toBe("wide");
   });
 });
+
+describe("a check's narrow line", () => {
+  it("is kept when it holds exactly one {files}", () => {
+    const config = parseLunaConfig("checks:\n  - name: tests\n    run: pytest\n    narrow: python3 -m pytest tests/test_1_setup_db.py {files} -q\n");
+    expect(config.checks?.[0]?.narrow).toBe("python3 -m pytest tests/test_1_setup_db.py {files} -q");
+  });
+  it("is refused with no {files} or with two", () => {
+    expect(() => parseLunaConfig("checks:\n  - name: tests\n    run: pytest\n    narrow: pytest -q\n")).toThrow(/checks\.0\.narrow.*exactly one \{files\}/);
+    expect(() => parseLunaConfig("checks:\n  - name: tests\n    run: pytest\n    narrow: pytest {files} {files}\n")).toThrow(/narrow.*exactly one/);
+  });
+});

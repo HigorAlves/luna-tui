@@ -1,4 +1,6 @@
-import type { PlanContext } from "@hardness/contracts";
+import type { CheckContext, PlanContext } from "@hardness/contracts";
+import { RIGHT_REASON_PROBLEM } from "@hardness/domain/build";
+import type { Learned } from "@application/agents/decision-truth.ts";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { ApprovalRow } from "@hardness/domain/tasks";
@@ -981,5 +983,150 @@ describe("a gate that fails after the implementer's run", () => {
     const f = fakes([tagged("S1")], { implement: q.implement, budget: async () => states.shift()! });
     await buildTestsStep(f.deps)(context([v2]));
     expect(q.seen.map((c) => c.budgetMinutes)).toEqual([40, 25]);
+  });
+});
+
+describe("the machine's own run of the tagged tests", () => {
+  const taggedPy = (...ids: string[]) => ({ nameStatus: "A\ttests/test_cart.py", diff: ["diff --git a/tests/test_cart.py b/tests/test_cart.py", "--- /dev/null", "+++ b/tests/test_cart.py", "@@ -0,0 +1 @@", ...ids.map((id) => `+# @scenario:${id}`)].join("\n") });
+  const exportSource = ["import pytest", "from acme.cart import export", "", "# @scenario:S1", "def test_export_lists_items(cart):", "    cart.add('apple')", "    result = export(cart)", "    assert result == ['apple']"].join("\n");
+  const exportRun = ["============ FAILURES ============", "    def test_export_lists_items(cart):", "        cart.add('apple')", ">       result = export(cart)", "E       NameError: name 'export' is not defined", "tests/test_cart.py:7: NameError", "FAILED tests/test_cart.py::test_export_lists_items - NameError"].join("\n");
+  const checkoutSource = ["import pytest", "from acme.cart import place_order", "", "# @scenario:S1", "def test_order_clears_cart(cart):", "    cart.add('apple')", "    assert cart.count() == 1", "    place_order(cart)", "    assert cart.count() == 0"].join("\n");
+  const checkoutRun = ["    def test_order_clears_cart(cart):", "        cart.add('apple')", ">       assert cart.count() == 1", "E       AssertionError: assert 0 == 1", "tests/test_cart.py:7: AssertionError", "FAILED tests/test_cart.py::test_order_clears_cart - AssertionError"].join("\n");
+  const writersWords = { S1: "FAIL: the writer says the export is missing, AssertionError in its own words" };
+  const rows = () => {
+    const out: Array<[string, Record<string, unknown>]> = [];
+    return { out, emit: async (kind: string, payload: Record<string, unknown>) => void out.push([kind, payload]) };
+  };
+
+  it("judges the machine's own run lines, not the writer's commentary", async () => {
+    const seen: CheckContext[] = [];
+    const asked: string[][] = [];
+    const f = fakes([taggedPy("S1")], {
+      readSource: async () => exportSource,
+      runTagged: async (_c, _w, files) => (asked.push(files), { text: exportRun }),
+      judgeRed: async (check) => (seen.push(check), { verdict: "proceed", problems: [] }),
+    }, [writersWords]);
+    await buildTestsStep(f.deps)(context([v2]));
+    expect(asked).toEqual([["tests/test_cart.py"]]);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ outputSource: "machine", failingLine: 7, language: "python", runner: "pytest", touchpoints: [] });
+    expect(seen[0]!.output).toContain("NameError: name 'export' is not defined");
+    expect(seen[0]!.output).not.toContain("the writer says");
+    expect(seen[0]!.test).toContain("> 7 |     result = export(cart)");
+  });
+
+  describe("when every scenario fails with the same error", () => {
+    const two = gate({
+      plan: { goal: "g", steps: [], acceptance_criteria: [{ id: "C1", text: "c1" }], out_of_scope: [], assumptions: [], rollback: "r", version: 3 },
+      cases: [{ id: "S1", title: "one", criterion: "c1", criterion_ref: "C1", approach: "a" }, { id: "S2", title: "two", criterion: "c1", criterion_ref: "C1", approach: "b" }],
+    });
+    const pairSource = ["import pytest", "", "# @scenario:S1", "def test_export_lists_items(cart):", "    assert export(cart) == ['apple']", "", "# @scenario:S2", "def test_total_is_zero(cart):", "    assert total(cart) == 0"].join("\n");
+    const words = { S1: writersWords.S1, S2: "FAIL: the writer says the total is missing, AssertionError in its own words" };
+    const block = (name: string, line: number, error: string) => [`___ ${name} ___`, `    def ${name}(cart):`, `>       assert x`, `E       ${error}`, `tests/test_cart.py:${line}: ProgrammingError`].join("\n");
+    const table = "pymysql.err.ProgrammingError: (1146, \"Table 'acme.cases' doesn't exist\")";
+    const run = (a: string, b: string) => `${block("test_export_lists_items", 5, a)}\n${block("test_total_is_zero", 9, b)}`;
+
+    it("uses the writer's report for every scenario and says why in one note", async () => {
+      const seen: CheckContext[] = [];
+      const notes: string[] = [];
+      const f = fakes([taggedPy("S1", "S2")], { readSource: async () => pairSource, runTagged: async () => ({ text: run(table, table) }), judgeRed: async (check) => (seen.push(check), { verdict: "proceed", problems: [] }) }, [words]);
+      await buildTestsStep(f.deps)(context([two], { note: async (t: string) => void notes.push(t) }));
+      expect(seen.map((c) => [c.scenario?.id, c.outputSource, c.output])).toEqual(expect.arrayContaining([["S1", "writer", words.S1], ["S2", "writer", words.S2]]));
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toContain("Table 'acme.cases' doesn't exist");
+      expect(notes[0]).toContain("narrow");
+    });
+
+    it("keeps the machine's lines when the scenarios fail with different errors", async () => {
+      const seen: CheckContext[] = [];
+      const notes: string[] = [];
+      const f = fakes([taggedPy("S1", "S2")], { readSource: async () => pairSource, runTagged: async () => ({ text: run(table, "assert 1 == 0") }), judgeRed: async (check) => (seen.push(check), { verdict: "proceed", problems: [] }) }, [words]);
+      await buildTestsStep(f.deps)(context([two], { note: async (t: string) => void notes.push(t) }));
+      expect(seen.map((c) => c.outputSource)).toEqual(["machine", "machine"]);
+      expect(notes).toEqual([]);
+    });
+  });
+
+  it("falls back to the writer's report when runTagged returns null", async () => {
+    const seen: CheckContext[] = [];
+    const f = fakes([taggedPy("S1")], { readSource: async () => exportSource, runTagged: async () => null, judgeRed: async (check) => (seen.push(check), { verdict: "proceed", problems: [] }) }, [writersWords]);
+    await buildTestsStep(f.deps)(context([v2]));
+    expect(seen[0]).toMatchObject({ output: writersWords.S1, outputSource: "writer" });
+  });
+
+  it("falls back to the writer's report for a scenario with no frame in its range", async () => {
+    const seen: CheckContext[] = [];
+    const f = fakes([taggedPy("S1")], { readSource: async () => exportSource, runTagged: async () => ({ text: "tests/test_cart.py:1: ImportError" }), judgeRed: async (check) => (seen.push(check), { verdict: "proceed", problems: [] }) }, [writersWords]);
+    await buildTestsStep(f.deps)(context([v2]));
+    expect(seen[0]).toMatchObject({ output: writersWords.S1, outputSource: "writer" });
+  });
+
+  it("takes a tagged test that passes in the machine's run as tautological, with no judge call", async () => {
+    let judged = 0;
+    const f = fakes([taggedPy("S1"), taggedPy("S1")], { readSource: async () => exportSource, runTagged: async () => ({ text: "tests/test_cart.py::test_export_lists_items PASSED\n1 passed in 0.1s" }), judgeRed: async () => (judged++, { verdict: "proceed", problems: [] }) }, [writersWords]);
+    await buildTestsStep(f.deps)(context([v2]));
+    expect(judged).toBe(0);
+    expect(f.reviews[1]!.join(" ")).toMatch(/S1: the test passes without the behaviour/);
+  });
+
+  it("sends a red that fails at a setup assertion back with its line and the outcome", async () => {
+    const f = fakes([taggedPy("S1"), taggedPy("S1")], {
+      readSource: async () => checkoutSource,
+      runTagged: async () => ({ text: checkoutRun }),
+      judgeRed: async () => ({ verdict: "flag", problems: [RIGHT_REASON_PROBLEM] }),
+    }, [writersWords]);
+    await buildTestsStep(f.deps)(context([v2]));
+    expect(f.reviews[1]!.join(" ")).toMatch(/S1: the test fails at line 7, an assertion before its last action/);
+    expect(f.quotes[1]!.join(" ")).toContain("S1:");
+  });
+
+  it("accepts the same setup red after one send-back, with setupRed, and does not escalate", async () => {
+    const f = fakes([taggedPy("S1"), taggedPy("S1")], {
+      readSource: async () => checkoutSource,
+      runTagged: async () => ({ text: checkoutRun }),
+      judgeRed: async () => ({ verdict: "flag", problems: [RIGHT_REASON_PROBLEM] }),
+    }, [writersWords]);
+    const result = await buildTestsStep(f.deps)(context([v2]));
+    expect(f.calls).toEqual(["writer", "writer", "commit", "checkpoint:red", "implement", "sweep"]);
+    expect(result.outcome).toBe("pass");
+    expect(result.detail).toMatchObject({ testsStep: { status: "committed", scenarioTests: [{ scenario: "S1", file: "tests/test_cart.py", setupRed: true }] } });
+  });
+
+  it("puts the site, fails_at and the output source on the scenario.red_check row", async () => {
+    const e = rows();
+    const f = fakes([taggedPy("S1")], { readSource: async () => exportSource, runTagged: async () => ({ text: exportRun }), judgeRed: async () => ({ verdict: "proceed", problems: [], failsAt: "outcome_assertion" }) }, [writersWords]);
+    await buildTestsStep(f.deps)(context([v2], { emit: e.emit }));
+    expect(e.out).toContainEqual(["scenario.red_check", expect.objectContaining({ scenario: "S1", site: { kind: "action", line: 7 }, failsAt: "outcome_assertion", outputSource: "machine" })]);
+  });
+
+  it("proceeds on a confident split and says so on the card", async () => {
+    const e = rows();
+    let n = 0;
+    const f = fakes([taggedPy("S1")], { readSource: async () => exportSource, runTagged: async () => ({ text: exportRun }), judgeRed: async () => (n++ === 0 ? { verdict: "flag", problems: [RIGHT_REASON_PROBLEM], confidence: 0.98 } : { verdict: "proceed", problems: [], confidence: 0.99 }) }, [writersWords]);
+    await buildTestsStep(f.deps)(context([v2], { emit: e.emit }));
+    expect(f.calls).toEqual(["writer", "commit", "checkpoint:red", "implement", "sweep"]);
+    expect(e.out).toContainEqual(["red_check.split", { scenario: "S1" }]);
+  });
+});
+
+describe("truth from the implementer's green", () => {
+  const learnedBy = () => {
+    const facts: Learned[] = [];
+    return { facts, truth: { learned: async (fact: Learned) => (facts.push(fact), true) } };
+  };
+  const judged = { judgeRed: async () => ({ verdict: "proceed", problems: [], recordId: "red-7" }) };
+
+  it("writes scenario_green truth when the tagged test turns green with the test file unchanged", async () => {
+    const t = learnedBy();
+    const f = fakes([tagged("S1")], { ...judged, truth: t.truth, git: { ...fakes([tagged("S1")]).deps.git, changedSince: async () => [] } });
+    await buildTestsStep(f.deps)(context([v2]));
+    expect(t.facts).toEqual([{ pack: "red_check", recordId: "red-7", label: { right_reason: { value: true } }, kind: "fact", source: "scenario_green", taskId: "abcdef12-0000" }]);
+  });
+
+  it("writes none when the test file changed", async () => {
+    const t = learnedBy();
+    const f = fakes([tagged("S1")], { ...judged, truth: t.truth, git: { ...fakes([tagged("S1")]).deps.git, changedSince: async () => ["web/cart.test.ts"] } });
+    await buildTestsStep(f.deps)(context([v2]));
+    expect(t.facts).toEqual([]);
   });
 });

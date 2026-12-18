@@ -33,6 +33,21 @@ describe("narrowedArgv: pytest", () => {
   it("keeps an option's value out of the paths", () => {
     expect(narrowedArgv(["pytest", "-k", "slow", "-m", "unit", "tests"], ["tests/test_a.py"])).toEqual(["pytest", "-k", "slow", "-m", "unit", "tests/test_a.py"]);
   });
+
+  it("narrows the runner at the end of a line whose setup has shell syntax, and keeps that setup as it is", () => {
+    // A repository's check writes a config file and makes a secret before the run: the setup is its own, from its settings, and stays word for word.
+    const setup = `mkdir -p config && printf "MODE = 1\\n" > config/local.cfg && TOKEN=$(python3 -c 'print(1)') ORIGINS='*' ENV=testing `;
+    const run = "python3 -m pytest tests/ --ignore=tests/test_s3.py --deselect tests/test_a.py::test_b --cov=acme --cov-report=xml";
+    expect(narrowedArgv(sh(setup + run), ["tests/test_x.py"])).toEqual(sh(`${setup}python3 -m pytest --ignore=tests/test_s3.py --deselect tests/test_a.py::test_b --cov=acme --cov-report=xml tests/test_x.py`));
+  });
+
+  it("gives up when the runner is not at the end of the line, or its own words have shell syntax", () => {
+    expect(narrowedArgv(sh(`mkdir -p x && pytest -q && echo 'done'`), ["tests/test_a.py"])).toBeNull();
+    expect(narrowedArgv(sh(`mkdir -p x && pytest -q | tee 'out'`), ["tests/test_a.py"])).toBeNull();
+    expect(narrowedArgv(sh(`mkdir -p x && pytest -k "slow"`), ["tests/test_a.py"])).toBeNull();
+    expect(narrowedArgv(sh(`echo 'pytest' && make test`), ["tests/test_a.py"])).toBeNull();
+    expect(narrowedArgv(sh(`mkdir -p 'x' && echo pytest -q`), ["tests/test_a.py"])).toBeNull();
+  });
 });
 
 describe("narrowedArgv: go", () => {

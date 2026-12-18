@@ -7,3 +7,4 @@ export * from "./registry-hosts.ts";
 export * from "./toolchain-check.ts";
 export * from "./cache-dir.ts";
 export * from "./repo-status.ts";
+export * from "./prepare-lint.ts";

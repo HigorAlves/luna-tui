@@ -73,15 +73,18 @@ Use the `tdd` skill for what a good test is and where a test goes. Its loop does
 1. For each scenario, write one test that fails today because the behaviour is missing.
    - Put the tag `@scenario:<id>` in the name of the test, or in a comment on the line above it. Put one tag on each line.
    - Use the testing conventions in the project context to decide where a test goes and how you name it.
+   - Act first, then assert. Put every assertion after the last action of the scenario.
+   - Do not assert behaviour that the change adds before the last action: let the setup call it, and do not check its result.
 2. A scenario that already holds before the change cannot have a red test. Example: "no dependency is added". Write no test for it. List it in `holdsToday` with the reason.
    - A scenario whose `given` starts with "Before and after the change" is an invariant. Check that it holds today, then list it in `holdsToday`.
 3. A scenario where a command of the repository must report an error is a behaviour, and it needs a test. Write the bad input as a fixture beside the test. Run the command on it from the test. Assert that the command fails with the message of the rule.
 4. Run each test and read its failure.
-5. Report each red with `scenario_red {scenario, output}`. In `output`, paste the last lines that the test runner printed, with the error and its file path. Do not write a summary: the machine rejects it.
+5. Report each red with `scenario_red {scenario, output}`. In `output`, paste the test runner's own lines unchanged, with file:line. Add no words of your own: the machine rejects a summary.
 6. If this prompt lists what the last round got wrong, change each test as its line says. The machine rejects again a test that you do not change.
 
 ## Rules
 - A test must fail because the behaviour is missing: a missing function, route or branch. A typo, a bad import or a syntax error is not a correct failure.
+- The test must fail in its last block of assertions: the scenario's outcome.
 - A missing module is a correct failure only when the plan creates that module. Do not declare a production symbol to make an import resolve.
 - Change only test files and the fixtures beside them. Put a fixture in a folder such as `fixtures/`, `__fixtures__/` or `testdata/`.
 - Some languages keep unit tests in the source file, such as Rust's `#[cfg(test)] mod tests`. Put those tests inside that module. The machine refuses a line that you add or change outside it.

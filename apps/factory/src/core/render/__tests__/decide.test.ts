@@ -190,6 +190,37 @@ describe("a check context", () => {
     expect(state.description).not.toContain("written before the production code");
   });
 
+  it("renders a red's language, runner, failing line, touchpoints and the runner's own lines when the machine ran the test", () => {
+    const check = {
+      kind: "red",
+      scenario: { id: "S1", title: "an invoice lists its parts", given: "an invoice", when: "it is built", then: "it has a component" },
+      exists: true,
+      language: "python",
+      runner: "pytest",
+      failingLine: 252,
+      touchpoints: ["acme/invoices.py", "acme/cart.py"],
+      outputSource: "machine",
+      test: "  251 | invoice = make_invoice()\n> 252 | assert invoice.component == 'cart'",
+      output: "FAILED tests/test_invoice.py::test_parts - AttributeError: 'Invoice' object has no attribute 'component'",
+    };
+    const text = renderCheck(check as never);
+    expect(text).toContain("Language: python; runner: pytest");
+    expect(text).toContain("Failing line: 252");
+    expect(text).toContain("The plan's touchpoints: acme/invoices.py, acme/cart.py");
+    expect(text).toContain("Failing output (the test runner's own lines):\nFAILED tests/test_invoice.py");
+    expect(text).toContain("> 252 | assert invoice.component == 'cart'");
+    expect(text).not.toContain("the report of the agent");
+  });
+
+  it("keeps the writer's label for the output when the machine did not run the test, and caps the touchpoints", () => {
+    const touchpoints = Array.from({ length: 30 }, (_, i) => `acme/file${i}.py`);
+    const text = renderCheck({ kind: "red", output: "AssertionError", outputSource: "writer", touchpoints } as never);
+    expect(text).toContain("Failing output (the report of the agent that ran the test):\nAssertionError");
+    expect(text).toContain("acme/file0.py");
+    expect(text).not.toContain("acme/file29.py");
+    expect(renderCheck({ kind: "red", output: "x" } as never)).toContain("(the report of the agent that ran the test)");
+  });
+
   it("renders an escalation: the stage, the summary, the agent's own word, the machine's facts and the output's tail, each as data", () => {
     const check = { kind: "escalation", escalation: { stage: "implementing", summary: "Could not finish slice 2", agentReason: "plan_wrong", agentWord: "the plan names a module that is not there", output: "Error: Cannot find module './payments/v2'", facts: ["6 runs spent"] } };
     const state = stateOf({ ...base, context: { projectContext: null, check } } as never);

@@ -101,13 +101,13 @@ import { baseAnswerStore } from "@hardness/adapters/fs";
 import { ensurePrepared, withPrepare } from "@hardness/application/sandbox";
 import { noIdentityDetail } from "@hardness/application/verify";
 import { rmSync } from "node:fs";
-import { appendFile, mkdir } from "node:fs/promises";
+import { appendFile, mkdir, rm } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { readRegularFile } from "@hardness/adapters/fs";
 import { testExcerpt } from "@hardness/domain/planning";
 import { readRepoCommands } from "@hardness/application/verify";
 import { reproduceChecksOf, withReproduce } from "@hardness/application/verify";
-import { buildTestsStep } from "@hardness/application/build";
+import { buildTestsStep, runTaggedChecks } from "@hardness/application/build";
 import { exec } from "@hardness/adapters/process";
 import { type GitHub, noTokenGitHub } from "@hardness/application/shared";
 import { type ComplianceDeps } from "@hardness/application/review";
@@ -265,8 +265,8 @@ export async function buildRealStages(
   // explicitly (`repoPath` in the exec options), never guess it from a folder.
   const imageEvents: ImageEventSink = { sink: (event) => console.warn(`repository image: ${JSON.stringify(event)}`) };
   const approvals = approvedBases(config.stateDir);
-  // luna.yaml's base, else the devcontainer's image, both read from the user's checkout; its `containerEnv` reaches the repo's own commands only.
-  const imageSource = repoImageSource({ fs: Container.get(FS), policies, machinePolicy: config.sandboxPolicy });
+  // luna.yaml's base, else the devcontainer's image, both read from the default branch of the user's checkout; its `containerEnv` reaches the repo's own commands only.
+  const imageSource = repoImageSource({ fs: Container.get(FS), git: Container.get(GIT), policies, machinePolicy: config.sandboxPolicy });
   const containerEnvOf = async (repoPath: string) => (await imageSource.for(repoPath)).containerEnv;
   const repoImages = makeRepoImages({
     machineImage: config.runnerImage,
@@ -562,6 +562,37 @@ export async function buildRealStages(
         if (path !== worktree && !path.startsWith(`${worktree}${sep}`)) return null;
         return testExcerpt(await readRegularFile(path, 512 * 1024), scenario);
       },
+      readSource: async (worktree, file) => {
+        const path = resolve(worktree, file);
+        if (path !== worktree && !path.startsWith(`${worktree}${sep}`)) return null;
+        return readRegularFile(path, 512 * 1024);
+      },
+      // The tagged files run once through the repo's own test checks, narrowed to them, in the card's sandbox (a run slot each, as the sweep's commands).
+      runTagged: async (context, worktree, files) => {
+        const { task } = context;
+        if (!task.repoPath) return null;
+        const onBlocked = (_check: string, rows: Parameters<typeof blockedPayloads>[0]) => void Promise.all(blockedPayloads(rows, "check").map((payload) => context.emit?.("sandbox.egress_blocked", payload))).catch(() => {});
+        return runTaggedChecks(
+          {
+            exec: checksExec,
+            policy: async (repoPath) => { const policy = await policies.for(repoPath); return { checks: policy.checks, services: policy.services }; },
+            // What the run leaves in the worktree (a coverage report, say) must not reach the tests step's diff.
+            tree: {
+              dirtyFiles,
+              restoreFiles,
+              head: headCommit,
+              removeFiles: async (path, files) => {
+                for (const file of files) {
+                  const target = resolve(path, file);
+                  if (target !== path && target.startsWith(`${path}${sep}`)) await rm(target, { recursive: true, force: true });
+                }
+              },
+            },
+          },
+          { worktree, repoPath: task.repoPath, files, env: checkEnv(process.env), trust: trustOf(task), signal: context.signal, onBlocked },
+        );
+      },
+      truth: truth ?? null,
       budget: async (context) => (buildDecisions?.budget ? buildDecisions.budget(context.task.id) : undefined),
       sweep: async function sweepCard(context: StageContext, rebaseAllowed = true): Promise<SweepOutcome> {
         const { task } = context;
@@ -675,6 +706,7 @@ export async function buildRealStages(
         readCommit: readCommitDiff,
         rebasedCopy,
         branch: currentBranch,
+        changedSince: async (worktree, base, files) => (await commitFiles(worktree, base, "HEAD")).flatMap((c) => c.files).filter((f) => files.includes(f)),
       },
     }),
     // The shared object is bound late (main.ts sets its classifier once PackRuns exists), so the council is added to it, not to a copy.

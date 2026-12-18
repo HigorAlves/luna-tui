@@ -11,7 +11,7 @@ import type { LearningPolicy } from "@hardness/application/agents";
 import { PolicyStore } from "@hardness/application/projects";
 import { ProjectSettings } from "@hardness/application/projects";
 import { pgProjectSettings } from "@hardness/adapters/persistence";
-import { originAnswer } from "@hardness/adapters/git";
+import { blobAt, defaultBranchCommit, originAnswer } from "@hardness/adapters/git";
 import { GITHUB_HOST } from "@hardness/domain/projects";
 import { sandboxPolicyNotes } from "../config.ts";
 import { machineSecrets } from "./machine-secrets.ts";
@@ -57,10 +57,10 @@ export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "polic
   };
   const repoAddressOf = (repoPath: string): Promise<string | null> => askedAddress(repoPath).catch(() => null);
 
-  /** Every repository's settings, in the database by address: its luna.yaml is imported once, the first time the machine sees it, and never read again. */
+  /** Every repository's settings, in the database by address: its luna.yaml is imported once, from the default branch of its checkout, the first time the machine sees it, and never read again. */
   for (const line of sandboxPolicyNotes(config.sandboxPolicy, { relay: config.egress.relay }).warnings) console.warn(line);
   // The machine's own checkout of an address is known once the pipeline is built (`m.checkoutOf`); until then the folder that asks is read.
-  const settings = new ProjectSettings({ store: pgProjectSettings(db), addressOf: askedAddress, checkoutOf: async (repo) => (m.checkoutOf ? m.checkoutOf(repo) : null), workFolder: (path) => isWithin(config.worktreesDir, path) });
+  const settings = new ProjectSettings({ store: pgProjectSettings(db), addressOf: askedAddress, checkoutOf: async (repo) => (m.checkoutOf ? m.checkoutOf(repo) : null), git: { defaultBranchCommit, blobAt }, workFolder: (path) => isWithin(config.worktreesDir, path) });
   const policies = new PolicyStore({ machinePolicy: config.sandboxPolicy, settings });
   /** Run traces: a local Laminar (`MACHINE_TRACES`, `LMNR_*`); the no-op without a key. Built before
    *  the pipeline so the first stage run after boot is traced. */
