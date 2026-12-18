@@ -39,3 +39,32 @@ describe("the writer's split: the machine's fix and the scenario's quoted outcom
     expect(SLICE_NOT_TAUTOLOGICAL).not.toContain("holdsToday");
   });
 });
+
+describe("redReviewLine: where the red fails", () => {
+  const cart = { id: "S3", title: "the cart totals", then: "the cart total is 3" };
+
+  it("names the line and says to assert only the outcome when the test fails in its setup", () => {
+    const line = redReviewLine(cart, RIGHT_REASON_PROBLEM, "TypeError: x", { line: 14, kind: "setup" });
+    expect(line).toContain("S3: the test fails at line 14");
+    expect(line).toContain("assert only the outcome");
+    expect(line).not.toMatch(/typo/);
+    expect(redReviewFix(cart, RIGHT_REASON_PROBLEM, "TypeError: x", { line: 14, kind: "setup" })).toContain("line 14");
+  });
+
+  it("says to compare the outcome when the test fails on a value check", () => {
+    const line = redReviewLine(cart, RIGHT_REASON_PROBLEM, "AssertionError: assert ['legacy'] == ['cart']", { line: 16, kind: "outcome" });
+    expect(line).toContain("fails on a value check");
+    expect(line).not.toMatch(/Fix the typo/);
+  });
+
+  it("keeps the generic line for a TypeError, and for a missing fixture", () => {
+    expect(redReviewLine(cart, RIGHT_REASON_PROBLEM, "TypeError: foo is not a function", { line: 15, kind: "action" })).toMatch(/Fix the typo, import, path or fixture/);
+    expect(redReviewLine(cart, RIGHT_REASON_PROBLEM, "AssertionError: fixture file missing")).toMatch(/write it/);
+  });
+
+  it("gives the outcome for both new cases only", () => {
+    expect(redReviewOutcome(cart, RIGHT_REASON_PROBLEM, { line: 14, kind: "setup" })).toBe('S3: "the cart total is 3"');
+    expect(redReviewOutcome(cart, RIGHT_REASON_PROBLEM, undefined, "AssertionError: assert 1 == 2")).toBe('S3: "the cart total is 3"');
+    expect(redReviewOutcome(cart, RIGHT_REASON_PROBLEM, undefined, "TypeError: x")).toBeNull();
+  });
+});

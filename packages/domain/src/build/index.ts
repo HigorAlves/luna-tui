@@ -7,6 +7,7 @@ export * from "./egress-kind.ts";
 export * from "./helper-events.ts";
 export * from "./ledger-resume.ts";
 export * from "./red-review.ts";
+export * from "./red-site.ts";
 export * from "./rendered.ts";
 export * from "./run-slots.ts";
 export { addedLinesOf, assertionsKept, formattingOnly, removedLinesOf, sanitizeFacts, scopeIssues, scopeFacts as scopeFacts_from_scope } from "./scope.ts";
