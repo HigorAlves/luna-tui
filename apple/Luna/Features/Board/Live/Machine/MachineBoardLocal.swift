@@ -31,7 +31,8 @@ struct MachineBoardLocal: Codable, Equatable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         tickets = (try? c.decodeIfPresent([UUID: Ticket].self, forKey: .tickets)) ?? [:]
-        made = (try? c.decodeIfPresent([UUID: TaskSource].self, forKey: .made)) ?? [:]
+        // A source this build no longer has drops its one entry, never the whole dictionary.
+        made = ((try? c.decodeIfPresent([UUID: String].self, forKey: .made)) ?? [:]).compactMapValues(TaskSource.init(rawValue:))
         view = (try? c.decodeIfPresent(BoardViewOptions.self, forKey: .view)) ?? BoardViewOptions()
         settings = (try? c.decodeIfPresent(BoardSettings.self, forKey: .settings)) ?? BoardSettings()
         focusBlocks = (try? c.decodeIfPresent([BoardFocusBlock].self, forKey: .focusBlocks)) ?? []

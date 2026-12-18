@@ -132,10 +132,6 @@ final class SessionToolDesk {
             let found = try await s.jiraSearch(try ProposalReader.needed(args["query"], "A query"), args["site"]?.text)
             return SessionToolText.untrusted("Jira", SessionToolText.list(found.map { SessionToolText.jira($0) }, empty: "No issue."))
         case "jira_read": return SessionToolText.jiraWhole(try await s.jiraIssue(try await issue(args["issue"]?.text, s)))
-        case "slack_list": return SessionToolText.untrusted("Slack", SessionToolText.list(try s.slack().map { SessionToolText.slack($0) }, empty: "No thread waits on the user."))
-        case "slack_read":
-            let item = try slackItem(args["item"]?.text, s)
-            return SessionToolText.thread(try await s.slackThread(item.id), item: SessionToolText.slack(item))
         case "backlog_list":
             let words = args["query"]?.text
             let items = try await s.backlog().filter { b in words.map { b.title.localizedCaseInsensitiveContains($0) || b.text.localizedCaseInsensitiveContains($0) } ?? true }
@@ -168,7 +164,6 @@ final class SessionToolDesk {
         } else { away.append("tickets") }
         do { out += try s.pulls().filter { has($0.title, $0.id, $0.headRef) }.prefix(15).map { "pr · " + SessionToolText.pull($0) } } catch { away.append("GitHub") }
         do { out += try await s.jiraSearch(words, nil).prefix(15).map { "jira · " + SessionToolText.jira($0) } } catch { away.append("Jira") }
-        do { out += try s.slack().filter { has($0.text, $0.author.name, $0.channel.name) }.prefix(15).map { "slack · " + SessionToolText.slack($0) } } catch { away.append("Slack") }
         do { out += try await s.backlog().filter { has($0.title, $0.text) }.prefix(15).map { "backlog · " + SessionToolText.backlog($0) } } catch { away.append("the backlog") }
         let found = SessionToolText.untrusted("several places", SessionToolText.list(out, empty: "Nothing found."))
         return away.isEmpty ? found : found + "\nNot searched (not the Harness's here, or away): \(OpsText.list(away))."
@@ -215,11 +210,6 @@ final class SessionToolDesk {
             throw ProposalRefusal(sites.isEmpty ? "No site has \(typed.key)." : "\(typed.key) is on \(OpsText.list(sites.sorted())): name its site.")
         }
         return JiraRef(site: site, key: typed.key)
-    }
-
-    private func slackItem(_ id: String?, _ s: SessionSources) throws -> SlackItem {
-        guard let id, let item = try s.slack().first(where: { $0.id == id }) else { throw ProposalRefusal("No such thread: slack_list names them.") }
-        return item
     }
 
     // MARK: Its own ticket
@@ -368,16 +358,6 @@ final class SessionToolDesk {
             guard OutgoingText.fits(branch, scalars: 200) else { throw ProposalRefusal("branch is a branch's name.") }
             return try handOff(try held(caller), branch: branch.isEmpty ? nil : branch, note: try ProposalReader.text(args["note"], "The note"), session: caller.session, s)
         case "jira_propose": return try await jira(args, s)
-        case "slack_propose":
-            let item = try slackItem(args["item"]?.text, s)
-            let words = try ProposalReader.needed(args["text"], "The reply's text")
-            // Who is in a group message, as far as they wrote, when the machine doesn't say.
-            var wrote: [String] = []
-            if item.channel.kind == .mpim, item.machine.members == nil, let thread = try? await s.slackThread(item.id) {
-                for m in thread.messages where !m.mine && !wrote.contains("\(m.author.name) (\(m.author.id))") { wrote.append("\(m.author.name) (\(m.author.id))") }
-            }
-            return ProposalContent(.slackReply(item: item.id, text: words),
-                                   destination: SlackPlaceWords.destination(item, workspaces: s.slackWorkspaces(), wrote: wrote), answers: .init(from: "Slack", text: item.text))
         case "github_propose": return try await github(args, s)
         default: throw ProposalRefusal("No tool named \(name).")
         }

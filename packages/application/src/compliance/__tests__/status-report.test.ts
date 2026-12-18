@@ -62,7 +62,6 @@ function world(over: Partial<StatusReportDeps> = {}) {
     write,
     repos: async () => ["acme/api"],
     wikiRepo: "acme/home",
-    slackChannel: "C0123ABC",
     day: "monday",
     stateDir,
     log,
@@ -73,19 +72,14 @@ function world(over: Partial<StatusReportDeps> = {}) {
 }
 
 describe("StatusReport.build", () => {
-  it("opens one draft for the week: the page, the headline as summary, the wiki page first, then the channel, as targets", async () => {
+  it("opens one draft for the week: the page, the headline as summary, the wiki page as its target", async () => {
     const { job, drafts } = world();
     const draft = await job.build("2026-W46");
     expect(draft).toMatchObject({ id: "status_report:2026-W46", kind: "status_report", repo: "acme/home", title: "Status, 2026-W46", period: "2026-W46", summary: "Seven cards shipped", status: "waiting" });
-    expect(draft.targets).toEqual([{ kind: "wiki", repo: "acme/home", path: "Status/2026-W46.md" }, { kind: "slack_channel", channel: "C0123ABC" }]);
+    expect(draft.targets).toEqual([{ kind: "wiki", repo: "acme/home", path: "Status/2026-W46.md" }]);
     expect(draft.text).toContain("## Summary\n\nSeven shipped.");
     expect(draft.text).toContain("Cards: 9 created, 7 closed, 12 open, 2 waiting on you");
     expect((await drafts.list()).map((d) => d.id)).toEqual(["status_report:2026-W46"]);
-  });
-
-  it("targets only the wiki without a channel", async () => {
-    const { job } = world({ slackChannel: null });
-    expect((await job.build("2026-W46")).targets).toEqual([{ kind: "wiki", repo: "acme/home", path: "Status/2026-W46.md" }]);
   });
 
   it("gives the writer the week's facts: shipped, in flight, blocked, merged, the metrics and the compliance state", async () => {

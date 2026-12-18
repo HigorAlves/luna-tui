@@ -37,12 +37,6 @@ describe("findByJiraKey", () => {
     expect((await pipeline.findByJiraKey("PLAT-1", ACME))?.id).toBe(acme.id);
     expect((await pipeline.findByJiraKey("PLAT-1", BETA))?.id).toBe(beta.id);
   });
-
-  it("lets a row that names no site hold its key on every one", async () => {
-    const pipeline = pipelineOn([ACME, BETA]);
-    const notch = await pipeline.createTask({ title: "n", source: { kind: "notch", ref: "LUNA-1", id: "x", jiraKey: "PLAT-9" } });
-    expect((await pipeline.findByJiraKey("PLAT-9", BETA))?.id).toBe(notch.id);
-  });
 });
 
 describe("a new ticket's link", () => {

@@ -54,12 +54,11 @@ enum BoardKeySurface: KeySurface {
 
 /// The views a letter opens from the board.
 enum BoardViewKeys: KeySurface {
-    enum Action: CaseIterable, Hashable, Sendable { case floor, inbox, digest, pulls, backlog, economy, tickets, compliance, slack }
+    enum Action: CaseIterable, Hashable, Sendable { case floor, inbox, digest, pulls, backlog, economy, tickets, compliance }
 
     struct Facts: Equatable, Sendable {
         /// A machine is connected and set up.
         var machine = false
-        var slack = false
         var git = true
         var digest = false
     }
@@ -75,6 +74,5 @@ enum BoardViewKeys: KeySurface {
         .init(.economy, "$", "Economy", .views, command: "economy", word: "Economy") { $0.machine ? .on : .off(off) },
         .init(.tickets, "K", "Tickets", .views, command: "tickets", word: "Tickets") { $0.machine ? .on : .off(off) },
         .init(.compliance, "M", "Compliance", .views, command: "compliance", word: "Compliance") { $0.machine ? .on : .off(off) },
-        .init(.slack, "S", "Slack", .views, command: "slack", word: "Slack") { $0.slack ? .on : .off("Slack isn't set up") },
     ]
 }

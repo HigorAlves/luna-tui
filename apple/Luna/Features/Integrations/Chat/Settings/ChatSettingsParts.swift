@@ -1,9 +1,9 @@
 import SwiftUI
 import LunaDesign
 
-// The pieces Settings → Chat's panes share (Slack's, Teams').
+// The pieces the Harness panes share.
 
-/// A row of a chat tool's pane: the label (and a hint under it) at the study's
+/// A row of a Harness pane: the label (and a hint under it) at the study's
 /// width, then whatever it sets.
 struct ChatSettingsRow<Content: View>: View {
     static var labelWidth: CGFloat { 128 }
@@ -66,64 +66,8 @@ struct ChatTokens<Add: View>: View {
     }
 }
 
-/// "+" that opens a searchable list: people for VIPs, your channels for
-/// Muted and Watched.
-struct ChatPickButton: View {
-    let title: String
-    let choices: [(id: String, label: String)]
-    let empty: String
-    let pick: (String, String) -> Void
-    @State private var open = false
-    @State private var query = ""
-
-    private var shown: [(id: String, label: String)] {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        let all = q.isEmpty ? choices : choices.filter { $0.label.localizedCaseInsensitiveContains(q) }
-        return Array(all.prefix(80))
-    }
-
-    var body: some View {
-        Button { open = true } label: {
-            Image(systemName: "plus").font(.system(size: 9, weight: .bold)).foregroundStyle(SettingsTheme.accent)
-                .frame(width: 18, height: 18)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .popover(isPresented: $open, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 6) {
-                TextField("Find", text: $query).textFieldStyle(.roundedBorder).font(.system(size: 12))
-                if shown.isEmpty {
-                    Text(empty).font(.system(size: 11.5)).foregroundStyle(.secondary).padding(.vertical, 6)
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(shown, id: \.id) { c in
-                                Button {
-                                    pick(c.id, c.label)
-                                    open = false
-                                    query = ""
-                                } label: {
-                                    Text(c.label).font(.system(size: 12)).lineLimit(1)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 6).padding(.vertical, 4)
-                                        .contentShape(.rect)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .frame(maxHeight: 220)
-                }
-            }
-            .padding(10)
-            .frame(width: 240)
-        }
-    }
-}
-
-/// A value as the study draws it, bold, that opens its choices: the reply
-/// clocks, quiet hours, the digest's time. `boxed` draws the study's field.
+/// A value as the study draws it, bold, that opens its choices: a clock or a
+/// limit. `boxed` draws the study's field.
 struct ChatValueMenu<Value: Hashable>: View {
     let label: String
     let value: String

@@ -4,8 +4,7 @@ import Foundation
 import LunaCore
 import LunaDesign
 
-/// `@` in a session's composer: a board ticket, a pull request, a Jira issue,
-/// a Slack or Teams thread, inserted as a token the agent reads and expanded
+/// `@` in a session's composer: a board ticket, a pull request, a Jira issue, inserted as a token the agent reads and expanded
 /// on send into what each one is. Only what is still in the text goes.
 struct SessionMentionsTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -51,15 +50,15 @@ struct SessionMentionsTests {
         #expect(SessionMentions.token(task: t, board: b) == "\"Hook state hardening\"")
     }
 
-    @Test func slackAndTeamsTokensNameThePlace() {
+    @Test func aSlugIsLettersAndDigitsWithDashes() {
         #expect(SessionMentions.slug("Platform › incidents") == "platform-incidents")
         #expect(SessionMentions.slug("  #general  ") == "general")
     }
 
     @Test func aTokenTakenTwiceGetsANumber() {
-        let c = [MentionCandidate(token: "slack:general", title: "a", detail: "", symbol: "", ref: .slack("1")),
-                 MentionCandidate(token: "slack:general", title: "b", detail: "", symbol: "", ref: .slack("2"))]
-        #expect(SessionMentions.unique(c).map(\.token) == ["slack:general", "slack:general-2"])
+        let c = [MentionCandidate(token: "luna#10", title: "a", detail: "", symbol: "", ref: .pull("HigorAlves/luna#10")),
+                 MentionCandidate(token: "luna#10", title: "b", detail: "", symbol: "", ref: .pull("Other/luna#10"))]
+        #expect(SessionMentions.unique(c).map(\.token) == ["luna#10", "luna#10-2"])
     }
 
     // MARK: - What is kept
@@ -71,9 +70,9 @@ struct SessionMentionsTests {
     }
 
     @Test func aTokenMatchesOnlyAsAWholeToken() {
-        #expect(SessionMentions.contains("slack:general", in: "see @slack:general, thanks"))
+        #expect(SessionMentions.contains("luna#10", in: "see @luna#10, thanks"))
         #expect(SessionMentions.contains("LUNA-14", in: "fix @LUNA-14."), "a sentence's full stop ends it")
-        #expect(!SessionMentions.contains("slack:general", in: "see @slack:general-2"))
+        #expect(!SessionMentions.contains("luna#10", in: "see @luna#10-2"))
         #expect(!SessionMentions.contains("LUNA-1", in: "@LUNA-14"))
         #expect(!SessionMentions.contains("LUNA-14", in: "LUNA-14 without the at"))
         #expect(SessionMentions.contains("\"Hook state\"", in: "fix @\"Hook state\" now"))
@@ -95,7 +94,6 @@ struct SessionMentionsTests {
         #expect(SessionMentions.lead("#12") == .refs)
         #expect(SessionMentions.lead("LUNA-1") == .keys)
         #expect(SessionMentions.lead("luna#") == .keys)
-        #expect(SessionMentions.lead("slack:gen") == .keys)
         #expect(SessionMentions.lead("Agent") == .files)
         #expect(SessionMentions.lead("") == .files)
     }

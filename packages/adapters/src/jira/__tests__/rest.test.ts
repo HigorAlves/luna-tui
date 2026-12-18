@@ -54,7 +54,7 @@ describe("createJira", () => {
   it("reads an issue with basic auth and the fields the machine needs, description and comments as markdown", async () => {
     const { jira, calls } = wire({ json: issueJson });
     const issue = await jira.issue("PLAT-123");
-    expect(calls[0]!.url).toBe("https://acme.atlassian.net/rest/api/3/issue/PLAT-123?fields=summary%2Cdescription%2Cstatus%2Cissuetype%2Cpriority%2Cduedate%2Clabels%2Cupdated%2Ccomment%2Creporter%2Cassignee%2Ccomponents");
+    expect(calls[0]!.url).toBe("https://acme.atlassian.net/rest/api/3/issue/PLAT-123?fields=*all&expand=names");
     expect(calls[0]!.headers.Authorization).toBe(`Basic ${Buffer.from("me@acme.com:tok").toString("base64")}`);
     expect(issue).toEqual({
       key: "PLAT-123",
@@ -73,6 +73,31 @@ describe("createJira", () => {
       components: ["payments"],
       comments: [{ author: "Marta", authorId: "A1", text: "please", created: "2026-10-27T09:00:00.000+0000" }],
     });
+  });
+
+  it("reads an issue whole: every field, with the names a site gives its custom fields", async () => {
+    const { jira, calls } = wire({ json: issueJson });
+    await jira.issue("PLAT-123");
+    const query = new URL(calls[0]!.url).searchParams;
+    expect([query.get("fields"), query.get("expand")]).toEqual(["*all", "names"]);
+  });
+
+  it("adds each rich-text custom field that holds text to the description, under its name", async () => {
+    const doc = (...words: string[]) => ({ type: "doc", version: 1, content: words.map((w) => ({ type: "paragraph", content: [text(w)] })) });
+    const custom = {
+      customfield_10500: doc("Expected: the balance is zero."),
+      customfield_10501: { type: "doc", version: 1, content: [] },
+      customfield_10502: "a plain string field",
+      customfield_10503: null,
+      customfield_10504: doc("Steps: pay the invoice."),
+    };
+    const names = { customfield_10500: "Bug details", customfield_10501: "Empty notes", customfield_10502: "Preview URL" };
+    const withText = wire({ json: { ...issueJson, names, fields: { ...issueJson.fields, ...custom } } });
+    expect((await withText.jira.issue("PLAT-123")).description).toBe(
+      "Users sign in.\n\n- bad password errors\n\n## Bug details\n\nExpected: the balance is zero.\n\n## customfield_10504\n\nSteps: pay the invoice.",
+    );
+    const onlyCustom = wire({ json: { ...issueJson, names, fields: { ...issueJson.fields, description: null, ...custom } } });
+    expect((await onlyCustom.jira.issue("PLAT-123")).description).toBe("## Bug details\n\nExpected: the balance is zero.\n\n## customfield_10504\n\nSteps: pay the invoice.");
   });
 
   it("lists transitions with their target status and performs one with the transition body Jira expects", async () => {

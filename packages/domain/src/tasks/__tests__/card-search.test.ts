@@ -24,11 +24,11 @@ describe("searchCards", () => {
     expect(search([card("1", "Export CSV", { record: { summary: "hunter2" } })], "hunter2")).toEqual([]);
   });
 
-  it("shows a GitHub-sourced card only GitHub-sourced cards, a Jira card only Jira, a Slack card only Slack", () => {
-    const cards = [card("g", "Export CSV", { source: { kind: "github" } }), card("j", "Export CSV", { source: { kind: "jira" } }), card("s", "Export CSV", { source: { kind: "slack" } }), card("m", "Export CSV", { source: null })];
+  it("shows a GitHub-sourced card only GitHub-sourced cards, a Jira card only Jira, an incident card only incidents", () => {
+    const cards = [card("g", "Export CSV", { source: { kind: "github" } }), card("j", "Export CSV", { source: { kind: "jira" } }), card("s", "Export CSV", { source: { kind: "incident" } }), card("m", "Export CSV", { source: null })];
     expect(search(cards, "export csv", { selfSource: "github" }).map((h) => h.id)).toEqual(["g"]);
     expect(search(cards, "export csv", { selfSource: "jira" }).map((h) => h.id)).toEqual(["j"]);
-    expect(search(cards, "export csv", { selfSource: "slack" }).map((h) => h.id)).toEqual(["s"]);
+    expect(search(cards, "export csv", { selfSource: "incident" }).map((h) => h.id)).toEqual(["s"]);
   });
 
   it("counts a card with no source but a Jira link as Jira's, and only a card with neither sees every source", () => {
@@ -42,7 +42,7 @@ describe("searchCards", () => {
   });
 
   it("lets a card typed in the TUI, with no source, see every source of its own repository", () => {
-    const cards = [card("g", "Export CSV", { source: { kind: "github" } }), card("j", "Export CSV", { source: { kind: "jira" } }), card("s", "Export CSV", { source: { kind: "slack" } }), card("m", "Export CSV", { source: null }), card("x", "Export CSV", { repoPath: "/repo/b", source: { kind: "github" } })];
+    const cards = [card("g", "Export CSV", { source: { kind: "github" } }), card("j", "Export CSV", { source: { kind: "jira" } }), card("s", "Export CSV", { source: { kind: "incident" } }), card("m", "Export CSV", { source: null }), card("x", "Export CSV", { repoPath: "/repo/b", source: { kind: "github" } })];
     expect(search(cards, "export csv", { selfSource: null }).map((h) => h.id).sort()).toEqual(["g", "j", "m", "s"]);
   });
 

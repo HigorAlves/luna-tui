@@ -1,7 +1,6 @@
 // The manager's compliance drafts and jobs (RFC 0008).
 import type { Context } from "hono";
 import { isoWeek } from "@hardness/domain/compliance";
-import { tapOf } from "@hardness/application/slack";
 import { createOpenApiRouter } from "../../openapi/router.ts";
 import { accessRunRoute, approveDraftRoute, draftsRoute, editDraftRoute, evidenceRunRoute, ignoreDraftRoute, incidentsRoute, releaseNotesRoute, reposRoute, rerunDraftRoute, statusRunRoute, vulnsRoute } from "./compliance.openapi.ts";
 import { fail, type RouteDeps } from "../kit.ts";
@@ -14,7 +13,7 @@ export function complianceRoutes(deps: RouteDeps) {
     const off = (c: Context) => fail(c, 503, "compliance_off", "this machine has no compliance drafts");
     app.openapi(incidentsRoute, async (c) => (compliance ? c.json({ incidents: await compliance.incidents.list() }, 200) : off(c)));
     app.openapi(draftsRoute, async (c) => (compliance ? c.json({ drafts: await compliance.drafts.list() }, 200) : off(c)));
-    app.openapi(approveDraftRoute, async (c) => (compliance ? c.json(await compliance.publisher.approve(c.req.valid("param").id, c.req.valid("json").hash, "board", tapOf("POST /compliance/drafts/:id/approve")), 200) : off(c)));
+    app.openapi(approveDraftRoute, async (c) => (compliance ? c.json(await compliance.publisher.approve(c.req.valid("param").id, c.req.valid("json").hash, "board"), 200) : off(c)));
     app.openapi(editDraftRoute, async (c) => {
       if (!compliance) return off(c);
       const { hash, text } = c.req.valid("json");

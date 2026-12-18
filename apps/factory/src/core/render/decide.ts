@@ -3,7 +3,7 @@
 // per question. Jev gets the questions on its own wire (runtimes/jev/questions.ts); every other
 // runtime renders this text and asks for structured output on `answerJsonSchema(pack)`.
 import { DATA_NOTE, DescriptionCap, dataBlock, flatLine } from "./data-block.ts";
-import { type BreachAssessContext, type CapacityContext, type CheckContext, type ConversationContext, type DedupContext, type EvidenceContext, type PlanContext, type PrLinkContext, type Question, type QuestionSet, type ShipContext, type SizeContext, type SplitContext, type StageInput, type TicketContext, criteriaOf, scenarioText } from "@hardness/contracts";
+import { type BreachAssessContext, type CapacityContext, type CheckContext, type DedupContext, type EvidenceContext, type PlanContext, type PrLinkContext, type Question, type QuestionSet, type ShipContext, type SizeContext, type SplitContext, type StageInput, type TicketContext, criteriaOf, scenarioText } from "@hardness/contracts";
 
 /** The one data warning of a decision (PQ-001, PQ-002, RM-014): every state carries it as its `note`, so Jev, which is told only the
  *  questions and the state, gets it too. The rendered prompt of the other runtimes puts DATA_NOTE above the state block instead. */
@@ -146,19 +146,6 @@ export function renderTicket(ticket: TicketContext): string {
     ...(ticket.assessment ? [`Assessment: priority ${ticket.assessment.priority}, size ${ticket.assessment.size}, blast radius ${ticket.assessment.blastRadius}, score ${ticket.assessment.score.toFixed(2)} (cost of delay ${ticket.assessment.costOfDelay.toFixed(1)} over cost of doing ${ticket.assessment.costOfDoing.toFixed(1)})`] : []),
     "Candidates:",
     ...ticket.candidates.map((c) => `slot${c.slot} (${KIND_WORDS[c.kind]}): ${c.title}${c.summary ? ` | ${c.summary}` : ""}`),
-  ].join("\n");
-}
-
-/** The conversation context as text: the thread, who wrote the latest message and the candidates by slot. A stranger wrote all of it. */
-export function renderConversation(conversation: ConversationContext): string {
-  return [
-    `Channel: ${conversation.channel}${conversation.private ? " (private)" : ""}`,
-    `Author: ${conversation.author.profile}${conversation.author.title ? `, ${conversation.author.title}` : ""}`,
-    "Thread:",
-    ...conversation.thread,
-    `Latest message: ${conversation.latest}`,
-    "Candidates:",
-    ...conversation.candidates.map((c) => `slot${c.slot} (${KIND_WORDS[c.kind]}): ${c.title}${c.summary ? ` | ${c.summary}` : ""}`),
   ].join("\n");
 }
 
@@ -499,14 +486,12 @@ function stateBody(input: StageInput): Omit<DecisionState, "note"> {
   const size = input.context.size;
   const split = input.context.split;
   const ticket = input.context.ticket;
-  const conversation = input.context.conversation;
   const prLink = input.context.prLink;
   const breach = input.context.breach;
   const capacity = input.context.capacity;
   if (capacity) return { title: `Capacity of ${capacity.week}`, description: renderCapacity(capacity) };
   if (breach) return { title: `Incident: ${breach.title}`, description: renderBreach(breach) };
   if (prLink) return { title: `Pull request: ${prLink.pr.title}`, description: renderPrLink(prLink) };
-  if (conversation) return { title: `Conversation in #${conversation.channel}`, description: renderConversation(conversation) };
   if (ticket) {
     const notes = ticketNotes(ticket);
     return { title: `Ticket ${ticket.key}`, description: renderTicket(ticket), ...(notes.length > 0 && { notes }) };

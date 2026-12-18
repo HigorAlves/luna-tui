@@ -66,8 +66,7 @@ Each block is the old Map entry that described this area; a name in it may now s
                                 ConfigEditSheet (another CLI's file, line by line, before the yes),
                                 SchedulesSection (+ ScheduleSheet: Settings → Sessions → Schedules),
                                 MachinePane (Settings → Integrations → Luna machine: whether it answers, its address, token and Test) + MachineLifecycleCard
-                                (its commands and their output, direct build), TeamsSettingsPane (Settings → Chat → Microsoft Teams, `TeamsSettings.dc.html` in one column; the Client ID and
-                                "How to register Luna in Azure" until Luna has its own)
+                                (its commands and their output, direct build)
 ```
 
 ```

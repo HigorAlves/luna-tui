@@ -4,8 +4,7 @@ import SwiftUI
 import BuddyEngine
 
 /// The window's Inbox while the Luna machine works it out, as the Inbox Redesign Study's Option A draws it: one stream
-/// whose question is "what needs me", source chips (All · Tickets · PRs · Setup, then Slack and Teams, whose threads keep
-/// their own pane) instead of tabs, Slack's group headers (Needs you, Waiting), one row for every source (a tile, the title
+/// whose question is "what needs me", source chips (All · Tickets · PRs · Setup) instead of tabs, group headers (Needs you, Waiting), one row for every source (a tile, the title
 /// in bold, priority, how long it waited, why, where from) and the picked one's pane on the right with its verbs. Late and
 /// pressing sort on top. Its keys are the registry's (`InboxKeySurface` over the ticket's own); a gate is answered by the
 /// ticket's one path (`TicketVerbs`), and an action that is off carries the machine's reason.
@@ -22,7 +21,6 @@ struct InboxMachineView: View {
     let onOpenSession: (UUID) -> Void
     var onPrompt: (TicketGateKeys.Action, UUID) -> KeyPrompt? = { _, _ in nil }
     var onGate: (TicketGateKeys.Action, UUID) -> Void = { _, _ in }
-    var extras: [InboxExtraTab] = []
     /// The views' letters, as on the board.
     var views: (BoardViewKeys.Facts, (BoardViewKeys.Action) -> Void) = (.init(), { _ in })
     var inbox: InboxMachine = .shared
@@ -34,11 +32,9 @@ struct InboxMachineView: View {
 
     @State private var digestRow: String?
     @Environment(BoardNavigator.self) private var nav
-    @FocusState private var hasFocus: Bool
     @Namespace private var underline
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var extra: InboxExtraTab? { extras.first { $0.id == tab } }
     private var chosen: InboxMachine.Source { InboxMachine.Source(rawValue: tab) ?? .all }
     private var groups: [InboxMachine.Group] { InboxMachine.stream(rows, source: chosen) }
     private var shown: [InboxMachine.Row] { groups.flatMap(\.rows) }
@@ -47,25 +43,15 @@ struct InboxMachineView: View {
     private var acts: InboxMachineVerbs { InboxMachineVerbs(inbox: inbox, refuse: { store.refuse($0) }) }
 
     var body: some View {
-        let chips = InboxMachine.chips(rows, more: extras.map(\.tab))
+        let chips = InboxMachine.chips(rows)
         VStack(spacing: 0) {
             chipRow(chips)
-            if let extra {
-                extra.content().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .focusable(!extra.ownsKeys).focusEffectDisabled().focused($hasFocus)
-                    .onKeyPress(phases: .down) { press in
-                        guard !extra.ownsKeys, !BoardView.isTyping() else { return .ignored }
-                        return extra.onKey(BoardView.key(press), press.modifiers) ? .handled : .ignored
-                    }
-                    .onAppear { hasFocus = !extra.ownsKeys }
-            } else {
-                VStack(spacing: 0) {
-                    if nav.inboxDigest { InboxDigestView(groups: digestGroups, since: inbox.source?.digest?.sinceAt, now: now, focused: Binding(get: { pickedDigest }, set: { digestRow = $0 }), offline: offline, onOpen: onOpen, onSeen: seen, onBack: { nav.inboxDigest = false }) }
-                    else { stream(chips) }
-                    KeyFooter(desk: desk)
-                }
-                .surfaceKeys(desk, nav.inboxDigest ? digestSource : keySource(chips))
+            VStack(spacing: 0) {
+                if nav.inboxDigest { InboxDigestView(groups: digestGroups, since: inbox.source?.digest?.sinceAt, now: now, focused: Binding(get: { pickedDigest }, set: { digestRow = $0 }), offline: offline, onOpen: onOpen, onSeen: seen, onBack: { nav.inboxDigest = false }) }
+                else { stream(chips) }
+                KeyFooter(desk: desk)
             }
+            .surfaceKeys(desk, nav.inboxDigest ? digestSource : keySource(chips))
         }
         .overlay(alignment: .bottom) {
             if let d = inbox.lastDone { ChatUndoToast(line: "Done: \(d.name)", count: 1, onUndo: { acts.undo() }, onExpire: { _ in inbox.forgetDone(d.id) }).id(d.id) }
@@ -105,8 +91,7 @@ struct InboxMachineView: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
             Spacer(minLength: 8)
-            if let accessory = extra?.accessory { accessory() }
-            if extra == nil, case let n = InboxMachine.together(items, name: name).count, n >= 2 {
+            if case let n = InboxMachine.together(items, name: name).count, n >= 2 {
                 Button { if let prompt = acts.approveAll(items, board: board) { desk.ask(prompt) } } label: {
                     HStack(spacing: 6) {
                         Text("Approve all \(n)…")
@@ -408,7 +393,6 @@ struct InboxMachineView: View {
         switch item.kind {
         case .ticket where item.split == .review: "Answer"
         case .pr: "Open in Git"
-        case .slack: "Reply"
         case .ticketDraft, .complianceDraft: "Read it"
         case .base: "Open Repos"
         case .mcp: "Settings"

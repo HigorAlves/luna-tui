@@ -70,7 +70,7 @@ enum Inbox {
         var split: Split { kind.split }
     }
 
-    /// A chip: a source of the stream, another source's (Slack's), and All.
+    /// A chip: a source of the stream, and All.
     struct Tab: Identifiable, Equatable, Sendable {
         enum Tone: Equatable, Sendable { case plain, alarm }
         let id: String
@@ -128,8 +128,7 @@ enum Inbox {
         return nil
     }
 
-    /// A length as the Inbox study writes it, spaced as Slack's and Teams'
-    /// rows are ("13 m over"): "52 m", "1 h", "2 h 10 m", "1 d 5 h". The
+    /// A length as the Inbox study writes it, spaced ("13 m over"): "52 m", "1 h", "2 h 10 m", "1 d 5 h". The
     /// board's own cards keep their compact "52m" (`BoardClocks.span`).
     nonisolated static func span(_ t: TimeInterval) -> String {
         let m = max(0, Int(t / 60))
@@ -176,16 +175,6 @@ enum Inbox {
         case .files: "wants to change files: \(a.command)"
         case .tool(let name): a.command.isEmpty || a.command == name ? "wants to use \(name)" : "wants to use \(a.command)"
         }
-    }
-
-    /// What needs you, the one rule the band's badge, the header's "N need
-    /// you" and the notch's Up next count by: every item of the board's,
-    /// and what asks you in Slack and Teams (Needs a reply and Decide,
-    /// `InboxSlack.needingYou`, `InboxTeams.needingYou`), once each is set
-    /// up. Waiting on others and For your information don't ask you: they
-    /// count on their own tab ("Slack 4") and in All, never here.
-    nonisolated static func needsYouCount(board: Int, slack: SlackItems.Sections?, teams: TeamsItems.Sections?) -> Int {
-        board + (slack.map { InboxSlack.needingYou($0).count } ?? 0) + (teams.map { InboxTeams.needingYou($0).count } ?? 0)
     }
 
     /// The header's line: "10 need you · oldest first · act here, no card to open".

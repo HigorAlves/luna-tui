@@ -179,7 +179,7 @@ export class Backlog {
   }
 }
 
-/** The same ticket: a Jira key, a GitHub repository and number, or a Slack thread (channel and root ts). */
+/** The same ticket: a Jira key, or a GitHub repository and number. */
 export function sameSource(a: unknown, b: TaskSource): boolean {
   const x = a as Record<string, unknown>;
   // One key on two sites is two tickets; a source that names no site is of the one that was configured, and matches.
@@ -188,6 +188,5 @@ export function sameSource(a: unknown, b: TaskSource): boolean {
     return x.kind === "jira" && x.key === b.key && (mine === null || theirs === null || mine === theirs);
   }
   if (b.kind === "github") return x.kind === "github" && x.repo === b.repo && x.number === b.number;
-  if (b.kind === "slack") return x.kind === "slack" && x.channel === b.channel && x.ts === b.ts && (!x.workspace || !b.workspace || x.workspace === b.workspace);
   return false;
 }

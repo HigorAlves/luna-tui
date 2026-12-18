@@ -65,7 +65,7 @@ Ranked by value to Luna's session and how well it fits Luna's rules. **Fits** = 
 | Save a sent message as a snippet; stash the draft | gx-chat-core/transcript/actions.rs `SavePrompt`, host_actions.rs | Snippets made in Settings only |
 | Model search and favourites | gx-chat-core/menus/picker/favorites.rs | ModelPicker has neither |
 | Maximised prompt editor | native_chat/maximized.rs | Inline field only |
-| `+` mention another session; message ids (`#M12`) to point back at | gx-chat-core/transcript/session_mentions.rs, message_numbers.rs | `@` covers tickets, PRs, Jira, Slack, Teams |
+| `+` mention another session; message ids (`#M12`) to point back at | gx-chat-core/transcript/session_mentions.rs, message_numbers.rs | `@` covers tickets, PRs, Jira |
 | Session note | gx-chat-core/composer/note.rs | Missing |
 | Read aloud (a reply, auto-read, a spoken line when it waits on you) | gx-chat-core/read_aloud/ | No speech out anywhere (no AVSpeechSynthesizer); CLAUDE.md says Luna Actions replies are text only, so this needs a scope call for sessions |
 | Dictation in question answer boxes | gx-chat-core/questions/dictation.rs | Composer only |
@@ -105,7 +105,7 @@ dictation in the composer, paste images, `/` palette and `@` files, landing on t
 rename and auto-name, resume, the away summary (no model call), snippets.
 
 Luna has things Ghostex lacks: the pinned ticket with phases, budget and clocks; Compare with; line comments on diffs and docs; the PR
-tab; MCP elicitation forms; `@` mentions of tickets, Jira issues, Slack and Teams threads.
+tab; MCP elicitation forms; `@` mentions of tickets and Jira issues.
 
 ## Not applicable to Luna
 

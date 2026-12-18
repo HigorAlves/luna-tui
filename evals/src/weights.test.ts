@@ -22,11 +22,12 @@ const world = () => {
   return out;
 };
 
-// The search over the weights takes about 4 s of CPU a call: the tests that read the same proposal share one call, and the 5 s default limit is too near.
+// The search over the weights takes about 4 s of CPU a call here, and up to about 40 s under coverage on a 4-CPU CI runner: the tests that read
+// the same proposal share one call, a test that needs no search stops before it, and the limit is far from both.
 let shared: ReturnType<typeof proposeWeights> | undefined;
 const proposed = () => (shared ??= proposeWeights(world()));
 
-describe("proposeWeights", { timeout: 30_000 }, () => {
+describe("proposeWeights", { timeout: 120_000 }, () => {
   it("says too few under thirty files, or under ten where the person changed the level", () => {
     expect(proposeWeights(world().slice(0, 10)).proposal).toBeNull();
     const same = world().map((f) => ({ ...f, personLevel: f.machineLevel! }));
@@ -36,8 +37,9 @@ describe("proposeWeights", { timeout: 30_000 }, () => {
   });
 
   it("leaves a knock-out card out", () => {
-    const files = [...world(), file(subs(0, 0, 0, 0, 0), "P0", "P3", "production_down")];
-    expect(proposeWeights(files).used).toBe(40);
+    // Ten files stop before the search: the count is all this test reads.
+    const files = [...world().slice(0, 10), file(subs(0, 0, 0, 0, 0), "P0", "P3", "production_down")];
+    expect(proposeWeights(files).used).toBe(10);
   });
 
   it("finds weights and bands that agree with the person more often than today's, and counts the cards it would change", () => {

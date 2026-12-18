@@ -28,7 +28,7 @@ final class FakeInboxSource: InboxMachineSource {
 @MainActor
 struct InboxMachineTests {
     private let now = Date()
-    private func inbox(_ items: [WireValue], reads: InboxMachine.Reads = .init(tickets: true, github: true, slack: true)) -> (InboxMachine, FakeInboxSource) {
+    private func inbox(_ items: [WireValue], reads: InboxMachine.Reads = .init(tickets: true, github: true)) -> (InboxMachine, FakeInboxSource) {
         let m = InboxMachine(reads: { reads }), source = FakeInboxSource(items)
         m.take(source)
         return (m, source)
@@ -40,8 +40,8 @@ struct InboxMachineTests {
     /// What this Mac still reads itself it still derives itself: never both.
     @Test func onlyWhatTheMachineReadsComesFromIt() {
         func kinds(_ reads: InboxMachine.Reads) -> [MachineInbox.Kind] { inbox(Self.all, reads: reads).0.items!.map(\.kind) }
-        #expect(kinds(.init(tickets: true, github: true, slack: true)) == [.ticket, .pr, .slack, .base])
-        #expect(kinds(.init(tickets: true)) == [.ticket, .base] && kinds(.init(github: true)) == [.pr, .base] && kinds(.init()) == [.base])
+        #expect(kinds(.init(tickets: true, github: true)) == [.ticket, .pr, .pr, .base])
+        #expect(kinds(.init(tickets: true)) == [.ticket, .base] && kinds(.init(github: true)) == [.pr, .pr, .base] && kinds(.init()) == [.base])
         #expect(InboxMachine(reads: { .init(tickets: true) }).items == nil, "off, it has no say")
     }
 
@@ -49,11 +49,10 @@ struct InboxMachineTests {
 
     @Test func theChipsAddUpAndTheStreamPutsWhatIsLateAndPressingOnTop() {
         let rows = InboxMachine.rows(asks: [], items: Self.all.map(InboxJSON.read) + [InboxJSON.read(InboxJSON.item("task:x", split: "failed"))])
-        let slack = Inbox.Tab(id: InboxSlack.tabId, label: "Slack", count: 2)
-        let chips = InboxMachine.chips(rows, more: [slack])
+        let chips = InboxMachine.chips(rows)
         #expect(chips[0].id == "all" && chips[0].count == chips.dropFirst().reduce(0) { $0 + $1.count }, "one count: All is the sum of the chips")
-        #expect(InboxMachine.chip("stale", more: []) == "all" && InboxMachine.chip(InboxSlack.tabId, more: []) == "all" && InboxMachine.chip(InboxSlack.tabId, more: [slack]) == InboxSlack.tabId)
-        #expect(InboxMachine.step(chips.map(\.id), from: "all", -1) == InboxSlack.tabId && InboxMachine.step(chips.map(\.id), from: "all", 1) == chips[1].id)
+        #expect(InboxMachine.chip("stale") == "all" && InboxMachine.chip("slack") == "all" && InboxMachine.chip("pulls") == "pulls")
+        #expect(InboxMachine.step(chips.map(\.id), from: "all", -1) == chips.last?.id && InboxMachine.step(chips.map(\.id), from: "all", 1) == chips[1].id)
         let groups = InboxMachine.stream(rows, source: .all)
         #expect(groups.first?.lane == .needsYou && groups.flatMap(\.rows).count == rows.count)
         #expect(InboxMachine.walk(["a", "b"], from: "b", 1) == "b" && InboxMachine.walk(["a", "b"], from: nil, 1) == "a" && InboxMachine.walk([], from: nil, 1) == nil)
@@ -69,7 +68,7 @@ struct InboxMachineTests {
     @Test func eachKindOpensWhereItIsActedOn() {
         func place(_ v: WireValue) -> InboxMachine.Place { InboxMachine.place(InboxJSON.read(v)) }
         #expect(place(InboxJSON.item(InboxJSON.taskKey)) == .ticket(TicketJSON.id) && place(InboxJSON.item("budget:x", kind: "budget", split: "machine")) == .ticket(TicketJSON.id))
-        #expect(place(InboxJSON.pr) == .pull(URL(string: "https://github.com/acme/app/pull/7")!) && place(InboxJSON.p0) == .slack("T1:C1:1.2"))
+        #expect(place(InboxJSON.pr) == .pull(URL(string: "https://github.com/acme/app/pull/7")!) && place(InboxJSON.p0) == .pull(URL(string: "https://github.com/acme/app/pull/9")!))
         #expect(place(InboxJSON.item("ticket_draft:d", kind: "ticket_draft", task: nil)) == .machine(.tickets) && place(InboxJSON.item("compliance_draft:d", kind: "compliance_draft", task: nil)) == .machine(.compliance))
         #expect(place(InboxJSON.item("base:a:base", kind: "base", task: nil)) == .machine(.repos) && place(InboxJSON.item("mcp:linear", kind: "mcp", task: nil)) == .machineSettings)
         #expect(place(InboxJSON.item("new:1", kind: "later", task: nil)) == .nowhere)
@@ -161,22 +160,22 @@ struct InboxMachineTests {
         var lines: [String] = []
         let say = sayer(m) { lines.append($0) }
         #expect(say.hear([notice(InboxJSON.notice("n1"))]) == ["n1"] && lines == ["LUNA-14 needs you: approve plan"] && say.line == lines.last)
-        #expect(say.hear([notice(InboxJSON.notice("n2", "pr", entity: "pr", ref: "acme/app#7")), notice(InboxJSON.notice("n3", "slack", entity: "slack", ref: "T1:C1:1.2"))]) == ["n2", "n3"])
-        #expect(lines.last == "#incidents @mika: beta crashes — and 1 more", "the P0 leads")
+        #expect(say.hear([notice(InboxJSON.notice("n2", "pr", entity: "pr", ref: "acme/app#7")), notice(InboxJSON.notice("n3", "pr", entity: "pr", ref: "acme/app#9"))]) == ["n2", "n3"])
+        #expect(lines.last == "acme/app#9 Fix the outage: beta crashes — and 1 more", "the P0 leads")
         #expect(say.hear([notice(InboxJSON.notice("n4", ref: "gone"))]).isEmpty && lines.count == 2, "its item is gone: it needs nobody")
         #expect(say.hear([notice(InboxJSON.notice("n5", "jira_moved"))]) == ["n5"] && lines.last == "LUNA-14's issue was moved in Jira")
     }
 
     /// What this Mac reads itself it says itself, and what the machine makes no notices of is said as before: never twice.
     @Test func eachIsSaidByOneAlone() {
-        let slack = notice(InboxJSON.notice("n", "slack", entity: "slack", ref: "T1:C1:1.2"))
-        for (reads, on, makes) in [(InboxMachine.Reads(tickets: true, github: true, slack: true), true, true), (.init(tickets: true), true, true), (.init(tickets: true, slack: true), false, true), (.init(tickets: true, slack: true), true, false)] {
+        let pull = notice(InboxJSON.notice("n", "pr", entity: "pr", ref: "acme/app#7"))
+        for (reads, on, makes) in [(InboxMachine.Reads(tickets: true, github: true), true, true), (.init(tickets: true), true, true), (.init(tickets: true, github: true), false, true), (.init(tickets: true, github: true), true, false)] {
             let (m, source) = inbox(Self.all, reads: reads)
             source.makesNotices = makes
             var said = 0
-            let mine = !sayer(m, on: on) { _ in said += 1 }.hear([slack]).isEmpty
-            let slacks = ChatSay.saysOwn(byMachine: reads.slack, noNotices: m.makesNoNotices)
-            #expect(mine != slacks && said == (mine ? 1 : 0), "\(reads) \(on) \(makes)")
+            let mine = !sayer(m, on: on) { _ in said += 1 }.hear([pull]).isEmpty
+            let pulls = ChatSay.saysOwn(byMachine: reads.github, noNotices: m.makesNoNotices)
+            #expect(mine != pulls && said == (mine ? 1 : 0), "\(reads) \(on) \(makes)")
         }
     }
 
@@ -216,16 +215,6 @@ struct InboxMachineTests {
         #expect(InboxQueue.refusal(es[0]) == .openMachine && InboxQueue.refusal(es[2]) == nil)
         #expect(InboxQueue.label(es[0]) == "APPROVE" && InboxQueue.label(es[1]) == "SIGN IN" && InboxQueue.title(es[0]) == "Resume sessions" && InboxQueue.machineNotes(es[0].machine!) == ["approve plan"])
         #expect(NeedsYou(entries: es).count == es.count, "the header and the queue are one list")
-    }
-
-    /// A P0 rides along under what doesn't block an agent.
-    @Test func aP0RidesAlong() {
-        var s = InboxQueue.Sources(now: now)
-        s.machine = [InboxQueue.MachineCard(item: InboxJSON.read(InboxJSON.item(InboxJSON.taskKey)))]
-        s.messages = InboxDeck.machineMessages([InboxJSON.read(InboxJSON.p0), InboxJSON.read(InboxJSON.item("slack:x", kind: "slack", split: "reply", task: nil, gate: nil, priority: "P2"))])
-        let es = InboxQueue.entries(s)
-        #expect(s.messages.map(\.itemId) == ["T1:C1:1.2"] && s.messages[0].author == "mika" && s.messages[0].place == "#incidents")
-        #expect(InboxIslandView.rider(for: es[0], in: es)?.message?.text == "beta crashes")
     }
 
     @Test func anOverdueOneAndAReasonAreOnItsCard() {

@@ -13,7 +13,6 @@ const card = (over: Record<string, unknown> = {}) => ({
 
 const deps = (over: Partial<ContextDeps> = {}): ContextDeps => ({
   resolveRepo: async (slug) => (slug === "o/a" ? "/repos/a" : null),
-  channelRepo: () => null,
   projectRepo: async () => null,
   configProject: async () => null,
   owners: async () => [],
@@ -28,26 +27,24 @@ describe("context setup is a script", () => {
     expect(out.repoFrom).toBe("card");
   });
 
-  it("resolves the repository in order: the hint, the channel or project, the map", async () => {
+  it("resolves the repository in order: the hint, the project, the map", async () => {
     const github = { kind: "github", repo: "o/a", number: 1, url: "u" };
-    const slack = { kind: "slack", channel: "C1", ts: "1", permalink: "https://x/1" };
     const jira = { kind: "jira", key: "PAY-3", url: "https://x/PAY-3", issueType: null };
-    const d = deps({ channelRepo: (c) => (c === "C1" ? "/by-channel" : null), projectRepo: async (p) => (p === "PAY" ? "/by-project" : null) });
-    expect(await contextSetup(d, card({ card: { links: { repo: "o/a" }, sources: [slack] } as any, source: slack }))).toMatchObject({ repoPath: "/repos/a", repoFrom: "hint" });
-    expect(await contextSetup(d, card({ source: slack }))).toMatchObject({ repoPath: "/by-channel", repoFrom: "config" });
+    const d = deps({ projectRepo: async (p) => (p === "PAY" ? "/by-project" : null) });
+    expect(await contextSetup(d, card({ card: { links: { repo: "o/a" }, sources: [jira] } as any, source: jira }))).toMatchObject({ repoPath: "/repos/a", repoFrom: "hint" });
     expect(await contextSetup(d, card({ source: jira }))).toMatchObject({ repoPath: "/by-project", repoFrom: "config" });
     expect(await contextSetup(d, card({ source: github }))).toMatchObject({ repoPath: "/repos/a", repoFrom: "map" });
     expect(await contextSetup(d, card())).toMatchObject({ repoPath: null, repoFrom: null });
   });
 
   it("reads the repository hint as owner/name, or from a github.com URL", async () => {
-    const slack = { kind: "slack", channel: "C1", ts: "1", permalink: "https://x/1" };
+    const jira = { kind: "jira", key: "PAY-3", url: "https://x/PAY-3", issueType: null };
     const seen: string[] = [];
     const d = deps({ resolveRepo: async (slug) => (seen.push(slug), slug === "o/a" ? "/repos/a" : null) });
     for (const repo of ["o/a", "https://github.com/o/a", "https://github.com/o/a/issues/12", "https://github.com/o/a.git"]) {
-      expect(await contextSetup(d, card({ source: slack, card: { links: { repo } } as never }))).toMatchObject({ repoPath: "/repos/a", repoFrom: "hint" });
+      expect(await contextSetup(d, card({ source: jira, card: { links: { repo } } as never }))).toMatchObject({ repoPath: "/repos/a", repoFrom: "hint" });
     }
-    expect(await contextSetup(d, card({ source: slack, card: { links: { repo: "https://evil.example/o/a" } } as never }))).toMatchObject({ repoPath: null });
+    expect(await contextSetup(d, card({ source: jira, card: { links: { repo: "https://evil.example/o/a" } } as never }))).toMatchObject({ repoPath: null });
     expect(seen.every((s) => /^[\w.-]+\/[\w.-]+$/.test(s))).toBe(true);
   });
 
@@ -66,7 +63,7 @@ describe("context setup is a script", () => {
   });
 
   it("fetches history through the ports for every source, bounded to fifty flat entries, and survives a port that throws", async () => {
-    const a = { kind: "slack", channel: "C1", ts: "1", permalink: "https://x/1" };
+    const a = { kind: "github", repo: "o/a", number: 1, url: "https://x/1" };
     const b = { kind: "jira", key: "PAY-3", url: "https://x/PAY-3", issueType: null };
     const d = deps({
       history: async (source) => {

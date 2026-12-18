@@ -2,7 +2,7 @@
 // No shape here can hold a secret: a credential is answered by its last four characters at most.
 import { z } from "zod";
 
-export const SETTINGS_AREAS = ["github", "jira", "slack", "tickets", "planner", "budgets", "inbox", "machine", "docker"] as const;
+export const SETTINGS_AREAS = ["github", "jira", "tickets", "planner", "budgets", "inbox", "machine", "docker"] as const;
 export const SettingsArea = z.enum(SETTINGS_AREAS);
 export type SettingsArea = z.infer<typeof SettingsArea>;
 
@@ -38,7 +38,7 @@ export const AreaSettings = z.object({
 });
 export type AreaSettings = z.infer<typeof AreaSettings>;
 
-export const CREDENTIAL_KINDS = ["github", "jira", "slack"] as const;
+export const CREDENTIAL_KINDS = ["github", "jira"] as const;
 export const CredentialKind = z.enum(CREDENTIAL_KINDS);
 export type CredentialKind = z.infer<typeof CredentialKind>;
 
@@ -48,8 +48,7 @@ export type CredentialProblem = z.infer<typeof CredentialProblem>;
 
 export const GitHubIdentity = z.object({ id: z.number().int(), login: z.string() }).strict();
 export const JiraIdentity = z.object({ site: z.string(), accountId: z.string(), displayName: z.string(), timeZone: z.string().nullable() }).strict();
-export const SlackIdentity = z.object({ teamId: z.string(), teamName: z.string(), userId: z.string(), userName: z.string() }).strict();
-export const CredentialIdentity = z.union([GitHubIdentity, JiraIdentity, SlackIdentity]);
+export const CredentialIdentity = z.union([GitHubIdentity, JiraIdentity]);
 export type CredentialIdentity = z.infer<typeof CredentialIdentity>;
 
 export const CredentialView = z.object({
@@ -90,22 +89,20 @@ const Expiry = z.string().refine((value) => !Number.isNaN(Date.parse(value)), "m
 
 const GitHubBody = z.object({ kind: z.literal("github"), host: z.string(), token: Secret }).strict();
 const JiraBody = z.object({ kind: z.literal("jira"), site: z.string(), email: z.email(), token: Secret, expiresAt: Expiry.nullable().optional(), cloudId: z.string().regex(/^[A-Za-z0-9-]{1,64}$/, "must be letters, digits and dashes").nullable().optional() }).strict();
-const SlackBody = z.object({ kind: z.literal("slack"), userToken: Secret, appToken: Secret.nullable().optional(), botToken: Secret.nullable().optional() }).strict();
 
 /** `POST /settings/credentials`. */
-export const CredentialInput = z.discriminatedUnion("kind", [GitHubBody, JiraBody, SlackBody]);
+export const CredentialInput = z.discriminatedUnion("kind", [GitHubBody, JiraBody]);
 export type CredentialInput = z.infer<typeof CredentialInput>;
 
 /** `PUT /settings/credentials/{id}`: the same body. A secret left out is kept, unless the host changes: then it is cleared. */
-export const CredentialReplace = z.discriminatedUnion("kind", [GitHubBody.partial({ token: true }), JiraBody.partial({ token: true }), SlackBody.partial({ userToken: true })]);
+export const CredentialReplace = z.discriminatedUnion("kind", [GitHubBody.partial({ token: true }), JiraBody.partial({ token: true })]);
 export type CredentialReplace = z.infer<typeof CredentialReplace>;
 
 export const CapabilityArea = z.object({
   id: z.string(),
   enabled: z.boolean(),
-  /** Jira sites by address, Slack workspaces by team id, GitHub accounts by credential id. */
+  /** Jira sites by address, GitHub accounts by credential id. */
   sites: z.array(z.string()).optional(),
-  workspaces: z.array(z.string()).optional(),
   accounts: z.array(z.string()).optional(),
 });
 export type CapabilityArea = z.infer<typeof CapabilityArea>;

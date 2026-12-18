@@ -9,7 +9,7 @@ import LunaDesign
 /// Renders the Inbox's card queue to PNGs for a person to compare with the
 /// Inbox study (docs/design/island/island-redesign.html, "Inbox"; the canvas's
 /// NotchInbox board): a command to allow, a question picked with a number, a
-/// plan to approve, a review with a P0 message riding under it, and Inbox
+/// plan to approve, a review, and Inbox
 /// zero. The queue is handed to the deck; nothing is read or sent. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test -only-testing:LunaTests/InboxIslandSnapshot`.
 @MainActor
@@ -63,8 +63,6 @@ struct InboxIslandSnapshot {
         review.createdAt = ago(3 * 86400)
         s.reviews = [review]
         s.agentReady = [review.id]
-        s.messages = [InboxQueue.Message(source: .slack, itemId: "C1:1", author: "Mika", place: "#incidents",
-                                         text: "beta.14 crashes on wake for two of us", since: ago(12 * 60))]
         s.askers["codex-1"] = InboxQueue.Asker(who: "Codex in the assistant", project: "luna-notch")
         s.askers["claude-2"] = InboxQueue.Asker(who: "Hook state hardening")
         return s
@@ -81,7 +79,7 @@ struct InboxIslandSnapshot {
         state.setView(.inbox)
 
         let es = deck.entries()
-        // The board's order: allow, question, plan, review (the P0 rides along).
+        // The board's order: allow, question, plan, review.
         let order = [es.first { $0.kind == .approval }!, es.first { $0.kind == .question }!,
                      es.first { $0.kind == .plan }!, es.first { $0.kind == .review }!]
         let names = ["inbox-1-allow", "inbox-2-question", "inbox-3-plan", "inbox-4-review"]
@@ -102,7 +100,7 @@ struct InboxIslandSnapshot {
         // Inbox zero: all four answered.
         var v = InboxVisit()
         v.sync(es, now: ago(180))
-        let outcomes: [InboxVisit.Outcome] = [.allowed, .allowed, .approved, .handed, .snoozed]
+        let outcomes: [InboxVisit.Outcome] = [.allowed, .allowed, .approved, .handed]
         for (e, o) in zip(es, outcomes) { v.record(e.id, o, es, now: Date()) }
         deck.source = { InboxQueue.Sources(now: $0) }
         deck.preview(v, closingIn: 3)

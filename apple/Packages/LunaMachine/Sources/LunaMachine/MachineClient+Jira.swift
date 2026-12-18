@@ -1,6 +1,6 @@
 import Foundation
 
-// Jira (contract: "Jira sites and Slack workspaces"; the shapes are the machine's `jira-issues.openapi.ts` and
+// Jira (contract: "Jira sites"; the shapes are the machine's `jira-issues.openapi.ts` and
 // `jira.openapi.ts`). Several sites: an issue is named by its site and its key, everywhere. A route that
 // creates or sends carries an `Idempotency-Key`. Nothing of an issue's text is logged or kept.
 

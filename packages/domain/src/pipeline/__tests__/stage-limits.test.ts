@@ -70,7 +70,7 @@ describe("limits that grow with the work", () => {
 
   it("leaves a pack whose work does not grow at its own cap, whatever the counts say", () => {
     const grown = { scenarios: 500, criteria: 500, checks: 500, files: 5000, captures: 500 };
-    for (const pack of ["setup", "triage", "council_security", "council_second", "design_spec", "question_council", "plan_fast", "test_design_fast", "ui_design", "video_script", "recording", "video_qa", "video_fix", "reviewing_memory", "pr_reply", "docs_drift", "jira_intake", "slack_triage"] as const) {
+    for (const pack of ["setup", "triage", "council_security", "council_second", "design_spec", "question_council", "plan_fast", "test_design_fast", "ui_design", "video_script", "recording", "video_qa", "video_fix", "reviewing_memory", "pr_reply", "docs_drift", "jira_intake"] as const) {
       expect(at(pack, grown), pack).toMatchObject({ maxTurns: PACK_LIMITS[pack].maxTurns, timeoutMs: PACK_LIMITS[pack].timeoutMs });
       expect(WORK_SCALING[pack], pack).toBeUndefined();
     }

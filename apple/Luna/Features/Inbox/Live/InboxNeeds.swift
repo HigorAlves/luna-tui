@@ -5,14 +5,13 @@ import Observation
 
 /// What needs you, worked out once per change of what it depends on and
 /// never per draw: the band's badge, the header's "N need you" and the
-/// notch's Up next all read it (`Inbox.needsYouCount`, the one rule), so
+/// notch's Up next all read it (the board's items), so
 /// they always agree. As `GitStore` caches its list: the work is done at the
 /// first read after a change and kept until the next.
 ///
 /// What it watches is narrow on purpose: the board (and its clock's tick,
 /// for a gate turning or a ticket going stale), the queue, `HookServer`'s
-/// held requests, the GitHub poll's pull requests, Slack's and Teams'
-/// sections and whether each is set up, and a run's session changing status
+/// held requests, the GitHub poll's pull requests, and a run's session changing status
 /// or closing (`AgentSessionStore.watch`). Never the sessions' list itself:
 /// a streamed reply changes it 30 times a second and asks nothing new of you.
 @MainActor
@@ -21,26 +20,24 @@ final class InboxNeeds {
     static let shared = InboxNeeds()
 
     /// One working-out: what Luna knew, the board's items (unfiltered,
-    /// oldest first), and what asks you in each chat tool once it is set up.
+    /// oldest first).
     struct Snapshot {
         let board: Board
         let facts: Inbox.Facts
         let items: [Inbox.Item]
-        let slack: SlackItems.Sections?
-        let teams: TeamsItems.Sections?
         /// What the Luna machine says waits, while it works out the Inbox
         /// (`InboxMachine`); nil otherwise. `items` are then this Mac's own.
         var machine: [MachineInbox.Item]? = nil
 
         /// The band's badge, the header's count, Up next's.
-        var count: Int { Inbox.needsYouCount(board: items.count + (machine?.count ?? 0), slack: slack, teams: teams) }
+        var count: Int { items.count + (machine?.count ?? 0) }
         var upNext: (count: Int, title: String, detail: String, tab: String)? {
             guard items.isEmpty, let first = machine?.first else {
-                return Inbox.upNext(items: items, board: board, slack: slack, teams: teams).map { (count, $0.title, $0.detail, tab(of: $0.tab)) }
+                return Inbox.upNext(items: items, board: board).map { (count, $0.title, $0.detail, tab(of: $0.tab)) }
             }
             return (count, first.title, first.why, Inbox.allTab)
         }
-        private func tab(of kept: String) -> String { machine != nil && ![InboxSlack.tabId, InboxTeams.tabId].contains(kept) ? Inbox.allTab : kept }
+        private func tab(of kept: String) -> String { machine != nil ? Inbox.allTab : kept }
     }
 
     /// Bumped a turn after something it depends on changed, once that change
@@ -56,20 +53,15 @@ final class InboxNeeds {
     @ObservationIgnored private let store: BoardStore
     @ObservationIgnored private let runs: RunController
     @ObservationIgnored private let held: HookServer.HeldRequests
-    @ObservationIgnored private let slack: SlackInbox
-    @ObservationIgnored private let teams: TeamsInbox
     @ObservationIgnored private let machine: InboxMachine
 
     init(store: BoardStore = .shared, runs: RunController = .shared, sessions: AgentSessionStore = .shared,
-         held: HookServer.HeldRequests? = nil, hooks: HookServer = .shared, slack: SlackInbox = .shared, teams: TeamsInbox = .shared,
-         machine: InboxMachine = .shared) {
+         held: HookServer.HeldRequests? = nil, hooks: HookServer = .shared, machine: InboxMachine = .shared) {
         let held = held ?? hooks.held
         self.machine = machine
         self.store = store
         self.runs = runs
         self.held = held
-        self.slack = slack
-        self.teams = teams
         // A run's session starting, working, asking, ending: its ticket's state. Not its streamed words.
         sessions.watch(status: { [weak self] _, _ in self?.changed() }, closed: { [weak self] _ in self?.changed() })
     }
@@ -83,9 +75,7 @@ final class InboxNeeds {
         let f = Inbox.facts(board: b, runs: runs, held: held)
         // What the machine reads comes from it alone; this Mac's own stays (`InboxMachine.Reads`).
         let theirs = machine.items
-        let slackHere = slack.isSetUp && !(theirs != nil && machine.reads.slack)
-        let made = Snapshot(board: b, facts: f, items: Inbox.asks(board: b, facts: f),
-                            slack: slackHere ? slack.sections : nil, teams: teams.isSetUp ? teams.sections : nil, machine: theirs)
+        let made = Snapshot(board: b, facts: f, items: Inbox.asks(board: b, facts: f), machine: theirs)
         workings += 1
         cached = made
         return made
@@ -104,10 +94,6 @@ final class InboxNeeds {
             _ = store.clockTick
             _ = held.approvals
             _ = held.questions
-            _ = slack.isSetUp
-            _ = slack.sections
-            _ = teams.isSetUp
-            _ = teams.sections
             _ = machine.items
         } onChange: { [weak self] in
             // Observation calls this as the change begins, on the main actor where every input changes.

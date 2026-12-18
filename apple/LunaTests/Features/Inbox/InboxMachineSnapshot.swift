@@ -56,7 +56,7 @@ struct InboxMachineSnapshot {
         }
         return [t(40, "approve", "Claude control protocol", "choose ship", 130, overdue: true, actions: [TicketJSON.action("approve", confirm: "This merges the pull request.")]),
                 t(43, "failed", "Usage tracker", "lint failed 3 times on UsageTracker.swift", 240, together: false, seen: true),
-                InboxJSON.item("slack:T1:C1:1.2", kind: "slack", split: "reply", task: nil, title: "#incidents @mika", why: "beta.14 crashes on wake for two of us", since: ago(12), gate: nil, priority: "P0", overdue: true, actions: []),
+                InboxJSON.item("pr:acme/app#9", kind: "pr", split: "pr", task: nil, title: "acme/app#9 Fix the crash on wake", why: "beta.14 crashes on wake for two of us", since: ago(12), gate: nil, priority: "P0", overdue: true, actions: []),
                 t(48, "approve", "Board: fixed stages", "approve plan", 52),
                 InboxJSON.item("pr:acme/pandacode#212", kind: "pr", split: "pr", task: nil, title: "acme/pandacode#212 Warm agents keep their MCP host", why: "Review requested", since: ago(3 * 1440), gate: nil, actions: [], seen: ago(1)),
                 t(44, "review", "API key path", "answer questions", 60, together: false),
@@ -76,7 +76,7 @@ struct InboxMachineSnapshot {
         defer { nav.band = was.0; nav.inboxTab = was.1; nav.ritual = was.2; nav.inboxDigest = false; inbox.take(nil); inbox.readsNow = was.3 }
         let rig = MachineBoardRig(tickets: tickets)
         try await rig.live()
-        inbox.readsNow = { .init(tickets: true, github: true, slack: true) }
+        inbox.readsNow = { .init(tickets: true, github: true) }
         let source = FakeInboxSource(items)
         source.items.sort { ($0.since ?? .distantPast) < ($1.since ?? .distantPast) }
         source.digest = digest
@@ -156,7 +156,7 @@ struct InboxMachineSnapshot {
         try await with { rig, source in
             var s = InboxQueue.Sources(now: Date())
             let all = source.items
-            s.machine = all.filter { $0.kind != .slack }.map { item in
+            s.machine = all.map { item in
                 var card = InboxQueue.MachineCard(item: item)
                 if let id = item.taskId.flatMap(UUID.init(uuidString:)), let t = rig.store.task(id) {
                     card.ticket = InboxDeck.ticket(t, board: rig.store.board)
@@ -164,7 +164,6 @@ struct InboxMachineSnapshot {
                 }
                 return card
             }
-            s.messages = InboxDeck.machineMessages(all)
             let fixed = s
             deck.source = { now in var s = fixed; s.now = now; return s }
             state.setMode(.expanded)
@@ -220,25 +219,4 @@ struct InboxMachineSnapshot {
         }
     }
     #endif
-
-    /// Inbox → Teams (Teams stays Luna's own): Rafa's post with its replies, then the tab failing.
-    @Test func theTeamsTab() async throws {
-        let now = Date()
-        let teams = TeamsInbox.shared
-        defer {
-            teams.previewThreads = [:]
-            teams.signOut()
-            InboxTeamsPane.shared.pick(nil)
-        }
-        teams.adopt(TeamsTokens(access: "AT", refresh: "RT", expiresAt: now.addingTimeInterval(3600),
-                                scopes: TeamsSettings.baseScopes + ["ChannelMessage.Read.All"], tenantId: "TEN-1"),
-                    account: TeamsInboxTests.account)
-        teams.previewThreads = [TeamsStudy.postId: TeamsStudy.thread(now)]
-        teams.preview(state: .connected, signedIn: true, items: TeamsStudy.items(now), presence: TeamsPresence(availability: "Busy"),
-                      lastRead: now.addingTimeInterval(-40))
-        InboxTeamsPane.shared.pick(TeamsStudy.postId)
-        try await write("inbox-teams-tab", width: 1100, height: 640) { InboxTeamsView(board: Board(), onOpen: { _ in }).background(WindowChrome.raised) }
-        teams.preview(state: .failed("Microsoft refused the sign-in (401)."), signedIn: true, items: [], lastRead: now.addingTimeInterval(-3_600))
-        try await write("inbox-teams-tab-failed", width: 1100, height: 420) { InboxTeamsView(board: Board(), onOpen: { _ in }).background(WindowChrome.raised) }
-    }
 }

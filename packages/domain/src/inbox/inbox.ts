@@ -1,10 +1,10 @@
-// What needs a person, and why: rules the machine keeps for every client, with what waits beside the tickets: PRs, Slack,
+// What needs a person, and why: rules the machine keeps for every client, with what waits beside the tickets: PRs,
 // drafts, and what the machine itself waits for. Pure: no clock, no database, no model.
 //
 // On purpose:
 // - Stale counts from the last event of the ticket, not from `updated_at`, which any edit moves.
 // - A state that holds a stage or a gate (`awaiting_ship`, `reviewing_memory`) is in a split only while its gate is open, and a ship watch is idle.
-import { GateAuto, type DigestGroup, type InboxAction, type InboxCounts, type InboxItem, InboxSplit, type PrSplit, type PullRequest, RUN_OR_GATE, type SlackItem, type Task, isTerminal } from "@hardness/contracts";
+import { GateAuto, type DigestGroup, type InboxAction, type InboxCounts, type InboxItem, InboxSplit, type PrSplit, type PullRequest, RUN_OR_GATE, type Task, isTerminal } from "@hardness/contracts";
 
 /** A running stage nobody has heard from for this long reads as stale. */
 export const STALE_MS = 20 * 60_000;
@@ -53,14 +53,13 @@ export interface BaseFacts {
 export interface InboxFacts {
   tickets: TicketFacts[];
   prs: PullRequest[];
-  slack: SlackItem[];
   ticketDrafts: TicketDraftFacts[];
   complianceDrafts: ComplianceDraftFacts[];
   bases: BaseFacts[];
   mcp: Array<{ server: string; loggedIn: boolean }>;
 }
 
-export const noFacts = (): InboxFacts => ({ tickets: [], prs: [], slack: [], ticketDrafts: [], complianceDrafts: [], bases: [], mcp: [] });
+export const noFacts = (): InboxFacts => ({ tickets: [], prs: [], ticketDrafts: [], complianceDrafts: [], bases: [], mcp: [] });
 
 /** An item before a person's marks are laid over it. `episode` names what it stands at: a mark made on another one does not hold. */
 export type InboxEntry = Omit<InboxItem, "rev" | "seenAt" | "snoozedUntil" | "doneAt"> & { episode: string };
@@ -205,35 +204,6 @@ function prEntry(pr: PullRequest): InboxEntry | null {
   };
 }
 
-/** A Slack item that waits on you. */
-export const slackNeedsYou = (item: SlackItem): boolean => item.split === "needs_reply" || item.split === "decide";
-const channelLabel = ({ channel }: SlackItem): string => (channel.kind === "dm" ? "dm" : channel.kind === "mpim" ? "group dm" : `#${channel.name}`);
-
-/** Why a key is off for this item, as the machine would refuse it. */
-function slackActions(item: SlackItem): InboxAction[] {
-  const priority = item.triage?.priority ?? null;
-  const step = (edge: string) => (priority === null ? "not triaged yet" : priority === edge ? `already ${edge}` : null);
-  return [
-    action("reply", null),
-    action("done", item.split === "done" ? "already done" : null),
-    action("snooze", null),
-    action("ticket", item.linked.taskId !== null ? "already a ticket" : null),
-    action("nudge", item.split === "waiting_on_them" ? null : "only while waiting on them"),
-    action("raise_priority", step("P0")),
-    action("lower_priority", step("P3")),
-  ];
-}
-
-function slackEntry(item: SlackItem): InboxEntry | null {
-  if (!slackNeedsYou(item)) return null;
-  return {
-    key: `slack:${item.id}`, kind: "slack", taskId: item.linked.taskId, split: item.split === "decide" ? "decide" : "reply",
-    title: `${channelLabel(item)} @${item.author.name}`, why: item.triage?.summary || (item.text.split("\n")[0] ?? ""),
-    since: item.ts, overdue: item.overdue, priority: item.triage?.priority ?? null, gate: null, actions: slackActions(item),
-    episode: `${item.split}|${item.ts}`,
-  };
-}
-
 const OPEN_DRAFT: ReadonlySet<string> = new Set(["waiting", "edited"]);
 const DRAFT_ACTIONS = [allowed("approve"), allowed("edit"), allowed("ignore")];
 
@@ -263,7 +233,6 @@ export function inboxItems(facts: InboxFacts, now: Date, firstSeen: ReadonlyMap<
   const found: Array<Timed<InboxEntry>> = [
     ...facts.tickets.flatMap((t) => [ticketEntry(t, now), ...besideTicket(t)]),
     ...facts.prs.map(prEntry),
-    ...facts.slack.map(slackEntry),
     ...draftEntries(facts),
     ...machineEntries(facts),
   ].filter((entry) => entry !== null);

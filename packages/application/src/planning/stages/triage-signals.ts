@@ -72,7 +72,7 @@ const issueOf = (task: TaskRow, answers: NonNullable<IssueContext["answers"]>): 
   const source = task.source;
   // The source labels the card was taken in with: a `security` label must still knock the reading out to P0.
   const sourceLabels = source && (source.kind === "github" || source.kind === "github_alert" || source.kind === "incident" || source.kind === "jira") ? (source.labels ?? []) : [];
-  const ref = source && "url" in source ? source.url : source?.kind === "slack" ? source.permalink : undefined;
+  const ref = source && "url" in source ? source.url : undefined;
   return { title: task.title, description: task.description, labels: sourceLabels, ...(ref ? { source: ref } : {}), ...(answers.length > 0 ? { answers } : {}) };
 };
 

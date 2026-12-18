@@ -44,8 +44,7 @@ struct IntegrationTests {
 
     @Test func allKeychainKeysCoversTheIntegrationsPlusTheAuxiliaryItems() {
         let all = Set(Integration.allKeychainKeys)
-        #expect(all == ["vercel-token", "anthropic-api-key", "openai-api-key",
-                        "teams-access-token", "teams-refresh-token"])
+        #expect(all == ["vercel-token", "anthropic-api-key", "openai-api-key"])
     }
 
     // MARK: - Retired integrations
@@ -54,7 +53,8 @@ struct IntegrationTests {
     /// Keychains; nothing reads them any more, so they go.
     @Test func retiredIntegrationsLeaveNoSecretsBehind() {
         #expect(Set(Integration.retiredKeychainKeys) == ["n8n-api-key", "n8n-url", "calcom-api-key",
-                                                       "resend-api-key", "resend-from", "stripe-api-key", "notion-api-key"])
+                                                       "resend-api-key", "resend-from", "stripe-api-key", "notion-api-key",
+                                                       "teams-access-token", "teams-refresh-token"])
         #expect(Set(Integration.allKeychainKeys).isDisjoint(with: Integration.retiredKeychainKeys))
     }
 

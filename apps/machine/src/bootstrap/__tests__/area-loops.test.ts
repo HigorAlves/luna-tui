@@ -43,13 +43,13 @@ describe("startAreaLoops", () => {
   it("runs a gated loop only while its settings area is on, and none once stopped", async () => {
     const { log, loop } = recorder();
     const settings = await testSettings(["jira"]);
-    const running = await startAreaLoops([{ id: "x", loops: [{ ...loop("jira"), gate: "jira" as const }, { ...loop("slack"), gate: "slack" as const }] }], settings);
+    const running = await startAreaLoops([{ id: "x", loops: [{ ...loop("jira"), gate: "jira" as const }, { ...loop("tickets"), gate: "tickets" as const }] }], settings);
     expect(log.splice(0)).toEqual(["start jira"]);
-    await settings.patch("slack", 1, { enabled: true });
+    await settings.patch("tickets", 1, { enabled: true });
     await settings.patch("jira", 1, { enabled: false });
-    expect(log.splice(0)).toEqual(["start slack", "stop jira"]);
+    expect(log.splice(0)).toEqual(["start tickets", "stop jira"]);
     await running.stop();
     await settings.patch("jira", 2, { enabled: true });
-    expect(log).toEqual(["stop slack"]);
+    expect(log).toEqual(["stop tickets"]);
   });
 });

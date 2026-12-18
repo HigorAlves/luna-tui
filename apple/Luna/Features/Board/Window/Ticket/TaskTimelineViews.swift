@@ -15,7 +15,7 @@ enum TaskActorMark: Equatable {
     case harness(AgentKind)
     /// The Luna machine and its system lines: Luna's own icon.
     case luna
-    /// GitHub, Jira or Slack as the one who did it: its glyph on its brand tile, as Settings draws it.
+    /// GitHub or Jira as the one who did it: its glyph on its brand tile, as Settings draws it.
     case integration(SettingsPane)
     /// A person: their initials.
     case person
@@ -30,7 +30,6 @@ enum TaskActorMark: Equatable {
         switch name {
         case "github": return .integration(.machineGitHub)
         case "jira": return .integration(.machineJira)
-        case "slack": return .integration(.machineSlack)
         case "luna", "lunamachine": return .luna
         default: return actor.kind == .agent ? .agent : .luna
         }

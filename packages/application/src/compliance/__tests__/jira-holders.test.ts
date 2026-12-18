@@ -61,7 +61,7 @@ describe("the writers of approved pages", () => {
 
   it("comments a questionnaire's answers on the site it came from", async () => {
     const { sites, fakes } = siteSet({ [ACME]: { issues: [{ key: "SEC-1" }] }, [BETA]: { issues: [{ key: "SEC-1" }] } });
-    const writers = questionnaireWriters({ wiki: {} as never, sender: {} as never, jira: (site) => sites.resolve(site).jira, stateDir: dir });
+    const writers = questionnaireWriters({ wiki: {} as never, jira: (site) => sites.resolve(site).jira, stateDir: dir });
     await writers.jira_comment!({ ...draft, id: `questionnaire:jira:${BETA}/SEC-1`, text: "answers" }, { kind: "jira_comment", key: "SEC-1", site: BETA });
     expect(fakes[BETA]!.comments["SEC-1"]).toEqual(["answers"]);
     expect(fakes[ACME]!.comments["SEC-1"]).toBeUndefined();

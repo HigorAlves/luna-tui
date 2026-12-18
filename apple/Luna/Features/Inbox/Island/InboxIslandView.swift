@@ -36,7 +36,6 @@ struct InboxIslandView: View {
                 let at = deck.visit.position(entries)
                 NotchStoriesBar(segments: bar.segments, current: bar.current, fills: true)
                 NotchInboxCard(entry: current, deck: deck, place: .queue(index: at.index, count: at.count),
-                               rider: Self.rider(for: current, in: entries),
                                now: now)
                     .id(current.id)
                     .transition(.opacity)
@@ -61,13 +60,6 @@ struct InboxIslandView: View {
 
     /// The digest's strip, over a card that leaves it the room: never an approval's or a question's.
     nonisolated static func showsDigest(over current: InboxQueue.Entry?) -> Bool { current?.kind.blocksAnAgent != true }
-
-    /// The P0 message riding under a card: the oldest, under anything that
-    /// does not block an agent (an approval's or a question's card keeps its room).
-    nonisolated static func rider(for current: InboxQueue.Entry, in entries: [InboxQueue.Entry]) -> InboxQueue.Entry? {
-        guard current.kind != .message, !current.kind.blocksAnAgent else { return nil }
-        return entries.first { $0.kind == .message }
-    }
 }
 
 /// Inbox zero (.inboxZero), after the last answer: the bar full and green,

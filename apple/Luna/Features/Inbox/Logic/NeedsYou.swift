@@ -12,7 +12,7 @@ import Foundation
 /// whatever the notch snoozed left out. The rest
 /// is the board's Inbox (plans to approve, evidence, ships, a harness waiting,
 /// a failed or stale run), the pull requests that ask for your review or have
-/// a red check, and P0 messages in Slack and Teams.
+/// a red check.
 struct NeedsYou: Equatable, Sendable {
     var approvals = 0
     var questions = 0
@@ -22,8 +22,6 @@ struct NeedsYou: Equatable, Sendable {
     var reviews = 0
     /// Your pull requests with a failing check.
     var redChecks = 0
-    /// Slack's and Teams' P0 asks.
-    var p0Messages = 0
     /// Steps only you can do, agents' `needs_you` (Labs: Session tools).
     var steps = 0
     /// Working sessions gone quiet (`StallWatch`).
@@ -32,15 +30,14 @@ struct NeedsYou: Equatable, Sendable {
     /// What sessions propose (`ProposalDesk`).
     var proposals = 0
 
-    var count: Int { approvals + questions + board + reviews + redChecks + p0Messages + steps + quiet + proposals }
+    var count: Int { approvals + questions + board + reviews + redChecks + steps + quiet + proposals }
 
     /// Something blocks an agent: the only things the notch opens for unasked.
     var blocksAnAgent: Bool { approvals + questions > 0 }
 
-    /// A P0 message or a red check lights the rung —
-    /// never during focus, which keeps them in the count only.
+    /// A red check lights the rung — never during focus, which keeps it in the count only.
     func lit(focusing: Bool) -> Bool {
-        !focusing && (p0Messages > 0 || redChecks > 0)
+        !focusing && redChecks > 0
     }
 
     /// The header's words: "3 need you", "1 needs you"; nil for none.
@@ -59,7 +56,6 @@ extension NeedsYou {
                   board: kinds.filter { $0.group == 1 && $0 != .step && $0 != .quiet && $0 != .proposal }.count,
                   reviews: kinds.filter { $0 == .review }.count,
                   redChecks: kinds.filter { $0 == .checks }.count,
-                  p0Messages: kinds.filter { $0 == .message }.count,
                   steps: kinds.filter { $0 == .step }.count,
                   quiet: kinds.filter { $0 == .quiet }.count,
                   proposals: kinds.filter { $0 == .proposal }.count)

@@ -13,7 +13,6 @@ import type { InboxStore } from "@hardness/application/inbox";
 import type { Pipeline } from "@hardness/application/pipeline";
 import type { PullsPort } from "@hardness/application/github";
 import type { SlaClocks } from "@hardness/application/inbox";
-import type { SlackInboxPort } from "@hardness/application/slack";
 import type { TicketMachine } from "@hardness/application/tickets";
 import type { TicketFacts } from "@hardness/domain/inbox";
 import type { TaskRow } from "@hardness/domain/tasks";
@@ -27,7 +26,6 @@ export interface InboxAreaDeps {
   /** What a ticket can be asked: the board's own rules (`packages/domain/src/tasks/board-moves.ts` of the tickets area). */
   ticketActions(row: TaskRow, gate: TaskGate | null): InboxAction[];
   pulls?: Pick<PullsPort, "snapshot">;
-  slack?: Pick<SlackInboxPort, "snapshot">;
   tickets?: Pick<TicketMachine, "list">;
   compliance?: Pick<ComplianceDrafts, "list">;
   repoHealth?: () => Promise<RepoHealth[]>;
@@ -74,7 +72,6 @@ export function inboxReader(deps: InboxAreaDeps): InboxReader {
     },
     // Off and not polled yet are the same: not read, so the first poll is where it starts from.
     prs: async () => (deps.pulls?.snapshot.polledAt ? deps.pulls.snapshot.prs : null),
-    slack: async () => (deps.slack?.snapshot.polledAt ? { items: deps.slack.snapshot.items, quiet: deps.slack.snapshot.quiet } : null),
     async drafts() {
       const [tickets, compliance] = await Promise.all([deps.tickets?.list() ?? [], deps.compliance?.list() ?? []]);
       return {

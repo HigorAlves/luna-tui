@@ -38,8 +38,8 @@ struct FocusRecapCard: View {
             .font(.system(size: 11.5)).foregroundStyle(NotchInk.secondary)
             Spacer(minLength: 0)
             // The board's words when they fit; shorter on a narrower island, never a button dropped.
-            // The button counts what still waits for the Inbox, never one answered since or GitHub's lines.
-            let waiting = session.heldForInbox().count
+            // The button counts what still waits for the Inbox, never one answered since or a line.
+            let waiting = session.waitingHeld().count
             ViewThatFits(in: .horizontal) {
                 choices(more: "+10 m, I'm in the flow", held: "See the \(waiting) held ›", waiting: waiting)
                 choices(more: "+10 m", held: "See \(waiting) held ›", waiting: waiting)

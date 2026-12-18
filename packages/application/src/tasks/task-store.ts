@@ -190,7 +190,7 @@ export interface TaskStore {
   findTaskBySource(repo: string, number: number, kind?: "github" | "github_pr"): Promise<TaskRow | null>;
   /** Every task of this PR (`github_pr`) or issue that has not ended, newest first. */
   findOpenTasksBySource(repo: string, number: number, kind?: "github" | "github_pr"): Promise<TaskRow[]>;
-  /** The latest task linked to a Jira issue, by its `jira` column, its intake source or a notch task's `jiraKey`; with `site`, only one on that site or on one nothing says. */
+  /** The latest task linked to a Jira issue, by its `jira` column or its intake source; with `site`, only one on that site or on one nothing says. */
   findTaskByJiraKey(key: string, site?: string | null): Promise<TaskRow | null>;
   updateTask(id: string, patch: Partial<TaskRow>): Promise<void>;
   /** Deletes the task; its tombstone's sequence number comes back. */
@@ -234,7 +234,7 @@ export interface TaskStore {
   spendSinceUsd(since: Date): Promise<number>;
   /** What one repo's stage runs started since `since` have cost, in USD. */
   repoSpendSinceUsd(repoPath: string, since: Date): Promise<number>;
-  /** Cost by engine since then: stage runs, `POST /runs` calls and Slack triage runs; with `repo`, that repo's stage runs only. */
+  /** Cost by engine since then: stage runs, and `POST /runs` calls; with `repo`, that repo's stage runs only. */
   engineSpendSinceUsd(since: Date, repo?: string): Promise<Map<string, number>>;
   countStageRunAttempts(taskId: string, stage: TaskState): Promise<number>;
   insertStageRun(input: InsertStageRunInput): Promise<string>;

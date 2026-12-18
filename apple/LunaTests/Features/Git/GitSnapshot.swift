@@ -82,7 +82,7 @@ struct GitSnapshot {
         store.editProject(orc.id) { $0.hue = 1 }
         if let picked = snapshot.reviewRequests.first {
             let t = store.addTask(title: picked.title, column: BoardStage.verify.rawValue, project: p.id)
-            store.edit(t.id) { $0.number = 9; $0.externalRef = "github:\(picked.repository)#\(picked.number)" }
+            store.edit(t.id) { $0.number = 9 }
         }
     }
 

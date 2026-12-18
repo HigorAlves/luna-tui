@@ -12,10 +12,10 @@ import LunaCore
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct MachineCredentialsSnapshot {
     private let machine = FakeMachine()
-    private nonisolated static let acme = #"{"teamId":"T1","teamName":"Acme","userId":"U1","userName":"higor"}"#
+    private nonisolated static let acme = #"{"id":42,"login":"higor"}"#
 
     private func desk() -> CredentialDesk {
-        CredentialDesk(.slack) { [machine] in MachineClient(transport: machine, tokenPath: "/nowhere", token: { "t" }) }
+        CredentialDesk(.github) { [machine] in MachineClient(transport: machine, tokenPath: "/nowhere", token: { "t" }) }
     }
 
     private func draw(_ view: some View, _ name: String, width: CGFloat? = 500) throws {
@@ -32,18 +32,18 @@ struct MachineCredentialsSnapshot {
     }
 
     private func card(_ desk: CredentialDesk) -> some View {
-        MachineCredentialsCard(desk: desk, title: "Slack workspaces", symbol: "bubble.left", flash: { _ in })
+        MachineCredentialsCard(desk: desk, title: "GitHub accounts", symbol: "person", flash: { _ in })
     }
 
     @Test func cards() async throws {
-        machine.credentials(FakeMachine.credential("a", kind: .slack, identity: Self.acme),
-                            #"{"id":"env-slack","kind":"slack","set":true,"last4":"77c1","source":"env","host":"slack.com","identity":{"teamId":"T2","teamName":"Globex","userId":"U9","userName":"higor.alves"},"scopes":null,"updatedAt":null,"problem":{"code":"missing_scope","message":"Slack says the token lacks search:read"}}"#,
-                            FakeMachine.credential("b", kind: .slack, last4: nil))
+        machine.credentials(FakeMachine.credential("a", kind: .github, identity: Self.acme),
+                            #"{"id":"env-github","kind":"github","set":true,"last4":"77c1","source":"env","host":"github.com","identity":{"id":43,"login":"higor-work"},"scopes":null,"updatedAt":null,"problem":{"code":"missing_scope","message":"GitHub says the token lacks repo"}}"#,
+                            FakeMachine.credential("b", kind: .github, last4: nil))
         let d = desk()
         await d.load()
         try draw(card(d), "credentials")
 
-        machine.answer("POST /settings/credentials/a/test", 200, #"{"ok":false,"error":"unauthorized","message":"Slack refused the token (invalid_auth)"}"#)
+        machine.answer("POST /settings/credentials/a/test", 200, #"{"ok":false,"error":"unauthorized","message":"GitHub refused the token (Bad credentials)"}"#)
         await d.test("a")
         try draw(card(d), "credentials-failed")
         machine.answer("POST /settings/credentials/a/test", 200, #"{"ok":true,"identity":\#(Self.acme),"scopes":[],"expiresAt":null}"#)
@@ -59,7 +59,7 @@ struct MachineCredentialsSnapshot {
         let d = desk()
         await d.load()
         try draw(card(d), "credentials-empty")
-        try draw(MachineCredentialForm(kind: .slack, title: "Add a workspace", place: "the Luna machine on this Mac", verb: "Add", close: {}, send: { _ in }), "credentials-add", width: nil)
+        try draw(MachineCredentialForm(kind: .github, title: "Add an account", place: "the Luna machine on this Mac", verb: "Add", close: {}, send: { _ in }), "credentials-add", width: nil)
         try draw(MachineCredentialForm(kind: .jira, title: "Add a site", place: "the Luna machine at host.example", verb: "Add", close: {}, send: { _ in }), "credentials-add-jira", width: nil)
     }
 }

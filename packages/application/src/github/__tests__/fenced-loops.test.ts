@@ -9,7 +9,7 @@ import { GitHubIntake, intakeMemory } from "../intake.ts";
 import { PrWatch } from "../pr-watch.ts";
 import { GitHubPulls } from "../pulls.ts";
 import { RoutedGitHub, onePassOf } from "../routed-github.ts";
-import { ThreadReplies } from "@application/slack/threads.ts";
+import { ThreadReplies } from "@application/github/thread-replies.ts";
 
 const gate = () => {
   let open!: () => void;

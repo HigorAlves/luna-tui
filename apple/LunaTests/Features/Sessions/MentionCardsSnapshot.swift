@@ -6,8 +6,8 @@ import AppKit
 import LunaCore
 @testable import BuddyEngine
 
-/// Renders a prompt that mentioned a ticket, a pull request, a Jira issue and
-/// a Slack thread, with their cards under it, light and dark, to compare by eye.
+/// Renders a prompt that mentioned a ticket, a pull request, a Jira issue,
+/// with their cards under it, light and dark, to compare by eye.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test …`.
 @MainActor
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
@@ -18,7 +18,6 @@ struct MentionCardsSnapshot {
         let task = SessionMention(token: "LUNA-14", ref: .task(UUID()))
         let pull = SessionMention(token: "luna#29", ref: .pull("HigorAlves/luna#29"))
         let issue = SessionMention(token: "PLAT-412", ref: .jira("PLAT-412"))
-        let thread = SessionMention(token: "slack:incidents", ref: .slack("C1:1"))
         typealias M = MentionCardModel
         let cards: [MentionRef: MentionCardModel] = [
             task.ref: M(symbol: MentionSource.task.symbol, kicker: "LUNA-14 · Ticket · Luna", priority: .high,
@@ -33,16 +32,12 @@ struct MentionCardsSnapshot {
                         title: "Session redesign", excerpt: "redesign → main · by @mkato · Failing: test, lint",
                         facts: [.init(symbol: "exclamationmark.triangle", text: "Conflicts", tone: .alarm),
                                 .init(symbol: "text.bubble", text: "2 open threads", tone: .waiting)]),
-            thread.ref: M(symbol: MentionSource.slack.symbol, kicker: "#incidents · Slack",
-                          badges: [.init(text: "P0", tone: .alarm), .init(text: "Needs a reply", tone: .waiting)],
-                          title: "Mika Kato", excerpt: "Is the hook fix going out today? Support has three tickets about lost approvals.",
-                          facts: [.init(symbol: "arrowshape.turn.up.left", text: "4 replies")]),
         ]
-        let text = "Pick up @LUNA-14: the failing check on @luna#29 is the same bug as @PLAT-412. Mika asked in @slack:incidents."
+        let text = "Pick up @LUNA-14: the failing check on @luna#29 is the same bug as @PLAT-412."
         for (look, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             let view = VStack(alignment: .trailing, spacing: 8) {
-                PromptBubble(text: text, mentions: [task, pull, issue, thread])
-                MentionCards(mentions: [task, pull, issue, thread], resolve: { cards[$0] })
+                PromptBubble(text: text, mentions: [task, pull, issue])
+                MentionCards(mentions: [task, pull, issue], resolve: { cards[$0] })
                     .frame(maxWidth: 490, alignment: .trailing)
             }
             .padding(20)

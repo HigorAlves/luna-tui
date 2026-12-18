@@ -134,6 +134,18 @@ struct JiraWindowTests {
         #expect(window.detail == nil, "another pick lets it go")
     }
 
+    @Test func aPickThatCannotBeReadSaysWhy() async {
+        let (window, _) = make()
+        window.selected = "acme.atlassian.net/PLAT-9"
+        await window.loadDetail("acme.atlassian.net/PLAT-9")
+        #expect(window.detail == nil)
+        #expect(window.detailFailure?.id == "acme.atlassian.net/PLAT-9" && window.detailFailure?.words == "Jira has no issue PLAT-9", "said, not an empty space")
+        machine.issues["acme.atlassian.net/PLAT-412"] = F.issue("PLAT-412", "Whole", status: "Open", .new, type: "Task")
+        window.selected = "acme.atlassian.net/PLAT-412"
+        await window.loadDetail("acme.atlassian.net/PLAT-412")
+        #expect(window.detail?.summary == "Whole" && window.detailFailure == nil, "a pick that reads lets the last failure go")
+    }
+
     @Test func aCommentPostedReadsThePickAgain() async {
         let (window, _) = make()
         let id = "acme.atlassian.net/PLAT-412"

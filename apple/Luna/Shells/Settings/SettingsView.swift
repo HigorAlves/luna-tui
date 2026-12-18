@@ -27,7 +27,6 @@ struct SettingsView: View {
     #if !APPSTORE
     @Environment(MachineConnection.self) private var machine
     #endif
-    @Environment(TeamsInbox.self) private var teams
 
     /// Bindings into the state and into snapping, as `@Bindable` makes them for a stored property.
     private var bound: Bindable<IslandState> { Bindable(state) }
@@ -166,7 +165,6 @@ struct SettingsView: View {
         #if !APPSTORE
         case .machine:   machine.status == .live
         #endif
-        case .teams:     teams.state == .connected
         default:         false
         }
     }
@@ -226,9 +224,7 @@ struct SettingsView: View {
             integrationPane(pane)
         case .machine:
             MachinePane(flash: flash)
-        case .teams:
-            TeamsSettingsPane(flash: flash)
-        case .machineGitHub, .machineJira, .machineSlack, .projects, .machineTickets, .machineInbox, .budgets, .storage:
+        case .machineGitHub, .machineJira, .projects, .machineTickets, .machineInbox, .budgets, .storage:
             MachineGroupPane(pane: pane, state: machineGroup, flash: flash, open: { pane = $0 })
         }
     }

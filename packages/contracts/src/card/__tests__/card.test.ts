@@ -52,10 +52,10 @@ describe("the create_card entry contract", () => {
   it("takes sources, a reporter, hints, an origin machine and attachments", () => {
     const card = {
       title: "Fix it",
-      sources: [{ type: "slack", permalink: "https://x.slack.com/archives/C1/p1", threadId: "1.2" }, { type: "ticket", ticketId: "ABC-1" }],
+      sources: [{ type: "github", permalink: "https://github.com/acme/api/issues/1", threadId: "1.2" }, { type: "ticket", ticketId: "ABC-1" }],
       reporter: { id: "U1", channel: "C1", name: "Ana" },
       hints: { kind: "bug", size: "S", urgency: "high", risk: "low", confidence: 0.8 },
-      originMachine: "conversation",
+      originMachine: "backlog",
       attachments: [{ name: "shot.png", url: "https://x/shot.png" }],
     };
     expect(CreateCardInput.parse(card)).toEqual(card);
@@ -68,9 +68,9 @@ describe("the create_card entry contract", () => {
     expect(NewTaskInput.safeParse({ title: "t", reporter: { id: long(201) } }).success).toBe(false);
     expect(NewTaskInput.safeParse({ title: "t", reporter: { id: long(200) } }).success).toBe(true);
     expect(NewTaskInput.safeParse({ title: "t", hints: { kind: long(201) } }).success).toBe(false);
-    expect(NewTaskInput.safeParse({ title: "t", sources: [{ type: "slack", permalink: long(2001) }] }).success).toBe(false);
-    expect(NewTaskInput.safeParse({ title: "t", sources: Array.from({ length: 21 }, () => ({ type: "slack" })) }).success).toBe(false);
-    expect(NewTaskInput.safeParse({ title: "t", sources: Array.from({ length: 20 }, () => ({ type: "slack" })) }).success).toBe(true);
+    expect(NewTaskInput.safeParse({ title: "t", sources: [{ type: "github", permalink: long(2001) }] }).success).toBe(false);
+    expect(NewTaskInput.safeParse({ title: "t", sources: Array.from({ length: 21 }, () => ({ type: "github" })) }).success).toBe(false);
+    expect(NewTaskInput.safeParse({ title: "t", sources: Array.from({ length: 20 }, () => ({ type: "github" })) }).success).toBe(true);
     expect(NewTaskInput.safeParse({ title: "t", attachments: Array.from({ length: 21 }, () => ({ name: "a", url: "https://x/a" })) }).success).toBe(false);
     for (const url of ["file:///etc/passwd", "javascript:alert(1)", "data:text/html,x", "/etc/passwd"]) expect(NewTaskInput.safeParse({ title: "t", attachments: [{ name: "a", url }] }).success).toBe(false);
     expect(NewTaskInput.safeParse({ title: "t", attachments: [{ name: "a", url: "http://x/a" }] }).success).toBe(true);

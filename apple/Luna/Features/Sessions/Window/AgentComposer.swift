@@ -1030,9 +1030,9 @@ struct AgentComposer: View {
                                pr: session?.linkedPullRequest ?? task?.pullRequest?.url, folder: folder)
     }
 
-    /// A chip's words: a ticket's, pull request's or issue's title; a thread's token (its card's title is who wrote it).
+    /// A chip's words: a ticket's, pull request's or issue's title.
     nonisolated static func chipTitle(_ m: SessionMention, card: MentionCardModel?) -> String {
-        guard let card, m.ref.source != .slack, m.ref.source != .teams else { return SessionMentions.written(m.token) }
+        guard let card else { return SessionMentions.written(m.token) }
         return card.title
     }
 

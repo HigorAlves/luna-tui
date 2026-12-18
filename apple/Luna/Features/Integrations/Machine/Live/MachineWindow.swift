@@ -508,7 +508,6 @@ final class MachineWindow {
             if let target = MachineView.allCases.first(where: { $0.scope == scope }) { view = target; return nil }
             switch scope {
             case .inbox, .digest: nav.showInbox()
-            case .slack: nav.showInbox(tab: "slack")
             case .pulls: nav.showGit()
             default: return .init("That isn't here.")
             }

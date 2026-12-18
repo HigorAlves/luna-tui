@@ -257,9 +257,6 @@ targets:
           - Features/Sessions/AgentSessionStoreTests.swift
           - Features/Keys/KeyAudit.swift
           - Features/Buddy/BuddyRendering.swift
-          - Features/Integrations/Teams/TeamsClientTests.swift
-          - Features/Inbox/InboxTeamsTests.swift
-          - Features/Integrations/Teams/TeamsInboxTests.swift
           - Features/Speech/SpeakControllerTests.swift
           - Features/Git/GitInboxTests.swift
           - Features/Integrations/Jira/JiraInboxTests.swift

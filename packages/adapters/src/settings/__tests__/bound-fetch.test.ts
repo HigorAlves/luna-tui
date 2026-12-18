@@ -29,9 +29,9 @@ describe("boundFetch", () => {
 
   it("takes every host under a dotted rule, and not one that only ends alike", async () => {
     const { doFetch } = fake({});
-    const bound = boundFetch({ hosts: ["slack.com", ".slack.com"], fetch: doFetch });
-    await expect(bound("https://files.slack.com/x")).resolves.toBeInstanceOf(Response);
-    await expect(bound("https://evilslack.com/x")).rejects.toBeInstanceOf(HostNotAllowedError);
+    const bound = boundFetch({ hosts: ["example.com", ".example.com"], fetch: doFetch });
+    await expect(bound("https://files.example.com/x")).resolves.toBeInstanceOf(Response);
+    await expect(bound("https://evilexample.com/x")).rejects.toBeInstanceOf(HostNotAllowedError);
   });
 
   it.each([301, 302, 303, 307, 308])("does not follow a %i, to another host or to the same", async (status) => {
@@ -55,8 +55,8 @@ describe("boundFetch", () => {
   });
 
   it("answers the redirect itself when asked to, with nothing sent on", async () => {
-    const { calls, doFetch } = fake({ "https://slack.com/api/x": redirect("https://evil.com/") });
-    expect((await boundFetch({ hosts: ["slack.com"], redirects: "answer", fetch: doFetch })("https://slack.com/api/x", { method: "POST", headers: { Authorization: SECRET } })).status).toBe(302);
+    const { calls, doFetch } = fake({ "https://example.com/api/x": redirect("https://evil.com/") });
+    expect((await boundFetch({ hosts: ["example.com"], redirects: "answer", fetch: doFetch })("https://example.com/api/x", { method: "POST", headers: { Authorization: SECRET } })).status).toBe(302);
     expect(calls).toHaveLength(1);
   });
 

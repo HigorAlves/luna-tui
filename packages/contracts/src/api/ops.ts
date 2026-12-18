@@ -1,7 +1,6 @@
 // The floor and the jobs (RFC 0015, B7).
 import type { ApiError, EconomyMetrics, EngineInfo, EngineMetrics, Metrics, RepoHealth, RepoMetrics, Slots } from "./api.ts";
 import type { TaskState } from "../index.ts";
-import type { SlackMetrics } from "../slack/slack.ts";
 import { z } from "zod";
 
 /** A ticket on the floor: `repo` is `host/owner/name`, null when it has none or the checkout has no GitHub remote. */
@@ -25,7 +24,7 @@ export type FloorRepoMetrics = Omit<RepoMetrics, "repo"> & FloorRepoName;
 /** `GET /metrics` without its rows, which the floor gives apart. */
 export type FloorMetrics = Omit<Metrics, "repo" | "byRepo" | "byEngine" | "byFingerprint" | "economy">;
 
-export type FloorPart = "tickets" | "metrics" | "engines" | "repos" | "economy" | "slack";
+export type FloorPart = "tickets" | "metrics" | "engines" | "repos" | "economy";
 
 /** `GET /floor`. A part that could not be read is null (a list: empty) and named in `errors`; the rest stands. */
 export interface Floor {
@@ -45,8 +44,6 @@ export interface Floor {
   repos: FloorRepo[];
   /** Null with the economy off. */
   economy: EconomyMetrics | null;
-  /** How fast you answer; null without Slack. */
-  slack: { d7: SlackMetrics; d30: SlackMetrics } | null;
   errors: Array<{ part: FloorPart; message: string }>;
 }
 

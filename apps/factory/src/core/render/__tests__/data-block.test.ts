@@ -107,7 +107,7 @@ describe("the variables a template may use", () => {
   });
 
   it("name the ticket's description and the comments, a failing output and a plan's brief as blocks", () => {
-    for (const name of ["task.description", "context.jira.description", "context.jira.comments", "context.ci", "context.review", "context.threads", "plan.brief", "context.slack.items"]) expect(VARIABLES[name], name).toBe("block");
+    for (const name of ["task.description", "context.jira.description", "context.jira.comments", "context.ci", "context.review", "context.threads", "plan.brief", "context.ticketChat.message"]) expect(VARIABLES[name], name).toBe("block");
     expect(VARIABLES["task.branch"]).toBe("line");
     for (const name of ["agent", "attempt", "context.baseCommit"]) expect(VARIABLES[name], name).toBe("machine");
   });

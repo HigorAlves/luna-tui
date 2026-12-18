@@ -15,6 +15,8 @@ Local package. Luna's client for the Luna machine (luna's HTTP API): wire types,
 - `JiraMappingDesk.swift`
 - `Lenient.swift`
 - `MachineChange.swift`
+- `MachineDate.swift` — the backend's times, with or without a fraction
+- `MachineDate.swift` — the backend's times, with or without a fraction
 - `MachineClient+GitHub.swift`
 - `MachineClient+Inbox.swift`
 - `MachineClient+Jira.swift`
@@ -22,7 +24,6 @@ Local package. Luna's client for the Luna machine (luna's HTTP API): wire types,
 - `MachineClient+Planner.swift`
 - `MachineClient+Projects.swift`
 - `MachineClient+Settings.swift`
-- `MachineClient+Slack.swift`
 - `MachineClient+Tickets.swift`
 - `MachineClient.swift`
 - `MachineEndpoint.swift`
@@ -57,7 +58,6 @@ Local package. Luna's client for the Luna machine (luna's HTTP API): wire types,
 - `ServerSentEvents.swift`
 - `SessionProposal.swift`
 - `SettingsAreaDesk.swift`
-- `SlackWire.swift`
 - `StreamMessage.swift`
 - `TaskBook.swift`
 - `TaskFacts.swift`

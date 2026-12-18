@@ -91,14 +91,9 @@ struct IslandContainer: View {
     @Environment(SnapService.self) private var snap
     @Environment(FocusSession.self) private var focus
     @Environment(BoardStore.self) private var board
-    @Environment(SlackSay.self) private var slackSay
-    @Environment(TeamsSay.self) private var teamsSay
-    @Environment(SlackInbox.self) private var slack
-    @Environment(TeamsInbox.self) private var teams
     @Environment(InboxSay.self) private var inboxSay
     private var sources: RungSources {
-        RungSources(focus: focus, engine: pomodoro, board: board, slackSay: slackSay, teamsSay: teamsSay,
-                    slack: slack, teams: teams, inboxSay: inboxSay)
+        RungSources(focus: focus, engine: pomodoro, board: board, inboxSay: inboxSay)
     }
     /// The drop's sequence, which the canvas draws from until it has faded.
     private let upload: UploadSequenceEngine = .shared

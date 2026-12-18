@@ -7,7 +7,7 @@ import LunaDesign
 
 /// The notch's Inbox as one queue (docs/design/island/island-redesign.html,
 /// "Inbox"; NotchInbox and NotchDecisions 5, 9, 10): what blocks an agent
-/// first, then the board's, the pull requests and the P0 messages, each
+/// first, then the board's, the pull requests, each
 /// oldest first; `NeedsYou` counts exactly that queue; the words, buttons and
 /// keys are the board's; a visit keeps what was answered green and its place.
 struct InboxQueueTests {
@@ -39,8 +39,6 @@ struct InboxQueueTests {
                                             criteria: [BoardCheck(text: "Eight stages"), BoardCheck(text: "Approve is a click", done: true)],
                                             estimateMinutes: 180, canStart: true)
         s.reviews = [pr(212)]
-        s.messages = [InboxQueue.Message(source: .slack, itemId: "C1:1", author: "Mika", place: "#incidents",
-                                         text: "beta.14 crashes on wake", since: ago(720))]
         s.askers["codex-1"] = InboxQueue.Asker(who: "Codex in the assistant", project: "luna-notch")
         return s
     }
@@ -49,7 +47,7 @@ struct InboxQueueTests {
 
     @Test func whatBlocksAnAgentComesFirstThenEachGroupOldestFirst() {
         let es = InboxQueue.entries(sources())
-        #expect(es.map(\.kind) == [.question, .approval, .waiting, .review, .message],
+        #expect(es.map(\.kind) == [.question, .approval, .waiting, .review],
                 "the question is older than the approval; the board's held request is the queue's own")
         #expect(InboxQueue.firstBlocking(es)?.kind == .question)
     }
@@ -58,7 +56,7 @@ struct InboxQueueTests {
         let es = InboxQueue.entries(sources())
         let n = NeedsYou(entries: es)
         #expect(n.count == es.count)
-        #expect(n.approvals == 1 && n.questions == 1 && n.board == 1 && n.reviews == 1 && n.p0Messages == 1)
+        #expect(n.approvals == 1 && n.questions == 1 && n.board == 1 && n.reviews == 1)
         #expect(n.blocksAnAgent)
     }
 
@@ -104,7 +102,6 @@ struct InboxQueueTests {
         #expect(titles(.question, picks: 2) == ["Answer 2", "Skip"])
         #expect(titles(.waiting) == ["Reply…"])
         #expect(titles(.review) == ["Open in Git", "Snooze 1 h"], "no agent can take it: Open in Git is the primary")
-        #expect(titles(.message) == ["Reply to Mika", "Done", "Snooze 1 h"])
         var s = sources()
         s.agentReady = [pr(212).id]
         let ready = InboxQueue.entries(s).first { $0.kind == .review }!

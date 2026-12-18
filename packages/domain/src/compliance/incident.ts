@@ -40,9 +40,9 @@ const QUIET_RESOLVE_MS = 6 * 3_600_000;
 
 const RANK: Record<IncidentSeverity, number> = { critical: 4, high: 3, medium: 2, low: 1, unknown: 0 };
 const loud = (severity: IncidentSeverity) => severity === "critical" || severity === "high";
-/** A Datadog incident, a Jira incident and a Slack declaration are incidents on their own; Sentry issues and monitors are not. */
-const declares = (signal: IncidentSignal) => signal.source === "slack" || signal.source === "jira" || (signal.source === "datadog" && signal.id.startsWith("datadog:incident:"));
-/** The sources whose own state ends the incident: a Slack message has no state. */
+/** A Datadog incident and a Jira incident are incidents on their own; Sentry issues and monitors are not. */
+const declares = (signal: IncidentSignal) => signal.source === "jira" || (signal.source === "datadog" && signal.id.startsWith("datadog:incident:"));
+/** The sources whose own state ends the incident. */
 const stateful = (signal: IncidentSignal) => signal.source === "datadog" || signal.source === "jira";
 
 const entry = (at: string, source: string, text: string): TimelineEntry => {
@@ -81,14 +81,14 @@ function absorb(incident: Incident, signal: IncidentSignal): Incident {
 }
 
 /** Resolved by its own source signal (Datadog, Jira), or six quiet hours after its last signal update with every signal resolved
- *  (a Slack declaration has no state, and a Sentry issue is only listed while unresolved, so neither holds the incident open). */
+ *  (a Sentry issue is only listed while unresolved, so it does not hold the incident open). */
 function settle(incident: Incident, now: Date): Incident {
   if (incident.status === "resolved") return incident;
   const starter = incident.signals[0];
   let resolvedAt: string | null = null;
   if (starter && stateful(starter)) {
     if (starter.status === "resolved") resolvedAt = starter.updatedAt;
-  } else if (incident.signals.every((s) => s.status === "resolved" || s.source === "slack" || s.source === "sentry")) {
+  } else if (incident.signals.every((s) => s.status === "resolved" || s.source === "sentry")) {
     const last = incident.signals.map((s) => s.updatedAt).sort().at(-1)!;
     if (now.getTime() - Date.parse(last) >= QUIET_RESOLVE_MS) resolvedAt = last;
   }

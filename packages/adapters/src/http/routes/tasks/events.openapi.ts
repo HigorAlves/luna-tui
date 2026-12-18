@@ -6,7 +6,6 @@ import { errorResponses, expectSame, type Same } from "../../openapi/schemas.ts"
 import { TaskSchema } from "../../openapi/task.schema.ts";
 import { PrActivitySchema, PrSnapshotSchema } from "../github/github.openapi.ts";
 import { MetricsSchema } from "../ops/machine.openapi.ts";
-import { SlackSnapshotSchema } from "../slack/slack.openapi.ts";
 import { TaskEventSchema } from "./tasks.openapi.ts";
 
 export const BudgetAlertSchema = z
@@ -49,7 +48,6 @@ export const StreamMessageSchema = z
     z.object({ type: z.literal("github.prs"), snapshot: PrSnapshotSchema }),
     z.object({ type: z.literal("github.prs.all"), snapshot: PrSnapshotSchema }),
     z.object({ type: z.literal("github.activity"), activity: z.array(PrActivitySchema) }),
-    z.object({ type: z.literal("slack.items"), snapshot: SlackSnapshotSchema }),
     z.object({ type: z.literal("task.shipped"), shipped: TaskShippedSchema }),
     z.object({ type: z.literal("entity.updated"), entity: z.enum(ENTITY_NAMES), id: z.string(), seq: z.number().int(), value: z.record(z.string(), z.unknown()) }),
     z.object({ type: z.literal("entity.deleted"), entity: z.enum(ENTITY_NAMES), id: z.string(), seq: z.number().int() }),
@@ -58,7 +56,6 @@ export const StreamMessageSchema = z
     z.object({ type: z.literal("run.ended"), taskId: z.string(), runId: z.string(), stage: TaskState, status: z.enum(["passed", "failed", "paused", "aborted"]), outcome: z.string().nullable(), endedAt: z.string() }),
     z.object({ type: z.enum(["inbox.changed", "notices.changed", "floor.changed", "backlog.changed", "tickets.changed", "compliance.changed", "economy.changed", "repos.changed"]) }),
     z.object({ type: z.literal("jira.changed"), site: z.string() }),
-    z.object({ type: z.literal("slack.changed"), workspace: z.string() }),
     z.object({ type: z.literal("settings.changed"), area: z.string(), rev: z.number().int() }),
     z.object({ type: z.literal("credentials.changed"), id: z.string() }),
     z.object({ type: z.literal("budgets.changed"), scope: z.enum(["ticket", "project", "day", "repo"]), id: z.string() }),
@@ -75,7 +72,7 @@ export const eventsRoute = createRoute({
   tags: ["Events"],
   summary: "Live updates over Server-Sent Events",
   description:
-    "A `text/event-stream`. Each event's `event:` is the message type and its `data:` the message as JSON (`StreamMessage`): `task.updated` (task, seq), `task.deleted` (id, seq), `task.event`, `task.metrics`, `task.shipped`, `budget.alert`, `github.prs`, `github.prs.all`, `slack.items`; `entity.updated` and `entity.deleted` (planner entities, on the tasks' cursor), `run.started`, `run.ended`, and the `*.changed` invalidations (live only). " +
+    "A `text/event-stream`. Each event's `event:` is the message type and its `data:` the message as JSON (`StreamMessage`): `task.updated` (task, seq), `task.deleted` (id, seq), `task.event`, `task.metrics`, `task.shipped`, `budget.alert`, `github.prs`, `github.prs.all`; `entity.updated` and `entity.deleted` (planner entities, on the tasks' cursor), `run.started`, `run.ended`, and the `*.changed` invalidations (live only). " +
     "`reset` (seq, reason) comes before `ready` in place of the replay when `since` is older than what was pruned or ahead of the sequence: read everything again and go on from its `seq`. " +
     "`ready` (data `{}`) follows the replay, and `ping` (data `{}`) every 15 seconds keeps the connection alive. " +
     "`since` replays the task changes past that sequence number first, `source` keeps one source's tasks, `names` keeps the cards' diagram events of those names, `areas` keeps the messages of those areas.",

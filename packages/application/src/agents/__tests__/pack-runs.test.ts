@@ -8,25 +8,18 @@ import { ZodError } from "zod";
 
 import { type Credentials, CredentialWaitError, NoCredentialError } from "@application/shared/ports/credentials.ts";
 import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
-import { holdSlackText, withSlackText, withTask } from "@application/pipeline/task-scope.ts";
+import { withTask } from "@application/pipeline/task-scope.ts";
 import { MachinePolicySchema } from "@hardness/contracts";
 import { PolicyStore } from "@application/projects/policy.ts";
 import { type RunEnd, type RunStart, type Telemetry, noTelemetry } from "../telemetry.ts";
 import { EngineNotAllowedError, LOGIN_BUSY_WAIT_MS, NotOnDemandError, PACK_RUNS_DIR, type PackRunRecord, PackRuns, QueueFullError, ownCalls, RunAbortedError, RunCredentialBusyError, RunFailedError, RunNoCredentialError, RunOverBudgetError, RunRateLimitedError } from "../pack-runs.ts";
 
 const NOW = new Date("2026-11-02T12:00:00.000Z");
-const chat = {
-  source: "teams",
-  me: { id: "8f2c", name: "Higor" },
-  items: [
-    { id: "chat:19:a", place: "Rafa Souza", kind: "dm", author: "Rafa Souza", isBot: false, text: "approve the rollout?", flag: "urgent" },
-    { id: "post:t:c:m", place: "Platform › incidents", kind: "channel", author: "Azure DevOps", isBot: true, text: "build 4411 failed" },
-  ],
-};
-const verdict = (id: string) => ({ id, priority: "P1", category: "request", expectsReply: false, summary: "s", why: "w", draft: null, refs: [], deadline: null });
+const foreman = { question: "which cards wait on me?", history: [], board: { now: "2026-11-16T12:00:00.000Z", cards: [], packs: [] } };
+const answerOf = { reply: "Two cards wait on you.", actions: [] };
 
 const output = (over: Partial<StageOutput> = {}): StageOutput => ({
-  schema: 3, ok: true, outcome: "pass", summary: "", answer: { items: [verdict("chat:19:a"), verdict("post:t:c:m")] }, needsInput: null, requested: [], findings: [], artifacts: [], slices: { done: 0, total: 0 }, commit: null,
+  schema: 3, ok: true, outcome: "pass", summary: "", answer: answerOf, needsInput: null, requested: [], findings: [], artifacts: [], slices: { done: 0, total: 0 }, commit: null,
   usage: { turns: 1, costUsd: 0.0031, durationMs: 4200, model: "gpt-6-luna" }, error: null, rateLimited: false, resetsAt: null, ...over,
 });
 
@@ -64,7 +57,7 @@ function recordingTelemetry() {
     run: (start) => {
       const span = { start, events: [] as Array<{ name: string; payload?: Record<string, unknown> }>, end: null as RunEnd | null };
       spans.push(span);
-      return { event: (name, payload) => void span.events.push({ name, payload }), traceId: () => "t", holdsSlackText: () => {}, childEnv: () => ({ LMNR_SPAN_CONTEXT: "ctx-1" }), end: async (end) => void (span.end = end) };
+      return { event: (name, payload) => void span.events.push({ name, payload }), traceId: () => "t", childEnv: () => ({ LMNR_SPAN_CONTEXT: "ctx-1" }), end: async (end) => void (span.end = end) };
     },
   };
   return { telemetry, spans };
@@ -81,11 +74,11 @@ describe("PackRuns", () => {
   it("reports each call as one span: pack, engine and client at the start, the usage at the end, never the context nor the answer", async () => {
     const { telemetry, spans } = recordingTelemetry();
     const r = runs(fakeSandbox(output()), { telemetry });
-    await r.run({ pack: "chat_triage", context: { chat } }, "notch", undefined, { own: true });
+    await r.run({ pack: "foreman", context: { foreman } }, "notch", undefined, { own: true });
     expect(spans).toHaveLength(1);
-    expect(spans[0]!.start).toEqual({ kind: "pack", pack: "chat_triage", engine: "claude:haiku", client: "notch" });
+    expect(spans[0]!.start).toEqual({ kind: "pack", pack: "foreman", engine: "claude:haiku", client: "notch" });
     expect(spans[0]!.end).toMatchObject({ outcome: "pass", engine: "claude:haiku", model: "gpt-6-luna", turns: 1, costUsd: 0.0031, durationMs: 4200, error: null });
-    expect(spans[0]!.end!.transcriptPath).toMatch(/pack-runs[\\/]chat_triage-.*[\\/]transcript\.log$/);
+    expect(spans[0]!.end!.transcriptPath).toMatch(/pack-runs[\\/]foreman-.*[\\/]transcript\.log$/);
     expect(seen[0]!.extraEnv).toEqual({ LMNR_SPAN_CONTEXT: "ctx-1" });
     const flat = JSON.stringify([spans[0]!.start, spans[0]!.events, spans[0]!.end]);
     expect(flat).not.toContain("approve the rollout");
@@ -112,9 +105,9 @@ describe("PackRuns", () => {
     const telemetry: Telemetry = {
       ...noTelemetry(),
       mode: "host",
-      run: () => ({ event: () => {}, traceId: () => null, holdsSlackText: () => {}, childEnv: () => ({}), end: async (end) => void seenAtEnd.push(existsSync(end.transcriptPath!.replace(/transcript\.log$/, ""))) }),
+      run: () => ({ event: () => {}, traceId: () => null, childEnv: () => ({}), end: async (end) => void seenAtEnd.push(existsSync(end.transcriptPath!.replace(/transcript\.log$/, ""))) }),
     };
-    await runs(fakeSandbox(output()), { telemetry }).run({ pack: "chat_triage", context: { chat } }, null, undefined, { own: true });
+    await runs(fakeSandbox(output()), { telemetry }).run({ pack: "foreman", context: { foreman } }, null, undefined, { own: true });
     expect(seenAtEnd).toEqual([true]);
   });
 
@@ -124,22 +117,22 @@ describe("PackRuns", () => {
     const sandbox = fakeSandbox(output());
     const limited = fakeSandbox(output({ ok: false, rateLimited: true, resetsAt: 1_800_000_000, error: "usage limit" }));
     const r = runs((run) => (calls++ === 0 ? limited(run) : sandbox(run)), { telemetry });
-    await r.run({ pack: "chat_triage", context: { chat } }, null);
-    expect(spans.map((s) => s.start.engine)).toEqual(["claude:haiku", PACKS.chat_triage.engines.fallback![0]]);
+    await r.run({ pack: "foreman", context: { foreman } }, null);
+    expect(spans.map((s) => s.start.engine)).toEqual(["claude:haiku", PACKS.foreman.engines.fallback![0]]);
     expect(spans[0]!.events).toEqual([{ name: "rate_limited", payload: { resetsAt: new Date(1_800_000_000 * 1000).toISOString() } }]);
     expect(spans[0]!.end).toMatchObject({ outcome: "rate_limited" });
     expect(spans[1]!.events[0]).toMatchObject({ name: "engine", payload: { reason: "fallback after claude:haiku rate limit" } });
   });
 
-  it("runs chat_triage on the engine asked for over an empty /work, answers the validated answer and the usage, and keeps nothing on disk", async () => {
-    const result = await runs(fakeSandbox(output())).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, "notch");
-    expect(result).toEqual({ answer: { items: [verdict("chat:19:a"), verdict("post:t:c:m")] }, usage: { model: "gpt-6-luna", engine: "codex:luna", turns: 1, durationMs: 4200, costUsd: 0.0031 } });
+  it("runs foreman on the engine asked for over an empty /work, answers the validated answer and the usage, and keeps nothing on disk", async () => {
+    const result = await runs(fakeSandbox(output())).run({ pack: "foreman", engine: "codex:luna", context: { foreman } }, "notch");
+    expect(result).toEqual({ answer: answerOf, usage: { model: "gpt-6-luna", engine: "codex:luna", turns: 1, durationMs: 4200, costUsd: 0.0031 } });
     const run = seen[0]!;
     expect(run).toMatchObject({ image: "hardness-runner:dev", writable: false, gitDir: null, labels: { luna: "run" }, credential: { env: { TOKEN: "t" } } });
-    expect(run.name).toMatch(/^hardness-run-chat-triage-[0-9a-f-]{12}$/);
+    expect(run.name).toMatch(/^hardness-run-foreman-[0-9a-f-]{12}$/);
     expect(run.worktree).toBe(join(run.runDir, "work"));
     const input = StageInput.parse(run.input);
-    expect(input).toMatchObject({ pack: "chat_triage", engine: "codex:luna", task: { id: "chat-triage" }, context: { chat } });
+    expect(input).toMatchObject({ pack: "foreman", engine: "codex:luna", task: { id: "foreman" }, context: { foreman } });
     expect(held).toContain("work");
     expect(existsSync(run.runDir)).toBe(false);
     expect(run.runDir.startsWith(join(stateDir, "pack-runs") + "/")).toBe(true);
@@ -153,11 +146,11 @@ describe("PackRuns", () => {
     const guardJudge = { availableFor: async () => true, openRun: (runId: string) => (opened.push(runId), { review: async () => ({ verdict: "allow" as const, reason: "ok" }), close: () => {} }) };
     const entry = { id: 1, verdict: "flagged" as const, tool: "Bash", signals: [], reason: "secret sk-123", source: "factory" as const, judge: "none" as const };
     const policies = new PolicyStore({ warn: () => {}, machinePolicy: MachinePolicySchema.parse({ guard: { trusted: "log", untrusted: "block", block_severity: "high" } }) });
-    await runs(fakeSandbox(output()), { guardJudge, policies, readGuardCalls: async () => ({ entries: [entry], skipped: 0, truncated: false }), log: (line) => void lines.push(line) }).run({ pack: "chat_triage", context: { chat } }, "notch");
+    await runs(fakeSandbox(output()), { guardJudge, policies, readGuardCalls: async () => ({ entries: [entry], skipped: 0, truncated: false }), log: (line) => void lines.push(line) }).run({ pack: "foreman", context: { foreman } }, "notch");
     expect(StageInput.parse(seen[0]!.input).context.guard).toMatchObject({ trust: "untrusted", mode: "block", judge: true, answers: "/guard-answers" });
     expect(seen[0]!.guardAnswers).toBeDefined();
     expect(opened).toHaveLength(1);
-    expect(lines.filter((l) => l.includes("guard"))).toEqual(["run: chat_triage guard: 1 call(s) logged, 0 blocked"]);
+    expect(lines.filter((l) => l.includes("guard"))).toEqual(["run: foreman guard: 1 call(s) logged, 0 blocked"]);
   });
 
   const ticketChat = { repo: { name: "luna", path: "/work/luna" }, message: "plan it", history: [], notes: "", draft: null };
@@ -176,7 +169,6 @@ describe("PackRuns", () => {
     expect(seen[0]!.writable).toBe(false);
     expect(existsSync(seen[0]!.runDir)).toBe(false);
     seen.length = 0;
-    const foreman = { question: "q", history: [], board: { now: "2026-11-16T12:00:00.000Z", cards: [], packs: [] } };
     await expect(runs(fakeSandbox(output()), { copyRepo }).run({ pack: "foreman", context: { foreman } }, "board", undefined, { readRepo: "/work/luna" })).rejects.toThrow(/read/);
     expect(seen).toEqual([]);
   });
@@ -198,7 +190,7 @@ describe("PackRuns", () => {
     it("takes no shared place: two shared calls running and a chat call still runs", async () => {
       const { gates, sandbox } = gated(byPack);
       const r = runs(sandbox, { max: 2, queue: 0, copyRepo });
-      const shared = [1, 2].map(() => r.run({ pack: "chat_triage", context: { chat } }, null));
+      const shared = [1, 2].map(() => r.run({ pack: "foreman", context: { foreman } }, null));
       await expect.poll(() => gates.length).toBe(2);
       const chatRun = chatCall(r);
       await expect.poll(() => gates.length).toBe(3);
@@ -212,7 +204,7 @@ describe("PackRuns", () => {
       const r = runs(sandbox, { max: 2, queue: 0, copyRepo });
       const chatRun = chatCall(r);
       await expect.poll(() => gates.length).toBe(1);
-      const shared = [1, 2].map(() => r.run({ pack: "chat_triage", context: { chat } }, null));
+      const shared = [1, 2].map(() => r.run({ pack: "foreman", context: { foreman } }, null));
       await expect.poll(() => gates.length).toBe(3);
       while (gates.length > 0) gates.shift()!();
       await Promise.all([chatRun, ...shared]);
@@ -280,18 +272,18 @@ describe("PackRuns", () => {
   });
 
   it("records each run without its context or answer: pack, engine, model, client, outcome, turns, duration, cost and times", async () => {
-    await runs(fakeSandbox(output())).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, "notch");
-    expect(records).toEqual([{ pack: "chat_triage", engine: "codex:luna", model: "gpt-6-luna", client: "notch", ok: true, error: null, turns: 1, durationMs: 4200, costUsd: 0.0031, startedAt: NOW.toISOString(), endedAt: NOW.toISOString() }]);
+    await runs(fakeSandbox(output())).run({ pack: "foreman", engine: "codex:luna", context: { foreman } }, "notch");
+    expect(records).toEqual([{ pack: "foreman", engine: "codex:luna", model: "gpt-6-luna", client: "notch", ok: true, error: null, turns: 1, durationMs: 4200, costUsd: 0.0031, startedAt: NOW.toISOString(), endedAt: NOW.toISOString() }]);
     expect(JSON.stringify(records)).not.toContain("approve the rollout");
     // A runner that names its run record: the runtime, pinned model, SDK version and fingerprint ride along.
     const run = { runtime: "eve", engine: "codex:luna", modelId: "gpt-6-luna-fast", sdk: { name: "eve", version: "1.0.0" }, fingerprint: "e".repeat(64) };
-    await runs(fakeSandbox(output({ run }))).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, "notch");
+    await runs(fakeSandbox(output({ run }))).run({ pack: "foreman", engine: "codex:luna", context: { foreman } }, "notch");
     expect(records[1]).toMatchObject({ runtime: "eve", modelId: "gpt-6-luna-fast", sdkVersion: "1.0.0", fingerprint: run.fingerprint });
   });
 
   it("records the card a call names, and none for a call without one", async () => {
-    await runs(fakeSandbox(output())).run({ pack: "chat_triage", engine: "codex:luna", context: { chat }, taskId: "card-3" }, "verify");
-    await runs(fakeSandbox(output())).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, "notch");
+    await runs(fakeSandbox(output())).run({ pack: "foreman", engine: "codex:luna", context: { foreman }, taskId: "card-3" }, "verify");
+    await runs(fakeSandbox(output())).run({ pack: "foreman", engine: "codex:luna", context: { foreman } }, "notch");
     expect(records[0]).toMatchObject({ taskId: "card-3" });
     expect(records[1]!.taskId ?? null).toBeNull();
   });
@@ -317,7 +309,7 @@ describe("PackRuns", () => {
   });
 
   it("runs the pack's default engine when none is asked for, and triage_signals and jira_intake with their own contexts", async () => {
-    await runs(fakeSandbox(output())).run({ pack: "chat_triage", context: { chat } }, null);
+    await runs(fakeSandbox(output())).run({ pack: "foreman", context: { foreman } }, null);
     expect(StageInput.parse(seen[0]!.input).engine).toBe("claude:haiku");
     const labels = { kind: { choice: "bug", confidence: 0.9 }, type_of_work: { choice: "frontend", confidence: 0.8 }, ready: { value: true, p: 0.9 }, size: { choice: "S", confidence: 0.7 }, who: { score: 1, confidence: 0.8 }, what: { score: 1, confidence: 0.8 }, impact: { score: 1, confidence: 0.8 }, time: { score: 1, confidence: 0.8 }, demand: { score: 0, confidence: 0.8 }, risk_prelim: { choice: "low", confidence: 0.8 }, archive: { value: false, p: 0.05 }, archive_reason: { choice: "none", confidence: 0.9 } };
     const classified = await runs(fakeSandbox(output({ answer: labels }))).run({ pack: "triage_signals", context: { issue: { title: "Board crashes on resize", description: "It panics." } } }, "notch");
@@ -333,27 +325,27 @@ describe("PackRuns", () => {
     const r = runs(fakeSandbox(output()));
     await expect(r.run({ pack: "triage", context: {} }, null)).rejects.toThrow(NotOnDemandError);
     await expect(r.run({ pack: "eval_judge", context: { eval: {} } }, null)).rejects.toThrow(NotOnDemandError);
-    await expect(r.run({ pack: "chat_triage", engine: "claude:opus", context: { chat } }, null)).rejects.toThrow(EngineNotAllowedError);
-    await expect(r.run({ pack: "chat_triage", context: { issue: { title: "t", description: "d" } } }, null)).rejects.toThrow(ZodError);
-    await expect(r.run({ pack: "chat_triage", context: { chat: { ...chat, items: [] } } }, null)).rejects.toThrow(ZodError);
+    await expect(r.run({ pack: "foreman", engine: "claude:opus", context: { foreman } }, null)).rejects.toThrow(EngineNotAllowedError);
+    await expect(r.run({ pack: "foreman", context: { issue: { title: "t", description: "d" } } }, null)).rejects.toThrow(ZodError);
+    await expect(r.run({ pack: "foreman", context: { foreman: { ...foreman, question: "" } } }, null)).rejects.toThrow(ZodError);
     expect(seen).toEqual([]);
     expect(records).toEqual([]);
   });
 
   it("says no_credential without running or recording when the engine's credential is missing", async () => {
     const r = runs(fakeSandbox(output()), { credentials: credentials(["codex:luna"]) });
-    await expect(r.run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, null)).rejects.toThrow(new RunNoCredentialError("codex:luna: no Codex login: run codex login"));
+    await expect(r.run({ pack: "foreman", engine: "codex:luna", context: { foreman } }, null)).rejects.toThrow(new RunNoCredentialError("codex:luna: no Codex login: run codex login"));
     const gone = runs(fakeSandbox(output()), { credentials: { ...credentials(), prepare: () => Promise.reject(new NoCredentialError("gone")) } });
-    await expect(gone.run({ pack: "chat_triage", context: { chat } }, null)).rejects.toThrow(RunNoCredentialError);
+    await expect(gone.run({ pack: "foreman", context: { foreman } }, null)).rejects.toThrow(RunNoCredentialError);
     expect(seen).toEqual([]);
     expect(records).toEqual([]);
   });
 
   it("fails with the run's error when it gave no valid answer, and with when it resets on a usage limit; both recorded, neither kept on disk", async () => {
-    await expect(runs(fakeSandbox(output({ ok: false, outcome: "fail", answer: null, error: "no structured output" }))).run({ pack: "chat_triage", context: { chat } }, null)).rejects.toThrow(new RunFailedError("no structured output"));
-    await expect(runs(fakeSandbox(output({ answer: { items: [{ ...verdict("x"), summary: "s".repeat(91) }] } }))).run({ pack: "chat_triage", context: { chat } }, null)).rejects.toThrow(/^the answer did not match the schema: items\.0\.summary/);
-    await expect(runs(fakeSandbox(null, { exitCode: 1 })).run({ pack: "chat_triage", context: { chat } }, null)).rejects.toThrow("the container left no result (exit code 1)");
-    const limited = await runs(fakeSandbox(output({ ok: false, outcome: "fail", answer: null, error: "usage limit", rateLimited: true, resetsAt: 1_793_620_800 }))).run({ pack: "chat_triage", context: { chat } }, null).catch((e: unknown) => e);
+    await expect(runs(fakeSandbox(output({ ok: false, outcome: "fail", answer: null, error: "no structured output" }))).run({ pack: "foreman", context: { foreman } }, null)).rejects.toThrow(new RunFailedError("no structured output"));
+    await expect(runs(fakeSandbox(output({ answer: { reply: "r".repeat(1201), actions: [] } }))).run({ pack: "foreman", context: { foreman } }, null)).rejects.toThrow(/^the answer did not match the schema: reply/);
+    await expect(runs(fakeSandbox(null, { exitCode: 1 })).run({ pack: "foreman", context: { foreman } }, null)).rejects.toThrow("the container left no result (exit code 1)");
+    const limited = await runs(fakeSandbox(output({ ok: false, outcome: "fail", answer: null, error: "usage limit", rateLimited: true, resetsAt: 1_793_620_800 }))).run({ pack: "foreman", context: { foreman } }, null).catch((e: unknown) => e);
     expect(limited).toBeInstanceOf(RunRateLimitedError);
     expect((limited as RunRateLimitedError).resetsAt).toBe(new Date(1_793_620_800_000).toISOString());
     // The limit on claude:haiku moved the call to codex:luna, its fallback, which hit one too.
@@ -370,8 +362,8 @@ describe("PackRuns", () => {
 
   it("tells the engine caps about a call with a cost, with no task nor repo", async () => {
     const calls: unknown[] = [];
-    await runs(fakeSandbox(output()), { engineBudgets: { afterRun: async (engine, run) => void calls.push([engine, run]) } }).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, null);
-    await runs(fakeSandbox(output({ usage: { turns: 1, costUsd: null, durationMs: 1, model: "m" } })), { engineBudgets: { afterRun: async (engine, run) => void calls.push([engine, run]) } }).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, null);
+    await runs(fakeSandbox(output()), { engineBudgets: { afterRun: async (engine, run) => void calls.push([engine, run]) } }).run({ pack: "foreman", engine: "codex:luna", context: { foreman } }, null);
+    await runs(fakeSandbox(output({ usage: { turns: 1, costUsd: null, durationMs: 1, model: "m" } })), { engineBudgets: { afterRun: async (engine, run) => void calls.push([engine, run]) } }).run({ pack: "foreman", engine: "codex:luna", context: { foreman } }, null);
     expect(calls).toEqual([["codex:luna", { taskId: null, repo: null }]]);
   });
 
@@ -417,22 +409,22 @@ describe("PackRuns", () => {
     };
 
     it("runs the call again on the pack's next fallback engine, which answers, and records both runs", async () => {
-      const result = await runs(limitedOn(["codex:luna"])).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, "notch");
+      const result = await runs(limitedOn(["codex:luna"])).run({ pack: "foreman", engine: "codex:luna", context: { foreman } }, "notch");
       expect(result.usage).toMatchObject({ engine: "claude:haiku", model: resolveEngine("claude:haiku").modelId });
       expect(seen.map((run) => StageInput.parse(run.input).engine)).toEqual(["codex:luna", "claude:haiku"]);
       expect(records.map((r) => [r.engine, r.ok])).toEqual([["codex:luna", false], ["claude:haiku", true]]);
     });
 
     it("answers rate_limited once every fallback has hit its limit too", async () => {
-      await expect(runs(limitedOn(["codex:luna", "claude:haiku"])).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, null)).rejects.toBeInstanceOf(RunRateLimitedError);
+      await expect(runs(limitedOn(["codex:luna", "claude:haiku"])).run({ pack: "foreman", engine: "codex:luna", context: { foreman } }, null)).rejects.toBeInstanceOf(RunRateLimitedError);
       expect(seen).toHaveLength(2);
     });
 
     it("skips a fallback whose credential is missing, or whose window the pipeline holds", async () => {
-      await expect(runs(limitedOn(["codex:luna"]), { credentials: credentials(["claude:haiku", "claude:sonnet"]) }).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, null)).rejects.toBeInstanceOf(RunRateLimitedError);
+      await expect(runs(limitedOn(["codex:luna"]), { credentials: credentials(["claude:haiku", "claude:sonnet"]) }).run({ pack: "foreman", engine: "codex:luna", context: { foreman } }, null)).rejects.toBeInstanceOf(RunRateLimitedError);
       expect(seen).toHaveLength(1);
       seen = [];
-      await expect(runs(limitedOn(["codex:luna"]), { latched: () => ["claude"] }).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, null)).rejects.toBeInstanceOf(RunRateLimitedError);
+      await expect(runs(limitedOn(["codex:luna"]), { latched: () => ["claude"] }).run({ pack: "foreman", engine: "codex:luna", context: { foreman } }, null)).rejects.toBeInstanceOf(RunRateLimitedError);
       expect(seen).toHaveLength(1);
     });
 
@@ -470,7 +462,7 @@ describe("PackRuns", () => {
       return fakeSandbox(output())(run);
     };
     const r = runs(slow, { max: 2 });
-    const calls = [1, 2, 3].map(() => r.run({ pack: "chat_triage", context: { chat } }, null));
+    const calls = [1, 2, 3].map(() => r.run({ pack: "foreman", context: { foreman } }, null));
     await expect.poll(() => gates.length).toBe(2);
     gates.shift()!();
     await expect.poll(() => gates.length).toBe(2);
@@ -482,7 +474,7 @@ describe("PackRuns", () => {
   });
 
   it("clears the pack run folders a crash left behind, and never a stage run's folder nor its evidence", async () => {
-    mkdirSync(join(stateDir, PACK_RUNS_DIR, "chat_triage-x", "in"), { recursive: true });
+    mkdirSync(join(stateDir, PACK_RUNS_DIR, "foreman-x", "in"), { recursive: true });
     const qa = join(stateDir, "runs", "42", "files", "qa");
     mkdirSync(qa, { recursive: true });
     writeFileSync(join(qa, "shot.png"), "png");
@@ -506,10 +498,10 @@ describe("PackRuns", () => {
   it("bounds the waiting list: past it a call is refused at once with queue_full, nothing run nor recorded", async () => {
     const { gates, sandbox } = gated();
     const r = runs(sandbox, { max: 1, queue: 1 });
-    const first = r.run({ pack: "chat_triage", context: { chat } }, null);
+    const first = r.run({ pack: "foreman", context: { foreman } }, null);
     await expect.poll(() => gates.length).toBe(1);
-    const second = r.run({ pack: "chat_triage", context: { chat } }, null);
-    await expect(r.run({ pack: "chat_triage", context: { chat } }, null)).rejects.toThrow(QueueFullError);
+    const second = r.run({ pack: "foreman", context: { foreman } }, null);
+    await expect(r.run({ pack: "foreman", context: { foreman } }, null)).rejects.toThrow(QueueFullError);
     gates.shift()!();
     await expect.poll(() => gates.length).toBe(1);
     gates.shift()!();
@@ -521,11 +513,11 @@ describe("PackRuns", () => {
   it("drops a waiting call whose client left before it ran, and the next one takes the place", async () => {
     const { gates, sandbox } = gated();
     const r = runs(sandbox, { max: 1 });
-    const first = r.run({ pack: "chat_triage", context: { chat } }, null);
+    const first = r.run({ pack: "foreman", context: { foreman } }, null);
     await expect.poll(() => gates.length).toBe(1);
     const left = new AbortController();
-    const dropped = r.run({ pack: "chat_triage", context: { chat } }, null, left.signal).catch((e: unknown) => e);
-    const third = r.run({ pack: "chat_triage", context: { chat } }, null);
+    const dropped = r.run({ pack: "foreman", context: { foreman } }, null, left.signal).catch((e: unknown) => e);
+    const third = r.run({ pack: "foreman", context: { foreman } }, null);
     left.abort();
     expect(await dropped).toBeInstanceOf(RunAbortedError);
     gates.shift()!();
@@ -537,7 +529,7 @@ describe("PackRuns", () => {
     // A signal already aborted never waits nor runs.
     const gone = new AbortController();
     gone.abort();
-    await expect(r.run({ pack: "chat_triage", context: { chat } }, null, gone.signal)).rejects.toThrow(RunAbortedError);
+    await expect(r.run({ pack: "foreman", context: { foreman } }, null, gone.signal)).rejects.toThrow(RunAbortedError);
     expect(seen).toHaveLength(2);
   });
 
@@ -548,7 +540,7 @@ describe("PackRuns", () => {
       await new Promise<void>((resolve) => run.signal!.addEventListener("abort", () => resolve()));
       return { exitCode: 137, timedOut: false, aborted: true, transcriptPath: "" };
     };
-    const call = runs(sandbox).run({ pack: "chat_triage", context: { chat } }, "notch", left.signal).catch((e: unknown) => e);
+    const call = runs(sandbox).run({ pack: "foreman", context: { foreman } }, "notch", left.signal).catch((e: unknown) => e);
     await expect.poll(() => seen.length).toBe(1);
     left.abort();
     expect(await call).toBeInstanceOf(RunAbortedError);
@@ -558,11 +550,11 @@ describe("PackRuns", () => {
 
   it("refuses a call while the day's spend is at its ceiling, before running anything; runs under it or with no ceiling", async () => {
     const over = runs(fakeSandbox(output()), { budget: { dailyUsd: 5, spentTodayUsd: async () => 5.01 } });
-    await expect(over.run({ pack: "chat_triage", context: { chat } }, null)).rejects.toThrow(new RunOverBudgetError("budget: $5.01 spent today of $5.00"));
+    await expect(over.run({ pack: "foreman", context: { foreman } }, null)).rejects.toThrow(new RunOverBudgetError("budget: $5.01 spent today of $5.00"));
     expect(seen).toEqual([]);
     expect(records).toEqual([]);
-    await runs(fakeSandbox(output()), { budget: { dailyUsd: 5, spentTodayUsd: async () => 4.99 } }).run({ pack: "chat_triage", context: { chat } }, null);
-    await runs(fakeSandbox(output()), { budget: { dailyUsd: null, spentTodayUsd: async () => 999 } }).run({ pack: "chat_triage", context: { chat } }, null);
+    await runs(fakeSandbox(output()), { budget: { dailyUsd: 5, spentTodayUsd: async () => 4.99 } }).run({ pack: "foreman", context: { foreman } }, null);
+    await runs(fakeSandbox(output()), { budget: { dailyUsd: null, spentTodayUsd: async () => 999 } }).run({ pack: "foreman", context: { foreman } }, null);
     expect(seen).toHaveLength(2);
   });
 });
@@ -596,7 +588,7 @@ describe("decision records", () => {
   it("appends nothing for an agent pack, and nothing for a decision run that gave no valid answer", async () => {
     const appended: unknown[] = [];
     const decisions = { append: async (record: DecisionRecord) => void appended.push(record) };
-    await runs(fakeSandbox(output()), { decisions }).run({ pack: "chat_triage", context: { chat } }, "notch");
+    await runs(fakeSandbox(output()), { decisions }).run({ pack: "foreman", context: { foreman } }, "notch");
     await expect(runs(fakeSandbox(output({ answer: { worth: { value: "yes" } } })), { decisions }).run({ pack: "worth_learning", engine: "claude:haiku", context: { ship: retro } }, "ship")).rejects.toThrow(RunFailedError);
     expect(appended).toEqual([]);
   });
@@ -618,7 +610,7 @@ describe("decision records", () => {
     expect(spans[1]!.end).not.toHaveProperty("output");
   });
 
-  it("gives the span the stored context: secrets redacted, email and phone masked, and a private conversation as a mark only", async () => {
+  it("gives the span the stored context: secrets redacted, and email and phone masked", async () => {
     const token = ["gh", "p_"].join("") + "c".repeat(36);
     const { telemetry, spans } = recordingTelemetry();
     const slots = Object.fromEntries(Object.keys(PACKS.intake_dedup.questions).map((slot) => [slot, { choice: "different", confidence: 0.9 }]));
@@ -628,63 +620,14 @@ describe("decision records", () => {
     expect(flat).not.toContain(token);
     expect(flat).not.toContain("bob@example.com");
     expect(flat).toContain("[email]");
-    const answers = { related: { choice: "none", confidence: 0.9 }, new_work: { value: true, p: 0.9 } };
-    const priv = recordingTelemetry();
-    const conversation = { channel: "leadership", private: true, thread: ["marta: fire Bob on friday"], latest: "fire Bob", author: { profile: "member", title: null }, candidates: [] };
-    await runs(fakeSandbox(output({ answer: answers })), { telemetry: priv.telemetry }).run({ pack: "conversation_relation", context: { conversation } }, "intake", undefined, { own: true });
-    expect(priv.spans[0]!.end!.input).toEqual({ private: true });
-    expect(priv.spans[0]!.end).toMatchObject({ output: { answer: answers } });
-    expect(JSON.stringify(priv.spans[0]!.end)).not.toContain("Bob");
   });
 
   describe("what a span may carry from the transcript", () => {
-    const conversation = { channel: "leadership", private: true, thread: ["marta: fire Bob on friday"], latest: "fire Bob on friday", author: { profile: "member", title: null }, candidates: [] };
-    const relation = { related: { choice: "none", confidence: 0.9 }, new_work: { value: true, p: 0.9 } };
     const host = (): { telemetry: Telemetry; ends: RunEnd[] } => {
       const ends: RunEnd[] = [];
-      const telemetry: Telemetry = { ...noTelemetry(), mode: "host", run: () => ({ event: () => {}, traceId: () => null, holdsSlackText: () => {}, childEnv: () => ({}), end: async (end) => void ends.push(end) }) };
+      const telemetry: Telemetry = { ...noTelemetry(), mode: "host", run: () => ({ event: () => {}, traceId: () => null, childEnv: () => ({}), end: async (end) => void ends.push(end) }) };
       return { telemetry, ends };
     };
-
-    it.each([
-      ["a conversation, private or not", { pack: "conversation_relation" as const, context: { conversation: { ...conversation, private: false } } }, relation],
-      ["a batch of messages", { pack: "chat_triage" as const, context: { chat } }, undefined],
-    ])("marks the span of %s before its container starts, whatever the mode", async (_what, request, answer) => {
-      for (const mode of ["host", "full"] as const) {
-        const order: string[] = [];
-        const telemetry: Telemetry = { ...noTelemetry(), mode, run: () => ({ event: () => {}, traceId: () => null, holdsSlackText: () => void order.push("marked"), childEnv: () => (order.push("env"), {}), end: async () => void order.push("end") }) };
-        await runs(fakeSandbox(output(answer ? { answer } : {})), { telemetry }).run(request as never, "intake", undefined, { own: true });
-        expect(order[0]).toBe("marked");
-      }
-    });
-
-    it("marks the span of any pack asked while a card from Slack is worked, and of no other", async () => {
-      const marked: string[] = [];
-      const telemetry: Telemetry = { ...noTelemetry(), mode: "host", run: (start) => ({ event: () => {}, traceId: () => null, holdsSlackText: () => void marked.push(start.pack!), childEnv: () => ({}), end: async () => {} }) };
-      const r = runs(fakeSandbox(output({ answer: { worth: { value: true, p: 0.9 } } })), { telemetry });
-      const ask = () => r.run({ pack: "worth_learning", engine: "claude:haiku", context: { ship: retro } }, "ship", undefined, { own: true });
-      await ask();
-      await withTask("t1", ask);
-      expect(marked).toEqual([]);
-      await withTask("t1", () => (holdSlackText(), ask()));
-      await withSlackText(ask);
-      expect(marked).toEqual(["worth_learning", "worth_learning"]);
-      await withTask("t2", ask);
-      expect(marked.length).toBe(2);
-    });
-
-    it("never logs, records or throws what a failed run said of a conversation", async () => {
-      const lines: string[] = [];
-      const failed = runs(fakeSandbox(output({ ok: false, answer: null, summary: "marta: fire Bob on friday" })), { log: (line) => void lines.push(line) });
-      await expect(failed.run({ pack: "conversation_relation", context: { conversation } }, "intake", undefined, { own: true })).rejects.toThrow("the run gave no answer");
-      expect(JSON.stringify([lines, records])).not.toContain("fire Bob");
-    });
-
-    it("attaches no transcript for a private conversation's call, in host mode", async () => {
-      const { telemetry, ends } = host();
-      await runs(fakeSandbox(output({ answer: relation })), { telemetry }).run({ pack: "conversation_relation", context: { conversation } }, "intake", undefined, { own: true });
-      expect(ends[0]).not.toHaveProperty("transcriptPath");
-    });
 
     it("attaches no transcript and no arguments for a guard judge call: the transcript and the span's input would carry what the stage tried to run", async () => {
       const { telemetry, ends } = host();
@@ -697,7 +640,7 @@ describe("decision records", () => {
 
     it("attaches no transcript for a client's call, whatever the mode", async () => {
       const { telemetry, ends } = host();
-      await runs(fakeSandbox(output()), { telemetry }).run({ pack: "chat_triage", context: { chat } }, "notch");
+      await runs(fakeSandbox(output()), { telemetry }).run({ pack: "foreman", context: { foreman } }, "notch");
       expect(ends[0]).not.toHaveProperty("transcriptPath");
     });
 
@@ -774,15 +717,6 @@ describe("decision records", () => {
       expect(appended[0]!.context).toEqual({ dedup: { title: "Login fails", text: "the log says [redacted] and then [redacted]", candidates: [] } });
       expect(appended[0]!.redacted).toBe(1);
       expect(JSON.stringify(seen[0]!.input)).toContain(token);
-    });
-
-    it("keeps no text of a private conversation, and says so on the record", async () => {
-      const conversation = { channel: "leadership", private: true, thread: ["marta: fire Bob on friday"], latest: "fire Bob on friday", author: { profile: "member", title: null }, candidates: [] };
-      const answers = { related: { choice: "none", confidence: 0.9 }, new_work: { value: true, p: 0.9 } };
-      const appended: DecisionRecord[] = [];
-      await runs(fakeSandbox(output({ answer: answers })), { decisions: { append: async (record) => void appended.push(record) } }).run({ pack: "conversation_relation", context: { conversation } }, "intake", undefined, { own: true });
-      expect(appended[0]).toMatchObject({ private: true, origin: "machine", context: { conversation: { channel: "[private]", private: true, thread: ["[private]"], latest: "[private]" } } });
-      expect(JSON.stringify(appended[0]!.context)).not.toContain("Bob");
     });
 
     describe("a repository's learning section", () => {

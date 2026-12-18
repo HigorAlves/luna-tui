@@ -65,7 +65,7 @@ final class BoardNavigator {
         get { band == .today }
         set { band = newValue ? .today : .board }
     }
-    /// The Inbox's chip: a source (`InboxMachine.Source`), Slack's or Teams', or All.
+    /// The Inbox's chip: a source (`InboxMachine.Source`), or All.
     var inboxTab: String = Inbox.allTab
     /// What a drag picked up: a card or a template. Set by every drag that can
     /// reach Today's timeline (so a cancelled one is overwritten by the next),

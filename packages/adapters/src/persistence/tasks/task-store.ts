@@ -223,8 +223,8 @@ export class PgTaskStore implements TaskStore {
       .getMany();
   }
 
-  /** The latest task linked to the issue: by its `jira` column, as an intake import (`source.key`), or as a notch task's `jiraKey`. With `site`, only one
-   *  whose link or source is on that site: its own `site`, else its url's host. One that says neither (a notch task's key, a row with no url) matches any
+  /** The latest task linked to the issue: by its `jira` column, or as an intake import (`source.key`). With `site`, only one
+   *  whose link or source is on that site: its own `site`, else its url's host. One that says neither (a row with no url) matches any
    *  site, so an issue is never taken in twice. */
   findTaskByJiraKey(key: string, site: string | null = null): Promise<TaskRow | null> {
     const on = (column: string): string => `(cast(:site as text) is null or lower(coalesce(nullif(${column}->>'site', ''), split_part(coalesce(${column}->>'url', ''), '/', 3))) in (:site, ''))`;
@@ -232,7 +232,7 @@ export class PgTaskStore implements TaskStore {
       .getRepository(TaskEntity)
       .createQueryBuilder("task")
       .where(
-        `(task.jira->>'key' = :key and ${on("task.jira")}) or (task.source->>'kind' = 'jira' and task.source->>'key' = :key and ${on("task.source")}) or (task.source->>'kind' = 'notch' and task.source->>'jiraKey' = :key)`,
+        `(task.jira->>'key' = :key and ${on("task.jira")}) or (task.source->>'kind' = 'jira' and task.source->>'key' = :key and ${on("task.source")})`,
         { key, site },
       )
       .orderBy("task.created_at", "DESC")
@@ -534,7 +534,6 @@ export class PgTaskStore implements TaskStore {
         ? `select engine, coalesce(sum(cost_usd), 0) as usd from (
              select engine, cost_usd from stage_runs where started_at >= $1
              union all select engine, cost_usd from pack_runs where started_at >= $1
-             union all select engine, cost_usd from slack_triage_runs where started_at >= $1
            ) runs where engine is not null group by engine`
         : `select r.engine, coalesce(sum(r.cost_usd), 0) as usd from stage_runs r join tasks t on t.id = r.task_id
             where t.repo_path = $2 and r.started_at >= $1 and r.engine is not null group by r.engine`,

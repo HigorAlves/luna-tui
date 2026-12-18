@@ -43,9 +43,6 @@ if [ -n "$(env_get MACHINE_JIRA_SITE)" ] && [ -n "$(env_get MACHINE_JIRA_EMAIL)"
   expires=$(env_get MACHINE_JIRA_TOKEN_EXPIRES)
   [ -n "$expires" ] && ok "Jira token expires" "$expires"
 else off "Jira" "not set: make integrations"; fi
-if [ -n "$(env_get MACHINE_SLACK_USER_TOKEN)" ]; then
-  if [ -n "$(env_get MACHINE_SLACK_APP_TOKEN)" ]; then ok "Slack inbox" "live socket"; else ok "Slack inbox" "polling (no app token)"; fi
-else off "Slack inbox" "not set: make integrations"; fi
 
 section "Running"
 if docker_running; then

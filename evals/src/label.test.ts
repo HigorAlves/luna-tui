@@ -60,11 +60,6 @@ describe("next", () => {
     expect(text).toContain("true, false");
     expect(text).toContain("pnpm eval label --pack worth_learning --record 11111111-aaaa --set worth=");
   });
-  it("never prints a private record's text", () => {
-    const text = renderNext(record({ private: true, context: { conversation: { latest: "secret talk" } } })).join("\n");
-    expect(text).not.toContain("secret talk");
-    expect(text).toContain("private");
-  });
 });
 
 describe("renderNext masks and strips what it prints", () => {

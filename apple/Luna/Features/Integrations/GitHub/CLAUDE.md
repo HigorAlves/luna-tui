@@ -17,7 +17,5 @@ Each block is the old Map entry that described this area; a name in it may now s
 
 ```
     Models/GitHub/              GitHubRepoRef (GitHubHost, GitHubRepoRef: a remote's host and repository, a folder's origin, worktrees too)
-                                Mark read; SlackAccount), SlackItem (an item in memory, as the machine sorted it: text, context, triage words, its
-                                `SlackMachineFacts`; SlackChannel, SlackAuthor, SlackMessage, SlackTs)
                                 stage → status; JiraBranch: a branch and a pull request named from the issue), JiraTicketDraft (what
 ```

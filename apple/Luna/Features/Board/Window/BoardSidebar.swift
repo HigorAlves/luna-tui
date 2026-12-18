@@ -10,8 +10,6 @@ import BuddyEngine
 /// the accent.
 struct BoardSidebar: View {
     @Environment(IslandState.self) private var island
-    @Environment(SlackInbox.self) private var slackInbox
-    @Environment(TeamsInbox.self) private var teamsInbox
     /// The built-in views. "Waiting on you" was one: it is the Inbox now
     /// (`Inbox.opensInbox`), and its name stays reserved.
     enum SavedView: String, CaseIterable, Identifiable {
@@ -203,39 +201,6 @@ struct BoardSidebar: View {
         }
         .safeAreaInset(edge: .bottom) {
           VStack(alignment: .leading, spacing: 0) {
-            // The Slack study's line: the connection, once the machine serves Slack; it opens Slack's tab.
-            let slack = slackInbox
-            if let foot = InboxSlack.foot(setUp: slack.isSetUp, state: slack.state, socket: slack.socket,
-                                          account: slack.settings.account, readEveryMinutes: slack.settings.readEveryMinutes) {
-                Button { nav.showInbox(tab: InboxSlack.tabId) } label: {
-                    HStack(spacing: 6) {
-                        Circle().fill(Self.footInk(foot.tone)).frame(width: 7, height: 7)
-                        Text(foot.text).lineLimit(1)
-                    }
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 18).padding(.top, 6)
-                .help(foot.help)
-            }
-            // Teams' line under Slack's: when it was last read; it opens Teams' tab.
-            let teams = teamsInbox
-            if let foot = InboxTeams.foot(shows: teams.showsTab,
-                                          state: teams.state, lastRead: teams.lastRead, account: teams.settings.account,
-                                          settings: teams.settings, now: teams.now) {
-                Button { nav.showInbox(tab: InboxTeams.tabId) } label: {
-                    HStack(spacing: 6) {
-                        Circle().fill(Self.footInk(foot.tone)).frame(width: 7, height: 7)
-                        Text(foot.text).lineLimit(1)
-                    }
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 18).padding(.top, 4)
-                .help(foot.help)
-            }
             // The study's line at the sidebar's foot: the old view's new home, one click away.
             Button { nav.showInbox() } label: {
                 Text(Self.movedLine).font(.system(size: 11)).foregroundStyle(.secondary)
@@ -260,15 +225,6 @@ struct BoardSidebar: View {
           // and nothing of it shows through the lines at the window's least height.
           .background(SettingsTheme.sidebarBottom)
           .overlay(alignment: .top) { Rectangle().fill(WindowChrome.hairline).frame(height: 1) }
-        }
-    }
-
-    /// The Slack and Teams lines' dot: green live (or read lately), amber down, grey with no live updates (or no read yet).
-    static func footInk(_ tone: InboxChat.Foot.Tone) -> Color {
-        switch tone {
-        case .live: Color(hex: BotState.finished.hex)
-        case .down: Color(hex: BotState.approval.hex)
-        case .off: Color.secondary.opacity(0.6)
         }
     }
 

@@ -77,7 +77,8 @@ const Fields = z
     comment: z.object({ comments: z.array(Comment) }).optional().nullable(),
   })
   .passthrough();
-const Issue = z.object({ key: z.string(), fields: Fields });
+// `names` comes with `expand=names`: each field's name on the site, custom fields included.
+const Issue = z.object({ key: z.string(), fields: Fields, names: z.record(z.string(), z.string()).optional() });
 const FieldSchema = z.object({ type: z.string().optional(), items: z.string().optional(), custom: z.string().optional() });
 const FieldMeta = z
   .object({
@@ -150,13 +151,29 @@ function richFields(fields: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(fields).map(([id, value]) => [id, rich(value) ? markdownToAdf(value.markdown) : value]));
 }
 
+/** A Jira document: what a rich-text field holds. */
+const isDoc = (value: unknown): boolean => typeof value === "object" && value !== null && (value as { type?: unknown }).type === "doc";
+
+/**
+ * The description, then each rich-text custom field that holds text as its own section under the field's name. Some projects keep
+ * a bug's report in such a field and leave the description empty, so a reader of the description alone sees nothing of it.
+ */
+function descriptionOf(fields: Record<string, unknown>, names: Record<string, string>): string {
+  const sections = Object.entries(fields)
+    .filter(([id, value]) => id.startsWith("customfield_") && isDoc(value))
+    .map(([id, value]) => [(names[id] ?? id).replace(/\s+/g, " ").trim() || id, adfToMarkdown(value)] as const)
+    .filter(([, markdown]) => markdown !== "")
+    .map(([name, markdown]) => `## ${name}\n\n${markdown}`);
+  return [adfToMarkdown(fields.description), ...sections].filter((part) => part !== "").join("\n\n");
+}
+
 function toIssue(site: string, raw: z.infer<typeof Issue>): JiraIssue {
   const f = raw.fields;
   return {
     key: raw.key,
     url: issueUrl(site, raw.key),
     summary: f.summary ?? "",
-    description: adfToMarkdown(f.description),
+    description: descriptionOf(f, raw.names ?? {}),
     status: f.status?.name ?? null,
     statusCategory: f.status?.statusCategory?.key ?? null,
     issueType: f.issuetype?.name ?? null,
@@ -260,7 +277,8 @@ export function createJira(options: JiraRestOptions): Jira {
     },
 
     async issue(key) {
-      const a = await call("GET", `issue/${encodeURIComponent(key)}`, Issue, undefined, { fields: ISSUE_FIELDS.join(",") }).catch(notFound(key));
+      // Every field, not only ISSUE_FIELDS: a rich-text custom field may hold the issue's text (descriptionOf).
+      const a = await call("GET", `issue/${encodeURIComponent(key)}`, Issue, undefined, { fields: "*all", expand: "names" }).catch(notFound(key));
       return toIssue(site, a);
     },
 

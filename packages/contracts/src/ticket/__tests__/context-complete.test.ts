@@ -21,7 +21,7 @@ describe("the context-complete check", () => {
   });
   it("wants a reporter that can be reached: one with a channel, or none", () => {
     expect(contextComplete(card({ reporter: { id: "U1" } }))).toEqual({ complete: false, missing: ["reporter"] });
-    expect(contextComplete(card({ reporter: { id: "U1", channel: "slack" } })).complete).toBe(true);
+    expect(contextComplete(card({ reporter: { id: "U1", channel: "email" } })).complete).toBe(true);
   });
   it("lists everything absent, in a fixed order", () => {
     expect(contextComplete(card({ repoPath: null, description: "", reporter: { id: "U1" } })).missing).toEqual(["repository", "reporter", "text"]);

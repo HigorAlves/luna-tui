@@ -38,10 +38,10 @@ describe("a card keeps what create_card carries", () => {
     const created = await post({
       title: "Login page",
       source: { kind: "github", repo: "o/a", number: 1, url: "https://github.com/o/a/issues/1" },
-      sources: [{ type: "slack", permalink: "https://example.slack.com/archives/C1/p1" }],
-      reporter: { id: "U1", channel: "slack" },
+      sources: [{ type: "jira", permalink: "https://example.atlassian.net/browse/EX-1" }],
+      reporter: { id: "U1", channel: "jira" },
       hints: { urgency: "high", confidence: 0.8 },
-      originMachine: "conversation",
+      originMachine: "tickets",
       attachments: [{ name: "trace.txt", url: "https://files.example/t.txt", size: 10 }],
       project: "PAY",
       owners: ["@team-a"],
@@ -53,9 +53,9 @@ describe("a card keeps what create_card carries", () => {
     expect(task.sources).toHaveLength(2);
     expect(task.sources[0]).toMatchObject({ kind: "github" });
     expect(task).toMatchObject({
-      reporter: { id: "U1", channel: "slack" },
+      reporter: { id: "U1", channel: "jira" },
       hints: { urgency: "high", confidence: 0.8 },
-      originMachine: "conversation",
+      originMachine: "tickets",
       attachments: [{ name: "trace.txt", url: "https://files.example/t.txt", size: 10 }],
       project: "PAY",
       owners: ["@team-a"],
@@ -73,7 +73,7 @@ describe("a card keeps what create_card carries", () => {
   it("appends a second source and never changes the first", async () => {
     const first = { kind: "github", repo: "o/a", number: 1, url: "https://github.com/o/a/issues/1" } as const;
     const row = await pipeline.createTask({ title: "T", source: first });
-    const second = { kind: "slack", channel: "C1", ts: "1.2", permalink: "https://example.slack.com/archives/C1/p12" } as const;
+    const second = { kind: "jira", key: "EX-2", url: "https://example.atlassian.net/browse/EX-2", issueType: null } as const;
     await pipeline.addSource(row.id, second);
     await pipeline.addSource(row.id, second);
     await pipeline.addSource(row.id, { kind: "github", repo: "o/b", number: 9, url: "u" });

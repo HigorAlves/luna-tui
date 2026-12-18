@@ -33,7 +33,7 @@ const board = {
     card("c6", { gate: "awaiting_ship", gateOutcome: "ship_approval" }),
     card("t4", { state: "awaiting_answers", questions: [{ id: "q1", question: "Which db?", recommended: "postgres" }, { id: "q2", question: "Which cache?", recommended: null }] }),
   ],
-  packs: [{ id: "chat_triage", allowed: ["claude:haiku", "codex:luna"] }],
+  packs: [{ id: "jira_intake", allowed: ["claude:haiku", "codex:luna"] }],
 };
 const context = { question: "what is blocked?", history: [], board };
 
@@ -79,7 +79,7 @@ describe("the foreman pack", () => {
       { kind: "archive", taskId: "t1", why: "w" },
       { kind: "send_back", taskId: "t2", why: "w", reason: "too wide" },
       { kind: "retry", taskId: "t3", why: "w", reason: "try again" },
-      { kind: "set_engine", taskId: "t1", why: "w", pack: "chat_triage", engine: "codex:luna" },
+      { kind: "set_engine", taskId: "t1", why: "w", pack: "jira_intake", engine: "codex:luna" },
       { kind: "answer", taskId: "t4", why: "w", answers: { q1: "postgres" } },
       { kind: "post_questions", taskId: "t4", why: "w" },
     ];
@@ -97,7 +97,7 @@ describe("foremanActionProblem", () => {
     expect(problem({ kind: "start", taskId: "t1", why: "w" })).toBeNull();
     expect(problem({ kind: "approve", taskId: "t2", why: "w" })).toBeNull();
     expect(problem({ kind: "retry", taskId: "t3", why: "w", reason: "r" })).toBeNull();
-    expect(problem({ kind: "set_engine", taskId: "t1", why: "w", pack: "chat_triage", engine: "codex:luna" })).toBeNull();
+    expect(problem({ kind: "set_engine", taskId: "t1", why: "w", pack: "jira_intake", engine: "codex:luna" })).toBeNull();
     expect(problem({ kind: "answer", taskId: "t4", why: "w", answers: { q1: "postgres", q2: "redis" } })).toBeNull();
     expect(problem({ kind: "post_questions", taskId: "t4", why: "w" })).toBeNull();
   });
@@ -160,7 +160,7 @@ describe("foremanActionProblem", () => {
   });
 
   it("refuses set_engine with an engine the pack does not allow, or a pack the board does not list", () => {
-    expect(problem({ kind: "set_engine", taskId: "t1", why: "w", pack: "chat_triage", engine: "claude:opus" })).toMatch(/claude:opus/);
+    expect(problem({ kind: "set_engine", taskId: "t1", why: "w", pack: "jira_intake", engine: "claude:opus" })).toMatch(/claude:opus/);
     expect(problem({ kind: "set_engine", taskId: "t1", why: "w", pack: "plan", engine: "claude:haiku" })).toMatch(/plan/);
   });
 });

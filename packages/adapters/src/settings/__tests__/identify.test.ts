@@ -17,7 +17,6 @@ function ask(answer: Response | Error, credential: Parameters<ReturnType<typeof 
 const json = (body: unknown, init: ResponseInit = {}) => new Response(JSON.stringify(body), { status: 200, ...init });
 const github = givenCredential("github", { token: TOKEN });
 const jira = givenCredential("jira", { token: TOKEN });
-const slack = givenCredential("slack", { userToken: TOKEN });
 
 describe("identify", () => {
   it("reads a GitHub account, its scopes and when the token expires, from api.github.com", async () => {
@@ -44,12 +43,6 @@ describe("identify", () => {
     await expect(scoped("https://other.atlassian.net").result).rejects.toMatchObject({ code: "unauthorized", message: expect.stringContaining("other.atlassian.net") });
   });
 
-  it("reads a Slack workspace", async () => {
-    const { calls, result } = ask(json({ ok: true, team_id: "T1", team: "Acme", user_id: "U1", user: "ada" }, { headers: { "x-oauth-scopes": "search:read" } }), slack);
-    expect(await result).toEqual({ identity: { teamId: "T1", teamName: "Acme", userId: "U1", userName: "ada" }, scopes: ["search:read"], expiresAt: null });
-    expect(calls[0]?.url).toBe("https://slack.com/api/auth.test");
-  });
-
   it.each([
     ["unauthorized", github, json({}, { status: 401 })],
     ["expired", { ...github, expiresAt: "2026-01-01" }, json({}, { status: 401 })],
@@ -59,11 +52,6 @@ describe("identify", () => {
     ["unreachable", jira, json({}, { status: 502 })],
     ["unreachable", jira, new Response("<html>")],
     ["unreachable", github, new Error("ECONNREFUSED")],
-    ["unauthorized", slack, json({ ok: false, error: "invalid_auth" })],
-    ["expired", slack, json({ ok: false, error: "token_expired" })],
-    ["missing_scope", slack, json({ ok: false, error: "missing_scope" })],
-    ["rate_limited", slack, json({ ok: false, error: "ratelimited" })],
-    ["unreachable", slack, json({ ok: false, error: "<script>" })],
   ] as const)("says %s", async (code, credential, answer) => {
     const error = await ask(answer, credential).result.catch((e: unknown) => e);
     expect(error).toBeInstanceOf(CredentialRefused);
@@ -72,7 +60,7 @@ describe("identify", () => {
   });
 
   it("follows no redirect, so the token goes nowhere else", async () => {
-    for (const credential of [github, jira, slack]) {
+    for (const credential of [github, jira]) {
       const { calls, result } = ask(new Response(null, { status: 302, headers: { location: "https://evil.com/" } }), credential);
       await expect(result).rejects.toMatchObject({ code: "unreachable" });
       expect(calls).toHaveLength(1);

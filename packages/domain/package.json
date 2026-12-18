@@ -72,10 +72,6 @@
       "development": "./src/ship/index.ts",
       "default": "./dist/ship/index.mjs"
     },
-    "./slack": {
-      "development": "./src/slack/index.ts",
-      "default": "./dist/slack/index.mjs"
-    },
     "./tasks": {
       "development": "./src/tasks/index.ts",
       "default": "./dist/tasks/index.mjs"
@@ -132,7 +128,6 @@
       "./sandbox": "./dist/sandbox/index.mjs",
       "./shared": "./dist/shared/index.mjs",
       "./ship": "./dist/ship/index.mjs",
-      "./slack": "./dist/slack/index.mjs",
       "./tasks": "./dist/tasks/index.mjs",
       "./tickets": "./dist/tickets/index.mjs",
       "./verify": "./dist/verify/index.mjs",

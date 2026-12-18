@@ -47,6 +47,8 @@ final class JiraWindow {
     private(set) var hits: [JiraIssue] = []
     /// The picked issue, read whole: only its ticket's link knew it.
     private(set) var detail: JiraIssue?
+    /// Why the picked issue could not be read whole, in the machine's words: said where its description goes, never an empty space.
+    private(set) var detailFailure: (id: String, words: String)?
     /// A key is being looked up.
     private(set) var looking = false
     /// Why the last look-up failed, in Jira's words.
@@ -160,6 +162,7 @@ final class JiraWindow {
         found = nil
         hits = []
         detail = nil
+        detailFailure = nil
     }
 
     /// Refresh: the machine reads your issues and the intake again, now.
@@ -177,8 +180,17 @@ final class JiraWindow {
         // Read whole on each pick, even one a list holds: a search may carry
         // a cut-down comment list. Only on the user's pick, never polled.
         guard live, detail?.id != key else { return }
-        guard let ref = JiraRef(id: key), let issue = try? await jira.machine?.issue(ref), selected == key else { return }
-        detail = issue
+        if detailFailure?.id != key { detailFailure = nil }
+        guard let ref = JiraRef(id: key), let machine = jira.machine else { return }
+        do {
+            let issue = try await machine.issue(ref)
+            guard selected == key else { return }
+            detail = issue
+            detailFailure = nil
+        } catch {
+            guard selected == key else { return }
+            detailFailure = (key, JiraMachineWords.words(error))
+        }
     }
 
     /// The issue shown read again, after the user's comment, so the thread has it.

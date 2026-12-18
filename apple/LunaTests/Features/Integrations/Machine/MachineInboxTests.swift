@@ -25,7 +25,7 @@ enum InboxJSON {
     static func notices(_ all: [WireValue]) -> String { TicketJSON.text(["notices": .array(all)]) }
     static let taskKey = "task:" + TicketJSON.id.uuidString.lowercased()
     static let pr = item("pr:acme/app#7", kind: "pr", split: "pr", task: nil, title: "acme/app#7 Fix", why: "CI failed", since: "2026-12-01T09:00:00.000Z", gate: nil, actions: [])
-    static let p0 = item("slack:T1:C1:1.2", kind: "slack", split: "reply", task: nil, title: "#incidents @mika", why: "beta crashes", since: "2026-12-01T08:00:00.000Z", gate: nil, priority: "P0", actions: [])
+    static let p0 = item("pr:acme/app#9", kind: "pr", split: "pr", task: nil, title: "acme/app#9 Fix the outage", why: "beta crashes", since: "2026-12-01T08:00:00.000Z", gate: nil, priority: "P0", actions: [])
 }
 
 @MainActor
@@ -41,7 +41,7 @@ struct MachineInboxTests {
         machine.answer("GET /notices", 200, InboxJSON.notices([]))
         machine.answer("POST /notices/seen", 204, "")
         machine.answer("POST /digest/seen", 204, "")
-        let inbox = InboxMachine(reads: { .init(tickets: true, github: true, slack: true) })
+        let inbox = InboxMachine(reads: { .init(tickets: true, github: true) })
         let link = MachineLink(client: MachineClient(transport: machine, tokens: { _ in "t" }), isTestHost: false)
         let domain = MachineInboxDomain(link: link, ledgers: ledgers, inbox: { inbox }, say: { [heard] notices in
             heard.notices.append(notices.map(\.id))
@@ -181,7 +181,7 @@ struct MachineInboxTests {
         #expect(heard.notices.count == 1)
     }
 
-    /// What isn't said (Slack read here, say) isn't marked seen: another Mac may say it.
+    /// What isn't said (a ticket read here, say) isn't marked seen: another Mac may say it.
     @Test func whatIsNotSaidIsNotMarkedSeen() async throws {
         let r = rig()
         heard.says = false
@@ -218,7 +218,7 @@ struct MachineInboxTests {
         #expect(await r.domain.change(enabled: true) == nil && !r.inbox.makesNoNotices)
         #expect(machine.last("PATCH /settings/inbox")?.headers["If-Match"] == "2" && machine.last("PATCH /settings/inbox")?.json == ["enabled": true])
         machine.answer("PATCH /settings/inbox", 409, #"{"error":"stale_rev","message":"no"}"#)
-        #expect(await r.domain.change(muted: [.slack])?.contains("changed meanwhile") == true)
+        #expect(await r.domain.change(muted: [.needsYou])?.contains("changed meanwhile") == true)
     }
 }
 #endif

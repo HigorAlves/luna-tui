@@ -106,7 +106,7 @@ struct KeyPromptTests {
         #expect(budget.take(key("o")) == .answered(.pick("off")))
         #expect(budget.take(key("y")) == .answered(.pick("fresh")))
         #expect(budget.declines && budget.take(key("n")) == .cancelled, "n says no, and its button says n")
-        // Slack's dismiss: n is an answer there, ↩ the row under the cursor.
+        // A dismissal: n is an answer there, ↩ the row under the cursor.
         let dismissal = prompt(.yOrReturn, .pick(.init(options: [.init(id: "none", title: "no reason", key: "s"), .init(id: "no_reply", title: "no reply needed", key: "n")])))
         var dismiss = dismissal
         #expect(dismiss.take(key("enter")) == .answered(.pick("none")))

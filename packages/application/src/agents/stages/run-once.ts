@@ -1,7 +1,7 @@
 // One pack run in the stage container outside the task pipeline: only the engine's credential,
 // prepared under the run folder and released once the container is gone; the input written to
 // /in, the container run by the docker sandbox like every stage, /out/result.json read back and
-// validated. The Slack triage runner, Jira intake and the replay evals (evals/run.ts) run a pack this way.
+// validated. Jira intake and the replay evals (evals/run.ts) run a pack this way.
 import { type EngineId, type GuardMode, GUARD_RUN_ENDED, PACKS, type StageInput, StageOutput, credentialOwner, helpersOn, resolveEngine, STAGE_FILE } from "@hardness/contracts";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -47,7 +47,7 @@ export interface OneRun {
   egressKind?: "pack" | "github" | "agent";
   /** How long to wait for a login another run holds (the Codex one is one run at a time); absent, the run's own time limit. */
   credentialWaitMs?: number;
-  /** Whose input the pack reads: `untrusted` (the default) for text from Slack, Jira, a client or a GitHub source with no trusted association; it picks the runtime and the cache. */
+  /** Whose input the pack reads: `untrusted` (the default) for text from Jira, a client or a GitHub source with no trusted association; it picks the runtime and the cache. */
   trust?: Trust;
   /** The tool-call guard's mode for this run, in place of the machine policy's for its trust. Evals pass it (`--guard`). */
   guard?: GuardMode;
@@ -220,9 +220,6 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
   if (!output.success) return { output: null, error: `unreadable result: ${output.error.issues.map((i) => i.message).join("; ")}` };
   return { output: output.data, error: null, ...guardKept };
 }
-
-/** Why a run over someone's messages failed: never its summary, which may quote them, since the line is logged and kept. */
-export const messageRunError = (output: StageOutput): string => (output.error ? outputError(output) : "the run gave no answer");
 
 /** Why a readable result did not answer: its error, else its summary. */
 export function outputError(output: StageOutput): string {

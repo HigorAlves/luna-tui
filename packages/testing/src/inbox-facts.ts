@@ -1,5 +1,5 @@
-// Tickets, PRs and Slack items as the inbox's rules read them: the fixtures the inbox's tests share.
-import type { PrSplit, PullRequest, SlackItem, SlackPriority, SlackSplit, TaskState } from "@hardness/contracts";
+// Tickets and PRs as the inbox's rules read them: the fixtures the inbox's tests share.
+import type { PrSplit, PullRequest, TaskState } from "@hardness/contracts";
 
 import { type InboxFacts, type TicketFacts, noFacts } from "@hardness/domain/inbox";
 
@@ -39,17 +39,6 @@ export function pr(split: PrSplit, over: Partial<PullRequest> = {}): PullRequest
     repo: "acme/app", number: 12, title: "Export CSV", url: "u", author: "them", mine: false, reviewRequested: true, isDraft: false, headRef: "h", baseRef: "main", fromFork: false,
     reviewDecision: null, mergeable: "MERGEABLE", mergeState: "CLEAN", checks: { state: "none", passed: 0, total: 0, failed: [], all: [] }, unresolvedThreads: 0, split, localPath: null, task: null,
     updatedAt: "2026-10-27T09:00:00Z", createdAt: "2026-10-26T09:00:00Z", reviewRequestedAt: "2026-10-27T08:00:00Z", threadsComplete: true, actions: [], headSha: null, headCommittedAt: null, myReview: null, updatedSinceMyReview: false, nodeId: null, body: null,
-    ...over,
-  };
-}
-
-export function slackItem(id: string, split: SlackSplit, priority: SlackPriority | null, ts: string, over: Partial<SlackItem> = {}): SlackItem {
-  return {
-    id, kind: "mention", channel: { id: "C0123", name: "payments-oncall", kind: "channel" }, author: { id: "U1", name: "marta", isBot: false },
-    text: "@higor checkout is returning 500s since the 14:02 deploy, can you look?", threadTs: "1730112000.0001", context: [], permalink: "p", ts, matched: ["me"], count: 1, replies: 0, youReplied: false,
-    seenAt: null, doneAt: null, snoozedUntil: null, reopenedAt: null, dueAt: null, overdue: false,
-    triage: priority === null ? null : { priority, category: "blocker", expectsReply: true, summary: "approve rollback", why: "w", draft: null, refs: [], deadline: null, by: "model", triagedAt: "2026-10-28T09:01:00.000Z", overridden: false },
-    split, linked: { pr: null, taskId: null },
     ...over,
   };
 }

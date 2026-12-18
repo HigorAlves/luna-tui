@@ -123,7 +123,6 @@ struct ProposalCard: View {
         case .handOff: "arrow.right.square"
         case .startWork: "hammer"
         case .jiraComment, .jiraIssue: "ticket"
-        case .slackReply: "number"
         case .reportPull, .githubComment, .githubReply, .githubPull: "arrow.triangle.pull"
         }
     }

@@ -187,43 +187,6 @@
   {
     "type": "cycle",
     "from": "packages/contracts/src/api/api.ts",
-    "to": "packages/contracts/src/packs/packs.ts",
-    "unresolvedTo": "../packs/packs.ts",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/contracts/src/packs/packs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/contracts/src/slack/slack.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/contracts/src/api/api.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/contracts/src/api/api.ts",
     "to": "packages/contracts/src/planner/planner.ts",
     "unresolvedTo": "../planner/planner.ts",
     "dependencyTypes": [
@@ -267,36 +230,6 @@
   },
   {
     "type": "cycle",
-    "from": "packages/contracts/src/api/api.ts",
-    "to": "packages/contracts/src/slack/slack.ts",
-    "unresolvedTo": "../slack/slack.ts",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/contracts/src/slack/slack.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/contracts/src/api/api.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
     "from": "packages/contracts/src/api/ops.ts",
     "to": "packages/contracts/src/index.ts",
     "unresolvedTo": "../index.ts",
@@ -309,50 +242,6 @@
       "name": "no-circular-between-features"
     },
     "cycle": [
-      {
-        "name": "packages/contracts/src/index.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/contracts/src/api/ops.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/contracts/src/api/ops.ts",
-    "to": "packages/contracts/src/slack/slack.ts",
-    "unresolvedTo": "../slack/slack.ts",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/contracts/src/slack/slack.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/contracts/src/api/api.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
       {
         "name": "packages/contracts/src/index.ts",
         "dependencyTypes": [
@@ -519,57 +408,6 @@
       },
       {
         "name": "packages/contracts/src/planner/planner.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/contracts/src/stage/events.ts",
-    "to": "packages/contracts/src/packs/packs.ts",
-    "unresolvedTo": "../packs/packs.ts",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/contracts/src/packs/packs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/contracts/src/slack/slack.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/contracts/src/api/api.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/contracts/src/index.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/contracts/src/stage/events.ts",
         "dependencyTypes": [
           "local",
           "export"

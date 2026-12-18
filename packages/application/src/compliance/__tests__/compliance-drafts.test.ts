@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ComplianceDrafts, DraftNeedsRepoError, DraftNotFoundError, DraftRefusedError, DraftStatusError, StaleDraftError, complianceHash, publisher } from "../compliance-drafts.ts";
-import { tapOf } from "@application/slack/slack-send.ts";
 import type { Wiki } from "../wiki.ts";
 import { WikiError } from "../wiki.ts";
 
@@ -206,33 +205,22 @@ describe("publisher.approve", () => {
     const d = await drafts.open(
       fields({
         kind: "questionnaire",
-        id: "questionnaire:acme/web:C0123ABCD:1731772800.000100",
+        id: "questionnaire:jira:SEC-42",
         period: null,
         targets: [
-          { kind: "slack_thread", channel: "C0123ABCD", ts: "1731772800.000100" },
+          { kind: "jira_comment", key: "SEC-42" },
           { kind: "answer_bank", repo: "acme/web" },
         ],
       }),
     );
     const calls: string[] = [];
     const handlers = {
-      slack_thread: vi.fn(async (draft: { id: string }, target: { channel: string }) => void calls.push(`thread ${target.channel} ${draft.id}`)),
+      jira_comment: vi.fn(async (draft: { id: string }, target: { key: string }) => void calls.push(`comment ${target.key} ${draft.id}`)),
       answer_bank: vi.fn(async (_draft: unknown, target: { repo: string }) => void calls.push(`bank ${target.repo}`)),
     };
     const done = await publisher({ drafts, wiki: wikiOf(vi.fn()), handlers }).approve(d.id, d.hash, "person");
     expect(done.status).toBe("posted");
-    expect(calls).toEqual([`thread C0123ABCD ${d.id}`, "bank acme/web"]);
-  });
-
-  it("hands the person's tap to each writer", async () => {
-    const drafts = store();
-    const d = await drafts.open(
-      fields({ kind: "questionnaire", id: "questionnaire:acme/web:C0123ABCD:1731772800.000100", period: null, targets: [{ kind: "slack_thread", channel: "C0123ABCD", ts: "1731772800.000100" }, { kind: "answer_bank", repo: "acme/web" }] }),
-    );
-    const slack_thread = vi.fn(async (_d: unknown, _t: unknown, _tap: unknown) => {});
-    const tap = tapOf("POST /compliance/drafts/:id/approve");
-    await publisher({ drafts, wiki: wikiOf(vi.fn()), handlers: { slack_thread, answer_bank: vi.fn(async () => {}) } }).approve(d.id, d.hash, "person", tap);
-    expect(slack_thread.mock.calls[0]![2]).toBe(tap);
+    expect(calls).toEqual([`comment SEC-42 ${d.id}`, "bank acme/web"]);
   });
 
   it("fails a draft whose target has no writer, naming the kind", async () => {
@@ -245,11 +233,11 @@ describe("publisher.approve", () => {
   it("refuses a questionnaire that still needs a repository, and writes nothing", async () => {
     const drafts = store();
     const d = await drafts.open(
-      fields({ kind: "questionnaire", id: "questionnaire:slack:C0123ABCD:1731772800.000100", period: null, summary: "pick a repository", targets: [{ kind: "slack_thread", channel: "C0123ABCD", ts: "1731772800.000100" }] }),
+      fields({ kind: "questionnaire", id: "questionnaire:jira:SEC-42", period: null, summary: "pick a repository", targets: [{ kind: "jira_comment", key: "SEC-42" }] }),
     );
-    const slack_thread = vi.fn(async () => undefined);
-    await expect(publisher({ drafts, wiki: wikiOf(vi.fn()), handlers: { slack_thread } }).approve(d.id, d.hash, "person")).rejects.toBeInstanceOf(DraftNeedsRepoError);
-    expect(slack_thread).not.toHaveBeenCalled();
+    const jira_comment = vi.fn(async () => undefined);
+    await expect(publisher({ drafts, wiki: wikiOf(vi.fn()), handlers: { jira_comment } }).approve(d.id, d.hash, "person")).rejects.toBeInstanceOf(DraftNeedsRepoError);
+    expect(jira_comment).not.toHaveBeenCalled();
     expect((await drafts.get(d.id))?.status).toBe("waiting");
   });
 

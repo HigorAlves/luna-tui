@@ -10,7 +10,7 @@ import BuddyEngine
 /// while it shows, its buttons, and Inbox zero's beat before the island
 /// closes. It decides nothing of its own: every button goes down a path Luna
 /// already has (`HookServer.decide` / `answerQuestion`, the board's gate,
-/// `RunController.start`, Git's agents, the chat inboxes' snooze and done),
+/// `RunController.start`, Git's agents),
 /// or opens Luna's window on the item.
 ///
 /// Keys come through `IslandWindowController.takeKeys`, only while the Inbox
@@ -52,7 +52,7 @@ final class InboxDeck {
     /// Why the gate said no, shown on that card for a moment.
     private(set) var refusal: (id: String, text: String)? = nil
     /// Pull requests snoozed from the notch, until when. In memory: a
-    /// relaunch shows them again. Messages keep their own snooze (Slack's, Teams').
+    /// relaunch shows them again.
     private(set) var snoozes: [String: Date] = [:]
     /// Bumped a turn after one of the queue's sources changed (`watch`):
     /// whatever read `entries()` reads it again.
@@ -114,8 +114,6 @@ final class InboxDeck {
         var outside: OutsideTools = .shared
         var gitActions: GitActions = .shared
         var machine: InboxMachine = .shared
-        var slack: SlackInbox = .shared
-        var teams: TeamsInbox = .shared
         var flags: FeatureFlags = .shared
         var runs: RunController = .shared
     }
@@ -178,8 +176,7 @@ final class InboxDeck {
     /// The queue's sources, read once so a change of any of them reaches
     /// `changed()`: `HookServer`'s held requests, a question seen on its way,
     /// the GitHub poll's snapshot, Git's pulls, and `InboxNeeds` (the board,
-    /// its clocks, the runs and their sessions' status, Slack's and Teams'
-    /// sections). Never the sessions' list itself: a streamed reply changes
+    /// its clocks, the runs and their sessions' status). Never the sessions' list itself: a streamed reply changes
     /// it 30 times a second and asks nothing new of you.
     private func watch() {
         guard !watching else { return }
@@ -617,26 +614,11 @@ final class InboxDeck {
             if let item = e.machine {
                 // The machine's own snooze: what it refuses is said on the card it left on.
                 Task { [weak self] in if let why = await self?.c.machine.mark(item.key, .snooze(until: until)) { self?.say(why, on: e) } }
-            } else if let m = e.message {
-                switch m.source {
-                case .slack: c.slack.snooze(m.itemId, until: until)
-                case .teams: c.teams.snooze(m.itemId, until: until)
-                }
             } else {
                 snoozes[e.id] = until
                 wakeSnoozes(now: now)
             }
             record(e, .snoozed, es)
-        case .done:
-            guard let m = e.message else { return }
-            switch m.source {
-            case .slack: Task { await c.slack.done(m.itemId) }
-            case .teams: Task { await c.teams.done(m.itemId) }
-            }
-            record(e, .done, es)
-        case .replyMessage:
-            guard let m = e.message else { return }
-            c.nav.showInbox(tab: m.source == .slack ? InboxSlack.tabId : InboxTeams.tabId)
         case .openMachine:
             if let item = e.machine { InboxMachine.open(item) }
         }
@@ -650,7 +632,6 @@ final class InboxDeck {
         case .plan, .ship, .waiting, .failed, .stale:
             if let id = e.item?.taskId { c.nav.show(task: id) }
         case .review, .checks: perform(.openInGit, on: e)
-        case .message: perform(.replyMessage, on: e)
         case .step, .quiet: perform(.openSession, on: e)
         case .proposal: perform(.openProposal, on: e)
         case .pull, .machine: break
@@ -701,8 +682,7 @@ final class InboxDeck {
     // MARK: - Live sources
 
     /// What every source holds now, from the caches each keeps: `HookServer`'s
-    /// held requests, `InboxNeeds`' snapshot (the board's items, Slack's and
-    /// Teams' sections), the GitHub poll's snapshot and Git's pulls.
+    /// held requests, `InboxNeeds`' snapshot (the board's items), the GitHub poll's snapshot and Git's pulls.
     static func liveSources(now: Date, _ c: Collaborators = Collaborators()) -> InboxQueue.Sources {
         let state = c.state
         let held = c.hooks.held
@@ -723,7 +703,7 @@ final class InboxDeck {
 
         s.git = GitStore.hasMachine
         // While the machine works out the Inbox, what it reads comes from it (`InboxMachine`): its pull requests
-        // are its items, with what this Mac knows of each; Slack's are in `messages` below, as ever.
+        // are its items, with what this Mac knows of each.
         let reads = inbox.machine == nil ? InboxMachine.Reads() : c.machine.reads
         if let gh = state.githubSnapshot, !reads.github {
             s.reviews = GitInbox.reviewRequested(gh).map(\.pr)
@@ -742,19 +722,6 @@ final class InboxDeck {
 
         if let items = inbox.machine { s.machine = machineCards(items, inbox: inbox, state: state, c, ready: &s.agentReady) }
 
-        let slack = inbox.slack.map { InboxSlack.needingYou($0).filter { $0.priority == .p0 } } ?? []
-        s.messages = slack.map {
-            InboxQueue.Message(source: .slack, itemId: $0.id, author: $0.author.name, place: SlackWords.place($0.channel),
-                               text: $0.triage?.summary.isEmpty == false ? $0.triage!.summary : ChatItems.firstLine($0.text),
-                               since: $0.arrivedAt)
-        }
-        if let items = inbox.machine { s.messages += machineMessages(items, c.slack) }
-        let teams = inbox.teams.map { InboxTeams.needingYou($0).filter { $0.priority == .p0 } } ?? []
-        s.messages += teams.map {
-            InboxQueue.Message(source: .teams, itemId: $0.id, author: $0.author.name, place: TeamsWords.place($0.place),
-                               text: $0.triage?.summary.isEmpty == false ? $0.triage!.summary : ChatItems.firstLine($0.text),
-                               since: $0.arrivedAt)
-        }
         // Steps only you can do (Labs: Session tools): as if never built while off.
         if c.flags.isOn(.sessionsPro) {
             s.steps = c.asks.steps
@@ -765,12 +732,12 @@ final class InboxDeck {
         return s
     }
 
-    /// The machine's items as the queue takes them, less its Slack's (`machineMessages`) and the pull requests an agent is on.
+    /// The machine's items as the queue takes them, less the pull requests an agent is on.
     static func machineCards(_ items: [MachineInbox.Item], inbox: InboxNeeds.Snapshot, state: IslandState, _ c: Collaborators, ready: inout Set<String>) -> [InboxQueue.MachineCard] {
         let gh = state.githubSnapshot
         let pulls = items.contains { $0.kind == .pr } ? c.git.pulls : []
         var out: [InboxQueue.MachineCard] = []
-        for item in items where item.kind != .slack {
+        for item in items {
             var card = InboxQueue.MachineCard(item: item)
             if let id = item.taskId.flatMap(UUID.init(uuidString:)), let t = inbox.board.tasks.first(where: { $0.id == id }) {
                 card.ticket = ticket(t, board: inbox.board, c.runs)
@@ -787,19 +754,6 @@ final class InboxDeck {
             out.append(card)
         }
         return out
-    }
-
-    /// The machine's P0 messages, as Slack's own tab has them when it does: answered there by the same paths.
-    static func machineMessages(_ items: [MachineInbox.Item], _ slack: SlackInbox = .shared) -> [InboxQueue.Message] {
-        items.filter { $0.kind == .slack && $0.priority == .p0 }.map { item in
-            let id = String(item.key.dropFirst("slack:".count))
-            if let known = slack.item(id) {
-                return InboxQueue.Message(source: .slack, itemId: id, author: known.author.name, place: SlackWords.place(known.channel), text: item.why, since: item.since ?? known.arrivedAt)
-            }
-            // "#incidents @mika", as the machine names it.
-            let parts = item.title.components(separatedBy: " @")
-            return InboxQueue.Message(source: .slack, itemId: id, author: parts.count > 1 ? parts[parts.count - 1] : item.title, place: parts[0], text: item.why, since: item.since ?? .distantPast)
-        }
     }
 
     /// The pull requests the Luna machine is working on: its task runs or is queued. One that needs

@@ -13,7 +13,6 @@ enum Preference: String {
     case assistantEngine, privateCloud, assistantAccounts
     case writing
     case actions
-    case chatRules, teams, teamsInbox
     case harness, harnessKeys, harnessSpend
     case featureFlags, labsUnlocked
     case sessionSnippets

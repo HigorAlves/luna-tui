@@ -2,8 +2,7 @@ import Foundation
 import LunaMachine
 
 /// The Luna machine's items as the notch's queue takes them. Pure. A ticket's gate is never answered from the notch:
-/// its card opens the ticket; a pull request keeps its agents; a Slack P0 is
-/// a message like any other. The island's keys are what they are.
+/// its card opens the ticket; a pull request keeps its agents. The island's keys are what they are.
 extension InboxQueue {
     /// An item with what Luna knows of what it is about.
     struct MachineCard: Equatable {
@@ -37,7 +36,6 @@ extension InboxQueue {
             case .ciFailed: return .checks
             default: return .pull
             }
-        case .slack: return .message
         case .ticketDraft, .complianceDraft, .base, .budget, .jira, .mcp, .unknown: return .machine
         }
     }
@@ -61,7 +59,7 @@ extension InboxQueue {
         case .mcp: "SIGN IN"
         case .ticket where kind == .plan: "APPROVE"
         case .ticket where kind == .waiting: "YOUR ANSWER"
-        case .ticket, .pr, .slack, .unknown: kind.label
+        case .ticket, .pr, .unknown: kind.label
         }
         return item.overdue ? word + " · OVERDUE" : word
     }
@@ -90,7 +88,7 @@ extension InboxQueue {
         case .ticketDraft, .complianceDraft: "Open the draft"
         case .base: "Open Repos"
         case .mcp: "Open Settings"
-        case .slack, .unknown: "Open"
+        case .unknown: "Open"
         }
     }
 

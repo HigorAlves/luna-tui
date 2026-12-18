@@ -90,10 +90,8 @@ enum Integration: String, CaseIterable, Sendable {
 
     /// Keychain items that are not an island integration's credential but still
     /// belong to the app's secret set: Anthropic's and OpenAI's keys (the Assistant's
-    /// and the · API harness choices', one each), and
-    /// Teams' two (the access and refresh tokens of your Microsoft sign-in).
-    static let auxiliaryKeychainKeys = ["anthropic-api-key", "openai-api-key",
-                                        TeamsSettings.accessTokenItem, TeamsSettings.refreshTokenItem]
+    /// and the · API harness choices', one each).
+    static let auxiliaryKeychainKeys = ["anthropic-api-key", "openai-api-key"]
 
     /// Every Keychain item the app owns.
     static var allKeychainKeys: [String] {
@@ -102,16 +100,17 @@ enum Integration: String, CaseIterable, Sendable {
 
     // MARK: - Retired integrations
 
-    /// n8n and Cal.com, then Resend, Stripe and Notion, were removed. Their
+    /// n8n and Cal.com, then Resend, Stripe and Notion, then Microsoft Teams (its two sign-in tokens), were removed. Their
     /// secrets stay in users' Keychains until this cleanup deletes them;
     /// nothing reads them any more.
     static let retiredKeychainKeys = ["n8n-api-key", "n8n-url", "calcom-api-key",
-                                      "resend-api-key", "resend-from", "stripe-api-key", "notion-api-key"]
+                                      "resend-api-key", "resend-from", "stripe-api-key", "notion-api-key",
+                                      "teams-access-token", "teams-refresh-token"]
     static let retiredAgentIds: Set<String> = ["integration_n8n", "integration_calcom",
                                                "integration_resend", "integration_stripe", "integration_notion"]
     /// A new key each time integrations are retired: an install that ran the
     /// last cleanup must run this one. Rerunning an old one deletes nothing new.
-    static let retiredCleanupKey = "retiredIntegrationsRemoved.2"
+    static let retiredCleanupKey = "retiredIntegrationsRemoved.3"
 
     /// Once per install: deletes the retired integrations' secrets and
     /// settings, and drops their pills from the saved selection.

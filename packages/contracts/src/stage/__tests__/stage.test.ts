@@ -7,8 +7,6 @@ import {
   AGENT_PACKS,
   AgentRole,
   DesignSpec,
-  ChatTriageAnswer,
-  ChatTriageContext,
   CloneInput,
   LedgerSlice,
   UiDesignAnswer,
@@ -43,8 +41,6 @@ import {
   PrSplit,
   ReviewContext,
   RUNNING,
-  SlackTriageAnswer,
-  SlackTriageContext,
   StageInput,
   StageOutput,
   TaskRoute,
@@ -368,63 +364,9 @@ describe("eval_judge", () => {
   });
 
   it("reads the case from the stage input's context", () => {
-    const judged = { pack: "slack_triage", caseId: "incident", rubric: "P0 for the outage", input: "{}", checks: "[]", answer: "{}" };
+    const judged = { pack: "triage", caseId: "incident", rubric: "P0 for the outage", input: "{}", checks: "[]", answer: "{}" };
     expect(EvalJudgeContext.safeParse(judged).success).toBe(true);
     expect(EvalJudgeContext.safeParse({ ...judged, pack: "nope" }).success).toBe(false);
-  });
-});
-
-describe("slack_triage", () => {
-  it("runs as the slack-triager on haiku (Codex luna allowed), low effort, three turns, no tools and no worktree", () => {
-    expect(PACKS.slack_triage).toMatchObject({ agent: "slack-triager", helpers: [], skills: [], access: NO_ACCESS, writable: false });
-  });
-
-  it("answers one verdict per item id, and a stage input may carry the inbox batch", () => {
-    const verdict = { id: "C1:1", priority: "P1", category: "question", expectsReply: true, summary: "s", why: "w", draft: "d", refs: [{ kind: "pr", ref: "o/a#1" }], deadline: null };
-    expect(SlackTriageAnswer.safeParse({ items: [verdict] }).success).toBe(true);
-    expect(SlackTriageAnswer.safeParse({ items: [{ ...verdict, priority: "P9" }] }).success).toBe(false);
-    const slack = {
-      me: { id: "U1", name: "higor" },
-      watches: [{ label: "@platform-team", kind: "usergroup" }],
-      rules: "## Notes\n- short replies",
-      items: [{ id: "C1:1", channel: "#eng", author: "@marta", isBot: false, text: "can you?", context: [{ user: "@lee", text: "earlier" }], matched: ["me"], threadReplies: 1 }],
-    };
-    expect(SlackTriageContext.safeParse(slack).success).toBe(true);
-    expect(StageInput.safeParse({ ...stageInputExample, pack: "slack_triage", context: { projectContext: null, slack } }).success).toBe(true);
-  });
-});
-
-describe("chat_triage", () => {
-  const teams = {
-    source: "teams",
-    me: { id: "8f2c", name: "Higor Alves" },
-    items: [
-      { id: "chat:19:abc", place: "Rafa Souza", kind: "dm", author: "Rafa Souza", isBot: false, text: "can you approve the rollout today?", context: [{ author: "Rafa Souza", text: "staging is green" }], matched: ["dm"], replies: 0, flag: "urgent", floor: "P0" },
-      { id: "post:t1:c1:m1", place: "Platform › incidents", kind: "channel", author: "Azure DevOps", isBot: true, text: "build 4411 failed", matched: ["watch"], replies: 2, flag: null },
-    ],
-  };
-
-  it("runs as the chat-triager like slack_triage: haiku (Codex luna allowed), low effort, three turns, no tools, no worktree", () => {
-    expect(PACKS.chat_triage).toMatchObject({ agent: "chat-triager", helpers: [], skills: [], access: NO_ACCESS, writable: false });
-  });
-
-  it("answers in slack_triage's shape, so one schema serves Slack and Teams", () => {
-    expect(ChatTriageAnswer).toBe(SlackTriageAnswer);
-    expect(PACKS.chat_triage.answer).toBe(SlackTriageAnswer);
-  });
-
-  it("takes a Teams batch and a Slack batch in one context shape, and a stage input may carry it", () => {
-    expect(ChatTriageContext.safeParse(teams).error).toBeUndefined();
-    const slack = { source: "slack", me: { id: "U1", name: "higor" }, rules: "## VIPs\n- @cto", items: [{ id: "C1:1700.1", place: "#eng", kind: "channel", author: "@marta", isBot: false, text: "review?", matched: ["me"] }] };
-    expect(ChatTriageContext.safeParse(slack).error).toBeUndefined();
-    expect(StageInput.safeParse({ ...stageInputExample, pack: "chat_triage", context: { projectContext: null, chat: teams } }).error).toBeUndefined();
-  });
-
-  it("refuses an empty batch, more than 25 items, an unknown source or place kind", () => {
-    expect(ChatTriageContext.safeParse({ ...teams, items: [] }).success).toBe(false);
-    expect(ChatTriageContext.safeParse({ ...teams, items: Array.from({ length: 26 }, (_, i) => ({ ...teams.items[1], id: `i${i}` })) }).success).toBe(false);
-    expect(ChatTriageContext.safeParse({ ...teams, source: "discord" }).success).toBe(false);
-    expect(ChatTriageContext.safeParse({ ...teams, items: [{ ...teams.items[0], kind: "oneOnOne" }] }).success).toBe(false);
   });
 });
 
@@ -449,17 +391,6 @@ describe("PR tasks", () => {
     expect(pr.kind).toBe("github_pr");
     expect(() => TaskSource.parse({ kind: "github_pr", repo: "a/b", number: 7, url: "u" })).toThrow();
     expect(TaskSource.parse({ kind: "github", repo: "a/b", number: 7, url: "u" }).kind).toBe("github");
-  });
-
-  it("a notch source names the notch ticket, and its Jira key only when it has one", () => {
-    const notch = TaskSource.parse({ kind: "notch", ref: "LUNA-14", id: "t-1", jiraKey: "PLAT-123" });
-    expect(notch).toEqual({ kind: "notch", ref: "LUNA-14", id: "t-1", jiraKey: "PLAT-123" });
-    expect(TaskSource.parse({ kind: "notch", ref: "LUNA-14", id: "t-1", jiraKey: null }).kind).toBe("notch");
-    // A work order with no ticket to name is not a notch task: the notch always sends both.
-    expect(TaskSource.safeParse({ kind: "notch", ref: "", id: "t-1" }).success).toBe(false);
-    expect(TaskSource.safeParse({ kind: "notch", ref: "LUNA-14", id: "" }).success).toBe(false);
-    expect(TaskSource.parse({ kind: "notch", ref: "LUNA-14", id: "t-1" }).kind).toBe("notch");
-    expect(() => TaskSource.parse({ kind: "notch", ref: "LUNA-14" })).toThrow();
   });
 
   it("routes are a closed set: feature is today's pipeline, setup only proposes luna.yaml, config changes engines and efforts at the setup gate, the rest are PR actions", () => {

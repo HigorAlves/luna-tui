@@ -44,7 +44,7 @@ describe("the task sequence", () => {
   });
 
   it("leaves a tombstone with the next number and the task's source when a task is deleted", async () => {
-    const source = { kind: "notch" as const, ref: "LUNA-1", id: "n-1" };
+    const source = { kind: "luna" as const, by: "person" as const };
     const a = await newTask("a", source);
     const before = await seqOf(a.id);
     await store.deleteTask(a.id);
@@ -72,17 +72,17 @@ describe("the task sequence", () => {
   });
 
   it("lists what changed after a number, tasks and tombstones in order, optionally of one source kind", async () => {
-    const notch = { kind: "notch" as const, ref: "LUNA-1", id: "n-1" };
-    const a = await newTask("a", notch);
+    const luna = { kind: "luna" as const, by: "person" as const };
+    const a = await newTask("a", luna);
     const since = await seqOf(a.id);
     await newTask("b");
-    const c = await newTask("c", notch);
+    const c = await newTask("c", luna);
     await store.updateTask(a.id, { title: "a2" });
     await store.deleteTask(c.id);
     const all = await store.changesSince(since);
     expect(all.map((ch) => ("task" in ch ? ch.task.title : `deleted ${"deleted" in ch ? ch.deleted : ch.id}`))).toEqual(["b", "a2", `deleted ${c.id}`]);
     expect(all.map((ch) => ch.seq)).toEqual([...all.map((ch) => ch.seq)].sort((x, y) => x - y));
-    const mine = await store.changesSince(since, "notch");
+    const mine = await store.changesSince(since, "luna");
     expect(mine.map((ch) => ("task" in ch ? ch.task.id : "deleted" in ch ? ch.deleted : ch.id))).toEqual([a.id, c.id]);
     expect(await store.lastSeq()).toBe(all.at(-1)!.seq);
   });

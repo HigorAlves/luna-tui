@@ -281,10 +281,6 @@ enum TaskSource: String, Codable, Sendable {
     case you, capture, github, event, template, recurrence, board
     /// Made from a Jira issue (the machine's Jira intake); an older Luna reads it as `.you`.
     case jira
-    /// Made from a Slack thread (Inbox → Slack's Make a ticket); an older Luna reads it as `.you`.
-    case slack
-    /// Made from a Teams post or chat (Inbox → Teams' Make a ticket); an older Luna reads it as `.you`.
-    case teams
 }
 
 struct BoardTask: Identifiable, Codable, Equatable, Sendable {
@@ -351,8 +347,6 @@ struct BoardTask: Identifiable, Codable, Equatable, Sendable {
     var recurrenceId: UUID? = nil
     /// An EventKit event it was made from.
     var eventRef: String? = nil
-    /// What outside the board it stands for: "github:owner/repo#12".
-    var externalRef: String? = nil
     var source: TaskSource = .you
     var comments: [BoardComment] = []
     /// The Jira issue it carries, at most one (`JiraLink`).
@@ -427,7 +421,6 @@ extension BoardTask {
         lastRoll = try c.decodeIfPresent(BoardRoll.self, forKey: .lastRoll)
         recurrenceId = try c.decodeIfPresent(UUID.self, forKey: .recurrenceId)
         eventRef = try c.decodeIfPresent(String.self, forKey: .eventRef)
-        externalRef = try c.decodeIfPresent(String.self, forKey: .externalRef)
         source = c.lenient(TaskSource.self, forKey: .source) ?? .you
         comments = try c.decodeIfPresent([BoardComment].self, forKey: .comments) ?? []
         // A link that can't be read is no link, never a lost task.

@@ -14,7 +14,6 @@ export interface Invalidations {
   economy(): void;
   repos(): void;
   jira(site: string): void;
-  slack(workspace: string): void;
   settings(area: string, rev: number): void;
   credentials(id: string): void;
   budgets(scope: Of<"budgets.changed">["scope"], id: string): void;
@@ -33,7 +32,6 @@ export function invalidations(bus: { publish(message: StreamMessage): void }): I
     economy: () => say({ type: "economy.changed" }),
     repos: () => say({ type: "repos.changed" }),
     jira: (site) => say({ type: "jira.changed", site }),
-    slack: (workspace) => say({ type: "slack.changed", workspace }),
     settings: (area, rev) => say({ type: "settings.changed", area, rev }),
     credentials: (id) => say({ type: "credentials.changed", id }),
     budgets: (scope, id) => say({ type: "budgets.changed", scope, id }),

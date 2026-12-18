@@ -1,7 +1,7 @@
 import Foundation
 
 /// Settings' panes that need the Harness (the Harness group: Projects, Tickets & Planner, Inbox, Budgets; and GitHub,
-/// Jira, Slack): no flag, shown while it is connected, and on a first connect, their panes off meanwhile. With none set
+/// Jira): no flag, shown while it is connected, and on a first connect, their panes off meanwhile. With none set
 /// up, or one that can't be reached (and while trying again after that), only Settings → Harness shows, which says
 /// what to do. Pure.
 enum MachineGroupState: Equatable, Sendable {

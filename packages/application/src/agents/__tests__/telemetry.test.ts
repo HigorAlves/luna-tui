@@ -10,7 +10,7 @@ function fakeBackend() {
     mode: "host",
     run: (start) => {
       started.push(start);
-      return { event: () => {}, traceId: () => `trace-${started.length}`, holdsSlackText: () => {}, childEnv: () => ({}), end: () => Promise.resolve() };
+      return { event: () => {}, traceId: () => `trace-${started.length}`, childEnv: () => ({}), end: () => Promise.resolve() };
     },
   };
   return { started, telemetry };
@@ -168,7 +168,7 @@ describe("noTelemetry", () => {
     expect(span.traceId()).toBeNull();
     expect(span.childEnv()).toEqual({});
     await expect(span.end({ outcome: "pass" })).resolves.toBeUndefined();
-    const evaluation = await telemetry.evaluation({ name: "e", groupName: "slack_triage" });
+    const evaluation = await telemetry.evaluation({ name: "e", groupName: "jira_intake" });
     expect(evaluation.id).toBeNull();
     await expect(evaluation.record({ id: "c1", index: 0, data: {}, scores: { pass: 1 }, traceId: null })).resolves.toBeUndefined();
     await expect(evaluation.finish()).resolves.toBeUndefined();

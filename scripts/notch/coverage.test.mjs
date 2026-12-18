@@ -43,3 +43,10 @@ test('each row has its own floor, and 90 when the file names none', () => {
   assert.deepEqual(underFloors(rows, { 'Package Small': 18, 'Package Low': 18 }), ['App Logic (89.0% < 90%)', 'Package Low (17.0% < 18%)']);
   assert.deepEqual(underFloors(rows, { 'App Logic': 89, 'Package Small': 18, 'Package Low': 17 }), []);
 });
+
+test('a row with no lines has nothing to measure: no floor fails it, and the report says so', () => {
+  const rows = { 'App API': { covered: 0, executable: 0 }, b: { covered: 1, executable: 2 } };
+  assert.deepEqual(underFloors(rows, { 'App API': 84, b: 50 }), []);
+  assert.deepEqual(under(rows, 90), ['b']);
+  assert.match(render(rows), /^App API +no lines$/m);
+});

@@ -26,27 +26,12 @@ extension Inbox {
         return f
     }
 
-    /// The notch's Up next, by the one rule (`needsYouCount`): how many need
-    /// you, the oldest of the board's (else the more pressing of Slack's and
-    /// Teams' asks, Slack's on a tie), and the tab the Inbox opens on for it:
-    /// that item's own (its split, or the chat's tool), never an empty one.
-    nonisolated static func upNext(items: [Item], board: Board, slack: SlackItems.Sections?,
-                                   teams: TeamsItems.Sections?) -> (count: Int, title: String, detail: String, tab: String)? {
-        let asks = slack.map(InboxSlack.needingYou) ?? []
-        let teamsAsks = teams.map(InboxTeams.needingYou) ?? []
-        let count = needsYouCount(board: items.count, slack: slack, teams: teams)
-        if let first = items.first {
-            let title = board.tasks.first { $0.id == first.taskId }?.title ?? first.ticket
-            return (count, title, first.split.label, first.split.rawValue)
-        }
-        switch chatFirst(slack: asks.first?.priority, slackAsks: !asks.isEmpty, teams: teamsAsks.first?.priority, teamsAsks: !teamsAsks.isEmpty) {
-        case InboxSlack.tabId?:
-            return asks.first.map { (count, SlackItems.line($0, summaryMax: 60), "Slack", InboxSlack.tabId) }
-        case InboxTeams.tabId?:
-            return teamsAsks.first.map { (count, TeamsItems.line($0, summaryMax: 60), "Teams", InboxTeams.tabId) }
-        default:
-            return nil
-        }
+    /// The notch's Up next: how many need you, the oldest of the board's, and the tab the Inbox opens on for it
+    /// (its split's), never an empty one.
+    nonisolated static func upNext(items: [Item], board: Board) -> (count: Int, title: String, detail: String, tab: String)? {
+        guard let first = items.first else { return nil }
+        let title = board.tasks.first { $0.id == first.taskId }?.title ?? first.ticket
+        return (items.count, title, first.split.label, first.split.rawValue)
     }
 
     /// Up next's line, from the cache the band's badge reads (`InboxNeeds`).
@@ -55,36 +40,7 @@ extension Inbox {
         needs.upNext.map { ($0.count, $0.title, $0.detail) }
     }
 
-    /// The same, worked out now from the engines given.
-    @MainActor
-    static func needsYou(board: Board, slack: SlackInbox, teams: TeamsInbox = .shared) -> (count: Int, title: String, detail: String)? {
-        live(board: board, slack: slack, teams: teams).map { ($0.count, $0.title, $0.detail) }
-    }
-
     /// The tab Up next opens the Inbox on: the oldest item's (`upNext`), All when nothing needs you.
     @MainActor
     static func upNextTab(_ needs: InboxNeeds = .shared) -> String { needs.upNext?.tab ?? allTab }
-
-    @MainActor
-    static func upNextTab(board: Board, slack: SlackInbox, teams: TeamsInbox = .shared) -> String {
-        live(board: board, slack: slack, teams: teams)?.tab ?? allTab
-    }
-
-    @MainActor
-    private static func live(board: Board, slack: SlackInbox, teams: TeamsInbox) -> (count: Int, title: String, detail: String, tab: String)? {
-        upNext(items: asks(board: board, facts: facts(board: board)), board: board,
-               slack: slack.isSetUp ? slack.sections : nil, teams: teams.isSetUp ? teams.sections : nil)
-    }
-
-    /// Whose ask comes first when the board has none: the one that asks, the
-    /// more pressing when both do, Slack's on a tie.
-    nonisolated static func chatFirst(slack: ChatPriority?, slackAsks: Bool, teams: ChatPriority?, teamsAsks: Bool) -> String? {
-        switch (slackAsks, teamsAsks) {
-        case (false, false): return nil
-        case (true, false): return InboxSlack.tabId
-        case (false, true): return InboxTeams.tabId
-        case (true, true): return (teams?.rank ?? 9) < (slack?.rank ?? 9) ? InboxTeams.tabId : InboxSlack.tabId
-        }
-    }
-
 }

@@ -53,7 +53,7 @@ struct InboxMachineKeysTests {
         #expect(why(.init(row: .machine, hasRows: true, together: 2, offline: "away"), KeyStroke("A")) == "away")
     }
 
-    @Test func SShipsAndSlackIsItsTab() {
+    @Test func SShips() {
         let ship = InboxKeySurface.Facts(ticket: Self.ticket("awaiting_ship", [Self.yes]), row: .machine, hasRows: true)
         #expect(label(ship, KeyStroke("S")) == "ship: approve it")
         #expect(why(.init(ticket: Self.ticket("draft"), row: .machine, hasRows: true), KeyStroke("S")) == "not at the ship gate")

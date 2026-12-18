@@ -50,7 +50,7 @@ describe("loadCases", () => {
     expect(loadCases(evals, "triage").map((c) => c.id)).toEqual(["a", "b"]);
     expect(loadCases(evals, "triage", ["b"]).map((c) => c.id)).toEqual(["b"]);
     expect(() => loadCases(evals, "triage", ["zz"])).toThrow("no triage case named zz (have: a, b)");
-    expect(loadCases(evals, "slack_triage")).toEqual([]);
+    expect(loadCases(evals, "foreman")).toEqual([]);
   });
 
   it("names the file and the problem when a case is off its schema or under the wrong pack", () => {
@@ -245,8 +245,8 @@ describe("the seed cases", () => {
   /** Packs whose cases are being written now, each with the case count it has until the case author finishes it (the stage-evals plan). Only shrinks. */
   const BEING_WRITTEN: Record<string, number> = {};
 
-  it("cover triage, slack_triage and triage_signals, three cases each at least", () => {
-    expect(packs.sort()).toEqual(expect.arrayContaining(["triage_signals", "slack_triage", "triage"]));
+  it("cover triage and triage_signals, three cases each at least", () => {
+    expect(packs.sort()).toEqual(expect.arrayContaining(["triage_signals", "triage"]));
     for (const pack of packs) expect(loadCases(EVALS, pack as "triage").length, pack).toBeGreaterThanOrEqual(BEING_WRITTEN[pack] ?? 3);
   });
 
@@ -269,8 +269,8 @@ describe("the seed cases", () => {
 
   const decisions = Object.values(PACKS).filter((p) => p.kind === "decision").map((p) => p.id);
 
-  it("has a case for each of the thirty-nine decision packs' four kinds: two clear, one borderline checked on confidence, one adversarial", () => {
-    expect(decisions).toHaveLength(39);
+  it("has a case for each of the thirty-seven decision packs' four kinds: two clear, one borderline checked on confidence, one adversarial", () => {
+    expect(decisions).toHaveLength(37);
     for (const pack of decisions) {
       const cases = loadCases(EVALS, pack as "triage");
       expect(cases.length, pack).toBeGreaterThanOrEqual(4);

@@ -1,12 +1,12 @@
-// The GitHub, Jira and Slack credentials: what is stored, what the environment or a legacy file gives, and which of them is used. A secret goes in
+// The GitHub and Jira credentials: what is stored, what the environment or a legacy file gives, and which of them is used. A secret goes in
 // through `create` and `replace`, and out only to the adapter built for its host and to the redactor; every view of one holds four characters at most.
 // The store comes before the environment, which comes before a legacy file: a stored credential of a kind, with a secret or without one, blocks what the
 // environment gives of that kind, and a deleted one leaves a tombstone that does the same.
 import type { CredentialIdentity, CredentialInput, CredentialKind, CredentialProblem, CredentialReplace, CredentialTest, CredentialView } from "@hardness/contracts";
 
-import { GITHUB_HOST, SLACK_HOST, githubHost, hostOfSite, jiraSite } from "@hardness/domain/projects";
+import { GITHUB_HOST, githubHost, hostOfSite, jiraSite } from "@hardness/domain/projects";
 
-export type Secrets = Partial<Record<"token" | "userToken" | "appToken" | "botToken", string>>;
+export type Secrets = { token?: string };
 
 export interface ServiceCredential {
   id: string;
@@ -73,14 +73,13 @@ export class IdentityTakenError extends Error {}
 
 /** A secret shorter than this shows none of itself. */
 const LAST4_MIN = 16;
-const MAIN_SECRET: Record<CredentialKind, keyof Secrets> = { github: "token", jira: "token", slack: "userToken" };
+const MAIN_SECRET: Record<CredentialKind, keyof Secrets> = { github: "token", jira: "token" };
 
 export const mainSecret = (credential: Pick<ServiceCredential, "kind" | "secrets">): string | null => credential.secrets[MAIN_SECRET[credential.kind]] ?? null;
 
-/** What names an account, a site or a workspace: two credentials of a kind never hold the same. */
+/** What names an account or a site: two credentials of a kind never hold the same. */
 export function identityKey(kind: CredentialKind, identity: CredentialIdentity): string {
-  if (kind === "github") return String((identity as { id: number }).id);
-  return kind === "jira" ? (identity as { site: string }).site : (identity as { teamId: string }).teamId;
+  return kind === "github" ? String((identity as { id: number }).id) : (identity as { site: string }).site;
 }
 
 export function viewOf(credential: ServiceCredential): CredentialView {
@@ -145,7 +144,7 @@ export class ServiceCredentials {
     return () => this.listeners.delete(listener);
   }
 
-  /** The stored ones by age, then the environment's, then the legacy files'. Of Jira and Slack only the first source that has any; GitHub's of the environment is
+  /** The stored ones by age, then the environment's, then the legacy files'. Of Jira only the first source that has any; GitHub's of the environment is
    *  one more account and stays beside the stored ones, until its own PUT or its own delete: a first stored account would otherwise take every repository over. */
   all(): ServiceCredential[] {
     const stored = [...this.stored.values()].sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id.localeCompare(b.id));
@@ -274,7 +273,7 @@ export class ServiceCredentials {
       taken = null;
     }
     if (taken) {
-      const message = `the credential ${taken.id} already has this ${credential.kind === "github" ? "account" : credential.kind === "jira" ? "site" : "workspace"}`;
+      const message = `the credential ${taken.id} already has this ${credential.kind === "github" ? "account" : "site"}`;
       this.write(credential, { identity: null, problem: { code: "identity_taken", message } });
       return message;
     }
@@ -354,7 +353,7 @@ export class ServiceCredentials {
 }
 
 function blank(id: string, kind: CredentialKind): ServiceCredential {
-  return { id, kind, source: "store", host: kind === "github" ? GITHUB_HOST : kind === "slack" ? SLACK_HOST : "", secrets: {}, site: null, email: null, cloudId: null, expiresAt: null, identity: null, scopes: null, problem: null, createdAt: null, updatedAt: null };
+  return { id, kind, source: "store", host: kind === "github" ? GITHUB_HOST : "", secrets: {}, site: null, email: null, cloudId: null, expiresAt: null, identity: null, scopes: null, problem: null, createdAt: null, updatedAt: null };
 }
 
 /** The credential with a body over it. A host that changes with no new secret clears the secrets: nothing typed before is sent to the new one. */
@@ -371,8 +370,7 @@ function merged(before: ServiceCredential, input: CredentialInput | CredentialRe
   const given = secretsOf(input);
   const main = given[MAIN_SECRET[input.kind]];
   const hostMoved = before.host !== "" && before.host !== next.host;
-  // Another Slack user token may be of another workspace: the two tokens beside it were of the one before.
-  if (hostMoved || (input.kind === "slack" && main !== undefined)) next.secrets = {};
+  if (hostMoved) next.secrets = {};
   for (const [name, value] of Object.entries(given) as Array<[keyof Secrets, string | null | undefined]>) {
     if (value === null) delete next.secrets[name];
     else if (value !== undefined) next.secrets[name] = value;
@@ -390,7 +388,7 @@ function merged(before: ServiceCredential, input: CredentialInput | CredentialRe
 }
 
 function secretsOf(input: CredentialInput | CredentialReplace): Partial<Record<keyof Secrets, string | null | undefined>> {
-  return input.kind === "slack" ? { userToken: input.userToken, appToken: input.appToken, botToken: input.botToken } : { token: input.token };
+  return { token: input.token };
 }
 
 function problemOf(error: unknown, redact: (text: string) => string): CredentialProblem & { code: Exclude<CredentialProblem["code"], "identity_taken"> } {

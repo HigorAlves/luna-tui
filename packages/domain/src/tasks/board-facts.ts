@@ -17,5 +17,4 @@ export const boardFactsOf = (row: TaskRow, gate: TaskGate | null, hold: TaskHold
   branch: row.branch !== null,
   merged: cardOf(row).mergedInto !== undefined,
   hold,
-  notch: row.source?.kind === "notch",
 });

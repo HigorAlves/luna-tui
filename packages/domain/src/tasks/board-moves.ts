@@ -18,8 +18,6 @@ export interface BoardFacts {
   /** The ticket was merged into another: an undo is offered. */
   merged: boolean;
   hold?: TaskHold | null;
-  /** A Luna Notch work order of before: its Stop ends a gate (RFC 0004). */
-  notch?: boolean;
 }
 
 /** A drag does one of two things, and only from Intake: it starts a draft, or cancels it (RFC 0015). */
@@ -177,7 +175,6 @@ export function actionsOf(f: BoardFacts): ItemAction[] {
   const item = (id: string, reason: string | null, confirm: string | null = null, needsReason = false): ItemAction => ({ id, allowed: reason === null, reason, confirm: reason === null ? confirm : null, needsReason: reason === null && needsReason });
   const piped = (why: string | null): string | null => (held ? HELD : ended ? ENDED : why);
   const auto = f.state === "escalated" ? (f.gate?.requested.auto as { held?: boolean } | null | undefined) : null;
-  const stopsAtGate = f.notch === true && f.state.startsWith("awaiting_");
   return [
     item("start", piped(f.state !== "draft" ? "The ticket has started." : f.route === "config" ? "This ticket has no stage to start." : null)),
     item("approve", piped(approvable(f)), approveConfirm(f)),
@@ -186,7 +183,7 @@ export function actionsOf(f: BoardFacts): ItemAction[] {
     item("answer", piped(f.state === "awaiting_answers" ? null : "The ticket has no open questions.")),
     item("hold", piped(!auto ? "The machine does not answer this gate by itself." : auto.held === true ? "The gate is on hold." : null)),
     item("release", piped(!auto ? "The machine does not answer this gate by itself." : auto.held === true ? null : "The gate is not on hold.")),
-    item("abort", piped(runs(f) || stopsAtGate || (f.state === "paused_rate_limit" && f.resumeTo !== null) ? null : "No stage is running."), "This stops the stage that runs."),
+    item("abort", piped(runs(f) || (f.state === "paused_rate_limit" && f.resumeTo !== null) ? null : "No stage is running."), "This stops the stage that runs."),
     item("resume", piped(f.state === "paused_rate_limit" && f.resumeTo !== null ? null : "The ticket is not paused.")),
     item("rewatch", piped(f.state === "pr_watch" ? null : "The ticket does not watch a pull request.")),
     item("raise", piped(raisable(f))),

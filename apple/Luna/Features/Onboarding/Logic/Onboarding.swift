@@ -88,11 +88,11 @@ struct OnboardingRecord {
 
 extension Preference {
     /// The settings a person has made, as opposed to what Luna writes by itself
-    /// (a device id): any of them present means the install is not new.
+    /// (a device id): any of them present means the install is not new. Two keys of removed settings still count: an old install keeps them.
     nonisolated static var userChoices: Set<String> {
         [soundEnabled, soundVolume, autoCloseInterval, hotkeyEnabled, islandRestItem, pomodoroConfig,
-         activeIntegrations, agentsFontSize, appIcon, assistantEngine, writing, actions, teams,
-         harness, focusRules, chatRules].reduce(into: Set<String>()) { $0.insert($1.rawValue) }
+         activeIntegrations, agentsFontSize, appIcon, assistantEngine, writing, actions,
+         harness, focusRules].reduce(into: Set<String>(["teams", "chatRules"])) { $0.insert($1.rawValue) }
     }
 }
 

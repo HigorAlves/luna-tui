@@ -83,21 +83,6 @@ struct MentionCardModelTests {
         #expect(c.facts.contains(MentionCardModel.Fact(symbol: "text.bubble", text: "1 comment")))
     }
 
-    @Test func aSlackThreadSaysWhoWhatAndWhetherItWaitsOnYou() {
-        let channel = SlackChannel(id: "C1", name: "incidents", kind: .channel)
-        var i = SlackItem(id: "C1:1", kind: .mention, channel: channel, author: SlackAuthor(id: "U1", name: "Mika Kato", isBot: false),
-                          text: "Is the hook fix going out today?", ts: "1", arrivedAt: now)
-        i.replies = 4
-        i.triage = ChatTriage(priority: .p0, category: .question, expectsReply: true, summary: "", why: "", by: .rules)
-        let c = MentionCardModel.slack(i)
-        #expect(c.kicker == "#incidents · Slack")
-        #expect(c.title == "Mika Kato")
-        #expect(c.excerpt == "Is the hook fix going out today?")
-        #expect(c.badges.contains(MentionCardModel.Badge(text: "P0", tone: .alarm)))
-        #expect(c.badges.contains(MentionCardModel.Badge(text: "Needs a reply", tone: .waiting)))
-        #expect(c.facts.contains(MentionCardModel.Fact(symbol: "arrowshape.turn.up.left", text: "4 replies")))
-    }
-
     @Test func anExcerptIsTheFirstWordsOnOneParagraphCut() {
         #expect(MentionCardModel.excerpt("# Title\n\nFirst para\nstill first.\n\nSecond.") == "Title First para still first. Second.")
         let long = String(repeating: "word ", count: 200)

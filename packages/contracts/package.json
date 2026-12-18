@@ -71,10 +71,6 @@
       "development": "./src/settings/index.ts",
       "default": "./dist/settings/index.mjs"
     },
-    "./slack": {
-      "development": "./src/slack/index.ts",
-      "default": "./dist/slack/index.mjs"
-    },
     "./stage": {
       "development": "./src/stage/index.ts",
       "default": "./dist/stage/index.mjs"
@@ -125,7 +121,6 @@
       "./plan": "./dist/plan/index.mjs",
       "./planner": "./dist/planner/index.mjs",
       "./settings": "./dist/settings/index.mjs",
-      "./slack": "./dist/slack/index.mjs",
       "./stage": "./dist/stage/index.mjs",
       "./ticket": "./dist/ticket/index.mjs",
       "./package.json": "./package.json"

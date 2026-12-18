@@ -1,7 +1,7 @@
 import Foundation
 import LunaMachine
 
-/// What a tool answers, as text, pure. What others wrote (Slack, Jira, GitHub,
+/// What a tool answers, as text, pure. What others wrote (Jira, GitHub,
 /// a ticket that came from one) is set apart and said to be untrusted; a tool's
 /// answer is cut, never endless.
 enum SessionToolText {
@@ -47,7 +47,7 @@ enum SessionToolText {
     /// Where a ticket's text is from, as its mark says.
     nonisolated static func source(_ t: BoardTask, _ m: MachineTicket?) -> String {
         if let kind = m?.source?.kind, kind != "luna" { return kind.filter { $0.isLetter || $0.isNumber || $0 == "_" } }
-        if let made = t.machine?.made, [.slack, .teams, .jira, .github].contains(made) { return made.rawValue }
+        if let made = t.machine?.made, [.jira, .github].contains(made) { return made.rawValue }
         return m?.source?.by == "session" || m?.editedBySession.isEmpty == false || t.runs.contains { $0.edits?.isEmpty == false } ? "a session" : "the ticket"
     }
 
@@ -107,7 +107,7 @@ enum SessionToolText {
         return untrusted("GitHub", out.joined(separator: "\n\n"))
     }
 
-    // MARK: Jira, Slack, the rest
+    // MARK: Jira, the rest
 
     nonisolated static func jira(_ i: JiraIssue) -> String {
         [i.id, OutgoingText.line(i.summary, max: 160), i.status, i.issueType].compactMap { $0 }.joined(separator: " · ")
@@ -115,15 +115,6 @@ enum SessionToolText {
 
     nonisolated static func jiraWhole(_ i: JiraIssue) -> String {
         untrusted("Jira", ([jira(i), i.description] + i.comments.suffix(20).map { "\($0.author): \($0.text)" }).filter { !$0.isEmpty }.joined(separator: "\n\n"))
-    }
-
-    nonisolated static func slack(_ i: SlackItem) -> String {
-        "\(i.id) · \(i.channel.name) · \(i.author.name): \(OutgoingText.line(i.text, max: 160))"
-    }
-
-    nonisolated static func thread(_ t: MachineSlackThread, item: String) -> String {
-        untrusted("Slack", "\(item)\n\n" + t.messages.map { "\($0.mine ? "the user" : $0.author.name): \($0.text)" }.joined(separator: "\n")
-            + (t.truncated ? "\n(more messages exist)" : "") + (t.error.map { "\n(\($0))" } ?? ""))
     }
 
     nonisolated static func backlog(_ b: BacklogItem) -> String {
@@ -143,9 +134,6 @@ enum SessionToolText {
         case .review, .checks, .pull:
             guard served.github else { return nil }
             return [e.kind.label, e.pr.map { "\($0.repository)#\($0.number) · \(OutgoingText.line($0.title, max: 160))" } ?? "", age].filter { !$0.isEmpty }.joined(separator: " · ")
-        case .message:
-            guard served.slack, let m = e.message, m.source == .slack else { return nil }
-            return "\(e.kind.label) · \(m.author) · \(m.place) · \(OutgoingText.line(m.text, max: 200)) · \(age)"
         }
     }
 
@@ -158,36 +146,12 @@ enum SessionToolText {
     private nonisolated static func step(_ s: PlanStep) -> String { "[\(s.status.rawValue)] \(s.text)" }
 }
 
-/// Where a Slack reply goes, whole: names alone can be anyone's, so each has its id.
-enum SlackPlaceWords {
-    nonisolated static func destination(_ i: SlackItem, workspaces: [String: String], wrote: [String]) -> String {
-        let team = i.machine.workspace, name = team.flatMap { workspaces[$0] }
-        let workspace = team.map { "\(name ?? "workspace") (\($0))" } ?? "a workspace the Harness doesn't name"
-        let who = "\(i.author.name) (\(i.author.id))"
-        let place: String
-        switch i.channel.kind {
-        case .dm: place = "direct message with \(who)"
-        case .mpim:
-            let members = i.machine.members ?? []
-            place = "group message (\(i.channel.id)) with " + (members.isEmpty ? OpsText.list(wrote.isEmpty ? [who] : wrote) + ", and whoever else is in it" : OpsText.list(members))
-        case .channel, .group:
-            let outside = switch i.machine.external {
-            case true?: ", shared outside \(name ?? "the workspace")"
-            case false?: ""
-            case nil: ", may be shared outside \(name ?? "the workspace")"
-            }
-            place = "#\(i.channel.name) (\(i.channel.id))\(outside) · in \(who)'s thread"
-        }
-        return "Slack · \(workspace) · \(place), as you"
-    }
-}
-
 /// How often a session may read: what is held here, and what asks the machine each time.
 struct ToolRate {
     nonisolated static let aMinute = 120
     nonisolated static let machineAMinute = 20
     /// Those that call the machine, whatever is held.
-    nonisolated static let machine: Set<String> = ["luna_search", "ticket_read", "pr_read", "jira_search", "jira_read", "slack_read", "backlog_list", "jira_propose", "slack_propose", "github_propose", "task_pr"]
+    nonisolated static let machine: Set<String> = ["luna_search", "ticket_read", "pr_read", "jira_search", "jira_read", "backlog_list", "jira_propose", "github_propose", "task_pr"]
     private var calls: [UUID: [Date]] = [:]
     private var machineCalls: [UUID: [Date]] = [:]
 

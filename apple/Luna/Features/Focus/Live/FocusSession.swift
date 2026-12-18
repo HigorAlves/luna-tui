@@ -128,15 +128,6 @@ final class FocusSession {
         return held.filter { $0.kind != .message && waiting.contains($0.id) }
     }
 
-    /// What the recap's "See the N held" opens: the requests still waiting
-    /// and the Slack and Teams lines held (the Inbox's rows). Never a
-    /// request answered since, nor GitHub's lines, which the Inbox does not hold.
-    func heldForInbox(queue: HookServer.HeldRequests? = nil) -> [FocusHeld] {
-        waitingHeld(queue: queue) + held.filter { $0.kind == .message && Self.inboxSources.contains($0.source) }
-    }
-
-    private static let inboxSources: Set<String> = ["Slack", "Teams"]
-
     /// A recap waits for its ↩: the island comes back to it from the Inbox.
     var recapWaits: Bool { recap != nil && engine.breakWaits }
 
@@ -205,7 +196,7 @@ final class FocusSession {
 
     // MARK: - What is held
 
-    /// A buddy's line kept for later during focus (`SlackSay`, `TeamsSay`,
+    /// A buddy's line kept for later during focus (`InboxSay`,
     /// `GitHubActivity`): counted, its words never kept.
     func heldMessage(id: String, source: String, priority: String? = nil, now: Date = Date()) {
         guard focusing, !held.contains(where: { $0.id == id }) else { return }

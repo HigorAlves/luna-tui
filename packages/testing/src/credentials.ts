@@ -20,7 +20,7 @@ export function memoryCredentials(): CredentialStore & { saved: Map<string, Serv
 export function givenCredential(kind: CredentialKind, secrets: Secrets, over: Partial<ServiceCredential> = {}): ServiceCredential {
   const source = over.source ?? "env";
   return {
-    id: `${source}-${kind}`, kind, source, host: kind === "github" ? "github.com" : kind === "slack" ? "slack.com" : "acme.atlassian.net", secrets,
+    id: `${source}-${kind}`, kind, source, host: kind === "github" ? "github.com" : "acme.atlassian.net", secrets,
     site: kind === "jira" ? "https://acme.atlassian.net" : null, email: kind === "jira" ? "me@acme.com" : null, cloudId: null, expiresAt: null, identity: null, scopes: null, problem: null, createdAt: null, updatedAt: null, ...over,
   };
 }

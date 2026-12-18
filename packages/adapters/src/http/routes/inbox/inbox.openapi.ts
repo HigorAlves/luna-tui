@@ -21,9 +21,9 @@ export const inboxRoute = createRoute({
   tags: TAGS,
   summary: "What needs a person",
   description:
-    "Every item that waits, oldest first: tickets at a gate, escalated, silent or paused; PRs, Slack items and drafts that wait on you; and what the machine itself waits for (a base image, a budget, a Jira transition, an MCP login). `split` keeps one split; `counts` are of everything. " +
+    "Every item that waits, oldest first: tickets at a gate, escalated, silent or paused; PRs and drafts that wait on you; and what the machine itself waits for (a base image, a budget, a Jira transition, an MCP login). `split` keeps one split; `counts` are of everything. " +
     "`taskId` is null for an item that is about no ticket. A ticket that a session holds is in no split. `gate.auto` says when the machine answers the gate by itself. Items a person snoozed or marked done are left out until they are something else (a new gate, a thread that moved). " +
-    "The client merges in what only it knows: the requests of its own local sessions, and Teams. Neither is here. `inbox.changed` on the stream says when to read it again.",
+    "The client merges in what only it knows: the requests of its own local sessions. They are not here. `inbox.changed` on the stream says when to read it again.",
   request: { query: z.object({ split: z.enum(["all", ...InboxSplit.options]).optional().openapi({ description: "One split; `all` and nothing are every item" }) }) },
   responses: { 200: jsonContent(InboxViewSchema, "The items, the counts and the stream's last `seq`"), ...errorResponses(400) },
 });

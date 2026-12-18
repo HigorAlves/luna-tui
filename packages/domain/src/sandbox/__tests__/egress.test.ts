@@ -114,11 +114,11 @@ describe("egressFor by a pack's network", () => {
   });
 
   it("gives a real pack of each network the list its network says", () => {
-    const listOf = (id: "chat_triage" | "triage" | "e2e" | "implementing") => {
+    const listOf = (id: "foreman" | "triage" | "e2e" | "implementing") => {
       const network = PACKS[id].network;
       return egressFor(network === "engine" ? "pack" : network === "github" ? "github" : "agent", { ...base, owners: ["claude"], targets: ["staging.example.com:443"] }).allow;
     };
-    expect(listOf("chat_triage")).toEqual(["api.anthropic.com:443"]);
+    expect(listOf("foreman")).toEqual(["api.anthropic.com:443"]);
     expect(listOf("triage")).toContain("github.com:443");
     expect(listOf("triage")).not.toContain("registry.npmjs.org:443");
     expect(listOf("triage")).not.toContain("staging.example.com:443");

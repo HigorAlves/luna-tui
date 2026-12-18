@@ -4,7 +4,7 @@ import LunaMachine
 
 // MARK: - MachineDomain
 // One area of Luna's the machine serves (GitHub, tickets, the inbox, Jira,
-// Slack, ops). The connection opens the one stream while a machine is set up and
+// ops). The connection opens the one stream while a machine is set up and
 // hands each what it needs; a domain keeps its own state, and one that fails
 // to read is tried again by itself while the stream and the others go on.
 

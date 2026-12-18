@@ -14,7 +14,6 @@ public struct ProposalContent: Equatable, Sendable {
         case reportPull(ticket: String, repo: String, number: Int, branch: String)
         case jiraComment(JiraRef, body: String)
         case jiraIssue(MachineJiraNewIssue)
-        case slackReply(item: String, text: String)
         case githubComment(repo: String, number: Int, body: String)
         case githubReply(repo: String, number: Int, thread: String, body: String)
         case githubPull(GitHubOpenPR)
@@ -87,7 +86,7 @@ public struct ProposalContent: Equatable, Sendable {
     public let because: String?
 
     public struct Quote: Equatable, Sendable {
-        /// "Slack", "Jira", "GitHub".
+        /// "Jira", "GitHub".
         public let from: String
         public let text: String
         public init(from: String, text: String) { (self.from, self.text) = (from, OutgoingText.block(text)) }
@@ -113,7 +112,6 @@ public struct ProposalContent: Equatable, Sendable {
         case .reportPull(let ticket, _, _, _): "pull:\(ticket)"
         case .jiraComment(let ref, _): Self.same("jira", ref.site, ref.key)
         case .jiraIssue(let issue): Self.same("jira new", issue.site, issue.project, Self.words(issue.summary))
-        case .slackReply(let item, _): "slack:\(item)"
         case .githubComment(let repo, let number, _): Self.same("github", repo, "\(number)")
         case .githubReply(let repo, let number, let thread, _): Self.same("github", repo, "\(number)") + "/" + thread
         case .githubPull(let pr): Self.same("github pull", pr.repo) + "@" + pr.branch

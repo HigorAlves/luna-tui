@@ -38,7 +38,7 @@ struct MachineInboxSettings: View {
 
     /// The kinds a person would turn off, in the order they press.
     nonisolated static let kinds: [(kind: MachineNotice.Kind, title: String)] = [
-        (.needsYou, "A ticket needs you"), (.escalated, "A ticket gave up"), (.gateOverdue, "A gate waited past its time"), (.slack, "Slack asks you"), (.pr, "A pull request asks you"),
+        (.needsYou, "A ticket needs you"), (.escalated, "A ticket gave up"), (.gateOverdue, "A gate waited past its time"), (.pr, "A pull request asks you"),
         (.stageOverdue, "A stage is past its time"), (.paused, "A ticket is paused by the usage limit"), (.jiraMoved, "An issue was moved in Jira"),
     ]
 

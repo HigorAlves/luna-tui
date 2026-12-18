@@ -90,7 +90,7 @@ A suspicious call that the scan does not block waits for the judge. This needs a
 
 ## 8. The tool-call guard on an on-demand run
 
-On-demand runs are `POST /runs`, `ticket_chat`, Slack triage and Jira intake. Evals use the same path.
+On-demand runs are `POST /runs`, `ticket_chat` and Jira intake. Evals use the same path.
 
 1. Set `guard: { trusted: log, untrusted: block }` in `sandbox.yaml`. Restart the machine.
 2. Open a `ticket_chat` session on a repo. This pack reads a repo copy with tools.

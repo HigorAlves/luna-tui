@@ -29,7 +29,6 @@ const ALLOWED: EngineId[] = ["jev", "claude:haiku", "codex:luna"];
  *  shown beside the choice; to let the rule decide again, remove the entry and run `pnpm eval defaults --write`. */
 export const PINNED: Partial<Record<PackId, { engine: EngineId; since: string; why: string }>> = {
   worth_learning: { engine: "jev", since: "2026-11-06", why: "to try Jev on real cards first" },
-  conversation_relation: { engine: "jev", since: "2026-11-06", why: "to try Jev on real cards first" },
   fix_scope: { engine: "jev", since: "2026-11-06", why: "to try Jev on real cards first" },
   escalation_reason: { engine: "jev", since: "2026-11-06", why: "to try Jev on real cards first" },
   ci_failure_class: { engine: "jev", since: "2026-11-06", why: "to try Jev on real cards first" },

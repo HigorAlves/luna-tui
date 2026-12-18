@@ -80,10 +80,6 @@
       "development": "./src/settings/index.ts",
       "default": "./dist/settings/index.mjs"
     },
-    "./slack": {
-      "development": "./src/slack/index.ts",
-      "default": "./dist/slack/index.mjs"
-    },
     "./tickets": {
       "development": "./src/tickets/index.ts",
       "default": "./dist/tickets/index.mjs"
@@ -148,7 +144,6 @@
       "./process": "./dist/process/index.mjs",
       "./sentry": "./dist/sentry/index.mjs",
       "./settings": "./dist/settings/index.mjs",
-      "./slack": "./dist/slack/index.mjs",
       "./tickets": "./dist/tickets/index.mjs",
       "./package.json": "./package.json"
     }

@@ -1,6 +1,6 @@
 // The pipeline and what listens to it: the event stream, the replies on a card's thread, the Jira sync and the clocks.
 import { readFile, readdir } from "node:fs/promises";
-import { ENTITY_NAMES, FACTORY_DEFAULTS, SlackSettings, patchSlackSettings } from "@hardness/contracts";
+import { ENTITY_NAMES, FACTORY_DEFAULTS } from "@hardness/contracts";
 import { removeRunNetwork } from "@hardness/adapters/docker";
 import { sweepRunSecrets } from "@hardness/adapters/docker";
 import { basename, join } from "node:path";
@@ -13,7 +13,6 @@ import { registerEntity } from "@hardness/adapters/persistence";
 import { PgTicketStore } from "@hardness/adapters/persistence";
 import { computeMetrics } from "@hardness/adapters/persistence";
 import { exec } from "@hardness/adapters/process";
-import { ChannelClaims } from "@hardness/application/slack";
 import { INTAKE_CLIENT } from "@hardness/application/agents";
 import { uniqueRepoForProject } from "@hardness/application/pipeline";
 import { candidateRepos } from "@hardness/application/planning";
@@ -36,18 +35,17 @@ import { ProjectDirectory } from "@hardness/application/projects";
 import { plannerSettingsOf, plannerValues } from "@hardness/application/tickets";
 import { shippedStream } from "@hardness/application/ship";
 import { SlaClocks } from "@hardness/application/inbox";
-import { ThreadReplies } from "@hardness/application/slack";
+import { ThreadReplies } from "@hardness/application/github";
 import { CARD_FACT_KINDS, type EventRow } from "@hardness/domain/tasks";
 import { GITHUB_HOST } from "@hardness/domain/projects";
 import { repoKindOf } from "@hardness/domain/pipeline";
 import { ticketStores } from "./areas/tickets.ts";
 import { buildJira } from "./jira.ts";
-import { slackItemId } from "@hardness/domain/slack";
 import { repliesAllowed } from "./replies.ts";
 import type { Machine } from "./machine.ts";
 
 /** Sets `pipeline`, `replies`, `jira` and `slaClocks` on the machine as it goes: what it recovers is already streamed and answered by them. */
-export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "serialize" | "ticketStores" | "projectDirectory" | "repoActive" | "checkoutOf" | "addressedRepos" | "repoRefs">> {
+export async function buildPipeline(m: Machine): Promise<Pick<Machine, "serialize" | "ticketStores" | "projectDirectory" | "repoActive" | "checkoutOf" | "addressedRepos" | "repoRefs">> {
   const { config, db, policies, telemetry, decisionTruth, github, bus, factProposer, economy, graph, raiseAlert, engineBudgets, buildDecisions, repoMap, agentDeps, shipGateProbe, runnerFor } = m;
 
   const METRICS_DEBOUNCE_MS = 2_000;
@@ -90,21 +88,11 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     if (event.kind === "transition") scheduleMetrics();
   }
 
-  /** The channels each known repository claims in `conversation.channels`: what makes a channel opted in without a board watch. */
-  const channelClaims = new ChannelClaims(
-    async () => [...Object.values(config.repoMap), ...(await repoMap.remembered())],
-    async (repoPath) => {
-      const { factory } = await policies.for(repoPath);
-      return { conversation: factory.conversation, scoring: factory.scoring };
-    },
-  );
-
   m.settings.define("planner", plannerValues);
   m.settings.define("jira", jiraValues);
   m.settings.define("inbox", inboxValues);
   m.settings.define("docker", dockerValues);
   m.settings.define("github", githubValues);
-  m.settings.define("slack", { read: (values) => (SlackSettings.safeParse(values).data ?? values) as Record<string, unknown>, patch: (current, part) => patchSlackSettings(SlackSettings.parse(current), part) });
   const stores = ticketStores({ db, changes: streamChangeLog(), settings: async () => plannerSettingsOf(m.settings.get("planner").values) });
   for (const entity of ENTITY_NAMES) registerEntity(db, entity, (manager, ids) => stores.planner.values(manager, entity, ids));
   const { repoAddressOf } = m;
@@ -161,7 +149,7 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     // The second line of the ticket safety screen: the pipeline makes no card from a source whose ticket the screen holds.
     // A card made from a ticket that a person released runs untrusted, whatever made it.
     ...sourceLookups(new PgTicketStore(db)),
-    // The screen reads the text of a Luna Notch ticket, of a session ticket and of a tracker source that a client sent. The screen is built later, in `tickets.ts`, so it is read at call time.
+    // The screen reads the text of a session ticket and of a tracker source that a client sent. The screen is built later, in `tickets.ts`, so it is read at call time.
     screenText: ({ key, title, description }) => m.ticketScreen.screen(ticketOfText({ key, title, description }), null),
     proposer: factProposer,
     // A card that came from a ticket is split into child tickets, created only after a person approves the split gate (never by a clock or a retry).
@@ -195,8 +183,7 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     },
     contextSetup: {
       resolveRepo: (slug) => repoMap.resolve(slug),
-      channelRepo: (channel) => channelClaims.repoOf(channel),
-      // The project's repository is the one known checkout whose own luna.yaml names it; a channel has no such source and stays unresolved.
+      // The project's repository is the one known checkout whose own luna.yaml names it.
       projectRepo: async (project) => uniqueRepoForProject(project, [...Object.values(config.repoMap), ...(await repoMap.remembered())], async (repoPath) => (await policies.for(repoPath)).jira?.project ?? null),
       configProject: async (repoPath) => (await policies.for(repoPath)).jira?.project ?? null,
       owners: async (repoPath, text) => {
@@ -204,12 +191,6 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
         return [...new Set((located?.owners ?? []).flatMap((entry) => entry.owners))];
       },
       history: async (source) => {
-        // A private conversation's text goes to no card: nothing is fetched for it.
-        if (source.kind === "slack") {
-          const conversation = await m.slackStore.item(slackItemId(source.workspace, source.channel, source.ts)).catch(() => null);
-          if (conversation?.conversation?.private || (conversation && conversation.channel.kind !== "channel") || (!conversation && /^[DG]/.test(source.channel))) return [];
-          return (await m.slack.hub.portOf(source.workspace ?? null).replies(source.channel, source.ts, "0")).map((m) => ({ author: m.user, text: m.text, at: m.ts }));
-        }
         if (source.kind === "jira") return m.jira.history(source);
         if (source.kind === "github") return (await github.listPrComments(source.repo, source.number)).map((c) => ({ author: c.author, text: c.body, at: null }));
         return [];
@@ -252,7 +233,6 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     telemetry,
   });
   /** Replies in the thread each task came from, on the moments that matter. */
-  // Until Slack is there (`slack.ts`): on the issues alone.
   m.replies = new ThreadReplies({ pipeline: m.pipeline, github, enabled: config.threadReplies, allowed: repliesAllowed(m) });
   Object.assign(m, { checkoutOf });
   /** Moves the linked Jira issue as the task moves, and everything else of Jira. */
@@ -301,5 +281,5 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   if (recovered > 0) console.log(`escalated ${recovered} task(s) left mid-stage by the last run`);
   m.pipeline.startSupervisor(SUPERVISOR_MS);
   const serialize: Machine["serialize"] = async (row) => toTask(row, await m.pipeline.taskUsage(row.id), await m.slaClocks.for(row), await m.pipeline.glance(row.id), m.pipeline.budgetOf(row));
-  return { channelClaims, serialize, ticketStores: stores, projectDirectory, repoActive, checkoutOf, addressedRepos, repoRefs: repoRefs({ resolve: (slug) => repoMap.resolve(slug), originOf: originSlugOf }) };
+  return { serialize, ticketStores: stores, projectDirectory, repoActive, checkoutOf, addressedRepos, repoRefs: repoRefs({ resolve: (slug) => repoMap.resolve(slug), originOf: originSlugOf }) };
 }

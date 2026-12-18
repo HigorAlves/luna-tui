@@ -76,7 +76,7 @@ describe("GET /floor", () => {
     await db.query("update tasks set state = 'triage', queued = true, queued_at = now() where id = $1", [waiting.id]);
     const { status: code, body } = await area().get("/floor");
     expect(code).toBe(200);
-    expect(body).toMatchObject({ repo: null, slots: { max: 3 }, errors: [], slack: null, sessions: [], economy: { effective: { exec: 5, overhead: 1 } } });
+    expect(body).toMatchObject({ repo: null, slots: { max: 3 }, errors: [], sessions: [], economy: { effective: { exec: 5, overhead: 1 } } });
     expect(body.running).toMatchObject([{ taskId: task.id, title: "Login page", state: "implementing", column: "Build", repo: "github.com/acme/app" }]);
     expect(body.queued).toMatchObject([{ taskId: waiting.id, repo: null }]);
     expect(body.metrics.d7.tasks).toMatchObject({ open: 2 });

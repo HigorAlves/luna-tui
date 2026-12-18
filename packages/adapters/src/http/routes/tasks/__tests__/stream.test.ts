@@ -65,7 +65,7 @@ describe("entities over GET /events", () => {
   it("passes them under source=, which filters tasks alone, and leaves them out of areas=tasks", async () => {
     await pipeline.createTask({ title: "a" });
     await putLabel(db, "l1", "bug");
-    const sourced = listen("/events?since=0&source=notch");
+    const sourced = listen("/events?since=0&source=luna");
     await until(() => ready(sourced), "ready");
     expect(sourced.map((m) => m.event)).toEqual(["entity.updated", "ready"]);
     const tasks = listen("/events?since=0&areas=tasks,runs");

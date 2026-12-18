@@ -1,5 +1,4 @@
 export * from "./classify.ts";
-export * from "./conversation-truth.ts";
 export * from "./decision-log.ts";
 export * from "./decision-truth.ts";
 export * from "./engine-gates.ts";

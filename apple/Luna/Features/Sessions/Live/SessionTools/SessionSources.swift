@@ -24,18 +24,13 @@ struct SessionSources {
     var patch: (String, Int, String) async throws -> GitHubFilePatch = { _, _, _ in throw Away(SessionSources.noGitHub) }
     var inbox: () -> [InboxQueue.Entry] = { [] }
     /// The areas the machine serves here: what of the Inbox may be read.
-    struct Served: Equatable { var tickets = false, github = false, slack = false }
+    struct Served: Equatable { var tickets = false, github = false }
     var served: () -> Served = { Served() }
     var jiraSearch: (String, String?) async throws -> [JiraIssue] = { _, _ in throw Away(SessionSources.noJira) }
     var jiraIssue: (JiraRef) async throws -> JiraIssue = { _ in throw Away(SessionSources.noJira) }
-    var slack: () throws -> [SlackItem] = { throw Away(SessionSources.noSlack) }
-    /// Each workspace's name, by its team id.
-    var slackWorkspaces: () -> [String: String] = { [:] }
-    var slackThread: (String) async throws -> MachineSlackThread = { _ in throw Away(SessionSources.noSlack) }
     var backlog: () async throws -> [BacklogItem] = { throw Away(SessionSources.noBacklog) }
 
     nonisolated static let noTickets = "No Harness is connected, so the tickets aren't read: the user sets one up in Settings → Integrations → Harness."
-    nonisolated static let noSlack = "The Harness doesn't read Slack here: the user connects a Harness and turns that on in Settings → Chat → Slack."
     nonisolated static let noJira = "The Harness doesn't read Jira here: the user adds a site in Settings → Integrations → Jira."
     nonisolated static let noGitHub = "No Harness is connected, so GitHub isn't read: the user sets one up in Settings → Integrations → Harness."
     nonisolated static let noBacklog = "The Harness's backlog isn't read here: no Harness is connected: the user sets one up in Settings → Integrations → Harness."
@@ -61,19 +56,10 @@ struct SessionSources {
             guard MachineConnection.shared.isSetUp else { throw Away(noGitHub) }
             return try await MachinePulls.shared.client().patch(repo: repo, number: number, path: path)
         }
-        s.served = { Served(tickets: BoardStore.shared.tickets != nil, github: MachineConnection.shared.isSetUp, slack: SlackInbox.shared.isSetUp) }
+        s.served = { Served(tickets: BoardStore.shared.tickets != nil, github: MachineConnection.shared.isSetUp) }
         s.inbox = { InboxDeck.shared.entries() }
         s.jiraSearch = { try await jira().search($0, site: $1) }
         s.jiraIssue = { try await jira().issue($0) }
-        s.slack = {
-            guard SlackInbox.shared.isSetUp else { throw Away(noSlack) }
-            return SlackInbox.shared.items.values.filter { $0.doneAt == nil }.sorted { $0.arrivedAt > $1.arrivedAt }
-        }
-        s.slackWorkspaces = { Dictionary(SlackInbox.shared.machineWorkspaces.compactMap { w in w.team.flatMap { t in w.name.map { (t, $0) } } }, uniquingKeysWith: { a, _ in a }) }
-        s.slackThread = {
-            guard SlackInbox.shared.isSetUp else { throw Away(noSlack) }
-            return try await MachineConnection.shared.domains.slack.thread($0)
-        }
         s.backlog = {
             let ops = MachineConnection.shared.domains.ops
             guard ops.status != .off else { throw Away(noBacklog) }

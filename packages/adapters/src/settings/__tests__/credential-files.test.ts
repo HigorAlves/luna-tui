@@ -76,11 +76,11 @@ describe("credentialFiles", () => {
   it("counts a file that cannot be read as that credential with no secret, and says only its name", () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "broken.github.json"), `{"secrets":{"token":"${TOKEN}"`);
-    writeFileSync(join(dir, "other.slack.json"), JSON.stringify(credential("c9")));
+    writeFileSync(join(dir, "other.github.json"), JSON.stringify(credential("c9")));
     writeFileSync(join(dir, "kind.jira.json"), JSON.stringify(credential("kind")));
     const said: string[] = [];
     const { credentials } = credentialFiles(dir, (line) => said.push(line)).load();
-    expect(credentials.map((c) => [c.id, c.kind, c.source, c.secrets])).toEqual([["broken", "github", "store", {}], ["kind", "jira", "store", {}], ["other", "slack", "store", {}]]);
+    expect(credentials.map((c) => [c.id, c.kind, c.source, c.secrets])).toEqual([["broken", "github", "store", {}], ["kind", "jira", "store", {}], ["other", "github", "store", {}]]);
     expect(said).toHaveLength(3);
     expect(said.join()).not.toContain(TOKEN);
   });

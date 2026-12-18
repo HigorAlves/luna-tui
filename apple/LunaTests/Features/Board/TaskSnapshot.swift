@@ -105,7 +105,7 @@ struct TaskSnapshot {
         try await write("actors-comments-REL-2", width: 1200, height: 1000) { try await page("REL-2", .detail) }
         let actors: [TaskTimeline.Actor] = [.init(kind: .agent, name: "Claude Code", engine: "claude:opus"), .init(kind: .agent, name: "Codex", engine: "codex:sol"),
                                             .init(kind: .agent, name: "Apple Intelligence"), .init(kind: .agent, name: "OpenCode"), .init(kind: .system, name: "Luna"),
-                                            .init(kind: .system, name: "GitHub"), .init(kind: .system, name: "Jira"), .init(kind: .system, name: "Slack"),
+                                            .init(kind: .system, name: "GitHub"), .init(kind: .system, name: "Jira"),
                                             .init(kind: .person, name: "you"), .init(kind: .agent, name: "A session")]
         try await write("actors-marks", width: 420, height: 130) {
             VStack(alignment: .leading, spacing: 10) {

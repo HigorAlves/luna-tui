@@ -17,8 +17,7 @@ const RUNS_IN: Partial<Record<PackId, TaskState[]>> = {
   question_council: ["triage"],
   // Build's tests step runs inside the implementing stage, before the implementer.
   build_tests: ["implementing"],
-  // The inboxes' packs and the decision pack callers run on demand: no task, so no task state.
-  slack_triage: [],
+  // The inbox pack and the decision pack callers run on demand: no task, so no task state.
   jira_intake: [],
   triage_signals: [],
   // Decisions on a plan context, run on demand by the plan stage.
@@ -72,10 +71,7 @@ const RUNS_IN: Partial<Record<PackId, TaskState[]>> = {
   ticket_validity: [],
   ticket_safety: [],
   ticket_assess: [],
-  conversation_assess: [],
-  conversation_relation: [],
   pr_link: [],
-  conversation_reply: [],
   ticket_recommend: [],
   ticket_reply: [],
   // The loop guard's judge and its redirect writer, run on demand by the build watch.
@@ -87,7 +83,6 @@ const RUNS_IN: Partial<Record<PackId, TaskState[]>> = {
   // Drafts an answer inside the shipping stage's monitor; `reviewing_memory` stays first in PACKS so the state still picks it.
   pr_reply: ["awaiting_ship"],
   eval_judge: [],
-  chat_triage: [],
   // The foreman, run on demand by POST /foreman.
   foreman: [],
   // The design-spec writer, a sub-run of the plan stage and on demand (POST /design/spec); never a stage of its own.

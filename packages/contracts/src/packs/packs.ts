@@ -24,7 +24,6 @@ import { DocsDriftAnswer } from "../compliance/docs-drift.ts";
 import { ForemanAnswer } from "./foreman.ts";
 import { TicketChatAnswer } from "../ticket/ticket-chat.ts";
 import { FactProposal, ProjectContextSection } from "../economy/economy.ts";
-import { SlackCategory, SlackPriority } from "../slack/slack.ts";
 import { SplitChild } from "../plan/split.ts";
 import { AGENT_ESCALATION_REASONS, CHECK_COMMANDS, CodeMapAnswer, EscalationReason, Finding, LunaConfig, PackId, Risk, Slice, type TaskClassification, TestCase, VerifyResult } from "../stage/stage.ts";
 
@@ -44,10 +43,6 @@ export const AgentRole = z.enum([
   "ci-investigator",
   "retro-reviewer",
   "pr-reviewer",
-  // The Slack inbox's triage: no tools, no worktree, a batch of messages in and verdicts out.
-  "slack-triager",
-  // Chat triage on demand: a Slack or Teams batch a client sends, verdicts out; no tools, no worktree.
-  "chat-triager",
   // Jira intake: reads an issue (and, read-only, the repo) before it becomes a ticket.
   "jira-triager",
   // The replay evals' judge: grades another pack's answer against a case's rubric; no tools.
@@ -73,7 +68,6 @@ export const AgentRole = z.enum([
   "redirect-writer",
   // The fact proposer: reads the digests of a repository's last runs and proposes the facts they ground; no tools.
   "fact-proposer",
-  "thread-writer",
   "code-fixer",
   "second-opinion",
   // Reads a card's Figma design through the bridge and writes the spec the planner reads; read-only.
@@ -424,29 +418,6 @@ export const PrAddressAnswer = z.object({
   options: z.array(z.string()).optional(),
 });
 
-/** slack_triage: one verdict per inbox item id; the inbox ingests it, not the pipeline. */
-export const SlackTriageAnswer = z.object({
-  items: z.array(
-    z.object({
-      id: z.string(),
-      priority: SlackPriority,
-      category: SlackCategory,
-      /** The text asks the person for something nobody has answered yet. */
-      expectsReply: z.boolean(),
-      /** At most 90 characters: what they want from the person, not what they said. */
-      summary: z.string().max(90),
-      why: z.string(),
-      /** Only when expectsReply: at most two sentences in the person's voice. */
-      draft: z.string().nullable(),
-      /** The machine finds the refs in the text and overwrites this; the model is not asked. */
-      refs: z.array(z.object({ kind: z.enum(["pr", "issue", "jira", "url"]), ref: z.string() })).optional(),
-      /** An ISO date the text names, else null. */
-      deadline: z.string().nullable(),
-    }),
-  ),
-});
-export type SlackTriageAnswer = z.infer<typeof SlackTriageAnswer>;
-
 /** eval_judge: how well one answer meets its case, after the schema and the deterministic checks. */
 export const EvalJudgeAnswer = z.object({
   /** 0 is useless, 1 is what a careful senior engineer would have answered. */
@@ -456,10 +427,6 @@ export const EvalJudgeAnswer = z.object({
   reasons: z.array(z.string()),
 });
 export type EvalJudgeAnswer = z.infer<typeof EvalJudgeAnswer>;
-
-/** chat_triage: the same verdicts as slack_triage, one per item id, for Slack and Teams alike. */
-export const ChatTriageAnswer = SlackTriageAnswer;
-export type ChatTriageAnswer = SlackTriageAnswer;
 
 /** A role a pack's agent may hand work to, and the engine it runs on. On the agent's own runtime
  *  it is that runtime's subagent (Claude's Agent tool); otherwise the agent calls `delegate`
@@ -510,10 +477,6 @@ export type TicketReplyAnswer = z.infer<typeof TicketReplyAnswer>;
 /** loop_redirect: the note that tells a looping run to stop repeating its failing approach. Plain text, one paragraph, at most 1,200 characters. */
 export const LoopRedirectAnswer = z.object({ redirect: z.string().max(1200) });
 export type LoopRedirectAnswer = z.infer<typeof LoopRedirectAnswer>;
-
-/** conversation_reply: the draft reply to a Slack thread. A draft only: a person decides whether it is posted. */
-export const ConversationReplyAnswer = z.object({ reply: z.string().max(1500), confidence: z.number().min(0).max(1) });
-export type ConversationReplyAnswer = z.infer<typeof ConversationReplyAnswer>;
 
 const FIGMA_READ = ["get_metadata", "get_design_context", "get_variable_defs", "get_code_connect_map", "get_screenshot"];
 const MOBBIN_READ = ["search_screens", "search_flows", "search_sections"];
@@ -1144,36 +1107,6 @@ const TICKET_ASSESS_QUESTIONS: QuestionSet = {
   compliance_deadline: { type: "yesno", instructions: "Does a compliance or legal deadline hang on it?" },
 };
 
-/** What conversation_assess asks of a Slack thread: its kind, whether it needs a reply, three knock-out flags and five 0 to 2 scores, one call. The machine turns them into a priority in code. */
-const CONVERSATION_ASSESS_QUESTIONS: QuestionSet = {
-  kind: {
-    type: "choice",
-    instructions: "What kind of conversation is this thread?",
-    criteria: {
-      incident: "something is broken for users right now",
-      bug: "something does not work as it should, and it is not an emergency",
-      request: "someone asks for new work or a change",
-      question: "someone asks how something works or what to do",
-      fyi: "information with nothing asked of anyone",
-      chatter: "social talk, thanks, jokes, a reaction",
-      compliance_request: COMPLIANCE_REQUEST,
-    },
-  },
-  needs_reply: { type: "yesno", instructions: "Is the person being asked for an answer, a decision or an acknowledgement that nobody gave yet?" },
-  ...p0Flags("the thread"),
-  ...URGENCY,
-};
-
-/** What conversation_relation asks over the same context: is the thread about the same work as one of the slots, and does it ask for work none of them covers. */
-const CONVERSATION_RELATION_QUESTIONS: QuestionSet = {
-  related: {
-    type: "choice",
-    instructions: "Is this thread about the same work as one of the candidates, by slot?",
-    criteria: { none: "none of the candidates is about the same work", ...slots(5, (n) => `the thread is about the same work as slot ${n}`) },
-  },
-  new_work: { type: "yesno", instructions: "Does the thread ask for work that none of the candidates covers?" },
-};
-
 /** What breach_assess asks of an incident's title, timeline and signal summaries: was personal data or health information breached, whose, which US elements, and how many people. */
 const BREACH_ASSESS_QUESTIONS: QuestionSet = {
   personal_data: { type: "yesno", instructions: "Was personal data accessed, disclosed, altered, lost, destroyed or made unavailable without authorization (confirmed, or the facts strongly suggest it)? Personal data is names, emails, addresses, identifiers or anything else that points to a person." },
@@ -1214,11 +1147,11 @@ const CAPACITY_CHECK_QUESTIONS: QuestionSet = {
 };
 
 /** The packs a decision model answers; every other pack is a role's or a script's. */
-type DecisionPackId = "triage_signals" | "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "escalation_reason" | "gate_resolve" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_safety" | "guard_judge" | "ticket_assess" | "ticket_recommend" | "conversation_assess" | "conversation_relation" | "loop_judge" | "pr_link" | "breach_assess" | "capacity_check" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised";
+type DecisionPackId = "triage_signals" | "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "escalation_reason" | "gate_resolve" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_safety" | "guard_judge" | "ticket_assess" | "ticket_recommend" | "loop_judge" | "pr_link" | "breach_assess" | "capacity_check" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised";
 
 // The engines of a decision pack come from decision-defaults.ts: the file the scorecard writes, else Jev with a small Claude model behind it.
 
-const planDecision = (id: "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "escalation_reason" | "gate_resolve" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_safety" | "guard_judge" | "ticket_assess" | "ticket_recommend" | "conversation_assess" | "conversation_relation" | "loop_judge" | "pr_link" | "breach_assess" | "capacity_check" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised", questions: QuestionSet): DecisionPack => ({
+const planDecision = (id: "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "escalation_reason" | "gate_resolve" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_safety" | "guard_judge" | "ticket_assess" | "ticket_recommend" | "loop_judge" | "pr_link" | "breach_assess" | "capacity_check" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised", questions: QuestionSet): DecisionPack => ({
   id,
   kind: "decision",
   questions,
@@ -1748,23 +1681,6 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     template: "fact_propose.md",
     network: "engine",
   },
-  // Drafts the reply to a Slack thread from the card's state, its Evidence Pack and the docs as data; on demand, never in a task state, only ever a draft. It reads hostile text: no tools at all.
-  conversation_reply: {
-    id: "conversation_reply",
-    kind: "agent",
-    agent: "thread-writer",
-    helpers: [],
-    skills: [],
-    access: NO_ACCESS,
-    writable: false,
-    maxTurns: 1,
-    timeoutMs: 2 * MINUTE,
-    engines: only("claude:haiku"),
-    effort: "low",
-    answer: ConversationReplyAnswer,
-    template: "conversation_reply.md",
-    network: "engine",
-  },
   // Proposes the children of a split from the origin as data; on demand, in the decomposition loop, never in a task state. It reads hostile text: no tools at all.
   decompose: {
     id: "decompose",
@@ -1996,24 +1912,6 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     template: "jira_intake.md",
     network: "engine",
   },
-  slack_triage: {
-    id: "slack_triage",
-    kind: "agent",
-    // The Slack inbox's batch triage: not a task stage. No tools at all, no worktree; the
-    // batch is in the input and the answer is the whole job. Haiku, low effort, three turns.
-    agent: "slack-triager",
-    helpers: [],
-    skills: [],
-    access: NO_ACCESS,
-    writable: false,
-    maxTurns: 3,
-    timeoutMs: 3 * MINUTE,
-    engines: { default: "claude:haiku", allowed: ["claude:haiku", "codex:luna"], fallback: ["codex:luna", "claude:haiku"] },
-    effort: "low",
-    answer: SlackTriageAnswer,
-    template: "slack_triage.md",
-    network: "engine",
-  },
   eval_judge: {
     id: "eval_judge",
     kind: "agent",
@@ -2030,24 +1928,6 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     effort: "medium",
     answer: EvalJudgeAnswer,
     template: "eval_judge.md",
-    network: "engine",
-  },
-  chat_triage: {
-    id: "chat_triage",
-    kind: "agent",
-    // Triage on demand (POST /runs): a client's Slack or Teams batch, the verdicts slack_triage
-    // gives. Like slack_triage: no tools, no worktree, haiku, low effort, three turns.
-    agent: "chat-triager",
-    helpers: [],
-    skills: [],
-    access: NO_ACCESS,
-    writable: false,
-    maxTurns: 3,
-    timeoutMs: 3 * MINUTE,
-    engines: { default: "claude:haiku", allowed: ["claude:haiku", "codex:luna"], fallback: ["codex:luna", "claude:haiku"] },
-    effort: "low",
-    answer: ChatTriageAnswer,
-    template: "chat_triage.md",
     network: "engine",
   },
   foreman: {
@@ -2274,8 +2154,6 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
   // Jev only. A judge call holds a tool call, and a Claude run for each call is slow and spends the subscription (RFC 0012). A machine with no Jev key has no judge.
   guard_judge: { ...planDecision("guard_judge", GUARD_JUDGE_QUESTIONS), policy: samePolicy(GUARD_JUDGE_QUESTIONS, { proceed: 0.85, flag: 0.5 }), engines: only("jev") },
   ticket_assess: { ...planDecision("ticket_assess", TICKET_ASSESS_QUESTIONS), measure: "answer" },
-  conversation_assess: { ...planDecision("conversation_assess", CONVERSATION_ASSESS_QUESTIONS), measure: "answer" },
-  conversation_relation: { ...planDecision("conversation_relation", CONVERSATION_RELATION_QUESTIONS) },
   pr_link: { ...planDecision("pr_link", PR_LINK_QUESTIONS) },
   breach_assess: { ...planDecision("breach_assess", BREACH_ASSESS_QUESTIONS) },
   capacity_check: { ...planDecision("capacity_check", CAPACITY_CHECK_QUESTIONS) },

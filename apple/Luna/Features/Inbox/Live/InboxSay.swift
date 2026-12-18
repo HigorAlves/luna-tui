@@ -5,11 +5,11 @@ import Observation
 import BuddyEngine
 
 /// The buddy's lines about what the Luna machine noticed (`/notices`), held
-/// like Slack's (`SlackSay`) under the one set of rules (`ChatSay`): never
+/// under the one set of rules (`ChatSay`): never
 /// during focus, over an approval or a question, or while the island shows
 /// something else. It says only what Luna would otherwise say itself of the
 /// machine's (`ChatSay.saysOwn`), so nothing is said twice. Its log holds an
-/// item's key and kind, never its words: Slack's are among them.
+/// item's key and kind, never its words.
 @MainActor
 @Observable
 final class InboxSay {
@@ -18,8 +18,6 @@ final class InboxSay {
     /// The last line said: over the notch's Inbox until it is left.
     private(set) var line: String?
     private(set) var said: ChatNotice?
-    /// The focus it came through (`SlackSay.saidInFocus`).
-    private(set) var saidInFocus: Int?
     @ObservationIgnored private var held: ChatNotice?
     @ObservationIgnored private var watching = false
     @ObservationIgnored private let inbox: InboxMachine
@@ -36,7 +34,7 @@ final class InboxSay {
     init(inbox: InboxMachine = .shared, store: BoardStore = .shared, sound: SoundEngine = .shared, state: IslandState = .shared,
          focus: FocusSession = .shared, hooks: HookServer = .shared, pomodoro: PomodoroEngine = .shared,
          name: (@MainActor (String) -> String?)? = nil,
-         canSay: @escaping @MainActor (ChatNotice) -> Bool = { ChatSay.canInterrupt(letThrough: ChatSay.getsThrough($0)) },
+         canSay: @escaping @MainActor (ChatNotice) -> Bool = { _ in ChatSay.canInterrupt() },
          perform: (@MainActor (ChatNotice) -> Void)? = nil) {
         self.inbox = inbox
         self.name = name ?? { InboxSay.ticketName($0, in: store.board) }
@@ -75,7 +73,7 @@ final class InboxSay {
         return ChatNotice(itemId: notice.itemKey, kind: notice.kind == .gateOverdue ? .overdue : .urgent, priority: item?.priority.flatMap(Self.priority), text: text)
     }
 
-    nonisolated static func priority(_ p: MachineSlackPriority) -> ChatPriority? {
+    nonisolated static func priority(_ p: MachinePriority) -> ChatPriority? {
         switch p {
         case .p0: .p0
         case .p1: .p1
@@ -96,13 +94,11 @@ final class InboxSay {
         case .stageOverdue: return who.map { "\($0)'s stage is past its time" }
         case .jiraMoved: return who.map { "\($0)'s issue was moved in Jira" }
         case .pr: return item.map { "\($0.title): \($0.why)" }
-        case .slack: return item.map { $0.why.isEmpty ? $0.title : "\($0.title): \($0.why)" }
         case .unknown: return nil
         }
     }
 
     nonisolated static func logLine(_ n: ChatNotice, held: Bool) -> String {
-        // A Slack key names a channel and a time, never what was written there.
         "Inbox: buddy \(held ? "holds" : "says") \(n.kind) \(n.priority?.label ?? "no priority") for \(n.itemId)"
     }
 
@@ -120,18 +116,12 @@ final class InboxSay {
         }
         said = first
         line = first.text
-        saidInFocus = CompactRung.focusSaidIn(running: pomodoro.isRunning, isFocus: pomodoro.phase.isFocus, focusID: pomodoro.focusID)
         hooks.log(Self.logLine(first, held: false))
         perform(first)
     }
 
     /// Its item still waits; one that never had an item was news, not a wait.
     private func waits(_ n: ChatNotice) -> Bool { inbox.items?.contains { $0.key == n.itemId } == true }
-
-    /// The line let through this focus, still waiting.
-    func letThrough(focusID: Int?) -> Bool {
-        said.map { CompactRung.stillLetThrough(saidInFocus: saidInFocus, focusID: focusID, open: waits($0)) } ?? false
-    }
 
     /// The notch's Inbox was left: its line was read.
     func left() { if line != nil { line = nil } }

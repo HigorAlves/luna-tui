@@ -9,9 +9,9 @@ it("says each invalidation as the stream's schema has it, and each belongs to an
   const said: StreamMessage[] = [];
   const changed = invalidations({ publish: (m) => said.push(m) });
   changed.inbox(); changed.notices(); changed.floor(); changed.backlog(); changed.tickets(); changed.compliance(); changed.economy(); changed.repos();
-  changed.jira("https://acme.atlassian.net"); changed.slack("T1"); changed.settings("jira", 3); changed.credentials("c1"); changed.budgets("day", "today"); changed.job("j1", "done");
-  expect(said).toHaveLength(14);
-  expect(new Set(said.map((m) => m.type)).size).toBe(14);
+  changed.jira("https://acme.atlassian.net"); changed.settings("jira", 3); changed.credentials("c1"); changed.budgets("day", "today"); changed.job("j1", "done");
+  expect(said).toHaveLength(13);
+  expect(new Set(said.map((m) => m.type)).size).toBe(13);
   for (const message of said) {
     expect(StreamMessageSchema.parse(message)).toEqual(message);
     expect(areaOf(message.type)).not.toBeNull();

@@ -134,7 +134,7 @@ export interface Learned {
   /** Whose word it is: a person, a fact that settled it, or an outcome that is consistent with the answer but partly caused by it. */
   kind: TruthKind;
   taskId?: string;
-  /** The repository the fact is about, for one that names no card (a ticket's repository link, a conversation's claiming repository): the same `learning.truth` switch applies. */
+  /** The repository the fact is about, for one that names no card (a ticket's repository link): the same `learning.truth` switch applies. */
   repoPath?: string | null;
 }
 

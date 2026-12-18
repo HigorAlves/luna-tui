@@ -39,7 +39,7 @@ The owner pins a decision on Jev (`PINNED` in `evals/src/scorecard.ts`). These s
 7. **Dry run.**
    1. Run `pnpm eval defaults`.
    2. Read the acted-on accuracy with its interval.
-   3. Read the per-answer table for `triage_signals`, `ticket_assess` and `conversation_assess`.
+   3. Read the per-answer table for `triage_signals` and `ticket_assess`.
    4. Read any `kept: ... 8 are needed to move a default` line.
 8. **Write or except.**
    - Run `pnpm eval defaults --write` to write every slot the rule moves.
@@ -59,7 +59,7 @@ The steps above move the machine's default. A repo can also ask for its own engi
 3. The output lists the changes and the card id. It says `no change proposed` when the repo's runs do not call for one.
 4. On the board, open the card. `a` writes `luna.yaml`. `N` rejects it, and the same change stays out for 30 days.
 
-Today only `triage` can produce a proposal. A pack needs both eval cases and run signals in the repo. The packs with cases are `triage`, `plan` and `slack_triage` (plus the decision packs). `plan` shares the `test_design` state with the test designer and the code map, so it has no signal. `slack_triage` runs in no task state, so it has none. The decision packs run on demand, so they have none. Other packs, such as `verifying` and `setup`, have run signals but no eval cases yet. A scorecard also counts for 90 days only, and only for the engine's current model. Re-run the baselines after a model swap.
+Today only `triage` can produce a proposal. A pack needs both eval cases and run signals in the repo. The packs with cases are `triage` and `plan` (plus the decision packs). `plan` shares the `test_design` state with the test designer and the code map, so it has no signal. The decision packs run on demand, so they have none. Other packs, such as `verifying` and `setup`, have run signals but no eval cases yet. A scorecard also counts for 90 days only, and only for the engine's current model. Re-run the baselines after a model swap.
 
 The rule is in [architecture](../architecture.md#config-proposals).
 

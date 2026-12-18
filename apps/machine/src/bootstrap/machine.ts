@@ -13,9 +13,7 @@ import type { graphifyGraph } from "@hardness/adapters/graph";
 import type { AccessReview } from "@hardness/application/compliance";
 import type { Backlog } from "@hardness/application/tickets";
 import type { ChangeEvidence } from "@hardness/application/compliance";
-import type { ChannelClaims } from "@hardness/application/slack";
 import type { createIssueClassifier } from "@hardness/application/agents";
-import type { ConversationDrafts } from "@hardness/application/slack";
 import type { DecisionLog } from "@hardness/application/agents";
 import type { DecisionTruth } from "@hardness/application/agents";
 import type { economy as economyOver, Propose } from "@hardness/application/economy";
@@ -45,20 +43,17 @@ import type { Decide } from "@hardness/application/verify";
 import type { RetroFacts } from "@hardness/application/pipeline";
 import type { PlanDeps } from "@hardness/application/planning";
 import type { ShipDecide } from "@hardness/application/ship";
-import type { createSlackTriager } from "@hardness/application/slack";
 import type { StubStages } from "@hardness/application/pipeline";
 import type { TriageSignalDeps } from "@hardness/application/planning";
 import type { StatusReport } from "@hardness/application/compliance";
-import type { ThreadReplies } from "@hardness/application/slack";
+import type { ThreadReplies } from "@hardness/application/github";
 import type { TicketEvents } from "@hardness/application/tickets";
 import type { TicketMachine, TicketScreen } from "@hardness/application/tickets";
 import type { Vulns } from "@hardness/application/compliance";
 import type { TaskRow } from "@hardness/domain/tasks";
 import type { Config } from "../config.ts";
 import type { BudgetAlert, CredentialOwner, EvidenceContext, Task, TaskState } from "@hardness/contracts";
-import type { SlackStore } from "@hardness/application/slack";
 import type { JiraArea } from "./areas/jira.ts";
-import type { slackArea } from "./areas/slack.ts";
 import type { ticketStores } from "./areas/tickets.ts";
 import type { ProjectDirectory } from "@hardness/application/projects";
 import type { LivePorts } from "./live.ts";
@@ -75,7 +70,7 @@ export interface GuardJudgeLink {
 }
 
 export interface Seams {
-  /** What the GitHub, Jira and Slack clients call; absent, the platform's fetch. */
+  /** What the GitHub and Jira clients call; absent, the platform's fetch. */
   fetch?: typeof fetch;
 }
 
@@ -157,7 +152,6 @@ export interface Machine {
   checkoutOf: (repo: string) => Promise<string | null>;
   /** Every checkout the machine knows that has an address. */
   addressedRepos: () => Promise<Array<{ path: string; repo: string }>>;
-  channelClaims: ChannelClaims;
   pipeline: Pipeline;
   replies: ThreadReplies;
   jira: JiraArea;
@@ -171,12 +165,6 @@ export interface Machine {
   prDesk: PrDesk;
   prWatch: PrWatch;
   prTasks: NonNullable<AppDeps["prTasks"]>;
-
-  // slack.ts
-  slack: ReturnType<typeof slackArea>;
-  slackStore: SlackStore;
-  conversationDrafts: ConversationDrafts;
-  triager: ReturnType<typeof createSlackTriager> | null;
 
   // packs.ts
   qaImageReady: boolean;
@@ -194,12 +182,10 @@ export interface Machine {
   knownRepos: () => Promise<string[]>;
 
   // compliance.ts
-  incidentSources: Pick<IncidentJobDeps, "sentry" | "datadog" | "jira" | "slack">;
+  incidentSources: Pick<IncidentJobDeps, "sentry" | "datadog" | "jira">;
   changeEvidence: ChangeEvidence;
   accessReview: AccessReview;
   incidentJob: IncidentJob;
-  /** The questionnaire job; null until `compliance.ts` builds it (the Slack inbox reaches it). */
-  questionnaireJob: Questionnaires | null;
   questionnaires: Questionnaires;
   vulns: Vulns;
   statusReport: StatusReport | null;
@@ -215,5 +201,5 @@ export interface Machine {
 
 /** A machine with nothing built but its config: the modules fill it in, in order. */
 export function newMachine(config: Config, seams: Seams = {}): Machine {
-  return { config, seams, graphImage: async () => config.runnerImage, areas: [], graphWatch: null, questionnaireJob: null } as Partial<Machine> as Machine;
+  return { config, seams, graphImage: async () => config.runnerImage, areas: [], graphWatch: null } as Partial<Machine> as Machine;
 }

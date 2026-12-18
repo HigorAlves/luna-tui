@@ -56,15 +56,14 @@ export type VariableKind = "machine" | "line" | "block";
 // Only what the machine alone writes (a constant, a count, an enum, a hash, a path it chose). Traced one by one: the checks and QA targets
 // are the repository's own text, the scenario tests and the video's sheets carry names a model or a tool wrote, and a classification holds
 // labels a model answered: all foreign.
-const machine = ["agent", "attempt", "plan.risk", "context.plan.risk", "context.baseCommit", "context.testsCommit", "context.docsOnly", "context.fixDelta", "context.unlockedTests.note", "context.grantedCommands", "context.browserScenarios", "context.plan.docsOnly", "context.plan.approved", "context.triage.missing", "context.plan.browser", "context.plan.fixes", "context.graph", "context.chat.source", "context.jira.repoPath", "plan.fallback", "context.video.budgetS", "context.conversation.relation", "context.foreman.now", "context.design.refs", "context.a11y.level", "context.machineChecks", "context.delegation", "context.writer", "context.helper.base", "context.parityPlan", "context.ticketChat.repo", "context.foreman.truncated", "context.foreman.packs", "context.exceptions.repo", "context.exceptions.period", "context.status.week", "context.status.from", "context.status.to", "context.status.metrics", "context.status.capacity", "context.vulns.repo", "context.vulns.today", "context.sweepNote", "context.release.repo", "context.release.tag", "context.release.since", "context.compliance.repo", "context.questionnaire.repo", "context.compliance.regimes", "context.access.org", "context.access.period", "context.postmortem.breach", "context.docsDrift.repo", "context.questionnaire.source", "context.ci.reruns", "context.threads.machine"];
-const line = ["task.branch", "task.classification", "context.slack.me", "context.chat.me", "context.eval.pack", "context.eval.case"];
+const machine = ["agent", "attempt", "plan.risk", "context.plan.risk", "context.baseCommit", "context.testsCommit", "context.docsOnly", "context.fixDelta", "context.unlockedTests.note", "context.grantedCommands", "context.browserScenarios", "context.plan.docsOnly", "context.plan.approved", "context.triage.missing", "context.plan.browser", "context.plan.fixes", "context.graph", "context.jira.repoPath", "plan.fallback", "context.video.budgetS", "context.foreman.now", "context.design.refs", "context.a11y.level", "context.machineChecks", "context.delegation", "context.writer", "context.helper.base", "context.parityPlan", "context.ticketChat.repo", "context.foreman.truncated", "context.foreman.packs", "context.exceptions.repo", "context.exceptions.period", "context.status.week", "context.status.from", "context.status.to", "context.status.metrics", "context.status.capacity", "context.vulns.repo", "context.vulns.today", "context.sweepNote", "context.release.repo", "context.release.tag", "context.release.since", "context.compliance.repo", "context.questionnaire.repo", "context.compliance.regimes", "context.access.org", "context.access.period", "context.postmortem.breach", "context.docsDrift.repo", "context.questionnaire.source", "context.ci.reruns", "context.threads.machine"];
+const line = ["task.branch", "task.classification", "context.eval.pack", "context.eval.case"];
 const block = [
   "task.title", "task.goal", "task.description", "task.criteria", "task.record", "task.evidence", "plan.brief", "plan.criteria", "plan.criteria.ids", "plan.assumptions", "plan.migration", "plan.flags", "plan.slices", "plan.steps",
   "context.plan.map", "context.plan.repos", "context.dependencyChanges", "plan.map", "context.plan.shortlist", "context.plan.replan", "context.plan.coverageNotes", "context.plan.review", "context.plan.checked", "context.plan.cases", "context.plan.council", "context.plan.designSpec", "context.plan.frames", "context.helper.slice", "context.helper.message", "context.helper.locks", "context.helper.conflict", "context.writer.locked", "context.parityCaptures", "context.parityUncited", "context.designSpec",
   "context.questions.list", "context.questions.card", "context.questions.answers",
   "context.sweepFailures", "context.blastRadius", "context.checks", "context.scenarioTests", "context.testsCommit.files", "context.unlockedTests", "context.qaTargets", "context.video.sheets", "decisions", "priorFindings", "context.projectContext", "context.testCases", "context.ci", "context.review", "context.threads", "context.ship", "context.retro",
   "context.video.scenarios", "context.video.steps", "context.video.chapters", "context.video.target", "context.video.timeline", "context.video.report", "context.video.transcript", "context.video.fixCards", "context.video.pack", "context.fixDelta.request",
-  "context.slack.watches", "context.slack.rules", "context.slack.items", "context.chat.rules", "context.chat.items",
   "context.ticketChat.message", "context.ticketChat.history", "context.ticketChat.notes", "context.ticketChat.draft",
   "context.foreman.question", "context.foreman.history", "context.foreman.cards", "context.foreman.pending",
   "context.exceptions.controls", "context.exceptions.items", "context.vulns.alert", "context.vulns.policy", "context.release.prs", "context.status.shipped", "context.status.inFlight", "context.status.blocked", "context.status.merged", "context.status.compliance", "context.compliance.controls", "context.access.flags", "context.access.removed",
@@ -72,7 +71,6 @@ const block = [
   "context.docsDrift.changedFiles", "context.docsDrift.docFiles",
   "context.questionnaire.name", "context.questionnaire.requester", "context.questionnaire.markdown", "context.questionnaire.policies", "context.questionnaire.bank",
   "context.split", "context.jira.classification", "context.jira.issue", "context.jira.description", "context.jira.comments", "context.intake", "context.comments", "context.labels", "context.ticket", "context.check", "context.propose", "context.factCandidates",
-  "context.conversation.thread", "context.conversation.card", "context.conversation.evidence", "context.conversation.docs", "context.conversation.tone",
   "context.eval.rubric", "context.eval.input", "context.eval.checks", "context.eval.answer", "context.eval.repo",
 ];
 
@@ -86,7 +84,7 @@ export const VARIABLES: Readonly<Record<string, VariableKind>> = Object.freeze({
 /** The cap of a block, per variable. Every block variable is listed (a test checks): a cut is a decision made here, never the default a new variable fell into. The work the agent must read whole (WHOLE: criteria, slices, scenarios, findings) gets 200,000, so in practice only PROMPT_CAP bounds it, and a cut of it stops the stage before the model runs. The work itself (the plan, its slices, the approved scenarios, the findings to fix) is capped high enough that a long plan arrives whole: a cut list leaves the agent steps it cannot see and must guess. */
 export const CAPS: Readonly<Record<string, number>> = {
   // The task and the plan.
-  // A title is one line, and a Jira or Slack writer can put an instruction in it (NEW-1: a single line was flattened, outside the data note).
+  // A title is one line, and a Jira writer can put an instruction in it (NEW-1: a single line was flattened, outside the data note).
   "task.title": 2_000,
   // The goal is triage's sentence, written from a stranger's ticket: it can carry the same instruction a title can (NEW-6).
   "task.goal": 2_000,
@@ -149,7 +147,7 @@ export const CAPS: Readonly<Record<string, number>> = {
   "context.threads": 120_000,
   "context.ship": 80_000,
   "context.retro": 80_000,
-  // Intake and the conversation.
+  // Intake.
   "context.intake": 32_000,
   // The owner's notes (the machine drops the oldest to fit COMMENTS_BLOCK_CAP before the stage) and the names of the project's labels.
   "context.comments": COMMENTS_BLOCK_CAP + 4_000,
@@ -164,16 +162,6 @@ export const CAPS: Readonly<Record<string, number>> = {
   "context.jira.issue": 16_000,
   "context.jira.description": DescriptionCap,
   "context.jira.comments": 48_000,
-  "context.conversation.thread": 48_000,
-  "context.conversation.docs": 32_000,
-  "context.conversation.tone": 16_000,
-  "context.conversation.card": 16_000,
-  "context.conversation.evidence": 16_000,
-  "context.slack.watches": 16_000,
-  "context.slack.rules": 32_000,
-  "context.slack.items": 120_000,
-  "context.chat.rules": 32_000,
-  "context.chat.items": 120_000,
   // The ticket planner reads the person's message, the turns (thirty of 4,000 characters at most), its own notes and the draft (about 14,000 characters at most) whole.
   "context.ticketChat.message": 4_000,
   "context.ticketChat.history": 125_000,

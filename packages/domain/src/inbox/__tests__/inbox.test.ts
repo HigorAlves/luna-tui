@@ -1,7 +1,7 @@
 // The inbox's rules.
 import { describe, expect, it } from "vitest";
 
-import { facts, pr, slackItem, ticket } from "@hardness/testing/inbox-facts";
+import { facts, pr, ticket } from "@hardness/testing/inbox-facts";
 import { STALE_MS, digestOf, hiddenBy, inboxCounts, inboxItems, lookOf, ticketSplit } from "../inbox.ts";
 
 const AT = Date.parse("2026-10-22T23:24:22.089Z");
@@ -100,7 +100,7 @@ describe("splits (inbox.rs)", () => {
     expect(names("failed")).toEqual(["esc"]);
     expect(names("review"), "caught up").toEqual([]);
     expect(names()).toEqual(["old", "esc", "new"]);
-    expect(inboxCounts(all)).toEqual({ all: 3, approve: 2, review: 0, failed: 1, stale: 0, reply: 0, decide: 0, pr: 0, machine: 0 });
+    expect(inboxCounts(all)).toEqual({ all: 3, approve: 2, review: 0, failed: 1, stale: 0, pr: 0, machine: 0 });
   });
 });
 
@@ -156,28 +156,6 @@ describe("what waits beside the tickets", () => {
       ["pr:acme/app#13", "CI failed", "2026-10-27T09:00:00Z"],
     ]);
     expect(items[1]).toMatchObject({ kind: "pr", split: "pr", taskId: null, title: "acme/app#13 Export CSV", actions: [{ id: "merge", allowed: false, reason: "a check is red", confirm: null }] });
-  });
-
-  it("a Slack item that needs a reply or a decision, with its priority and why each key is off (slack.rs)", () => {
-    const items = inboxItems(
-      facts({
-        slack: [
-          slackItem("a", "needs_reply", "P1", "2026-10-28T09:00:00Z"),
-          slackItem("b", "decide", null, "2026-10-28T10:00:00Z", { channel: { id: "D1", name: "x", kind: "dm" }, overdue: true, linked: { pr: null, taskId: "t1" } }),
-          slackItem("c", "fyi", "P0", "2026-10-28T08:00:00Z"),
-          slackItem("d", "waiting_on_them", "P0", "2026-10-28T08:00:00Z"),
-          slackItem("e", "done", "P0", "2026-10-28T08:00:00Z"),
-        ],
-      }),
-      now,
-    );
-    expect(items.map((i) => [i.key, i.split, i.title, i.why, i.priority, i.overdue, i.taskId])).toEqual([
-      ["slack:a", "reply", "#payments-oncall @marta", "approve rollback", "P1", false, null],
-      ["slack:b", "decide", "dm @marta", "@higor checkout is returning 500s since the 14:02 deploy, can you look?", null, true, "t1"],
-    ]);
-    const off = (i: number) => Object.fromEntries(items[i]!.actions.filter((a) => !a.allowed).map((a) => [a.id, a.reason]));
-    expect(off(0)).toEqual({ nudge: "only while waiting on them" });
-    expect(off(1)).toEqual({ ticket: "already a ticket", nudge: "only while waiting on them", raise_priority: "not triaged yet", lower_priority: "not triaged yet" });
   });
 
   it("the drafts a person approves, edits or ignores, and nothing that was", () => {
@@ -243,10 +221,9 @@ describe("snoozed, done, seen", () => {
     expect(hiddenBy({ ...mark, seenAt: now }, "e1", now), "seen stays").toBe(false);
   });
 
-  it("the episode of a ticket is its gate, of a Slack item its last message, of a PR its split and what it stands on", () => {
+  it("the episode of a ticket is its gate, of a PR its split and what it stands on", () => {
     const episode = (f: Parameters<typeof facts>[0]) => inboxItems(facts(f), now)[0]!.episode;
     expect(episode({ tickets: [ticket("a", "awaiting_approval", { waiting: true })] })).not.toBe(episode({ tickets: [ticket("a", "awaiting_approval", { waiting: true, gate: { id: "other", state: "awaiting_approval", requested: {} } })] }));
-    expect(episode({ slack: [slackItem("a", "needs_reply", "P1", "t1")] })).not.toBe(episode({ slack: [slackItem("a", "needs_reply", "P1", "t2")] }));
     expect(episode({ prs: [pr("ci_failed", { headSha: "a" })] })).not.toBe(episode({ prs: [pr("ci_failed", { headSha: "b" })] }));
     expect(episode({ prs: [pr("review_requested", { headSha: "a" })] }), "a push does not ask again").toBe(episode({ prs: [pr("review_requested", { headSha: "b" })] }));
   });

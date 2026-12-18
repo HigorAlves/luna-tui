@@ -97,14 +97,6 @@ struct FocusTests {
         #expect(FocusGate.releaseAt(heldSince: [since], rules: off) == nil)
     }
 
-    @Test func p0MessagesAndVIPsGetThrough() {
-        let rules = FocusRules()
-        #expect(FocusGate.messageGetsThrough(priority: .p0, vip: false, rules: rules))
-        #expect(FocusGate.messageGetsThrough(priority: .p2, vip: true, rules: rules))
-        #expect(!FocusGate.messageGetsThrough(priority: .p1, vip: false, rules: rules))
-        #expect(!FocusGate.messageGetsThrough(priority: .p0, vip: true, rules: FocusRules(p0Messages: false, vips: false)))
-    }
-
     @Test func aMeetingGetsThroughItsMinutesBefore() {
         let now = Date(timeIntervalSince1970: 0)
         let e = CalendarEventItem(id: "standup", title: "Standup", startDate: now.addingTimeInterval(1200),
@@ -124,7 +116,9 @@ struct FocusTests {
     @Test func rulesReadWithTheirDefaults() throws {
         let read = try JSONDecoder().decode(FocusRules.self, from: Data(#"{"quiet":true}"#.utf8))
         #expect(read == FocusRules(quiet: true))
-        #expect(read.tokens == ["P0 messages", "VIPs", "an agent blocked 10 m+", "meetings in 5 m"])
+        #expect(read.tokens == ["an agent blocked 10 m+", "meetings in 5 m"])
+        let old = try JSONDecoder().decode(FocusRules.self, from: Data(#"{"quiet":true,"p0Messages":false,"vips":false,"blockedMinutes":7}"#.utf8))
+        #expect(old == FocusRules(quiet: true, blockedMinutes: 7), "the settings of a removed rule are ignored, never an error")
     }
 
     @Test func aSavedConfigKeepsItsLengthsAndNeverChains() throws {
@@ -140,11 +134,11 @@ struct FocusTests {
     @Test func heldRowsCountBySourceAndPriority() {
         let now = Date(timeIntervalSince1970: 1000)
         let held = [FocusHeld(id: "a", kind: .approval, source: "Codex", since: now.addingTimeInterval(-360)),
-                    FocusHeld(id: "s1", kind: .message, source: "Slack", priority: "P2", since: now),
-                    FocusHeld(id: "s2", kind: .message, source: "Slack", priority: "P3", since: now)]
+                    FocusHeld(id: "s1", kind: .message, source: "GitHub", priority: "P2", since: now),
+                    FocusHeld(id: "s2", kind: .message, source: "GitHub", priority: "P3", since: now)]
         let rows = FocusHeld.rows(held, now: now)
         #expect(rows == [.init(kind: .approval, title: "1 approval", detail: "Codex · 6 m"),
-                         .init(kind: .message, title: "2 messages", detail: "P2 · Slack")])
+                         .init(kind: .message, title: "2 messages", detail: "P2 · GitHub")])
         #expect(FocusHeld.sentence(held) == "1 approval and 2 messages were held for you")
         #expect(FocusHeld.sentence([]) == nil)
     }

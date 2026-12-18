@@ -2,7 +2,7 @@ import { type PackId, StageInput } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
 import type { ApprovalRow, TaskRow } from "@domain/tasks/task.ts";
-import { PACK_LIMITS, limitsFor, sizeLinesOf, designSpecOf, browserCases, withoutBrowserCases, buildJiraIntakeInput, buildSlackTriageInput, buildStageInput } from "../stage-input.ts";
+import { PACK_LIMITS, limitsFor, sizeLinesOf, designSpecOf, browserCases, withoutBrowserCases, buildJiraIntakeInput, buildStageInput } from "../stage-input.ts";
 
 // The pack's own limits times the factor: the tests state the scaling rule, not the pack's numbers.
 const times = (pack: keyof typeof PACK_LIMITS, factor: number) => ({ maxTurns: PACK_LIMITS[pack].maxTurns * factor, timeoutMs: PACK_LIMITS[pack].timeoutMs * factor });
@@ -60,7 +60,7 @@ describe("the decisions a run receives", () => {
 describe("what triage receives of what Intake gathered", () => {
   const card = {
     sources: [],
-    reporter: { id: "alice", channel: "slack", name: "Alice <b>" },
+    reporter: { id: "alice", channel: "jira", name: "Alice <b>" },
     hints: { urgency: "high" },
     originMachine: null,
     attachments: [{ name: "trace.txt", url: "https://f.example/t.txt", mediaType: "text/plain", size: 9 }],
@@ -77,7 +77,7 @@ describe("what triage receives of what Intake gathered", () => {
     expect(StageInput.parse(input).context.intake).toEqual({
       project: "PAY",
       owners: ["@team-a"],
-      reporter: { id: "alice", channel: "slack", name: "Alice &lt;b&gt;" },
+      reporter: { id: "alice", channel: "jira", name: "Alice &lt;b&gt;" },
       history: [{ author: "carol", text: "it fails every time" }],
       attachments: [{ name: "trace.txt", url: "https://f.example/t.txt", mediaType: "text/plain", size: 9 }],
       hints: { urgency: "high" },
@@ -417,21 +417,6 @@ describe("buildStageInput", () => {
     expect(input.plan).toBeNull();
   });
 
-  it("builds slack_triage's input around a synthetic task: the batch in context.slack, no plan, no branch, the pack's limits", () => {
-    const slack = {
-      me: { id: "U1", name: "higor" },
-      watches: [{ label: "@platform-team", kind: "usergroup" }],
-      rules: "## Notes\n- short\n",
-      items: [{ id: "C1:1", channel: "#eng", author: "@marta", isBot: false, text: "hi?", context: [], matched: ["me"], threadReplies: 0 }],
-    };
-    const input = buildSlackTriageInput(slack);
-    const parsed = StageInput.safeParse(input);
-    expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
-    expect(input).toMatchObject({ pack: "slack_triage", stage: "slack_triage", attempt: 1, plan: null, task: { id: "slack-triage", title: "Slack triage", branch: "", repoPath: "", source: null } });
-    expect(input.context).toEqual({ projectContext: null, slack });
-    expect(input.limits).toEqual({ maxTurns: PACK_LIMITS.slack_triage.maxTurns, timeoutMs: PACK_LIMITS.slack_triage.timeoutMs });
-  });
-
   it("builds jira_intake's input around the issue: the summary as the title, the repo as the (read-only) worktree, the issue in context.jira", () => {
     const jira = {
       key: "PLAT-123",
@@ -496,7 +481,7 @@ describe("buildStageInput", () => {
 
   it("hands implementing and verifying the repo's checks from luna.yaml, and no other pack", () => {
     const checks = [{ name: "board tests", run: "cargo test", cwd: "board", paths: ["board/**"] }];
-    const build = (stage: Exclude<PackId, "escalation_reason" | "build_tests" | "plan" | "code_map" | "council_security" | "council_second" | "question_council" | "plan_fast" | "test_design_fast" | "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "decompose" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_safety" | "ticket_assess" | "ticket_recommend" | "ticket_reply" | "pr_link" | "guard_judge" | "loop_judge" | "loop_redirect" | "fact_propose" | "pr_reply" | "video_script" | "recording" | "video_qa" | "video_fix" | "slack_triage" | "jira_intake" | "triage_signals" | "eval_judge" | "chat_triage" | "conversation_assess" | "conversation_relation" | "conversation_reply" | "foreman" | "design_spec" | "design_parity" | "ui_design" | "a11y_audit" | "ticket_chat" | "change_exceptions" | "compliance_review" | "review_security" | "review_migration" | "review_iac" | "review_second" | "review_supply" | "review_privacy" | "review_patterns" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised" | "gate_resolve" | "vuln_triage" | "breach_assess" | "capacity_check" | "status_report" | "release_notes" | "access_review" | "postmortem" | "docs_drift" | "questionnaire">) => buildStageInput({ task, stage, attempt: 1, approvals: [], priorFindings: [], checks });
+    const build = (stage: Exclude<PackId, "escalation_reason" | "build_tests" | "plan" | "code_map" | "council_security" | "council_second" | "question_council" | "plan_fast" | "test_design_fast" | "risk_score" | "coverage_check" | "plan_check" | "red_check" | "scope_check" | "finding_classify" | "e2e_failure_cause" | "ci_failure_class" | "frame_privacy" | "evidence_format" | "size_estimate" | "split_check" | "decompose" | "event_class" | "comment_intent" | "fix_scope" | "evidence_valid" | "worth_learning" | "intake_dedup" | "ticket_validity" | "ticket_safety" | "ticket_assess" | "ticket_recommend" | "ticket_reply" | "pr_link" | "guard_judge" | "loop_judge" | "loop_redirect" | "fact_propose" | "pr_reply" | "video_script" | "recording" | "video_qa" | "video_fix" | "jira_intake" | "triage_signals" | "eval_judge" | "foreman" | "design_spec" | "design_parity" | "ui_design" | "a11y_audit" | "ticket_chat" | "change_exceptions" | "compliance_review" | "review_security" | "review_migration" | "review_iac" | "review_second" | "review_supply" | "review_privacy" | "review_patterns" | "finding_confirm" | "thread_settle" | "rereview_worth" | "pr_risk" | "criteria_met" | "description_met" | "already_raised" | "gate_resolve" | "vuln_triage" | "breach_assess" | "capacity_check" | "status_report" | "release_notes" | "access_review" | "postmortem" | "docs_drift" | "questionnaire">) => buildStageInput({ task, stage, attempt: 1, approvals: [], priorFindings: [], checks });
     expect(build("implementing").context.checks).toEqual(checks);
     expect(build("verifying").context.checks).toEqual(checks);
     expect(build("test_design").context.checks).toEqual(checks);
@@ -534,17 +519,16 @@ describe("buildContextPackInput: every context a pack is given reaches its input
     const { CONTEXT_OF } = await import("@domain/agents/context-packs.ts");
     const { buildContextPackInput } = await import("../stage-input.ts");
     for (const [pack, { key }] of Object.entries(CONTEXT_OF)) {
-      if (key === "slack" || key === "jira") continue; // these two have their own builders, tested above
-      const marker = { marker: `ctx-${pack}`, title: "t", key: "K-1", description: "d", brief: "b", origin: { title: "o" }, incident: { title: "i" }, pr: { title: "p" }, thread: [], channel: { id: "C1", kind: "channel" }, repo: { name: "luna", path: "/p" } };
+      if (key === "jira") continue; // it has its own builder, tested above
+      const marker = { marker: `ctx-${pack}`, title: "t", key: "K-1", description: "d", brief: "b", origin: { title: "o" }, incident: { title: "i" }, pr: { title: "p" }, repo: { name: "luna", path: "/p" } };
       const input = buildContextPackInput(pack as never, { [key]: marker } as never);
       expect((input.context as Record<string, unknown>)[key], `${pack}: context.${key}`).toEqual(marker);
     }
   });
 
-  it("names the ticket or the thread in the synthetic task's title", async () => {
+  it("names the ticket in the synthetic task's title", async () => {
     const { buildContextPackInput } = await import("../stage-input.ts");
     expect(buildContextPackInput("ticket_validity" as never, { ticket: { key: "PAY-12", title: "Refund twice" } } as never).task.title).toBe("PAY-12: Refund twice");
-    expect(buildContextPackInput("conversation_assess" as never, { conversation: { channel: { id: "C1" } } } as never).task.title).toBe("Conversation");
   });
 });
 

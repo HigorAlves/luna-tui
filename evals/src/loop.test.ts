@@ -95,12 +95,12 @@ describe("label push", () => {
     const t = fakeTelemetry();
     const secretShaped = { ship: { ...retro, note: `x ${"gh"}p_${"c".repeat(30)}` } };
     const out = await runLabelPush(
-      source([asRecord("aaaa1111"), asRecord("bbbb2222", { private: true }), asRecord("cccc3333", { context: secretShaped }), asRecord("dddd4444", { truth: { label: { worth: { value: true } }, source: "x", at: "t", kind: "person" } }), asRecord("eeee5555", { origin: "client" })]),
+      source([asRecord("aaaa1111"), asRecord("cccc3333", { context: secretShaped }), asRecord("dddd4444", { truth: { label: { worth: { value: true } }, source: "x", at: "t", kind: "person" } }), asRecord("eeee5555", { origin: "client" })]),
       t,
       { queue: QUEUE, packs: ["worth_learning"], hintOf: (id) => (id === "aaaa1111" ? { machineLevel: "P2", personLevel: "P0" } : undefined) },
     );
     expect(out.pushed).toBe(1);
-    expect(out.localOnly.map((r) => r.id).sort()).toEqual(["bbbb2222", "cccc3333"]);
+    expect(out.localOnly.map((r) => r.id).sort()).toEqual(["cccc3333"]);
     expect(t.sent.queue[0]![0]).toBe(QUEUE);
     const [item] = t.sent.queue[0]![1];
     expect(item).toMatchObject({ idempotencyKey: "aaaa1111", target: { worth: { value: true } }, metadata: { pack: "worth_learning", source: "record", recordId: "aaaa1111", hint: { machineLevel: "P2", personLevel: "P0" } } });
@@ -149,16 +149,13 @@ describe("pull and what it writes back", () => {
     expect(cases.find((c) => c.id === "reviewed-8")!.expect.recordId).toBeUndefined();
   });
 
-  it("refuses a record that has a person's label, is private, or is a client's: no label is written", async () => {
+  it("refuses a record that has a person's label, or is a client's: no label is written", async () => {
     const dir = mkdtempSync(join(tmpdir(), "loop-"));
     const labelled = waiting("11111111-aaaa", { truth: { label: { worth: { value: true } }, source: "person_cli", kind: "person", at: "t" } });
     const { set, source } = mem([labelled]);
     const out = await runPull(dir, "worth_learning", fakeTelemetry([points()[0]!]), { records: source, writeLabels: true });
     expect(set).toEqual([]);
     expect(out.labelled).toEqual([]);
-    const priv = mem([waiting("11111111-aaaa", { private: true })]);
-    await runPull(mkdtempSync(join(tmpdir(), "loop-")), "worth_learning", fakeTelemetry([points()[0]!]), { records: priv.source, writeLabels: true });
-    expect(priv.set).toEqual([]);
   });
 
   it("writes nothing back when no record source is given", async () => {
@@ -185,12 +182,12 @@ describe("pull and what it writes back", () => {
 });
 
 describe("dataset push --queue", () => {
-  it("sends only records in the queue state: not a private one, not one with a truth, not one the scrub refuses, not a client's", async () => {
+  it("sends only records in the queue state: not one with a truth, not one the scrub refuses, not a client's", async () => {
     const dir = mkdtempSync(join(tmpdir(), "loop-"));
     const t = fakeTelemetry();
     const own = (id: string, over: Partial<DecisionRecord> = {}): DecisionRecord => ({ ...record(id), origin: "machine", ...over });
     const token = `x ${"gh"}p_${"d".repeat(30)}`;
-    await runPush(dir, "worth_learning", t, { queue: "q", records: [own("aaaa1111"), own("bbbb2222", { private: true }), own("cccc3333", { truth: { label: {}, source: "x", at: "t" } }), own("dddd4444", { context: { ship: { ...retro, note: token } } }), own("eeee5555", { origin: "client" }), own("ffff6666", { context: {} })] });
+    await runPush(dir, "worth_learning", t, { queue: "q", records: [own("aaaa1111"), own("cccc3333", { truth: { label: {}, source: "x", at: "t" } }), own("dddd4444", { context: { ship: { ...retro, note: token } } }), own("eeee5555", { origin: "client" }), own("ffff6666", { context: {} })] });
     expect(t.sent.queue[0]![1].map((i) => i.idempotencyKey)).toEqual(["aaaa1111"]);
   });
 });

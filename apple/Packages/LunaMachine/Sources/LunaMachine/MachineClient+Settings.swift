@@ -54,18 +54,16 @@ public struct MachineCapabilities: Decodable, Equatable, Sendable {
     public struct Area: Decodable, Equatable, Sendable, Identifiable {
         public let id: String
         public let enabled: Bool
-        /// The Jira sites, Slack workspaces or GitHub accounts it has, as it names them.
+        /// The Jira sites or GitHub accounts it has, as it names them.
         public let sites: [String]
-        public let workspaces: [String]
         public let accounts: [String]
 
-        enum CodingKeys: String, CodingKey { case id, enabled, sites, workspaces, accounts }
+        enum CodingKeys: String, CodingKey { case id, enabled, sites, accounts }
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             id = try c.decode(String.self, forKey: .id)
             enabled = c.lenient(.enabled) ?? false
             sites = c.list(Named.self, .sites).map(\.id)
-            workspaces = c.list(Named.self, .workspaces).map(\.id)
             accounts = c.list(Named.self, .accounts).map(\.id)
         }
     }
@@ -93,7 +91,7 @@ public struct MachineCapabilities: Decodable, Equatable, Sendable {
 
 /// One area's settings. Only the envelope is frozen: `values` are each domain's to read.
 public struct MachineSettingsArea: Decodable, Equatable, Sendable {
-    public enum Name: String, LenientEnum, CaseIterable { case github, jira, slack, tickets, planner, budgets, inbox, machine, docker, unknown }
+    public enum Name: String, LenientEnum, CaseIterable { case github, jira, tickets, planner, budgets, inbox, machine, docker, unknown }
 
     public let area: Name
     public let rev: Int
@@ -147,7 +145,7 @@ public struct MachineSettingsPatch: Encodable, Equatable, Sendable {
 
 /// A credential the machine keeps. No answer of its holds a secret.
 public struct MachineCredential: Decodable, Equatable, Sendable, Identifiable {
-    public enum Kind: String, LenientEnum { case github, jira, slack, unknown }
+    public enum Kind: String, LenientEnum { case github, jira, unknown }
     public enum Source: String, LenientEnum { case store, env, file, unknown }
     public struct Problem: Decodable, Equatable, Sendable {
         public enum Code: String, LenientEnum {
@@ -170,10 +168,8 @@ public struct MachineCredential: Decodable, Equatable, Sendable, Identifiable {
         public let id, login: String?
         /// jira
         public let site, accountId, displayName, timeZone: String?
-        /// slack
-        public let teamId, teamName, userId, userName: String?
 
-        enum CodingKeys: String, CodingKey { case id, login, site, accountId, displayName, timeZone, teamId, teamName, userId, userName }
+        enum CodingKeys: String, CodingKey { case id, login, site, accountId, displayName, timeZone }
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             id = c.lenient(WireID.self, .id)?.text
@@ -182,10 +178,6 @@ public struct MachineCredential: Decodable, Equatable, Sendable, Identifiable {
             accountId = c.lenient(.accountId)
             displayName = c.lenient(.displayName)
             timeZone = c.lenient(.timeZone)
-            teamId = c.lenient(.teamId)
-            teamName = c.lenient(.teamName)
-            userId = c.lenient(.userId)
-            userName = c.lenient(.userName)
         }
     }
 
@@ -223,13 +215,11 @@ public struct MachineCredential: Decodable, Equatable, Sendable, Identifiable {
 public enum MachineCredentialSecret: Encodable, Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     case github(host: String = "github.com", token: String)
     case jira(site: String, email: String, token: String, expiresAt: String? = nil, cloudId: String? = nil)
-    case slack(userToken: String, appToken: String? = nil, botToken: String? = nil)
 
     public var kind: MachineCredential.Kind {
         switch self {
         case .github: .github
         case .jira: .jira
-        case .slack: .slack
         }
     }
 
@@ -237,7 +227,7 @@ public enum MachineCredentialSecret: Encodable, Equatable, Sendable, CustomStrin
     public var debugDescription: String { description }
     public var customMirror: Swift.Mirror { Swift.Mirror(reflecting: description) }
 
-    private enum CodingKeys: String, CodingKey { case kind, host, token, site, email, expiresAt, cloudId, userToken, appToken, botToken }
+    private enum CodingKeys: String, CodingKey { case kind, host, token, site, email, expiresAt, cloudId }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(kind.rawValue, forKey: .kind)
@@ -250,12 +240,7 @@ public enum MachineCredentialSecret: Encodable, Equatable, Sendable, CustomStrin
             try c.encode(email, forKey: .email)
             try c.encode(token, forKey: .token)
             try c.encodeIfPresent(expiresAt, forKey: .expiresAt)
-            try c.encodeIfPresent(cloudId, forKey: .cloudId)
-        case .slack(let user, let app, let bot):
-            try c.encode(user, forKey: .userToken)
-            try c.encodeIfPresent(app, forKey: .appToken)
-            try c.encodeIfPresent(bot, forKey: .botToken)
-        }
+            try c.encodeIfPresent(cloudId, forKey: .cloudId)        }
     }
 }
 

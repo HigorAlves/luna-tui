@@ -40,7 +40,7 @@ struct SessionComposerBar: View {
 
     /// An open `@` on the draft, unless esc closed it.
     private var mentionQuery: String? { dismissed == typed ? nil : FileMentions.query(in: typed) }
-    /// What `@` offers here: tickets, pull requests, Jira issues, threads (no files: the notch walks no folder).
+    /// What `@` offers here: tickets, pull requests, Jira issues (no files: the notch walks no folder).
     private var mentionRows: [MentionCandidate] {
         guard let q = mentionQuery else { return [] }
         let found = MentionSources.candidates(query: q, folder: folder, session: run?.id)

@@ -1,7 +1,7 @@
 {
   "states": 26,
   "columns": 8,
-  "packs": 94,
+  "packs": 89,
   "images": 3,
   "decisionDefaults": {
     "already_raised": "jev",
@@ -9,8 +9,6 @@
     "capacity_check": "claude:haiku",
     "ci_failure_class": "jev",
     "comment_intent": "jev",
-    "conversation_assess": "jev",
-    "conversation_relation": "jev",
     "coverage_check": "claude:haiku",
     "criteria_met": "codex:luna",
     "description_met": "jev",

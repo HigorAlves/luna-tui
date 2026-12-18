@@ -384,7 +384,7 @@ enum NotchChat {
         let fit: [InboxQueue.Entry]
         switch topic {
         case .everything: fit = entries
-        case .sessions: fit = entries.filter { ![.review, .checks, .message].contains($0.kind) }
+        case .sessions: fit = entries.filter { ![.review, .checks].contains($0.kind) }
         case .pullRequests: fit = entries.filter { $0.kind == .review || $0.kind == .checks }
         case .calendar, .focus, .deploys, .desks: fit = []
         }

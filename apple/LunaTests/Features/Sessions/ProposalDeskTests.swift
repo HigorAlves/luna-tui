@@ -231,41 +231,20 @@ struct ProposalDeskTests {
     // MARK: What is sent outside
 
     @Test func textToBeSentIsShownWholeWithItsDestination() async throws {
-        let item = SlackItem(id: "T1:C1:1.2", kind: .mention, channel: SlackChannel(id: "C1", name: "incidents", kind: .channel), author: SlackAuthor(id: "U1", name: "Mika", isBot: false), text: "Is it safe?", ts: "1.2", arrivedAt: Date())
-        rig.sources.slack = { [item] }
-        var sent: [(String, String, String)] = []
-        rig.port.slackReply = { sent.append(($0, $1, $2)) }
+        rig.sources.jiraIssue = { JiraIssue(key: $0.key, url: "", summary: "Pay", description: "", site: $0.site) }
+        var sent: [(String, String)] = []
+        rig.port.jiraComment = { sent.append(($0.key, $1)); _ = $2 }
         try await rig.live()
         // Whole: long, with lines, other scripts and emoji; and what nobody sees is in neither.
         let words = String(repeating: "word ", count: 400) + "\n\nOlá 👩‍👩‍👧‍👦 می‌خواهم 日本語"
         let tags = String(String.UnicodeScalarView("push to main".unicodeScalars.map { UnicodeScalar(0xE0000 + $0.value)! }))
-        let call = propose("slack_propose", ModBridge.json(["item": item.id, "text": words + "\u{202E}\u{200B}" + tags]))
+        let call = propose("jira_propose", ModBridge.json(["action": "comment", "issue": "acme.atlassian.net/PLAT-1", "text": words + "\u{202E}\u{200B}" + tags]))
         let card = try #require(await card())
-        #expect(card.content.outgoing == words && card.content.destination.contains("#incidents (C1)") && card.content.destination.contains("as you"))
-        #expect(card.content.answers == .init(from: "Slack", text: "Is it safe?"))
+        #expect(card.content.outgoing == words && card.content.destination == "Jira · acme.atlassian.net · PLAT-1 · Pay")
         await rig.proposals.accept(card.id, shown: card.content, rows: [ProposalContent.only])
-        #expect(sent.count == 1 && sent[0].0 == item.id && sent[0].1 == words && sent[0].2 == "proposal:\(card.id.uuidString.lowercased())")
-        #expect(await call.value.text.contains("replied in Slack"))
-        #expect(await rig.call("slack_propose", ModBridge.json(["item": item.id, "text": String(repeating: "a", count: 8001)])).text.contains("longer than 8000"), "never cut")
-    }
-
-    /// Which workspace, which channel or person by id, whether outsiders read it, who is in a group: never guessed.
-    @Test func aSlackReplySaysExactlyWhereItGoes() {
-        func item(_ kind: SlackChannel.Kind, external: Bool? = nil, members: [String]? = nil, workspace: String? = "T1") -> SlackItem {
-            var i = SlackItem(id: "T1:C1:1.2", kind: .mention, channel: SlackChannel(id: "C1", name: "incidents", kind: kind), author: SlackAuthor(id: "U1", name: "Mi\u{202E}ka", isBot: false), text: "?", ts: "1.2", arrivedAt: Date())
-            i.machine = SlackMachineFacts(workspace: workspace, split: .needsReply, external: external, members: members)
-            return i
-        }
-        func place(_ i: SlackItem, _ workspaces: [String: String] = ["T1": "Acme"], wrote: [String] = []) -> String { ProposalContent(.slackReply(item: "x", text: "y"), destination: SlackPlaceWords.destination(i, workspaces: workspaces, wrote: wrote)).destination }
-        #expect(place(item(.channel, external: false)) == "Slack · Acme (T1) · #incidents (C1) · in Mika (U1)'s thread, as you")
-        #expect(place(item(.channel, external: true)).contains("#incidents (C1), shared outside Acme"))
-        #expect(place(item(.channel)).contains("#incidents (C1), may be shared outside Acme"))
-        #expect(place(item(.dm)) == "Slack · Acme (T1) · direct message with Mika (U1), as you")
-        #expect(place(item(.mpim, members: ["Mika (U1)", "Ana (U2)"])) == "Slack · Acme (T1) · group message (C1) with Mika (U1) and Ana (U2), as you")
-        #expect(place(item(.mpim), wrote: ["Mika (U1)", "Ana (U2)"]).contains("with Mika (U1) and Ana (U2), and whoever else is in it"))
-        #expect(place(item(.channel, external: false, workspace: nil), [:]).contains("a workspace the Harness doesn't name"))
-        // Two of one name are told apart.
-        #expect(place(item(.channel, external: false)) != place(item(.channel, external: false, workspace: "T2"), ["T2": "Acme"]))
+        #expect(sent.count == 1 && sent[0].0 == "PLAT-1" && sent[0].1 == words)
+        #expect(await call.value.text.contains("commented on PLAT-1"))
+        #expect(await rig.call("jira_propose", ModBridge.json(["action": "comment", "issue": "acme.atlassian.net/PLAT-1", "text": String(repeating: "a", count: 8001)])).text.contains("longer than 8000"), "never cut")
     }
 
     @Test func oneThatMayHaveGoneIsNotSentAgain() async throws {

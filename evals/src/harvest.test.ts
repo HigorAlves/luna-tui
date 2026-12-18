@@ -71,13 +71,6 @@ describe("harvest", () => {
     expect(Expect.parse(read(dir, "rec-6b0f2c52", "expect.json"))).toHaveProperty("review", true);
   });
 
-  it("refuses a record marked private, whatever its context holds", () => {
-    const dir = mkdtempSync(join(tmpdir(), "harvest-"));
-    const out = harvest(dir, "worth_learning", [record({ private: true })]);
-    expect(out.written).toEqual([]);
-    expect(out.refused).toEqual([{ id: "6b0f2c52-7a3e-4d0b-9c1e-0a1f2b3c4d5e", reason: "a private conversation: its text never becomes a case" }]);
-  });
-
   it("keeps a case that exists, whatever the record now says", () => {
     const dir = mkdtempSync(join(tmpdir(), "harvest-"));
     harvest(dir, "worth_learning", [record()]);
@@ -103,14 +96,6 @@ describe("harvest", () => {
     expect(caseIdOf("../../etc/passwd")).toBe("..-etc-passwd".replace(/^[.-]+/, ""));
     expect(caseIdOf("task 7/x")).toBe("task-7-x");
     expect(caseIdOf("...")).toBeNull();
-  });
-
-  it("skips a decision record of a private conversation: nothing of it becomes a case, and the report says why", () => {
-    const dir = mkdtempSync(join(tmpdir(), "harvest-"));
-    const conversation = { channel: "secret", private: true, thread: ["marta: the plan is banana"], latest: "the plan is banana", author: { profile: "member", title: null }, candidates: [] };
-    const out = harvest(dir, "conversation_assess", [record({ pack: "conversation_assess", context: { conversation }, truth: { label: { kind: { choice: "question" } }, source: "person", at: "2026-11-05T00:00:00.000Z" } } as never)]);
-    expect(out.written).toEqual([]);
-    expect(out.refused).toEqual([{ id: "6b0f2c52-7a3e-4d0b-9c1e-0a1f2b3c4d5e", reason: "a private conversation: its text never becomes a case" }]);
   });
 });
 

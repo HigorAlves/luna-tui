@@ -59,16 +59,19 @@ export const percent = row => (row.executable === 0 ? 0 : (100 * row.covered) / 
 export function render(rows) {
   const width = Math.max(...Object.keys(rows).map(name => name.length));
   return Object.entries(rows)
-    .map(([name, row]) => `${name.padEnd(width)}  ${percent(row).toFixed(1).padStart(5)}%  ${row.covered}/${row.executable} lines`)
+    .map(([name, row]) => (row.executable === 0 ? `${name.padEnd(width)}  no lines` : `${name.padEnd(width)}  ${percent(row).toFixed(1).padStart(5)}%  ${row.covered}/${row.executable} lines`))
     .join('\n');
 }
 
+// A row with no lines (no such folder now) has nothing to measure, so no floor fails it.
+const measured = rows => Object.keys(rows).filter(name => rows[name].executable > 0);
+
 // The rows under the floor, by name.
-export const under = (rows, floor) => Object.keys(rows).filter(name => percent(rows[name]) < floor);
+export const under = (rows, floor) => measured(rows).filter(name => percent(rows[name]) < floor);
 
 // The rows under their own floor, each with the floor it missed.
 export const underFloors = (rows, floors, fallback = 90) =>
-  Object.keys(rows).filter(name => percent(rows[name]) < (floors[name] ?? fallback)).map(name => `${name} (${percent(rows[name]).toFixed(1)}% < ${floors[name] ?? fallback}%)`);
+  measured(rows).filter(name => percent(rows[name]) < (floors[name] ?? fallback)).map(name => `${name} (${percent(rows[name]).toFixed(1)}% < ${floors[name] ?? fallback}%)`);
 
 function run(command, args, options = {}) {
   return execFileSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 29, ...options });

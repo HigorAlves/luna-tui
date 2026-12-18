@@ -98,7 +98,6 @@ export async function capabilitiesOf({ version, settings, credentials, areas }: 
   const known = <T>(values: Array<T | null | undefined>): T[] => [...new Set(values.filter((value): value is T => value !== null && value !== undefined))];
   found.set("github", { ...found.get("github")!, accounts: credentials.active("github").map((c) => c.id) });
   found.set("jira", { ...found.get("jira")!, sites: known(credentials.active("jira").map((c) => c.site)) });
-  found.set("slack", { ...found.get("slack")!, workspaces: known(credentials.active("slack").map((c) => (c.identity && "teamId" in c.identity ? c.identity.teamId : null))) });
   for (const area of areas()) {
     const own = await area.capabilities?.();
     if (own) found.set(own.id, { ...found.get(own.id), ...own });

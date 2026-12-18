@@ -889,15 +889,7 @@
       "Grep"
     ]
   },
-  "slack_triage": {
-    "allowedTools": [],
-    "tools": []
-  },
   "eval_judge": {
-    "allowedTools": [],
-    "tools": []
-  },
-  "chat_triage": {
     "allowedTools": [],
     "tools": []
   },
@@ -1368,10 +1360,6 @@
     ]
   },
   "ticket_reply": {
-    "allowedTools": [],
-    "tools": []
-  },
-  "conversation_reply": {
     "allowedTools": [],
     "tools": []
   },

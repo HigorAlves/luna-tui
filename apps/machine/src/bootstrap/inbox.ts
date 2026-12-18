@@ -36,7 +36,6 @@ export function inboxOf(m: Machine) {
     }),
     ticketActions: (row, gate) => actionsOf(boardFactsOf(row, gate)),
     pulls: m.pulls,
-    slack: m.slack.hub,
     tickets: m.ticketMachine,
     compliance: m.compliance.drafts,
     repoHealth: repoHealth(m),
@@ -58,7 +57,6 @@ export function opsOf(m: Machine) {
     repoHealth: repoHealth(m),
     ...(economy ? { economy } : {}),
     compliance: m.compliance,
-    slack: m.slack.hub,
     // As `POST /design/*` has them.
     design: { ...(m.packRuns ? { runs: m.packRuns } : {}), chatRepos: () => m.repoMap.checkouts(), policies: m.policies, qaImage: m.qaImageReady, resolveRepo: (given) => m.repoRefs.pathOf(given) },
     refs: m.repoRefs,

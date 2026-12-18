@@ -8,17 +8,17 @@ import LunaDesign
 
 @MainActor
 @Suite struct MachineCredentialsTests {
-    private static func credential(_ kind: MachineCredential.Kind = .slack, identity: String = "null", last4: String? = "9f2a",
-                                   set: Bool = true, source: String = "store", problem: String = "null", host: String = "slack.com") throws -> MachineCredential {
+    private static func credential(_ kind: MachineCredential.Kind = .github, identity: String = "null", last4: String? = "9f2a",
+                                   set: Bool = true, source: String = "store", problem: String = "null", host: String = "github.com") throws -> MachineCredential {
         let json = #"{"id":"c1","kind":"\#(kind.rawValue)","set":\#(set),"last4":\#(last4.map { "\"\($0)\"" } ?? "null"),"source":"\#(source)","host":"\#(host)","identity":\#(identity),"scopes":null,"updatedAt":null,"problem":\#(problem)}"#
         return try JSONDecoder().decode(MachineCredential.self, from: Data(json.utf8))
     }
-    private nonisolated static let acme = #"{"teamId":"T1","teamName":"Acme","userId":"U1","userName":"higor"}"#
+    private nonisolated static let acme = #"{"id":42,"login":"higor"}"#
 
     @Test func aRowSaysWhoItIsItsLastFourAndWhereItComesFrom() throws {
-        let slack = try Self.credential(identity: Self.acme)
-        #expect(MachineCredentialWords.title(slack) == "Acme")
-        #expect(MachineCredentialWords.detail(slack) == "As higor · •••• 9f2a · kept by the Harness · slack.com")
+        let held = try Self.credential(identity: Self.acme)
+        #expect(MachineCredentialWords.title(held) == "higor")
+        #expect(MachineCredentialWords.detail(held) == "•••• 9f2a · kept by the Harness · github.com", "the name isn't said twice")
         let github = try Self.credential(.github, identity: #"{"id":42,"login":"higor"}"#, last4: nil, source: "env", host: "github.com")
         #expect(MachineCredentialWords.title(github) == "higor")
         #expect(MachineCredentialWords.detail(github) == "•••• · from its environment · github.com", "the name isn't said twice")
@@ -46,7 +46,7 @@ import LunaDesign
     }
 
     @Test func everyKindsFieldsMakeItsSecret() throws {
-        for kind in [MachineCredential.Kind.github, .jira, .slack] {
+        for kind in [MachineCredential.Kind.github, .jira] {
             let fields = MachineCredentialWords.fields(kind)
             let needed = Dictionary(uniqueKeysWithValues: fields.filter { !$0.isOptional }.map { ($0.id, "x") })
             #expect(MachineCredentialSecret.typed(kind, needed)?.kind == kind)
@@ -57,8 +57,8 @@ import LunaDesign
 
     /// The shared desks are Settings' own; nothing of the test host's reaches a machine.
     @Test(.tags(.serial)) func theTestHostsDesksReachNothing() async {
-        await MachineCredentials.slack.load()
-        #expect(MachineCredentials.slack.credentials.isEmpty && MachineCredentials.slack.problem != nil)
-        MachineCredentials.slack.forget()
+        await MachineCredentials.github.load()
+        #expect(MachineCredentials.github.credentials.isEmpty && MachineCredentials.github.problem != nil)
+        MachineCredentials.github.forget()
     }
 }

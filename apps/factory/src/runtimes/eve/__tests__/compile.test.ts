@@ -20,7 +20,7 @@ describe("eveTools for the ticket reply pack", () => {
 
 describe("eveTools", () => {
   it("maps a pack's access to eve's tool names: no bash without commands, no write_file without write", () => {
-    expect(eveTools(PACKS.slack_triage.access)).toEqual([]);
+    expect(eveTools(PACKS.eval_judge.access)).toEqual([]);
     expect(eveTools(PACKS.jira_intake.access)).toEqual(["read_file", "glob", "grep"]);
     expect(eveTools(PACKS.triage.access)).toEqual(["bash", "read_file", "glob", "grep", "web_fetch", "step", "decision_get", "card_search"]);
     expect(eveTools(PACKS.implementing.access)).toEqual(["bash", "read_file", "glob", "grep", "write_file", "step", "slice_init", "slice_set", "slice_list", "decision_get", "scope_check", "run_checks", "slice_delegate", "slice_wait"]);
@@ -101,7 +101,7 @@ describe("agentFiles", () => {
   });
 
   it("gives a tool-less pack no tools", () => {
-    expect(Object.keys(agentFiles(PACKS.slack_triage, options())).filter((f) => f.startsWith("agent/tools/"))).toEqual([]);
+    expect(Object.keys(agentFiles(PACKS.eval_judge, options())).filter((f) => f.startsWith("agent/tools/"))).toEqual([]);
   });
 
   it("runs the conformance fake instead of the engine's model when asked", () => {
@@ -180,10 +180,10 @@ describe("agentFiles", () => {
 
   it("appends the role's eve addendum when it has one", () => {
     const root = mkdtempSync(join(tmpdir(), "eve-compile-"));
-    mkdirSync(join(root, "roles", "slack-triager"), { recursive: true });
-    writeFileSync(join(root, "roles", "slack-triager", "role.md"), '---\ndescription: "x"\n---\nShared body.\n');
-    writeFileSync(join(root, "roles", "slack-triager", "eve.md"), "Answer through the reply tool.\n");
-    const instructions = agentFiles(PACKS.slack_triage, { factoryRoot: root, outDir: join(root, ".eve-agents") })["agent/instructions.md"]!;
+    mkdirSync(join(root, "roles", "eval-judge"), { recursive: true });
+    writeFileSync(join(root, "roles", "eval-judge", "role.md"), '---\ndescription: "x"\n---\nShared body.\n');
+    writeFileSync(join(root, "roles", "eval-judge", "eve.md"), "Answer through the reply tool.\n");
+    const instructions = agentFiles(PACKS.eval_judge, { factoryRoot: root, outDir: join(root, ".eve-agents") })["agent/instructions.md"]!;
     expect(instructions.startsWith("Shared body.\n")).toBe(true);
     expect(instructions.trimEnd().endsWith("Answer through the reply tool.")).toBe(true);
   });
@@ -198,7 +198,7 @@ describe("compileAgent", () => {
       expect(app).toBe(join(outDir, "triage"));
       expect(existsSync(join(app, "agent", "agent.ts"))).toBe(true);
       expect(existsSync(join(app, "agent", "skills", "code-discovery", "SKILL.md"))).toBe(true);
-      expect(existsSync(join(compileAgent(PACKS.slack_triage, options({ outDir })), "agent", "skills"))).toBe(false);
+      expect(existsSync(join(compileAgent(PACKS.eval_judge, options({ outDir })), "agent", "skills"))).toBe(false);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }

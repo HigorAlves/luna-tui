@@ -6,7 +6,7 @@ Connects every Claude Code session to [Luna](https://github.com/HigorAlves/luna)
 - permission requests and Claude's questions answered with a click in the notch;
 - a prompt typed in the notch goes to the session as if typed in the terminal, optionally with a file dropped on the notch;
 - Claude gets an `mcp__luna__notify` tool to tell you something in the notch;
-- while Luna's session tools and the Luna machine's tickets are both on (Labs), Claude can read tickets, pull requests, Jira, Slack and the backlog through Luna, and propose tickets, comments and replies: each proposal is a card in Luna, and nothing is sent until you press it;
+- while Luna's session tools and the Luna machine's tickets are both on (Labs), Claude can read tickets, pull requests, Jira and the backlog through Luna, and propose tickets, comments and replies: each proposal is a card in Luna, and nothing is sent until you press it;
 - `/luna focus`, `/luna stop`, `/luna show`: start or stop a Pomodoro, or open the session in the notch — even mid-turn.
 
 A [Claude Code mod](https://code.claude.com/docs/en/plugins/mods/overview): JavaScript inside Claude Code, talking to Luna over `~/Library/Application Support/Luna/luna.sock`. Reaches nothing else — no network, no telemetry. Luna not running → Claude Code behaves exactly as without the mod.

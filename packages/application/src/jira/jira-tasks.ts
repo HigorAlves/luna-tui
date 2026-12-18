@@ -4,7 +4,7 @@
 // JiraWatch do the automatic part; this is the `J` key.
 import { JiraCreateInput, JiraIssueHit, JiraLink, JiraStatus, isTerminal } from "@hardness/contracts";
 
-import { bareLink, fromNotch, jiraOf } from "@hardness/domain/jira";
+import { bareLink, jiraOf } from "@hardness/domain/jira";
 import type { TaskRow } from "@hardness/domain/tasks";
 import type { Policy } from "@hardness/domain/projects";
 import { issueId, siteOfLink } from "@hardness/domain/shared";
@@ -48,13 +48,6 @@ export class HasWorktreeError extends Error {
 }
 
 /** Creating an issue with no project named by the request or the repo's luna.yaml: 409 `no_project`. */
-/** A notch task's Jira issue belongs to the notch: the machine neither links nor creates one. */
-export class NotchTaskError extends Error {
-  constructor(taskId: string) {
-    super(`task ${taskId.slice(0, 8)} came from Luna Notch, which owns its Jira issue`);
-  }
-}
-
 export class NoProjectError extends Error {
   constructor() {
     super("no Jira project: pass one, or set jira.project in the repo's luna.yaml");
@@ -141,7 +134,6 @@ export class JiraTasks implements JiraTasksPort {
 
   async link(taskId: string, key: string, site?: string | null): Promise<TaskRow> {
     const before = await this.options.pipeline.get(taskId);
-    if (fromNotch(before)) throw new NotchTaskError(taskId);
     const on = this.options.sites.resolve(site);
     const pass = on.pass();
     return this.locks.run(issueId(on.site, key), async () => {
@@ -179,7 +171,6 @@ export class JiraTasks implements JiraTasksPort {
   create(taskId: string, input: JiraCreateInput): Promise<TaskRow> {
     return this.locks.run(`create:${taskId}`, async () => {
       const task = await this.options.pipeline.get(taskId);
-      if (fromNotch(task)) throw new NotchTaskError(taskId);
       const linked = jiraOf(task);
       if (linked) throw new AlreadyLinkedError(taskId, linked.key);
       const { sites, mapping } = this.options;

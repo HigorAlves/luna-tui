@@ -54,7 +54,7 @@ function legacyEgress(raw: unknown, warn: Warn): unknown {
 export function renderLunaConfig(config: LunaConfig): string {
   const ordered: Record<string, unknown> = {};
   // A key LunaConfig gains and this list does not name yet is written last, never dropped.
-  const order = ["checks", "services", "toolchains", "policy", "qa_targets", "jira", "sla", "engines", "effort", "limits", "compliance", "design", "budget", "evidence", "freeze", "dedup", "backlog", "tickets", "conversation", "triage", "scoring", "graph", "fast_lane", "plan", "size", "build", "sandbox", "verify", "learning", "economy", "ship", "review", "gates"] as const satisfies ReadonlyArray<keyof LunaConfig>;
+  const order = ["checks", "services", "toolchains", "policy", "qa_targets", "jira", "sla", "engines", "effort", "limits", "compliance", "design", "budget", "evidence", "freeze", "dedup", "backlog", "tickets", "triage", "scoring", "graph", "fast_lane", "plan", "size", "build", "sandbox", "verify", "learning", "economy", "ship", "review", "gates"] as const satisfies ReadonlyArray<keyof LunaConfig>;
   const keys = [...order, ...(Object.keys(LunaConfig.shape) as Array<keyof LunaConfig>).filter((key) => !(order as readonly string[]).includes(key))];
   for (const key of keys) {
     const value = config[key];
@@ -140,17 +140,6 @@ export function unknownKeysOf(raw: unknown, parsed: unknown): string[] {
   walk(raw, parsed, "");
   // A record (services, engines, decisions…) keeps every key it was given, so only fixed shapes report here.
   return out;
-}
-
-/** The `conversation` block as policy: a file opts in channels only (`C…`, and `G…` for a private one). A DM or group DM id is dropped with a warning: a repository's file never makes the machine read a DM. */
-function conversationOf(conversation: LunaConfig["conversation"], warn: Warn): LunaConfig["conversation"] {
-  if (!conversation?.channels) return conversation;
-  const channels = conversation.channels.filter((id) => {
-    if (!id.startsWith("D")) return true;
-    warn(`conversation.channels: ${id} is a direct message; dropped (a DM is opted in from the board)`);
-    return false;
-  });
-  return { ...conversation, channels };
 }
 
 const DEFAULT_INTAKE_EVERY_SECS = 300;
@@ -258,6 +247,6 @@ export function policyOf(config: LunaConfig, warn: Warn = quiet): Policy {
     decisions: (policy.decisions ?? {}) as Policy["decisions"],
     evidenceRetentionDays: evidence?.retention_days ?? null,
     freeze: freeze.map((f) => ({ ...f })),
-    factory: lowerAllow(factoryConfigOf({ backlog: config.backlog, tickets: config.tickets, conversation: conversationOf(config.conversation, warn), dedup: config.dedup, triage: config.triage, scoring: config.scoring, graph: config.graph, fast_lane: config.fast_lane, plan: config.plan, size: config.size, build: config.build, sandbox: config.sandbox, verify: config.verify, evidence: config.evidence, learning: config.learning, economy: config.economy, ship: shipOf(config, warn), review: config.review, gates: config.gates })),
+    factory: lowerAllow(factoryConfigOf({ backlog: config.backlog, tickets: config.tickets, dedup: config.dedup, triage: config.triage, scoring: config.scoring, graph: config.graph, fast_lane: config.fast_lane, plan: config.plan, size: config.size, build: config.build, sandbox: config.sandbox, verify: config.verify, evidence: config.evidence, learning: config.learning, economy: config.economy, ship: shipOf(config, warn), review: config.review, gates: config.gates })),
   };
 }

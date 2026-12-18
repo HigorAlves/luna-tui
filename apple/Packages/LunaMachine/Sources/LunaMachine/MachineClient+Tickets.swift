@@ -188,8 +188,6 @@ public struct MachineTicket: Decodable, Equatable, Sendable, Identifiable {
         public let kind: String
         /// `luna`: "person" or "session".
         public let by: String?
-        /// `notch`: what the ticket stands for, "teams:<id>"; the same ticket on every Mac.
-        public let ref: String?
     }
 
     public let id: String
@@ -394,20 +392,14 @@ public struct TicketDraft: Encodable, Equatable, Sendable {
         public enum By: String, Encodable, Sendable { case person, session }
         /// Made by a person or a session of Luna's.
         case luna(By)
-        /// Made from a chat message (`standsFor`: "teams:<id>"), so the same message is found from any Mac; `id` is the ticket's.
-        case notch(ref: String, id: String)
 
-        private enum CodingKeys: String, CodingKey { case kind, by, ref, id }
+        private enum CodingKeys: String, CodingKey { case kind, by }
         public func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
             switch self {
             case .luna(let by):
                 try c.encode("luna", forKey: .kind)
                 try c.encode(by, forKey: .by)
-            case .notch(let ref, let id):
-                try c.encode("notch", forKey: .kind)
-                try c.encode(ref, forKey: .ref)
-                try c.encode(id, forKey: .id)
             }
         }
     }
@@ -434,13 +426,13 @@ public struct TicketDraft: Encodable, Equatable, Sendable {
     public var start: Bool?
 
     public init(id: String = UUID().uuidString.lowercased(), title: String, description: String? = nil, criteria: [String]? = nil, repo: String? = nil,
-                by: Source.By = .person, standsFor: String? = nil, projectId: String? = nil, start: Bool? = nil) {
+                by: Source.By = .person, projectId: String? = nil, start: Bool? = nil) {
         self.id = id
         self.title = title
         self.description = description
         self.criteria = criteria
         self.repo = repo
-        source = standsFor.map { .notch(ref: $0, id: id) } ?? .luna(by)
+        source = .luna(by)
         self.projectId = projectId
         self.start = start
     }

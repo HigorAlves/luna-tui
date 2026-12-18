@@ -57,8 +57,11 @@ struct ChatIslandSnapshot {
         s.board = [Inbox.Item(kind: .waiting, taskId: plan, since: ago(3120), ticket: "LUNA-48", text: "waits on you: Board: fixed stages")]
         s.tickets[plan] = InboxQueue.Ticket(display: "LUNA-48", title: "Board: fixed stages", project: "luna-notch", stage: "Triage",
                                             estimateMinutes: 180)
-        s.messages = [InboxQueue.Message(source: .slack, itemId: "C1:1", author: "Mika", place: "#incidents",
-                                         text: "beta.14 crashes on wake", since: ago(12 * 60))]
+        var review = GitHubPullRequest(repository: "acme/pandacode", number: 212, title: "Warm agents keep their MCP host between turns",
+                                       url: URL(string: "https://github.com/acme/pandacode/pull/212")!, author: "mkato", branch: "warm",
+                                       isDraft: false, updatedAt: ago(12 * 60), checks: .passing, review: .required, hasConflicts: false)
+        review.createdAt = ago(12 * 60)
+        s.reviews = [review]
         s.askers["codex-1"] = InboxQueue.Asker(who: "Codex assistant", project: "luna-notch")
         return s
     }

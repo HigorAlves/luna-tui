@@ -79,11 +79,10 @@ struct SessionMentionsThreadTests {
         #expect(MentionCards.shown(5, unfolded: true) == (5, 0))
     }
 
-    /// A composer chip names a ticket by its title, a thread by its token.
+    /// A composer chip names a ticket by its title, a card that is gone by its token.
     @Test func aChipNamesWhatItPicked() {
         let card = MentionCardModel(symbol: "", kicker: "", title: "Hook state hardening")
         #expect(AgentComposer.chipTitle(ticket, card: card) == "Hook state hardening")
-        #expect(AgentComposer.chipTitle(SessionMention(token: "slack:incidents", ref: .slack("C1:1")), card: card) == "@slack:incidents")
         #expect(AgentComposer.chipTitle(issue, card: nil) == "@PLAT-412")
     }
 

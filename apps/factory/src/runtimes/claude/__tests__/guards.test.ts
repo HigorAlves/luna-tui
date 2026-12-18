@@ -821,11 +821,11 @@ describe("preToolUseGuards with the tool-call gate", () => {
     expect(await call(matchers, "mcp__luna__step", { label: "reading the code", n: 1, of: 3 })).toEqual({});
     expect(await call(matchers, "mcp__luna__figma_get_node", { id: "1:2" })).toEqual({});
     expect(events).toEqual([]);
-    const out = decision(await call(matchers, "mcp__luna__slack_propose", { text: "token ghp_abcdefghijklmnopqrstuvwxyz0123456789" }));
+    const out = decision(await call(matchers, "mcp__luna__jira_propose", { text: "token ghp_abcdefghijklmnopqrstuvwxyz0123456789" }));
     expect(out.permissionDecision).toBe("deny");
     expect(out.permissionDecisionReason).not.toMatch(/ghp_/);
     expect(guard.ended).not.toBeNull();
-    expect(events.map((e) => e.payload)).toMatchObject([{ tool: "mcp__luna__slack_propose", verdict: "blocked" }]);
+    expect(events.map((e) => e.payload)).toMatchObject([{ tool: "mcp__luna__jira_propose", verdict: "blocked" }]);
   });
 
   it("does not guard a tool of another kind, and says which tools are guarded", () => {

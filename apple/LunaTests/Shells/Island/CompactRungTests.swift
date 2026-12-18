@@ -36,9 +36,9 @@ struct CompactRungTests {
     }
 
     private func needs(approvals: Int = 0, questions: Int = 0, board: Int = 0, reviews: Int = 0,
-                       redChecks: Int = 0, p0: Int = 0) -> NeedsYou {
+                       redChecks: Int = 0) -> NeedsYou {
         NeedsYou(approvals: approvals, questions: questions, board: board, reviews: reviews,
-                 redChecks: redChecks, p0Messages: p0)
+                 redChecks: redChecks)
     }
 
     // MARK: - 1 · Needs you
@@ -47,38 +47,22 @@ struct CompactRungTests {
         #expect(pick { $0.needsYou = needs(approvals: 1) } == .needsYou(count: 1, lit: false))
     }
 
-    /// Approvals, questions, plans to approve, PRs to review, P0 messages: summed.
+    /// Approvals, questions, plans to approve, PRs to review, red checks: summed.
     @Test func everythingThatNeedsYouIsSummed() {
-        #expect(pick { $0.needsYou = needs(approvals: 2, questions: 1, board: 1, reviews: 2, p0: 1) }
+        #expect(pick { $0.needsYou = needs(approvals: 2, questions: 1, board: 1, reviews: 2, redChecks: 1) }
                 == .needsYou(count: 7, lit: true))
     }
 
-    /// A P0 message or a red check lights the rung, never during focus.
+    /// A red check lights the rung, never during focus.
     @Test func alarmsLightTheRungButNotDuringFocus() {
         #expect(pick { $0.needsYou = needs(board: 1) } == .needsYou(count: 1, lit: false))
-        #expect(pick { $0.needsYou = needs(p0: 1) } == .needsYou(count: 1, lit: true))
         #expect(pick { $0.needsYou = needs(redChecks: 1) } == .needsYou(count: 1, lit: true))
-        #expect(pick { $0.needsYou = needs(p0: 1); $0.focusRunning = true } == .needsYou(count: 1, lit: false))
+        #expect(pick { $0.needsYou = needs(redChecks: 1); $0.focusRunning = true } == .needsYou(count: 1, lit: false))
     }
 
-    /// A P0 (or a VIP's line) that Settings → Focus let through lights the
-    /// rung, even in quiet focus, where the held approvals stay off it.
-    @Test func aLineLetThroughFocusLightsTheRung() {
-        #expect(pick { $0.needsYou = needs(p0: 1); $0.focusRunning = true; $0.letThrough = 1 } == .needsYou(count: 1, lit: true))
-        #expect(pick { $0.needsYou = needs(approvals: 3, p0: 1); $0.focusRunning = true; $0.quietFocus = true; $0.letThrough = 1 }
-                == .needsYou(count: 1, lit: true), "the let-through alone, never the three held")
+    /// Quiet focus keeps what needs you off the rung: it waits in the bubble's count.
+    @Test func quietFocusKeepsTheHeldOffTheRung() {
         #expect(pick { $0.needsYou = needs(approvals: 3); $0.focusRunning = true; $0.quietFocus = true } == .rest(.nothing))
-    }
-
-    @Test func aLineLetThroughLastsItsFocusAndItsItem() {
-        #expect(CompactRung.focusSaidIn(running: true, isFocus: true, focusID: 4) == 4)
-        #expect(CompactRung.focusSaidIn(running: true, isFocus: false, focusID: 4) == nil, "said in a break")
-        #expect(CompactRung.focusSaidIn(running: false, isFocus: true, focusID: nil) == nil)
-        #expect(CompactRung.stillLetThrough(saidInFocus: 4, focusID: 4, open: true))
-        #expect(!CompactRung.stillLetThrough(saidInFocus: 4, focusID: 4, open: false), "done")
-        #expect(!CompactRung.stillLetThrough(saidInFocus: 4, focusID: 5, open: true), "another focus")
-        #expect(!CompactRung.stillLetThrough(saidInFocus: 4, focusID: nil, open: true), "the focus ended")
-        #expect(!CompactRung.stillLetThrough(saidInFocus: nil, focusID: nil, open: true))
     }
 
     // MARK: - Stopped

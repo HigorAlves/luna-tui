@@ -76,10 +76,10 @@ describe("the questionnaire routes", () => {
   it("re-run a questionnaire draft against another known repository and answer with the reopened draft", async () => {
     const rerun = vi.fn(async (id: string, repo: string) => draftOf({ id, kind: "questionnaire", repo, period: null }));
     const { app } = mk(true, { rerun });
-    const res = await repoPost(app, "questionnaire:slack:C0123ABCD:1.0", { repo: "acme/web" });
+    const res = await repoPost(app, "questionnaire:jira:EX-1:1.0", { repo: "acme/web" });
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ id: "questionnaire:slack:C0123ABCD:1.0", repo: "acme/web" });
-    expect(rerun).toHaveBeenCalledWith("questionnaire:slack:C0123ABCD:1.0", "acme/web");
+    expect(await res.json()).toMatchObject({ id: "questionnaire:jira:EX-1:1.0", repo: "acme/web" });
+    expect(rerun).toHaveBeenCalledWith("questionnaire:jira:EX-1:1.0", "acme/web");
   });
 
   it("refuse an unknown repository with 400, a posting or posted draft with 409, and a missing draft with 404", async () => {

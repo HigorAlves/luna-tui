@@ -7,7 +7,6 @@ import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/
 import { join } from "node:path";
 
 import { recordContext } from "@hardness/domain/agents";
-import { clearedText } from "@hardness/domain/slack";
 import { DecisionRecord, type DecisionTruth, PackId, type TruthKind } from "@hardness/contracts";
 
 export const DECISIONS_DIR = "decisions";
@@ -99,42 +98,6 @@ export class DecisionLog implements DecisionAppender {
     const merged = mergeTruth(record.truth, truth);
     if (merged !== record.truth) await this.write(path, { ...record, truth: merged });
     return true;
-  }
-
-  /** Takes a conversation's text out of a record and marks it private, so no case is made of it; the answer and the truth stay. False when there is none, or it holds none already. */
-  async clearContext(pack: PackId, id: string): Promise<boolean> {
-    const path = await this.locate(pack, id);
-    const record = path ? await this.load(path) : null;
-    if (!path || !record) return false;
-    const { context } = recordContext(record.context, { secrets: {}, private: true });
-    if (record.private === true && JSON.stringify(context) === JSON.stringify(record.context)) return false;
-    await this.write(path, { ...record, context, private: true });
-    return true;
-  }
-
-  /** Takes every text out of a record of a card that came from Slack (any pack's), and marks it private. False when it held none. */
-  async clearAll(pack: PackId, id: string): Promise<boolean> {
-    const path = await this.locate(pack, id);
-    const record = path ? await this.load(path) : null;
-    if (!path || !record) return false;
-    const context = clearedText(record.context);
-    if (record.private === true && JSON.stringify(context) === JSON.stringify(record.context)) return false;
-    await this.write(path, { ...record, context, private: true });
-    return true;
-  }
-
-  /** The packs that have records. */
-  async packs(): Promise<PackId[]> {
-    return (await readdir(this.root).catch(() => [] as string[])).filter((name) => PackId.safeParse(name).success) as PackId[];
-  }
-
-  /** How many of a pack's files are no record (another version's, or damaged): nothing can clear them. */
-  async unreadable(pack: PackId): Promise<number> {
-    let count = 0;
-    for (const day of await this.days(pack)) {
-      for (const name of await readdir(join(this.root, pack, day)).catch(() => [] as string[])) if (name.endsWith(".json") && !(await this.load(join(this.root, pack, day, name)))) count++;
-    }
-    return count;
   }
 
   private async days(pack: PackId): Promise<string[]> {

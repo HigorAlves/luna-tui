@@ -15,7 +15,7 @@ struct PaletteCommandsTests {
         #expect(Set(PaletteCommands.all.map(\.name)) == [
             "new", "filter", "repo", "open", "group", "fold", "unfold", "setup", "whole", "dismiss", "waive", "accept", "finding",
             "slots", "drain", "resume", "start", "floor", "running", "inbox", "digest", "prs", "backlog", "economy", "tickets", "compliance",
-            "ticket-edit", "context", "dedup", "dup", "undup", "slack", "jira", "help", "spec", "audit", "report",
+            "ticket-edit", "context", "dedup", "dup", "undup", "jira", "help", "spec", "audit", "report",
         ])
         for gone in ["q", "quit", "foreman", "chat", "plan"] {
             #expect(PaletteCommands.named(gone) == nil)
@@ -38,7 +38,7 @@ struct PaletteCommandsTests {
         ("dismiss f3", .dismiss("f3", reason: nil)), ("dismiss f3 not a bug", .dismiss("f3", reason: "not a bug")),
         ("waive D1 same token", .waive("D1", reason: "same token")), ("accept D1 as it is", .accept("D1", reason: "as it is")),
         ("finding nit rename x", .finding(.nit, title: "rename x")), ("slots 3", .slots(3)), ("drain", .drain), ("resume", .resume),
-        ("floor", .view(.floor)), ("prs", .view(.pulls)), ("pulls", .view(.pulls)), ("slack", .view(.slack)), ("tickets", .view(.tickets)),
+        ("floor", .view(.floor)), ("prs", .view(.pulls)), ("pulls", .view(.pulls)), ("tickets", .view(.tickets)),
         ("ticket-edit Thanks, done.", .ticketEdit("Thanks, done.")), ("context repo luna", .context(.repo, "luna")),
         ("dedup duplicate 2", .dedup(.duplicate(2))), ("dedup related 1, 3,1", .dedup(.related([1, 3]))), ("dedup neither", .dedup(.neither)),
         ("dup a1b2", .duplicateOf("a1b2")), ("undup", .undoDuplicate), ("jira", .jira(nil)), ("jira plat-12", .jira("PLAT-12")),

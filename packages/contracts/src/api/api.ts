@@ -8,7 +8,6 @@ import type { DesignSpec } from "../design/design-spec.ts";
 import type { Column, TaskState } from "../index.ts";
 import type { Tokens } from "../economy/economy.ts";
 import type { PrActivity, PrSnapshot } from "../github/github.ts";
-import type { SlackSnapshot } from "../slack/slack.ts";
 import type { JiraLink, TaskSla } from "../jira/jira.ts";
 import type { AgentPack, AgentRole, Pack } from "../packs/packs.ts";
 import { type CredentialOwner, EngineId } from "../engines/engines.ts";
@@ -81,8 +80,8 @@ export const EditStagesInput = z.object({ stages: z.partialRecord(PackId, Engine
 export type EditStagesInput = z.infer<typeof EditStagesInput>;
 
 /** `POST /runs`: one context-only pack (it runs in no task state) on data the client sends.
- *  `context` holds the pack's own key of the stage input's context (`chat`, `issue`, `jira`,
- *  `slack`) and nothing else; the machine checks it against that key's schema. */
+ *  `context` holds the pack's own key of the stage input's context (`issue`, `jira`)
+ *  and nothing else; the machine checks it against that key's schema. */
 export const RunInput = z.object({
   pack: PackId,
   /** One of the pack's `engines.allowed`; absent means its default. */
@@ -977,7 +976,6 @@ export interface TaskDetail {
  * - `budget.alert`: a spend crossed 80, 90 or 100% of a ceiling (a task's, a repo's month's, the day's).
  * - `github.prs`: the PR inbox changed; carries the whole snapshot.
  * - `github.activity`: what changed in the inbox since the poll before, for a client to say.
- * - `slack.items`: the Slack inbox changed; carries the whole snapshot, watches included.
  * - `task.shipped`: the task's PR merged; what shipped, where, and how to check it.
  * - `entity.updated`, `entity.deleted`: a planner entity changed or went; replayed with the tasks, on the same cursor.
  * - `reset`: what `since` needs is gone, so nothing is replayed; read everything again and go on from its `seq`.
@@ -995,7 +993,6 @@ export type StreamMessage =
   | { type: "github.prs.all"; snapshot: PrSnapshot }
   /** What changed in the inbox since the poll before, for a client to say out loud; never sent for the first poll. */
   | { type: "github.activity"; activity: PrActivity[] }
-  | { type: "slack.items"; snapshot: SlackSnapshot }
   | { type: "task.shipped"; shipped: TaskShipped }
   // RFC 0015 (stream.ts): planner entities, `reset`, runs and invalidations.
   | EntityMessage

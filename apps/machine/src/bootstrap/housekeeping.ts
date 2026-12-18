@@ -6,7 +6,7 @@ import { pruneOldRuns, prunePackRuns, pruneTombstones, TOMBSTONE_RETENTION_DAYS 
 import { evidenceRetentionDays, sweepEvidenceStore } from "@hardness/application/evidence";
 import { expireKept } from "@hardness/application/sandbox";
 import { openTaskIdsOf, pruneLearning } from "@hardness/application/agents";
-import { sweepImages, sweepJiraIntakeRuns, sweepRunFolders, sweepSlackTriageRuns, sweepTaskState, sweepWorktrees } from "@hardness/application/ops";
+import { sweepImages, sweepJiraIntakeRuns, sweepRunFolders, sweepTaskState, sweepWorktrees } from "@hardness/application/ops";
 import { GIT, PROCESS } from "@hardness/application/shared";
 import { Container } from "../container.ts";
 import type { Machine } from "./machine.ts";
@@ -75,10 +75,6 @@ export async function startHousekeeping(m: Machine): Promise<void> {
       const pruned = await pruneLearning({ stateDir: config.stateDir, retentionDays: config.decisions.retentionDays, maxMb: config.decisions.maxMb, openTaskIds: await openTaskIdsOf(db), now: new Date() });
       if (pruned.warning) console.warn(pruned.warning);
       return pruned.records > 0 || pruned.truthFiles > 0 || pruned.skippedLinks.length > 0 ? pruned.line : null;
-    });
-    await step("slack triage runs", async () => {
-      const removed = await sweepSlackTriageRuns(config.stateDir, config.retentionDays);
-      return removed > 0 ? `removed ${removed} failed slack triage run folder(s)` : null;
     });
     await step("jira intake runs", async () => {
       const removed = await sweepJiraIntakeRuns(config.stateDir, config.retentionDays);

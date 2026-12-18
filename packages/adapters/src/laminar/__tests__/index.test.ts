@@ -225,11 +225,11 @@ describe("createLaminarTelemetry", () => {
     const transcript = join(dir, "transcript.log");
     writeFileSync(transcript, "line 1\nline 2\n");
     const metadata = await createLaminarTelemetry({ ...options, mode: "metadata" }, fakeSdk());
-    await metadata.run({ kind: "pack", pack: "chat_triage", engine: "claude:haiku", client: "board" }).end({ outcome: "fail", error: "timed out after 3 minutes", transcriptPath: transcript });
+    await metadata.run({ kind: "pack", pack: "eval_judge", engine: "claude:haiku", client: "board" }).end({ outcome: "fail", error: "timed out after 3 minutes", transcriptPath: transcript });
     const full = await createLaminarTelemetry({ ...options, mode: "full" }, fakeSdk());
-    await full.run({ kind: "pack", pack: "chat_triage", engine: "claude:haiku", client: "board" }).end({ outcome: "fail", error: "timed out after 3 minutes", transcriptPath: transcript });
-    await full.run({ kind: "pack", pack: "chat_triage", engine: "claude:haiku", client: "board" }).end({ outcome: "pass", transcriptPath: join(dir, "missing.log") });
-    expect(spans.map((s) => s.name)).toEqual(["pack:chat_triage", "pack:chat_triage", "pack:chat_triage"]);
+    await full.run({ kind: "pack", pack: "eval_judge", engine: "claude:haiku", client: "board" }).end({ outcome: "fail", error: "timed out after 3 minutes", transcriptPath: transcript });
+    await full.run({ kind: "pack", pack: "eval_judge", engine: "claude:haiku", client: "board" }).end({ outcome: "pass", transcriptPath: join(dir, "missing.log") });
+    expect(spans.map((s) => s.name)).toEqual(["pack:eval_judge", "pack:eval_judge", "pack:eval_judge"]);
     expect(spans[0]!.output).not.toHaveProperty("transcript");
     expect(spans[0]!.status).toEqual({ code: 2, message: "timed out after 3 minutes" });
     expect(spans[1]!.output).toMatchObject({ transcript: "line 1\nline 2\n" });
@@ -244,7 +244,7 @@ describe("createLaminarTelemetry", () => {
     const secret = ["sec", "ret-value-", "9f8e7d6c"].join("");
     writeFileSync(transcript, `draft reply with ${secret}\n`);
     const full = await createLaminarTelemetry({ ...options, mode: "host" }, fakeSdk());
-    await full.run({ kind: "pack", pack: "chat_triage", engine: "claude:haiku", client: "board" }).end({ outcome: "pass", transcriptPath: transcript, scrub: (text) => text.split(secret).join("[secret:K]") });
+    await full.run({ kind: "pack", pack: "eval_judge", engine: "claude:haiku", client: "board" }).end({ outcome: "pass", transcriptPath: transcript, scrub: (text) => text.split(secret).join("[secret:K]") });
     expect(String((spans[0]!.output as Record<string, unknown>).transcript)).toBe("draft reply with [secret:K]\n");
   });
 
@@ -305,11 +305,11 @@ describe("createLaminarTelemetry", () => {
 
   it("records an evaluation: one per call, a datapoint per case linked to its trace, scores on update", async () => {
     const telemetry = await createLaminarTelemetry({ ...options, mode: "metadata" }, fakeSdk());
-    const evaluation = await telemetry.evaluation({ name: "claude:haiku 2026-11-03", groupName: "slack_triage", metadata: { judge: "claude:opus" } });
+    const evaluation = await telemetry.evaluation({ name: "claude:haiku 2026-11-03", groupName: "eval_judge", metadata: { judge: "claude:opus" } });
     expect(evaluation.id).toBe("eval-1");
-    expect(evals).toEqual([{ name: "claude:haiku 2026-11-03", groupName: "slack_triage", metadata: { judge: "claude:opus" } }]);
-    await evaluation.record({ id: "incident-bot-social", index: 0, data: { pack: "slack_triage" }, target: { rubric: "r" }, output: { answer: {} }, scores: { pass: 1, judge: 0.9 }, traceId: "trace-eval:slack_triage" });
-    expect(datapoints).toEqual([{ evalId: "eval-1", data: { pack: "slack_triage" }, target: { rubric: "r" }, index: 0, taskId: "incident-bot-social", traceId: "trace-eval:slack_triage" }]);
+    expect(evals).toEqual([{ name: "claude:haiku 2026-11-03", groupName: "eval_judge", metadata: { judge: "claude:opus" } }]);
+    await evaluation.record({ id: "incident-bot-social", index: 0, data: { pack: "eval_judge" }, target: { rubric: "r" }, output: { answer: {} }, scores: { pass: 1, judge: 0.9 }, traceId: "trace-eval:eval_judge" });
+    expect(datapoints).toEqual([{ evalId: "eval-1", data: { pack: "eval_judge" }, target: { rubric: "r" }, index: 0, taskId: "incident-bot-social", traceId: "trace-eval:eval_judge" }]);
     expect(updates).toEqual([{ evalId: "eval-1", datapointId: "dp-1", scores: { pass: 1, judge: 0.9 }, executorOutput: { answer: {} } }]);
     await evaluation.finish();
     await telemetry.flush();
@@ -348,14 +348,14 @@ describe("createLaminarTelemetry", () => {
       throw new Error("circular");
     };
     const telemetry = await createLaminarTelemetry({ ...options, mode: "metadata" }, sdk, (line) => warnings.push(line));
-    const refused = telemetry.run({ kind: "pack", pack: "chat_triage", engine: "claude:haiku", client: "board" });
+    const refused = telemetry.run({ kind: "pack", pack: "eval_judge", engine: "claude:haiku", client: "board" });
     refused.event("started");
     expect(refused.traceId()).toBeNull();
     expect(refused.childEnv()).toEqual({});
     await expect(refused.end({ outcome: "pass" })).resolves.toBeUndefined();
     expect(warnings).toEqual(["laminar: span start failed: not initialized"]);
     refuse = false;
-    await telemetry.run({ kind: "pack", pack: "chat_triage", engine: "claude:haiku", client: "board" }).end({ outcome: "pass" });
+    await telemetry.run({ kind: "pack", pack: "eval_judge", engine: "claude:haiku", client: "board" }).end({ outcome: "pass" });
     expect(spans).toHaveLength(1);
     expect(spans[0]!.ended).toBe(true);
     expect(warnings[1]).toBe("laminar: span end failed: circular");
@@ -440,56 +440,5 @@ describe("datasets and the labeling queue", () => {
     }
     expect(warnings[0]).toMatch(/no labeling queue named review/);
     expect(warnings[1]).toMatch(/ECONNREFUSED/);
-  });
-});
-
-describe("a run that holds Slack text", () => {
-  const SAID = "marta: fire Bob on friday";
-  const options = (mode: "metadata" | "host" | "full", slackText?: boolean) => ({ projectApiKey: "k", baseUrl: "http://localhost", stageBaseUrl: "http://host.docker.internal", httpPort: 8000, grpcPort: 8001, mode, ...(slackText === undefined ? {} : { slackText }) });
-  const context = { conversation: { channel: "C0123ABCD", private: false, thread: [SAID], latest: SAID, author: { profile: "member", title: null }, candidates: [{ slot: 1, kind: "open", title: SAID, summary: SAID }] } };
-  async function run(mode: "metadata" | "host" | "full", slackText?: boolean, marked = true) {
-    const telemetry = await createLaminarTelemetry(options(mode, slackText), fakeSdk());
-    const transcriptPath = join(mkdtempSync(join(tmpdir(), "slack-trace-")), "transcript.log");
-    writeFileSync(transcriptPath, `${SAID}\n`);
-    const span = telemetry.run({ kind: "pack", pack: "conversation_assess", engine: "claude:haiku", client: "intake", taskId: "b933eac0-7593-4564-ac9b-906df1577792" });
-    if (marked) span.holdsSlackText?.();
-    span.event("escalated", { reason: SAID });
-    const env = span.childEnv();
-    await span.end({ outcome: "fail", error: `the answer said ${SAID}`, summary: SAID, turns: 2, costUsd: 0.01, durationMs: 5, input: { context }, output: { answer: { kind: { choice: "bug", confidence: 0.9 }, note: SAID }, overall: "proceed" }, transcriptPath });
-    return { env, sent: spans[0]!, flat: JSON.stringify(spans[0]) };
-  }
-
-  it.each(["metadata", "host", "full"] as const)("in %s sends ids and lengths, and never a word of it", async (mode) => {
-    const { env, sent, flat } = await run(mode);
-    expect(flat).not.toContain("Bob");
-    expect(env).toEqual({});
-    expect(sent.started).toMatchObject({ metadata: { taskId: "b933eac0-7593-4564-ac9b-906df1577792", pack: "conversation_assess" } });
-    expect(sent.output).toMatchObject({ outcome: "fail", turns: 2, costUsd: 0.01, withheld: "slack", error: { chars: 41 }, summary: { chars: 25 } });
-    expect(JSON.parse(String(sent.events[0]!.attributes.payload))).toEqual({ reason: { chars: 25 } });
-    expect(sent.status).toEqual({ code: 2 });
-    expect(sent.ended).toBe(true);
-    if (mode === "metadata") return;
-    expect(sent.output).toMatchObject({ answer: { kind: { choice: "bug", confidence: 0.9 }, note: { chars: 25 } }, transcript: { chars: 26 } });
-    expect(JSON.parse(String(sent.attributes["lmnr.span.input"]))).toMatchObject({ context: { conversation: { private: false, thread: [{ chars: 25 }], latest: { chars: 25 } } } });
-  });
-
-  it("marked only after it began still sends nothing of what comes after", async () => {
-    const telemetry = await createLaminarTelemetry(options("full"), fakeSdk());
-    const span = telemetry.run({ kind: "stage", pack: "triage", engine: null, stage: "triage", taskId: "t" });
-    span.holdsSlackText?.();
-    expect(span.childEnv()).toEqual({});
-  });
-
-  it("is sent as any other run when the person opted in", async () => {
-    const { env, sent, flat } = await run("full", true);
-    expect(flat).toContain("fire Bob");
-    expect(env).toHaveProperty("LMNR_PROJECT_API_KEY");
-    expect(sent.output).not.toHaveProperty("withheld");
-  });
-
-  it("changes nothing of a run that holds none", async () => {
-    const { env, sent } = await run("full", undefined, false);
-    expect(env).toHaveProperty("LMNR_SPAN_CONTEXT");
-    expect(sent.output).toMatchObject({ summary: SAID });
   });
 });

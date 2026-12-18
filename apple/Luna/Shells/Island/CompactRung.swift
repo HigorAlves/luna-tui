@@ -51,10 +51,6 @@ enum CompactRung: Equatable {
         var focusRunning = false
         /// Quiet focus runs: what needs you waits in the bubble's count ("3 held"), not on the rung.
         var quietFocus = false
-        /// Lines Settings → Focus let through this focus (a P0, a VIP's: `SlackSay`,
-        /// `TeamsSay`), still open: they light the rung, even in quiet focus,
-        /// counted alone — never the held requests' count with them.
-        var letThrough = 0
         var events: [CalendarEventItem] = []
         var unseenFinished = false
         var fiveHour: RateLimitWindow? = nil
@@ -72,26 +68,14 @@ enum CompactRung: Equatable {
 
     static let meetingLead: TimeInterval = 10 * 60
 
-    /// The focus a line said now comes through: the one running, nil outside a focus.
-    nonisolated static func focusSaidIn(running: Bool, isFocus: Bool, focusID: Int?) -> Int? {
-        running && isFocus ? focusID : nil
-    }
-
-    /// A line let through still counts while the focus it came through runs
-    /// and its item is open: done, or the focus over, it goes out.
-    nonisolated static func stillLetThrough(saidInFocus: Int?, focusID: Int?, open: Bool) -> Bool {
-        saidInFocus != nil && saidInFocus == focusID && open
-    }
     static let nearLimitPercent = 80
 
     static func pick(_ i: Inputs) -> CompactRung {
         // 1 · Needs you.
         let needs = i.needsYou
         if needs.count > 0, !i.quietFocus {
-            return .needsYou(count: needs.count, lit: needs.lit(focusing: i.focusRunning) || i.letThrough > 0)
+            return .needsYou(count: needs.count, lit: needs.lit(focusing: i.focusRunning))
         }
-        // Quiet focus: only what it let through, lit.
-        if i.quietFocus, i.letThrough > 0 { return .needsYou(count: i.letThrough, lit: true) }
 
         // A session stopped: it waits on something changing.
         if i.sessions.contains(where: { $0.state == .error }) { return .error }

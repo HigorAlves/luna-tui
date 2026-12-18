@@ -104,7 +104,6 @@ enum PaletteCommands {
         Entry(name: "economy", label: "open the Economy"),
         Entry(name: "tickets", label: "open the Tickets view"),
         Entry(name: "compliance", label: "open the Compliance view"),
-        Entry(name: "slack", label: "open Slack"),
         Entry(name: "help", aliases: ["?"], label: "every key here"),
     ]
 

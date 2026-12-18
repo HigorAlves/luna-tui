@@ -14,7 +14,7 @@ Build the stage image from your checkout first. It carries the `eval_judge` pack
 
 ```sh
 pnpm --filter @hardness/machine runner:build
-pnpm eval --pack slack_triage --engine claude:haiku
+pnpm eval --pack triage_signals --engine claude:haiku
 pnpm eval --pack triage --engine codex:sol --against claude:opus
 pnpm eval --pack triage --engine claude:opus --case task-price-decimals --no-judge
 ```
@@ -75,9 +75,9 @@ These values are in the baseline file, in the printed scorecard and in the diff 
 
 ### The measure per answer, and when a default moves
 
-`triage_signals`, `ticket_assess` and `conversation_assess` ask 12, 20 and 10 independent questions. The machine acts on each by its own bar. So the scorecard measures them **per answer** (`measure: "answer"` in `packages/contracts/src/packs/packs.ts`). Every labelled question of every case is one answer. The summary carries a pool (`summary.answers`) and a table per question. The scorecard reads the pool. The scorecard reads every other pack whole. A case is right when every labelled question is right.
+`triage_signals` and `ticket_assess` ask 12 and 20 independent questions. The machine acts on each by its own bar. So the scorecard measures them **per answer** (`measure: "answer"` in `packages/contracts/src/packs/packs.ts`). Every labelled question of every case is one answer. The summary carries a pool (`summary.answers`) and a table per question. The scorecard reads the pool. The scorecard reads every other pack whole. A case is right when every labelled question is right.
 
-The scorecard prints the defaults rule at the head of `scorecard.md`. An engine qualifies with coverage 0.6 and four graded cases. Per answer, it needs 20 labelled answers. The default is the qualifying engine with the highest acted-on accuracy. Engines within 2 points (`TIE_POINTS`) tie. A tie goes to Jev, else the cheaper engine. **An engine that acted on every case and was right on every one wins outright.** Among several such engines, Jev wins, else the cheaper. A pack with fewer than two engines measured keeps its default. **A default moves only when the winner has eight graded cases and six labelled** (`kept: <engine> won on n 6, 8 are needed to move a default`). The acted-on cell carries a 90% interval (`100% (69-100)`). Six of six is not as sure as sixty of sixty. The owner **pinned** five decisions on Jev (`PINNED` in `scorecard.ts`). No case count or rule un-pins one. The calibrate tool and the reports show the pin beside the numbers.
+The scorecard prints the defaults rule at the head of `scorecard.md`. An engine qualifies with coverage 0.6 and four graded cases. Per answer, it needs 20 labelled answers. The default is the qualifying engine with the highest acted-on accuracy. Engines within 2 points (`TIE_POINTS`) tie. A tie goes to Jev, else the cheaper engine. **An engine that acted on every case and was right on every one wins outright.** Among several such engines, Jev wins, else the cheaper. A pack with fewer than two engines measured keeps its default. **A default moves only when the winner has eight graded cases and six labelled** (`kept: <engine> won on n 6, 8 are needed to move a default`). The acted-on cell carries a 90% interval (`100% (69-100)`). Six of six is not as sure as sixty of sixty. The owner **pinned** four decisions on Jev (`PINNED` in `scorecard.ts`). No case count or rule un-pins one. The calibrate tool and the reports show the pin beside the numbers.
 
 ### Admitting an engine to a pack that reads images
 

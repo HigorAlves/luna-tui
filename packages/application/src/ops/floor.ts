@@ -1,6 +1,6 @@
-// The floor: the slots, what runs and waits, the metrics, the engines, the repositories, the economy and Slack in one answer, each as its own route gives it.
+// The floor: the slots, what runs and waits, the metrics, the engines, the repositories, and the economy in one answer, each as its own route gives it.
 // It carries no host path: a checkout is `github.com/owner/name`, or its folder's name.
-import { type EconomyMetrics, type EngineInfo, type EngineMetrics, type Floor, type FloorMetrics, type FloorPart, type FloorRepoName, type FloorTicket, type Metrics, type RepoHealth, type SlackMetrics, type Slots } from "@hardness/contracts";
+import { type EconomyMetrics, type EngineInfo, type EngineMetrics, type Floor, type FloorMetrics, type FloorPart, type FloorRepoName, type FloorTicket, type Metrics, type RepoHealth, type Slots } from "@hardness/contracts";
 
 import type { TaskRow } from "@hardness/domain/tasks";
 
@@ -17,7 +17,6 @@ export interface FloorDeps {
   engines(): Promise<EngineInfo[]>;
   repos(): Promise<RepoHealth[]>;
   economy(repo: string | null): Promise<EconomyMetrics | null>;
-  slack(): Promise<Floor["slack"]>;
   pathOf(given: string): Promise<string | null>;
   nameOf(path: string): Promise<string | null>;
   now?: () => Date;
@@ -48,7 +47,7 @@ export async function floorOf(deps: FloorDeps, given: string | null): Promise<Fl
   };
   const ticket = async ({ row, column }: { row: TaskRow; column: string }): Promise<FloorTicket> => ({ taskId: row.id, title: row.title, state: row.state, column, repo: (await named(row.repoPath)).repo, since: row.stateSince?.toISOString() ?? null });
 
-  const [tickets, metrics, byEngine, engines, repos, economy, slack] = await Promise.all([
+  const [tickets, metrics, byEngine, engines, repos, economy] = await Promise.all([
     part("tickets", () => deps.tickets(), []),
     part(
       "metrics",
@@ -62,7 +61,6 @@ export async function floorOf(deps: FloorDeps, given: string | null): Promise<Fl
     part("engines", () => deps.engines(), []),
     part("repos", () => deps.repos(), []),
     part("economy", () => deps.economy(path), null),
-    part("slack", () => deps.slack(), null),
   ]);
   const of = tickets.filter(({ row }) => path === null || row.repoPath === path);
   // `in_session` is the tickets area's state: a session works the ticket.
@@ -80,9 +78,8 @@ export async function floorOf(deps: FloorDeps, given: string | null): Promise<Fl
     engines,
     repos: await Promise.all(repos.map(async ({ repo, ...row }) => ({ ...(await named(repo)), ...row }))),
     economy,
-    slack: slack as { d7: SlackMetrics; d30: SlackMetrics } | null,
     errors: errors.sort((a, b) => ORDER.indexOf(a.part) - ORDER.indexOf(b.part)),
   };
 }
 
-const ORDER: readonly FloorPart[] = ["tickets", "metrics", "engines", "repos", "economy", "slack"];
+const ORDER: readonly FloorPart[] = ["tickets", "metrics", "engines", "repos", "economy"];

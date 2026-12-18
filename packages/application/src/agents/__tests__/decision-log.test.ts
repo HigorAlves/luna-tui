@@ -74,15 +74,15 @@ describe("DecisionLog", () => {
   });
 
   describe("a truth adds up", () => {
-    const conversation = () => record({ pack: "conversation_assess", answer: { needs_reply: { value: false, p: 0.6 }, kind: { choice: "request", p: 0.7 } } });
+    const dedupRecord = () => record({ pack: "intake_dedup", answer: { needs_reply: { value: false, p: 0.6 }, kind: { choice: "request", p: 0.7 } } });
     const at = (n: number) => `2026-11-05T09:0${n}:00.000Z`;
 
     it("keeps both labels when a kind override is followed by a sent draft (today the second erases the first)", async () => {
       const log = new DecisionLog({ stateDir });
-      await log.append(conversation());
-      await log.setTruth("conversation_assess", "r1", { label: { kind: { choice: "question" } }, source: "person", kind: "person", at: at(1) });
-      await log.setTruth("conversation_assess", "r1", { label: { needs_reply: { value: true } }, source: "person", kind: "person", at: at(2) });
-      const truth = (await log.read("conversation_assess", "r1"))!.truth!;
+      await log.append(dedupRecord());
+      await log.setTruth("intake_dedup", "r1", { label: { kind: { choice: "question" } }, source: "person", kind: "person", at: at(1) });
+      await log.setTruth("intake_dedup", "r1", { label: { needs_reply: { value: true } }, source: "person", kind: "person", at: at(2) });
+      const truth = (await log.read("intake_dedup", "r1"))!.truth!;
       expect(truth.label).toEqual({ kind: { choice: "question" }, needs_reply: { value: true } });
       expect(truth).toMatchObject({ source: "person", kind: "person", at: at(2) });
       expect(truth.history!.map((h) => h.label)).toEqual([{ kind: { choice: "question" } }, { needs_reply: { value: true } }]);
@@ -90,19 +90,19 @@ describe("DecisionLog", () => {
 
     it("never lets an outcome overwrite a fact or a person's label, and lets a person overwrite either", async () => {
       const log = new DecisionLog({ stateDir });
-      await log.append(conversation());
-      await log.setTruth("conversation_assess", "r1", { label: { kind: { choice: "question" } }, source: "person", kind: "person", at: at(1) });
-      await log.setTruth("conversation_assess", "r1", { label: { kind: { choice: "request" }, needs_reply: { value: true } }, source: "merged", kind: "outcome", at: at(2) });
-      let truth = (await log.read("conversation_assess", "r1"))!.truth!;
+      await log.append(dedupRecord());
+      await log.setTruth("intake_dedup", "r1", { label: { kind: { choice: "question" } }, source: "person", kind: "person", at: at(1) });
+      await log.setTruth("intake_dedup", "r1", { label: { kind: { choice: "request" }, needs_reply: { value: true } }, source: "merged", kind: "outcome", at: at(2) });
+      let truth = (await log.read("intake_dedup", "r1"))!.truth!;
       expect(truth.label).toEqual({ kind: { choice: "question" }, needs_reply: { value: true } });
       expect(truth).toMatchObject({ source: "merged", kind: "outcome" });
-      await log.setTruth("conversation_assess", "r1", { label: { needs_reply: { value: false } }, source: "rerun", kind: "fact", at: at(3) });
-      await log.setTruth("conversation_assess", "r1", { label: { needs_reply: { value: true } }, source: "later_outcome", kind: "outcome", at: at(4) });
-      truth = (await log.read("conversation_assess", "r1"))!.truth!;
+      await log.setTruth("intake_dedup", "r1", { label: { needs_reply: { value: false } }, source: "rerun", kind: "fact", at: at(3) });
+      await log.setTruth("intake_dedup", "r1", { label: { needs_reply: { value: true } }, source: "later_outcome", kind: "outcome", at: at(4) });
+      truth = (await log.read("intake_dedup", "r1"))!.truth!;
       expect(truth.label.needs_reply).toEqual({ value: false });
       expect(truth).toMatchObject({ source: "rerun", kind: "fact", at: at(3) });
-      await log.setTruth("conversation_assess", "r1", { label: { needs_reply: { value: true } }, source: "person", kind: "person", at: at(5) });
-      expect((await log.read("conversation_assess", "r1"))!.truth!.label.needs_reply).toEqual({ value: true });
+      await log.setTruth("intake_dedup", "r1", { label: { needs_reply: { value: true } }, source: "person", kind: "person", at: at(5) });
+      expect((await log.read("intake_dedup", "r1"))!.truth!.label.needs_reply).toEqual({ value: true });
     });
 
     it("lets the later of two equals win, reads a truth with no kind as a fact, and keeps at most 20 history entries", async () => {

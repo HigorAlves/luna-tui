@@ -106,7 +106,7 @@ enum MachineBoardChanges {
     /// A new ticket's request.
     static func draft(_ t: BoardTask, repo: String?, labels: [String: String], start: Bool = false) -> TicketDraft {
         var draft = TicketDraft(id: MachineBoardMap.wire(t.id), title: t.title, description: t.brief.isEmpty ? nil : t.brief,
-                                criteria: t.acceptance.isEmpty ? nil : t.acceptance.map(\.text), repo: repo, standsFor: t.externalRef, projectId: t.projectId.map(MachineBoardMap.wire), start: start ? true : nil)
+                                criteria: t.acceptance.isEmpty ? nil : t.acceptance.map(\.text), repo: repo, projectId: t.projectId.map(MachineBoardMap.wire), start: start ? true : nil)
         let ids = t.labels.compactMap { labels[$0] }
         draft.labels = ids.isEmpty ? nil : ids
         draft.dueAt = t.dueAt.map(MachineBoardMap.iso)

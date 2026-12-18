@@ -4,9 +4,8 @@ import LunaMachine
 /// The writes a proposal can come to, and no other. Called by
 /// `ProposalDesk.accept` alone, which only the user's click on the card calls
 /// (`SessionToolsScanTests`). None decides a gate, merges, closes, archives,
-/// deletes or aborts. A retry is the same request: tickets, Jira, GitHub
-/// and Slack by the key their card was given (Slack's is the Inbox's own, with
-/// its rule for a reply that may be there), a hand-off, a take and a report
+/// deletes or aborts. A retry is the same request: tickets, Jira and GitHub
+/// by the key their card was given, a hand-off, a take and a report
 /// by the session's own id, which the machine decides them by. Nothing is
 /// queued while the machine is away.
 @MainActor
@@ -19,7 +18,6 @@ struct ProposalPort {
     var jiraComment: (JiraRef, _ body: String, _ key: String) async throws -> Void = { _, _, _ in throw SessionSources.Away(SessionSources.noJira) }
     /// The issue's name.
     var jiraIssue: (MachineJiraNewIssue, _ key: String) async throws -> String = { _, _ in throw SessionSources.Away(SessionSources.noJira) }
-    var slackReply: (_ item: String, _ text: String, _ key: String) async throws -> Void = { _, _, _ in throw SessionSources.Away(SessionSources.noSlack) }
     var githubComment: (_ repo: String, _ number: Int, _ body: String, _ key: String) async throws -> Void = { _, _, _, _ in throw SessionSources.Away(SessionSources.noGitHub) }
     var githubReply: (_ repo: String, _ number: Int, _ thread: String, _ body: String, _ key: String) async throws -> Void = { _, _, _, _, _ in throw SessionSources.Away(SessionSources.noGitHub) }
     /// The pull request's link.
@@ -49,13 +47,6 @@ struct ProposalPort {
         }
         port.jiraComment = { try await jira().comment($1, on: $0, key: $2) }
         port.jiraIssue = { try await jira().create($0, key: $1).id }
-        port.slackReply = { item, text, _ in
-            guard SlackInbox.shared.isSetUp else { throw SessionSources.Away(SessionSources.noSlack) }
-            // The Inbox's own way: its key, and its rule for a reply that may be there already (`UnsettledReply`):
-            // nothing more is sent in the thread until it was read again, whoever asks.
-            guard SlackInbox.shared.item(item) != nil else { throw SessionSources.Away("That thread isn't in Slack's list any more.") }
-            try await SlackInbox.shared.reply(item, text: text)
-        }
         port.githubComment = { repo, number, body, key in _ = try await github(repo).comment(repo: repo, number: number, body: body, key: key) }
         port.githubReply = { repo, number, thread, body, key in _ = try await github(repo).reply(repo: repo, number: number, thread: thread, body: body, key: key) }
         port.githubPull = { pr, key in

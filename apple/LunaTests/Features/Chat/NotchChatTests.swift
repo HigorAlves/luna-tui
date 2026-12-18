@@ -235,11 +235,11 @@ struct NotchChatTests {
     }
 
     @Test func anAnswerAboutLunaIsTheInboxsRows() {
-        let es = [entry("a", .approval), entry("p", .plan), entry("r", .review), entry("m", .message), entry("q", .question)]
+        let es = [entry("a", .approval), entry("p", .plan), entry("r", .review), entry("m", .checks), entry("q", .question)]
         let all = NotchChat.rows(about: .everything, in: es)
         #expect(all.shown.map(\.id) == ["a", "p", "r"] && all.all == 5, "three at most, in the queue's order")
         #expect(NotchChat.rows(about: .sessions, in: es).shown.map(\.id) == ["a", "p", "q"])
-        #expect(NotchChat.rows(about: .pullRequests, in: es).shown.map(\.id) == ["r"])
+        #expect(NotchChat.rows(about: .pullRequests, in: es).shown.map(\.id) == ["r", "m"])
         #expect(NotchChat.rows(about: .calendar, in: es).shown.isEmpty)
         #expect(NotchChat.rows(about: nil, in: es).shown.isEmpty, "not about Luna: a paragraph")
     }

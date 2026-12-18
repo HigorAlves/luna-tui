@@ -11,9 +11,8 @@ import { jiraRoutes } from "./jira/jira.routes.ts";
 import type { RouteDeps } from "./kit.ts";
 import { machineRoutes } from "./ops/machine.routes.ts";
 import { reposRoutes } from "./projects/repos.routes.ts";
-import { slackRoutes } from "./slack/slack.routes.ts";
 import { tasksRoutes } from "./tasks/tasks.routes.ts";
 import { ticketsRoutes } from "./tickets/tickets.routes.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: a router of any schema
-export const CORE_ROUTES: ReadonlyArray<(deps: RouteDeps) => Hono<any, any, any>> = [(deps) => designRoutes({ runs: deps.runs, chatRepos: deps.chatRepos, policies: deps.policies, qaImage: deps.qaImage ?? false, resolveRepo: deps.resolveRepo }), machineRoutes, eventsRoutes, reposRoutes, economyRoutes, tasksRoutes, backlogRoutes, complianceRoutes, ticketsRoutes, githubRoutes, slackRoutes, jiraRoutes];
+export const CORE_ROUTES: ReadonlyArray<(deps: RouteDeps) => Hono<any, any, any>> = [(deps) => designRoutes({ runs: deps.runs, chatRepos: deps.chatRepos, policies: deps.policies, qaImage: deps.qaImage ?? false, resolveRepo: deps.resolveRepo }), machineRoutes, eventsRoutes, reposRoutes, economyRoutes, tasksRoutes, backlogRoutes, complianceRoutes, ticketsRoutes, githubRoutes, jiraRoutes];

@@ -62,7 +62,7 @@ private func read(_ event: String, _ data: String) -> StreamMessage {
 }
 
 @Suite struct ChangedMessageTests {
-    @Test(arguments: ["inbox", "notices", "floor", "jira", "slack", "backlog", "tickets", "compliance", "economy", "repos", "settings", "credentials", "budgets", "job"])
+    @Test(arguments: ["inbox", "notices", "floor", "jira", "backlog", "tickets", "compliance", "economy", "repos", "settings", "credentials", "budgets", "job"])
     func everyInvalidationOfTheContractNamesItsArea(_ area: String) {
         guard case .changed(let change) = read("\(area).changed", #"{"type":"\#(area).changed"}"#) else { Issue.record("not a change"); return }
         #expect(change.area.rawValue == area && change.area != .unknown && change.name == area)
@@ -73,7 +73,6 @@ private func read(_ event: String, _ data: String) -> StreamMessage {
             if case .changed(let c) = read(event, data) { c } else { nil }
         }
         #expect(change("jira.changed", #"{"site":"acme.atlassian.net"}"#)?.site == "acme.atlassian.net")
-        #expect(change("slack.changed", #"{"workspace":"T01"}"#)?.workspace == "T01")
         let settings = change("settings.changed", #"{"area":"jira","rev":7}"#)
         #expect(settings?.settingsArea == "jira" && settings?.rev == 7)
         #expect(change("credentials.changed", #"{"id":"c1"}"#)?.id == "c1")
@@ -88,7 +87,7 @@ private func read(_ event: String, _ data: String) -> StreamMessage {
         #expect(read("murals.changed", "{}") == .changed(MachineChange(area: .unknown, name: "murals")))
         #expect(read("jira.changed", "not json") == .changed(MachineChange(area: .jira, name: "jira")))
         #expect(read("jira.changed", #"{"site":4}"#) == .changed(MachineChange(area: .jira, name: "jira")))
-        #expect(read("slack.items", "{}") == .other("slack.items"))
+        #expect(read("murals.items", "{}") == .other("murals.items"))
     }
 }
 

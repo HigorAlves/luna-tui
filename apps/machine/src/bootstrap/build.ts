@@ -12,7 +12,6 @@ import { buildPipeline } from "./pipeline.ts";
 import { buildPulls } from "./pulls.ts";
 import { buildRunners } from "./runners.ts";
 import { buildServices } from "./services.ts";
-import { buildSlack } from "./slack.ts";
 import { buildTickets } from "./tickets.ts";
 
 /** `beforeServices` runs once the database, the settings and the credentials are there (the housekeeping). */
@@ -27,7 +26,6 @@ export async function buildMachine(config: Config, options: { seams?: Seams; bef
   await m.gitCredentials.start();
   Object.assign(m, await buildPipeline(m));
   Object.assign(m, buildPulls(m));
-  Object.assign(m, buildSlack(m));
   Object.assign(m, await buildPacks(m));
   Object.assign(m, buildTickets(m));
   Object.assign(m, buildCompliance(m));

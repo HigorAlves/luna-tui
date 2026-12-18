@@ -72,7 +72,7 @@ export const linkJiraRoute = createRoute({
   path: "/tasks/{id}/jira",
   tags: TAGS,
   summary: "Link an existing issue to a task",
-  description: "Checks the issue exists (404 `no_issue`). 409: `already_linked_elsewhere` (another open task holds it), `has_worktree` (the branch was named from the link), `site_required` (several sites are configured and the body names none), `notch_task`, `no_token`. 404 `unknown_site`.",
+  description: "Checks the issue exists (404 `no_issue`). 409: `already_linked_elsewhere` (another open task holds it), `has_worktree` (the branch was named from the link), `site_required` (several sites are configured and the body names none), `no_token`. 404 `unknown_site`.",
   request: { params: TaskIdParams, ...jsonBody(JiraLinkInput) },
   responses: { 200: jsonContent(TaskSchema, "The task, linked"), ...errorResponses(400, 404, 409, 422, 429, 502) },
 });
@@ -83,7 +83,7 @@ export const unlinkJiraRoute = createRoute({
   path: "/tasks/{id}/jira",
   tags: TAGS,
   summary: "Unlink a task's issue",
-  description: "409: `has_worktree` (the task already works on a branch named from the link), `notch_task`, `no_token`.",
+  description: "409: `has_worktree` (the task already works on a branch named from the link), `no_token`.",
   request: { params: TaskIdParams },
   responses: { 200: jsonContent(TaskSchema, "The task, unlinked"), ...errorResponses(404, 409) },
 });
@@ -94,7 +94,7 @@ export const createJiraRoute = createRoute({
   path: "/tasks/{id}/jira/create",
   tags: TAGS,
   summary: "Create an issue from a task",
-  description: "Creates an issue in the repo's project (or `project`) and links it. On `site`, else the site the repository is mapped to (`settings/jira`), else the only one. 409: `already_linked`, `no_project`, `site_required`, `notch_task`, `no_token`. 404 `unknown_site`.",
+  description: "Creates an issue in the repo's project (or `project`) and links it. On `site`, else the site the repository is mapped to (`settings/jira`), else the only one. 409: `already_linked`, `no_project`, `site_required`, `no_token`. 404 `unknown_site`.",
   request: { params: TaskIdParams, ...jsonBody(JiraCreateInput) },
   responses: { 201: jsonContent(TaskSchema, "The task, with the new issue linked"), ...errorResponses(400, 404, 409, 422, 429, 502) },
 });

@@ -3,7 +3,7 @@ import LunaDesign
 import AppKit
 
 /// Settings → AI Tools → Sessions' "Start on this Mac", as `HarnessSettings.dc.html` draws it,
-/// its two columns stacked in the window's one (as Teams' are): how many of the five choices
+/// its two columns stacked in the window's one (as other panes' are): how many of the five choices
 /// are ready and where Claude Code, Codex and their keys are set up (Agents); Defaults (Start runs on, the fallback, API spend,
 /// and with Apple as the default `HarnessApple.dc.html` panel 2's warning,
 /// Bigger tickets and Say it on the ticket); Recipes (each with its engine,

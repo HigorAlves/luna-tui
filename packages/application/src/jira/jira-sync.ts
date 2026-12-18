@@ -29,7 +29,7 @@ import { type Jira, type JiraTransition, jiraWhy, messageOf } from "./jira.ts";
 import type { JiraSites } from "./jira-sites.ts";
 import { joinedPass } from "./joined-pass.ts";
 import { ShippedEvent, isShippedKind, shippedSummary } from "@application/ship/ship-loop.ts";
-import { needsYou } from "@application/slack/threads.ts";
+import { needsYou } from "@application/github/thread-replies.ts";
 
 export interface JiraSyncOptions {
   pipeline: {

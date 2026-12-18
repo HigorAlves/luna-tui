@@ -330,13 +330,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             VercelSource.followFlag()
             await Composition.vercel.start()
             #if !APPSTORE
-            // The Luna machine, once one is set up: GitHub, Jira, Slack, the board and the Inbox read and acted on there.
+            // The Luna machine, once one is set up: GitHub, Jira, the board and the Inbox read and acted on there.
             c.machine.start()
             #endif
             // Hooks Jira's readers to the machine's domain; refuses the test host by itself.
             c.jira.start()
-            // Reads only once you signed in to Teams; hears sleep and wake; refuses the test host too.
-            c.teams.start()
         }
         // The island's gear asks for Settings this way; it has no reference to the delegate.
         NotificationCenter.default.addObserver(forName: .openFullSettings, object: nil, queue: .main) { [weak self] _ in
@@ -467,11 +465,6 @@ extension AppDelegate: NSWindowDelegate {
             if record.outcome == nil { record.outcome = .skipped }
         }
         #endif
-        // The Inbox's chat tabs keep nothing past the window: what you typed, the thread read.
-        if window === agentsWindow {
-            c.slackPane.windowClosed()
-            c.teamsPane.windowClosed()
-        }
         // A turn later: a window must not be released inside its own `close`.
         DispatchQueue.main.async { [weak self] in
             window.contentView = nil
@@ -520,7 +513,6 @@ private struct Collaborators {
     var calendar: CalendarService = .shared
     var usage: UsageTracker = .shared
     var jira: JiraStore = .shared
-    var teams: TeamsInbox = .shared
     var writingService: WritingService = .shared
     var speak: SpeakController = .shared
     var writingHotkeys: WritingHotkeys = .shared
@@ -529,8 +521,6 @@ private struct Collaborators {
     var assistant: AssistantService = .shared
     var signIn: AssistantSignIn = .shared
     var actionHotkeys: ActionHotkeys = .shared
-    var slackPane: InboxSlackPane = .shared
-    var teamsPane: InboxTeamsPane = .shared
     var flags: FeatureFlags = .shared
     #if !APPSTORE
     var snapMenu: SnapMenu = .shared

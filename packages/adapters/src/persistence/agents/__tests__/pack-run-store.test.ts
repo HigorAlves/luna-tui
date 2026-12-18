@@ -18,11 +18,11 @@ afterAll(async () => {
   await db.destroy();
 });
 beforeEach(async () => {
-  await db.query("truncate tasks, pack_runs, slack_triage_runs cascade");
+  await db.query("truncate tasks, pack_runs cascade");
 });
 
 const run = (startedAt: Date, costUsd: number | null) => ({
-  pack: "chat_triage" as const, engine: "claude:haiku" as const, model: "m", client: "notch", ok: true, error: null, turns: 1, durationMs: 10, costUsd,
+  pack: "worth_learning" as const, engine: "claude:haiku" as const, model: "m", client: "notch", ok: true, error: null, turns: 1, durationMs: 10, costUsd,
   startedAt: startedAt.toISOString(), endedAt: startedAt.toISOString(),
 });
 
@@ -39,7 +39,7 @@ describe("spendSinceUsd", () => {
 });
 
 describe("engineSpendSinceUsd", () => {
-  it("sums each engine's stage runs, pack runs and Slack triage runs since then; in a repo, that repo's stage runs only", async () => {
+  it("sums each engine's stage runs and pack runs since then; in a repo, that repo's stage runs only", async () => {
     const save = (repoPath: string | null) => db.getRepository(TaskEntity).save({ title: "x", description: "", criteria: [], repoPath, branch: null, worktreePath: null, state: "triage", retries: { ...NO_RETRIES }, resumeTo: null, reason: null });
     const inApp = await save("/r/app");
     const elsewhere = await save("/r/other");
@@ -51,10 +51,9 @@ describe("engineSpendSinceUsd", () => {
     await stage(elsewhere.id, null, "7.0000");
     await stage(elsewhere.id, "codex:sol", null);
     await new PgPackRunStore(db).record({ ...run(new Date(), 0.5), engine: "openai:sol" });
-    await db.query("insert into slack_triage_runs (started_at, ended_at, engine, cost_usd) values (now(), now(), 'openai:luna', 0.25)");
     const since = new Date(Date.now() - 86_400_000);
     const store = new PgTaskStore(db);
-    expect(Object.fromEntries(await store.engineSpendSinceUsd(since))).toEqual({ "openai:sol": 5.5, "openai:luna": 0.25, "codex:sol": 0 });
+    expect(Object.fromEntries(await store.engineSpendSinceUsd(since))).toEqual({ "openai:sol": 5.5, "codex:sol": 0 });
     expect(Object.fromEntries(await store.engineSpendSinceUsd(since, "/r/app"))).toEqual({ "openai:sol": 2 });
   });
 });

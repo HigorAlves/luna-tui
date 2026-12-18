@@ -126,7 +126,7 @@ final class BoardStore {
                  startMinute: Int? = nil, estimate: Int? = nil, due: Date? = nil, kind: BoardTaskKind = .task,
                  priority: BoardPriority = .none, labels: [String] = [], agent: AgentKind? = nil,
                  model: String? = nil, mode: String? = nil, effort: String? = nil, checklist: [String] = [],
-                 source: TaskSource = .you, externalRef: String? = nil) -> BoardTask {
+                 source: TaskSource = .you) -> BoardTask {
         var made: BoardTask!
         update { b in
             let projectAgent = b.project(project).map { catalog.recipe($0.harnessId, user: b.harnesses).agent.kind }
@@ -138,7 +138,6 @@ final class BoardStore {
             t.estimateMinutes = estimate
             t.dueAt = due
             t.source = source
-            t.externalRef = externalRef
             t.day = day
             t.startMinute = day == nil ? nil : startMinute
             t.order = BoardLogic.nextOrder(in: .intake, of: b)

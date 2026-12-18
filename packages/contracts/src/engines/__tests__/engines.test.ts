@@ -197,16 +197,15 @@ describe("the engines each pack may run on", () => {
   it("names a stronger engine for a default that has one among the pack's allowed engines, and none otherwise", () => {
     expect(STRONGER).toEqual({ "claude:haiku": "claude:sonnet", "claude:sonnet": "claude:opus", "codex:luna": "codex:sol" });
     expect(stronger(PACKS.implementing)).toBe("claude:opus");
-    // Opus is the top of the Claude ladder; Haiku's step up (Sonnet) is not allowed on the Slack inbox.
+    // Opus is the top of the Claude ladder.
     expect(stronger(PACKS.verifying)).toBeNull();
-    expect(stronger(PACKS.slack_triage)).toBeNull();
   });
 
   it("keeps today's models as the defaults", () => {
     const defaults = Object.fromEntries(Object.values(PACKS).map((p) => [p.id, p.engines.default]));
     // A decision pack's default is measured (packages/contracts/src/decisions/decision-defaults.json, written by `pnpm eval defaults`), not pinned here.
     const measured = Object.fromEntries(["triage_signals", "risk_score", "coverage_check", "plan_check", "red_check", "scope_check", "finding_classify", "e2e_failure_cause", "evidence_format", "event_class", "comment_intent", "fix_scope", "evidence_valid", "worth_learning"].map((id) => [id, decisionEngines(id).default]));
-    expect(defaults).toMatchObject({ setup: "claude:opus", triage: "claude:opus", implementing: "claude:sonnet", verifying: "claude:opus", slack_triage: "claude:haiku", jira_intake: "claude:sonnet", ...measured, pr_reply: "claude:haiku", code_map: "claude:haiku" });
+    expect(defaults).toMatchObject({ setup: "claude:opus", triage: "claude:opus", implementing: "claude:sonnet", verifying: "claude:opus", jira_intake: "claude:sonnet", ...measured, pr_reply: "claude:haiku", code_map: "claude:haiku" });
   });
 });
 

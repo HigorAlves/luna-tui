@@ -2,7 +2,7 @@ import SwiftUI
 import LunaMachine
 import LunaDesign
 
-// Settings → Machine's panes for GitHub, Jira, Slack and the Inbox; what is this Mac's own is marked "On this Mac".
+// Settings → Machine's panes for GitHub, Jira and the Inbox; what is this Mac's own is marked "On this Mac".
 
 /// Settings → Integrations → GitHub: whether the machine reads, its accounts, their last reads, each owner's and
 /// repository's account; on this Mac, what the buddy says of pull requests.
@@ -113,31 +113,6 @@ struct MachineJiraPane: View {
             MachineJiraSettings()
             #endif
         }
-    }
-}
-
-/// Settings → Chat → Slack: its workspaces, what it reads, its rules and its watches.
-struct MachineSlackPane: View {
-    var flash: (String) -> Void = { _ in }
-    @State private var watching = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            MachinePaneLead(text: "The Slack workspaces the Harness reads, how it sorts what comes in, and what it watches for you.")
-            #if APPSTORE
-            MachineCredentialsCard(desk: MachineCredentials.slack, title: "Slack workspaces", symbol: "bubble.left", place: MachineCredentialWords.place(MachinePanes.client().endpoint), flash: flash)
-            #else
-            MachineSlackSettings(flash: flash)
-            SettingsCard {
-                SettingsRow(title: "Watches", symbol: "eye", subtitle: "User groups, words and channels the Harness reads for you besides mentions and DMs.") {
-                    Button("Edit…") { watching = true }.buttonStyle(InspectorButtonStyle(tone: .grey))
-                }
-            }
-            #endif
-        }
-        #if !APPSTORE
-        .sheet(isPresented: $watching) { SlackWatchesSheet(slack: .shared, close: { watching = false }) }
-        #endif
     }
 }
 

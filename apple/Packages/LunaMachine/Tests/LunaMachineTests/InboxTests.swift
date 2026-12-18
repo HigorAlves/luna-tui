@@ -8,9 +8,9 @@ private func read<T: Decodable>(_ json: String, as type: T.Type = T.self) throws
 enum InboxFixture {
     static let item = #"{"key":"task:t1","kind":"ticket","taskId":"t1","split":"approve","title":"Resume sessions","why":"approve plan","since":"2026-12-01T10:00:00.000Z","overdue":true,"priority":"P1","gate":{"id":"g1","auto":{"at":"2026-12-01T12:00:00.000Z","action":"suggestion","attempt":1,"of":2},"autoOff":null,"together":true},"actions":[{"id":"approve","allowed":true,"reason":null,"confirm":null},{"id":"reject","allowed":false,"reason":"No gate is open.","confirm":null}],"rev":3,"seenAt":null,"snoozedUntil":null,"doneAt":null}"#
     static let pr = #"{"key":"pr:acme/app#7","kind":"pr","taskId":null,"split":"pr","title":"acme/app#7 Fix","why":"CI failed","since":"2026-12-01T09:00:00.000Z","overdue":false,"priority":null,"gate":null,"actions":[],"rev":0,"seenAt":"2026-12-01T09:30:00.000Z","snoozedUntil":null,"doneAt":null}"#
-    static let slack = #"{"key":"slack:T1:C1:1.2","kind":"slack","taskId":null,"split":"reply","title":"dm @mika","why":"beta crashes","since":"2026-12-01T08:00:00Z","overdue":true,"priority":"P0","gate":null,"actions":[],"rev":0,"seenAt":null,"snoozedUntil":null,"doneAt":null}"#
+    static let jira = #"{"key":"jira:acme.atlassian.net:PLAT-1","kind":"jira","taskId":null,"split":"review","title":"PLAT-1 Crash","why":"beta crashes","since":"2026-12-01T08:00:00Z","overdue":true,"priority":"P0","gate":null,"actions":[],"rev":0,"seenAt":null,"snoozedUntil":null,"doneAt":null}"#
     static let base = #"{"key":"base:acme/app:base","kind":"base","taskId":null,"split":"machine","title":"acme/app","why":"node:22 waits for approval","since":"2026-12-01T07:00:00.000Z","overdue":false,"priority":null,"gate":null,"actions":[{"id":"approve","allowed":true,"reason":null,"confirm":null}],"rev":0,"seenAt":null,"snoozedUntil":null,"doneAt":null}"#
-    static let view = #"{"items":[\#(base),\#(slack),\#(pr),\#(item),{"key":"new:1","kind":"later","split":"soon","title":"x","why":"y","since":"2026-12-01T11:00:00.000Z","rev":0},{"kind":"pr"}],"counts":{"all":4,"approve":1,"review":0,"failed":0,"stale":0,"reply":1,"decide":0,"pr":1,"machine":1},"seq":12}"#
+    static let view = #"{"items":[\#(base),\#(jira),\#(pr),\#(item),{"key":"new:1","kind":"later","split":"soon","title":"x","why":"y","since":"2026-12-01T11:00:00.000Z","rev":0},{"kind":"pr"}],"counts":{"all":4,"approve":1,"review":1,"failed":0,"stale":0,"pr":1,"machine":1},"seq":12}"#
 }
 
 @Suite struct InboxWireTests {
@@ -18,14 +18,14 @@ enum InboxFixture {
 
     @Test func everyKindReadsAndOneOfNoTicketHasNone() throws {
         let inbox: MachineInbox = try read(InboxFixture.view)
-        #expect(inbox.items.map(\.kind) == [.base, .slack, .pr, .ticket, .unknown] && inbox.unreadable == 1)
+        #expect(inbox.items.map(\.kind) == [.base, .jira, .pr, .ticket, .unknown] && inbox.unreadable == 1)
         #expect(inbox.items.map(\.taskId) == [nil, nil, nil, "t1", nil])
-        #expect(inbox.items.map(\.id) == ["base:acme/app:base", "slack:T1:C1:1.2", "pr:acme/app#7", "task:t1", "new:1"])
+        #expect(inbox.items.map(\.id) == ["base:acme/app:base", "jira:acme.atlassian.net:PLAT-1", "pr:acme/app#7", "task:t1", "new:1"])
         let ticket = inbox.items[3]
         #expect(ticket.gate?.id == "g1" && ticket.gate?.together == true && ticket.gate?.autoAt == MachineDate.read("2026-12-01T12:00:00.000Z"))
         #expect(ticket.overdue && ticket.priority == .p1 && ticket.rev == 3 && ticket.action("reject")?.reason == "No gate is open.")
         #expect(inbox.items[1].since == MachineDate.read("2026-12-01T08:00:00Z") && inbox.items[2].seenAt != nil)
-        #expect(inbox.count(.reply) == 1 && inbox.seq == 12)
+        #expect(inbox.count(.review) == 1 && inbox.seq == 12)
     }
 
     /// A key holds a "/" and a "#": it is one part of the path, and the rev is the header's.
@@ -82,7 +82,7 @@ enum InboxFixture {
     }
 
     @Test func itIsOldestFirstAndKeepsTheMachinesOrderOnATie() throws {
-        #expect(try book().shown(now).map(\.kind) == [.base, .slack, .pr, .ticket, .unknown])
+        #expect(try book().shown(now).map(\.kind) == [.base, .jira, .pr, .ticket, .unknown])
     }
 
     /// A mark shows at once, and is taken back when the machine refuses it.
@@ -167,7 +167,7 @@ enum InboxFixture {
     @Test func severalAboutOneItemAreOne() {
         let found = NoticeLedger.oneEach([notice("a", "gate_overdue"), notice("b", "escalated"), notice("c", "pr", entity: "pr", ref: "acme/app#7")])
         #expect(found.map(\.id) == ["b", "c"] && found.map(\.itemKey) == ["task:t1", "pr:acme/app#7"])
-        #expect(notice("s", "slack", entity: "slack", ref: "T1:C1:1.2").itemKey == "slack:T1:C1:1.2")
+        #expect(notice("s", "jira_moved", entity: "jira", ref: "acme.atlassian.net:PLAT-1").itemKey == "jira:acme.atlassian.net:PLAT-1")
     }
 
     @Test func whatItRemembersIsBounded() {

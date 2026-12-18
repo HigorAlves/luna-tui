@@ -60,7 +60,7 @@ Each block is the old Map entry that described this area; a name in it may now s
 ```
 
 ```
-    Models/FeatureFlags         FeatureFlag (work shipped switched off: onboarding, sessionTools, integrations.teams, integrations.vercel, billing.api; each one's default,
+    Models/FeatureFlags         FeatureFlag (work shipped switched off: onboarding, sessionTools, integrations.vercel, billing.api; each one's default,
                                 group, what it requires), FeatureFlags (this Mac's overrides, Labs unlocked, the engines told of
                                 a change), LabsUnlock (ten taps on About's logo)
 ```

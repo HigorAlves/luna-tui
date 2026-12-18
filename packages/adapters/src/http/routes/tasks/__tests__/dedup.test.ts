@@ -19,7 +19,7 @@ afterAll(async () => {
   await db.destroy();
 });
 
-const context: ContextDeps = { resolveRepo: async () => null, channelRepo: () => null, projectRepo: async () => null, configProject: async () => null, owners: async () => [], history: async () => [] };
+const context: ContextDeps = { resolveRepo: async () => null, projectRepo: async () => null, configProject: async () => null, owners: async () => [], history: async () => [] };
 /** 25 words that depend on the title's first word: cards about one thing share them, unrelated ones do not. */
 const fill = (title: string) => Array.from({ length: 25 }, (_, i) => `${title.split(" ")[0]!.toLowerCase()}${i}`).join(" ");
 const REPO = "/repos/a";

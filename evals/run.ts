@@ -2,7 +2,7 @@
 // the machine runs a pack (runPackOnce: the docker sandbox and only that engine's credential),
 // then grades each answer: the pack's schema, the case's checks, then the eval_judge pack.
 //
-//   pnpm eval --pack slack_triage --engine codex:luna [--against claude:haiku] [--case <id>]...
+//   pnpm eval --pack triage --engine codex:luna [--against claude:haiku] [--case <id>]...
 //             [--effort low|medium|high] [--guard off|log|block] [--no-judge | --judge] [--trials N] [--dataset <name>] [--save-baseline] [--image hardness-runner:dev]
 //   (RUNNER_QA_IMAGE names the QA image a browser pack runs in; a case with an mcp/ folder replays it)
 //

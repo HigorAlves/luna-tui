@@ -1158,21 +1158,6 @@ describe("timer-approved plans", () => {
     expect((await pipeline.events(task.id)).map((e) => e.kind)).not.toContain("task.reply");
   });
 
-  it("never approves a Luna Notch task's plan: the notch's own AutoApproval decides (RFC 0004)", async () => {
-    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(10) });
-    stubs.plan("test_design", confident(), confident());
-    const source = { kind: "notch", ref: "LUNA-14", id: "8f1c0d7e-0000-0000-0000-000000000000" } as const;
-    const notch = await pipeline.createTask({ title: "n", repoPath: "/r/a", source });
-    const tui = await pipeline.createTask({ title: "t", repoPath: "/r/a" });
-    await pipeline.start(notch.id);
-    await pipeline.start(tui.id);
-    await db.query("update approvals set created_at = now() - interval '11 minutes'");
-    await pipeline.tick();
-    expect((await pipeline.get(notch.id)).state).toBe("awaiting_approval");
-    expect((await pipeline.events(notch.id)).map((e) => e.kind)).not.toContain("plan.auto_approved");
-    expect((await pipeline.get(tui.id)).state).toBe("awaiting_ship");
-  });
-
   describe("a passed plan council", () => {
     const council = (passed: boolean) => ({ passed, rounds: 1, transcript: [{ member: "security", round: 1, summary: "nothing to add", findings: [] }] });
     const high = (over: Record<string, unknown> = {}) => confident({ risk: { level: "high", scores: {} }, council: council(true), ...over });

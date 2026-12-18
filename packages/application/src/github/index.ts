@@ -9,3 +9,4 @@ export * from "./pr-writes.ts";
 export * from "./pulls.ts";
 export * from "./routed-github.ts";
 export * from "./task-pr.ts";
+export * from "./thread-replies.ts";

@@ -3,7 +3,7 @@ import Foundation
 
 // MARK: - HarnessUnavailable
 // The one page a screen of the Harness's (the board, Today, the Inbox, Git,
-// Jira, Slack, Harness mode) becomes when the Harness can't be used: when it
+// Jira, Harness mode) becomes when the Harness can't be used: when it
 // shows and what it says. Pure: the gate view hands in the facts.
 
 enum HarnessUnavailable {
@@ -73,7 +73,7 @@ enum HarnessUnavailable {
     ]
 
     static func page(_ reason: Reason, subject: Subject, facts: Facts) -> Page {
-        // Mid-sentence, only "The …" and a plural common noun lose their capital; Slack, Jira, Today and Harness mode are names.
+        // Mid-sentence, only "The …" and a plural common noun lose their capital; Jira, Today and Harness mode are names.
         let lower = subject.name.hasPrefix("The ") || subject.plural
             ? subject.name.prefix(1).lowercased() + subject.name.dropFirst() : subject.name
         let unavailable = "\(subject.name) \(subject.plural ? "aren't" : "isn't") available right now"

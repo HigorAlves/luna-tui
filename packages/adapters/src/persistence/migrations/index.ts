@@ -52,6 +52,7 @@ import { AddProjectSettings1795900000000 } from "./1795900000000-AddProjectSetti
 import { AddBoardOrder1796100000000 } from "./1796100000000-AddBoardOrder.ts";
 import { AddRunEffortTokensError1796200000000 } from "./1796200000000-AddRunEffortTokensError.ts";
 import { AddPackRunTaskId1796300000000 } from "./1796300000000-AddPackRunTaskId.ts";
+import { DropSlack1796400000000 } from "./1796400000000-DropSlack.ts";
 
 export const MIGRATIONS: Function[] = [
   Init1792712166445,
@@ -107,4 +108,5 @@ export const MIGRATIONS: Function[] = [
   AddBoardOrder1796100000000,
   AddRunEffortTokensError1796200000000,
   AddPackRunTaskId1796300000000,
+  DropSlack1796400000000,
 ];

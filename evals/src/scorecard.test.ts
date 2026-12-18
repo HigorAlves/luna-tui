@@ -34,14 +34,14 @@ const writeBaseline = (evals: string, folder: string, c: Scorecard) => {
 
 describe("agent pack baselines", () => {
   const evals = mkdtempSync(join(tmpdir(), "agent-scorecard-"));
-  writeBaseline(evals, "claude-haiku", agentCard("slack_triage", "claude:haiku"));
+  writeBaseline(evals, "claude-haiku", agentCard("pr_reply", "claude:haiku"));
   writeBaseline(evals, "claude-haiku@high", agentCard("plan", "claude:haiku", { summary: { cases: 2, passed: 2, passRate: 1, meanJudgeScore: 0.9, meanTurns: 4.5, meanDurationMs: 1, costUsd: null, judgeCostUsd: null } }));
   writeBaseline(evals, "codex-luna", agentCard("plan", "codex:luna", { effort: "low" }));
   writeBaseline(evals, "jev", card("risk_score", "jev", {}));
 
   it("reads one row per agent baseline, its effort from the card, the folder suffix or the pack, and skips decision packs", () => {
     const rows = loadAgentBaselines(evals);
-    expect(rows.map((r) => `${r.pack} ${r.engine} ${r.effort}`)).toEqual(["plan claude:haiku high", "plan codex:luna low", "slack_triage claude:haiku low"]);
+    expect(rows.map((r) => `${r.pack} ${r.engine} ${r.effort}`)).toEqual(["plan claude:haiku high", "plan codex:luna low", "pr_reply claude:haiku low"]);
     expect(rows[0]).toEqual({ pack: "plan", engine: "claude:haiku", effort: "high", n: 2, passRate: 1, meanTurns: 4.5, costPerCase: null, at: "2026-11-10T10:00:00.000Z", model: "m" });
     expect(rows[2]).toMatchObject({ n: 4, passRate: 0.75, costPerCase: 0.01 });
     expect(loadAgentBaselines(join(evals, "nowhere"))).toEqual([]);
@@ -61,7 +61,7 @@ describe("agent pack baselines", () => {
       "| --- | --- | --- | --- | --- | --- | --- | --- |",
       "| plan | claude:haiku | high | 2 | 100% | 4.5 | n/a | 2026-11-10 |",
       "| plan | codex:luna | low | 4 | 75% | 2.0 | $0.0100 | 2026-11-10 |",
-      "| slack_triage | claude:haiku | low | 4 | 75% | 2.0 | $0.0100 | 2026-11-10 |",
+      "| pr_reply | claude:haiku | low | 4 | 75% | 2.0 | $0.0100 | 2026-11-10 |",
     ].join("\n"));
     expect(renderScorecard([], {}, new Date("2026-11-12T00:00:00Z"))).not.toContain("## Agent packs");
   });
@@ -133,7 +133,7 @@ describe("proposeDefaults", () => {
     expect(chosen.default).toBe("jev");
     expect(chosen.reason).toMatch(/pinned by the owner/);
     expect(chosen.scorecard["codex:luna"]!.coverage).toBe(1);
-    expect(Object.keys(PINNED).sort()).toEqual(["ci_failure_class", "conversation_relation", "escalation_reason", "fix_scope", "worth_learning"]);
+    expect(Object.keys(PINNED).sort()).toEqual(["ci_failure_class", "escalation_reason", "fix_scope", "worth_learning"]);
     // A pack that is not pinned follows the rule.
     expect(proposeDefaults("split_check", [card("split_check", "codex:luna", { actedOnAccuracy: 1, coverage: 1 }), card("split_check", "jev", { actedOnAccuracy: 1, coverage: 0.6 })], current).default).toBe("codex:luna");
   });

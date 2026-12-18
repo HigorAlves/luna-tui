@@ -43,7 +43,7 @@ enum DemoKeys: KeySurface {
     ]
 }
 
-/// The views' keys under a surface: its S is Slack only where nothing above binds S.
+/// The views' keys under a surface: its D is the Digest only where nothing above binds D.
 enum DemoViews: KeySurface {
     enum Action: CaseIterable, Hashable, Sendable { case floor, delete }
     static let scope = KeyScope.views
