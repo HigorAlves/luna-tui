@@ -17,6 +17,8 @@ type Run = (command: string, args: string[], options?: { timeoutMs?: number; sig
 export const BUILD_TIMEOUT_MS = 10 * 60_000;
 const PULL_TIMEOUT_MS = 10 * 60_000;
 const CHECK_TIMEOUT_MS = 60_000;
+/** The flags of a probe container: no network, no capability, read-only, small. Pulls nothing. */
+const PROBE_FLAGS = ["run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "64", "--memory", "256m"];
 export const LAYER_KEY_LABEL = "dev.hardness.build";
 
 /** The host's architecture in docker's words. */
@@ -60,6 +62,18 @@ export function dockerImages(deps: { exec?: Run } = {}): ImageDocker {
       const user = hostUser();
       return user ? `${key}+${user}` : key;
     },
+    async imageId(image) {
+      const out = await run("docker", ["image", "inspect", "--format", "{{.Id}}", image]);
+      return out.code === 0 && out.stdout.trim() ? out.stdout.trim() : null;
+    },
+    async probeToolchains(image, toolchains, signal) {
+      try {
+        const out = await run("docker", [...PROBE_FLAGS, "--entrypoint", "sh", image, "-c", toolchainProbe(toolchains)], { timeoutMs: CHECK_TIMEOUT_MS, ...(signal ? { signal } : {}) });
+        return out.code === 0 ? { ok: true, output: out.stdout } : { ok: false, reason: out.stderr.trim() || out.stdout.trim() || `docker exited with ${out.code}` };
+      } catch (error) {
+        return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+      }
+    },
     async exists(tag) {
       return (await run("docker", ["image", "inspect", tag])).code === 0;
     },
@@ -82,8 +96,7 @@ export function dockerImages(deps: { exec?: Run } = {}): ImageDocker {
       const tools = toolchainProbe(toolchains);
       const probe = await run(
         "docker",
-        ["run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "64", "--memory", "256m",
-         "--entrypoint", "sh", base, "-c", `ls /lib64/ld-linux-* /lib/ld-linux-* /lib/*-linux-gnu/ld-linux-* 2>/dev/null | head -1; command -v git${tools ? `; ${tools}` : ""}`],
+        [...PROBE_FLAGS, "--entrypoint", "sh", base, "-c", `ls /lib64/ld-linux-* /lib/ld-linux-* /lib/*-linux-gnu/ld-linux-* 2>/dev/null | head -1; command -v git${tools ? `; ${tools}` : ""}`],
         { timeoutMs: CHECK_TIMEOUT_MS, ...(signal ? { signal } : {}) },
       );
       const lines = probe.stdout.trim().split("\n").map((l) => l.trim());

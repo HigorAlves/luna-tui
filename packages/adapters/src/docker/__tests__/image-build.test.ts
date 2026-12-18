@@ -71,15 +71,41 @@ describe("docker for a repository's image", () => {
     const scripts: string[] = [];
     const run = async (_c: string, a: string[]): Promise<ExecResult> => {
       if (a[0] === "image") return ok(`${digest}|linux|${process.arch === "arm64" ? "arm64" : "amd64"}\n`);
-      if (a[0] === "run") return (scripts.push(a.at(-1)!), ok("/lib/ld-linux-aarch64.so.1\n/usr/bin/git\nluna-tool:node=v22.3.0\nluna-tool:go=\n"));
+      if (a[0] === "run") return (scripts.push(a.at(-1)!), ok("/lib/ld-linux-aarch64.so.1\n/usr/bin/git\nluna-tool:node=v22.3.0\nluna-tool-missing:go\n"));
       return ok();
     };
     const got = await dockerImages({ exec: run }).checkBase("debian:12", undefined, { node: "24", go: "1.22", mystery: "1" });
-    expect(got).toEqual({ ok: true, digest, toolchainWarnings: ["toolchains node: the image has 22.3, luna.yaml wants 24", "toolchains go: the image has none, luna.yaml wants 1.22"] });
+    expect(got).toEqual({ ok: true, digest, toolchainWarnings: ["toolchains node: the image has 22.3.0, the settings want 24", "toolchains go: the image has none, the settings want 1.22"] });
     expect(scripts[0]).toContain("luna-tool:node=");
     expect(scripts[0]).not.toContain("mystery");
     // no toolchains: the probe and its answer are what they were
     expect(await dockerImages({ exec: run }).checkBase("debian:12")).toEqual({ ok: true, digest });
+  });
+
+  it("probes the toolchains of an image with the same flags as the base check: no pull, no network, read-only", async () => {
+    const seen: string[][] = [];
+    const run = async (_c: string, a: string[]): Promise<ExecResult> => (seen.push(a), ok("luna-tool:python=Python 3.11.2\n"));
+    const got = await dockerImages({ exec: run }).probeToolchains("hardness-runner:dev", { python: "3.11.15", mystery: "1" });
+    expect(got).toEqual({ ok: true, output: "luna-tool:python=Python 3.11.2\n" });
+    const args = seen[0]!;
+    expect(args.slice(0, 12)).toEqual(["run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "64", "--memory"]);
+    expect(args).toContain("hardness-runner:dev");
+    expect(args).not.toContain("pull");
+    expect(args.at(-1)).toContain("command -v python3");
+    expect(args.at(-1)).not.toContain("mystery");
+  });
+
+  it("says why a probe did not run: a docker failure or a time out is a reason, never a throw", async () => {
+    const failed = async (): Promise<ExecResult> => ({ code: 125, stdout: "", stderr: "no such image" });
+    expect(await dockerImages({ exec: failed }).probeToolchains("x:1", { node: "22" })).toEqual({ ok: false, reason: "no such image" });
+    const thrown = async (): Promise<ExecResult> => { throw new Error("timed out"); };
+    expect(await dockerImages({ exec: thrown }).probeToolchains("x:1", { node: "22" })).toEqual({ ok: false, reason: "timed out" });
+  });
+
+  it("reads the id of an image, or says it has none", async () => {
+    const run = async (_c: string, a: string[]): Promise<ExecResult> => (a.at(-1) === "x:1" ? ok(`${digest}\n`) : { code: 1, stdout: "", stderr: "no" });
+    expect(await dockerImages({ exec: run }).imageId("x:1")).toBe(digest);
+    expect(await dockerImages({ exec: run }).imageId("y:1")).toBeNull();
   });
 
   it("builds with argv only: an empty context, no network, no build argument, no secret, a time limit", async () => {

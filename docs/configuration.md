@@ -212,7 +212,7 @@ services:                                 # run beside every stage and check con
     env: { POSTGRES_USER: app, POSTGRES_PASSWORD: app, POSTGRES_DB: app }
     ready: pg_isready -U app              # run inside the service until it exits 0
     exports: { DATABASE_URL: "postgres://app:app@postgres:5432/app" }   # env the repo's code gets
-toolchains: { node: "24", rust: "1.99" }  # what the repo builds with; checked against the repo's image, a mismatch is a warning
+toolchains: { node: "24", rust: "1.99" }  # what the repo builds with; checked against the repo's image, before the first agent stage
 policy:
   qa: web                                 # web (default) runs e2e when the change renders; none never does
   monthly_budget_usd: 40                  # this repo's tasks park once the calendar month has cost this much
@@ -541,7 +541,15 @@ How the bounds apply to a repo's `luna.yaml`, each with a reason left where you 
 
 ### Toolchains
 
-When the machine probes a repo's own base image, it also runs the version command of each `toolchains` entry it knows (node, python, go, rust or cargo, java, ruby, pnpm) and compares the major, and the minor when you give one. A tool that differs or is missing becomes a line under `notes` on the repo's row in `GET /repos`, naming the tool, the wanted version and the found one. It never blocks a run, and the machine installs nothing.
+Before the first agent stage, the machine runs the version command of each `toolchains` entry it knows (node, python, go, rust or cargo, java, ruby, pnpm). It runs them in the repo's own base image, or in the machine's image when the repo has no usable base. For each tool, it looks for the binary with `command -v` (python: `python3`, then `python`). The machine installs nothing.
+
+A pin compares only the parts you give:
+
+- `"3.11.15"` must match exactly.
+- `"3.11"` matches any 3.11.x.
+- `"22"` matches any 22.x.
+
+A missing tool, or a version that differs at that precision, stops the card as an environment problem (step `toolchain`). The stop names the settings to change: `toolchains` in the project's settings (Luna: Machine → Projects). The `luna.yaml` file is imported once, and an edit to it changes nothing after. A range (`>=22`, `^22`, `~3.12`, `22.x`) never stops a card. A range that is clearly not met, or a version line that the probe cannot read, is a line under `notes` on the repo's row in `GET /repos`. A repo that pins `node: "22"` on the machine's image (node 24) stops.
 
 ### Devcontainer support
 

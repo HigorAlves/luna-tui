@@ -28,7 +28,7 @@ describe("a transient environment failure, which a retry can fix", () => {
   });
 
   it("is never a missing credential, an image, seccomp, a runtime or the network policy, whatever the text says", () => {
-    for (const step of ["secrets", "seccomp", "runtime", "network", "checks"]) {
+    for (const step of ["secrets", "seccomp", "runtime", "network", "checks", "toolchain"]) {
       expect(transientCause({ escalation: "env_broken", envBroken: true, step, reason: "fetch failed ECONNRESET" }), step).toBeNull();
     }
     expect(transientCause(install("`yarn` is not in the repository's image, installing from yarn.lock", "fetch failed"))).toBeNull();
