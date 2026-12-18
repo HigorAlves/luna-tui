@@ -204,7 +204,7 @@ describe("the image a repository's stages run in", () => {
 
 describe("the image built from a repository's approved Dockerfile", () => {
   const KEY = `dockerfile=sha256:${"c".repeat(64)}`;
-  const dockerfile = { path: ".devcontainer/Dockerfile", context: "/r/.devcontainer", contextRel: ".devcontainer", args: { A: "1" }, text: "FROM debian:12\n", key: KEY };
+  const dockerfile = { path: ".devcontainer/Dockerfile", commit: "c0ffee", contextRel: ".devcontainer", args: { A: "1" }, text: "FROM debian:12\n", key: KEY };
   const dfDocker = (over: Partial<ImageDocker> = {}) => {
     const calls: string[] = [];
     const have = new Set<string>();
@@ -213,7 +213,7 @@ describe("the image built from a repository's approved Dockerfile", () => {
       checkBase: async (base, _s, _t, options) => (calls.push(`check ${base}${options?.local ? " local" : ""}`), { ok: true, digest }),
       exists: async (tag) => have.has(tag),
       build: async (spec) => (calls.push(`build ${spec.tag} from ${spec.base}`), have.add(spec.tag), { ok: true }),
-      buildDockerfile: async (spec) => (calls.push(`dockerfile ${spec.tag} ${spec.key} ${spec.context} ${JSON.stringify(spec.args)}`), have.add(spec.tag), { ok: true, log: "step 1\nstep 2\ndone" }),
+      buildDockerfile: async (spec) => (calls.push(`dockerfile ${spec.tag} ${spec.key} ${spec.repoPath} ${spec.commit} ${spec.contextRel} ${JSON.stringify(spec.args)}`), have.add(spec.tag), { ok: true, log: "step 1\nstep 2\ndone" }),
       ...over,
     };
     return { docker, calls };
@@ -250,7 +250,7 @@ describe("the image built from a repository's approved Dockerfile", () => {
     const { docker, calls } = dfDocker();
     const { image } = await build({ dockerfile }, docker).ensure("/r", undefined, "card-1");
     const tag = `hardness-devcontainer-slug-/r:${"c".repeat(12)}`;
-    expect(calls).toEqual([`dockerfile ${tag} ${KEY} /r/.devcontainer {"A":"1"}`, `check ${tag} local`, `build ${image} from ${tag}`]);
+    expect(calls).toEqual([`dockerfile ${tag} ${KEY} /r c0ffee .devcontainer {"A":"1"}`, `check ${tag} local`, `build ${image} from ${tag}`]);
     expect(image).toMatch(/^hardness-runner-slug-/);
     const built = events.find((e) => (e as { kind: string }).kind === "image.dockerfile_built") as { image: string; log: string; taskId: string };
     expect(built).toMatchObject({ image: tag, taskId: "card-1", path: ".devcontainer/Dockerfile", log: expect.stringContaining("step 2") });

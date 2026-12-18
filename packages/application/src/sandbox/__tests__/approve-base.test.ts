@@ -5,7 +5,7 @@ import type { RepoImageSourceOf } from "../repo-image-source.ts";
 
 const KEY = `dockerfile=sha256:${"f".repeat(64)}`;
 const none: RepoImageSourceOf = { base: null, origin: null, containerEnv: {}, notes: [], bounds: [], dockerfile: null };
-const withDockerfile: RepoImageSourceOf = { ...none, dockerfile: { path: "Dockerfile", context: "/r", contextRel: ".", args: {}, text: "FROM x\n", key: KEY } };
+const withDockerfile: RepoImageSourceOf = { ...none, dockerfile: { path: "Dockerfile", commit: "c0ffee", contextRel: ".", args: {}, text: "FROM x\n", key: KEY } };
 
 function make(source: RepoImageSourceOf, over: { known?: string[]; refusal?: string | null } = {}) {
   const approved: Array<[string, string]> = [];
@@ -30,7 +30,7 @@ describe("approving what a repository builds its image from", () => {
     expect(t.forgot()).toBe(1);
   });
 
-  it("approves a Dockerfile key only when it is the key computed from the checkout now", async () => {
+  it("approves a Dockerfile key only when it is the key computed from the default branch now", async () => {
     const t = make(withDockerfile);
     expect(await t.approve("/r", KEY)).toEqual({ ok: true });
     expect(t.approved).toEqual([["/r", KEY]]);
@@ -39,7 +39,14 @@ describe("approving what a repository builds its image from", () => {
     expect(t.approved).toHaveLength(1);
   });
 
-  it("refuses a Dockerfile key when the checkout has no Dockerfile to build, or a base wins", async () => {
+  it("refuses the key of a Dockerfile only the working tree has", async () => {
+    const workingTreeKey = `dockerfile=sha256:${"a".repeat(64)}`;
+    const t = make(withDockerfile);
+    expect(await t.approve("/r", workingTreeKey)).toMatchObject({ ok: false, reason: expect.stringContaining("on the default branch now") });
+    expect(t.approved).toEqual([]);
+  });
+
+  it("refuses a Dockerfile key when the default branch has no Dockerfile to build, or a base wins", async () => {
     expect(await make(none).approve("/r", KEY)).toMatchObject({ ok: false });
     expect(await make({ ...withDockerfile, dockerfile: null, base: "go:1", origin: "devcontainer" }).approve("/r", KEY)).toMatchObject({ ok: false });
   });

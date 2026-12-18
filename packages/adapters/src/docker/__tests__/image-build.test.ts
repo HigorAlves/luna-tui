@@ -122,29 +122,58 @@ describe("a base without git", () => {
 });
 
 describe("a repository's approved Dockerfile", () => {
-  const spec = { tag: "hardness-devcontainer-x:abc", key: `dockerfile=sha256:${"a".repeat(64)}`, text: "FROM debian:12\nRUN true\n", context: "/repo/.devcontainer", args: { B: "2", A: "1" } };
+  const spec = { tag: "hardness-devcontainer-x:abc", key: `dockerfile=sha256:${"a".repeat(64)}`, text: "FROM debian:12\nRUN true\n", repoPath: "/repo", commit: "abc123", contextRel: ".devcontainer", args: { B: "2", A: "1" } };
 
   it("builds from the approved bytes in a temp file, on the default network, with only the key's label and its build args", async () => {
     const seen: Array<{ command: string; args: string[]; file: string }> = [];
     const run = async (command: string, args: string[]): Promise<ExecResult> => {
-      seen.push({ command, args, file: readFileSync(args[args.indexOf("-f") + 1]!, "utf8") });
+      seen.push({ command, args, file: args.includes("-f") ? readFileSync(args[args.indexOf("-f") + 1]!, "utf8") : "" });
       return { code: 0, stdout: "built", stderr: "warn" };
     };
     expect(await dockerImages({ exec: run }).buildDockerfile(spec)).toEqual({ ok: true, log: "built\nwarn" });
-    const { command, args, file } = seen[0]!;
+    const { command, args, file } = seen.find((c) => c.command === "docker")!;
     expect(command).toBe("docker");
     expect(args.slice(0, 4)).toEqual(["build", "--progress", "plain", "--label"]);
     expect(args).toContain(`dev.hardness.dockerfile=${spec.key}`);
     expect(args.filter((_a, i) => args[i - 1] === "--build-arg")).toEqual(["A=1", "B=2"]);
     expect(args.slice(args.indexOf("-t"), args.indexOf("-t") + 2)).toEqual(["-t", spec.tag]);
-    expect(args.at(-1)).toBe("/repo/.devcontainer");
+    expect(args.at(-1)).toMatch(/luna-devcontainer-[^/]+\/context$/);
     expect(file).toBe(spec.text);
     expect(args.some((a) => /--network|--secret|--ssh|--allow|--add-host/.test(a))).toBe(false);
+  });
+
+  it("exports the context from the commit with git archive, never from the working tree, and removes the temp folder", async () => {
+    const seen: string[][] = [];
+    let ctx = "";
+    const run = async (command: string, args: string[]): Promise<ExecResult> => {
+      seen.push([command, ...args]);
+      if (command === "docker") ctx = args.at(-1)!;
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    await dockerImages({ exec: run }).buildDockerfile(spec);
+    await dockerImages({ exec: run }).buildDockerfile({ ...spec, contextRel: "." });
+    const archives = seen.filter((c) => c.includes("archive"));
+    expect(archives.map((c) => c.at(-1))).toEqual(["abc123:.devcontainer", "abc123:"]);
+    expect(archives[0]).toEqual(expect.arrayContaining(["git", "-C", "/repo", "archive", "--format=tar", "-o"]));
+    const tar = seen.find((c) => c[0] === "tar")!;
+    expect(tar).toEqual(["tar", "-xf", expect.stringMatching(/ctx\.tar$/), "-C", expect.stringMatching(/\/context$/)]);
+    expect(existsSync(ctx)).toBe(false);
+  });
+
+  it("fails with the log, and builds nothing, when the context cannot be exported", async () => {
+    const seen: string[] = [];
+    const run = async (command: string): Promise<ExecResult> => {
+      seen.push(command);
+      return command === "git" ? { code: 128, stdout: "", stderr: "fatal: not a tree" } : { code: 0, stdout: "", stderr: "" };
+    };
+    expect(await dockerImages({ exec: run }).buildDockerfile(spec)).toEqual({ ok: false, log: "fatal: not a tree" });
+    expect(seen).not.toContain("docker");
   });
 
   it("puts the Dockerfile's own .dockerignore beside the temp file, where BuildKit reads it, and none when there is none", async () => {
     const seen: Array<string | null> = [];
     const run = async (_c: string, args: string[]): Promise<ExecResult> => {
+      if (!args.includes("-f")) return { code: 0, stdout: "", stderr: "" };
       const beside = `${args[args.indexOf("-f") + 1]!}.dockerignore`;
       seen.push(existsSync(beside) ? readFileSync(beside, "utf8") : null);
       return { code: 0, stdout: "", stderr: "" };

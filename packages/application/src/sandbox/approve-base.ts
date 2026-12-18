@@ -1,5 +1,5 @@
 // A person approves what a repository builds its image from: the exact base reference luna.yaml or the devcontainer names now, or the
-// exact key of the Dockerfile its devcontainer builds now (`dockerfile=sha256:<hex>`, computed from the user's checkout, never taken on trust).
+// exact key of the Dockerfile its devcontainer builds now (`dockerfile=sha256:<hex>`, computed from the default branch of the user's checkout, never taken on trust).
 import { isDockerfileKey } from "@hardness/domain/sandbox";
 import { imageSpecOf } from "@hardness/domain/sandbox";
 import { baseRefusal } from "@hardness/domain/shared";
@@ -20,7 +20,7 @@ export async function approveRepoBase(deps: ApproveBaseDeps, repo: string, base:
   const refusal = baseRefusal(await deps.policyOf(repo)) ?? source.bounds[0] ?? null;
   if (refusal) return { ok: false, reason: refusal };
   if (isDockerfileKey(base)) {
-    if (source.dockerfile?.key !== base) return { ok: false, reason: "that is not the Dockerfile in the repository's devcontainer.json now" };
+    if (source.dockerfile?.key !== base) return { ok: false, reason: "that is not the Dockerfile in the repository's devcontainer.json on the default branch now" };
   } else {
     const spec = imageSpecOf({ base: source.base });
     if (spec.kind !== "repo" || spec.base !== base) return { ok: false, reason: "that is not the base in the repository's luna.yaml now" };

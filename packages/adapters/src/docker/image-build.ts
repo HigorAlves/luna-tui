@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { HOST_GIT } from "@hardness/domain/shared";
 import type { ImageDocker } from "@hardness/application/sandbox";
 import { toolchainProbe, toolchainWarnings } from "@hardness/domain/sandbox";
 import { exec as hostExec } from "@adapters/process/exec.ts";
@@ -96,12 +97,21 @@ export function dockerImages(deps: { exec?: Run } = {}): ImageDocker {
     async buildDockerfile(spec) {
       const dir = await mkdtemp(join(tmpdir(), "luna-devcontainer-"));
       try {
+        // The context comes out of the commit's objects, so a checkout of another branch cannot change what is built.
+        const tar = join(dir, "ctx.tar");
+        const context = join(dir, "context");
+        await mkdir(context);
+        const { repoPath } = spec;
+        const archive = await run("git", [...HOST_GIT, "-C", repoPath, "archive", "--format=tar", "-o", tar, `${spec.commit}:${spec.contextRel === "." ? "" : spec.contextRel}`], { timeoutMs: BUILD_TIMEOUT_MS, ...(spec.signal ? { signal: spec.signal } : {}) });
+        if (archive.code !== 0) return { ok: false, log: [archive.stdout, archive.stderr].filter(Boolean).join("\n") };
+        const unpacked = await run("tar", ["-xf", tar, "-C", context], { timeoutMs: BUILD_TIMEOUT_MS, ...(spec.signal ? { signal: spec.signal } : {}) });
+        if (unpacked.code !== 0) return { ok: false, log: [unpacked.stdout, unpacked.stderr].filter(Boolean).join("\n") };
         const file = join(dir, "Dockerfile");
         await writeFile(file, spec.text, "utf8");
         // BuildKit reads `<Dockerfile>.dockerignore` beside the -f file over the context's .dockerignore: the approved copy goes there too.
         if (spec.ignore !== undefined) await writeFile(`${file}.dockerignore`, spec.ignore, "utf8");
         const args = Object.entries(spec.args).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).flatMap(([k, v]) => ["--build-arg", `${k}=${v}`]);
-        const out = await run("docker", ["build", "--progress", "plain", "--label", `dev.hardness.dockerfile=${spec.key}`, ...args, "-t", spec.tag, "-f", file, spec.context], { timeoutMs: BUILD_TIMEOUT_MS, ...(spec.signal ? { signal: spec.signal } : {}) });
+        const out = await run("docker", ["build", "--progress", "plain", "--label", `dev.hardness.dockerfile=${spec.key}`, ...args, "-t", spec.tag, "-f", file, context], { timeoutMs: BUILD_TIMEOUT_MS, ...(spec.signal ? { signal: spec.signal } : {}) });
         const log = [out.stdout, out.stderr].filter(Boolean).join("\n");
         return out.code === 0 ? { ok: true, log } : { ok: false, log };
       } finally {

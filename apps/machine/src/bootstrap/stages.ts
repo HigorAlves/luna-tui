@@ -265,8 +265,8 @@ export async function buildRealStages(
   // explicitly (`repoPath` in the exec options), never guess it from a folder.
   const imageEvents: ImageEventSink = { sink: (event) => console.warn(`repository image: ${JSON.stringify(event)}`) };
   const approvals = approvedBases(config.stateDir);
-  // luna.yaml's base, else the devcontainer's image, both read from the user's checkout; its `containerEnv` reaches the repo's own commands only.
-  const imageSource = repoImageSource({ fs: Container.get(FS), policies, machinePolicy: config.sandboxPolicy });
+  // luna.yaml's base, else the devcontainer's image, both read from the default branch of the user's checkout; its `containerEnv` reaches the repo's own commands only.
+  const imageSource = repoImageSource({ fs: Container.get(FS), git: Container.get(GIT), policies, machinePolicy: config.sandboxPolicy });
   const containerEnvOf = async (repoPath: string) => (await imageSource.for(repoPath)).containerEnv;
   const repoImages = makeRepoImages({
     machineImage: config.runnerImage,
