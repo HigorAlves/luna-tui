@@ -101,7 +101,7 @@ import { baseAnswerStore } from "@hardness/adapters/fs";
 import { ensurePrepared, withPrepare } from "@hardness/application/sandbox";
 import { noIdentityDetail } from "@hardness/application/verify";
 import { rmSync } from "node:fs";
-import { appendFile, mkdir } from "node:fs/promises";
+import { appendFile, mkdir, rm } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { readRegularFile } from "@hardness/adapters/fs";
 import { testExcerpt } from "@hardness/domain/planning";
@@ -573,7 +573,22 @@ export async function buildRealStages(
         if (!task.repoPath) return null;
         const onBlocked = (_check: string, rows: Parameters<typeof blockedPayloads>[0]) => void Promise.all(blockedPayloads(rows, "check").map((payload) => context.emit?.("sandbox.egress_blocked", payload))).catch(() => {});
         return runTaggedChecks(
-          { exec: checksExec, policy: async (repoPath) => { const policy = await policies.for(repoPath); return { checks: policy.checks, services: policy.services }; } },
+          {
+            exec: checksExec,
+            policy: async (repoPath) => { const policy = await policies.for(repoPath); return { checks: policy.checks, services: policy.services }; },
+            // What the run leaves in the worktree (a coverage report, say) must not reach the tests step's diff.
+            tree: {
+              dirtyFiles,
+              restoreFiles,
+              head: headCommit,
+              removeFiles: async (path, files) => {
+                for (const file of files) {
+                  const target = resolve(path, file);
+                  if (target !== path && target.startsWith(`${path}${sep}`)) await rm(target, { recursive: true, force: true });
+                }
+              },
+            },
+          },
           { worktree, repoPath: task.repoPath, files, env: checkEnv(process.env), trust: trustOf(task), signal: context.signal, onBlocked },
         );
       },

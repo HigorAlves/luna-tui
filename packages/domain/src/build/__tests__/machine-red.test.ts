@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { machineRedLines, testFacts, testPassedInRun } from "../machine-red.ts";
+import { commonModeFailure, machineRedLines, testFacts, testPassedInRun } from "../machine-red.ts";
 
 const source = ["import pytest", "", "# @scenario:S1", "def test_total_is_zero(cart):", "    assert total(cart) == 0", "", "# @scenario:S2", "def test_export(cart):", "    assert export(cart) == []"].join("\n");
 const failing = ["============ FAILURES ============", "___ test_export ___", "    def test_export(cart):", ">       assert export(cart) == []", "E       NameError: name 'export' is not defined", "tests/test_cart.py:9: NameError", "FAILED tests/test_cart.py::test_export - NameError"].join("\n");
@@ -35,5 +35,41 @@ describe("testFacts", () => {
     expect(testFacts("tests/test_cart.py")).toEqual({ language: "python", runner: "pytest" });
     expect(testFacts("web/cart.test.ts", ["pnpm exec vitest run"])).toEqual({ language: "typescript", runner: "vitest" });
     expect(testFacts("web/cart.test.ts", [])).toEqual({ language: "typescript" });
+  });
+});
+
+describe("commonModeFailure", () => {
+  const two = [
+    ...["# @scenario:S1", "def test_total_is_zero(cart):", "    assert total(cart) == 0", ""],
+    ...["# @scenario:S2", "def test_export(cart):", "    assert export(cart) == []"],
+  ].join("\n");
+  const scenarios = [
+    { id: "S1", file: "tests/test_cart.py", source: two },
+    { id: "S2", file: "tests/test_cart.py", source: two },
+  ];
+  const run = (first: string, second: string) =>
+    [
+      "___ test_total_is_zero ___",
+      "    def test_total_is_zero(cart):",
+      ">       assert total(cart) == 0",
+      `E       ${first}`,
+      "tests/test_cart.py:3: ProgrammingError",
+      "___ test_export ___",
+      "    def test_export(cart):",
+      ">       assert export(cart) == []",
+      `E       ${second}`,
+      "tests/test_cart.py:7: ProgrammingError",
+    ].join("\n");
+  const table = "pymysql.err.ProgrammingError: (1146, \"Table 'acme.cases' doesn't exist\")";
+
+  it("returns the error line that every scenario's lines share", () => {
+    expect(commonModeFailure(run(table, table), scenarios)).toBe(table);
+  });
+  it("is null when the scenarios fail with different errors", () => {
+    expect(commonModeFailure(run(table, "assert [1] == []"), scenarios)).toBeNull();
+  });
+  it("is null for one scenario, or when a scenario has no lines in the run", () => {
+    expect(commonModeFailure(run(table, table), scenarios.slice(0, 1))).toBeNull();
+    expect(commonModeFailure("nothing here", scenarios)).toBeNull();
   });
 });

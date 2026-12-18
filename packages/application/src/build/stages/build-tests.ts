@@ -6,7 +6,7 @@ import { workingNow } from "@hardness/domain/build";
 import { approvedScenarios } from "@hardness/domain/pipeline";
 import { isCommandCheck } from "@hardness/domain/verify";
 import { plannedMissingModule } from "@hardness/domain/planning";
-import { NOT_TAUTOLOGICAL_PROBLEM, RIGHT_REASON_PROBLEM, machineRedLines, redReviewFix, redReviewLine, redReviewOutcome, redSite, testFacts, testPassedInRun } from "@hardness/domain/build";
+import { NOT_TAUTOLOGICAL_PROBLEM, RIGHT_REASON_PROBLEM, commonModeFailure, machineRedLines, redReviewFix, redReviewLine, redReviewOutcome, redSite, testFacts, testPassedInRun } from "@hardness/domain/build";
 import { isDocsOnly } from "@hardness/domain/shared";
 import { safe } from "@hardness/domain/shared";
 import { isPlainRepoPath } from "@hardness/contracts";
@@ -348,7 +348,20 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       const reds = redsOf(written.detail?.scenarioReds);
       // One run of the tagged files for the round: the judge reads the runner's own lines, not the writer's account of them.
       const taggedFiles = [...new Set(Object.values(facts.tagged))];
-      const ran = deps.runTagged && taggedFiles.length > 0 ? await deps.runTagged(round, where, taggedFiles).catch(() => null) : null;
+      let ran = deps.runTagged && taggedFiles.length > 0 ? await deps.runTagged(round, where, taggedFiles).catch(() => null) : null;
+      // One error in every scenario's lines is the run's fault (a setup file a narrowed run skips), not the tests': the writer's own report is read instead.
+      if (ran && deps.readSource) {
+        const read = await Promise.all(required.map(async (s) => {
+          const file = facts.tagged[s.id!];
+          const source = file ? await deps.readSource!(where, file).catch(() => null) : null;
+          return file && source ? { id: s.id!, file, source } : null;
+        }));
+        const shared = read.every((r) => r !== null) ? commonModeFailure(ran.text, read as Array<NonNullable<(typeof read)[number]>>) : null;
+        if (shared) {
+          await context.note?.(`The machine's run of the tagged tests is not used: every scenario fails with the same error, "${safe(shared).slice(0, 200)}". The check may need a \`narrow\` command in luna.yaml.`);
+          ran = null;
+        }
+      }
       // Two at a time, as the machine runs pack calls (PACK_RUNS_MAX): all at once overflowed its queue, and the overflow came back as skipped.
       const judged = await inTurns(
         required,

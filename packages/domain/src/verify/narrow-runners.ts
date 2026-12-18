@@ -15,7 +15,7 @@ interface Rule {
 const startsWith = (words: string[], head: readonly string[]): string[] | null => (head.every((w, i) => words[i] === w) ? words.slice(head.length) : null);
 const unique = (items: string[]): string[] => [...new Set(items)];
 /** A relative path of plain segments: no option look-alike, no climbing out, no space. */
-const plainPath = (path: string): boolean => /^[\w][\w.-]*(?:\/[\w.-]+)*$/.test(path) && !path.split("/").some((s) => s === "..");
+export const plainPath = (path: string): boolean => /^[\w][\w.-]*(?:\/[\w.-]+)*$/.test(path) && !path.split("/").some((s) => s === "..");
 
 const PYTEST_HEADS: readonly (readonly string[])[] = [["pytest"], ["python", "-m", "pytest"], ["python3", "-m", "pytest"], ["uv", "run", "pytest"], ["poetry", "run", "pytest"]];
 /** Options that take the next word as their value. Any other long option with no `=` followed by a word is too ambiguous to place. */

@@ -1,6 +1,6 @@
 // What Verify needs to ask "does this check fail on the base too?": the test files a red run names, and the same check narrowed to those files,
 // so the base re-run costs a few seconds and not the whole suite. Pure; the stage runs the commands.
-import { failingFilesOfRunners, narrowedByRunner } from "./narrow-runners.ts";
+import { failingFilesOfRunners, narrowedByRunner, plainPath } from "./narrow-runners.ts";
 
 const COLOUR = /\u001b\[[0-9;]*m/g;
 /** A failing test file: `FAIL file.test.ts > name`, with an optional `|project|` label before the file. */
@@ -118,4 +118,10 @@ export function narrowedTurboTasks(argv: string[], tasks: string[]): string[] | 
   if (parsed.some((m) => !m || m[2] !== task)) return null;
   const packages = [...new Set(parsed.map((m) => m![1]!))];
   return ["sh", "-c", `${env}${manager} turbo run ${task} --output-logs=errors-only ${packages.map((p) => `--filter=${quote(p)}`).join(" ")}`];
+}
+
+/** A check's own `narrow` line with its one `{files}` replaced by the quoted files; null when the line has not exactly one `{files}` or a file is not a plain relative path. */
+export function narrowLine(narrow: string, files: string[]): string | null {
+  if (files.length === 0 || narrow.split("{files}").length !== 2 || !files.every(plainPath)) return null;
+  return narrow.replace("{files}", () => files.map(quote).join(" "));
 }

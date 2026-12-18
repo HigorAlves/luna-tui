@@ -798,6 +798,8 @@ export const CheckSpec = z.object({
   minutes: z.number().positive().optional(),
   /** Names of secrets this check receives, from the owner's store; the values are never in a luna.yaml. */
   secrets: z.array(SecretNameSchema).max(10).optional(),
+  /** A shell line that runs a few of the check's test files, with one `{files}` where the files go. Build's own run of the tagged tests uses it in place of its guess. */
+  narrow: z.string().min(1).refine((line) => line.split("{files}").length === 2, "must hold exactly one {files}").optional(),
 });
 export type CheckSpec = z.infer<typeof CheckSpec>;
 

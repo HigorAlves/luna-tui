@@ -1015,6 +1015,38 @@ describe("the machine's own run of the tagged tests", () => {
     expect(seen[0]!.test).toContain("> 7 |     result = export(cart)");
   });
 
+  describe("when every scenario fails with the same error", () => {
+    const two = gate({
+      plan: { goal: "g", steps: [], acceptance_criteria: [{ id: "C1", text: "c1" }], out_of_scope: [], assumptions: [], rollback: "r", version: 3 },
+      cases: [{ id: "S1", title: "one", criterion: "c1", criterion_ref: "C1", approach: "a" }, { id: "S2", title: "two", criterion: "c1", criterion_ref: "C1", approach: "b" }],
+    });
+    const pairSource = ["import pytest", "", "# @scenario:S1", "def test_export_lists_items(cart):", "    assert export(cart) == ['apple']", "", "# @scenario:S2", "def test_total_is_zero(cart):", "    assert total(cart) == 0"].join("\n");
+    const words = { S1: writersWords.S1, S2: "FAIL: the writer says the total is missing, AssertionError in its own words" };
+    const block = (name: string, line: number, error: string) => [`___ ${name} ___`, `    def ${name}(cart):`, `>       assert x`, `E       ${error}`, `tests/test_cart.py:${line}: ProgrammingError`].join("\n");
+    const table = "pymysql.err.ProgrammingError: (1146, \"Table 'acme.cases' doesn't exist\")";
+    const run = (a: string, b: string) => `${block("test_export_lists_items", 5, a)}\n${block("test_total_is_zero", 9, b)}`;
+
+    it("uses the writer's report for every scenario and says why in one note", async () => {
+      const seen: CheckContext[] = [];
+      const notes: string[] = [];
+      const f = fakes([taggedPy("S1", "S2")], { readSource: async () => pairSource, runTagged: async () => ({ text: run(table, table) }), judgeRed: async (check) => (seen.push(check), { verdict: "proceed", problems: [] }) }, [words]);
+      await buildTestsStep(f.deps)(context([two], { note: async (t: string) => void notes.push(t) }));
+      expect(seen.map((c) => [c.scenario?.id, c.outputSource, c.output])).toEqual(expect.arrayContaining([["S1", "writer", words.S1], ["S2", "writer", words.S2]]));
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toContain("Table 'acme.cases' doesn't exist");
+      expect(notes[0]).toContain("narrow");
+    });
+
+    it("keeps the machine's lines when the scenarios fail with different errors", async () => {
+      const seen: CheckContext[] = [];
+      const notes: string[] = [];
+      const f = fakes([taggedPy("S1", "S2")], { readSource: async () => pairSource, runTagged: async () => ({ text: run(table, "assert 1 == 0") }), judgeRed: async (check) => (seen.push(check), { verdict: "proceed", problems: [] }) }, [words]);
+      await buildTestsStep(f.deps)(context([two], { note: async (t: string) => void notes.push(t) }));
+      expect(seen.map((c) => c.outputSource)).toEqual(["machine", "machine"]);
+      expect(notes).toEqual([]);
+    });
+  });
+
   it("falls back to the writer's report when runTagged returns null", async () => {
     const seen: CheckContext[] = [];
     const f = fakes([taggedPy("S1")], { readSource: async () => exportSource, runTagged: async () => null, judgeRed: async (check) => (seen.push(check), { verdict: "proceed", problems: [] }) }, [writersWords]);
