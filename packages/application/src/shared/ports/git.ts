@@ -2,6 +2,8 @@
 // What is pure about git (the fixed arguments `HOST_GIT`, `BASE_REF`, `isBranchName`, `MAX_WRITER_COMMITS`) is in `@hardness/domain/shared`.
 import type { JiraLink, TaskSource } from "@hardness/contracts";
 
+export type BlobAt = { kind: "file"; text: string } | { kind: "absent" } | { kind: "tree" } | { kind: "other" };
+
 export interface Workspace {
   branch: string;
   path: string;
@@ -101,6 +103,10 @@ export interface GitPort {
   defaultHead(repoPath: string): Promise<string>;
   defaultBranch(repoPath: string): Promise<string | null>;
   defaultBranchFile(repoPath: string, paths: string[], maxBytes?: number): Promise<string | null>;
+  /** The default branch's commit (`origin/HEAD`, else main, else master), never HEAD; null when none exists. No fetch. */
+  defaultBranchCommit(repoPath: string): Promise<{ ref: string; commit: string } | null>;
+  /** What `path` is at `commit`, read from the object database; a link, a submodule and a file over `maxBytes` are `other`. Throws when git fails. */
+  blobAt(repoPath: string, commit: string, path: string, maxBytes: number): Promise<BlobAt>;
   onDefaultBranch(repoPath: string, paths: readonly string[]): Promise<Set<string>>;
   commonGitDir(repoPath: string): Promise<string>;
   gitIdentity(repoPath: string): Promise<{ name: string; email: string } | null>;

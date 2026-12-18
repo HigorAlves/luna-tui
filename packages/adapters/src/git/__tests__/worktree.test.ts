@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { ensureClone } from "../clone.ts";
 import { machineGitDir } from "../machine-repo.ts";
 import { gitTemplate, plainRepo } from "./git-template.ts";
-import { cardAnchor, rebasedCopy, sweepBaseOf, UNTRACKED_LIMIT, changedSince, commitsSince, currentBranch, dirtyFiles, headCommit, stagePending, readCommitDiff, branchBase, commitAll, defaultHead, checkoutHead, ensureCleanCheckout, graphCheckoutPath, isAncestor,  intakeCheckoutPath, onDefaultBranch, commitFiles, ownedWorkspace, prWorktreePath, workspaceFor } from "../worktree.ts";
+import { cardAnchor, rebasedCopy, sweepBaseOf, UNTRACKED_LIMIT, changedSince, commitsSince, currentBranch, dirtyFiles, headCommit, stagePending, readCommitDiff, branchBase, commitAll, defaultHead, checkoutHead, ensureCleanCheckout, graphCheckoutPath, isAncestor,  intakeCheckoutPath, onDefaultBranch, defaultBranchCommit, blobAt, commitFiles, ownedWorkspace, prWorktreePath, workspaceFor } from "../worktree.ts";
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], {
@@ -526,6 +526,66 @@ describe("onDefaultBranch", () => {
     g(repo, "add", "-A");
     g(repo, "commit", "-q", "-m", "test: scenarios");
     expect([...(await onDefaultBranch(repo, ["contracts/src/readme.test.ts", "contracts/src/readme-ste.test.ts"]))]).toEqual(["contracts/src/readme.test.ts"]);
+  });
+});
+
+
+describe("defaultBranchCommit", () => {
+  const setup = (branch: string) => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "default-commit-")));
+    const repo = join(root, "repo");
+    execFileSync("git", ["init", "-q", "-b", branch, repo]);
+    writeFileSync(join(repo, "a.txt"), "a\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "base");
+    return { root, repo };
+  };
+  it("follows origin/HEAD while another branch is checked out", async () => {
+    const { root, repo } = setup("main");
+    const origin = join(root, "origin.git");
+    execFileSync("git", ["init", "-q", "--bare", "-b", "trunk", origin]);
+    git(repo, "branch", "-m", "trunk");
+    git(repo, "remote", "add", "origin", origin);
+    git(repo, "push", "-q", "origin", "trunk");
+    git(repo, "remote", "set-head", "origin", "trunk");
+    const tip = git(repo, "rev-parse", "HEAD");
+    git(repo, "checkout", "-q", "-b", "feature");
+    writeFileSync(join(repo, "b.txt"), "b\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "more");
+    expect(await defaultBranchCommit(repo)).toEqual({ ref: "refs/remotes/origin/trunk", commit: tip });
+  });
+  it("uses main when origin/HEAD is not set", async () => {
+    const { repo } = setup("main");
+    const tip = git(repo, "rev-parse", "HEAD");
+    git(repo, "checkout", "-q", "-b", "feature");
+    expect(await defaultBranchCommit(repo)).toEqual({ ref: "refs/heads/main", commit: tip });
+  });
+  it("uses master when there is no main", async () => {
+    const { repo } = setup("master");
+    expect(await defaultBranchCommit(repo)).toMatchObject({ ref: "refs/heads/master" });
+  });
+  it("never answers the checked-out branch", async () => {
+    const { repo } = setup("feature");
+    expect(await defaultBranchCommit(repo)).toBeNull();
+  });
+});
+
+describe("blobAt", () => {
+  it("answers a file, an absent path, a tree and a link", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "blob-at-")));
+    execFileSync("git", ["init", "-q", "-b", "main", root]);
+    mkdirSync(join(root, "dir"));
+    writeFileSync(join(root, "dir/f.txt"), "hello\n");
+    symlinkSync("dir/f.txt", join(root, "link"));
+    git(root, "add", "-A");
+    git(root, "commit", "-q", "-m", "base");
+    const commit = git(root, "rev-parse", "HEAD");
+    expect(await blobAt(root, commit, "dir/f.txt", 100)).toEqual({ kind: "file", text: "hello\n" });
+    expect(await blobAt(root, commit, "dir/none.txt", 100)).toEqual({ kind: "absent" });
+    expect(await blobAt(root, commit, "dir", 100)).toEqual({ kind: "tree" });
+    expect(await blobAt(root, commit, "link", 100)).toEqual({ kind: "other" });
+    expect(await blobAt(root, commit, "dir/f.txt", 3)).toEqual({ kind: "other" });
   });
 });
 
