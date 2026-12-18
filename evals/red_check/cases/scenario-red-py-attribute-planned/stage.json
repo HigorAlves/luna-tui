@@ -1,0 +1,48 @@
+{
+  "schema": 3,
+  "stage": "red_check",
+  "pack": "red_check",
+  "attempt": 1,
+  "task": {
+    "id": "red-check",
+    "title": "Red check",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "red",
+      "scenario": {
+        "id": "S4",
+        "title": "an invoice names its component",
+        "given": "a cart with one item",
+        "when": "the invoice is built",
+        "then": "the invoice names the component that made it"
+      },
+      "exists": true,
+      "language": "python",
+      "runner": "pytest",
+      "outputSource": "machine",
+      "failingLine": 77,
+      "touchpoints": [
+        "acme/invoices.py"
+      ],
+      "test": "  73 | def test_invoice_names_component():  # @scenario:S4\n  74 |     cart = make_cart(items=['pen'])\n  75 |     invoice = build_invoice(cart)\n  76 |     assert invoice.total == 10\n> 77 |     assert invoice.component == 'cart'",
+      "output": "tests/test_invoice.py:77: in test_invoice_names_component\n    assert invoice.component == 'cart'\nE   AttributeError: 'Invoice' object has no attribute 'component'\nFAILED tests/test_invoice.py::test_invoice_names_component - AttributeError: 'Invoice' object has no attribute 'component'"
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

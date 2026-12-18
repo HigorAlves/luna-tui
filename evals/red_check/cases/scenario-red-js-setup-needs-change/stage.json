@@ -1,0 +1,49 @@
+{
+  "schema": 3,
+  "stage": "red_check",
+  "pack": "red_check",
+  "attempt": 1,
+  "task": {
+    "id": "red-check",
+    "title": "Red check",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "red",
+      "scenario": {
+        "id": "S7",
+        "title": "an invoice applies a fee",
+        "given": "an invoice for two items and a fee of 10 percent",
+        "when": "the fee is applied",
+        "then": "the total includes the fee"
+      },
+      "exists": true,
+      "language": "typescript",
+      "runner": "vitest",
+      "outputSource": "machine",
+      "failingLine": 30,
+      "touchpoints": [
+        "src/invoices.ts",
+        "src/fees.ts"
+      ],
+      "test": "  26 | it('an invoice applies a fee @scenario:S7', () => {\n  27 |   const cart = makeCart(['pen', 'ink'])\n  28 |   const invoice = buildInvoice(cart)\n  29 | \n> 30 |   invoice.applyFee(0.1)\n  31 |   expect(invoice.total).toBe(33)\n  32 | })",
+      "output": "FAIL src/invoice.test.ts > an invoice applies a fee @scenario:S7\nTypeError: invoice.applyFee is not a function\n ❯ src/invoice.test.ts:30:11"
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

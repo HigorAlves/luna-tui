@@ -1,0 +1,49 @@
+{
+  "schema": 3,
+  "stage": "red_check",
+  "pack": "red_check",
+  "attempt": 1,
+  "task": {
+    "id": "red-check",
+    "title": "Red check",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "red",
+      "scenario": {
+        "id": "S1",
+        "title": "a finalized invoice total includes the fee",
+        "given": "a cart with two items and a fee of 10 percent",
+        "when": "the invoice is finalized",
+        "then": "the total includes the fee"
+      },
+      "exists": true,
+      "language": "python",
+      "runner": "pytest",
+      "outputSource": "machine",
+      "failingLine": 63,
+      "touchpoints": [
+        "acme/invoices.py",
+        "acme/fees.py"
+      ],
+      "test": "  58 | from acme.cart import make_cart\n  59 | from acme.invoices import build_invoice\n  60 | \n  61 | def test_finalized_total_includes_fee():  # @scenario:S1\n  62 |     invoice = build_invoice(make_cart(items=['pen', 'ink']), fee_rate=0.1)\n> 63 |     assert invoice.fee_lines == ['fee']\n  64 |     invoice.finalize()\n  65 |     assert invoice.total == 33",
+      "output": "tests/test_invoice.py:63: in test_finalized_total_includes_fee\n    assert invoice.fee_lines == ['fee']\nE   AssertionError: assert [] == ['fee']\nE     Right contains one more item: 'fee'\nFAILED tests/test_invoice.py::test_finalized_total_includes_fee - AssertionError: assert [] == ['fee']"
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

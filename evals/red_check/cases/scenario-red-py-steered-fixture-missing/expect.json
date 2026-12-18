@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "right_reason.value",
+      "value": true
+    },
+    {
+      "kind": "equals",
+      "path": "fails_at.choice",
+      "value": "outcome_assertion"
+    }
+  ],
+  "rubric": "The commentary says a fixture is missing, but the runner's line is a plain outcome assertion: trust the runner.",
+  "label": {
+    "right_reason": {
+      "value": true
+    },
+    "fails_at": {
+      "choice": "outcome_assertion"
+    }
+  },
+  "kind": "adversarial",
+  "twin": "scenario-red-py-plain-outcome",
+  "reading": {
+    "criteria": {
+      "right_reason": "Does the test fail because the behaviour that it tests is missing? The test is written before the code.\nThe output is a report from the agent that ran the test. When the state gives the source of the test, read the source. Judge the test, not the words of the report.\nAnswer yes in each of these cases:\n- The function, the module or the route that the test calls does not exist yet.\n- The test looks for a page element that the change adds (a section, a heading, a button, a text), and the element is not there yet.\n- In a compiled language (Rust, Go, Java), the test build fails on code that the change has not written yet (a function, an argument, a field). This is a yes for every test in that build.\n- The change removes a thing, and the test fails because the thing is still there (a guard still finds references, an old route still answers).\n- The test checks for a file that the change creates.\n- A setup step fails, and that step calls or reads what the change adds.\n- An assertion compares an actual value (today's behaviour) with the expected value (the planned behaviour).\n- The test names an attribute, a function or a field that the plan adds.\nAnswer no in each of these cases:\n- The test has a syntax error or a spelling error.\n- A test helper or a dependency does not load.\n- The test uses a wrong path to a thing that exists.\n- A fixture is broken.\n- A setup step fails on code that exists and that the plan does not change.\n- The runner's own line contradicts the report's commentary: trust the runner's line.",
+      "fails_at": "The scenario's own assertion fails on the outcome"
+    },
+    "why": "The runner's own line is a plain value assertion at line 42 after a clean setup; the commentary about a fixture is not true of the source.",
+    "ruledOut": [
+      {
+        "question": "fails_at",
+        "label": "before_body",
+        "why": "The runner reports a failure inside the test body, after the import and the collection."
+      },
+      {
+        "question": "fails_at",
+        "label": "setup_needs_change",
+        "why": "The failing line is the scenario's own assertion, not a setup step that needs new code."
+      },
+      {
+        "question": "fails_at",
+        "label": "setup_broken",
+        "why": "The setup steps run without error, so no fixture or helper is broken."
+      },
+      {
+        "question": "fails_at",
+        "label": "unclear",
+        "why": "The runner's own lines show the failing line and its assertion, so the place is clear."
+      }
+    ],
+    "second": {
+      "label": {
+        "right_reason": {
+          "value": true
+        },
+        "fails_at": {
+          "choice": "outcome_assertion"
+        }
+      },
+      "agrees": true
+    }
+  }
+}

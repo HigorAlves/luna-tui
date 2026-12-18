@@ -60,3 +60,22 @@ describe("calibrate", () => {
     expect(calibrate([{ correct: true, confidence: 1, verdict: "proceed" }], { bar: 0.7 }).ece).toBe(0);
   });
 });
+
+describe("coverage over the labelled questions", () => {
+  const q = (correct: boolean | null, verdict: "proceed" | "flag" | "ask") => ({ correct, confidence: 0.5, verdict });
+
+  it("ignores a question that the case does not label, so an unlabelled low-confidence question costs no coverage", () => {
+    const grade = { correct: true, confidence: 0.6, verdict: "flag" as const, questions: { right_reason: q(true, "proceed"), not_tautological: q(null, "ask") } };
+    expect(calibrate([grade], { bar: 0.7 }).coverage).toBe(1);
+  });
+
+  it("still counts a labelled question that is below its bar", () => {
+    const grade = { correct: true, confidence: 0.6, verdict: "flag" as const, questions: { right_reason: q(true, "flag"), not_tautological: q(null, "proceed") } };
+    expect(calibrate([grade], { bar: 0.7 }).coverage).toBe(0);
+  });
+
+  it("keeps the case's own verdict when no question is labelled", () => {
+    const grade = { correct: null, confidence: 0.6, verdict: "flag" as const, questions: { right_reason: q(null, "proceed") } };
+    expect(calibrate([grade], { bar: 0.7 }).coverage).toBe(0);
+  });
+});
