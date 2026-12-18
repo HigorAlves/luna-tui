@@ -697,7 +697,7 @@ describe("Build's budget", () => {
     await p.start(task.id);
     await p.decide(task.id, "approved");
     const report = (await p.reports(task.id)).build;
-    expect(report).toMatchObject({ tokens: 1250, iterations: [{ kind: "red" }, { kind: "green" }], limits: { max_iterations: 15, max_tokens: 2_000_000, max_minutes: 90 } });
+    expect(report).toMatchObject({ tokens: 1250, iterations: [{ kind: "red" }, { kind: "green" }], limits: { max_iterations: 15, max_tokens: 2_000_000, max_minutes: 180 } });
   });
 
   it("lets a card inside its budget run again as before", async () => {
