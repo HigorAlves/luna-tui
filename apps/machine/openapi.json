@@ -854,7 +854,6 @@
               "reviewing_memory",
               "reviewing",
               "addressing",
-              "slack_triage",
               "jira_intake",
               "triage_signals",
               "risk_score",
@@ -876,7 +875,6 @@
               "ci_failure_class",
               "frame_privacy",
               "eval_judge",
-              "chat_triage",
               "code_map",
               "evidence_format",
               "size_estimate",
@@ -895,9 +893,6 @@
               "ticket_validity",
               "ticket_safety",
               "ticket_assess",
-              "conversation_assess",
-              "conversation_relation",
-              "conversation_reply",
               "ticket_recommend",
               "pr_link",
               "ticket_reply",
@@ -954,8 +949,6 @@
               "ci-investigator",
               "retro-reviewer",
               "pr-reviewer",
-              "slack-triager",
-              "chat-triager",
               "jira-triager",
               "eval-judge",
               "video-director",
@@ -972,7 +965,6 @@
               "ticket-writer",
               "redirect-writer",
               "fact-proposer",
-              "thread-writer",
               "code-fixer",
               "second-opinion",
               "design-spec-writer",
@@ -1529,7 +1521,6 @@
                             "reviewing_memory",
                             "reviewing",
                             "addressing",
-                            "slack_triage",
                             "jira_intake",
                             "triage_signals",
                             "risk_score",
@@ -1551,7 +1542,6 @@
                             "ci_failure_class",
                             "frame_privacy",
                             "eval_judge",
-                            "chat_triage",
                             "code_map",
                             "evidence_format",
                             "size_estimate",
@@ -1570,9 +1560,6 @@
                             "ticket_validity",
                             "ticket_safety",
                             "ticket_assess",
-                            "conversation_assess",
-                            "conversation_relation",
-                            "conversation_reply",
                             "ticket_recommend",
                             "pr_link",
                             "ticket_reply",
@@ -1925,7 +1912,6 @@
                       "reviewing_memory",
                       "reviewing",
                       "addressing",
-                      "slack_triage",
                       "jira_intake",
                       "triage_signals",
                       "risk_score",
@@ -1947,7 +1933,6 @@
                       "ci_failure_class",
                       "frame_privacy",
                       "eval_judge",
-                      "chat_triage",
                       "code_map",
                       "evidence_format",
                       "size_estimate",
@@ -1966,9 +1951,6 @@
                       "ticket_validity",
                       "ticket_safety",
                       "ticket_assess",
-                      "conversation_assess",
-                      "conversation_relation",
-                      "conversation_reply",
                       "ticket_recommend",
                       "pr_link",
                       "ticket_reply",
@@ -3508,24 +3490,6 @@
               "type": {
                 "type": "string",
                 "enum": [
-                  "slack.items"
-                ]
-              },
-              "snapshot": {
-                "$ref": "#/components/schemas/SlackSnapshot"
-              }
-            },
-            "required": [
-              "type",
-              "snapshot"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
                   "task.shipped"
                 ]
               },
@@ -3849,24 +3813,6 @@
               "type": {
                 "type": "string",
                 "enum": [
-                  "slack.changed"
-                ]
-              },
-              "workspace": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "type",
-              "workspace"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
                   "settings.changed"
                 ]
               },
@@ -4140,41 +4086,6 @@
                     "kind": {
                       "type": "string",
                       "enum": [
-                        "slack"
-                      ]
-                    },
-                    "channel": {
-                      "type": "string"
-                    },
-                    "ts": {
-                      "type": "string"
-                    },
-                    "permalink": {
-                      "type": "string"
-                    },
-                    "workspace": {
-                      "type": "string"
-                    },
-                    "safetyReleased": {
-                      "type": "boolean"
-                    },
-                    "untrustedOrigin": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "channel",
-                    "ts",
-                    "permalink"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
                         "jira"
                       ]
                     },
@@ -4211,36 +4122,6 @@
                     "key",
                     "url",
                     "issueType"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "notch"
-                      ]
-                    },
-                    "ref": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "jiraKey": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "ref",
-                    "id"
                   ]
                 },
                 {
@@ -4356,7 +4237,6 @@
               "null"
             ],
             "enum": [
-              "conversation",
               "tickets",
               "backlog",
               "manual",
@@ -4614,41 +4494,6 @@
                           "kind": {
                             "type": "string",
                             "enum": [
-                              "slack"
-                            ]
-                          },
-                          "channel": {
-                            "type": "string"
-                          },
-                          "ts": {
-                            "type": "string"
-                          },
-                          "permalink": {
-                            "type": "string"
-                          },
-                          "workspace": {
-                            "type": "string"
-                          },
-                          "safetyReleased": {
-                            "type": "boolean"
-                          },
-                          "untrustedOrigin": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "channel",
-                          "ts",
-                          "permalink"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "enum": [
                               "jira"
                             ]
                           },
@@ -4685,36 +4530,6 @@
                           "key",
                           "url",
                           "issueType"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "notch"
-                            ]
-                          },
-                          "ref": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "id": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "jiraKey": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "ref",
-                          "id"
                         ]
                       },
                       {
@@ -5036,41 +4851,6 @@
                     "kind": {
                       "type": "string",
                       "enum": [
-                        "slack"
-                      ]
-                    },
-                    "channel": {
-                      "type": "string"
-                    },
-                    "ts": {
-                      "type": "string"
-                    },
-                    "permalink": {
-                      "type": "string"
-                    },
-                    "workspace": {
-                      "type": "string"
-                    },
-                    "safetyReleased": {
-                      "type": "boolean"
-                    },
-                    "untrustedOrigin": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "channel",
-                    "ts",
-                    "permalink"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
                         "jira"
                       ]
                     },
@@ -5107,36 +4887,6 @@
                     "key",
                     "url",
                     "issueType"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "notch"
-                      ]
-                    },
-                    "ref": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "jiraKey": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "ref",
-                    "id"
                   ]
                 },
                 {
@@ -5728,41 +5478,6 @@
                   "kind": {
                     "type": "string",
                     "enum": [
-                      "slack"
-                    ]
-                  },
-                  "channel": {
-                    "type": "string"
-                  },
-                  "ts": {
-                    "type": "string"
-                  },
-                  "permalink": {
-                    "type": "string"
-                  },
-                  "workspace": {
-                    "type": "string"
-                  },
-                  "safetyReleased": {
-                    "type": "boolean"
-                  },
-                  "untrustedOrigin": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "kind",
-                  "channel",
-                  "ts",
-                  "permalink"
-                ]
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
                       "jira"
                     ]
                   },
@@ -5799,36 +5514,6 @@
                   "key",
                   "url",
                   "issueType"
-                ]
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "notch"
-                    ]
-                  },
-                  "ref": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "id": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "jiraKey": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "kind",
-                  "ref",
-                  "id"
                 ]
               },
               {
@@ -6306,19 +5991,6 @@
                   "jev"
                 ]
               },
-              "slack_triage": {
-                "type": "string",
-                "enum": [
-                  "claude:opus",
-                  "claude:sonnet",
-                  "claude:haiku",
-                  "codex:sol",
-                  "codex:luna",
-                  "openai:sol",
-                  "openai:luna",
-                  "jev"
-                ]
-              },
               "jira_intake": {
                 "type": "string",
                 "enum": [
@@ -6592,19 +6264,6 @@
                   "jev"
                 ]
               },
-              "chat_triage": {
-                "type": "string",
-                "enum": [
-                  "claude:opus",
-                  "claude:sonnet",
-                  "claude:haiku",
-                  "codex:sol",
-                  "codex:luna",
-                  "openai:sol",
-                  "openai:luna",
-                  "jev"
-                ]
-              },
               "code_map": {
                 "type": "string",
                 "enum": [
@@ -6827,45 +6486,6 @@
                 ]
               },
               "ticket_assess": {
-                "type": "string",
-                "enum": [
-                  "claude:opus",
-                  "claude:sonnet",
-                  "claude:haiku",
-                  "codex:sol",
-                  "codex:luna",
-                  "openai:sol",
-                  "openai:luna",
-                  "jev"
-                ]
-              },
-              "conversation_assess": {
-                "type": "string",
-                "enum": [
-                  "claude:opus",
-                  "claude:sonnet",
-                  "claude:haiku",
-                  "codex:sol",
-                  "codex:luna",
-                  "openai:sol",
-                  "openai:luna",
-                  "jev"
-                ]
-              },
-              "conversation_relation": {
-                "type": "string",
-                "enum": [
-                  "claude:opus",
-                  "claude:sonnet",
-                  "claude:haiku",
-                  "codex:sol",
-                  "codex:luna",
-                  "openai:sol",
-                  "openai:luna",
-                  "jev"
-                ]
-              },
-              "conversation_reply": {
                 "type": "string",
                 "enum": [
                   "claude:opus",
@@ -9914,1143 +9534,6 @@
           "at"
         ]
       },
-      "SlackSnapshot": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SlackItem"
-            }
-          },
-          "watches": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SlackWatch"
-            }
-          },
-          "me": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SlackUser"
-              },
-              {
-                "type": [
-                  "object",
-                  "null"
-                ]
-              }
-            ]
-          },
-          "polledAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "socket": {
-            "type": "string",
-            "enum": [
-              "connected",
-              "disconnected",
-              "off"
-            ],
-            "description": "The Socket Mode websocket: `off` without an app token"
-          },
-          "sla": {
-            "type": "object",
-            "properties": {
-              "P0": {
-                "type": "number"
-              },
-              "P1": {
-                "type": "number"
-              },
-              "P2": {
-                "type": "number"
-              },
-              "P3": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "P0",
-              "P1",
-              "P2",
-              "P3"
-            ],
-            "description": "The reply SLA in effect, seconds by priority"
-          },
-          "quiet": {
-            "type": "boolean"
-          },
-          "scope": {
-            "type": "string",
-            "enum": [
-              "opted_in",
-              "all"
-            ]
-          },
-          "optedIn": {
-            "type": "number"
-          },
-          "workspaces": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SlackWorkspace"
-            }
-          }
-        },
-        "required": [
-          "items",
-          "watches",
-          "me",
-          "polledAt",
-          "error",
-          "socket",
-          "sla",
-          "quiet"
-        ]
-      },
-      "SlackItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "`<team id>:<channel id>:<message ts>`; for a collapsed thread, the parent's"
-          },
-          "workspace": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The workspace (team id); null on a row from before several workspaces"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "mention",
-              "dm",
-              "thread_reply",
-              "reaction",
-              "watch",
-              "automated"
-            ]
-          },
-          "channel": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "channel",
-                  "group",
-                  "dm",
-                  "mpim"
-                ]
-              },
-              "external": {
-                "type": "boolean",
-                "description": "Another organization is in it; absent where Slack did not say"
-              },
-              "members": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name"
-                  ]
-                },
-                "description": "Who is in a group DM, at most twenty; absent where Slack did not say, and elsewhere"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "kind"
-            ]
-          },
-          "author": {
-            "$ref": "#/components/schemas/SlackUser"
-          },
-          "text": {
-            "type": "string"
-          },
-          "threadTs": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "context": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "ts": {
-                  "type": "string"
-                },
-                "user": {
-                  "$ref": "#/components/schemas/SlackUser"
-                },
-                "text": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "ts",
-                "user",
-                "text"
-              ]
-            }
-          },
-          "permalink": {
-            "type": "string"
-          },
-          "ts": {
-            "type": "string"
-          },
-          "matched": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Why it is in your inbox: `me`, `usergroup:S…`, `broadcast:here`, `keyword:…`, `channel:C…`, `dm`, `thread`, `reaction`"
-          },
-          "count": {
-            "type": "number"
-          },
-          "replies": {
-            "type": "number"
-          },
-          "youReplied": {
-            "type": "boolean"
-          },
-          "seenAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "doneAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "snoozedUntil": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "reopenedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "dueAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "overdue": {
-            "type": "boolean"
-          },
-          "triage": {
-            "$ref": "#/components/schemas/SlackTriage"
-          },
-          "split": {
-            "type": "string",
-            "enum": [
-              "needs_reply",
-              "waiting_on_them",
-              "decide",
-              "fyi",
-              "snoozed",
-              "done"
-            ]
-          },
-          "linked": {
-            "type": "object",
-            "properties": {
-              "pr": {
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "repo": {
-                    "type": "string"
-                  },
-                  "number": {
-                    "type": "number"
-                  },
-                  "split": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "repo",
-                  "number",
-                  "split"
-                ]
-              },
-              "taskId": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "pr",
-              "taskId"
-            ]
-          },
-          "vip": {
-            "type": "boolean",
-            "description": "The author is one of the VIPs, of all workspaces or of this one"
-          },
-          "actions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SlackAction"
-            },
-            "description": "What a person may do with the item now; `allowed` is true exactly when `reason` is null"
-          },
-          "draft": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "reply",
-                  "questions",
-                  "shipped",
-                  "status"
-                ]
-              },
-              "text": {
-                "type": "string"
-              },
-              "hash": {
-                "type": "string"
-              },
-              "expiresAt": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "kind",
-              "text",
-              "expiresAt"
-            ]
-          },
-          "conversation": {
-            "$ref": "#/components/schemas/Conversation"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "channel",
-          "author",
-          "text",
-          "threadTs",
-          "context",
-          "permalink",
-          "ts",
-          "matched",
-          "count",
-          "replies",
-          "youReplied",
-          "seenAt",
-          "doneAt",
-          "snoozedUntil",
-          "reopenedAt",
-          "dueAt",
-          "overdue",
-          "triage",
-          "split",
-          "linked"
-        ]
-      },
-      "SlackUser": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "isBot": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "isBot"
-        ]
-      },
-      "SlackTriage": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "priority": {
-            "type": "string",
-            "enum": [
-              "P0",
-              "P1",
-              "P2",
-              "P3"
-            ]
-          },
-          "category": {
-            "type": "string",
-            "enum": [
-              "blocker",
-              "decision",
-              "question",
-              "request",
-              "fyi",
-              "social",
-              "automated",
-              "compliance_request"
-            ]
-          },
-          "expectsReply": {
-            "type": "boolean"
-          },
-          "summary": {
-            "type": "string"
-          },
-          "why": {
-            "type": "string"
-          },
-          "draft": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "refs": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "pr",
-                    "issue",
-                    "jira",
-                    "url"
-                  ]
-                },
-                "ref": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "kind",
-                "ref"
-              ]
-            }
-          },
-          "deadline": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "by": {
-            "type": "string",
-            "enum": [
-              "model",
-              "rules"
-            ]
-          },
-          "triagedAt": {
-            "type": "string"
-          },
-          "overridden": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "priority",
-          "category",
-          "expectsReply",
-          "summary",
-          "why",
-          "draft",
-          "refs",
-          "deadline",
-          "by",
-          "triagedAt",
-          "overridden"
-        ]
-      },
-      "SlackAction": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "enum": [
-              "reply",
-              "nudge",
-              "done",
-              "reopen",
-              "snooze",
-              "unsnooze",
-              "undo",
-              "task",
-              "priority",
-              "kind",
-              "relation"
-            ]
-          },
-          "allowed": {
-            "type": "boolean"
-          },
-          "reason": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "confirm": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "allowed",
-          "reason",
-          "confirm"
-        ]
-      },
-      "Conversation": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "history": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CanonicalMessage"
-            }
-          },
-          "participants": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SlackUser"
-            }
-          },
-          "private": {
-            "type": "boolean"
-          },
-          "repo": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "classification": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "kind": {
-                "type": "string"
-              },
-              "confidence": {
-                "type": "number"
-              },
-              "by": {
-                "type": "string",
-                "enum": [
-                  "model",
-                  "person"
-                ]
-              },
-              "at": {
-                "type": "string"
-              },
-              "records": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string"
-                }
-              },
-              "verdict": {
-                "type": "string",
-                "enum": [
-                  "ok",
-                  "ask"
-                ]
-              },
-              "priority": {
-                "type": "string"
-              },
-              "total": {
-                "type": "number"
-              },
-              "knockOut": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "scores": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "object",
-                  "properties": {
-                    "score": {
-                      "type": "number"
-                    },
-                    "confidence": {
-                      "type": "number"
-                    }
-                  },
-                  "required": [
-                    "score",
-                    "confidence"
-                  ]
-                }
-              }
-            },
-            "required": [
-              "kind",
-              "confidence",
-              "by",
-              "at",
-              "records"
-            ]
-          },
-          "relation": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "related_to_in_progress",
-                  "related_to_backlog",
-                  "new_candidate",
-                  "none",
-                  "ask"
-                ]
-              },
-              "target": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "confidence": {
-                "type": "number"
-              },
-              "by": {
-                "type": "string",
-                "enum": [
-                  "model",
-                  "person"
-                ]
-              },
-              "at": {
-                "type": "string"
-              },
-              "record": {
-                "type": "string"
-              },
-              "otherSource": {
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "jira",
-                      "github"
-                    ]
-                  },
-                  "key": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "kind",
-                  "key"
-                ]
-              },
-              "applied": {
-                "type": "object",
-                "properties": {
-                  "at": {
-                    "type": "string"
-                  },
-                  "bumped": {
-                    "type": "boolean"
-                  },
-                  "backlog": {
-                    "type": "string"
-                  },
-                  "held": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "at",
-                  "bumped"
-                ]
-              }
-            },
-            "required": [
-              "type",
-              "target",
-              "confidence",
-              "by",
-              "at"
-            ]
-          },
-          "shortlist": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "slot": {
-                  "type": "number"
-                },
-                "id": {
-                  "type": "string"
-                },
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "open",
-                    "closed",
-                    "backlog"
-                  ]
-                },
-                "otherSource": {
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "jira",
-                        "github"
-                      ]
-                    },
-                    "key": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "key"
-                  ]
-                },
-                "title": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slot",
-                "id",
-                "kind",
-                "otherSource"
-              ]
-            }
-          },
-          "redactions": {
-            "type": "number"
-          },
-          "pii": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "email",
-                "phone"
-              ]
-            }
-          }
-        },
-        "required": [
-          "history",
-          "participants",
-          "private",
-          "repo",
-          "classification",
-          "relation",
-          "redactions",
-          "pii"
-        ]
-      },
-      "CanonicalMessage": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "threadId": {
-            "type": "string"
-          },
-          "platform": {
-            "type": "string",
-            "enum": [
-              "slack"
-            ]
-          },
-          "channel": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "channel",
-                  "group",
-                  "dm",
-                  "mpim"
-                ]
-              },
-              "external": {
-                "type": "boolean",
-                "description": "Another organization is in it; absent where Slack did not say"
-              },
-              "members": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name"
-                  ]
-                },
-                "description": "Who is in a group DM, at most twenty; absent where Slack did not say, and elsewhere"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "kind"
-            ]
-          },
-          "author": {
-            "$ref": "#/components/schemas/SlackUser"
-          },
-          "text": {
-            "type": "string"
-          },
-          "attachments": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "kind": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "name",
-                "kind"
-              ]
-            }
-          },
-          "mentions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "permalink": {
-            "type": "string"
-          },
-          "ts": {
-            "type": "string"
-          },
-          "editedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "deleted": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "threadId",
-          "platform",
-          "channel",
-          "author",
-          "text",
-          "attachments",
-          "mentions",
-          "permalink",
-          "ts",
-          "editedAt",
-          "deleted"
-        ]
-      },
-      "SlackWatch": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspace": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The workspace (team id); null on a row from before several workspaces"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "usergroup",
-              "broadcast",
-              "keyword",
-              "channel"
-            ]
-          },
-          "value": {
-            "type": "string",
-            "description": "The usergroup id (`S…`), the broadcast (`here` | `channel` | `everyone`), the keyword, or the channel id"
-          },
-          "label": {
-            "type": "string",
-            "example": "@platform-team"
-          },
-          "channels": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Channel ids a keyword is limited to; empty means everywhere"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "builtin": {
-            "type": "boolean",
-            "description": "The three broadcasts ship on and cannot be deleted, only switched off"
-          },
-          "priority": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "P0",
-              "P1",
-              "P2",
-              "P3",
-              null
-            ],
-            "description": "A floor for triage: an item matching this watch is at least this priority"
-          },
-          "createdAt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "value",
-          "label",
-          "channels",
-          "enabled",
-          "builtin",
-          "priority",
-          "createdAt"
-        ]
-      },
-      "SlackWorkspace": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The team id; null while the credential has no identity yet"
-          },
-          "name": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "credential": {
-            "type": "string",
-            "description": "The id of the credential that reads it"
-          },
-          "me": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SlackUser"
-              },
-              {
-                "type": [
-                  "object",
-                  "null"
-                ]
-              }
-            ]
-          },
-          "polledAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "error": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "This workspace's own error; the others go on"
-          },
-          "backoffUntil": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "socket": {
-            "type": "string",
-            "enum": [
-              "connected",
-              "disconnected",
-              "off"
-            ]
-          },
-          "quiet": {
-            "type": "boolean"
-          },
-          "sla": {
-            "type": "object",
-            "properties": {
-              "P0": {
-                "type": "number"
-              },
-              "P1": {
-                "type": "number"
-              },
-              "P2": {
-                "type": "number"
-              },
-              "P3": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "P0",
-              "P1",
-              "P2",
-              "P3"
-            ]
-          },
-          "scope": {
-            "type": "string",
-            "enum": [
-              "opted_in",
-              "all"
-            ]
-          },
-          "optedIn": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "credential",
-          "me",
-          "polledAt",
-          "error",
-          "backoffUntil",
-          "socket",
-          "quiet",
-          "sla",
-          "scope",
-          "optedIn"
-        ]
-      },
       "TaskShipped": {
         "type": "object",
         "properties": {
@@ -11359,7 +9842,6 @@
                     "reviewing_memory",
                     "reviewing",
                     "addressing",
-                    "slack_triage",
                     "jira_intake",
                     "triage_signals",
                     "risk_score",
@@ -11381,7 +9863,6 @@
                     "ci_failure_class",
                     "frame_privacy",
                     "eval_judge",
-                    "chat_triage",
                     "code_map",
                     "evidence_format",
                     "size_estimate",
@@ -11400,9 +9881,6 @@
                     "ticket_validity",
                     "ticket_safety",
                     "ticket_assess",
-                    "conversation_assess",
-                    "conversation_relation",
-                    "conversation_reply",
                     "ticket_recommend",
                     "pr_link",
                     "ticket_reply",
@@ -11478,7 +9956,6 @@
               "reviewing_memory",
               "reviewing",
               "addressing",
-              "slack_triage",
               "jira_intake",
               "triage_signals",
               "risk_score",
@@ -11500,7 +9977,6 @@
               "ci_failure_class",
               "frame_privacy",
               "eval_judge",
-              "chat_triage",
               "code_map",
               "evidence_format",
               "size_estimate",
@@ -11519,9 +9995,6 @@
               "ticket_validity",
               "ticket_safety",
               "ticket_assess",
-              "conversation_assess",
-              "conversation_relation",
-              "conversation_reply",
               "ticket_recommend",
               "pr_link",
               "ticket_reply",
@@ -14871,7 +13344,6 @@
               "reviewing_memory",
               "reviewing",
               "addressing",
-              "slack_triage",
               "jira_intake",
               "triage_signals",
               "risk_score",
@@ -14893,7 +13365,6 @@
               "ci_failure_class",
               "frame_privacy",
               "eval_judge",
-              "chat_triage",
               "code_map",
               "evidence_format",
               "size_estimate",
@@ -14912,9 +13383,6 @@
               "ticket_validity",
               "ticket_safety",
               "ticket_assess",
-              "conversation_assess",
-              "conversation_relation",
-              "conversation_reply",
               "ticket_recommend",
               "pr_link",
               "ticket_reply",
@@ -15731,41 +14199,6 @@
                     "kind": {
                       "type": "string",
                       "enum": [
-                        "slack"
-                      ]
-                    },
-                    "channel": {
-                      "type": "string"
-                    },
-                    "ts": {
-                      "type": "string"
-                    },
-                    "permalink": {
-                      "type": "string"
-                    },
-                    "workspace": {
-                      "type": "string"
-                    },
-                    "safetyReleased": {
-                      "type": "boolean"
-                    },
-                    "untrustedOrigin": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "channel",
-                    "ts",
-                    "permalink"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
                         "jira"
                       ]
                     },
@@ -15802,36 +14235,6 @@
                     "key",
                     "url",
                     "issueType"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "notch"
-                      ]
-                    },
-                    "ref": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "jiraKey": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "ref",
-                    "id"
                   ]
                 },
                 {
@@ -16131,7 +14534,6 @@
             "enum": [
               "datadog",
               "sentry",
-              "slack",
               "jira"
             ]
           },
@@ -16460,57 +14862,6 @@
                     "kind",
                     "repo",
                     "path"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "slack_thread"
-                      ]
-                    },
-                    "channel": {
-                      "type": "string",
-                      "pattern": "^[CDG][A-Z0-9]{2,}$"
-                    },
-                    "ts": {
-                      "type": "string",
-                      "pattern": "^\\d+\\.\\d+$"
-                    },
-                    "workspace": {
-                      "type": "string",
-                      "pattern": "^[TE][A-Z0-9]{2,}$"
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "channel",
-                    "ts"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "slack_channel"
-                      ]
-                    },
-                    "channel": {
-                      "type": "string",
-                      "pattern": "^[CDG][A-Z0-9]{2,}$"
-                    },
-                    "workspace": {
-                      "type": "string",
-                      "pattern": "^[TE][A-Z0-9]{2,}$"
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "channel"
                   ]
                 },
                 {
@@ -17762,602 +16113,6 @@
           "body"
         ]
       },
-      "SlackWorkspaces": {
-        "type": "object",
-        "properties": {
-          "workspaces": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SlackWorkspace"
-            }
-          }
-        },
-        "required": [
-          "workspaces"
-        ]
-      },
-      "SlackThread": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspace": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "channel": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "channel",
-                  "group",
-                  "dm",
-                  "mpim"
-                ]
-              },
-              "external": {
-                "type": "boolean",
-                "description": "Another organization is in it; absent where Slack did not say"
-              },
-              "members": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name"
-                  ]
-                },
-                "description": "Who is in a group DM, at most twenty; absent where Slack did not say, and elsewhere"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "kind"
-            ]
-          },
-          "threadTs": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "messages": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "ts": {
-                  "type": "string"
-                },
-                "at": {
-                  "type": "string"
-                },
-                "author": {
-                  "$ref": "#/components/schemas/SlackUser"
-                },
-                "text": {
-                  "type": "string"
-                },
-                "runs": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SlackRun"
-                  },
-                  "description": "The same text with its formatting, in order; one plain run for a message that held a secret, or that is shown as it was stored"
-                },
-                "files": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "kind": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "name",
-                      "kind"
-                    ]
-                  }
-                },
-                "editedAt": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "mine": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "ts",
-                "at",
-                "author",
-                "text",
-                "runs",
-                "files",
-                "editedAt",
-                "mine"
-              ]
-            }
-          },
-          "truncated": {
-            "type": "boolean"
-          },
-          "error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "workspace",
-          "channel",
-          "threadTs",
-          "messages",
-          "truncated",
-          "error"
-        ]
-      },
-      "SlackRun": {
-        "type": "object",
-        "properties": {
-          "text": {
-            "type": "string"
-          },
-          "style": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "bold",
-                "italic",
-                "strike",
-                "code",
-                "pre",
-                "quote"
-              ]
-            }
-          },
-          "link": {
-            "type": "string",
-            "description": "http, https or mailto"
-          },
-          "user": {
-            "type": "string"
-          },
-          "channel": {
-            "type": "string"
-          },
-          "usergroup": {
-            "type": "string"
-          },
-          "broadcast": {
-            "type": "string",
-            "enum": [
-              "here",
-              "channel",
-              "everyone"
-            ]
-          }
-        },
-        "required": [
-          "text"
-        ]
-      },
-      "SlackMetrics": {
-        "type": "object",
-        "properties": {
-          "since": {
-            "type": "string"
-          },
-          "items": {
-            "type": "object",
-            "properties": {
-              "P0": {
-                "type": "number"
-              },
-              "P1": {
-                "type": "number"
-              },
-              "P2": {
-                "type": "number"
-              },
-              "P3": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "P0",
-              "P1",
-              "P2",
-              "P3"
-            ]
-          },
-          "replied": {
-            "type": "object",
-            "properties": {
-              "P0": {
-                "type": "number"
-              },
-              "P1": {
-                "type": "number"
-              },
-              "P2": {
-                "type": "number"
-              },
-              "P3": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "P0",
-              "P1",
-              "P2",
-              "P3"
-            ]
-          },
-          "withinHour": {
-            "type": "number"
-          },
-          "withinSla": {
-            "type": "object",
-            "properties": {
-              "P0": {
-                "type": "number"
-              },
-              "P1": {
-                "type": "number"
-              },
-              "P2": {
-                "type": "number"
-              },
-              "P3": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "P0",
-              "P1",
-              "P2",
-              "P3"
-            ]
-          },
-          "sla": {
-            "type": "object",
-            "properties": {
-              "P0": {
-                "type": "number"
-              },
-              "P1": {
-                "type": "number"
-              },
-              "P2": {
-                "type": "number"
-              },
-              "P3": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "P0",
-              "P1",
-              "P2",
-              "P3"
-            ]
-          },
-          "timeToReply": {
-            "type": "object",
-            "properties": {
-              "P0": {
-                "type": "object",
-                "properties": {
-                  "median": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  },
-                  "p90": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "median",
-                  "p90"
-                ]
-              },
-              "P1": {
-                "type": "object",
-                "properties": {
-                  "median": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  },
-                  "p90": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "median",
-                  "p90"
-                ]
-              },
-              "P2": {
-                "type": "object",
-                "properties": {
-                  "median": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  },
-                  "p90": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "median",
-                  "p90"
-                ]
-              },
-              "P3": {
-                "type": "object",
-                "properties": {
-                  "median": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  },
-                  "p90": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "median",
-                  "p90"
-                ]
-              }
-            },
-            "required": [
-              "P0",
-              "P1",
-              "P2",
-              "P3"
-            ]
-          },
-          "byDay": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "day": {
-                  "type": "string"
-                },
-                "items": {
-                  "type": "number"
-                },
-                "replied": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "day",
-                "items",
-                "replied"
-              ]
-            }
-          }
-        },
-        "required": [
-          "since",
-          "items",
-          "replied",
-          "withinHour",
-          "withinSla",
-          "sla",
-          "timeToReply",
-          "byDay"
-        ]
-      },
-      "SlackTriageRuns": {
-        "type": "object",
-        "properties": {
-          "since": {
-            "type": "string"
-          },
-          "runs": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "startedAt": {
-                  "type": "string"
-                },
-                "endedAt": {
-                  "type": "string"
-                },
-                "items": {
-                  "type": "number"
-                },
-                "model": {
-                  "type": "string"
-                },
-                "engine": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "enum": [
-                    "claude:opus",
-                    "claude:sonnet",
-                    "claude:haiku",
-                    "codex:sol",
-                    "codex:luna",
-                    "openai:sol",
-                    "openai:luna",
-                    "jev",
-                    null
-                  ]
-                },
-                "runtime": {
-                  "type": "string"
-                },
-                "modelId": {
-                  "type": "string"
-                },
-                "sdkVersion": {
-                  "type": "string"
-                },
-                "fingerprint": {
-                  "type": "string"
-                },
-                "turns": {
-                  "type": "number"
-                },
-                "costUsd": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
-                },
-                "ok": {
-                  "type": "boolean"
-                },
-                "error": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "id",
-                "startedAt",
-                "endedAt",
-                "items",
-                "model",
-                "turns",
-                "costUsd",
-                "ok",
-                "error"
-              ]
-            }
-          },
-          "items": {
-            "type": "number"
-          },
-          "costUsd": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "since",
-          "runs",
-          "items",
-          "costUsd"
-        ]
-      },
-      "Usergroup": {
-        "type": "object",
-        "properties": {
-          "workspace": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "handle": {
-            "type": "string",
-            "description": "Without the `@`"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "handle",
-          "name"
-        ]
-      },
-      "SlackChannel": {
-        "type": "object",
-        "properties": {
-          "workspace": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "channel",
-              "group",
-              "dm",
-              "mpim"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind"
-        ]
-      },
       "JiraStatus": {
         "type": "object",
         "properties": {
@@ -18560,12 +16315,6 @@
                     "type": "string"
                   }
                 },
-                "workspaces": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
                 "accounts": {
                   "type": "array",
                   "items": {
@@ -18595,8 +16344,7 @@
             "type": "string",
             "enum": [
               "github",
-              "jira",
-              "slack"
+              "jira"
             ]
           },
           "set": {
@@ -18667,34 +16415,10 @@
                 "additionalProperties": false
               },
               {
-                "type": "object",
-                "properties": {
-                  "teamId": {
-                    "type": "string"
-                  },
-                  "teamName": {
-                    "type": "string"
-                  },
-                  "userId": {
-                    "type": "string"
-                  },
-                  "userName": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "teamId",
-                  "teamName",
-                  "userId",
-                  "userName"
-                ],
-                "additionalProperties": false
-              },
-              {
                 "type": "null"
               }
             ],
-            "description": "GitHub `{ id, login }`, Jira `{ site, accountId, displayName, timeZone }`, Slack `{ teamId, teamName, userId, userName }`; null until a test or a first call fills it"
+            "description": "GitHub `{ id, login }`, Jira `{ site, accountId, displayName, timeZone }`; null until a test or a first call fills it"
           },
           "scopes": {
             "type": [
@@ -18806,30 +16530,6 @@
                       "timeZone"
                     ],
                     "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "teamId": {
-                        "type": "string"
-                      },
-                      "teamName": {
-                        "type": "string"
-                      },
-                      "userId": {
-                        "type": "string"
-                      },
-                      "userName": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "teamId",
-                      "teamName",
-                      "userId",
-                      "userName"
-                    ],
-                    "additionalProperties": false
                   }
                 ]
               },
@@ -18896,7 +16596,6 @@
             "enum": [
               "github",
               "jira",
-              "slack",
               "tickets",
               "planner",
               "budgets",
@@ -20037,12 +17736,6 @@
               "stale": {
                 "type": "integer"
               },
-              "reply": {
-                "type": "integer"
-              },
-              "decide": {
-                "type": "integer"
-              },
               "pr": {
                 "type": "integer"
               },
@@ -20056,8 +17749,6 @@
               "review",
               "failed",
               "stale",
-              "reply",
-              "decide",
               "pr",
               "machine"
             ]
@@ -20083,7 +17774,6 @@
             "enum": [
               "ticket",
               "pr",
-              "slack",
               "ticket_draft",
               "compliance_draft",
               "base",
@@ -20105,8 +17795,6 @@
               "review",
               "failed",
               "stale",
-              "reply",
-              "decide",
               "pr",
               "machine"
             ]
@@ -20332,8 +18020,7 @@
               "gate_overdue",
               "stage_overdue",
               "jira_moved",
-              "pr",
-              "slack"
+              "pr"
             ]
           },
           "ref": {
@@ -20343,8 +18030,7 @@
                 "type": "string",
                 "enum": [
                   "task",
-                  "pr",
-                  "slack"
+                  "pr"
                 ]
               },
               "id": {
@@ -20652,24 +18338,6 @@
               "masked"
             ]
           },
-          "slack": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "d7": {
-                "$ref": "#/components/schemas/SlackMetrics"
-              },
-              "d30": {
-                "$ref": "#/components/schemas/SlackMetrics"
-              }
-            },
-            "required": [
-              "d7",
-              "d30"
-            ]
-          },
           "errors": {
             "type": "array",
             "items": {
@@ -20682,8 +18350,7 @@
                     "metrics",
                     "engines",
                     "repos",
-                    "economy",
-                    "slack"
+                    "economy"
                   ]
                 },
                 "message": {
@@ -20710,7 +18377,6 @@
           "engines",
           "repos",
           "economy",
-          "slack",
           "errors"
         ]
       },
@@ -23831,7 +21497,6 @@
                       "reviewing_memory",
                       "reviewing",
                       "addressing",
-                      "slack_triage",
                       "jira_intake",
                       "triage_signals",
                       "risk_score",
@@ -23853,7 +21518,6 @@
                       "ci_failure_class",
                       "frame_privacy",
                       "eval_judge",
-                      "chat_triage",
                       "code_map",
                       "evidence_format",
                       "size_estimate",
@@ -23872,9 +21536,6 @@
                       "ticket_validity",
                       "ticket_safety",
                       "ticket_assess",
-                      "conversation_assess",
-                      "conversation_relation",
-                      "conversation_reply",
                       "ticket_recommend",
                       "pr_link",
                       "ticket_reply",
@@ -25178,7 +22839,7 @@
           "Events"
         ],
         "summary": "Live updates over Server-Sent Events",
-        "description": "A `text/event-stream`. Each event's `event:` is the message type and its `data:` the message as JSON (`StreamMessage`): `task.updated` (task, seq), `task.deleted` (id, seq), `task.event`, `task.metrics`, `task.shipped`, `budget.alert`, `github.prs`, `github.prs.all`, `slack.items`; `entity.updated` and `entity.deleted` (planner entities, on the tasks' cursor), `run.started`, `run.ended`, and the `*.changed` invalidations (live only). `reset` (seq, reason) comes before `ready` in place of the replay when `since` is older than what was pruned or ahead of the sequence: read everything again and go on from its `seq`. `ready` (data `{}`) follows the replay, and `ping` (data `{}`) every 15 seconds keeps the connection alive. `since` replays the task changes past that sequence number first, `source` keeps one source's tasks, `names` keeps the cards' diagram events of those names, `areas` keeps the messages of those areas.",
+        "description": "A `text/event-stream`. Each event's `event:` is the message type and its `data:` the message as JSON (`StreamMessage`): `task.updated` (task, seq), `task.deleted` (id, seq), `task.event`, `task.metrics`, `task.shipped`, `budget.alert`, `github.prs`, `github.prs.all`; `entity.updated` and `entity.deleted` (planner entities, on the tasks' cursor), `run.started`, `run.ended`, and the `*.changed` invalidations (live only). `reset` (seq, reason) comes before `ready` in place of the replay when `since` is older than what was pruned or ahead of the sequence: read everything again and go on from its `seq`. `ready` (data `{}`) follows the replay, and `ping` (data `{}`) every 15 seconds keeps the connection alive. `since` replays the task changes past that sequence number first, `source` keeps one source's tasks, `names` keeps the cards' diagram events of those names, `areas` keeps the messages of those areas.",
         "parameters": [
           {
             "schema": {
@@ -25204,11 +22865,11 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated areas to keep, of tasks, runs, planner, metrics, budgets, github, slack, jira, inbox, notices, floor, backlog, tickets, compliance, economy, repos, settings, credentials, jobs, projects; `reset`, `ready` and `ping` always pass",
+              "description": "Comma-separated areas to keep, of tasks, runs, planner, metrics, budgets, github, jira, inbox, notices, floor, backlog, tickets, compliance, economy, repos, settings, credentials, jobs, projects; `reset`, `ready` and `ping` always pass",
               "example": "tasks,runs,planner"
             },
             "required": false,
-            "description": "Comma-separated areas to keep, of tasks, runs, planner, metrics, budgets, github, slack, jira, inbox, notices, floor, backlog, tickets, compliance, economy, repos, settings, credentials, jobs, projects; `reset`, `ready` and `ping` always pass",
+            "description": "Comma-separated areas to keep, of tasks, runs, planner, metrics, budgets, github, jira, inbox, notices, floor, backlog, tickets, compliance, economy, repos, settings, credentials, jobs, projects; `reset`, `ready` and `ping` always pass",
             "name": "areas",
             "in": "query"
           },
@@ -26501,71 +24162,6 @@
                         }
                       },
                       "addressing": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "engine": {
-                              "type": "string",
-                              "enum": [
-                                "claude:opus",
-                                "claude:sonnet",
-                                "claude:haiku",
-                                "codex:sol",
-                                "codex:luna",
-                                "openai:sol",
-                                "openai:luna",
-                                "jev"
-                              ]
-                            },
-                            "effort": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "enum": [
-                                "low",
-                                "medium",
-                                "high",
-                                null
-                              ]
-                            },
-                            "n": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "quality": {
-                              "type": "number",
-                              "minimum": 0,
-                              "maximum": 1
-                            },
-                            "costPerCase": {
-                              "type": "number",
-                              "minimum": 0
-                            },
-                            "at": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "model": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "minLength": 1
-                            }
-                          },
-                          "required": [
-                            "engine",
-                            "effort",
-                            "n",
-                            "quality",
-                            "costPerCase",
-                            "at"
-                          ]
-                        }
-                      },
-                      "slack_triage": {
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -27995,71 +25591,6 @@
                           ]
                         }
                       },
-                      "chat_triage": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "engine": {
-                              "type": "string",
-                              "enum": [
-                                "claude:opus",
-                                "claude:sonnet",
-                                "claude:haiku",
-                                "codex:sol",
-                                "codex:luna",
-                                "openai:sol",
-                                "openai:luna",
-                                "jev"
-                              ]
-                            },
-                            "effort": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "enum": [
-                                "low",
-                                "medium",
-                                "high",
-                                null
-                              ]
-                            },
-                            "n": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "quality": {
-                              "type": "number",
-                              "minimum": 0,
-                              "maximum": 1
-                            },
-                            "costPerCase": {
-                              "type": "number",
-                              "minimum": 0
-                            },
-                            "at": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "model": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "minLength": 1
-                            }
-                          },
-                          "required": [
-                            "engine",
-                            "effort",
-                            "n",
-                            "quality",
-                            "costPerCase",
-                            "at"
-                          ]
-                        }
-                      },
                       "code_map": {
                         "type": "array",
                         "items": {
@@ -29166,201 +26697,6 @@
                         }
                       },
                       "ticket_assess": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "engine": {
-                              "type": "string",
-                              "enum": [
-                                "claude:opus",
-                                "claude:sonnet",
-                                "claude:haiku",
-                                "codex:sol",
-                                "codex:luna",
-                                "openai:sol",
-                                "openai:luna",
-                                "jev"
-                              ]
-                            },
-                            "effort": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "enum": [
-                                "low",
-                                "medium",
-                                "high",
-                                null
-                              ]
-                            },
-                            "n": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "quality": {
-                              "type": "number",
-                              "minimum": 0,
-                              "maximum": 1
-                            },
-                            "costPerCase": {
-                              "type": "number",
-                              "minimum": 0
-                            },
-                            "at": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "model": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "minLength": 1
-                            }
-                          },
-                          "required": [
-                            "engine",
-                            "effort",
-                            "n",
-                            "quality",
-                            "costPerCase",
-                            "at"
-                          ]
-                        }
-                      },
-                      "conversation_assess": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "engine": {
-                              "type": "string",
-                              "enum": [
-                                "claude:opus",
-                                "claude:sonnet",
-                                "claude:haiku",
-                                "codex:sol",
-                                "codex:luna",
-                                "openai:sol",
-                                "openai:luna",
-                                "jev"
-                              ]
-                            },
-                            "effort": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "enum": [
-                                "low",
-                                "medium",
-                                "high",
-                                null
-                              ]
-                            },
-                            "n": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "quality": {
-                              "type": "number",
-                              "minimum": 0,
-                              "maximum": 1
-                            },
-                            "costPerCase": {
-                              "type": "number",
-                              "minimum": 0
-                            },
-                            "at": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "model": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "minLength": 1
-                            }
-                          },
-                          "required": [
-                            "engine",
-                            "effort",
-                            "n",
-                            "quality",
-                            "costPerCase",
-                            "at"
-                          ]
-                        }
-                      },
-                      "conversation_relation": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "engine": {
-                              "type": "string",
-                              "enum": [
-                                "claude:opus",
-                                "claude:sonnet",
-                                "claude:haiku",
-                                "codex:sol",
-                                "codex:luna",
-                                "openai:sol",
-                                "openai:luna",
-                                "jev"
-                              ]
-                            },
-                            "effort": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "enum": [
-                                "low",
-                                "medium",
-                                "high",
-                                null
-                              ]
-                            },
-                            "n": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "quality": {
-                              "type": "number",
-                              "minimum": 0,
-                              "maximum": 1
-                            },
-                            "costPerCase": {
-                              "type": "number",
-                              "minimum": 0
-                            },
-                            "at": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "model": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "minLength": 1
-                            }
-                          },
-                          "required": [
-                            "engine",
-                            "effort",
-                            "n",
-                            "quality",
-                            "costPerCase",
-                            "at"
-                          ]
-                        }
-                      },
-                      "conversation_reply": {
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -32410,7 +29746,6 @@
                       "reviewing_memory",
                       "reviewing",
                       "addressing",
-                      "slack_triage",
                       "jira_intake",
                       "triage_signals",
                       "risk_score",
@@ -32432,7 +29767,6 @@
                       "ci_failure_class",
                       "frame_privacy",
                       "eval_judge",
-                      "chat_triage",
                       "code_map",
                       "evidence_format",
                       "size_estimate",
@@ -32451,9 +29785,6 @@
                       "ticket_validity",
                       "ticket_safety",
                       "ticket_assess",
-                      "conversation_assess",
-                      "conversation_relation",
-                      "conversation_reply",
                       "ticket_recommend",
                       "pr_link",
                       "ticket_reply",
@@ -32609,7 +29940,6 @@
                       "reviewing_memory",
                       "reviewing",
                       "addressing",
-                      "slack_triage",
                       "jira_intake",
                       "triage_signals",
                       "risk_score",
@@ -32631,7 +29961,6 @@
                       "ci_failure_class",
                       "frame_privacy",
                       "eval_judge",
-                      "chat_triage",
                       "code_map",
                       "evidence_format",
                       "size_estimate",
@@ -32650,9 +29979,6 @@
                       "ticket_validity",
                       "ticket_safety",
                       "ticket_assess",
-                      "conversation_assess",
-                      "conversation_relation",
-                      "conversation_reply",
                       "ticket_recommend",
                       "pr_link",
                       "ticket_reply",
@@ -33134,41 +30460,6 @@
                           "kind": {
                             "type": "string",
                             "enum": [
-                              "slack"
-                            ]
-                          },
-                          "channel": {
-                            "type": "string"
-                          },
-                          "ts": {
-                            "type": "string"
-                          },
-                          "permalink": {
-                            "type": "string"
-                          },
-                          "workspace": {
-                            "type": "string"
-                          },
-                          "safetyReleased": {
-                            "type": "boolean"
-                          },
-                          "untrustedOrigin": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "channel",
-                          "ts",
-                          "permalink"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "enum": [
                               "jira"
                             ]
                           },
@@ -33205,36 +30496,6 @@
                           "key",
                           "url",
                           "issueType"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "notch"
-                            ]
-                          },
-                          "ref": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "id": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "jiraKey": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "ref",
-                          "id"
                         ]
                       },
                       {
@@ -33459,19 +30720,6 @@
                         ]
                       },
                       "addressing": {
-                        "type": "string",
-                        "enum": [
-                          "claude:opus",
-                          "claude:sonnet",
-                          "claude:haiku",
-                          "codex:sol",
-                          "codex:luna",
-                          "openai:sol",
-                          "openai:luna",
-                          "jev"
-                        ]
-                      },
-                      "slack_triage": {
                         "type": "string",
                         "enum": [
                           "claude:opus",
@@ -33757,19 +31005,6 @@
                           "jev"
                         ]
                       },
-                      "chat_triage": {
-                        "type": "string",
-                        "enum": [
-                          "claude:opus",
-                          "claude:sonnet",
-                          "claude:haiku",
-                          "codex:sol",
-                          "codex:luna",
-                          "openai:sol",
-                          "openai:luna",
-                          "jev"
-                        ]
-                      },
                       "code_map": {
                         "type": "string",
                         "enum": [
@@ -33992,45 +31227,6 @@
                         ]
                       },
                       "ticket_assess": {
-                        "type": "string",
-                        "enum": [
-                          "claude:opus",
-                          "claude:sonnet",
-                          "claude:haiku",
-                          "codex:sol",
-                          "codex:luna",
-                          "openai:sol",
-                          "openai:luna",
-                          "jev"
-                        ]
-                      },
-                      "conversation_assess": {
-                        "type": "string",
-                        "enum": [
-                          "claude:opus",
-                          "claude:sonnet",
-                          "claude:haiku",
-                          "codex:sol",
-                          "codex:luna",
-                          "openai:sol",
-                          "openai:luna",
-                          "jev"
-                        ]
-                      },
-                      "conversation_relation": {
-                        "type": "string",
-                        "enum": [
-                          "claude:opus",
-                          "claude:sonnet",
-                          "claude:haiku",
-                          "codex:sol",
-                          "codex:luna",
-                          "openai:sol",
-                          "openai:luna",
-                          "jev"
-                        ]
-                      },
-                      "conversation_reply": {
                         "type": "string",
                         "enum": [
                           "claude:opus",
@@ -34765,41 +31961,6 @@
                             "kind": {
                               "type": "string",
                               "enum": [
-                                "slack"
-                              ]
-                            },
-                            "channel": {
-                              "type": "string"
-                            },
-                            "ts": {
-                              "type": "string"
-                            },
-                            "permalink": {
-                              "type": "string"
-                            },
-                            "workspace": {
-                              "type": "string"
-                            },
-                            "safetyReleased": {
-                              "type": "boolean"
-                            },
-                            "untrustedOrigin": {
-                              "type": "boolean"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "channel",
-                            "ts",
-                            "permalink"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
                                 "jira"
                               ]
                             },
@@ -34836,36 +31997,6 @@
                             "key",
                             "url",
                             "issueType"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "notch"
-                              ]
-                            },
-                            "ref": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "id": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "jiraKey": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "ref",
-                            "id"
                           ]
                         },
                         {
@@ -34973,7 +32104,6 @@
                   "originMachine": {
                     "type": "string",
                     "enum": [
-                      "conversation",
                       "tickets",
                       "backlog",
                       "manual",
@@ -35435,41 +32565,6 @@
                           "kind": {
                             "type": "string",
                             "enum": [
-                              "slack"
-                            ]
-                          },
-                          "channel": {
-                            "type": "string"
-                          },
-                          "ts": {
-                            "type": "string"
-                          },
-                          "permalink": {
-                            "type": "string"
-                          },
-                          "workspace": {
-                            "type": "string"
-                          },
-                          "safetyReleased": {
-                            "type": "boolean"
-                          },
-                          "untrustedOrigin": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "channel",
-                          "ts",
-                          "permalink"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "enum": [
                               "jira"
                             ]
                           },
@@ -35506,36 +32601,6 @@
                           "key",
                           "url",
                           "issueType"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "notch"
-                            ]
-                          },
-                          "ref": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "id": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "jiraKey": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "ref",
-                          "id"
                         ]
                       },
                       {
@@ -37043,23 +34108,6 @@
                           null
                         ]
                       },
-                      "slack_triage": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "enum": [
-                          "claude:opus",
-                          "claude:sonnet",
-                          "claude:haiku",
-                          "codex:sol",
-                          "codex:luna",
-                          "openai:sol",
-                          "openai:luna",
-                          "jev",
-                          null
-                        ]
-                      },
                       "jira_intake": {
                         "type": [
                           "string",
@@ -37417,23 +34465,6 @@
                           null
                         ]
                       },
-                      "chat_triage": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "enum": [
-                          "claude:opus",
-                          "claude:sonnet",
-                          "claude:haiku",
-                          "codex:sol",
-                          "codex:luna",
-                          "openai:sol",
-                          "openai:luna",
-                          "jev",
-                          null
-                        ]
-                      },
                       "code_map": {
                         "type": [
                           "string",
@@ -37724,57 +34755,6 @@
                         ]
                       },
                       "ticket_assess": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "enum": [
-                          "claude:opus",
-                          "claude:sonnet",
-                          "claude:haiku",
-                          "codex:sol",
-                          "codex:luna",
-                          "openai:sol",
-                          "openai:luna",
-                          "jev",
-                          null
-                        ]
-                      },
-                      "conversation_assess": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "enum": [
-                          "claude:opus",
-                          "claude:sonnet",
-                          "claude:haiku",
-                          "codex:sol",
-                          "codex:luna",
-                          "openai:sol",
-                          "openai:luna",
-                          "jev",
-                          null
-                        ]
-                      },
-                      "conversation_relation": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "enum": [
-                          "claude:opus",
-                          "claude:sonnet",
-                          "claude:haiku",
-                          "codex:sol",
-                          "codex:luna",
-                          "openai:sol",
-                          "openai:luna",
-                          "jev",
-                          null
-                        ]
-                      },
-                      "conversation_reply": {
                         "type": [
                           "string",
                           "null"
@@ -41427,41 +38407,6 @@
                             "kind": {
                               "type": "string",
                               "enum": [
-                                "slack"
-                              ]
-                            },
-                            "channel": {
-                              "type": "string"
-                            },
-                            "ts": {
-                              "type": "string"
-                            },
-                            "permalink": {
-                              "type": "string"
-                            },
-                            "workspace": {
-                              "type": "string"
-                            },
-                            "safetyReleased": {
-                              "type": "boolean"
-                            },
-                            "untrustedOrigin": {
-                              "type": "boolean"
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "channel",
-                            "ts",
-                            "permalink"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
                                 "jira"
                               ]
                             },
@@ -41498,36 +38443,6 @@
                             "key",
                             "url",
                             "issueType"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "notch"
-                              ]
-                            },
-                            "ref": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "id": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "jiraKey": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "ref",
-                            "id"
                           ]
                         },
                         {
@@ -42002,7 +38917,7 @@
           "Compliance"
         ],
         "summary": "The incidents",
-        "description": "Every incident the sources' signals folded into (Sentry, Datadog, Jira, Slack), with its breach assessment and clocks. 503 `compliance_off` on a machine with no compliance drafts.",
+        "description": "Every incident the sources' signals folded into (Sentry, Datadog, Jira), with its breach assessment and clocks. 503 `compliance_off` on a machine with no compliance drafts.",
         "responses": {
           "200": {
             "description": "The incidents",
@@ -46079,1959 +42994,6 @@
         }
       }
     },
-    "/slack/items": {
-      "get": {
-        "operationId": "listSlackItems",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "The Slack inbox",
-        "description": "The inbox as the machine last polled it: items with their `split` and `triage`, the watches, the reply SLA in effect and the socket's state.",
-        "responses": {
-          "200": {
-            "description": "The inbox",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackSnapshot"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/workspaces": {
-      "get": {
-        "operationId": "listSlackWorkspaces",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "The configured workspaces",
-        "description": "Each workspace with its own identity, error, backoff and socket. `id` is null while its credential has not said which workspace it is for.",
-        "responses": {
-          "200": {
-            "description": "The workspaces",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackWorkspaces"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/refresh": {
-      "post": {
-        "operationId": "refreshSlack",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "Poll Slack now",
-        "description": "Every workspace, or the one named. One that fails says so in `workspaces` and keeps its items as last read. Polls nothing while `settings/slack` is off.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "T0123ABCD",
-              "description": "The workspace (team id); without it, every one"
-            },
-            "required": false,
-            "description": "The workspace (team id); without it, every one",
-            "name": "workspace",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The fresh snapshot",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackSnapshot"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The card or item is not in a state that allows this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/items/{id}": {
-      "patch": {
-        "operationId": "updateSlackItem",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "Clear, reopen, snooze or re-prioritise an item",
-        "description": "`done: true` clears the item on our side (and in Slack when the settings say `markRead`), `false` reopens it; `snoozedUntil` is ISO or null; `priority` overrides triage and survives a re-triage; `kind` settles an `ask`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "T0123ABCD:C0123ABCD:1731000000.000100",
-              "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured"
-            },
-            "required": true,
-            "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "workspace": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
-                  },
-                  "done": {
-                    "type": "boolean"
-                  },
-                  "snoozedUntil": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "seen": {
-                    "type": "boolean"
-                  },
-                  "priority": {
-                    "type": "string",
-                    "enum": [
-                      "P0",
-                      "P1",
-                      "P2",
-                      "P3"
-                    ]
-                  },
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "incident",
-                      "bug",
-                      "request",
-                      "question",
-                      "fyi",
-                      "chatter",
-                      "compliance_request"
-                    ]
-                  },
-                  "reason": {
-                    "type": "string",
-                    "enum": [
-                      "no_reply_needed",
-                      "bad_draft"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The item",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackItem"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is not valid (`invalid_request` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The card or item is not in a state that allows this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/items/{id}/undo": {
-      "post": {
-        "operationId": "undoSlackItem",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "Take back the last Done or snooze",
-        "description": "The item is where it was before, and what the Done taught is taken back. A reply is sent and is never taken back; a read mark in Slack and a draft that was dismissed stay. 409 `nothing_to_undo` when there is nothing.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "T0123ABCD:C0123ABCD:1731000000.000100",
-              "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured"
-            },
-            "required": true,
-            "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "workspace": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The item",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackItem"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is not valid (`invalid_request` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The card or item is not in a state that allows this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/items/{id}/thread": {
-      "get": {
-        "operationId": "readSlackThread",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "Read the item's thread",
-        "description": "The thread as Slack has it now, its first message and at most the 199 latest, as plain text with secret-shaped strings cut; it is stored nowhere. `threadTs` is null for a top-level DM, whose thread is what was written around it. With `error` set, Slack did not answer and the messages are what the backend last stored.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "T0123ABCD:C0123ABCD:1731000000.000100",
-              "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured"
-            },
-            "required": true,
-            "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "example": "T0123ABCD",
-              "description": "The workspace (team id); without it, every one"
-            },
-            "required": false,
-            "description": "The workspace (team id); without it, every one",
-            "name": "workspace",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The thread",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackThread"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is not valid (`invalid_request` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The card or item is not in a state that allows this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/items/{id}/relation": {
-      "post": {
-        "operationId": "relateSlackItem",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "Say what a thread is about",
-        "description": "`target` must be an id of the item's stored shortlist (`conversation.shortlist`), else 400; a stored answer, a bump or its undo and a truth record, never a post.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "T0123ABCD:C0123ABCD:1731000000.000100",
-              "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured"
-            },
-            "required": true,
-            "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "workspace": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
-                  },
-                  "relation": {
-                    "type": "string",
-                    "enum": [
-                      "related_to_in_progress",
-                      "related_to_backlog",
-                      "new_candidate",
-                      "none"
-                    ]
-                  },
-                  "target": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "relation"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The item",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackItem"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is not valid (`invalid_request` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The card or item is not in a state that allows this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/items/{id}/reply": {
-      "post": {
-        "operationId": "replySlackItem",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "Reply in the item's thread as you",
-        "description": "Posts with your user token in the item's workspace, clears the item and records the response time. The workspace is the one in the id, else `workspace`, else the only one configured: 409 `workspace_required` with several, 404 `no_workspace` for one that is not configured, 400 `workspace_mismatch` when the two differ. 409 `no_token` without a user token; 409 `slack_refused` when the text carries something shaped like a secret or the draft is already being sent. When the post fails, the status says what happened, and with it what an `Idempotency-Key` records. 409 `slack_failed` and 429 `slack_rate_limited`: Slack refused it or was not reached, nothing was sent, and the key is free, so a retry with the same key sends it. 502 `slack_unknown` (a time-out, a broken connection, an error of Slack's own) and any other 5xx: it may have been sent, so the key stays pending. 502 `sent_not_recorded`: it was sent, and only its record failed; the key stays pending. A retry with a pending key is safe: it answers 409 `idempotency_pending` and sends nothing. A person reads the thread, and sends again under a new key if it is not there. A 200 is recorded, and a retry answers it again and sends nothing.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "T0123ABCD:C0123ABCD:1731000000.000100",
-              "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured"
-            },
-            "required": true,
-            "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "1 to 200 characters; a retry with the same key and body answers what the first request answered"
-            },
-            "required": false,
-            "description": "1 to 200 characters; a retry with the same key and body answers what the first request answered",
-            "name": "idempotency-key",
-            "in": "header"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "workspace": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
-                  },
-                  "text": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "nudge": {
-                    "type": "boolean"
-                  },
-                  "draftId": {
-                    "type": "string"
-                  },
-                  "draftHash": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "text"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The item",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackItem"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is not valid (`invalid_request` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The card or item is not in a state that allows this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/items/{id}/task": {
-      "post": {
-        "operationId": "createTaskFromSlackItem",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "Make a Backlog task from an item",
-        "description": "A Backlog task from the message and its thread, `source.kind = slack`. The repository is `repo` (`owner/name`) or `repoPath`, not both; 409 `no_checkout` when `repo` has none here. 409 `already_task` when the item already became one.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "T0123ABCD:C0123ABCD:1731000000.000100",
-              "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured"
-            },
-            "required": true,
-            "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "1 to 200 characters; a retry with the same key and body answers what the first request answered"
-            },
-            "required": false,
-            "description": "1 to 200 characters; a retry with the same key and body answers what the first request answered",
-            "name": "idempotency-key",
-            "in": "header"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "workspace": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
-                  },
-                  "title": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "repoPath": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "repo": {
-                    "type": "string",
-                    "pattern": "^(?:github\\.com\\/)?[A-Za-z0-9][\\w-]*\\/[A-Za-z0-9_][\\w.-]*$"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The task",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Task"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is not valid (`invalid_request` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The card or item is not in a state that allows this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/watches": {
-      "get": {
-        "operationId": "listSlackWatches",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "The watches",
-        "description": "The handles, broadcasts, keywords and channels the inbox treats as addressed to you. `@here`, `@channel` and `@everyone` are built in.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "T0123ABCD",
-              "description": "The workspace (team id); without it, every one"
-            },
-            "required": false,
-            "description": "The workspace (team id); without it, every one",
-            "name": "workspace",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The watches",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SlackWatch"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The card or item is not in a state that allows this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "addSlackWatch",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "Add a watch",
-        "description": "`value` is the usergroup id, the broadcast word, the keyword or the channel id; the label is resolved from Slack when absent.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "1 to 200 characters; a retry with the same key and body answers what the first request answered"
-            },
-            "required": false,
-            "description": "1 to 200 characters; a retry with the same key and body answers what the first request answered",
-            "name": "idempotency-key",
-            "in": "header"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "workspace": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
-                  },
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "usergroup",
-                      "broadcast",
-                      "keyword",
-                      "channel"
-                    ]
-                  },
-                  "value": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "label": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "channels": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    },
-                    "default": []
-                  },
-                  "priority": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "enum": [
-                      "P0",
-                      "P1",
-                      "P2",
-                      "P3",
-                      null
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "kind",
-                  "value"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The watch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackWatch"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is not valid (`invalid_request` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The card or item is not in a state that allows this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/watches/{id}": {
-      "patch": {
-        "operationId": "updateSlackWatch",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "Change a watch",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The watch's id"
-            },
-            "required": true,
-            "description": "The watch's id",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "label": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "channels": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "priority": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "enum": [
-                      "P0",
-                      "P1",
-                      "P2",
-                      "P3",
-                      null
-                    ]
-                  },
-                  "enabled": {
-                    "type": "boolean"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The watch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackWatch"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is not valid (`invalid_request` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deleteSlackWatch",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "Remove a watch",
-        "description": "409 `builtin` for the three broadcasts, which can only be switched off.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The watch's id"
-            },
-            "required": true,
-            "description": "The watch's id",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Removed"
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The card or item is not in a state that allows this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/metrics": {
-      "get": {
-        "operationId": "getSlackMetrics",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "How fast you answer",
-        "description": "Items and replies by priority, the share answered within an hour and inside the SLA, median and p90 seconds to reply, and a per-day series. `since` is `7d` or `30d`; anything else is 400.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "7d",
-              "description": "`7d` or `30d`"
-            },
-            "required": false,
-            "description": "`7d` or `30d`",
-            "name": "since",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "example": "T0123ABCD",
-              "description": "The workspace (team id); without it, every one"
-            },
-            "required": false,
-            "description": "The workspace (team id); without it, every one",
-            "name": "workspace",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The metrics",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackMetrics"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is not valid (`invalid_request` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/triage-runs": {
-      "get": {
-        "operationId": "listSlackTriageRuns",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "What triage cost",
-        "description": "One row per `slack_triage` pack run, newest first, with the items and dollars summed. `since` is `7d` or `30d`; anything else is 400.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "7d",
-              "description": "`7d` or `30d`"
-            },
-            "required": false,
-            "description": "`7d` or `30d`",
-            "name": "since",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The runs",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackTriageRuns"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is not valid (`invalid_request` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/usergroups": {
-      "get": {
-        "operationId": "listSlackUsergroups",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "The workspace's usergroups",
-        "description": "From `usergroups.list`, cached ten minutes, for the watch popup's autocomplete.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "T0123ABCD",
-              "description": "The workspace (team id); without it, every one"
-            },
-            "required": false,
-            "description": "The workspace (team id); without it, every one",
-            "name": "workspace",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The usergroups",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Usergroup"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The card or item is not in a state that allows this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/slack/channels": {
-      "get": {
-        "operationId": "listSlackChannels",
-        "tags": [
-          "Slack"
-        ],
-        "summary": "The channels you are in",
-        "description": "Cached ten minutes.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "T0123ABCD",
-              "description": "The workspace (team id); without it, every one"
-            },
-            "required": false,
-            "description": "The workspace (team id); without it, every one",
-            "name": "workspace",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The channels",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SlackChannel"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing or wrong (`unauthorized`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing by that id (`not_found` and the route's own codes)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The card or item is not in a state that allows this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "A body that is not `application/json` (`unsupported_media_type`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The machine failed (`internal`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/jira/status": {
       "get": {
         "operationId": "getJiraStatus",
@@ -48240,7 +43202,7 @@
           "Jira"
         ],
         "summary": "Link an existing issue to a task",
-        "description": "Checks the issue exists (404 `no_issue`). 409: `already_linked_elsewhere` (another open task holds it), `has_worktree` (the branch was named from the link), `site_required` (several sites are configured and the body names none), `notch_task`, `no_token`. 404 `unknown_site`.",
+        "description": "Checks the issue exists (404 `no_issue`). 409: `already_linked_elsewhere` (another open task holds it), `has_worktree` (the branch was named from the link), `site_required` (several sites are configured and the body names none), `no_token`. 404 `unknown_site`.",
         "parameters": [
           {
             "schema": {
@@ -48397,7 +43359,7 @@
           "Jira"
         ],
         "summary": "Unlink a task's issue",
-        "description": "409: `has_worktree` (the task already works on a branch named from the link), `notch_task`, `no_token`.",
+        "description": "409: `has_worktree` (the task already works on a branch named from the link), `no_token`.",
         "parameters": [
           {
             "schema": {
@@ -48492,7 +43454,7 @@
           "Jira"
         ],
         "summary": "Create an issue from a task",
-        "description": "Creates an issue in the repo's project (or `project`) and links it. On `site`, else the site the repository is mapped to (`settings/jira`), else the only one. 409: `already_linked`, `no_project`, `site_required`, `notch_task`, `no_token`. 404 `unknown_site`.",
+        "description": "Creates an issue in the repo's project (or `project`) and links it. On `site`, else the site the repository is mapped to (`settings/jira`), else the only one. 409: `already_linked`, `no_project`, `site_required`, `no_token`. 404 `unknown_site`.",
         "parameters": [
           {
             "schema": {
@@ -48652,7 +43614,7 @@
           "Settings"
         ],
         "summary": "What this backend has and which areas are on",
-        "description": "Jira sites are named by their address, Slack workspaces by their team id and GitHub accounts by their credential's id.",
+        "description": "Jira sites are named by their address and GitHub accounts by their credential's id.",
         "responses": {
           "200": {
             "description": "The version and the areas",
@@ -48713,7 +43675,7 @@
         "tags": [
           "Settings"
         ],
-        "summary": "The GitHub, Jira and Slack credentials",
+        "summary": "The GitHub and Jira credentials",
         "description": "Never a secret. The stored ones first (the one used first is the first of its kind), then the environment's, then a legacy file's. 401 `token_required` on a machine with no API token.",
         "responses": {
           "200": {
@@ -48853,37 +43815,6 @@
                       "site",
                       "email",
                       "token"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "slack"
-                        ]
-                      },
-                      "userToken": {
-                        "type": "string"
-                      },
-                      "appToken": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "botToken": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "userToken"
                     ],
                     "additionalProperties": false
                   }
@@ -49055,36 +43986,6 @@
                       "kind",
                       "site",
                       "email"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "slack"
-                        ]
-                      },
-                      "userToken": {
-                        "type": "string"
-                      },
-                      "appToken": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "botToken": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "kind"
                     ],
                     "additionalProperties": false
                   }
@@ -49351,10 +44252,10 @@
             "schema": {
               "type": "string",
               "example": "github",
-              "description": "`github`, `jira`, `slack`, `tickets`, `planner`, `budgets` or `inbox`"
+              "description": "`github`, `jira`, `tickets`, `planner`, `budgets` or `inbox`"
             },
             "required": true,
-            "description": "`github`, `jira`, `slack`, `tickets`, `planner`, `budgets` or `inbox`",
+            "description": "`github`, `jira`, `tickets`, `planner`, `budgets` or `inbox`",
             "name": "area",
             "in": "path"
           }
@@ -49434,10 +44335,10 @@
             "schema": {
               "type": "string",
               "example": "github",
-              "description": "`github`, `jira`, `slack`, `tickets`, `planner`, `budgets` or `inbox`"
+              "description": "`github`, `jira`, `tickets`, `planner`, `budgets` or `inbox`"
             },
             "required": true,
-            "description": "`github`, `jira`, `slack`, `tickets`, `planner`, `budgets` or `inbox`",
+            "description": "`github`, `jira`, `tickets`, `planner`, `budgets` or `inbox`",
             "name": "area",
             "in": "path"
           },
@@ -54154,7 +49055,7 @@
           "Inbox"
         ],
         "summary": "What needs a person",
-        "description": "Every item that waits, oldest first: tickets at a gate, escalated, silent or paused; PRs, Slack items and drafts that wait on you; and what the machine itself waits for (a base image, a budget, a Jira transition, an MCP login). `split` keeps one split; `counts` are of everything. `taskId` is null for an item that is about no ticket. A ticket that a session holds is in no split. `gate.auto` says when the machine answers the gate by itself. Items a person snoozed or marked done are left out until they are something else (a new gate, a thread that moved). The client merges in what only it knows: the requests of its own local sessions, and Teams. Neither is here. `inbox.changed` on the stream says when to read it again.",
+        "description": "Every item that waits, oldest first: tickets at a gate, escalated, silent or paused; PRs and drafts that wait on you; and what the machine itself waits for (a base image, a budget, a Jira transition, an MCP login). `split` keeps one split; `counts` are of everything. `taskId` is null for an item that is about no ticket. A ticket that a session holds is in no split. `gate.auto` says when the machine answers the gate by itself. Items a person snoozed or marked done are left out until they are something else (a new gate, a thread that moved). The client merges in what only it knows: the requests of its own local sessions. They are not here. `inbox.changed` on the stream says when to read it again.",
         "parameters": [
           {
             "schema": {
@@ -54165,8 +49066,6 @@
                 "review",
                 "failed",
                 "stale",
-                "reply",
-                "decide",
                 "pr",
                 "machine"
               ],
@@ -54415,8 +49314,6 @@
                       "review",
                       "failed",
                       "stale",
-                      "reply",
-                      "decide",
                       "pr",
                       "machine"
                     ]
@@ -54916,7 +49813,7 @@
           "Floor"
         ],
         "summary": "The machine at work, in one answer",
-        "description": "The slots, the tickets that run, wait for a slot or are worked by a session, the metrics of 7 and 30 days, the engines, the repositories, the economy and how fast you answer on Slack, each as its own route gives it. It carries no host path. A part that could not be read is null or empty and named in `errors`. `repo` (`host/owner/name`) limits the tickets and the numbers to one repository; `byRepo` and `repos` stay whole. `floor.changed` on the stream says when to read it again.",
+        "description": "The slots, the tickets that run, wait for a slot or are worked by a session, the metrics of 7 and 30 days, the engines, the repositories, and the economy, each as its own route gives it. It carries no host path. A part that could not be read is null or empty and named in `errors`. `repo` (`host/owner/name`) limits the tickets and the numbers to one repository; `byRepo` and `repos` stay whole. `floor.changed` on the stream says when to read it again.",
         "parameters": [
           {
             "schema": {
@@ -59140,41 +54037,6 @@
                                 "kind": {
                                   "type": "string",
                                   "enum": [
-                                    "slack"
-                                  ]
-                                },
-                                "channel": {
-                                  "type": "string"
-                                },
-                                "ts": {
-                                  "type": "string"
-                                },
-                                "permalink": {
-                                  "type": "string"
-                                },
-                                "workspace": {
-                                  "type": "string"
-                                },
-                                "safetyReleased": {
-                                  "type": "boolean"
-                                },
-                                "untrustedOrigin": {
-                                  "type": "boolean"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "channel",
-                                "ts",
-                                "permalink"
-                              ]
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
                                     "jira"
                                   ]
                                 },
@@ -59211,36 +54073,6 @@
                                 "key",
                                 "url",
                                 "issueType"
-                              ]
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "notch"
-                                  ]
-                                },
-                                "ref": {
-                                  "type": "string",
-                                  "minLength": 1
-                                },
-                                "id": {
-                                  "type": "string",
-                                  "minLength": 1
-                                },
-                                "jiraKey": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "ref",
-                                "id"
                               ]
                             },
                             {
@@ -59465,19 +54297,6 @@
                               ]
                             },
                             "addressing": {
-                              "type": "string",
-                              "enum": [
-                                "claude:opus",
-                                "claude:sonnet",
-                                "claude:haiku",
-                                "codex:sol",
-                                "codex:luna",
-                                "openai:sol",
-                                "openai:luna",
-                                "jev"
-                              ]
-                            },
-                            "slack_triage": {
                               "type": "string",
                               "enum": [
                                 "claude:opus",
@@ -59763,19 +54582,6 @@
                                 "jev"
                               ]
                             },
-                            "chat_triage": {
-                              "type": "string",
-                              "enum": [
-                                "claude:opus",
-                                "claude:sonnet",
-                                "claude:haiku",
-                                "codex:sol",
-                                "codex:luna",
-                                "openai:sol",
-                                "openai:luna",
-                                "jev"
-                              ]
-                            },
                             "code_map": {
                               "type": "string",
                               "enum": [
@@ -59998,45 +54804,6 @@
                               ]
                             },
                             "ticket_assess": {
-                              "type": "string",
-                              "enum": [
-                                "claude:opus",
-                                "claude:sonnet",
-                                "claude:haiku",
-                                "codex:sol",
-                                "codex:luna",
-                                "openai:sol",
-                                "openai:luna",
-                                "jev"
-                              ]
-                            },
-                            "conversation_assess": {
-                              "type": "string",
-                              "enum": [
-                                "claude:opus",
-                                "claude:sonnet",
-                                "claude:haiku",
-                                "codex:sol",
-                                "codex:luna",
-                                "openai:sol",
-                                "openai:luna",
-                                "jev"
-                              ]
-                            },
-                            "conversation_relation": {
-                              "type": "string",
-                              "enum": [
-                                "claude:opus",
-                                "claude:sonnet",
-                                "claude:haiku",
-                                "codex:sol",
-                                "codex:luna",
-                                "openai:sol",
-                                "openai:luna",
-                                "jev"
-                              ]
-                            },
-                            "conversation_reply": {
                               "type": "string",
                               "enum": [
                                 "claude:opus",
@@ -60771,41 +55538,6 @@
                                   "kind": {
                                     "type": "string",
                                     "enum": [
-                                      "slack"
-                                    ]
-                                  },
-                                  "channel": {
-                                    "type": "string"
-                                  },
-                                  "ts": {
-                                    "type": "string"
-                                  },
-                                  "permalink": {
-                                    "type": "string"
-                                  },
-                                  "workspace": {
-                                    "type": "string"
-                                  },
-                                  "safetyReleased": {
-                                    "type": "boolean"
-                                  },
-                                  "untrustedOrigin": {
-                                    "type": "boolean"
-                                  }
-                                },
-                                "required": [
-                                  "kind",
-                                  "channel",
-                                  "ts",
-                                  "permalink"
-                                ]
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "enum": [
                                       "jira"
                                     ]
                                   },
@@ -60842,36 +55574,6 @@
                                   "key",
                                   "url",
                                   "issueType"
-                                ]
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "enum": [
-                                      "notch"
-                                    ]
-                                  },
-                                  "ref": {
-                                    "type": "string",
-                                    "minLength": 1
-                                  },
-                                  "id": {
-                                    "type": "string",
-                                    "minLength": 1
-                                  },
-                                  "jiraKey": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "kind",
-                                  "ref",
-                                  "id"
                                 ]
                               },
                               {
@@ -60979,7 +55681,6 @@
                         "originMachine": {
                           "type": "string",
                           "enum": [
-                            "conversation",
                             "tickets",
                             "backlog",
                             "manual",

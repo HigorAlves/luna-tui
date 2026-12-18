@@ -12,7 +12,7 @@ describe("DesignRef", () => {
     expect(DesignRef.safeParse({ fileKey: "Ab/../etc", nodeIds: [], page: null, from: "issue" }).success).toBe(false);
   });
   it("refuses a source the machine does not know", () => {
-    expect(DesignRef.safeParse({ fileKey: "AbCdEf0123456789", nodeIds: [], page: null, from: "slack" }).success).toBe(false);
+    expect(DesignRef.safeParse({ fileKey: "AbCdEf0123456789", nodeIds: [], page: null, from: "email" }).success).toBe(false);
   });
 });
 

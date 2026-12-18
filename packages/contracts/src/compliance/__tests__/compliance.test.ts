@@ -84,14 +84,14 @@ describe("compliance drafts", () => {
   it("gives the questionnaire drafter the file, the policy pages and the answer bank, and takes back answers with their sources", () => {
     const context = {
       repo: "acme/api",
-      source: "slack",
+      source: "jira",
       requester: "dana",
       questionnaire: { name: "acme-vendor.csv", markdown: "1. Do you encrypt data at rest?" },
       policies: [{ path: "Compliance/Policies/Encryption.md", text: "Data at rest is encrypted with AES-256." }],
       bank: [{ path: "Compliance/Answers/do-you-encrypt-ab12cd.md", text: "Yes, AES-256." }],
     };
     expect(QuestionnaireContext.parse(context)).toEqual(context);
-    expect(QuestionnaireContext.parse({ ...context, requester: null, source: "jira" }).source).toBe("jira");
+    expect(QuestionnaireContext.parse({ ...context, requester: null }).requester).toBeNull();
     expect(() => QuestionnaireContext.parse({ ...context, source: "email" })).toThrow();
     expect(() => QuestionnaireContext.parse({ ...context, questionnaire: { name: "q.md", markdown: "x".repeat(100_001) } })).toThrow();
     expect(() => QuestionnaireContext.parse({ ...context, policies: Array(21).fill(context.policies[0]) })).toThrow();
@@ -114,8 +114,6 @@ describe("compliance drafts", () => {
   it("parses each target an approved draft can go to", () => {
     const targets = [
       { kind: "wiki", repo: "acme/api", path: "Compliance/Answers/encryption-at-rest.md" },
-      { kind: "slack_thread", channel: "C0123ABCD", ts: "1731772800.000100" },
-      { kind: "slack_channel", channel: "C0123ABCD" },
       { kind: "jira_comment", key: "SEC-42" },
       { kind: "jira_actions", project: "OPS" },
       { kind: "answer_bank", repo: "acme/api" },
@@ -125,9 +123,7 @@ describe("compliance drafts", () => {
     for (const target of targets) expect(ComplianceTarget.parse(target)).toEqual(target);
   });
 
-  it("refuses a malformed channel, thread, key, project, period or tag", () => {
-    expect(() => ComplianceTarget.parse({ kind: "slack_thread", channel: "general", ts: "1731772800.000100" })).toThrow();
-    expect(() => ComplianceTarget.parse({ kind: "slack_thread", channel: "C0123ABCD", ts: "yesterday" })).toThrow();
+  it("refuses a malformed key, project, period or tag", () => {
     expect(() => ComplianceTarget.parse({ kind: "jira_comment", key: "sec-42" })).toThrow();
     expect(() => ComplianceTarget.parse({ kind: "jira_actions", project: "OPS-1" })).toThrow();
     expect(() => ComplianceTarget.parse({ kind: "access_slices", org: "acme", period: "Q4" })).toThrow();
@@ -186,7 +182,7 @@ describe("compliance drafts", () => {
     expect(() => ReleaseNotesAnswer.parse({ ...answer, sections: [{ heading: "Fixes", items: [{ text: "x".repeat(201), prs: [] }] }] })).toThrow();
   });
 
-  it("gives the status writer one week's facts and answers a headline, shipped, risks, compliance lines, asks and the Slack text, each capped", () => {
+  it("gives the status writer one week's facts and answers a headline, shipped, risks, compliance lines, asks and the short text, each capped", () => {
     const context = { week: "2026-W46", from: "2026-11-09", to: "2026-11-15",
     metrics: { created: 9, closed: 7, open: 12, waitingOnYou: 2, leadTimeHours: 31.5, firstPassRate: 0.8, escalationRate: 0.1, costUsd: 42.5 },
     shipped: [{ title: "Export a report as CSV", repo: "acme/api", pr: "acme/api#38" }],

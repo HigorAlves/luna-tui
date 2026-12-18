@@ -12,7 +12,7 @@ export interface CaseView {
 }
 
 /** How many questions a labelled case of a per-answer pack must label, from the plan's table. */
-export const MIN_LABELLED_QUESTIONS: Partial<Record<PackId, number>> = { triage_signals: 8, ticket_assess: 10, conversation_assess: 6 };
+export const MIN_LABELLED_QUESTIONS: Partial<Record<PackId, number>> = { triage_signals: 8, ticket_assess: 10 };
 
 /** Longest question set whose other labels a reading must rule out one by one. */
 const RULE_OUT_MAX = 6;

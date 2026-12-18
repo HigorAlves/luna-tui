@@ -348,7 +348,7 @@ describe("the pr_link decision pack", () => {
     const candidate = (slot: number) => ({ slot, kind: "jira", id: `DISC-${slot}`, title: "a", excerpt: "b" });
     expect(PrLinkContext.safeParse({ pr, candidates: Array.from({ length: 10 }, (_, i) => candidate(i + 1)) }).success).toBe(true);
     expect(PrLinkContext.safeParse({ pr, candidates: Array.from({ length: 11 }, (_, i) => candidate(i + 1)) }).success).toBe(false);
-    expect(PrLinkContext.safeParse({ pr, candidates: [{ ...candidate(1), kind: "slack" }] }).success).toBe(false);
+    expect(PrLinkContext.safeParse({ pr, candidates: [{ ...candidate(1), kind: "email" }] }).success).toBe(false);
   });
 });
 
@@ -434,7 +434,7 @@ describe("the ticket_assess decision pack", () => {
     const { PACKS } = await import("../../index.ts");
     const time = PACKS.ticket_assess.questions.time!;
     expect(time.instructions).toBe("How soon must the work be done, with the sprint and the due date in view?");
-    for (const other of [PACKS.triage_signals, PACKS.conversation_assess]) {
+    for (const other of [PACKS.triage_signals]) {
       expect(other.questions.time!.instructions).toBe("How soon must the work be done?");
       expect((other.questions.time as { rubric?: unknown }).rubric).toEqual((time as { rubric?: unknown }).rubric);
     }
@@ -477,58 +477,11 @@ describe("the ticket_reply pack reads hostile text and has no hands", () => {
   });
 });
 
-describe("the conversation_assess decision pack", () => {
-  it("asks the kind, whether a reply is needed, three knock-outs and five scores in one call", async () => {
-    const { PACKS } = await import("../../index.ts");
-    const pack = PACKS.conversation_assess;
-    expect(pack.kind).toBe("decision");
-    expect(Object.keys(pack.questions)).toEqual(["kind", "needs_reply", "production_down", "data_loss", "security", "who", "what", "impact", "time", "demand"]);
-    const answer = {
-      kind: { choice: "incident", confidence: 0.9 }, needs_reply: { value: true, p: 0.9 }, production_down: { value: false, p: 0.1 }, data_loss: { value: false, p: 0.1 }, security: { value: false, p: 0.1 },
-      who: { score: 2, confidence: 0.8 }, what: { score: 1, confidence: 0.8 }, impact: { score: 1, confidence: 0.8 }, time: { score: 0, confidence: 0.8 }, demand: { score: 0, confidence: 0.8 },
-    };
-    expect(pack.answer.safeParse(answer).success).toBe(true);
-    expect(pack.answer.safeParse({ ...answer, kind: { choice: "rant", confidence: 0.9 } }).success).toBe(false);
-    expect(pack.answer.safeParse({ ...answer, who: { score: 3, confidence: 0.8 } }).success).toBe(false);
-  });
-  it("reads a conversation context: a thread of lines, the latest message, the author's profile and at most five candidates", async () => {
-    const { ConversationContext } = await import("../../stage/stage.ts");
-    const ok = { channel: "eng", private: false, thread: ["marta: it fails"], latest: "it fails", author: { profile: "member", title: null }, candidates: [{ slot: 1, kind: "open", title: "t", summary: "s" }] };
-    expect(ConversationContext.safeParse(ok).success).toBe(true);
-    expect(ConversationContext.safeParse({ ...ok, thread: Array.from({ length: 21 }, () => "a: b") }).success).toBe(false);
-    expect(ConversationContext.safeParse({ ...ok, author: { profile: "stranger", title: null } }).success).toBe(false);
-    expect(ConversationContext.safeParse({ ...ok, candidates: Array.from({ length: 6 }, (_, i) => ({ slot: 1, kind: "open", title: String(i), summary: "" })) }).success).toBe(false);
-  });
-});
-
-describe("the conversation_relation decision pack", () => {
-  it("asks which slot the thread is about and whether it asks for new work, in one call", async () => {
-    const { PACKS } = await import("../../index.ts");
-    const pack = PACKS.conversation_relation;
-    expect(pack.kind).toBe("decision");
-    expect(Object.keys(pack.questions)).toEqual(["related", "new_work"]);
-    const answer = { related: { choice: "slot2", confidence: 0.8 }, new_work: { value: false, p: 0.1 } };
-    expect(pack.answer.safeParse(answer).success).toBe(true);
-    expect(pack.answer.safeParse({ ...answer, related: { choice: "slot6", confidence: 0.8 } }).success).toBe(false);
-    expect(pack.answer.safeParse({ ...answer, related: { choice: "none", confidence: 0.8 } }).success).toBe(true);
-  });
-});
-
-describe("the conversation_reply agent pack reads hostile text and has no hands", () => {
-  it("drafts with the thread-writer role, read-only, on a cheap engine, answering a reply and a confidence", async () => {
-    const { PACKS, NO_ACCESS } = await import("../../index.ts");
-    const pack = PACKS.conversation_reply;
-    expect(pack).toMatchObject({ kind: "agent", agent: "thread-writer", writable: false, template: "conversation_reply.md", maxTurns: 1, effort: "low", access: NO_ACCESS });
-    expect(pack.answer.safeParse({ reply: "It is queued.", confidence: 0.8 }).success).toBe(true);
-    expect(pack.answer.safeParse({ reply: "x".repeat(1501), confidence: 0.8 }).success).toBe(false);
-  });
-});
-
 describe("which packs are measured answer by answer", () => {
-  it("declares measure: answer for exactly the three packs the machine reads one answer at a time, and verdict (absent) for every other decision pack", async () => {
+  it("declares measure: answer for exactly the two packs the machine reads one answer at a time, and verdict (absent) for every other decision pack", async () => {
     const { PACKS } = await import("../../packs/packs.ts");
     const answer = Object.values(PACKS).filter((p) => p.kind === "decision" && (p as { measure?: string }).measure === "answer").map((p) => p.id).sort();
-    expect(answer).toEqual(["conversation_assess", "ticket_assess", "triage_signals"]);
+    expect(answer).toEqual(["ticket_assess", "triage_signals"]);
   });
 });
 

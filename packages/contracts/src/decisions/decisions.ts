@@ -52,8 +52,6 @@ export const DecisionRecord = z.object({
   truth: DecisionTruth.optional(),
   /** Who made the call: set in process by the machine's own callers, never from a request header. Absent on an older record. */
   origin: z.enum(["machine", "client"]).optional(),
-  /** A private conversation: its text is not in `context`, and no case is made of it. */
-  private: z.boolean().optional(),
   /** The repository's folder name, never its path. */
   repo: z.string().optional(),
   /** The verdict under the repository's own bars, which is what the machine did; `verdicts` and `overall` keep the pack's own. */

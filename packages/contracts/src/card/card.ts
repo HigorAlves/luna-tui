@@ -27,7 +27,7 @@ export type CardHints = z.infer<typeof CardHints>;
 export const Reporter = z.object({ id: short, channel: short.optional(), name: short.optional() });
 export type Reporter = z.infer<typeof Reporter>;
 
-/** Where the card came from: a Slack permalink or thread, a ticket. */
+/** Where the card came from: a permalink or thread, a ticket. */
 export const CardSource = z.object({
   type: short,
   permalink: long.optional(),
@@ -37,7 +37,7 @@ export const CardSource = z.object({
 export type CardSource = z.infer<typeof CardSource>;
 
 /** The machine of the diagram that created the card. */
-export const OriginMachine = z.enum(["conversation", "tickets", "backlog", "manual", "automation"]);
+export const OriginMachine = z.enum(["tickets", "backlog", "manual", "automation"]);
 export type OriginMachine = z.infer<typeof OriginMachine>;
 
 /** A reference to a file, never its content. */
@@ -46,7 +46,7 @@ export type CardAttachment = z.infer<typeof CardAttachment>;
 
 /** The optional fields `create_card` adds to a new task; spread into `NewTaskInput`. */
 export const CardEntryFields = {
-  /** Every place the card was reported from: a tracker or Slack source of the machine, or the diagram's own shape. */
+  /** Every place the card was reported from: a tracker source of the machine, or the diagram's own shape. */
   sources: z.array(z.union([TaskSource, CardSource])).max(20).optional(),
   reporter: Reporter.optional(),
   hints: CardHints.optional(),

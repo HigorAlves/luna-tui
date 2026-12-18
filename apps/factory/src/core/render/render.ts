@@ -8,7 +8,6 @@ import { CI_REPLAN_REASON, FACTS_HEADER, PACKS, type TaskClassification, answerJ
 import type { TriageRecord } from "@hardness/contracts";
 import { createHash } from "node:crypto";
 
-import { CONVERSATION_VARIABLES, conversationText } from "./conversation-text.ts";
 import { renderCheck, renderSplit, renderTicket, ticketNotes } from "./decide.ts";
 import { type Cut, DATA_NOTE, dataBlock, flatLine, foreignBudget, foreignValueCut } from "./data-block.ts";
 import { callText } from "../events/transcript.ts";
@@ -216,48 +215,6 @@ const MACHINE_THREADS: Readonly<Record<string, string>> = {
 };
 const machineThreadsText = (threads: StageInput["context"]["threads"]): string =>
   (threads?.threads ?? []).flatMap((t) => (Object.hasOwn(MACHINE_THREADS, t.id) ? [MACHINE_THREADS[t.id]!] : [])).join("\n");
-
-/** The inbox batch, as slack_triage reads it: one block per item, context and matches inline. */
-const slackText = (slack: StageInput["context"]["slack"]) => {
-  if (!slack) return { me: NONE, watches: NONE, rules: NONE, items: NONE };
-  const items = slack.items.map((item, i) => {
-    const head = `${i + 1}. id ${item.id} · ${item.channel} · ${item.author}${item.isBot ? " (app)" : ""} · matched ${item.matched.join(", ") || "(none)"}${item.threadReplies > 0 ? ` · ${item.threadReplies} thread repl${item.threadReplies === 1 ? "y" : "ies"}` : ""}`;
-    const context = item.context.map((m) => `   earlier · ${m.user}: ${m.text}`);
-    return [head, ...context, `   text: ${item.text}`].join("\n");
-  });
-  return {
-    me: `${slack.me.name} (${slack.me.id})`,
-    watches: slack.watches.length > 0 ? slack.watches.map((w) => `- ${w.label} (${w.key ?? w.kind})`).join("\n") : NONE,
-    rules: slack.rules.trim() === "" ? NONE : slack.rules.trim(),
-    items: items.length > 0 ? items.join("\n") : NONE,
-  };
-};
-
-const CHAT_SOURCE = { slack: "Slack", teams: "Microsoft Teams" } as const;
-
-/** The chat batch, as chat_triage reads it: one block per item, its place, flag, floor and context inline. */
-const chatText = (chat: StageInput["context"]["chat"]) => {
-  if (!chat) return { source: NONE, me: NONE, rules: NONE, items: NONE };
-  const items = chat.items.map((item, i) => {
-    const facts = [
-      `id ${item.id}`,
-      `${item.kind} ${item.place}`,
-      `${item.author}${item.isBot ? " (app)" : ""}`,
-      `matched ${item.matched?.join(", ") || "(none)"}`,
-      item.flag ? `flag ${item.flag}` : null,
-      item.floor ? `floor ${item.floor}` : null,
-      item.replies ? `${item.replies} repl${item.replies === 1 ? "y" : "ies"}` : null,
-    ].filter(Boolean);
-    const context = (item.context ?? []).map((m) => `   earlier · ${m.author}: ${m.text}`);
-    return [`${i + 1}. ${facts.join(" · ")}`, ...context, `   text: ${item.text}`].join("\n");
-  });
-  return {
-    source: CHAT_SOURCE[chat.source],
-    me: `${chat.me.name} (${chat.me.id})`,
-    rules: chat.rules?.trim() ? chat.rules.trim() : NONE,
-    items: items.join("\n"),
-  };
-};
 
 /** The ticket chat, as the planner reads it: the repo name is the machine's; the message, the turns, the notes and the draft are a person's or a model's, so quoted as data. */
 const ticketChatText = (chat: StageInput["context"]["ticketChat"]) => {
@@ -1027,10 +984,8 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
   const unlocked = new Set(input.context.unlockedTests ?? []);
   const scenarioTests = (input.context.scenarioTests ?? []).filter((t) => !unlocked.has(t.file));
   const checksRunByMachine = (input.context.checks ?? []).some((c) => c.secrets && c.secrets.length > 0);
-  const slack = slackText(input.context.slack);
   const jira = jiraText(input.context.jira);
   const judged = evalText(input.context.eval);
-  const chat = chatText(input.context.chat);
   const foreman = foremanText(input.context.foreman);
   const design = designText(input.context.design);
   const parity = parityText(input.context.parity);
@@ -1059,7 +1014,6 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.check}}": input.context.check ? renderCheck(input.context.check) : NONE,
     "{{context.propose}}": proposeText(input.context.propose),
     "{{context.factCandidates}}": candidatesText(input.context.factCandidates),
-    ...(input.context.conversation ? conversationText(input.context.conversation) : Object.fromEntries(Object.keys(CONVERSATION_VARIABLES).map((name) => [`{{context.conversation.${name}}}`, NONE]))),
     "{{context.plan.council}}": councilText(input.context.plan?.council),
     "{{context.plan.designSpec}}": designSpecText(input.context.plan?.designSpec),
     // A repository with no browser checks has no `e2e` scenario to cite a frame: the designer sees no frames, so the frame rule cannot contradict NO_BROWSER_SCENARIOS (FT-001, FT-006).
@@ -1185,14 +1139,6 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.video.fixCards}}": video.fixCards,
     "{{context.video.pack}}": video.pack,
     "{{task.evidence}}": evidenceText(input.task.evidence),
-    "{{context.slack.me}}": slack.me,
-    "{{context.slack.watches}}": slack.watches,
-    "{{context.slack.rules}}": slack.rules,
-    "{{context.slack.items}}": slack.items,
-    "{{context.chat.source}}": chat.source,
-    "{{context.chat.me}}": chat.me,
-    "{{context.chat.rules}}": chat.rules,
-    "{{context.chat.items}}": chat.items,
     "{{context.ticketChat.repo}}": ticketChat.repo,
     "{{context.ticketChat.message}}": ticketChat.message,
     "{{context.ticketChat.history}}": ticketChat.history,
@@ -1287,9 +1233,6 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
   };
   // One pass over the template: a value is never scanned again, so client text that looks like a
   // placeholder ({{agent}} in a task title) stays as written.
-  for (const m of template.matchAll(/\{\{context\.conversation\.([A-Za-z.]+)\}\}/g)) {
-    if (!(m[1]! in CONVERSATION_VARIABLES)) throw new Error(`the template names {{context.conversation.${m[1]}}}, which no variable declares`);
-  }
   // Foreign text (a ticket's, a reviewer's, a tool's, a model's) goes in as flattened lines or quoted, capped data blocks.
   const budget = foreignBudget();
   const cuts: Cut[] = [];

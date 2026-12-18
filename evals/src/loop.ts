@@ -35,7 +35,7 @@ export async function runPush(evalsDir: string, pack: PackId, telemetry: Pick<Te
   const dataset = { name: pack as string, ...(await telemetry.datasets.push(pack, datapointsOf(pack, cases))) };
   if (!options.queue) return { dataset };
   const extra = ownRecords(options.records ?? [], options.all)
-    // The same state check as the label push: no truth, not private, not refused by the scrub, and context kept.
+    // The same state check as the label push: no truth, not refused by the scrub, and context kept.
     .filter((r) => labelState(r) === "queue" && !cases.some((c) => c.expect.recordId === r.id))
     // Scrubbed like a harvest: a record the scrub refuses never leaves the machine.
     .flatMap((r) => {
@@ -50,7 +50,7 @@ const QUEUE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 
 export interface LabelPushReport {
   pushed: number;
-  /** Records a person can label here and nowhere else: private, or refused by the scrub. Named, never sent. */
+  /** Records a person can label here and nowhere else: refused by the scrub. Named, never sent. */
   localOnly: Array<{ pack: PackId; id: string }>;
 }
 

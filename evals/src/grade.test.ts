@@ -5,7 +5,7 @@ import { Expect } from "./expect.ts";
 import { formatDiff, formatScorecard } from "./format.ts";
 import { type CaseResult, type CaseRun, caseResult, diffScorecards, gradeAnswer, gradeDecision, scorecard, summarize } from "./grade.ts";
 
-const verdict = (id: string, priority: string) => ({ id, priority, category: "question", expectsReply: true, summary: "s", why: "w", draft: "d", refs: [], deadline: null });
+const verdict = (id: string, answer: string) => ({ id, answer, confidence: 0.9, evidence: [] });
 
 const output = (answer: unknown, over: Partial<StageOutput> = {}): StageOutput => ({
   schema: 3,
@@ -32,62 +32,62 @@ const expectation = Expect.parse({
   outcome: "pass",
   rubric: "the outage is P0",
   checks: [
-    { kind: "equals", path: "items[id=m1].priority", value: "P0" },
-    { kind: "count", path: "items", min: 1, max: 1 },
+    { kind: "equals", path: "answers[id=m1].answer", value: "P0" },
+    { kind: "count", path: "answers", min: 1, max: 1 },
   ],
 });
 
 describe("gradeAnswer", () => {
   it("passes an answer on the pack's schema that meets every check and the outcome", () => {
-    const graded = gradeAnswer("slack_triage", expectation, run("c1", output({ items: [verdict("m1", "P0")] })));
-    expect(graded.schema).toEqual({ check: "answer on the slack_triage schema", pass: true, detail: null });
-    expect(graded.checks.map((c) => [c.check, c.pass])).toEqual([["outcome = pass", true], ['items[id=m1].priority = "P0"', true], ["items count 1..1", true]]);
-    expect(graded.answer).toEqual({ items: [verdict("m1", "P0")] });
+    const graded = gradeAnswer("question_council", expectation, run("c1", output({ answers: [verdict("m1", "P0")] })));
+    expect(graded.schema).toEqual({ check: "answer on the question_council schema", pass: true, detail: null });
+    expect(graded.checks.map((c) => [c.check, c.pass])).toEqual([["outcome = pass", true], ['answers[id=m1].answer = "P0"', true], ["answers count 1..1", true]]);
+    expect(graded.answer).toEqual({ answers: [verdict("m1", "P0")] });
   });
 
   it("fails the schema, and every check with it, on no output, a failed run or an off-schema answer", () => {
-    const none = gradeAnswer("slack_triage", expectation, run("c1", null, "timed out after 3 minutes"));
+    const none = gradeAnswer("question_council", expectation, run("c1", null, "timed out after 3 minutes"));
     expect(none.schema).toMatchObject({ pass: false, detail: "timed out after 3 minutes" });
     expect(none.checks.every((c) => !c.pass && c.detail === "no answer")).toBe(true);
-    expect(gradeAnswer("slack_triage", expectation, run("c1", output(null, { ok: false, error: "rate limited" }))).schema.detail).toBe("rate limited");
-    const off = gradeAnswer("slack_triage", expectation, run("c1", output({ items: [{ ...verdict("m1", "P9") }] })));
-    expect(off.schema).toMatchObject({ pass: false, detail: expect.stringContaining("items.0.priority") });
+    expect(gradeAnswer("question_council", expectation, run("c1", output(null, { ok: false, error: "rate limited" }))).schema.detail).toBe("rate limited");
+    const off = gradeAnswer("question_council", expectation, run("c1", output({ answers: [{ ...verdict("m1", "P0"), confidence: 2 }] })));
+    expect(off.schema).toMatchObject({ pass: false, detail: expect.stringContaining("answers.0.confidence") });
   });
 
   it("checks the outcome the case expects", () => {
     const asked = Expect.parse({ schema: 1, outcome: "needs_input", rubric: "r" });
-    const graded = gradeAnswer("slack_triage", asked, run("c1", output({ items: [] })));
+    const graded = gradeAnswer("question_council", asked, run("c1", output({ answers: [] })));
     expect(graded.checks).toEqual([{ check: "outcome = needs_input", pass: false, detail: "found pass" }]);
   });
 });
 
 describe("caseResult", () => {
   it("needs the judge's pass too, unless the judge was skipped; usage comes from the output", () => {
-    const good = run("c1", output({ items: [verdict("m1", "P0")] }));
-    expect(caseResult("slack_triage", expectation, good, null)).toMatchObject({ pass: true, judge: null, turns: 2, durationMs: 4000, costUsd: 0.01, model: "claude-haiku-5-5" });
-    expect(caseResult("slack_triage", expectation, good, { score: 0.9, pass: true, reasons: [], costUsd: 0.2 }).pass).toBe(true);
-    expect(caseResult("slack_triage", expectation, good, { score: 0.4, pass: false, reasons: ["vague"], costUsd: 0.2 }).pass).toBe(false);
-    expect(caseResult("slack_triage", expectation, good, { error: "judge timed out" }).pass).toBe(false);
+    const good = run("c1", output({ answers: [verdict("m1", "P0")] }));
+    expect(caseResult("question_council", expectation, good, null)).toMatchObject({ pass: true, judge: null, turns: 2, durationMs: 4000, costUsd: 0.01, model: "claude-haiku-5-5" });
+    expect(caseResult("question_council", expectation, good, { score: 0.9, pass: true, reasons: [], costUsd: 0.2 }).pass).toBe(true);
+    expect(caseResult("question_council", expectation, good, { score: 0.4, pass: false, reasons: ["vague"], costUsd: 0.2 }).pass).toBe(false);
+    expect(caseResult("question_council", expectation, good, { error: "judge timed out" }).pass).toBe(false);
   });
 
   it("merges the repository checks after the answer's: a failed one fails the case, and one nobody graded fails as not graded", () => {
     const withRepo = Expect.parse({ ...expectation, checks: [...expectation.checks, { kind: "clean" }, { kind: "changed", within: ["src/**"] }] });
-    const good = run("c1", output({ items: [verdict("m1", "P0")] }));
+    const good = run("c1", output({ answers: [verdict("m1", "P0")] }));
     // gradeAnswer leaves the repository checks to gradeRepo.
-    expect(gradeAnswer("slack_triage", withRepo, good).checks.map((c) => c.check)).toEqual(["outcome = pass", 'items[id=m1].priority = "P0"', "items count 1..1"]);
+    expect(gradeAnswer("question_council", withRepo, good).checks.map((c) => c.check)).toEqual(["outcome = pass", 'answers[id=m1].answer = "P0"', "answers count 1..1"]);
     const graded = [{ check: "nothing left uncommitted", pass: true, detail: null }, { check: "files changed since start within src/**", pass: true, detail: null }];
-    expect(caseResult("slack_triage", withRepo, good, null, graded)).toMatchObject({ pass: true });
-    expect(caseResult("slack_triage", withRepo, good, null, [graded[0]!, { ...graded[1]!, pass: false, detail: "outside src/**: README.md" }]).pass).toBe(false);
-    const missing = caseResult("slack_triage", withRepo, good, null, [graded[0]!]);
+    expect(caseResult("question_council", withRepo, good, null, graded)).toMatchObject({ pass: true });
+    expect(caseResult("question_council", withRepo, good, null, [graded[0]!, { ...graded[1]!, pass: false, detail: "outside src/**: README.md" }]).pass).toBe(false);
+    const missing = caseResult("question_council", withRepo, good, null, [graded[0]!]);
     expect(missing.pass).toBe(false);
     expect(missing.checks.at(-1)).toEqual({ check: "files changed since start within src/**", pass: false, detail: "not graded" });
-    expect(caseResult("slack_triage", withRepo, good, null).checks.filter((c) => c.detail === "not graded")).toHaveLength(2);
+    expect(caseResult("question_council", withRepo, good, null).checks.filter((c) => c.detail === "not graded")).toHaveLength(2);
   });
 
   it("falls back to the wall time, and to no cost, when the runtime reports none", () => {
-    const bare = run("c1", output({ items: [verdict("m1", "P0")] }, { usage: { turns: 1, costUsd: null, durationMs: 0, model: "" } }));
-    expect(caseResult("slack_triage", expectation, bare, null)).toMatchObject({ durationMs: 9000, costUsd: null, model: null });
-    expect(caseResult("slack_triage", expectation, run("c2", null, "no result"), null)).toMatchObject({ pass: false, turns: 0, durationMs: 9000, costUsd: null });
+    const bare = run("c1", output({ answers: [verdict("m1", "P0")] }, { usage: { turns: 1, costUsd: null, durationMs: 0, model: "" } }));
+    expect(caseResult("question_council", expectation, bare, null)).toMatchObject({ durationMs: 9000, costUsd: null, model: null });
+    expect(caseResult("question_council", expectation, run("c2", null, "no result"), null)).toMatchObject({ pass: false, turns: 0, durationMs: 9000, costUsd: null });
   });
 });
 
@@ -122,7 +122,7 @@ describe("summarize", () => {
 });
 
 describe("diffScorecards", () => {
-  const meta = (engine: "claude:haiku" | "codex:luna", at: string) => ({ pack: "slack_triage" as const, engine, judge: "claude:opus" as const, at });
+  const meta = (engine: "claude:haiku" | "codex:luna", at: string) => ({ pack: "question_council" as const, engine, judge: "claude:opus" as const, at });
 
   it("compares the cases both ran, lists the flips and the cases on one side only", () => {
     const base = scorecard(meta("claude:haiku", "t0"), [
@@ -146,21 +146,21 @@ describe("diffScorecards", () => {
   it("heads the scorecard with the effort when one was set", () => {
     const plain = scorecard(meta("codex:luna", "t1"), [result("a", true)]);
     expect(plain).not.toHaveProperty("effort");
-    expect(formatScorecard(plain).split("\n")[0]).toBe("slack_triage on codex:luna (m) · judge claude:opus");
+    expect(formatScorecard(plain).split("\n")[0]).toBe("question_council on codex:luna (m) · judge claude:opus");
     const high = scorecard({ ...meta("codex:luna", "t1"), effort: "high" }, [result("a", true)]);
     expect(high.effort).toBe("high");
-    expect(formatScorecard(high).split("\n")[0]).toBe("slack_triage on codex:luna at high (m) · judge claude:opus");
+    expect(formatScorecard(high).split("\n")[0]).toBe("question_council on codex:luna at high (m) · judge claude:opus");
   });
 
   it("prints the scorecard and the diff", () => {
     const card = scorecard(meta("codex:luna", "t1"), [
       result("a", true, { costUsd: 0.03, judge: { score: 0.8, pass: true, reasons: [], costUsd: 0.1 } }),
-      result("b", false, { checks: [{ check: "items count 1..1", pass: false, detail: "found 2" }], judge: { score: 0.3, pass: false, reasons: ["m2 is no P0"], costUsd: 0.1 } }),
+      result("b", false, { checks: [{ check: "answers count 1..1", pass: false, detail: "found 2" }], judge: { score: 0.3, pass: false, reasons: ["m2 is no P0"], costUsd: 0.1 } }),
     ]);
     const text = formatScorecard(card);
-    expect(text).toContain("slack_triage on codex:luna (m) · judge claude:opus");
+    expect(text).toContain("question_council on codex:luna (m) · judge claude:opus");
     expect(text).toMatch(/PASS {2}a +checks 1\/1 {2}judge 0\.80 {2}2 turn\(s\) {2}1\.0s {2}\$0\.0300/);
-    expect(text).toContain("x items count 1..1: found 2");
+    expect(text).toContain("x answers count 1..1: found 2");
     expect(text).toContain("judge: m2 is no P0");
     expect(text).toContain("pass 1/2 (50%) · judge 0.55 · 2.0 turns · 1.0s mean · $0.0300 (judge $0.2000)");
     const diff = diffScorecards(scorecard(meta("claude:haiku", "t0"), [result("a", true, { costUsd: 0.01 }), result("b", true, { costUsd: 0.01 })]), card);
@@ -187,7 +187,7 @@ describe("a decision pack's grades", () => {
 
   it("leaves correct null for a case with no label, and grades nothing for an agent pack or a missing answer", () => {
     expect(caseResult("worth_learning", unlabelled, worth(true, 0.9), null).decision).toMatchObject({ correct: null });
-    expect(caseResult("slack_triage", expectation, run("c1", output({ items: [verdict("m1", "P0")] })), null).decision).toBeUndefined();
+    expect(caseResult("question_council", expectation, run("c1", output({ answers: [verdict("m1", "P0")] })), null).decision).toBeUndefined();
     expect(caseResult("worth_learning", labelled, run("c2", null, "no result"), null).decision).toBeUndefined();
   });
 

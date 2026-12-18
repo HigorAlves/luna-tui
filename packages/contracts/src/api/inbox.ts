@@ -1,14 +1,14 @@
 // The inbox, the digest and the notices (RFC 0015, B4): what needs a person, worked out by the machine. The client merges in what only it knows
-// (its own local sessions, Teams) and builds every notice's sentence from the item.
+// (its own local sessions) and builds every notice's sentence from the item.
 import { z } from "zod";
 
 import { GateAuto } from "../card/gates.ts";
 
 /** What a person does about an item, in the order a client shows it. The first four are a ticket's. */
-export const InboxSplit = z.enum(["approve", "review", "failed", "stale", "reply", "decide", "pr", "machine"]);
+export const InboxSplit = z.enum(["approve", "review", "failed", "stale", "pr", "machine"]);
 export type InboxSplit = z.infer<typeof InboxSplit>;
 
-export const InboxKind = z.enum(["ticket", "pr", "slack", "ticket_draft", "compliance_draft", "base", "budget", "jira", "mcp"]);
+export const InboxKind = z.enum(["ticket", "pr", "ticket_draft", "compliance_draft", "base", "budget", "jira", "mcp"]);
 export type InboxKind = z.infer<typeof InboxKind>;
 
 /** `allowed` is true exactly when `reason` is null; `confirm` is a sentence to show first. */
@@ -29,7 +29,7 @@ export const InboxGate = z.object({
 export type InboxGate = z.infer<typeof InboxGate>;
 
 export const InboxItem = z.object({
-  /** Stable while the item is the same thing (`task:<id>`, `pr:<owner>/<name>#<n>`, `slack:<id>`…). Percent-encoded in a path. */
+  /** Stable while the item is the same thing (`task:<id>`, `pr:<owner>/<name>#<n>`). Percent-encoded in a path. */
   key: z.string(),
   kind: InboxKind,
   /** The ticket it is about; null when it is about none. */
@@ -52,7 +52,7 @@ export const InboxItem = z.object({
 });
 export type InboxItem = z.infer<typeof InboxItem>;
 
-export const InboxCounts = z.object({ all: z.number().int(), approve: z.number().int(), review: z.number().int(), failed: z.number().int(), stale: z.number().int(), reply: z.number().int(), decide: z.number().int(), pr: z.number().int(), machine: z.number().int() });
+export const InboxCounts = z.object({ all: z.number().int(), approve: z.number().int(), review: z.number().int(), failed: z.number().int(), stale: z.number().int(), pr: z.number().int(), machine: z.number().int() });
 export type InboxCounts = z.infer<typeof InboxCounts>;
 
 export const InboxView = z.object({ items: z.array(InboxItem), counts: InboxCounts, seq: z.number().int() });
@@ -78,14 +78,14 @@ export type DigestGroup = z.infer<typeof DigestGroup>;
 export const Digest = z.object({ since: z.string().nullable(), groups: z.array(z.object({ group: DigestGroup, taskIds: z.array(z.string()) })) });
 export type Digest = z.infer<typeof Digest>;
 
-export const NoticeKind = z.enum(["needs_you", "escalated", "paused", "gate_overdue", "stage_overdue", "jira_moved", "pr", "slack"]);
+export const NoticeKind = z.enum(["needs_you", "escalated", "paused", "gate_overdue", "stage_overdue", "jira_moved", "pr"]);
 export type NoticeKind = z.infer<typeof NoticeKind>;
 
 /** Ids and a kind, never a title or a text. */
 export const Notice = z.object({
   id: z.string(),
   kind: NoticeKind,
-  ref: z.object({ entity: z.enum(["task", "pr", "slack"]), id: z.string() }),
+  ref: z.object({ entity: z.enum(["task", "pr"]), id: z.string() }),
   at: z.string(),
   seenAt: z.string().nullable(),
 });

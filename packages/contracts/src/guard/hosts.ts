@@ -94,7 +94,7 @@ export function urlHostsIn(text: string): string[] {
 /** The text of the ticket, in the fields where outside text sits. */
 function ticketText(input: StageInput): string {
   const context = input.context;
-  const parts: unknown[] = [input.task.title, input.task.description, context.comments, context.ticketChat, context.issue, context.jira, context.slack, context.chat];
+  const parts: unknown[] = [input.task.title, input.task.description, context.comments, context.ticketChat, context.issue, context.jira];
   return parts
     .map((part) => {
       if (part === undefined || part === null) return "";

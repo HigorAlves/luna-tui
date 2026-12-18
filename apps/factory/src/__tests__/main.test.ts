@@ -29,13 +29,6 @@ const stageInput = (pack: PackId, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const slack = {
-  me: { id: "U1", name: "higor" },
-  watches: [{ label: "@platform-team", kind: "usergroup" }],
-  rules: "## Notes\n- short replies\n",
-  items: [{ id: "C1:1", channel: "#eng", author: "@marta", isBot: false, text: "can you review?", context: [], matched: ["me"], threadReplies: 0 }],
-};
-
 // Starts the factory on one stage. Tests run it in-process (a child process hides main.ts from the coverage);
 // `smoke` runs the real entry, which keeps main.ts proved. The env of the test is set on process.env while the run lasts.
 async function start(stageFile: string, out: string, work: string, env: Record<string, string>, smoke: boolean) {
@@ -88,11 +81,11 @@ async function run(input: unknown, env: Record<string, string> = {}, files: Reco
   return { code, stdout, out, result };
 }
 
-// slack_triage, chat_triage, foreman and eval_judge have no worktree and read no project context; their dry runs are below. council_second defaults to an eve engine: its dry run is below.
-const agentPacks = AGENT_PACKS.filter((p) => p.agent !== null && p.id !== "slack_triage" && p.id !== "chat_triage" && p.id !== "foreman" && p.id !== "ticket_chat" && p.id !== "change_exceptions" && p.id !== "access_review" && p.id !== "postmortem" && p.id !== "questionnaire" && p.id !== "vuln_triage" && p.id !== "release_notes" && p.id !== "status_report" && p.id !== "eval_judge" && p.id !== "council_second").map((p) => p.id);
+// foreman and eval_judge have no worktree and read no project context; their dry runs are below. council_second defaults to an eve engine: its dry run is below.
+const agentPacks = AGENT_PACKS.filter((p) => p.agent !== null && p.id !== "foreman" && p.id !== "ticket_chat" && p.id !== "change_exceptions" && p.id !== "access_review" && p.id !== "postmortem" && p.id !== "questionnaire" && p.id !== "vuln_triage" && p.id !== "release_notes" && p.id !== "status_report" && p.id !== "eval_judge" && p.id !== "council_second").map((p) => p.id);
 
 // These run only on demand, over an empty /work, so their prompts print no project context block (OT-028).
-const NO_PROJECT_CONTEXT = new Set(["ticket_reply", "fact_propose", "conversation_reply"]);
+const NO_PROJECT_CONTEXT = new Set(["ticket_reply", "fact_propose"]);
 
 describe("factory main (dry run)", () => {
   it.each(agentPacks)("%s: renders the prompt, prints the options and leaves a valid result", async (pack) => {
@@ -129,25 +122,9 @@ describe("factory main (dry run)", () => {
     expect(events[1].payload).toMatchObject({ phase: "stage_end" });
   });
 
-  it("slack_triage: runs over an empty /work with no tools, renders the batch and leaves a valid result", async () => {
-    const task = { id: "slack-triage", title: "Slack triage", description: "", criteria: [], repoPath: "", branch: "", source: null };
-    const { code, stdout, out, result } = await run(stageInput("slack_triage", { task, plan: null, context: { projectContext: null, slack } }), {}, {}, { emptyWork: true });
-    expect(code).toBe(0);
-    const prompt = readFileSync(join(out, "prompt.md"), "utf8");
-    expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`slack-triager` role. You run the `slack_triage` stage");
-    expect(prompt).toContain("higor (U1)");
-    expect(prompt).toContain("- @platform-team (usergroup)");
-    expect(prompt).toContain("id C1:1 · #eng · @marta · matched me");
-    const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
-    expect(options).toMatchObject({ agent: "slack-triager", agents: ["slack-triager"], model: "claude-haiku-5-5", effort: "low", maxTurns: 5, tools: [], allowedTools: [] });
-    expect(StageOutput.safeParse(result).error).toBeUndefined();
-    expect(result).toMatchObject({ schema: 3, ok: true, outcome: "pass", summary: "dry-run" });
-  });
-
   it("eval_judge: runs on opus over an empty /work with no tools, renders the case and leaves a valid result", async () => {
     const task = { id: "eval", title: "Eval judge", description: "", criteria: [], repoPath: "", branch: "", source: null };
-    const judged = { pack: "slack_triage", caseId: "incident", rubric: "P0 for the outage", input: "{}", checks: "[]", answer: '{"items":[]}' };
+    const judged = { pack: "triage", caseId: "incident", rubric: "P0 for the outage", input: "{}", checks: "[]", answer: '{"items":[]}' };
     const { code, stdout, out, result } = await run(stageInput("eval_judge", { task, plan: null, context: { projectContext: null, eval: judged } }), {}, {}, { emptyWork: true });
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
@@ -157,23 +134,6 @@ describe("factory main (dry run)", () => {
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
     expect(options).toMatchObject({ agent: "eval-judge", model: "claude-opus-5-5", tools: [], allowedTools: [] });
     expect(StageOutput.safeParse(result).error).toBeUndefined();
-  });
-
-  it.each([
-    ["teams", { source: "teams", me: { id: "8f2c", name: "Higor Alves" }, items: [{ id: "chat:19:abc", place: "Rafa Souza", kind: "dm", author: "Rafa Souza", isBot: false, text: "approve the rollout?", flag: "urgent" }] }, "id chat:19:abc · dm Rafa Souza · Rafa Souza · matched (none) · flag urgent"],
-    ["slack", { source: "slack", me: { id: "U1", name: "higor" }, items: [{ id: "C1:1", place: "#eng", kind: "channel", author: "@marta", isBot: false, text: "review?", matched: ["me"] }] }, "id C1:1 · channel #eng · @marta · matched me"],
-  ])("chat_triage (%s): runs over an empty /work with no tools, renders the batch and leaves a valid result", async (_source, chat, line) => {
-    const task = { id: "chat-triage", title: "Chat triage", description: "", criteria: [], repoPath: "", branch: "", source: null };
-    const { code, stdout, out, result } = await run(stageInput("chat_triage", { task, plan: null, context: { projectContext: null, chat } }), {}, {}, { emptyWork: true });
-    expect(code).toBe(0);
-    const prompt = readFileSync(join(out, "prompt.md"), "utf8");
-    expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`chat-triager` role. You run the `chat_triage` stage");
-    expect(prompt).toContain(line);
-    const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
-    expect(options).toMatchObject({ agent: "chat-triager", agents: ["chat-triager"], model: "claude-haiku-5-5", effort: "low", maxTurns: 5, tools: [], allowedTools: [] });
-    expect(StageOutput.safeParse(result).error).toBeUndefined();
-    expect(result).toMatchObject({ schema: 3, ok: true, outcome: "pass", summary: "dry-run" });
   });
 
   it("foreman: runs over an empty /work with no tools, renders the board as data and leaves a valid result", async () => {
@@ -318,7 +278,7 @@ describe("factory main (dry run)", () => {
 
   it("questionnaire: runs over an empty /work with no tools on sonnet, renders the file and the pages as data and leaves a valid result", async () => {
     const task = { id: "questionnaire", title: "Questionnaire for acme/api", description: "", criteria: [], repoPath: "", branch: "", source: null };
-    const questionnaire = { repo: "acme/api", source: "slack", requester: "dana", questionnaire: { name: "acme.csv", markdown: "1. Do you encrypt?" }, policies: [{ path: "Compliance/Policies/Encryption.md", text: "AES-256." }], bank: [] };
+    const questionnaire = { repo: "acme/api", source: "jira", requester: "dana", questionnaire: { name: "acme.csv", markdown: "1. Do you encrypt?" }, policies: [{ path: "Compliance/Policies/Encryption.md", text: "AES-256." }], bank: [] };
     const { code, stdout, out, result } = await run(stageInput("questionnaire", { task, plan: null, context: { projectContext: null, questionnaire } }), {}, {}, { emptyWork: true });
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");

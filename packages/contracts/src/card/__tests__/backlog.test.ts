@@ -17,7 +17,7 @@ describe("a backlog item as it is added", () => {
     expect(bad({ size: "XXL" })).toBe(false);
     expect(bad({ scores: { ...ok.scores, who: 4 } })).toBe(false);
     expect(bad({ scores: { ...ok.scores, who: 0 } })).toBe(false);
-    expect(bad({ sources: Array.from({ length: 21 }, () => ({ type: "slack" })) })).toBe(false);
+    expect(bad({ sources: Array.from({ length: 21 }, () => ({ type: "github" })) })).toBe(false);
     expect(bad({ dependsOn: Array.from({ length: 21 }, () => "00000000-0000-0000-0000-000000000000") })).toBe(false);
     expect(bad({ dependsOn: ["not-a-uuid"] })).toBe(false);
   });

@@ -72,8 +72,7 @@ const flat = (value: unknown, path = ""): string[] =>
 /** What a person needs to label one record: the stored context flattened and capped at 4,000 characters, the model's answer, each question's labels, the command to type. */
 export function renderNext(record: DecisionRecord): string[] {
   const decision = decisionPack(record.pack)!;
-  const priv = record.private === true || (record.context as { conversation?: { private?: unknown } }).conversation?.private === true;
-  const context = priv ? "(private conversation: its text is not shown, and was never kept; label it from what you remember of the thread)" : maskPii(printable(flat(record.context).join("\n"))).slice(0, CONTEXT_CAP);
+  const context = maskPii(printable(flat(record.context).join("\n"))).slice(0, CONTEXT_CAP);
   const lines = [`${record.pack}  ${record.id}  ${record.at}  ${record.engine}`, "", "context:", context, "", "the model said:"];
   for (const [name, entry] of Object.entries(record.answer)) lines.push(maskPii(printable(`  ${name}: ${JSON.stringify(entry)}`)));
   lines.push("", "labels:");

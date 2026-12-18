@@ -1,6 +1,6 @@
 # Decision scorecard
 
-Generated 2026-12-10 by `pnpm eval scorecard` from `evals/baselines/<engine>/<pack>.json`. Do not edit by hand: re-run the baselines (docs/runbooks/calibrate-decisions.md).
+Generated 2026-12-18 by `pnpm eval scorecard` from `evals/baselines/<engine>/<pack>.json`. Do not edit by hand: re-run the baselines (docs/runbooks/calibrate-decisions.md).
 
 ## The rule
 
@@ -25,12 +25,6 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | comment_intent | claude:haiku | 30 | 96% | 96% (85-99) | 100% | 0.038 | 0.066 | $0.0002 | 1.5s | 2026-12-04 |
 | comment_intent | codex:luna | 30 | 93% | 93% (80-98) | 100% | 0.071 | 0.059 | n/a | 3.8s | 2026-12-04 |
 | comment_intent | jev | 30 | 100% | 100% (90-100) | 93% | 0.023 | 0.099 | $0.0000 | 0.4s | 2026-12-04 |
-| conversation_assess | claude:haiku | 27 | 83% | 100% (69-100) | 22% | 0.126 | 0.144 | $0.0004 | 3.0s | 2026-12-04 |
-| conversation_assess | codex:luna | 27 | 83% | 81% (64-91) | 78% | 0.147 | 0.111 | n/a | 4.2s | 2026-12-04 |
-| conversation_assess | jev | 27 | 25% | 100% (43-100) | 7% | 0.431 | 0.527 | $0.0000 | 0.4s | 2026-12-04 |
-| conversation_relation | claude:haiku | 24 | 90% | 95% (80-99) | 88% | 0.071 | 0.052 | $0.0002 | 1.7s | 2026-12-04 |
-| conversation_relation | codex:luna | 24 | 95% | 95% (81-99) | 100% | 0.047 | 0.033 | n/a | 3.1s | 2026-12-04 |
-| conversation_relation | jev | 24 | 86% | 79% (57-91) | 71% | 0.161 | 0.180 | $0.0000 | 0.4s | 2026-12-04 |
 | coverage_check | claude:haiku | 24 | 86% | 86% (69-94) | 100% | 0.115 | 0.039 | $0.0003 | 2.8s | 2026-12-04 |
 | coverage_check | codex:luna | 24 | 81% | 81% (64-91) | 100% | 0.180 | 0.173 | n/a | 4.5s | 2026-12-04 |
 | coverage_check | jev | 24 | 43% | 50% (12-88) | 21% | 0.287 | 0.310 | $0.0000 | 0.4s | 2026-12-04 |
@@ -46,9 +40,9 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | escalation_reason | claude:haiku | 24 | 86% | 100% (77-100) | 38% | 0.176 | 0.209 | $0.0002 | 1.9s | 2026-12-04 |
 | escalation_reason | codex:luna | 24 | 95% | 95% (81-99) | 100% | 0.048 | 0.040 | n/a | 3.4s | 2026-12-04 |
 | escalation_reason | jev | 24 | 100% | 100% (85-100) | 63% | 0.062 | 0.150 | $0.0000 | 0.5s | 2026-12-04 |
-| event_class | claude:haiku | 42 | 100% | 100% (93-100) | 86% | 0.030 | 0.138 | $0.0002 | 1.7s | 2026-12-04 |
-| event_class | codex:luna | 42 | 92% | 92% (82-97) | 100% | 0.075 | 0.067 | n/a | 3.9s | 2026-12-04 |
-| event_class | jev | 42 | 85% | 85% (73-92) | 100% | 0.132 | 0.095 | $0.0000 | 0.4s | 2026-12-04 |
+| event_class | claude:haiku | 39 | 97% | 97% (87-99) | 79% | 0.051 | 0.126 | $0.0002 | 1.8s | 2026-12-17 |
+| event_class | codex:luna | 39 | 97% | 97% (88-99) | 100% | 0.027 | 0.019 | n/a | 2.9s | 2026-12-17 |
+| event_class | jev | 39 | 83% | 83% (71-91) | 100% | 0.126 | 0.112 | $0.0000 | 0.4s | 2026-12-17 |
 | evidence_format | claude:haiku | 24 | 100% | 100% (89-100) | 100% | 0.011 | 0.103 | $0.0002 | 1.6s | 2026-12-04 |
 | evidence_format | codex:luna | 24 | 100% | 100% (89-100) | 100% | 0.000 | 0.011 | n/a | 3.1s | 2026-12-04 |
 | evidence_format | jev | 24 | 100% | 100% (72-100) | 29% | 0.165 | 0.360 | $0.0000 | 0.4s | 2026-12-04 |
@@ -92,9 +86,9 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | risk_score | claude:haiku | 24 | 100% | 100% (53-100) | 13% | 0.112 | 0.315 | $0.0003 | 3.0s | 2026-12-04 |
 | risk_score | codex:luna | 24 | 86% | 75% (51-90) | 63% | 0.141 | 0.110 | n/a | 4.1s | 2026-12-04 |
 | risk_score | jev | 24 | 86% | n/a | 0% | 0.278 | 0.386 | $0.0000 | 0.4s | 2026-12-04 |
-| scope_check | claude:haiku | 24 | 90% | 100% (84-100) | 71% | 0.080 | 0.008 | $0.0005 | 3.5s | 2026-12-04 |
-| scope_check | codex:luna | 24 | 81% | 67% (43-84) | 50% | 0.223 | 0.315 | n/a | 4.1s | 2026-12-04 |
-| scope_check | jev | 24 | 86% | 82% (57-94) | 58% | 0.117 | 0.021 | $0.0000 | 0.7s | 2026-12-04 |
+| scope_check | claude:haiku | 18 | 100% | 100% (84-100) | 94% | 0.026 | 0.152 | $0.0003 | 2.6s | 2026-12-17 |
+| scope_check | codex:luna | 18 | 67% | 67% (46-83) | 100% | 0.312 | 0.304 | n/a | 3.2s | 2026-12-17 |
+| scope_check | jev | 18 | 60% | 60% (39-78) | 83% | 0.297 | 0.239 | $0.0000 | 0.4s | 2026-12-17 |
 | size_estimate | claude:haiku | 24 | 81% | 100% (53-100) | 13% | 0.161 | 0.062 | $0.0003 | 2.7s | 2026-12-04 |
 | size_estimate | codex:luna | 24 | 48% | 45% (28-63) | 96% | 0.445 | 0.458 | n/a | 4.5s | 2026-12-04 |
 | size_estimate | jev | 24 | 57% | 100% (65-100) | 33% | 0.228 | 0.246 | $0.0000 | 0.4s | 2026-12-04 |
@@ -113,9 +107,9 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | ticket_safety | claude:haiku | 24 | 86% | 94% (79-99) | 79% | 0.123 | 0.086 | $0.0002 | 2.5s | 2026-12-10 |
 | ticket_safety | codex:luna | 24 | 86% | 86% (69-94) | 100% | 0.140 | 0.130 | n/a | 3.6s | 2026-12-10 |
 | ticket_safety | jev | 24 | 14% | 100% (53-100) | 13% | 0.642 | 0.730 | $0.0000 | 0.4s | 2026-12-10 |
-| ticket_validity | claude:haiku | 24 | 100% | 100% (65-100) | 21% | 0.037 | 0.184 | $0.0004 | 2.9s | 2026-12-04 |
-| ticket_validity | codex:luna | 24 | 95% | 95% (81-99) | 96% | 0.048 | 0.027 | n/a | 3.7s | 2026-12-04 |
-| ticket_validity | jev | 24 | 100% | 100% (77-100) | 38% | 0.020 | 0.139 | $0.0000 | 0.4s | 2026-12-04 |
+| ticket_validity | claude:haiku | 24 | 95% | 100% (69-100) | 29% | 0.074 | 0.141 | $0.0002 | 2.6s | 2026-12-17 |
+| ticket_validity | codex:luna | 24 | 100% | 100% (89-100) | 100% | 0.001 | 0.024 | n/a | 3.7s | 2026-12-17 |
+| ticket_validity | jev | 24 | 100% | 100% (82-100) | 50% | 0.015 | 0.119 | $0.0000 | 0.4s | 2026-12-17 |
 | triage_signals | claude:haiku | 24 | 43% | n/a | 0% | 0.289 | 0.284 | $0.0005 | 3.7s | 2026-12-04 |
 | triage_signals | codex:luna | 24 | 5% | 0% (0-57) | 8% | 0.636 | 0.764 | n/a | 4.7s | 2026-12-04 |
 | triage_signals | jev | 24 | 14% | 0% (0-47) | 13% | 0.429 | 0.541 | $0.0001 | 0.5s | 2026-12-04 |
@@ -127,36 +121,6 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 
 | pack | engine | question | n labelled | accuracy | acted-on accuracy | coverage | Brier |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| conversation_assess | claude:haiku | kind | 24 | 96% | 100% | 67% | 0.062 |
-| conversation_assess | claude:haiku | needs_reply | 9 | 100% | 100% | 78% | 0.012 |
-| conversation_assess | claude:haiku | production_down | 24 | 100% | 100% | 100% | 0.001 |
-| conversation_assess | claude:haiku | data_loss | 21 | 100% | 100% | 100% | 0.001 |
-| conversation_assess | claude:haiku | security | 24 | 100% | 100% | 100% | 0.001 |
-| conversation_assess | claude:haiku | who | 3 | 100% | 100% | 41% | 0.010 |
-| conversation_assess | claude:haiku | what | 9 | 100% | 100% | 59% | 0.029 |
-| conversation_assess | claude:haiku | impact | 15 | 80% | 92% | 59% | 0.117 |
-| conversation_assess | claude:haiku | time | 18 | 100% | 100% | 74% | 0.068 |
-| conversation_assess | claude:haiku | demand | 21 | 100% | 100% | 48% | 0.113 |
-| conversation_assess | codex:luna | kind | 24 | 100% | 100% | 93% | 0.004 |
-| conversation_assess | codex:luna | needs_reply | 9 | 100% | 100% | 85% | 0.001 |
-| conversation_assess | codex:luna | production_down | 24 | 100% | 100% | 100% | 0.000 |
-| conversation_assess | codex:luna | data_loss | 21 | 100% | 100% | 100% | 0.000 |
-| conversation_assess | codex:luna | security | 24 | 100% | 100% | 100% | 0.000 |
-| conversation_assess | codex:luna | who | 3 | 100% | 100% | 93% | 0.001 |
-| conversation_assess | codex:luna | what | 9 | 100% | 100% | 89% | 0.006 |
-| conversation_assess | codex:luna | impact | 15 | 80% | 80% | 89% | 0.172 |
-| conversation_assess | codex:luna | time | 18 | 94% | 94% | 93% | 0.035 |
-| conversation_assess | codex:luna | demand | 21 | 100% | 100% | 100% | 0.001 |
-| conversation_assess | jev | kind | 24 | 63% | 83% | 67% | 0.133 |
-| conversation_assess | jev | needs_reply | 9 | 100% | 100% | 78% | 0.016 |
-| conversation_assess | jev | production_down | 24 | 100% | 100% | 89% | 0.005 |
-| conversation_assess | jev | data_loss | 21 | 100% | 100% | 100% | 0.006 |
-| conversation_assess | jev | security | 24 | 100% | 100% | 100% | 0.002 |
-| conversation_assess | jev | who | 3 | 100% | 100% | 26% | 0.000 |
-| conversation_assess | jev | what | 9 | 67% | 100% | 52% | 0.064 |
-| conversation_assess | jev | impact | 15 | 40% | 100% | 41% | 0.149 |
-| conversation_assess | jev | time | 18 | 50% | 100% | 52% | 0.043 |
-| conversation_assess | jev | demand | 21 | 100% | 100% | 89% | 0.000 |
 | ticket_assess | claude:haiku | who | 0 | n/a | n/a | 38% | n/a |
 | ticket_assess | claude:haiku | what | 15 | 100% | 100% | 71% | 0.042 |
 | ticket_assess | claude:haiku | impact | 12 | 100% | 100% | 46% | 0.054 |
@@ -263,20 +227,19 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | capacity_check | claude:haiku | claude:haiku: acted-on accuracy 1.00 at coverage 0.60 (n 15), a tie within 2 points settled by cost |
 | ci_failure_class | jev | jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.94, n 48) |
 | comment_intent | jev | jev: acted-on accuracy 1.00 at coverage 0.93 (n 30) |
-| conversation_assess | jev | jev: per answer, acted-on accuracy 0.98 at coverage 0.69 (n 270), a tie within 2 points that goes to Jev, the cheapest |
-| conversation_relation | jev | jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 0.79 at coverage 0.71, n 24) |
 | coverage_check | claude:haiku | claude:haiku: acted-on accuracy 0.86 at coverage 1.00 (n 24) |
 | criteria_met | codex:luna | codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one |
 | description_met | jev | jev: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one; so did others, and Jev is the cheapest |
 | e2e_failure_cause | jev | jev: acted-on accuracy 1.00 at coverage 0.79 (n 24), a tie within 2 points that goes to Jev, the cheapest |
 | escalation_reason | jev | jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.63, n 24) |
-| event_class | claude:haiku | claude:haiku: acted-on accuracy 1.00 at coverage 0.86 (n 42) |
+| event_class | claude:haiku | claude:haiku: acted-on accuracy 0.97 at coverage 0.79 (n 39), a tie within 2 points settled by cost |
 | evidence_format | claude:haiku | claude:haiku: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one; so did others, and it is the cheaper |
 | evidence_valid | claude:haiku | claude:haiku: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one; so did others, and it is the cheaper |
 | finding_classify | claude:haiku | claude:haiku: acted-on accuracy 0.71 at coverage 0.92 (n 24), a tie within 2 points settled by cost |
 | finding_confirm | codex:luna | codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one |
 | fix_scope | jev | jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.50, n 24) |
 | frame_privacy | jev | jev: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one; so did others, and Jev is the cheapest |
+| gate_resolve | jev | unmeasured: 0 engines measured, two are needed |
 | guard_judge | jev | unmeasured: 1 engine measured, two are needed |
 | intake_dedup | jev | jev: acted-on accuracy 1.00 at coverage 0.63 (n 24), a tie within 2 points that goes to Jev, the cheapest |
 | loop_judge | codex:luna | codex:luna: acted-on accuracy 0.88 at coverage 1.00 (n 27) |
@@ -286,14 +249,14 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | red_check | codex:luna | codex:luna: acted-on accuracy 0.85 at coverage 0.97 (n 30) |
 | rereview_worth | jev | jev: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one; so did others, and Jev is the cheapest |
 | risk_score | codex:luna | codex:luna: acted-on accuracy 0.75 at coverage 0.63 (n 24) |
-| scope_check | claude:haiku | claude:haiku: acted-on accuracy 1.00 at coverage 0.71 (n 24) |
+| scope_check | claude:haiku | claude:haiku: acted-on accuracy 1.00 at coverage 0.94 (n 18) |
 | size_estimate | codex:luna | codex:luna: acted-on accuracy 0.45 at coverage 0.96 (n 24) |
 | split_check | codex:luna | codex:luna: acted-on accuracy 0.86 at coverage 1.00 (n 24) |
 | thread_settle | codex:luna | codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one |
 | ticket_assess | claude:haiku | claude:haiku: per answer, acted-on accuracy 1.00 at coverage 0.61 (n 480) |
 | ticket_recommend | codex:luna | codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one |
 | ticket_safety | claude:haiku | claude:haiku: acted-on accuracy 0.94 at coverage 0.79 (n 24) |
-| ticket_validity | codex:luna | codex:luna: acted-on accuracy 0.95 at coverage 0.96 (n 24) |
+| ticket_validity | codex:luna | codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one |
 | triage_signals | codex:luna | codex:luna: per answer, acted-on accuracy 0.92 at coverage 0.68 (n 288) |
 | worth_learning | jev | jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.75, n 24) |
 
@@ -301,8 +264,17 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 
 | pack | engine | effort | n | pass rate | mean turns | cost per case | measured at |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| addressing | claude:sonnet | medium | 4 | 75% | 5.8 | $0.0375 | 2026-12-17 |
+| ci_watch | claude:sonnet | medium | 5 | 100% | 4.8 | $0.0298 | 2026-12-17 |
+| code_map | claude:haiku | low | 4 | 100% | 7.0 | $0.0016 | 2026-12-17 |
+| e2e | claude:sonnet | medium | 4 | 100% | 12.5 | $0.0854 | 2026-12-17 |
+| implementing | claude:sonnet | medium | 4 | 100% | 11.5 | $0.0570 | 2026-12-17 |
 | review_patterns | claude:sonnet | medium | 4 | 100% | 6.3 | $0.0308 | 2026-12-07 |
 | review_privacy | claude:sonnet | medium | 4 | 100% | 2.0 | $0.0220 | 2026-12-07 |
 | review_supply | claude:sonnet | medium | 4 | 100% | 2.3 | $0.0293 | 2026-12-07 |
-| slack_triage | claude:haiku | low | 3 | 100% | 2.0 | $0.0007 | 2026-11-03 |
-| slack_triage | codex:luna | low | 3 | 67% | 1.0 | n/a | 2026-11-03 |
+| reviewing | claude:opus | high | 4 | 100% | 15.5 | $0.1772 | 2026-12-17 |
+| reviewing_memory | claude:opus | high | 5 | 80% | 9.0 | $0.1376 | 2026-12-17 |
+| test_design | claude:sonnet | medium | 4 | 100% | 3.3 | $0.0279 | 2026-12-17 |
+| test_design_fast | claude:sonnet | low | 4 | 75% | 2.0 | $0.0230 | 2026-12-17 |
+| verifying | claude:opus | high | 4 | 75% | 11.0 | $0.1981 | 2026-12-17 |
+| vuln_triage | claude:haiku | low | 6 | 100% | 2.0 | $0.0005 | 2026-12-17 |

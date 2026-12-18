@@ -18,7 +18,7 @@ describe("areaOf", () => {
   });
 
   it("names the area of each kind of message, so a client that asks for it gets it", () => {
-    const expected: Record<string, string> = { "task.event": "tasks", "task.metrics": "metrics", "entity.deleted": "planner", "slack.items": "slack", "jira.changed": "jira", "inbox.changed": "inbox", "notices.changed": "notices", "floor.changed": "floor", "backlog.changed": "backlog", "tickets.changed": "tickets", "compliance.changed": "compliance", "economy.changed": "economy", "repos.changed": "repos", "settings.changed": "settings", "credentials.changed": "credentials", "job.changed": "jobs" };
+    const expected: Record<string, string> = { "task.event": "tasks", "task.metrics": "metrics", "entity.deleted": "planner", "jira.changed": "jira", "inbox.changed": "inbox", "notices.changed": "notices", "floor.changed": "floor", "backlog.changed": "backlog", "tickets.changed": "tickets", "compliance.changed": "compliance", "economy.changed": "economy", "repos.changed": "repos", "settings.changed": "settings", "credentials.changed": "credentials", "job.changed": "jobs" };
     for (const [type, area] of Object.entries(expected)) expect(areaOf(type), type).toBe(area);
     for (const area of Object.values(expected)) expect(STREAM_AREAS, area).toContain(area);
   });

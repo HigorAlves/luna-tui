@@ -36,7 +36,6 @@ describe("DecisionRecord", () => {
   it("carries what wave 18 adds: whose it is, what the machine did, what it cost, and a truth's kind and history", () => {
     const wave18 = {
       origin: "machine",
-      private: true,
       repo: "luna",
       acted: { overall: "flag", below: ["worth"], overrides: true },
       usage: { costUsd: 0.002, durationMs: 1200, movedFrom: "claude:haiku" },

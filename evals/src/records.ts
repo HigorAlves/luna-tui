@@ -19,7 +19,7 @@ export function kindsOf(truth: NonNullable<DecisionRecord["truth"]>): Map<string
 }
 
 /** Exactly one state per record. `labelled`: a person or a fact labels every question the answer holds. `to_confirm`: a truth exists but some answered
- *  question has only an outcome or no label. `queue`: no truth and the scrub accepts the context. `local_only`: no truth, and the scrub refuses it or it is private,
+ *  question has only an outcome or no label. `queue`: no truth and the scrub accepts the context. `local_only`: no truth, and the scrub refuses it,
  *  so it can be labelled on this computer and nowhere else. `not_labelable`: no truth and no context (the repository chose `learning.context: answers`). */
 export function labelState(record: DecisionRecord): LabelState {
   if (record.truth) {
@@ -30,7 +30,6 @@ export function labelState(record: DecisionRecord): LabelState {
     return covered ? "labelled" : "to_confirm";
   }
   if (Object.keys(record.context).length === 0) return "not_labelable";
-  if (record.private === true || (record.context as { conversation?: { private?: unknown } }).conversation?.private === true) return "local_only";
   return scrubContext(record.context).ok ? "queue" : "local_only";
 }
 
@@ -50,7 +49,7 @@ export function recordsReport(records: DecisionRecord[]): { lines: string[]; cou
     counts[state] += 1;
     const did = r.acted ? `acted ${r.acted.overall}${r.acted.overrides ? " (repo bars)" : ""}` : `answered ${r.overall}`;
     const truth = r.truth ? `${r.truth.kind ?? "fact"} ${r.truth.source}` : "no truth";
-    return printable(`${r.at.slice(0, 19)}Z  ${r.pack}  ${r.engine}  ${r.origin ?? "unknown origin"}  ${did}  ${state}  ${truth}  ${r.id}${r.taskId ? `  task ${r.taskId}` : ""}${r.private ? "  private" : ""}`);
+    return printable(`${r.at.slice(0, 19)}Z  ${r.pack}  ${r.engine}  ${r.origin ?? "unknown origin"}  ${did}  ${state}  ${truth}  ${r.id}${r.taskId ? `  task ${r.taskId}` : ""}`);
   });
   const total = records.length;
   const parts = COUNT_LINE.map(([state, text]) => `${counts[state]} ${text}`);

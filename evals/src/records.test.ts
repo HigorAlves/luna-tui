@@ -18,9 +18,8 @@ const record = (over: Partial<DecisionRecord> = {}): DecisionRecord => ({
 const truth = (kind: "person" | "fact" | "outcome", source = "x") => ({ label: { worth: { value: true } }, source, at: "2026-11-05T00:00:00.000Z", kind });
 
 describe("labelState", () => {
-  it("puts a record with no truth in the queue, or local only when the scrub refuses it or it is private", () => {
+  it("puts a record with no truth in the queue, or local only when the scrub refuses it", () => {
     expect(labelState(record())).toBe("queue");
-    expect(labelState(record({ private: true }))).toBe("local_only");
     expect(labelState(record({ context: { ship: { note: `see ${"gh"}p_${"a".repeat(30)}` } } }))).toBe("local_only");
   });
   it("is labelled for a person or fact truth on every answered question, to confirm for an outcome", () => {
@@ -54,7 +53,7 @@ describe("labelState", () => {
 
 describe("recordsReport", () => {
   it("prints one line per record with the pack, time, engine, what was done, the state and the truth's source, then a count line", () => {
-    const rows = recordsReport([record({ acted: { overall: "flag", below: ["worth"], overrides: false }, truth: truth("person", "retro_approved") }), record({ id: "22222222-bbbb", pack: "event_class" }), record({ id: "3", truth: truth("outcome", "pr_merged") }), record({ id: "4", private: true })]);
+    const rows = recordsReport([record({ acted: { overall: "flag", below: ["worth"], overrides: false }, truth: truth("person", "retro_approved") }), record({ id: "22222222-bbbb", pack: "event_class" }), record({ id: "3", truth: truth("outcome", "pr_merged") }), record({ id: "4", context: { ship: { note: `see ${"gh"}p_${"a".repeat(30)}` } } })]);
     expect(rows.lines[0]).toContain("worth_learning");
     expect(rows.lines[0]).toContain("claude:haiku");
     expect(rows.lines[0]).toContain("machine");
@@ -63,9 +62,9 @@ describe("recordsReport", () => {
     expect(rows.lines[0]).toContain("person retro_approved");
     expect(rows.lines.at(-1)).toBe("4 decisions: 1 labelled, 1 to confirm, 1 waiting for a label, 1 local only");
   });
-  it("shows no context, no text of a private record and no control characters, and redacts a token shape", () => {
+  it("shows no context, no control characters, and redacts a token shape", () => {
     const secret = `${"gh"}p_${"b".repeat(30)}`;
-    const rows = recordsReport([record({ private: true, taskId: `t\u001b[31m${secret}`, context: { ship: { text: "hello private world" } } })]);
+    const rows = recordsReport([record({ taskId: `t\u001b[31m${secret}`, context: { ship: { text: "hello private world" } } })]);
     const all = rows.lines.join("\n");
     expect(all).not.toContain("hello private world");
     expect(all).not.toContain(secret);

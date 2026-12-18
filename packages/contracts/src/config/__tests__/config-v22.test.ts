@@ -229,27 +229,6 @@ describe("build.backoff_minutes", () => {
   });
 });
 
-describe("the conversation section", () => {
-  it("defaults to no channel, no unattended post, a 90 second debounce and a 24 hour draft", () => {
-    expect(FACTORY_DEFAULTS.conversation).toEqual({ channels: [], auto: "off", debounce_seconds: 90, draft_expiry_hours: 24, confidence: 0.7, active_minutes: 10 });
-    expect(factoryConfigOf({ conversation: { channels: ["C0123ABC"] } }).conversation).toMatchObject({ channels: ["C0123ABC"], auto: "off", debounce_seconds: 90 });
-  });
-  it("accepts channel and DM ids only, and refuses an unknown key, a long list and a value out of range", () => {
-    const ok = (conversation: unknown) => LunaConfig.safeParse({ conversation }).success;
-    expect(ok({ channels: ["C0123ABC", "G0123ABC", "D0123ABC"], auto: "on", debounce_seconds: 0, draft_expiry_hours: 168, confidence: 0.5, active_minutes: 1440 })).toBe(true);
-    expect(ok({ channels: ["general"] })).toBe(false);
-    expect(ok({ channels: ["c0123abc"] })).toBe(false);
-    expect(ok({ channels: Array.from({ length: 51 }, (_, i) => `C${String(i).padStart(5, "0")}`) })).toBe(false);
-    expect(ok({ nope: 1 })).toBe(false);
-    expect(ok({ debounce_seconds: 3601 })).toBe(false);
-    expect(ok({ draft_expiry_hours: 0 })).toBe(false);
-    expect(ok({ draft_expiry_hours: 169 })).toBe(false);
-    expect(ok({ confidence: 1.5 })).toBe(false);
-    expect(ok({ active_minutes: 1441 })).toBe(false);
-    expect(ok({ auto: "maybe" })).toBe(false);
-  });
-});
-
 describe("the sandbox's egress and install sections", () => {
   const ok = (raw: unknown) => LunaConfig.safeParse(raw);
   it("default to no extra hosts, registries always, an install that runs with scripts off", () => {

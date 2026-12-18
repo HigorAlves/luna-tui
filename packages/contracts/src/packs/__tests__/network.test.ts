@@ -19,8 +19,6 @@ describe("the network of an agent pack", () => {
   it("is github for a pack that runs gh or reads an issue, engine for one that does neither", () => {
     expect(PACKS.triage.network).toBe("github");
     expect(PACKS.ci_watch.network).toBe("github");
-    expect(PACKS.chat_triage.network).toBe("engine");
-    expect(PACKS.slack_triage.network).toBe("engine");
     expect(PACKS.foreman.network).toBe("engine");
     expect(PACKS.fact_propose.network).toBe("engine");
   });

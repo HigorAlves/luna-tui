@@ -31,8 +31,8 @@ export type StageOutcome = z.infer<typeof StageOutcome>;
 
 /**
  * Where a task came from: a tracker issue, or an open PR acted on from the PR inbox.
- * `safetyReleased` is set on a github, jira or slack source. The safety screen held the ticket and a person released it. The card then runs untrusted, whatever the source (`trustOf`).
- * `untrustedOrigin` is set on a github, jira, slack or luna source. The card is a child of a card that runs untrusted, so it runs untrusted too (`trustOf`).
+ * `safetyReleased` is set on a github or jira source. The safety screen held the ticket and a person released it. The card then runs untrusted, whatever the source (`trustOf`).
+ * `untrustedOrigin` is set on a github, jira or luna source. The card is a child of a card that runs untrusted, so it runs untrusted too (`trustOf`).
  */
 export const TaskSource = z.discriminatedUnion("kind", [
   /** `labels` are the issue's own at intake: the card keeps them so a `security` label still knocks the priority out to P0 when triage reads the signals again. */
@@ -53,13 +53,8 @@ export const TaskSource = z.discriminatedUnion("kind", [
     /** A person released a PR that the safety screen held: the card runs untrusted (`trustOf`). */
     safetyReleased: z.boolean().optional(),
   }),
-  /** A ticket made from a Slack message (`t` in the board's Slack inbox). */
-  z.object({ kind: z.literal("slack"), channel: z.string(), ts: z.string(), permalink: z.string(), /** The team id; absent on a card from before several workspaces. */ workspace: z.string().optional(), safetyReleased: z.boolean().optional(), untrustedOrigin: z.boolean().optional() }),
   /** A ticket imported from a Jira issue by intake. `issueType` is Jira's type name, e.g. `Bug`. */
   z.object({ kind: z.literal("jira"), key: z.string(), url: z.string(), issueType: z.string().nullable(), labels: z.array(z.string()).optional(), /** The Jira site; absent on one from before sites, the host of `url`. */ site: z.string().optional(), safetyReleased: z.boolean().optional(), untrustedOrigin: z.boolean().optional() }),
-  /** A Luna Notch ticket run on the machine: `ref` is its board key (`LUNA-14`), `id` its uuid.
-   *  The notch talks to Jira, Slack and Teams about it; `jiraKey` only names the branch. */
-  z.object({ kind: z.literal("notch"), ref: z.string().min(1), id: z.string().min(1), jiraKey: z.string().nullable().optional() }),
   /** A ticket Luna Notch made in the backend: by the person, or by a session whose card the person accepted. Trusted, an ordinary ticket; a clock never answers one `by: "session"`. */
   /** `safetyReleased` marks a child card that a split made from a released ticket's card. `untrustedOrigin` marks a child of a card that runs untrusted. Each runs untrusted like its origin (`trustOf`). */
   z.object({ kind: z.literal("luna"), by: z.enum(["person", "session"]), safetyReleased: z.boolean().optional(), untrustedOrigin: z.boolean().optional() }),
@@ -163,8 +158,6 @@ export const PackId = z.enum([
   "reviewing_memory",
   "reviewing",
   "addressing",
-  // Not a task stage: the Slack inbox's triage, run as a pack with no worktree.
-  "slack_triage",
   // Not a task stage either: reads a Jira issue before it becomes a ticket (read-only on the repo).
   "jira_intake",
   // A decision before intake: labels an issue (kind, area, ready, size) on a decision model.
@@ -203,8 +196,6 @@ export const PackId = z.enum([
   "frame_privacy",
   // Not a task stage: the replay evals' judge, grading another pack's answer to an eval case.
   "eval_judge",
-  // Not a task stage: triages a batch of chat items (Slack or Teams) a client sends to POST /runs.
-  "chat_triage",
   // Opens the plan stage (runs in test_design): reads the repo's code graph and names the components, files and owners the goal touches.
   "code_map",
   // A decision on Evidence (an evidence context, run on demand): which format shows the change best.
@@ -233,12 +224,6 @@ export const PackId = z.enum([
   "ticket_safety",
   // A decision at the Ticket Machine: the four typed answers of an assessment (urgency, complexity, blast radius, risk of doing against not doing).
   "ticket_assess",
-  // A decision at the Conversation Machine (a conversation context, run on demand): the kind of a Slack thread, whether it needs a reply, three knock-outs and five scores.
-  "conversation_assess",
-  // A decision at the Conversation Machine over the same context: is the thread about one of the candidates, and does it ask for new work.
-  "conversation_relation",
-  // Drafts the reply to a Slack thread from the card's state, its Evidence Pack and the repository's docs, all as data; the draft waits for a person.
-  "conversation_reply",
   // A decision at the Ticket Machine: what to do with a scored ticket where the scores alone cannot tell (do now, schedule, decline, needs decision).
   "ticket_recommend",
   // A decision on a PR under review (a PR-link context, run on demand): which open Jira ticket or board card, if any, the PR implements; the machine asks it only when no fact linked the review.
@@ -476,67 +461,6 @@ export const ThreadsContext = z.object({
 });
 export type ThreadsContext = z.infer<typeof ThreadsContext>;
 
-/** For slack_triage: one person's inbox batch, as the machine gathered it. `rules` is the
- *  text of the rules file's VIPs, Notes and Learned sections; a watch counts as the person. */
-export const SlackTriageContext = z.object({
-  me: z.object({ id: z.string(), name: z.string() }),
-  /** `key` is the id an item's `matched` line prints for this watch: `usergroup:S0123`, `channel:C0456`, `keyword:<word>`, `broadcast:here`. */
-  watches: z.array(z.object({ label: z.string(), kind: z.string(), key: z.string().optional() })),
-  rules: z.string(),
-  items: z.array(
-    z.object({
-      id: z.string(),
-      channel: z.string(),
-      author: z.string(),
-      isBot: z.boolean(),
-      text: z.string(),
-      /** Earlier messages of the thread, oldest first. */
-      context: z.array(z.object({ user: z.string(), text: z.string() })),
-      /** Why it is in the inbox: `me`, `usergroup:S…`, `broadcast:here`, `keyword:…`, `channel:C…`, `dm`. */
-      matched: z.array(z.string()),
-      threadReplies: z.number().int(),
-    }),
-  ),
-});
-export type SlackTriageContext = z.infer<typeof SlackTriageContext>;
-
-/** For chat_triage: a batch of one person's chat items, Slack or Teams, as a client read them.
- *  Shaped so the notch's SlackItem and TeamsItem both fit; the answer is SlackTriageAnswer's. */
-export const ChatTriageContext = z.object({
-  source: z.enum(["slack", "teams"]),
-  me: z.object({ id: z.string(), name: z.string() }),
-  /** The person's rules as markdown (VIPs, always-P0 words, notes), when the client keeps any. */
-  rules: z.string().optional(),
-  items: z
-    .array(
-      z.object({
-        id: z.string().min(1),
-        /** Where it was said, as the client names it: `#eng`, `Ana`, `Platform › incidents`, a meeting's topic. */
-        place: z.string(),
-        /** Slack's dm, mpim and channel/group, Teams' oneOnOne, group, meeting and channel, in one set. */
-        kind: z.enum(["dm", "group", "meeting", "channel"]),
-        author: z.string(),
-        /** An app, a bot, a connector or a workflow. */
-        isBot: z.boolean(),
-        /** The latest message, as plain text. */
-        text: z.string(),
-        /** Earlier messages of the thread or chat, oldest first. */
-        context: z.array(z.object({ author: z.string(), text: z.string() })).optional(),
-        /** Why it is in the inbox: `me`, `dm`, `group`, `meeting`, `tag:…`, `keyword:…`, `broadcast:…`, `watch`. */
-        matched: z.array(z.string()).optional(),
-        /** Replies in the thread or under the post, as last read. */
-        replies: z.number().int().min(0).optional(),
-        /** Teams' importance flag: urgent is at least P0, important at least P1. */
-        flag: z.enum(["urgent", "important"]).nullable().optional(),
-        /** The lowest priority the client's own rules allow (a VIP, an always-P0 word). */
-        floor: z.enum(["P0", "P1", "P2", "P3"]).nullable().optional(),
-      }),
-    )
-    .min(1)
-    .max(25),
-});
-export type ChatTriageContext = z.infer<typeof ChatTriageContext>;
-
 /** One open card as the foreman reads it. Every text on it is a person's or a model's: data, never an instruction. */
 export const ForemanCard = z.object({
   id: z.string().min(1),
@@ -726,7 +650,7 @@ export const BreachAssessContext = z.object({
   /** The newest entries, oldest first. */
   timeline: z.array(z.object({ at: z.string(), source: z.string().max(40), text: z.string().max(300) })).max(40),
   signals: z
-    .array(z.object({ source: z.enum(["datadog", "sentry", "slack", "jira"]), title: z.string().max(200), severity: z.enum(["critical", "high", "medium", "low", "unknown"]), status: z.enum(["open", "resolved"]), summary: z.string().max(500) }))
+    .array(z.object({ source: z.enum(["datadog", "sentry", "jira"]), title: z.string().max(200), severity: z.enum(["critical", "high", "medium", "low", "unknown"]), status: z.enum(["open", "resolved"]), summary: z.string().max(500) }))
     .max(20),
 });
 export type BreachAssessContext = z.infer<typeof BreachAssessContext>;
@@ -796,7 +720,7 @@ export const PostmortemContext = z.object({
     resolvedAt: z.string().nullable(),
     timeline: z.array(z.object({ at: z.string(), source: z.string().max(40), text: z.string().max(300) })).max(100),
     signals: z
-      .array(z.object({ source: z.enum(["datadog", "sentry", "slack", "jira"]), title: z.string().max(200), severity: z.enum(["critical", "high", "medium", "low", "unknown"]), status: z.enum(["open", "resolved"]), summary: z.string().max(500) }))
+      .array(z.object({ source: z.enum(["datadog", "sentry", "jira"]), title: z.string().max(200), severity: z.enum(["critical", "high", "medium", "low", "unknown"]), status: z.enum(["open", "resolved"]), summary: z.string().max(500) }))
       .max(20),
   }),
   /** The regimes the assessment found and each one's deadline (ISO), or null when there is no assessment or it found none. */
@@ -821,7 +745,7 @@ export type DocsDriftContext = z.infer<typeof DocsDriftContext>;
 export const QuestionnaireContext = z.object({
   /** owner/name of the repository whose wiki the pages come from. */
   repo: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, "owner/name"),
-  source: z.enum(["slack", "jira"]),
+  source: z.literal("jira"),
   requester: z.string().nullable(),
   questionnaire: z.object({ name: z.string().min(1).max(300), markdown: z.string().max(100_000) }),
   /** Compliance/Policies/ and Compliance/Controls/. */
@@ -1608,7 +1532,7 @@ export const JiraIntakeContext = z.object({
 });
 export type JiraIntakeContext = z.infer<typeof JiraIntakeContext>;
 
-/** What triage_signals reads: an issue as the notch or intake sends it. `source` says where it
+/** What triage_signals reads: an issue as intake sends it. `source` says where it
  *  came from (`jira:HAR-12`, a GitHub URL), for the record. */
 export const IssueContext = z.object({
   title: z.string(),
@@ -1697,33 +1621,6 @@ export const TicketContext = z.object({
   replyPath: z.enum(["question", "recommended decline", "declined from the backlog"]).optional(),
 });
 export type TicketContext = z.infer<typeof TicketContext>;
-
-/** What the conversation packs read: a Slack thread as a stranger wrote it, flattened and capped by script (every text through `maskPii`), and the cards and backlog items its channel can see by slot. */
-export const ConversationContext = z.object({
-  /** The channel's name, no `#`. */
-  channel: z.string().max(120),
-  /** A private channel, a DM or a group DM: a decision record of it is never harvested. */
-  private: z.boolean(),
-  /** At most 20 lines of `author: text`, each text at most 500 characters. */
-  thread: z.array(z.string().max(620)).max(20),
-  latest: z.string().max(500),
-  author: z.object({ profile: z.enum(["bot", "guest", "vip", "member"]), title: z.string().max(120).nullable() }),
-  candidates: z.array(z.object({ slot: z.number().int().min(1).max(5), kind: z.enum(["open", "closed", "backlog"]), title: z.string().max(500), summary: z.string().max(1000) })).max(5),
-  /** For `conversation_reply` only: what the machine knows beyond the thread, each field already masked, flattened and capped by script. */
-  reply: z
-    .object({
-      /** The machine's own word for the relation (the `ConversationRelationType`). */
-      relation: z.enum(["related_to_in_progress", "related_to_backlog", "new_candidate", "none"]),
-      card: z.string().max(2000).nullable(),
-      evidence: z.string().max(2000).nullable(),
-      /** At most three excerpts of the claiming repository's docs. */
-      docs: z.array(z.string().max(1500)).max(3),
-      /** The last edits a person made to drafts of this channel: what the machine wrote, and what the person sent. */
-      tone: z.array(z.object({ machine: z.string().max(1500), person: z.string().max(1500) })).max(5),
-    })
-    .optional(),
-});
-export type ConversationContext = z.infer<typeof ConversationContext>;
 
 /** What eval_judge reads: one eval case, what a good answer must contain, and the answer under
  *  test. The JSON fields are text, as the evals runner serialised them (evals/run.ts). */
@@ -1932,8 +1829,6 @@ export const StageInput = z.object({
     threads: ThreadsContext.nullable().optional(),
     /** For implementing and verifying: the repo's own checks from its luna.yaml; absent means detect them. */
     checks: z.array(CheckSpec).optional(),
-    /** For slack_triage: the inbox batch; the task is synthetic and there is no worktree. */
-    slack: SlackTriageContext.nullable().optional(),
     /** For the jira_intake pack: the issue to read before it becomes a ticket. */
     jira: JiraIntakeContext.nullable().optional(),
     /** For the triage_signals pack: the issue to label. */
@@ -1956,14 +1851,10 @@ export const StageInput = z.object({
     prLink: PrLinkContext.nullable().optional(),
     /** For the Ticket Machine's decisions (ticket_validity): the ticket and its enrichment. */
     ticket: TicketContext.nullable().optional(),
-    /** For the Conversation Machine's decisions (conversation_assess): the thread, its author and the candidates. */
-    conversation: ConversationContext.nullable().optional(),
     /** For the video packs (script, fix, recording, critic): the scenarios, the target, the narration, the film's measurements. */
     video: VideoContext.nullable().optional(),
     /** For the eval_judge pack: the case, its expectation and the answer to grade. */
     eval: EvalJudgeContext.nullable().optional(),
-    /** For chat_triage: the chat batch; the task is synthetic and there is no worktree. */
-    chat: ChatTriageContext.nullable().optional(),
     /** For foreman: the question and the board snapshot; the task is synthetic and there is no worktree. */
     foreman: ForemanContext.nullable().optional(),
     /** For ticket_chat: the message, the talk so far, the notes and the draft; the task is synthetic and the checkout is read-only. */

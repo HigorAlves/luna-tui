@@ -75,12 +75,6 @@ pnpm eval --pack guard_judge --engine jev --save-baseline
 pnpm eval --pack ticket_assess --engine claude:haiku --save-baseline
 pnpm eval --pack ticket_assess --engine codex:luna --save-baseline
 pnpm eval --pack ticket_assess --engine jev --save-baseline
-pnpm eval --pack conversation_assess --engine claude:haiku --save-baseline
-pnpm eval --pack conversation_assess --engine codex:luna --save-baseline
-pnpm eval --pack conversation_assess --engine jev --save-baseline
-pnpm eval --pack conversation_relation --engine claude:haiku --save-baseline
-pnpm eval --pack conversation_relation --engine codex:luna --save-baseline
-pnpm eval --pack conversation_relation --engine jev --save-baseline
 pnpm eval --pack ticket_recommend --engine claude:haiku --save-baseline
 pnpm eval --pack ticket_recommend --engine codex:luna --save-baseline
 pnpm eval --pack ticket_recommend --engine jev --save-baseline
