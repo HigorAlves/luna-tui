@@ -106,6 +106,19 @@ describe("ensurePrepared", () => {
     expect(runs).toHaveLength(2);
   });
 
+  it("says in one note that an install into the container's home is lost, and still runs every command", async () => {
+    const { deps, input } = setup({ prepare: ["python3 -m pip install -r r.txt", "mkdir -p config"] });
+    const out = await ensurePrepared(deps, input);
+    expect(out).toMatchObject({ ok: true, ran: ["python3 -m pip install -r r.txt", "mkdir -p config"] });
+    expect(out.ok && out.notes).toEqual([expect.stringMatching(/python3 -m pip install -r r\.txt.*\/work/)]);
+  });
+
+  it("says nothing about an install that goes into the clone", async () => {
+    const { deps, input } = setup({ prepare: [".venv/bin/pip install -r r.txt"] });
+    const out = await ensurePrepared(deps, input);
+    expect(out).toMatchObject({ ok: true, notes: [] });
+  });
+
   it("leaves a new file that a stopped run left staged, as the install does", async () => {
     const { deps, restored, input } = setup({ prepare: ["pnpm build:libs"], dirty: ["A  src/new.test.ts"] });
     expect((await ensurePrepared(deps, input)).ok).toBe(true);

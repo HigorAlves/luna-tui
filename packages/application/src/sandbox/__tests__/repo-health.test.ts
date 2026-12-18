@@ -53,6 +53,18 @@ describe("a repository's image and graph health", () => {
     expect(plain).not.toHaveProperty("notes");
   });
 
+  it("shows a note for each prepare command that installs where a later container cannot see it", async () => {
+    const [row] = await repoHealthOf({
+      repos: ["/a/shop"],
+      policy: async () => ({ graph: true, factory: { sandbox: { prepare: ["python3 -m pip install -r r.txt", ".venv/bin/pip install -r r.txt", "pnpm build:libs"] } } }),
+      machineImage: "hardness-runner:dev",
+      images: { pending: async () => null, status: () => null },
+      graph: { stampOf: async () => null },
+      watch: { health: () => ({ building: false, lastFailure: null }) },
+    });
+    expect(row!.notes).toEqual([expect.stringMatching(/python3 -m pip install -r r\.txt.*\/work/)]);
+  });
+
   it("offers a Dockerfile that waits for approval, and says when it changed since an approval", async () => {
     const key = `dockerfile=sha256:${"e".repeat(64)}`;
     const rows = await repoHealthOf({
