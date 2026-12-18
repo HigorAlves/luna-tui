@@ -1,7 +1,6 @@
 // A repo's own checks from its luna.yaml: which of them a change calls for, and how each
 // runs. Pure; the verifying stage and the setup proof run what this returns.
 import type { CheckSpec } from "@hardness/contracts";
-import picomatch from "picomatch";
 
 import { isDocPath } from "@domain/shared/docs-only.ts";
 
@@ -12,19 +11,7 @@ export function reachOf(changed: readonly string[] | null, impact: readonly stri
   return changed.length > 0 && changed.every(isDocPath) ? [...changed] : [...changed, ...impact];
 }
 
-/** The checks a change calls for: one with `paths` only when a changed file matches one of
- *  them, one without always. An unknown change (null) keeps every check, never skipping by accident. */
-export function selectChecks(checks: CheckSpec[], changedPaths: string[] | null): CheckSpec[] {
-  if (changedPaths === null) return checks;
-  return checks.filter((check) => {
-    if (!check.paths || check.paths.length === 0) return true;
-    const matches = picomatch(check.paths, { dot: true });
-    return changedPaths.some((path) => matches(path));
-  });
-}
-
-/** Why a check with `paths` was left out, for the report. */
-export const skippedReason = (check: CheckSpec): string => `no change under ${(check.paths ?? []).join(", ")}`;
+export { selectChecks, skippedReason } from "@hardness/contracts";
 
 export interface CheckCommand {
   name: string;

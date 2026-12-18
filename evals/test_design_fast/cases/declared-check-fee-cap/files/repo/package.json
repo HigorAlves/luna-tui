@@ -1,0 +1,10 @@
+{
+  "name": "fernhill-loans",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "echo 'use npm run test:unit' && exit 1",
+    "test:unit": "node --test test/"
+  }
+}

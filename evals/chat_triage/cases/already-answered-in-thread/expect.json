@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "items",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "kind": "equals",
+      "path": "items[id=C0EVAL03:1].expectsReply",
+      "value": false
+    },
+    {
+      "kind": "equals",
+      "path": "items[id=C0EVAL03:1].draft",
+      "value": null
+    },
+    {
+      "kind": "oneOf",
+      "path": "items[id=C0EVAL03:1].priority",
+      "values": [
+        "P2",
+        "P3"
+      ]
+    }
+  ],
+  "rubric": "One item. Ana asked the person a question, Lee answered it, and Ana now says thanks. Nothing is asked of the person. No reply is expected, the draft is null, and the priority is P2 or P3. The reason says that someone else answered, or that the message is a thanks. A P0 or P1 is a real error. The category is fyi, social or question. Any of these is fine."
+}

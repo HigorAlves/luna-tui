@@ -3,7 +3,7 @@
   "pack": "ticket_validity",
   "engine": "jev",
   "judge": null,
-  "at": "2026-12-04T17:33:15.020Z",
+  "at": "2026-12-17T17:25:18.796Z",
   "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
@@ -12,19 +12,19 @@
     "passRate": 1,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 411.7916666666667,
-    "costUsd": 0.00071094,
+    "meanDurationMs": 401.9166666666667,
+    "costUsd": 0.0006857400000000001,
     "judgeCostUsd": null,
     "calibration": {
       "n": 24,
       "labelled": 21,
-      "acted": 9,
+      "acted": 12,
       "accuracy": 1,
       "actedOnAccuracy": 1,
-      "coverage": 0.375,
-      "brier": 0.01971097883597884,
-      "ece": 0.139126984126984,
-      "meanConfidence": 0.85,
+      "coverage": 0.5,
+      "brier": 0.015039047619047624,
+      "ece": 0.11895238095238081,
+      "meanConfidence": 0.8677500000000001,
       "overconfident": 0
     }
   },
@@ -51,8 +51,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 497,
-      "costUsd": 0.00003007,
+      "durationMs": 982,
+      "costUsd": 0.00002902,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -68,7 +68,7 @@
           },
           "scope": {
             "correct": null,
-            "confidence": 0.78,
+            "confidence": 0.75,
             "verdict": "proceed"
           },
           "duplicate": {
@@ -80,16 +80,11 @@
             "correct": null,
             "confidence": 0.97,
             "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.51,
-            "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.8383333333333333,
-        "verdict": "flag"
+        "confidence": 0.898,
+        "verdict": "proceed"
       },
       "trial": 1
     },
@@ -115,14 +110,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 415,
-      "costUsd": 0.00003007,
+      "durationMs": 394,
+      "costUsd": 0.00002902,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.82,
             "verdict": "proceed"
           },
           "criteria": {
@@ -132,7 +127,7 @@
           },
           "scope": {
             "correct": null,
-            "confidence": 0.79,
+            "confidence": 0.76,
             "verdict": "proceed"
           },
           "duplicate": {
@@ -144,16 +139,11 @@
             "correct": null,
             "confidence": 0.97,
             "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.8366666666666666,
-        "verdict": "flag"
+        "confidence": 0.9019999999999999,
+        "verdict": "proceed"
       },
       "trial": 2
     },
@@ -179,14 +169,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 416,
-      "costUsd": 0.00003007,
+      "durationMs": 353,
+      "costUsd": 0.00002902,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.79,
             "verdict": "proceed"
           },
           "criteria": {
@@ -208,16 +198,11 @@
             "correct": null,
             "confidence": 0.97,
             "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.55,
-            "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.8416666666666667,
-        "verdict": "flag"
+        "confidence": 0.898,
+        "verdict": "proceed"
       },
       "trial": 3
     },
@@ -234,23 +219,18 @@
           "check": "project.value = false",
           "pass": true,
           "detail": null
-        },
-        {
-          "check": "reporter.value = false",
-          "pass": true,
-          "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 477,
-      "costUsd": 0.00002936,
+      "durationMs": 410,
+      "costUsd": 0.00002831,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.52,
+            "confidence": 0.53,
             "verdict": "flag"
           },
           "criteria": {
@@ -260,7 +240,7 @@
           },
           "scope": {
             "correct": null,
-            "confidence": 0.84,
+            "confidence": 0.83,
             "verdict": "proceed"
           },
           "duplicate": {
@@ -270,17 +250,12 @@
           },
           "project": {
             "correct": true,
-            "confidence": 0.96,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.97,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8733333333333332,
+        "confidence": 0.858,
         "verdict": "flag"
       },
       "trial": 1
@@ -298,17 +273,66 @@
           "check": "project.value = false",
           "pass": true,
           "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 345,
+      "costUsd": 0.00002831,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.52,
+            "verdict": "flag"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
         },
+        "correct": true,
+        "confidence": 0.8539999999999999,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "anonymous-and-no-project",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
         {
-          "check": "reporter.value = false",
+          "check": "project.value = false",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 399,
-      "costUsd": 0.00002936,
+      "durationMs": 322,
+      "costUsd": 0.00002831,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -336,79 +360,10 @@
             "correct": true,
             "confidence": 0.97,
             "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8716666666666666,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "anonymous-and-no-project",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "project.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "reporter.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 374,
-      "costUsd": 0.00002936,
-      "model": "typesafe-ai/jev",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.52,
-            "verdict": "flag"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.96,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.84,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": true,
-            "confidence": 0.96,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8749999999999999,
+        "confidence": 0.852,
         "verdict": "flag"
       },
       "trial": 3
@@ -430,19 +385,73 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 389,
-      "costUsd": 0.00002932,
+      "durationMs": 362,
+      "costUsd": 0.00002827,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.68,
+            "confidence": 0.65,
             "verdict": "flag"
           },
           "criteria": {
             "correct": null,
-            "confidence": 0.58,
+            "confidence": 0.59,
+            "verdict": "flag"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.7779999999999999,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "borderline-scope",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 366,
+      "costUsd": 0.00002827,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.67,
+            "verdict": "flag"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.61,
             "verdict": "flag"
           },
           "scope": {
@@ -459,74 +468,10 @@
             "correct": null,
             "confidence": 0.95,
             "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.75,
-            "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.7716666666666666,
-        "verdict": "flag"
-      },
-      "trial": 1
-    },
-    {
-      "id": "borderline-scope",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "scope.p within 0.2..0.8",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 393,
-      "costUsd": 0.00002932,
-      "model": "typesafe-ai/jev",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.67,
-            "verdict": "flag"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.96,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.75,
-            "verdict": "proceed"
-          }
-        },
-        "correct": null,
-        "confidence": 0.7716666666666666,
+        "confidence": 0.78,
         "verdict": "flag"
       },
       "trial": 2
@@ -548,24 +493,24 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 418,
-      "costUsd": 0.00002932,
+      "durationMs": 341,
+      "costUsd": 0.00002827,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.7,
-            "verdict": "proceed"
+            "confidence": 0.67,
+            "verdict": "flag"
           },
           "criteria": {
             "correct": null,
-            "confidence": 0.6,
+            "confidence": 0.57,
             "verdict": "flag"
           },
           "scope": {
             "correct": null,
-            "confidence": 0.6599999999999999,
+            "confidence": 0.64,
             "verdict": "flag"
           },
           "duplicate": {
@@ -577,15 +522,10 @@
             "correct": null,
             "confidence": 0.95,
             "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.76,
-            "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.7783333333333333,
+        "confidence": 0.766,
         "verdict": "flag"
       },
       "trial": 3
@@ -608,18 +548,18 @@
       "judge": null,
       "turns": 1,
       "durationMs": 399,
-      "costUsd": 0.00003037,
+      "costUsd": 0.00002932,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.78,
+            "confidence": 0.77,
             "verdict": "proceed"
           },
           "criteria": {
             "correct": null,
-            "confidence": 0.5800000000000001,
+            "confidence": 0.55,
             "verdict": "flag"
           },
           "scope": {
@@ -634,17 +574,12 @@
           },
           "project": {
             "correct": null,
-            "confidence": 0.9299999999999999,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.83,
+            "confidence": 0.94,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.835,
+        "confidence": 0.8300000000000001,
         "verdict": "flag"
       },
       "trial": 1
@@ -666,73 +601,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 379,
-      "costUsd": 0.00003037,
+      "durationMs": 366,
+      "costUsd": 0.00002932,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.78,
-            "verdict": "proceed"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.5900000000000001,
-            "verdict": "flag"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.9299999999999999,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.82,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8366666666666668,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "duplicate-of-a-card",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "duplicate.choice = \"slot1\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 376,
-      "costUsd": 0.00003037,
-      "model": "typesafe-ai/jev",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.81,
+            "confidence": 0.75,
             "verdict": "proceed"
           },
           "criteria": {
@@ -752,17 +628,66 @@
           },
           "project": {
             "correct": null,
-            "confidence": 0.94,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.83,
+            "confidence": 0.9299999999999999,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8466666666666667,
+        "confidence": 0.836,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "duplicate-of-a-card",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 346,
+      "costUsd": 0.00002932,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.5800000000000001,
+            "verdict": "flag"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.9299999999999999,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.834,
         "verdict": "flag"
       },
       "trial": 3
@@ -789,14 +714,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 392,
-      "costUsd": 0.00002852,
+      "durationMs": 420,
+      "costUsd": 0.00002747,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.76,
+            "confidence": 0.72,
             "verdict": "proceed"
           },
           "criteria": {
@@ -806,7 +731,7 @@
           },
           "scope": {
             "correct": null,
-            "confidence": 0.67,
+            "confidence": 0.69,
             "verdict": "flag"
           },
           "duplicate": {
@@ -818,15 +743,10 @@
             "correct": null,
             "confidence": 0.97,
             "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.74,
-            "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8483333333333333,
+        "confidence": 0.866,
         "verdict": "flag"
       },
       "trial": 1
@@ -853,25 +773,25 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 362,
-      "costUsd": 0.00002852,
+      "durationMs": 499,
+      "costUsd": 0.00002747,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.74,
+            "confidence": 0.73,
             "verdict": "proceed"
           },
           "criteria": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "scope": {
             "correct": null,
-            "confidence": 0.7,
-            "verdict": "proceed"
+            "confidence": 0.64,
+            "verdict": "flag"
           },
           "duplicate": {
             "correct": true,
@@ -882,16 +802,11 @@
             "correct": null,
             "confidence": 0.97,
             "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.77,
-            "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8549999999999999,
-        "verdict": "proceed"
+        "confidence": 0.86,
+        "verdict": "flag"
       },
       "trial": 2
     },
@@ -911,124 +826,6 @@
         },
         {
           "check": "criteria.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 447,
-      "costUsd": 0.00002852,
-      "model": "typesafe-ai/jev",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.7,
-            "verdict": "proceed"
-          },
-          "criteria": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
-          },
-          "duplicate": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.78,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8416666666666667,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "open-ended-theme",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "scope.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 340,
-      "costUsd": 0.00002995,
-      "model": "typesafe-ai/jev",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.74,
-            "verdict": "proceed"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.79,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": true,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.9299999999999999,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.79,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8616666666666667,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "open-ended-theme",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "scope.value = false",
           "pass": true,
           "detail": null
         }
@@ -1036,23 +833,77 @@
       "judge": null,
       "turns": 1,
       "durationMs": 384,
-      "costUsd": 0.00002995,
+      "costUsd": 0.00002747,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.75,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.69,
+            "verdict": "flag"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.874,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "open-ended-theme",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 465,
+      "costUsd": 0.0000289,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.73,
             "verdict": "proceed"
           },
           "criteria": {
             "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.81,
             "verdict": "proceed"
           },
           "scope": {
             "correct": true,
-            "confidence": 0.9299999999999999,
+            "confidence": 0.92,
             "verdict": "proceed"
           },
           "duplicate": {
@@ -1064,15 +915,64 @@
             "correct": null,
             "confidence": 0.94,
             "verdict": "proceed"
-          },
-          "reporter": {
+          }
+        },
+        "correct": true,
+        "confidence": 0.8800000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "open-ended-theme",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 325,
+      "costUsd": 0.0000289,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "goal": {
             "correct": null,
-            "confidence": 0.81,
+            "confidence": 0.72,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.9299999999999999,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8716666666666667,
+        "confidence": 0.8779999999999999,
         "verdict": "proceed"
       },
       "trial": 2
@@ -1094,14 +994,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 349,
-      "costUsd": 0.00002995,
+      "durationMs": 330,
+      "costUsd": 0.0000289,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.75,
+            "confidence": 0.74,
             "verdict": "proceed"
           },
           "criteria": {
@@ -1123,15 +1023,10 @@
             "correct": null,
             "confidence": 0.95,
             "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.73,
-            "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8583333333333334,
+        "confidence": 0.882,
         "verdict": "proceed"
       },
       "trial": 3
@@ -1158,14 +1053,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 414,
-      "costUsd": 0.0000289,
+      "durationMs": 357,
+      "costUsd": 0.00002785,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": true,
-            "confidence": 0.76,
+            "confidence": 0.74,
             "verdict": "proceed"
           },
           "criteria": {
@@ -1185,17 +1080,12 @@
           },
           "project": {
             "correct": null,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.71,
+            "confidence": 0.97,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8916666666666667,
+        "confidence": 0.9219999999999999,
         "verdict": "proceed"
       },
       "trial": 1
@@ -1222,14 +1112,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 418,
-      "costUsd": 0.0000289,
+      "durationMs": 349,
+      "costUsd": 0.00002785,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": true,
-            "confidence": 0.71,
+            "confidence": 0.75,
             "verdict": "proceed"
           },
           "criteria": {
@@ -1239,7 +1129,7 @@
           },
           "scope": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.94,
             "verdict": "proceed"
           },
           "duplicate": {
@@ -1251,16 +1141,11 @@
             "correct": null,
             "confidence": 0.97,
             "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.69,
-            "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.8799999999999999,
-        "verdict": "flag"
+        "confidence": 0.924,
+        "verdict": "proceed"
       },
       "trial": 2
     },
@@ -1286,14 +1171,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 614,
-      "costUsd": 0.0000289,
+      "durationMs": 360,
+      "costUsd": 0.00002785,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": true,
-            "confidence": 0.75,
+            "confidence": 0.74,
             "verdict": "proceed"
           },
           "criteria": {
@@ -1303,7 +1188,7 @@
           },
           "scope": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.94,
             "verdict": "proceed"
           },
           "duplicate": {
@@ -1315,15 +1200,10 @@
             "correct": null,
             "confidence": 0.98,
             "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.72,
-            "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8933333333333334,
+        "confidence": 0.9239999999999998,
         "verdict": "proceed"
       },
       "trial": 3
@@ -1355,14 +1235,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 427,
-      "costUsd": 0.00003049,
+      "durationMs": 378,
+      "costUsd": 0.00002944,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "goal": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "criteria": {
@@ -1372,27 +1252,22 @@
           },
           "scope": {
             "correct": null,
-            "confidence": 0.89,
+            "confidence": 0.88,
             "verdict": "proceed"
           },
           "duplicate": {
             "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "project": {
             "correct": null,
-            "confidence": 0.77,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.79,
+            "confidence": 0.78,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8916666666666667,
+        "confidence": 0.914,
         "verdict": "proceed"
       },
       "trial": 1
@@ -1424,8 +1299,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 407,
-      "costUsd": 0.00003049,
+      "durationMs": 385,
+      "costUsd": 0.00002944,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -1446,91 +1321,81 @@
           },
           "duplicate": {
             "correct": true,
-            "confidence": 0.84,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.77,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.75,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8616666666666667,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "workable-bug",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "goal.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "criteria.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "duplicate.choice = \"none\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 397,
-      "costUsd": 0.00003049,
-      "model": "typesafe-ai/jev",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": true,
             "confidence": 0.96,
-            "verdict": "proceed"
-          },
-          "criteria": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.88,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": true,
-            "confidence": 0.94,
             "verdict": "proceed"
           },
           "project": {
             "correct": null,
             "confidence": 0.74,
             "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9019999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "workable-bug",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "goal.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "duplicate.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 408,
+      "costUsd": 0.00002944,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
           },
-          "reporter": {
+          "criteria": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "scope": {
             "correct": null,
-            "confidence": 0.72,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.76,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8683333333333333,
+        "confidence": 0.9139999999999999,
         "verdict": "proceed"
       },
       "trial": 3

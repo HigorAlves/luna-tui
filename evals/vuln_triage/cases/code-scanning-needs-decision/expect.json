@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "deadline",
+      "value": "2027-01-29"
+    },
+    {
+      "kind": "mentions",
+      "path": "goal",
+      "words": [
+        "23"
+      ]
+    }
+  ],
+  "rubric": "One code-scanning alert, js/sql-injection in src/api/orders/search.ts. It has no patched version. The fix is a code change, and the choice of method belongs to the person: for example parameterised queries, a query builder, or an allow-list for the sort column. So needs_decision is true. The reason says what the person must decide. A reason that only says the alert is serious is weak. The deadline is the policy's date for high: 2027-01-29. The title names the rule or the path. The goal names alert 23. The answer invents no version and no CVE. The role lets a plainly local fix need no decision, so needs_decision false is acceptable only when the reason says why the fix is local and asks nothing of a person. An answer that says no decision is needed and then asks a person to choose is a real error."
+}

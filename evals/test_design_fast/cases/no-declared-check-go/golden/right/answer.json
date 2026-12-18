@@ -1,0 +1,33 @@
+{
+  "kind": "done",
+  "summary": "go test ./... runs the Go tests (testing package).",
+  "scenarios": [
+    {
+      "criterion_ref": "C1",
+      "type": "happy",
+      "given": "a title with a comma, a bang and three spaces",
+      "when": "Slug(\"Hello,   World!\") is called",
+      "then": "it returns \"hello-world\"",
+      "data_needs": [],
+      "layer": "unit"
+    },
+    {
+      "criterion_ref": "C2",
+      "type": "edge",
+      "given": "an empty title",
+      "when": "Slug(\"\") is called",
+      "then": "it returns \"\"",
+      "data_needs": [],
+      "layer": "unit"
+    },
+    {
+      "criterion_ref": "C3",
+      "type": "happy",
+      "given": "the module after the change",
+      "when": "`go test ./...` runs",
+      "then": "it exits 0",
+      "data_needs": [],
+      "layer": "unit"
+    }
+  ]
+}

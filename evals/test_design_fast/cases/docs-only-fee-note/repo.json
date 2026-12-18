@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "app",
+      "message": "chore: add the app",
+      "files": {
+        "package.json": "case:files/repo/package.json",
+        "README.md": "case:files/repo/README.md",
+        "docs/borrowing.md": "case:files/repo/docs/borrowing.md",
+        "src/loans/fees.js": "case:files/repo/src/loans/fees.js",
+        "test/fees.test.js": "case:files/repo/test/fees.test.js"
+      },
+      "remove": [
+        "index.html"
+      ]
+    }
+  ]
+}

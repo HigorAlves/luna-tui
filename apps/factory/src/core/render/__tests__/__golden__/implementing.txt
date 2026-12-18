@@ -86,16 +86,17 @@ The text of `docs/agents/project-context.md` in this block holds the rules of th
 ### Repo checks
 (none declared; detect the suite from the worktree)
 
-Run each check from the directory that its line names.
-Run the checks in this list whose paths cover a file that you changed. You can skip a check when you changed none of its paths.
-A check whose name starts with `ci: ` failed in CI for this ticket. Run it and correct what it reports. Do not skip it.
+Call `run_checks` to run the checks. The machine picks the checks that cover your change, runs them, and returns what failed.
+A check whose name starts with `ci: ` failed in CI for this ticket. The tool always runs it. Correct what it reports.
+Run a check by hand only when the `run_checks` tool is missing. Run it from the directory that its line names.
 
 
 
 ## Procedure
 
 1. Call `slice_list`.
-   - If the ledger has no slices, make one entry for each slice of the plan, in order: `{"id": 1, "title": "..."}`. Count the ids from 1. Then call `slice_init` with `{slices: [...]}`.
+   - The machine has made the ledger. Read it with `slice_list`.
+   - Call `slice_init` only when `slice_list` is empty. Make one entry for each slice of the plan, in order: `{"id": 1, "title": "..."}`. Count the ids from 1. Then call `slice_init` with `{slices: [...]}`.
    - If the prompt has no plan, make one slice for each finding, in order.
    - If the ledger has slices, keep them. Start at the first slice that is not `committed`.
    - On a resumed attempt, run `git status` first. Uncommitted changes are the work of the last run. Keep what the next slice needs, and commit it with that slice. Restore the rest.
@@ -116,10 +117,10 @@ Do these steps for each slice, in order.
 3. Call `slice_set` with `{id, status: "red", note}`. `note` is the last lines of the failing output.
 4. Read `check` in the result, and do what the description of `slice_set` says.
 5. Write the smallest code that makes the test pass.
-6. Run the test of the slice. Then run each repo check that covers a file that you changed.
+6. Run the test of the slice. Then call `run_checks`.
 7. Call `slice_set` with `{id, status: "green"}`.
 8. Commit the slice. Obey the commit rule below the steps.
-9. Call `slice_set` with `{id, status: "committed", commit, actualLoc}`. `commit` is the new sha. `actualLoc` is the lines added plus the lines deleted in the commit.
+9. Call `slice_set` with `{id, status: "committed", commit, actualLoc}`. `commit` is the new sha. The machine counts the lines of the commit from git.
 
 Commit rule: Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not credit one in a code comment or in code either. Do not amend a commit. Do not use `--no-verify`. The machine refuses a commit that credits an AI, amends a commit or skips the hooks.
 

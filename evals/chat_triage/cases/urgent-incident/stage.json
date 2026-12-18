@@ -1,0 +1,53 @@
+{
+  "schema": 3,
+  "stage": "chat_triage",
+  "pack": "chat_triage",
+  "attempt": 1,
+  "task": {
+    "id": "chat-triage",
+    "title": "Chat triage",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "chat": {
+      "source": "slack",
+      "me": {
+        "id": "U0EVAL0001",
+        "name": "sam.example"
+      },
+      "rules": "## VIPs (at least P1)\n- none\n\n## Notes\n- Keep drafts short and direct.\n\n## Learned\n- none",
+      "items": [
+        {
+          "isBot": false,
+          "context": [],
+          "matched": [
+            "me"
+          ],
+          "replies": 0,
+          "flag": null,
+          "floor": null,
+          "id": "C0EVAL01:1",
+          "place": "#payments-oncall-example",
+          "kind": "channel",
+          "author": "@marta.example",
+          "text": "checkout is returning 500s since the 14:02 deploy, customers cannot pay. Can you look? Rolling back needs your approval."
+        }
+      ]
+    }
+  },
+  "limits": {
+    "maxTurns": 0,
+    "timeoutMs": 0
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

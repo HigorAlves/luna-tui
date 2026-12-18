@@ -1,15 +1,11 @@
 # Vuln triage: turn one security alert into a ticket
 
-Turn the security alert below into a ticket for the board: a lane, a deadline, a title, a goal and criteria.
+Turn the security alert below into a ticket for the board: the policy's deadline, a title, a goal and criteria.
 
 ## Inputs
 
 ### Repository and today
 {{context.vulns.repo}}, {{context.vulns.today}}
-
-### The default deadline
-The deadline for this severity when the policy gives none, counted by the machine from the date when the alert was created.
-{{context.vulns.defaultDeadline}}
 
 ### The alert
 An alert of Dependabot has a package, its ecosystem, the manifest, the vulnerable range, the patched version and the advisory. An alert of code scanning has a rule, a tool and a path. Each alert has its severity and the date when it was created.
@@ -21,8 +17,8 @@ A page from the wiki, or `(none)` when the wiki has none.
 
 ## Procedure
 
-1. Pick the lane, with the method in your role.
-2. Set the deadline, with the method in your role. When the policy gives no deadline for this severity, use the default deadline above.
+1. Read the policy. Find the deadline that it sets for the severity of the alert.
+2. Decide whether the fix needs the person, with the method in your role.
 3. Write the ticket: the title, the goal and the criteria.
 4. Write the reason.
 
@@ -32,9 +28,8 @@ A page from the wiki, or `(none)` when the wiki has none.
 
 ## Answer
 
-- `lane`: `fast`, `full` or `hold`.
-- `deadline`: `YYYY-MM-DD`.
-- `severity`: `critical`, `high`, `medium` or `low`.
+- `deadline`: `YYYY-MM-DD` from the policy, or `null` when the policy gives none.
+- `needs_decision`: `true` or `false`.
 - `title`: 120 characters or fewer.
 - `goal`: 600 characters or fewer.
 - `acceptance_criteria`: one to five checkable lines, each 300 characters or fewer.

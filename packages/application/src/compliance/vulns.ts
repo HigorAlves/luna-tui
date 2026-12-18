@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { VulnRow } from "@hardness/domain/compliance";
+import { type VulnRow, defaultDeadline, vulnLane } from "@hardness/domain/compliance";
 export type { VulnRow };
 import { type ArchiveReason, type TaskState, VulnLane, VulnTriageAnswer, type VulnTriageContext } from "@hardness/contracts";
 import { z } from "zod";
@@ -53,16 +53,6 @@ const textOf = (alert: Alert): string =>
 
 /** A hash of the text of an alert. A held alert is read again when it changes. */
 const hashOf = (alert: Alert): string => createHash("sha256").update(textOf(alert)).digest("hex");
-
-const DEADLINE_DAYS = { critical: 7, high: 30, medium: 90, low: 180 } as const;
-
-/** The deadline when no policy gives one: the alert's creation date plus 7, 30, 90 or 180 days, by its severity, as YYYY-MM-DD. */
-export function defaultDeadline(severity: keyof typeof DEADLINE_DAYS, createdAt: string, today: string): string {
-  const from = Date.parse(createdAt);
-  const at = new Date(Number.isNaN(from) ? Date.parse(`${today}T00:00:00Z`) : from);
-  at.setUTCDate(at.getUTCDate() + DEADLINE_DAYS[severity]);
-  return at.toISOString().slice(0, 10);
-}
 
 const fromDependabot = (a: DependabotAlert): Alert => ({
   key: `dependabot:${a.number}`,
@@ -260,32 +250,34 @@ export class Vulns {
     // The model reads nothing of an alert that the screen holds.
     if (await this.holds({ key: `vuln:${repo}:${alert.key}`, title: a.title, description: textOf(alert) })) return held();
     const policy = await this.policy(repo);
-    const answer = VulnTriageAnswer.parse(await this.deps.triage({ repo, alert: a, policy, today, defaultDeadline: fallback }));
+    const answer = VulnTriageAnswer.parse(await this.deps.triage({ repo, alert: a, policy, today }));
     // What the card carries is what the model wrote of the alert: it is screened too.
     if (await this.holds({ key: `vuln:${repo}:${alert.key}`, title: answer.title, description: [answer.goal, ...answer.acceptance_criteria].join("\n") })) return held();
-    // Date arithmetic is the machine's: with no policy text, the model's date is replaced by the default.
-    const deadline = policy ? answer.deadline : fallback;
+    // Date arithmetic, the severity and the lane are the machine's: the model only reads the policy's date and whether the fix needs the person.
+    const deadline = policy && answer.deadline ? answer.deadline : fallback;
+    const severity = a.severity;
+    const lane = vulnLane({ source: a.source, severity, vulnerableRange: a.vulnerableRange, patchedVersion: a.patchedVersion, needsDecision: answer.needs_decision });
     const task = await this.deps.pipeline.createTask({
       title: answer.title,
       description: [
         answer.goal,
         "",
         `Security alert: ${a.url}`,
-        `Severity: ${answer.severity}`,
+        `Severity: ${severity}`,
         `Deadline: ${deadline}`,
-        `Lane: ${answer.lane}, ${LANE_NOTE[answer.lane]}.`,
+        `Lane: ${lane}, ${LANE_NOTE[lane]}.`,
         `Why: ${answer.reason}`,
       ].join("\n"),
       criteria: answer.acceptance_criteria,
       repoPath,
       // A `security` label on the source knocks the card's priority out to P0 when triage reads its signals: only a critical alert earns it.
-      source: { kind: "github_alert", repo, alert: a.number, tool: a.source, url: a.url, labels: answer.severity === "critical" ? ["security"] : [] },
+      source: { kind: "github_alert", repo, alert: a.number, tool: a.source, url: a.url, labels: severity === "critical" ? ["security"] : [] },
       originMachine: "automation",
-      hints: { kind: "security", urgency: answer.severity },
+      hints: { kind: "security", urgency: severity },
       // An alert's text can carry a key that names someone's Jira issue: the card is not that issue's work.
       noJiraDetection: true,
     });
-    return { cardId: task.id, deadline, lane: answer.lane, severity: answer.severity, overdue: false };
+    return { cardId: task.id, deadline, lane, severity, overdue: false };
   }
 
   /** True when the safety screen holds the text. A screen that throws holds it as well. Without a screen, nothing is held. */

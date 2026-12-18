@@ -230,7 +230,7 @@ export const SlackTriageRunEntity = new EntitySchema<SlackTriageRunEntityRow>({
 });
 
 /** One `POST /runs` call that ran: never its context nor its answer. */
-export const PackRunEntity = new EntitySchema<PackRunEntityRow>({
+export const PackRunEntity = new EntitySchema<PackRunEntityRow & { task?: TaskRow }>({
   name: "PackRun",
   tableName: "pack_runs",
   columns: {
@@ -243,6 +243,7 @@ export const PackRunEntity = new EntitySchema<PackRunEntityRow>({
     sdkVersion: { name: "sdk_version", type: "text", nullable: true },
     fingerprint: { type: "text", nullable: true },
     client: { type: "text", nullable: true },
+    taskId: { name: "task_id", type: "uuid", nullable: true },
     ok: { type: "boolean", default: false },
     error: { type: "text", nullable: true },
     turns: { type: "integer", default: 0 },
@@ -251,7 +252,8 @@ export const PackRunEntity = new EntitySchema<PackRunEntityRow>({
     startedAt: { name: "started_at", type: "timestamptz" },
     endedAt: { name: "ended_at", type: "timestamptz" },
   },
-  indices: [{ columns: ["startedAt"] }],
+  relations: { task: taskRelation },
+  indices: [{ columns: ["startedAt"] }, { columns: ["taskId"] }],
 });
 
 export const ENTITIES = [TaskEntity, StageRunEntity, EventEntity, ApprovalEntity, ArtifactEntity, SlackItemEntity, SlackWatchEntity, SlackTriageRunEntity, PackRunEntity];

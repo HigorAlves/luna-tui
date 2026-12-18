@@ -378,6 +378,9 @@ export function planStage(deps: PlanDeps): StageRunner {
       if (mapped.outcome === "pass" && parsed.success) {
         // The machine, not the agent, says whether the graph the map came from is stale.
         map = capMap({ ...parsed.data, ...(found ? { stale: found.stale, behind: found.behind } : {}) });
+        // CODEOWNERS is a fact the machine reads; the mapper's own list (git history) stays only when the repository has no such file.
+        const owned = await deps.graph?.owners?.(task.repoPath!, map.files.map((f) => f.path)).catch(() => null);
+        if (owned?.codeowners) map = { ...map, owners: [...new Set(owned.owners.flatMap((o) => o.owners))] };
         mapNote = undefined;
       } else {
         map = null;

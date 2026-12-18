@@ -7,7 +7,7 @@ import { cardOf } from "@hardness/domain/shared";
 import { designRefOf } from "@hardness/domain/e2e";
 import type { EvidencePack, QuestionsContext, ShipContext, TaskRoute, TaskState } from "@hardness/contracts";
 
-import type { CheckSpec, CoverageSummary, Ledger, RunSummary } from "@hardness/contracts";
+import type { CheckSpec, CoverageSummary, CredentialOwner, Ledger, RunSummary } from "@hardness/contracts";
 
 import type { Config } from "../config.ts";
 import { machineCredentials, removeStaleCodexTemps } from "@hardness/adapters/credentials";
@@ -34,7 +34,7 @@ import { type PlanDeps, planStage } from "@hardness/application/planning";
 import { type TriageSignalDeps, withTriageSignals } from "@hardness/application/planning";
 import { prAddressRunner } from "@hardness/application/review";
 import type { Jira } from "@hardness/application/jira";
-import { type PrReviewDeps, prReviewRunner } from "@hardness/application/review";
+import { type PrReviewDeps, prReviewRunner, reviewRadiusOf } from "@hardness/application/review";
 import { videoPipeline } from "@hardness/application/evidence";
 import { scanImages } from "@hardness/application/evidence";
 import { judgePrivacy } from "@hardness/application/evidence";
@@ -186,7 +186,7 @@ export async function buildRealStages(
   /** The machine's code graphs, mounted read-only in every stage; `ensure` asks for a first build of a repo with none. */
   graphs?: { graph: Graph; ensure: (repoPath: string) => void; rebuild?: (repoPath: string) => void },
   /** Build's checks (red_check, scope_check): `decide` is bound late, once PackRuns exists; null runs Build without them. */
-  buildDecisions?: { decide: Decide | null; /** Build's budget now, read between a failed sweep's fix runs: bound once the pipeline exists. */ budget?: (taskId: string) => Promise<{ spent: boolean; minutesLeft: number }> },
+  buildDecisions?: { decide: Decide | null; /** Build's budget now, read between a failed sweep's fix runs: bound once the pipeline exists. */ budget?: (taskId: string) => Promise<{ spent: boolean; minutesLeft: number }>; latched?: () => CredentialOwner[] },
   /** Verify's decisions (finding_classify, e2e_failure_cause), bound late like the others; null runs e2e without the failure cause. */
   verifyDecisions?: { decide: Decide | null; lastRed?: (taskId: string) => Promise<{ recordId: string; job: string } | null> },
   /** Evidence: the task's latest stage finishes, the pack's save and the format decision (`decide` bound late, once PackRuns exists; null picks captures or text). */
@@ -218,6 +218,8 @@ export async function buildRealStages(
   githubWatch?: Pick<ShipMonitorDeps, "fence" | "trustedBots">,
   /** The stage guards' judge: bound late by the machine, once its listener is up. Absent, no guard has a judge. */
   guardJudge?: AgentDeps["guardJudge"],
+  /** The retro's counting data (ledger and changed files); absent, the retro stores no counts. */
+  retroGround?: (taskId: string) => Promise<{ slices: Array<{ estLoc?: number | null | undefined; actualLoc?: number | null | undefined }>; changed: string[] }>,
 ): Promise<RealStagesResult> {
   if (!config.agents) {
     console.log("agents off (MACHINE_AGENTS=off): every stage is a stub");
@@ -390,6 +392,8 @@ export async function buildRealStages(
   // Each stage gets only its own engine's credential, read when the stage starts.
   const credentials = engineCredentials;
   // A card waits for its repository's graph before triage or the plan reads it (graph-ready.ts).
+  // The reviewers read the same blast radius Verify's reviewer reads.
+  const radiusOf = graphs ? reviewRadiusOf(graphs.graph) : async () => [];
   const graphReady = graphs ? (input: Parameters<typeof ensureGraphReady>[1]) => ensureGraphReady({ graph: graphs.graph, policies }, input) : undefined;
   const deps = {
     image: config.runnerImage,
@@ -424,6 +428,8 @@ export async function buildRealStages(
     gitProblem: (() => { let problem: Promise<string | null> | undefined; return () => (problem ??= checkGit()); })(),
     exec: checksExec,
     hostExec: exec,
+    // Bound once the pipeline exists, as the budget is: before that no window is held.
+    latched: () => buildDecisions?.latched?.() ?? [],
     get decide() {
       return buildDecisions?.decide ?? null;
     },
@@ -613,7 +619,7 @@ export async function buildRealStages(
           // No LUNA_BASE_SHA here: a check asked again on the base must answer for the whole suite, not for a change that is not in this clone.
           run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: checkEnv(process.env), services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
         });
-        if ("redOnBase" in confirmed && confirmed.redOnBase?.length) await context.emit?.("build.sweep_red_on_base", { checks: confirmed.redOnBase, base: confirmed.base ?? null }).catch(() => {});
+        if (("redOnBase" in confirmed && confirmed.redOnBase?.length) || confirmed.quarantined?.length) await context.emit?.("build.sweep_red_on_base", { checks: confirmed.redOnBase ?? [], base: confirmed.base ?? null, ...(confirmed.quarantined?.length ? { quarantined: confirmed.quarantined } : {}) }).catch(() => {});
         // A check red on the base too, with the default branch moved past that base: the card's own commits are replayed onto it once and swept again
         // (DISCOVER-300 began on a develop from before the fix that lets its database tests run here). A conflict or uncommitted work changes nothing.
         if (rebaseAllowed && confirmed.status === "failed" && confirmed.baseRed?.length) {
@@ -867,7 +873,10 @@ export async function buildRealStages(
             inUseClones.delete(workspace.path);
           },
         },
-        run: (subContext, pack, review, workspace, mounts) => runAgent(deps, subContext, pack, { review, ...(workspace ? { workspace } : {}), ...(mounts?.length ? { mounts: [...mounts] } : {}) }),
+        run: async (subContext, pack, review, workspace, mounts) => {
+          const radius = await radiusOf(subContext.task.repoPath, review);
+          return runAgent(deps, subContext, pack, { review, ...(radius.length ? { blastRadius: radius } : {}), ...(workspace ? { workspace } : {}), ...(mounts?.length ? { mounts: [...mounts] } : {}) });
+        },
         get decide() {
           return verifyDecisions?.decide ?? null;
         },
@@ -892,7 +901,10 @@ export async function buildRealStages(
         decisions: async (repoPath) => (repoPath ? (await policies.for(repoPath)).decisions : {}),
         ...(truth ? { truth, stateDir: config.stateDir } : {}),
       },
-      runPack: (context, review, workspace) => runAgent(deps, context, "reviewing", { review, ...(workspace ? { workspace } : {}) }),
+      runPack: async (context, review, workspace) => {
+        const radius = await radiusOf(context.task.repoPath, review);
+        return runAgent(deps, context, "reviewing", { review, ...(radius.length ? { blastRadius: radius } : {}), ...(workspace ? { workspace } : {}) });
+      },
       // A big PR's diff as files in a folder of the machine's, mounted read-only for the passes and the compliance lead.
       waitForCi: async (repoPath) => (await policies.for(repoPath)).factory.review.wait_for_ci === "on",
       limits: async (repoPath) => {
@@ -958,6 +970,7 @@ export async function buildRealStages(
       candidates: async (context) => (context.task.repoPath && economy ? economy.promotable(context.task.repoPath, (await policies.for(context.task.repoPath)).factory.economy) : []),
       stateDir: config.stateDir,
       ...(retroFacts ? { facts: retroFacts } : {}),
+      ...(retroGround ? { ground: retroGround } : {}),
       // worth_learning binds late, with the other ship decisions.
       get decide() {
         return shipDecisions.decide;

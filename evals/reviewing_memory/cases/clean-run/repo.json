@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "s1",
+      "message": "feat(users): add a pageSize option to listUsers"
+    },
+    {
+      "name": "s2",
+      "message": "test(users): cover the pageSize option"
+    }
+  ]
+}

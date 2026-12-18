@@ -8,6 +8,7 @@ export * from "./conversation.ts";
 export * from "./slack-actions.ts";
 export * from "./slack-item.ts";
 export * from "./slack-ref.ts";
+export * from "./slack-refs.ts";
 export * from "./slack-rules.ts";
 export * from "./slack-runs.ts";
 export * from "./slack-settings-rules.ts";

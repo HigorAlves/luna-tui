@@ -656,8 +656,6 @@ export const VulnTriageContext = z.object({
   policy: z.object({ path: z.string(), text: z.string().max(12_000) }).nullable(),
   /** YYYY-MM-DD. */
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
-  /** YYYY-MM-DD: the alert's creation date plus 7, 30, 90 or 180 days for its severity. The machine computes it; the policy may give another. */
-  defaultDeadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").optional(),
 });
 export type VulnTriageContext = z.infer<typeof VulnTriageContext>;
 

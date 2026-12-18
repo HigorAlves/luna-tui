@@ -53,13 +53,16 @@ Each frame listed above needs a scenario of layer `e2e` that sets `frame_ref` to
 
 {{> decisions-settled}}
 
+### Repository checks
+{{context.checks}}
+
 ### Project context
 {{context.projectContext}}
 
 {{> project-context}}
 
 ## Procedure
-1. Find the test setup of the repository: the `package.json` scripts, `go.mod`, `Cargo.toml`, the pytest configuration and some tests. Read only what you need to name the test command and the test framework.
+1. Read "Repository checks" for the test command. Open one test file and read its imports: they name the test framework. When the repository has no test file, say so in `summary`. When "Repository checks" lists no check, find the test setup of the repository: the `package.json` scripts, `go.mod`, `Cargo.toml`, the pytest configuration and some tests. Read only what you need.
 2. For each criterion, write one `happy` scenario. Add an `edge` or `failure` scenario when the criterion names a limit, an empty case or an error.
 3. Check each scenario against "Which scenarios get a failing test" below.
 4. If a criterion cannot be tested as written, answer `kind: "questions"`. Put the rewording that you would use in `recommended`. Write `summary`: one sentence that says why you ask.

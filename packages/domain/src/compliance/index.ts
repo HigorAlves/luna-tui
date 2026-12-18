@@ -13,3 +13,4 @@ export * from "./wiki-types.ts";
 export * from "./datadog-types.ts";
 export * from "./sentry-types.ts";
 export * from "./vulns-types.ts";
+export * from "./vuln-triage.ts";

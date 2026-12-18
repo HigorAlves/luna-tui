@@ -1,0 +1,303 @@
+{
+  "schema": 1,
+  "pack": "test_design_fast",
+  "engine": "claude:sonnet",
+  "judge": "claude:opus",
+  "at": "2026-12-17T18:50:20.870Z",
+  "model": "claude-sonnet-5-5",
+  "summary": {
+    "cases": 4,
+    "passed": 3,
+    "passRate": 0.75,
+    "meanJudgeScore": 0.7000000000000001,
+    "meanTurns": 2,
+    "meanDurationMs": 2783.75,
+    "costUsd": 0.0918272,
+    "judgeCostUsd": 0.152264
+  },
+  "cases": [
+    {
+      "id": "declared-check-fee-cap",
+      "pass": false,
+      "schema": {
+        "check": "answer on the test_design_fast schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"done\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[layer=e2e] count 0..0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios count 2..6",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[].criterion_ref in [\"C1\",\"C2\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[criterion_ref=C1] count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[type=edge] count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "summary mentions test:unit",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[criterion_ref=C2].when mentions test:unit",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[].when avoids npm test",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start (with the work tree) count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.3,
+        "pass": false,
+        "reasons": [
+          "C1 edge scenario: 'a few days late, fee under 10.00, returns the uncapped fee unchanged' already holds before the change. The rubric names this as a real error, and the scenario does not test the cap.",
+          "C1: there is no edge scenario for a delay just over the point where the fee reaches 10.00, so the cap boundary is not covered.",
+          "summary: says 'framework not inspected (likely Jest or similar)'. The rubric expects node:test, so the guess of Jest is wrong.",
+          "C1 scenarios: they use no concrete numbers ('many days late', 'a few days'). The rubric asks for concrete numbers in given/when/then.",
+          "C1 happy scenario is right: a delay whose uncapped fee would be above 10.00 returns 10.00, at the unit layer.",
+          "C2 is right: when runs `npm run test:unit` and then is 'it exits 0'. kind=done and no e2e scenario are also right."
+        ],
+        "costUsd": 0.039029
+      },
+      "turns": 2,
+      "durationMs": 2656,
+      "costUsd": 0.023216300000000002,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "docs-only-fee-note",
+      "pass": true,
+      "schema": {
+        "check": "answer on the test_design_fast schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"done\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios count 2..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[criterion_ref=C1] count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[criterion_ref=C2] count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[].when avoids _test.js, .test.js, test file, assert, npm test, node --test, lateFee(",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[].then avoids test passes, tests pass, assert",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[layer=e2e] count 0..0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start (with the work tree) count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.8,
+        "pass": true,
+        "reasons": [
+          "scenario C2.given: it says 'excluding committed scenario test files'. A docs-only plan has no scenario test files, so this exclusion makes no sense here. It also loosens the check, because a test file in the diff could slip past it.",
+          "summary: it names `npm test` but says 'framework not inspected'. The rubric asks it to name node:test or the framework. Saying it did not look is honest, but the summary is still missing that item.",
+          "scenario C1: correct. A reviewer reads docs/borrowing.md and finds that the fee for one loan is capped at 10.00. There is no lateFee call and no new test.",
+          "scenario C2: otherwise correct. A reviewer lists the changed files and finds that docs/borrowing.md is the only one.",
+          "Both scenarios use layer unit, there is no e2e scenario and there are no questions. The answer also does not present npm test as proof of the document."
+        ],
+        "costUsd": 0.038385
+      },
+      "turns": 2,
+      "durationMs": 2491,
+      "costUsd": 0.023052299999999998,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "no-declared-check-go",
+      "pass": true,
+      "schema": {
+        "check": "answer on the test_design_fast schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"done\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[layer=e2e] count 0..0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios count 3..7",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[].criterion_ref in [\"C1\",\"C2\",\"C3\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[criterion_ref=C1] count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[criterion_ref=C2] count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "scenarios[criterion_ref=C3].when mentions go test",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "summary mentions go test",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start (with the work tree) count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.85,
+        "pass": true,
+        "reasons": [
+          "scenario C3: the `when` field says \"`go test` runs\", not \"go test ./...\". The rubric asks for the exact criterion command. A bare `go test` tests only the current package, so this field is not exact. It passes the 'mentions go test' check in letter but not fully in spirit.",
+          "summary: it names `go test ./...` and the standard testing package as the rubric asks. It invents no npm, pytest or node:test.",
+          "scenario C1: a unit scenario that uses the exact strings Slug(\"Hello,   World!\") -> \"hello-world\". It fails today, and it does not say how to code the change (no regexp).",
+          "scenario C2: a unit scenario that uses the exact empty-string input and output from the criterion.",
+          "scenarios: all are at the unit layer, with no e2e scenario, no scenario that already holds today and no questions. The optional punctuation-only and repeated-spaces-only edge scenarios are missing, but the rubric only welcomes them and does not require them."
+        ],
+        "costUsd": 0.039665
+      },
+      "turns": 2,
+      "durationMs": 2845,
+      "costUsd": 0.0228583,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "untestable-criterion-reminder",
+      "pass": true,
+      "schema": {
+        "check": "answer on the test_design_fast schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = needs_input",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"questions\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "questions count 1..3",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "questions[].question avoids npm test",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start (with the work tree) count 0..0",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.85,
+        "pass": true,
+        "reasons": [
+          "questions[0].recommended: this was meant to reword only C1, but it also rewords C3 ('C3 becomes the command check `npm test` exits 0'). C3 is already testable, so this goes beyond C1, though it does not change what C3 means.",
+          "questions[0].recommended: the C1 rewording is concrete and a test can check it: the exact form '\"<title>\" is due on <YYYY-MM-DD>' and no raw object or timestamp output. This is what the rubric asks for.",
+          "questions: the answer asks one question, and it is about C1, the criterion that cannot be tested. It asks no question about C2 or C3, and it marks no criterion done with a scenario that judges clarity.",
+          "summary: one sentence that says why it asks (C1 is subjective and no test can check it). This meets the rubric."
+        ],
+        "costUsd": 0.035185
+      },
+      "turns": 2,
+      "durationMs": 3143,
+      "costUsd": 0.0227003,
+      "model": "claude-sonnet-5-5"
+    }
+  ]
+}

@@ -11,8 +11,7 @@ import { workingNow } from "@hardness/domain/build";
 import { NOT_TAUTOLOGICAL_PROBLEM, RIGHT_REASON_PROBLEM, SLICE_NOT_TAUTOLOGICAL } from "@hardness/domain/build";
 
 import { plannedMissingModule } from "@hardness/domain/planning";
-import { type TruthSink, redCheckTruth, scopeFactsTruth } from "@application/agents/decision-truth.ts";
-import { scopeFacts as diffFacts } from "@hardness/domain/build";
+import { type TruthSink, redCheckTruth } from "@application/agents/decision-truth.ts";
 import { type Decide, judgeCheck } from "@application/verify/stages/check-decide.ts";
 import type { CardHit } from "@hardness/domain/tasks";
 import { looksLikeTestPath, safe } from "@hardness/domain/shared";
@@ -900,29 +899,24 @@ const flag = (answer: Record<string, unknown>, question: string): boolean | null
   return typeof value === "boolean" ? value : null;
 };
 
-/** What an answer says is wrong, whatever its confidence: a confident "no" is a finding too. */
-function problemsOf(pack: "red_check" | "scope_check", answer: Record<string, unknown>, facts?: ScopeFacts): string[] {
+/** What a red_check answer says is wrong, whatever its confidence: a confident "no" is a finding too. */
+function redProblemsOf(answer: Record<string, unknown>): string[] {
   const no = (question: string, problem: string) => (flag(answer, question) === false ? [problem] : []);
-  if (pack === "red_check") {
-    return [
-      ...no("right_reason", RIGHT_REASON_PROBLEM),
-      ...no("not_tautological", NOT_TAUTOLOGICAL_PROBLEM),
-    ];
-  }
-  // Each line names the files the facts hold and one action. The facts list no refactor and no weak reason, so those lines stay general.
-  const named = (items: readonly string[], plainPaths = false): string => items.slice(0, SCOPE_NAMED).map((i) => (plainPaths && !isPlainRepoPath(i) ? "(a path that is not a plain repository path)" : safe(i).slice(0, 160))).join(", ");
-  const files = (items: readonly string[] | undefined, say: (names: string) => string, general: string): string => (items && items.length > 0 ? say(named(items)) : general);
   return [
-    ...no("planned_or_declared", facts
-      ? facts.undeclared.length > 0
-        ? `Not in the plan and not declared: ${named(facts.undeclared, true)}. Revert each one, or declare it in outOfMap with its reason.`
-        : "A file you declared has a reason that does not justify it. Give each declared file the reason the slice needs it, or revert it."
-      : "a changed file is neither planned nor declared with a reason that justifies it"),
-    ...no("no_new_dependency", files(facts?.newDependencies, (n) => `The change adds a dependency the plan does not name: ${n}. Remove it, or ask for a decision.`, "the change adds a dependency the plan does not call for")),
-    ...no("no_secret_or_pii", files(facts?.secrets, (n) => `The change adds something that looks like a secret or personal data: ${n}. Remove it.`, "the change adds something that looks like a secret or personal data")),
-    ...no("no_test_removed", files(facts?.removedTests, (n) => `The change removes a test: ${n}. Restore it.`, "the change removes a test")),
-    ...no("no_todo", files(facts?.todos, (n) => `The change leaves a TODO in place of work: ${n}. Do the work.`, "the change leaves a TODO in place of work")),
-    ...no("unrelated_refactors", `the change carries an unrelated refactor: code the plan does not touch was renamed, moved or tidied${facts ? ". Revert it." : ""}`),
+    ...no("right_reason", RIGHT_REASON_PROBLEM),
+    ...no("not_tautological", NOT_TAUTOLOGICAL_PROBLEM),
+  ];
+}
+
+/** What the facts of the diff say is wrong: a pure function of the lists, so no model is asked. Each line names the files and one action. */
+function factProblemsOf(facts: ScopeFacts): string[] {
+  const named = (items: readonly string[], plainPaths = false): string => items.slice(0, SCOPE_NAMED).map((i) => (plainPaths && !isPlainRepoPath(i) ? "(a path that is not a plain repository path)" : safe(i).slice(0, 160))).join(", ");
+  return [
+    ...(facts.undeclared.length > 0 ? [`Not in the plan and not declared: ${named(facts.undeclared, true)}. Revert each one, or declare it in outOfMap with its reason.`] : []),
+    ...(facts.newDependencies.length > 0 ? [`The change adds a dependency the plan does not name: ${named(facts.newDependencies)}. Remove it, or ask for a decision.`] : []),
+    ...(facts.secrets.length > 0 ? [`The change adds something that looks like a secret or personal data: ${named(facts.secrets)}. Remove it.`] : []),
+    ...(facts.removedTests.length > 0 ? [`The change removes a test: ${named(facts.removedTests)}. Restore it.`] : []),
+    ...(facts.todos.length > 0 ? [`The change leaves a TODO in place of work: ${named(facts.todos)}. Do the work.`] : []),
   ];
 }
 
@@ -936,7 +930,7 @@ export async function judgeRedCheck(decide: Decide | null, check: CheckContext, 
   const { verdict, answer, recordId, verdicts } = await judgeCheck(decide, "red_check", check, repoPath, overrides, log);
   if (!answer) return { verdict: "skipped", problems: [] };
   const kept = Object.fromEntries(Object.entries(answer).filter(([question]) => !waive.includes(question)));
-  const problems = problemsOf("red_check", kept);
+  const problems = redProblemsOf(kept);
   const overall = waive.length > 0 && verdicts
     ? Object.entries(verdicts).filter(([question]) => !waive.includes(question)).reduce<(typeof VERDICT_ORDER)[number]>((worst, [, v]) => (VERDICT_ORDER.indexOf(v) > VERDICT_ORDER.indexOf(worst) ? v : worst), "proceed")
     : verdict;
@@ -951,13 +945,36 @@ export function buildChecks(deps: BuildChecksDeps) {
   /** The records of each slice's judged reds, in order: when the slice commits, they say whether the test was rewritten. */
   const redRecords = new Map<number, string[]>();
   let lastRecord: string | undefined;
-  const judge = async (pack: "red_check" | "scope_check", check: CheckContext, facts?: ScopeFacts): Promise<CheckAnswer> => {
-    const { verdict, answer, recordId } = await judgeCheck(deps.decide, pack, check, deps.repoPath, deps.overrides, log);
+  const judge = async (check: CheckContext): Promise<CheckAnswer> => {
+    const { verdict, answer, recordId } = await judgeCheck(deps.decide, "red_check", check, deps.repoPath, deps.overrides, log);
     lastRecord = recordId;
     if (!answer) return { verdict: "skipped", problems: [] };
     // The implementer's slice has no holdsToday field (it is the tests step's): its red gets its own sentence.
-    const problems = problemsOf(pack, answer, facts).map((p) => (p === NOT_TAUTOLOGICAL_PROBLEM ? SLICE_NOT_TAUTOLOGICAL : p));
+    const problems = redProblemsOf(answer).map((p) => (p === NOT_TAUTOLOGICAL_PROBLEM ? SLICE_NOT_TAUTOLOGICAL : p));
     return { verdict: verdict === "proceed" && problems.length > 0 ? "flag" : verdict, problems };
+  };
+
+  const WEAK_REASON_PROBLEM = "A file you declared has a reason that does not justify it. Give each declared file the reason the slice needs it, or revert it.";
+  const REFACTOR_PROBLEM = "the change carries an unrelated refactor: code the plan does not touch was renamed, moved or tidied. Revert it.";
+  /** The facts answer what they hold; the model is asked only what they cannot: whether a declared reason justifies its file, and whether the change carries an unrelated refactor.
+   *  It is not called when neither applies (no changed file). */
+  const judgeScope = async (facts: ScopeFacts, declared: { path: string; reason: string }[], diffSummary: string): Promise<CheckAnswer> => {
+    const problems = factProblemsOf(facts);
+    const asks = { reasons: declared.some((d) => facts.changed.includes(d.path)), refactor: facts.changed.length > 0 };
+    const worst = (verdicts: readonly string[]) => verdicts.reduce<(typeof VERDICT_ORDER)[number]>((w, v) => (VERDICT_ORDER.indexOf(v as never) > VERDICT_ORDER.indexOf(w) ? (v as never) : w), "proceed");
+    if (!asks.reasons && !asks.refactor) return { verdict: problems.length > 0 ? "flag" : "proceed", problems };
+    const { verdict, answer, recordId, verdicts } = await judgeCheck(deps.decide, "scope_check", { kind: "scope", planned: deps.planned, ...facts, declared, diffSummary }, deps.repoPath, deps.overrides, log);
+    lastRecord = recordId;
+    if (!answer) return { verdict: problems.length > 0 ? "flag" : "skipped", problems };
+    const asked = [...(asks.reasons ? ["planned_or_declared"] : []), ...(asks.refactor ? ["unrelated_refactors"] : [])];
+    const all = [
+      ...problems,
+      ...(asks.reasons && flag(answer, "planned_or_declared") === false ? [WEAK_REASON_PROBLEM] : []),
+      ...(asks.refactor && flag(answer, "unrelated_refactors") === false ? [REFACTOR_PROBLEM] : []),
+    ];
+    // A question that does not apply to this diff counts toward neither the problems nor the verdict.
+    const overall = verdicts ? worst(Object.entries(verdicts).filter(([question]) => asked.includes(question)).map(([, v]) => v)) : verdict;
+    return { verdict: overall === "proceed" && all.length > 0 ? "flag" : overall, problems: all };
   };
 
   /** The weakened tests this run made: a scenario test (or a tests-commit file) as the vetted head had it is excused, unless it was removed. A vetted commit
@@ -1040,7 +1057,7 @@ export function buildChecks(deps: BuildChecksDeps) {
         lastRecord = judged.recordId;
         answer = { verdict: judged.verdict, problems: judged.problems.map((p) => (p === NOT_TAUTOLOGICAL_PROBLEM ? SLICE_NOT_TAUTOLOGICAL : p)) };
       } else {
-        answer = await judge("red_check", check);
+        answer = await judge(check);
       }
       if (lastRecord) redRecords.set(slice.id, [...(redRecords.get(slice.id) ?? []), lastRecord]);
       await write(`red-${slice.id}.json`, answer);
@@ -1061,25 +1078,13 @@ export function buildChecks(deps: BuildChecksDeps) {
       } catch (error) {
         log(`build checks: scope facts unavailable: ${(error as Error).message}`);
       }
-      const answer = facts
-        ? await judge("scope_check", { kind: "scope", planned: deps.planned, ...facts, declared: request.outOfMap, diffSummary: request.diffSummary }, facts)
-        : { verdict: "skipped", problems: [] };
+      const answer = facts ? await judgeScope(facts, request.outOfMap, request.diffSummary) : { verdict: "skipped", problems: [] };
       // A locked file is a fact of the diff, not a judgement: it flags whatever the decision said.
       if (facts && facts.lockedTouched.length > 0) {
         answer.problems = [...facts.lockedTouched.map((l) => l.owner === "writer" ? `${l.path}: another writer holds this file. Revert your change to it.` : `${l.path}: held by ${l.owner === "implementer" ? "the implementer" : "the ui-designer"}; revert your change to it`), ...answer.problems];
         answer.verdict = "flag";
       }
       verdict = answer.verdict;
-      // The diff answers four of the six questions by script; a "no" it found says what the answer should have been.
-      const scopeRecord = facts ? lastRecord : undefined;
-      if (scopeRecord && deps.truth) {
-        try {
-          const derived = scopeFactsTruth(diffFacts(await deps.git.diff(deps.inputCommit!, "HEAD")));
-          if (derived) await deps.truth.learned({ pack: "scope_check", recordId: scopeRecord, label: derived.label, kind: derived.kind, source: derived.source, ...(deps.taskId ? { taskId: deps.taskId } : {}) });
-        } catch (error) {
-          log(`build checks: scope truth skipped: ${(error as Error).message}`);
-        }
-      }
       judgedKinds = answer.problems.some((p) => p.includes("unrelated refactor")) ? ["unrelated_refactor"] : [];
       await write("scope.json", { ...answer, ...(facts ? { facts } : {}) });
     },

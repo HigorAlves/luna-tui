@@ -294,6 +294,14 @@ function floor(pane) {
   tile(tiles, 'Cycle time', '3h 12m', -9, true, [5,4,5,4,3,4,3], '--s2');
   tile(tiles, 'Escalated', '11%', 3, false, [8,9,7,10,12,11,11], '--bad');
   tile(tiles, 'Spent', usd(spend.reduce((a, b) => a + b, 0)), 12, null, spend, '--s3');
+  const sb = card('Time to a pull request', 'median machine time · ' + R + ' days');
+  sb.insertAdjacentHTML('beforeend', `<div class="tiles">${[['S','7 h 55 min','target 30 min · 0 of 2 met',0],['M','1 h 59 min','target 2 h · 2 of 4 met',1],['L','2 h 51 min','target 4 h · 2 of 3 met',1]].map(([n, v, d, ok]) => `<div class="card tile"><div class="l">Size ${n}</div><div class="v">${v}</div><div class="d">${d}</div><div class="d ${ok ? 'up' : 'down'}">${ok ? '✓ Within target' : '⚠ Over target'}</div></div>`).join('')}</div><p class="mono" style="margin:8px 0 0">1 ticket has no pull request yet</p>`);
+  body.append(sb);
+  const pr = card('Pass rate by stage', 'mark at 70% · ' + R + ' days'); [['Verify',22,'21.2 h',6],['Build',38,'19.2 h',13],['Test design',88,'48 min',2],['Ship',73,'42 min',1],['Deliver',67,'35 min',2],['E2E',100,'0 min',1]].forEach(([n, p, lost, runs]) => {
+    pr.insertAdjacentHTML('beforeend', `<div class="row" style="grid-template-columns:96px 1fr 64px 48px 56px"><span>${n}</span><span class="bar"><i style="width:${p}%;background:var(${p >= 70 ? '--good' : '--bad'})"></i><i style="left:70%;width:2px;border-radius:0;background:var(--fg);opacity:.55"></i></span><span class="mono ${p >= 70 ? 'up' : 'down'}">${p >= 70 ? '✓' : '⚠'} ${p}%</span><span class="mono">${runs} runs</span><span class="mono">${lost}</span></div>`); });
+  const ls = card('Where the time is lost', 'most lost first · ' + R + ' days'); [['Verify',[['A check failed','11×','13 h 44 min',65],['Stopped by a restart','25×','4 h 6 min',19]]],['Build',[['Scope check','15×','10 h 33 min',55],['Regression sweep','20×','3 h 58 min',21]]]].forEach(([n, cs]) => {
+    ls.insertAdjacentHTML('beforeend', `<div style="font-weight:600;font-size:12.5px;margin-top:6px">${n}</div>` + cs.map(([c, k, t, w]) => `<div class="row" style="grid-template-columns:150px 1fr 40px 80px"><span>${c}</span><span class="bar"><i style="width:${w}%;background:var(--s1)"></i></span><span class="mono">${k}</span><span class="mono">${t}</span></div>`).join('')); });
+  const g2 = document.createElement('div'); g2.className = 'grid2'; g2.append(pr, ls); body.append(g2);
   const g = document.createElement('div'); g.className = 'grid2'; body.append(g);
   const c1 = card('Closed per day', 'by repository'); stacked(c1, data.map(r => ({d: r.d, v: r.closed})), REPOS, {label: 'Closed tickets per day by repository', fmt: v => Math.round(v)}); g.append(c1);
   const c2 = card('Spend per day', 'by engine'); stacked(c2, data.map(r => ({d: r.d, v: r.spend})), ENGINES, {line: 14, label: 'Spend per day by engine with daily limit', fmt: usd}); g.append(c2);

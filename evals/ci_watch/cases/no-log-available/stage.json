@@ -1,0 +1,49 @@
+{
+  "schema": 3,
+  "stage": "ci_watch",
+  "pack": "ci_watch",
+  "attempt": 1,
+  "task": {
+    "id": "eval-ci_watch-no-log-available",
+    "title": "Return null for an unknown user in getUser",
+    "description": "",
+    "criteria": [],
+    "repoPath": "fixtures/eval-api",
+    "branch": "task/get-user-null",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "baseCommit": "${commit:seed}",
+    "ci": {
+      "pr": {
+        "number": 35,
+        "url": "https://example.com/example/shop/pull/35"
+      },
+      "checks": [
+        {
+          "name": "test",
+          "state": "failure",
+          "url": null
+        },
+        {
+          "name": "lint",
+          "state": "success",
+          "url": null
+        }
+      ],
+      "logs": null
+    }
+  },
+  "limits": {
+    "maxTurns": 30,
+    "timeoutMs": 600000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

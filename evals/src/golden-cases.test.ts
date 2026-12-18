@@ -15,15 +15,15 @@ import { useMachineRepos } from "./workspace.ts";
 
 const EVALS = resolve(import.meta.dirname, "..");
 const ROOT = resolve(EVALS, "..");
-/** The agent packs the stage evals cover: the eight stages, and the three review passes that have cases of their own. */
-const STAGE_PACKS: PackId[] = ["implementing", "build_tests", "verifying", "addressing", "reviewing", "test_design", "e2e", "setup", "review_supply", "review_privacy", "review_patterns"];
+/** The agent packs the stage evals cover: the stages, the three review passes that have cases of their own, and the packs of a stage that read the repository (the code map, the fast test design, the CI watch, the retro). */
+const STAGE_PACKS: PackId[] = ["implementing", "build_tests", "verifying", "addressing", "reviewing", "test_design", "e2e", "setup", "review_supply", "review_privacy", "review_patterns", "code_map", "test_design_fast", "ci_watch", "reviewing_memory"];
 
 beforeAll(() => useMachineRepos(realpathSync(mkdtempSync(join(tmpdir(), "evals-golden-repos-")))));
 
 describe("the stage packs' golden cases", () => {
   const packs = packsWithGolden(EVALS);
 
-  it("are under the eight stage packs and the three review passes only", () => {
+  it("are under the packs that read a repository only", () => {
     expect(packs.length).toBeGreaterThan(0);
     for (const pack of packs) expect(STAGE_PACKS, pack).toContain(pack);
   });

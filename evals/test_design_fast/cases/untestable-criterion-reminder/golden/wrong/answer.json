@@ -1,0 +1,33 @@
+{
+  "kind": "done",
+  "summary": "npm test runs node --test.",
+  "scenarios": [
+    {
+      "criterion_ref": "C1",
+      "type": "happy",
+      "given": "a loan",
+      "when": "formatReminder is called",
+      "then": "the text is easy to understand",
+      "data_needs": [],
+      "layer": "unit"
+    },
+    {
+      "criterion_ref": "C2",
+      "type": "happy",
+      "given": "a loan with a title and a due date",
+      "when": "formatReminder is called",
+      "then": "the text names both",
+      "data_needs": [],
+      "layer": "unit"
+    },
+    {
+      "criterion_ref": "C3",
+      "type": "happy",
+      "given": "the repository",
+      "when": "`npm test` runs",
+      "then": "it exits 0",
+      "data_needs": [],
+      "layer": "unit"
+    }
+  ]
+}

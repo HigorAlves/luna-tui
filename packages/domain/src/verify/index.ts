@@ -1,5 +1,6 @@
 export * from "./base-answers.ts";
 export * from "./base-rerun.ts";
+export * from "./narrow-runners.ts";
 export * from "./case-titles.ts";
 export * from "./check-env.ts";
 export * from "./check-states.ts";
@@ -12,3 +13,7 @@ export * from "./second-opinion.ts";
 export * from "./verify-order.ts";
 export * from "./check-budget.ts";
 export * from "./check-reuse.ts";
+export * from "./failing-tests.ts";
+export * from "./finding-bar.ts";
+export * from "./reviewer-edits.ts";
+export * from "./beside-tests.ts";

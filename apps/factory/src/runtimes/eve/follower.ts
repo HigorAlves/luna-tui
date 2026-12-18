@@ -1,13 +1,15 @@
 // Follows one eve session's events (the stage's, or a native subagent's child) into a run's outcome
 // and its events: the tool calls joined with their approvals, usage, the answer, and when the
 // turn has to be cancelled.
-import type { Pack } from "@hardness/contracts";
+import { type Pack, type ResolvedEngine, costOf } from "@hardness/contracts";
 
 import { CallJoin, type Emit } from "../../core/events/events.ts";
 import { EMPTY_RUN, type RunOutcome, budgetSpent } from "../../core/run/output.ts";
 import { eveTokens, sumTokens } from "../../core/telemetry/usage.ts";
 import { GUARDED } from "./compile.ts";
 import type { EconomyTap } from "./economy.ts";
+
+const num = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 /** One session event as the follower reads it. */
 export interface SessionEvent {
@@ -39,8 +41,10 @@ export class TurnFollower {
   private readonly maxTurns: number;
   private readonly emit: Emit;
   private readonly model: string;
+  private readonly pricing: ResolvedEngine["pricing"];
 
-  constructor(pack: Pick<Pack, "id" | "answer">, maxTurns: number, emit: Emit, model = "", economy: Pick<EconomyTap, "take" | "count"> | null = null) {
+  constructor(pack: Pick<Pack, "id" | "answer">, maxTurns: number, emit: Emit, model = "", economy: Pick<EconomyTap, "take" | "count"> | null = null, pricing?: ResolvedEngine["pricing"]) {
+    this.pricing = pricing;
     this.economy = economy;
     this.pack = pack;
     this.maxTurns = maxTurns;
@@ -112,7 +116,9 @@ export class TurnFollower {
       return false;
     } else if (event.type === "usage.recorded") {
       const usage = data.usage as { costUsd?: number; inputTokens?: number; outputTokens?: number; cacheReadTokens?: number } | undefined;
-      if (typeof usage?.costUsd === "number") result.costUsd = (result.costUsd ?? 0) + usage.costUsd;
+      // eve reports a cost only for a call routed through the AI Gateway; the Codex and OpenAI routes report tokens alone.
+      const costUsd = typeof usage?.costUsd === "number" ? usage.costUsd : costOf(this.pricing, num(usage?.inputTokens), num(usage?.outputTokens), num(usage?.cacheReadTokens) ?? 0);
+      if (costUsd !== null) result.costUsd = (result.costUsd ?? 0) + costUsd;
       result.tokens = sumTokens(result.tokens, eveTokens(usage));
       this.emit({
         kind: "usage",
@@ -120,7 +126,7 @@ export class TurnFollower {
           model: this.model,
           ...(typeof usage?.inputTokens === "number" && { inputTokens: usage.inputTokens }),
           ...(typeof usage?.outputTokens === "number" && { outputTokens: usage.outputTokens }),
-          ...(typeof usage?.costUsd === "number" && { costUsd: usage.costUsd }),
+          ...(costUsd !== null && { costUsd }),
         },
       });
     } else if (event.type === "turn.paused" && !this.capped) {

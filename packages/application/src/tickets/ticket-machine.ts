@@ -335,8 +335,6 @@ export class TicketMachine implements TicketIntake {
     const validity = await checkValidity(this.deps.validity, ticket, enrichment, candidates);
     pass.check();
     if (!validity) return done("validity_failed", { outcome: "validity_failed" }, []);
-    // The tool's own fact about the reporter settles that question; nothing else about validity has a fact.
-    if (validity.recordId && this.deps.truth) await this.deps.truth.learned({ pack: "ticket_validity", recordId: validity.recordId, label: { reporter: { value: ticket.reporter !== null } }, kind: "fact", source: "ticket_fact", repoPath: ctx.repoPath }).catch(() => false);
     if (validity.outcome === "duplicate") return done("duplicate", { outcome: "duplicate", duplicateOf: validity.duplicateOf }, []);
     if (validity.outcome === "not_ours") return done("not_ours", { outcome: "not_ours" }, [notOursDraft(ticket.key, null)]);
     if (validity.outcome === "needs_info") {

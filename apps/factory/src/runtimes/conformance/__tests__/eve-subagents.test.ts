@@ -66,8 +66,10 @@ describe("eve native subagent", () => {
       const children = events.filter((e) => e.kind === "child");
       expect(children).toEqual([
         { kind: "child", payload: { phase: "start", ...ids } },
-        { kind: "child", payload: { phase: "end", ...ids, ok: true, costUsd: null } },
+        { kind: "child", payload: { phase: "end", ...ids, ok: true, costUsd: expect.any(Number) } },
       ]);
+      // The child runs on codex:luna: eve reports tokens only, so its cost is the catalog price of them.
+      expect((children[1]!.payload as { costUsd: number }).costUsd).toBeGreaterThan(0);
       const [start, end] = children.map((c) => events.indexOf(c)) as [number, number];
       const call = events.findIndex((e) => e.kind === "tool_call" && e.payload.tool === "delegate" && e.payload.target === HELPER.role);
       const result = events.findIndex((e) => e.kind === "tool_result" && e.payload.tool === "delegate");

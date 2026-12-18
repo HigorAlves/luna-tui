@@ -10,6 +10,7 @@ export interface PackRunEntityRow {
   engine: string;
   model: string;
   client: string | null;
+  taskId: string | null;
   ok: boolean;
   error: string | null;
   turns: number;
@@ -33,6 +34,7 @@ export class PgPackRunStore implements PackRunStore {
       engine: run.engine,
       model: run.model,
       client: run.client,
+      taskId: run.taskId ?? null,
       ok: run.ok,
       error: run.error,
       turns: run.turns,

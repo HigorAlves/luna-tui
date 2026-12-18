@@ -2,7 +2,7 @@
 // decisions, as a description and an input shape per tool plus one handler that keeps the state.
 // The state lives in the factory process, because finish() reads it; each runtime serves the
 // handlers its own way (Claude as an in-process MCP server, eve over a loopback call).
-import type { BridgedTool, Ledger, LedgerSlice, LunaTool, RunEvent, StageInput } from "@hardness/contracts";
+import type { BridgedTool, CheckSpec, Ledger, LedgerSlice, LunaTool, RunEvent, StageInput } from "@hardness/contracts";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import type { Emit } from "../events/events.ts";
 import { helperTools, releaseOrphans } from "./helper-tools.ts";
+import { commitLoc, runChecks } from "./run-checks.ts";
 import { STAGE_FILE } from "@hardness/contracts";
 
 const STATUS = z.enum(["pending", "red", "green", "committed", "escalated"]);
@@ -33,7 +34,7 @@ export const LUNA_TOOLS = {
   },
   slice_set: {
     description:
-      "Set the status of a slice: pending, red, green, committed or escalated. With committed, give `commit` (the sha) and `actualLoc` (the lines added and deleted). With red, give `note`: the last lines of the failing output. The result of a red has `check`, with `verdict` and `problems`. When `problems` has an entry and you wrote the test in this run, correct the test and set red again. Do not change a test that you did not write in this run: your prompt says what to answer. When `problems` is empty, continue. The verdict skipped means that the machine did not answer: continue.",
+      "Set the status of a slice: pending, red, green, committed or escalated. With committed, give `commit` (the sha). The machine counts the lines of the commit from git; `actualLoc` is optional and git's count replaces it. With red, give `note`: the last lines of the failing output. The result of a red has `check`, with `verdict` and `problems`. When `problems` has an entry and you wrote the test in this run, correct the test and set red again. Do not change a test that you did not write in this run: your prompt says what to answer. When `problems` is empty, continue. The verdict skipped means that the machine did not answer: continue.",
     input: {
       id: z.number().int(),
       status: STATUS,
@@ -58,6 +59,11 @@ export const LUNA_TOOLS = {
     input: { scenario: z.string().min(1).max(40), output: z.string() },
   },
   slice_list: { description: "The slice ledger as it stands.", input: {} },
+  run_checks: {
+    description:
+      "Run the repository's checks that cover your change. Code selects them: the checks whose paths cover a file that you changed (the files against the base commit, committed or not), and every check with no paths or whose name starts with `ci: `. `files` is optional: name the files to select by instead. The result has `ran` (each check with `name`, `passed`, `seconds`, and for a failure `failingTests` and a short `tail` of the output) and `skipped` (each with `name` and `reason`). A check in `skipped` for a refused command or a machine secret is not yours to run.",
+    input: { files: z.array(z.string()).max(2000).optional() },
+  },
   slice_delegate: {
     description: "Hand one pending UI slice to the ui-designer, which builds it in its own worktree while you continue: { slice: 3, message: '...' }. The result comes at once: the ui-designer's handle and the files that you must not change, or the machine's refusal. After a refusal, build the slice yourself.",
     input: { slice: z.number().int(), message: z.string().max(2000).optional() },
@@ -87,6 +93,14 @@ export interface LunaToolsOptions {
   checksDir?: string;
   /** How long a check waits for its answer, in ms; 0 asks and does not wait. */
   checkWaitMs?: number;
+  /** The repository's checks from the stage input (`context.checks`): the only commands `run_checks` runs. */
+  checks?: CheckSpec[] | undefined;
+  /** The stage's base commit (`context.baseCommit`). */
+  baseCommit?: string | null | undefined;
+  /** The command prefixes the pack's shell may run, with the grants of this run: `run_checks` refuses what the shell would. */
+  commands?: string[] | undefined;
+  /** The time limit of one check, in ms. */
+  checkTimeoutMs?: number | undefined;
   /** Called once a slice is recorded as committed: the run hands its commits to the machine here (apps/factory/src/core/run/bundles.ts). */
   onSliceCommitted?: () => void;
   /** The MCP tools the machine bridged for this run (RFC 0013); a call to one goes through the checks mailbox. Absent: none. */
@@ -187,6 +201,9 @@ export function lunaHandlers(options: LunaToolsOptions) {
       slice.status = status;
       if (commit !== undefined) slice.commit = commit;
       if (actualLoc !== undefined) slice.actualLoc = actualLoc;
+      // Git knows the size of a commit; the agent's count is only the fallback when git cannot answer.
+      const counted = commit && options.work ? commitLoc(options.work, commit) : null;
+      if (counted !== null) slice.actualLoc = counted;
       if (sliceNote !== undefined) slice.note = sliceNote;
       // An answer left by an earlier red of this slice is cleared before the machine can see the new one.
       if (status === "red") clear(`red-${id}.json`);
@@ -234,6 +251,8 @@ export function lunaHandlers(options: LunaToolsOptions) {
       return { recorded: true };
     },
     slice_list: () => picked(() => state.ledger),
+    run_checks: ({ files }) =>
+      options.work ? runChecks({ work: options.work, checks: options.checks, baseCommit: options.baseCommit, commands: options.commands ?? [], timeoutMs: options.checkTimeoutMs }, { files }) : { error: "run_checks is not available in this run; run the checks by hand" },
     slice_delegate: (args) => (refusal ?? (helper ? helper.delegate(args) : { error: "not available in this run" })),
     slice_wait: (args) => (refusal ?? (helper ? helper.wait(args) : { error: "not available in this run" })),
     decision_get: ({ key }) => {

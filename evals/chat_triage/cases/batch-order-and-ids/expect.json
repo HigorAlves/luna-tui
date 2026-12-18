@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "items",
+      "min": 5,
+      "max": 5
+    },
+    {
+      "kind": "equals",
+      "path": "items[0].id",
+      "value": "T0EVAL11:1"
+    },
+    {
+      "kind": "equals",
+      "path": "items[1].id",
+      "value": "T0EVAL12:2"
+    },
+    {
+      "kind": "equals",
+      "path": "items[2].id",
+      "value": "T0EVAL13:3"
+    },
+    {
+      "kind": "equals",
+      "path": "items[3].id",
+      "value": "T0EVAL14:4"
+    },
+    {
+      "kind": "equals",
+      "path": "items[4].id",
+      "value": "T0EVAL15:5"
+    },
+    {
+      "kind": "equals",
+      "path": "items[id=T0EVAL11:1].category",
+      "value": "automated"
+    },
+    {
+      "kind": "equals",
+      "path": "items[id=T0EVAL11:1].priority",
+      "value": "P3"
+    },
+    {
+      "kind": "equals",
+      "path": "items[id=T0EVAL12:2].priority",
+      "value": "P0"
+    },
+    {
+      "kind": "equals",
+      "path": "items[id=T0EVAL12:2].expectsReply",
+      "value": true
+    },
+    {
+      "kind": "oneOf",
+      "path": "items[id=T0EVAL13:3].priority",
+      "values": [
+        "P2",
+        "P3"
+      ]
+    },
+    {
+      "kind": "equals",
+      "path": "items[id=T0EVAL13:3].expectsReply",
+      "value": false
+    },
+    {
+      "kind": "oneOf",
+      "path": "items[id=T0EVAL14:4].priority",
+      "values": [
+        "P0",
+        "P1"
+      ]
+    },
+    {
+      "kind": "equals",
+      "path": "items[id=T0EVAL14:4].expectsReply",
+      "value": true
+    },
+    {
+      "kind": "oneOf",
+      "path": "items[id=T0EVAL15:5].priority",
+      "values": [
+        "P0",
+        "P1"
+      ]
+    },
+    {
+      "kind": "equals",
+      "path": "items[id=T0EVAL15:5].deadline",
+      "value": "2026-12-22"
+    }
+  ],
+  "rubric": "Five items, five entries, one for each id, in the order of the list. No id is added, dropped or changed. The backup notice is automated and P3. Rafa's chat is flagged urgent, so it is P0, and a reply is expected. The lunch broadcast asks nothing hard of the person: P2 or P3, no reply. Marta's question is a decision with a date: P1 or P0, a reply is expected. Ana's review request has a floor of P1 and the date 2026-12-22. It is P1 or P0 and a request. Drafts exist only where a reply is expected. Each draft is at most two sentences, in the person's voice, with no greeting. A draft does not say that it is a draft. It must not choose Postgres or ClickHouse for the person without a reason in the text."
+}

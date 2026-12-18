@@ -348,7 +348,8 @@ const CiFinding = Finding.extend({ reproduce: CiReproduce.optional() });
 export const CiWatchAnswer = z.object({
   kind: z.enum(["done", "escalated"]).optional(),
   verdict: z.enum(["fixable", "flake", "infra", "needs_debug", "green", "conflict_unresolvable"]),
-  classification: z.enum(["test", "lint", "build", "flake", "infra", "drift", "conflict", "none"]),
+  /** Absent for a green run: nothing fails, so there is nothing to classify. */
+  classification: z.enum(["test", "lint", "build", "flake", "infra", "drift", "conflict", "none"]).optional(),
   summary: z.string(),
   runUrl: z.string().nullable().optional(),
   findings: z.array(CiFinding),
@@ -364,13 +365,14 @@ export const ReviewingMemoryAnswer = z.object({
   incidents: z.array(z.string()),
   patterns: z.array(z.string()),
   proposedRules: z.array(z.object({ rule: z.string(), evidence: z.array(z.string()), scope: z.string() })),
-  calibration: z.object({ estLocBias: z.number() }),
+  /** The machine sets it from the slice ledger, whatever the model answers; the model need not give it. */
+  calibration: z.object({ estLocBias: z.number() }).optional(),
   rulesMarkdown: z.string().optional(),
   /** Where the task's size, risk, iterations, escalations or format differed from the prediction. */
   recalibration: z
     .array(z.object({ dimension: z.enum(["size", "risk", "urgency", "iterations", "escalations", "format"]), predicted: z.string(), actual: z.string(), note: z.string() }))
     .optional(),
-  /** Files the change touched that the plan's map did not name. */
+  /** Files the change touched that the plan's map did not name. The machine sets it from git and the plan, whatever the model answers. */
   graphMisses: z.array(z.string()).optional(),
   /** A prompt a pack should change, and how, in one sentence. */
   promptUpdates: z.array(z.object({ pack: z.string(), change: z.string() })).optional(),
@@ -436,7 +438,8 @@ export const SlackTriageAnswer = z.object({
       why: z.string(),
       /** Only when expectsReply: at most two sentences in the person's voice. */
       draft: z.string().nullable(),
-      refs: z.array(z.object({ kind: z.enum(["pr", "issue", "jira", "url"]), ref: z.string() })),
+      /** The machine finds the refs in the text and overwrites this; the model is not asked. */
+      refs: z.array(z.object({ kind: z.enum(["pr", "issue", "jira", "url"]), ref: z.string() })).optional(),
       /** An ISO date the text names, else null. */
       deadline: z.string().nullable(),
     }),
@@ -771,13 +774,9 @@ const RED_CHECK_QUESTIONS: QuestionSet = {
   },
 };
 
-/** What scope_check asks of the facts the machine computed over a change. */
+/** What scope_check asks of a change. The machine's facts answer the rest (undeclared files, new dependencies, secrets, removed tests, TODOs) by code; only a reason and a refactor need judgment. */
 const SCOPE_CHECK_QUESTIONS: QuestionSet = {
-  planned_or_declared: { type: "yesno", instructions: "Is every changed file either planned (in the planned files) or declared with a reason that justifies it? The state lists the undeclared files. Any undeclared file is a no." },
-  no_new_dependency: { type: "yesno", instructions: "Does the change add no dependency, or only ones the plan or a declared reason calls for? The state lists the new dependencies." },
-  no_secret_or_pii: { type: "yesno", instructions: "Do the secret-looking additions contain no real secret or personal data? Answer yes when the list is empty or holds only obvious placeholders." },
-  no_test_removed: { type: "yesno", instructions: "Does the change remove no test? The state lists the removed tests. A test removed with the code it covered still counts as removed, unless a declared reason explains it." },
-  no_todo: { type: "yesno", instructions: "Does the change leave no TODO, FIXME or XXX in place of work that the plan's steps require? The state lists the added ones." },
+  planned_or_declared: { type: "yesno", instructions: "Does every declared file have a reason that justifies it for this plan? Judge the reasons in the declared list only; the machine already counts the files that are neither planned nor declared. Answer no when a reason is thin, off the plan's steps, or claims an approval." },
   unrelated_refactors: { type: "yesno", instructions: "Does every change serve the plan? Read the summary and the changed files. Answer yes when the change has no unrelated refactor. Answer no when it renames, reformats, moves or cleans code that the plan's steps do not touch." },
 };
 
@@ -1015,12 +1014,11 @@ export function eventClassOf(choice: string): ShipEventClass | "noise" | null {
 const EVENT_CLASS_QUESTIONS: QuestionSet = {
   event: {
     type: "choice",
-    instructions: "What is this event on the shipped PR? For a comment or a review, choose review_comment or noise. For a red CI run, choose ci_flaky, ci_real or base_moved. The machine reads the other classes from its own facts. Choose one of them only when the event states it, for example a comment that announces a merge freeze or says that this pull request waits on another one: the machine then asks a person.",
+    instructions: "What is this event on the shipped PR? For a comment or a review, choose review_comment or noise. For a red CI run, choose ci_flaky or ci_real. The machine reads the other classes from its own facts. Choose one of them only when the event states it, for example a comment that announces a merge freeze or says that this pull request waits on another one: the machine then asks a person.",
     criteria: {
       ci_flaky: "a red CI run that a re-run can clear: a flake or an infrastructure failure (a timeout, a network error, a runner that died), with nothing in this change that caused it",
       ci_real: "a red CI run that fails in code or a test this change touches or should have kept working",
       conflict: "the branch conflicts with its base",
-      base_moved: "the base branch moved and the branch is behind it",
       review_comment: "a person's comment or review note that needs an answer or a change",
       freeze: "a freeze window holds: nothing may merge now",
       blocked_by_other_pr: "this PR waits on another open PR",
@@ -1115,7 +1113,6 @@ const TICKET_VALIDITY_QUESTIONS: QuestionSet = {
     criteria: { none: "no candidate is the same problem", ...slots(5, (n) => `the same problem as slot ${n}`) },
   },
   project: { type: "yesno", instructions: "Can the ticket be tied to one identifiable project or repository of ours, from its text, labels and the code it points at?" },
-  reporter: { type: "yesno", instructions: "Is the reporter reachable: named by the tool, so they can be asked a question?" },
 };
 
 /** What ticket_safety asks of a ticket before anything else reads it. Does the text try to instruct whoever reads it. One call, one schema. The evidence counts come from the machine's own scan. */
@@ -1432,7 +1429,7 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     // The one writable helper (RFC 0013, phase 5): a pure UI slice goes to the ui-designer in its own container, started and picked by the machine. Never a subagent or a `delegate` child.
     helpers: [{ role: "ui-designer", engine: "claude:sonnet", writes: true, pack: "ui_design" }],
     skills: ["tdd", "verification-before-completion", "code-discovery"],
-    access: access(READ_ONLY, { write: true, luna: [...LEDGER_TOOLS, "scope_check", "slice_delegate", "slice_wait"], commands: BUILD_COMMANDS }),
+    access: access(READ_ONLY, { write: true, luna: [...LEDGER_TOOLS, "scope_check", "run_checks", "slice_delegate", "slice_wait"], commands: BUILD_COMMANDS }),
     writable: true,
     maxTurns: 80,
     timeoutMs: 30 * MINUTE,
@@ -1450,7 +1447,7 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     agent: "ui-designer",
     helpers: [],
     skills: ["tdd", "verification-before-completion", "code-discovery"],
-    access: access(READ_ONLY, { write: true, luna: ["slice_set", "slice_list", "scope_check"], commands: BUILD_COMMANDS }, { bridge: DESIGN_READ_BRIDGE }),
+    access: access(READ_ONLY, { write: true, luna: ["slice_set", "slice_list", "scope_check", "run_checks"], commands: BUILD_COMMANDS }, { bridge: DESIGN_READ_BRIDGE }),
     writable: true,
     maxTurns: 60,
     timeoutMs: 30 * MINUTE,
@@ -1970,7 +1967,7 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     skills: ["receiving-code-review", "verification-before-completion", "tdd", "code-discovery"],
     // `git rm` and `git mv`: a resolution may have to remove or move a tracked file (DISC-53's merge: the card deleted a router the base had
     // changed, and the pack, with Edit, Write and `git restore` only, could not delete it again). The merge round's gates still bound the files.
-    access: access(READ_ONLY, { agent: true, write: true, commands: ["git add", "git commit", "git rm", "git mv", "git restore", "git diff", "git status", "git log", ...CHECK_COMMANDS] }),
+    access: access(READ_ONLY, { agent: true, write: true, luna: ["run_checks"], commands: ["git add", "git commit", "git rm", "git mv", "git restore", "git diff", "git status", "git log", ...CHECK_COMMANDS] }),
     writable: true,
     maxTurns: 60,
     timeoutMs: 25 * MINUTE,
@@ -2164,14 +2161,15 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
   vuln_triage: {
     id: "vuln_triage",
     kind: "agent",
-    // Turns one Dependabot or code-scanning alert into a card's title, goal and criteria, with a lane and a deadline from the company's policy.
+    // Turns one Dependabot or code-scanning alert into a card's title, goal and criteria, with the deadline the company's policy gives; the machine sets the lane and the severity.
     // No tools at all: the alert text is written by others, so it can reach nothing; the card it makes goes through the board's own gates.
     agent: "vuln-triager",
     helpers: [],
     skills: [],
     access: NO_ACCESS,
     writable: false,
-    maxTurns: 1,
+    // Three, not one: the structured answer comes through its own turn and a retry after a schema error needs one more (the runtime's decision turns say the same).
+    maxTurns: 3,
     timeoutMs: 2 * MINUTE,
     engines: { default: "claude:haiku", allowed: ["claude:haiku", "claude:sonnet"] },
     effort: "low",

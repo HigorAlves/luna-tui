@@ -2618,6 +2618,241 @@
               "timeToRestoreMs"
             ]
           },
+          "scoreboard": {
+            "type": "object",
+            "properties": {
+              "timeToPr": {
+                "type": "object",
+                "properties": {
+                  "bySize": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "size": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tasks": {
+                          "type": "number"
+                        },
+                        "wallMinutes": {
+                          "type": "object",
+                          "properties": {
+                            "median": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "p90": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "median",
+                            "p90"
+                          ]
+                        },
+                        "machineMinutes": {
+                          "type": "object",
+                          "properties": {
+                            "median": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "p90": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "median",
+                            "p90"
+                          ]
+                        },
+                        "targetMinutes": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "metTarget": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "helperCalls": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "helperCostUsd": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "size",
+                        "tasks",
+                        "wallMinutes",
+                        "machineMinutes",
+                        "targetMinutes",
+                        "metTarget"
+                      ]
+                    }
+                  },
+                  "open": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "bySize",
+                  "open"
+                ]
+              },
+              "passRate": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stage": {
+                      "type": "string"
+                    },
+                    "runs": {
+                      "type": "number"
+                    },
+                    "passed": {
+                      "type": "number"
+                    },
+                    "failed": {
+                      "type": "number"
+                    },
+                    "aborted": {
+                      "type": "number"
+                    },
+                    "passRate": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "medianRunsPerTask": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "passedMinutes": {
+                      "type": "number"
+                    },
+                    "notPassedMinutes": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "stage",
+                    "runs",
+                    "passed",
+                    "failed",
+                    "aborted",
+                    "passRate",
+                    "medianRunsPerTask",
+                    "passedMinutes",
+                    "notPassedMinutes"
+                  ]
+                }
+              },
+              "failures": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stage": {
+                      "type": "string"
+                    },
+                    "causes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "cause": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          },
+                          "minutes": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "cause",
+                          "count",
+                          "minutes"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "stage",
+                    "causes"
+                  ]
+                }
+              },
+              "helpers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "client": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "calls": {
+                      "type": "number"
+                    },
+                    "failed": {
+                      "type": "number"
+                    },
+                    "minutes": {
+                      "type": "number"
+                    },
+                    "costUsd": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "client",
+                    "calls",
+                    "failed",
+                    "minutes",
+                    "costUsd"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "timeToPr",
+              "passRate",
+              "failures"
+            ]
+          },
           "economy": {
             "type": "object",
             "properties": {
@@ -20850,6 +21085,241 @@
               "mergesPerWeek",
               "changeFailureRate",
               "timeToRestoreMs"
+            ]
+          },
+          "scoreboard": {
+            "type": "object",
+            "properties": {
+              "timeToPr": {
+                "type": "object",
+                "properties": {
+                  "bySize": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "size": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tasks": {
+                          "type": "number"
+                        },
+                        "wallMinutes": {
+                          "type": "object",
+                          "properties": {
+                            "median": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "p90": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "median",
+                            "p90"
+                          ]
+                        },
+                        "machineMinutes": {
+                          "type": "object",
+                          "properties": {
+                            "median": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "p90": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "median",
+                            "p90"
+                          ]
+                        },
+                        "targetMinutes": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "metTarget": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "helperCalls": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "helperCostUsd": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "size",
+                        "tasks",
+                        "wallMinutes",
+                        "machineMinutes",
+                        "targetMinutes",
+                        "metTarget"
+                      ]
+                    }
+                  },
+                  "open": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "bySize",
+                  "open"
+                ]
+              },
+              "passRate": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stage": {
+                      "type": "string"
+                    },
+                    "runs": {
+                      "type": "number"
+                    },
+                    "passed": {
+                      "type": "number"
+                    },
+                    "failed": {
+                      "type": "number"
+                    },
+                    "aborted": {
+                      "type": "number"
+                    },
+                    "passRate": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "medianRunsPerTask": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "passedMinutes": {
+                      "type": "number"
+                    },
+                    "notPassedMinutes": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "stage",
+                    "runs",
+                    "passed",
+                    "failed",
+                    "aborted",
+                    "passRate",
+                    "medianRunsPerTask",
+                    "passedMinutes",
+                    "notPassedMinutes"
+                  ]
+                }
+              },
+              "failures": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stage": {
+                      "type": "string"
+                    },
+                    "causes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "cause": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          },
+                          "minutes": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "cause",
+                          "count",
+                          "minutes"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "stage",
+                    "causes"
+                  ]
+                }
+              },
+              "helpers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "client": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "calls": {
+                      "type": "number"
+                    },
+                    "failed": {
+                      "type": "number"
+                    },
+                    "minutes": {
+                      "type": "number"
+                    },
+                    "costUsd": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "client",
+                    "calls",
+                    "failed",
+                    "minutes",
+                    "costUsd"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "timeToPr",
+              "passRate",
+              "failures"
             ]
           },
           "firstPassRate": {

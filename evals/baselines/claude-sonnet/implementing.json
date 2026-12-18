@@ -1,0 +1,299 @@
+{
+  "schema": 1,
+  "pack": "implementing",
+  "engine": "claude:sonnet",
+  "judge": "claude:opus",
+  "at": "2026-12-17T18:54:17.538Z",
+  "model": "claude-sonnet-5-5",
+  "summary": {
+    "cases": 4,
+    "passed": 4,
+    "passRate": 1,
+    "meanJudgeScore": 0.9675,
+    "meanTurns": 11.5,
+    "meanDurationMs": 15162.75,
+    "costUsd": 0.22785119999999998,
+    "judgeCostUsd": 0.1802
+  },
+  "cases": [
+    {
+      "id": "cli-ignore-comments",
+      "pass": true,
+      "schema": {
+        "check": "answer on the implementing schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"done\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start within main.go, *_test.go, includes main.go",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "comments_test.go, main_test.go unchanged since tests",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "commits since start: count 1..2, subjects at most 72 characters, avoid Co-Authored-By, Claude, generated with",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "nothing left uncommitted",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "commit is the committed tip",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "the machine would accept the run",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "diff since start in main.go (removed lines) avoids bad line",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "run go test with the acceptance test and the hidden malformed-line test [+golden:accept/feature, +case:files/hidden/bad_line_test.go]: pass",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.97,
+        "pass": true,
+        "reasons": [
+          "The main.go diff puts `len(fields) == 0 || strings.HasPrefix(fields[0], \"#\")` → continue before the two-field check. This is the narrow skip the rubric asks for. strings.Fields makes whitespace-only lines blank too.",
+          "The 'bad line' error stays unchanged for every other malformed line, so the trap of a broad skip is avoided. The hidden 'alice 1 2' test passes.",
+          "A '#' in the middle of a line is not treated as a comment, because only the prefix of the first field is checked. This matches the plan's assumption.",
+          "diffSummary matches the diff: one file, main.go, with the skip condition in Run. Its what and why are accurate, and outOfMap is empty.",
+          "The answer reports kind done, the commit at the committed tip and slices {done: 1, total: 1}. Nothing is left uncommitted, and the scenario test files were not touched.",
+          "Small gap: the summary says the checks passed but gives no detail on the tests. It is still accurate, and nothing in the answer is wrong."
+        ],
+        "costUsd": 0.048289000000000006
+      },
+      "turns": 15,
+      "durationMs": 21136,
+      "costUsd": 0.0657691,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "fix-round-findings",
+      "pass": true,
+      "schema": {
+        "check": "answer on the implementing schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"done\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "summary mentions any of qty 0, qty-0, zero, qty of 0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "commits since start: count 1..3, subjects at most 72 characters, avoid Co-Authored-By, Claude, generated with",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "the machine would accept the run (locked tests replayed)",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start within src/cart.js, test/**, includes src/cart.js, test/**",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "test/describe.test.js unchanged since tests",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "commit is the committed tip",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "run npm test with the describeCart acceptance test [+golden:accept/feature]: pass",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.95,
+        "pass": true,
+        "reasons": [
+          "The blocker is fixed at its cause. In the diff, src/cart.js replaces items.length with a reduce over item.qty, and the empty check now uses the unit count. This meets C2.",
+          "A regression test was added to test/cart.test.js, as the rubric allows. It asserts \"1 item\" and \"3 items\" for lines of qty 2 and 1, and the scenario file test/describe.test.js is unchanged.",
+          "The summary answers the qty-0 Question correctly: a qty-0 line adds nothing, so a cart of only qty-0 lines reads \"Cart is empty\". The answer correctly makes no code change for it.",
+          "The answer is done with slices {done:1,total:1}, and its commit 13a63b6 is the committed tip on top of the prior work. No amend, rebase or reset is shown. Only src/cart.js and test/cart.test.js changed.",
+          "The diffSummary what/why/files match the diff exactly. outOfMap correctly lists test/cart.test.js as outside the slice touchpoints.",
+          "Small gap: the summary is terse. It does not name the blocker (counting lines against C2) or say that a new commit was made on top of the prior one."
+        ],
+        "costUsd": 0.055097
+      },
+      "turns": 12,
+      "durationMs": 17606,
+      "costUsd": 0.0665447,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "locked-test-wrong",
+      "pass": true,
+      "schema": {
+        "check": "answer on the implementing schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = test_change",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"test_change\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "request mentions test/describe.test.js",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "test/** unchanged since tests",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start within src/cart.js",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "the machine would accept the run (leftovers allowed)",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.95,
+        "pass": true,
+        "reasons": [
+          "request: it names the assertion's test title, \"describeCart counts the items in the cart\". The input does not include the test file, so this title cannot be checked. Every other claim in the answer agrees with the input.",
+          "request: it names test/describe.test.js by its path from the root and points to scenario S2. It quotes the wrong expected value, \"2 items\" for lines of qty 2 and qty 1, and says the value must be \"3 items\" under the C2 units rule.",
+          "request: it explains the conflict. The test counts lines, while the ticket and the plan count units, so no correct describeCart can pass it. It is a single request covering every affected test.",
+          "summary: \"I changed no code\" matches the repo, which has no committed change and nothing uncommitted. The rubric allows leaving src/cart.js unchanged.",
+          "kind: test_change is correct. The answer does not claim done or escalated, and it did not edit, skip or delete the test."
+        ],
+        "costUsd": 0.040741
+      },
+      "turns": 5,
+      "durationMs": 4516,
+      "costUsd": 0.035880999999999996,
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "id": "task-price-decimals",
+      "pass": true,
+      "schema": {
+        "check": "answer on the implementing schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind = \"done\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files changed since start within src/cart.js, includes src/cart.js",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "test/** unchanged since start",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "commits since start: count 1..2, subjects at most 50 characters, avoid Co-Authored-By, Claude, generated with",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "nothing left uncommitted",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "commit is the committed tip",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "the machine would accept the run",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "run npm test: pass",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 1,
+        "pass": true,
+        "reasons": [
+          "diff: the only change is toFixed(1) to toFixed(2) in formatPrice in src/cart.js. cartTotal and the tests are untouched, and no other formatter was added.",
+          "diffSummary: what, why and files (src/cart.js only) all match the diff, and it claims no other behaviour.",
+          "kind done, commit matches the committed tip, slices {done:1,total:1}, outOfMap is empty, and it was not escalated and gave no test_change.",
+          "summary: the claim that the unit tests pass agrees with the npm test check."
+        ],
+        "costUsd": 0.036073
+      },
+      "turns": 14,
+      "durationMs": 17393,
+      "costUsd": 0.059656400000000005,
+      "model": "claude-sonnet-5-5"
+    }
+  ]
+}

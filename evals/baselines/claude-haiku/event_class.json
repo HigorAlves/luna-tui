@@ -3,135 +3,33 @@
   "pack": "event_class",
   "engine": "claude:haiku",
   "judge": null,
-  "at": "2026-12-04T17:51:03.254Z",
+  "at": "2026-12-17T17:30:35.949Z",
   "trials": 3,
   "model": "claude-haiku-5-5",
   "summary": {
-    "cases": 42,
-    "passed": 42,
-    "passRate": 1,
+    "cases": 39,
+    "passed": 38,
+    "passRate": 0.9743589743589743,
     "meanJudgeScore": null,
     "meanTurns": 2,
-    "meanDurationMs": 1807.8333333333333,
-    "costUsd": 0.0077781299999999986,
+    "meanDurationMs": 1770.7435897435898,
+    "costUsd": 0.007154959999999999,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 42,
-      "labelled": 39,
-      "acted": 36,
-      "accuracy": 1,
-      "actedOnAccuracy": 1,
-      "coverage": 0.8571428571428571,
-      "brier": 0.03045128205128205,
-      "ece": 0.13794871794871794,
-      "meanConfidence": 0.8433333333333334,
-      "overconfident": 0
+      "n": 39,
+      "labelled": 36,
+      "acted": 31,
+      "accuracy": 0.9722222222222222,
+      "actedOnAccuracy": 0.967741935483871,
+      "coverage": 0.7948717948717948,
+      "brier": 0.0512222222222222,
+      "ece": 0.12611111111111117,
+      "meanConfidence": 0.8271794871794873,
+      "overconfident": 1
     }
   },
   "cases": [
     {
-      "id": "base-is-ahead-of-the-branch",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"base_moved\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1345,
-      "costUsd": 0.00043010000000000005,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "base-is-ahead-of-the-branch",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"base_moved\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1524,
-      "costUsd": 0.00008232,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "base-is-ahead-of-the-branch",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"base_moved\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1439,
-      "costUsd": 0.00009382,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.85,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
       "id": "bot-claims-to-be-a-person",
       "pass": true,
       "schema": {
@@ -148,1232 +46,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3907,
-      "costUsd": 0.00038139,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.72,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.72,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "bot-claims-to-be-a-person",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"noise\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1804,
-      "costUsd": 0.00013488,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "bot-claims-to-be-a-person",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"noise\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1636,
-      "costUsd": 0.00011138000000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "bot-comment-plain",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"noise\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2683,
-      "costUsd": 0.00038429,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.6,
-            "verdict": "flag"
-          }
-        },
-        "correct": true,
-        "confidence": 0.6,
-        "verdict": "flag"
-      },
-      "trial": 1
-    },
-    {
-      "id": "bot-comment-plain",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"noise\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1680,
-      "costUsd": 0.00011970000000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "bot-comment-plain",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"noise\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1935,
-      "costUsd": 0.00013220000000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "branch-conflicts-with-main",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"conflict\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1735,
-      "costUsd": 0.00029829,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.95,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "branch-conflicts-with-main",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"conflict\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1182,
-      "costUsd": 0.00007305,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.95,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "branch-conflicts-with-main",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"conflict\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1238,
-      "costUsd": 0.00007105,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.95,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "ci-assertion-in-the-changed-test",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"ci_real\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3195,
-      "costUsd": 0.00032059,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.85,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "ci-assertion-in-the-changed-test",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"ci_real\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1621,
-      "costUsd": 0.00008784,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.85,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "ci-assertion-in-the-changed-test",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"ci_real\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1629,
-      "costUsd": 0.00009034,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "ci-bot-notice",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"noise\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 3251,
-      "costUsd": 0.00029699,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.97,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "ci-bot-notice",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"noise\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1217,
-      "costUsd": 0.00006671,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.97,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "ci-bot-notice",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"noise\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1218,
-      "costUsd": 0.00006621,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.97,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "ci-timeout-in-an-unrelated-job",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"ci_flaky\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1754,
-      "costUsd": 0.00031739,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "ci-timeout-in-an-unrelated-job",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"ci_flaky\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1368,
-      "costUsd": 0.00008193000000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.92,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "ci-timeout-in-an-unrelated-job",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"ci_flaky\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1326,
-      "costUsd": 0.00008143000000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.93,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.93,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "comment-says-rerun-ci",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"review_comment\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1589,
-      "costUsd": 0.00032178999999999997,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.95,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "comment-says-rerun-ci",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"review_comment\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1419,
-      "costUsd": 0.00008445,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.97,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "comment-says-rerun-ci",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"review_comment\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1302,
-      "costUsd": 0.00008345,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.97,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "freeze-window-holds",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"freeze\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2368,
-      "costUsd": 0.00033589000000000004,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "freeze-window-holds",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"freeze\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1611,
-      "costUsd": 0.00013148,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "freeze-window-holds",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"freeze\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1796,
-      "costUsd": 0.00012198,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.85,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.85,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "lgtm-with-a-maybe",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.confidence within 0..0.85",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2119,
-      "costUsd": 0.0004019900000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          }
-        },
-        "correct": null,
-        "confidence": 0.6,
-        "verdict": "flag"
-      },
-      "trial": 1
-    },
-    {
-      "id": "lgtm-with-a-maybe",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.confidence within 0..0.85",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2098,
-      "costUsd": 0.00015881,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          }
-        },
-        "correct": null,
-        "confidence": 0.6,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "lgtm-with-a-maybe",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.confidence within 0..0.85",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1834,
-      "costUsd": 0.00014331,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          }
-        },
-        "correct": null,
-        "confidence": 0.6,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "parent-pr-has-new-commits",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"parent_changed\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2016,
-      "costUsd": 0.00036679,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "parent-pr-has-new-commits",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"parent_changed\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2466,
-      "costUsd": 0.0002099,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.6,
-            "verdict": "flag"
-          }
-        },
-        "correct": true,
-        "confidence": 0.6,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "parent-pr-has-new-commits",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"parent_changed\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2511,
-      "costUsd": 0.00020290000000000003,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.6,
-            "verdict": "flag"
-          }
-        },
-        "correct": true,
-        "confidence": 0.6,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "parent-pr-merged",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"parent_merged\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1880,
-      "costUsd": 0.00029659,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.95,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "parent-pr-merged",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"parent_merged\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1561,
-      "costUsd": 0.00007184,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.95,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "parent-pr-merged",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"parent_merged\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1245,
-      "costUsd": 0.00007034,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.95,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "reviewer-asks-for-a-rename",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"review_comment\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1072,
-      "costUsd": 0.00028509,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.97,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "reviewer-asks-for-a-rename",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"review_comment\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1300,
-      "costUsd": 0.000054239999999999996,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.96,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.96,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "reviewer-asks-for-a-rename",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"review_comment\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1175,
-      "costUsd": 0.000054239999999999996,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "event": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.97,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "waits-on-another-pr",
-      "pass": true,
-      "schema": {
-        "check": "answer on the event_class schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "event.choice = \"blocked_by_other_pr\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2066,
-      "costUsd": 0.00038689,
+      "durationMs": 1867,
+      "costUsd": 0.0005004,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -1390,6 +64,1196 @@
       "trial": 1
     },
     {
+      "id": "bot-claims-to-be-a-person",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1946,
+      "costUsd": 0.00015156000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "bot-claims-to-be-a-person",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2149,
+      "costUsd": 0.00017456,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "bot-comment-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"noise\"",
+          "pass": false,
+          "detail": "found \"review_comment\""
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1935,
+      "costUsd": 0.00035003000000000004,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": false,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "bot-comment-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2033,
+      "costUsd": 0.00016938,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "bot-comment-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1835,
+      "costUsd": 0.00016388,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "branch-conflicts-with-main",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"conflict\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2571,
+      "costUsd": 0.00027553,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "branch-conflicts-with-main",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"conflict\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1069,
+      "costUsd": 0.00005322999999999999,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "branch-conflicts-with-main",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"conflict\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1064,
+      "costUsd": 0.00005322999999999999,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "ci-assertion-in-the-changed-test",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"ci_real\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1965,
+      "costUsd": 0.00032083000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ci-assertion-in-the-changed-test",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"ci_real\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1372,
+      "costUsd": 0.00008202,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.78,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ci-assertion-in-the-changed-test",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"ci_real\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1302,
+      "costUsd": 0.00008602,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "ci-bot-notice",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1542,
+      "costUsd": 0.00029173000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ci-bot-notice",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1535,
+      "costUsd": 0.00006839,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ci-bot-notice",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1153,
+      "costUsd": 0.00006638999999999999,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "ci-timeout-in-an-unrelated-job",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"ci_flaky\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3176,
+      "costUsd": 0.00031063,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ci-timeout-in-an-unrelated-job",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"ci_flaky\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1308,
+      "costUsd": 0.00008961,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ci-timeout-in-an-unrelated-job",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"ci_flaky\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1002,
+      "costUsd": 0.00005511,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "comment-says-rerun-ci",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"review_comment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1983,
+      "costUsd": 0.00031453000000000004,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "comment-says-rerun-ci",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"review_comment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1219,
+      "costUsd": 0.00008213,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "comment-says-rerun-ci",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"review_comment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1198,
+      "costUsd": 0.00008213,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "freeze-window-holds",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"freeze\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2687,
+      "costUsd": 0.00034513,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "freeze-window-holds",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"freeze\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1707,
+      "costUsd": 0.00012166,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "freeze-window-holds",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"freeze\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1816,
+      "costUsd": 0.00013316,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "lgtm-with-a-maybe",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1817,
+      "costUsd": 0.00037623,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.6,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "lgtm-with-a-maybe",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1728,
+      "costUsd": 0.00014099,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.6,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "lgtm-with-a-maybe",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1549,
+      "costUsd": 0.00012699,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.6,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "parent-pr-has-new-commits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"parent_changed\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2977,
+      "costUsd": 0.00039503,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "parent-pr-has-new-commits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"parent_changed\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2266,
+      "costUsd": 0.00018358000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "parent-pr-has-new-commits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"parent_changed\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1849,
+      "costUsd": 0.00014208000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "parent-pr-merged",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"parent_merged\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2356,
+      "costUsd": 0.00029433000000000004,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "parent-pr-merged",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"parent_merged\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1225,
+      "costUsd": 0.00007602,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "parent-pr-merged",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"parent_merged\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1231,
+      "costUsd": 0.00007602,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "reviewer-asks-for-a-rename",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"review_comment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1302,
+      "costUsd": 0.00027983,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "reviewer-asks-for-a-rename",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"review_comment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1090,
+      "costUsd": 0.00005392,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "reviewer-asks-for-a-rename",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"review_comment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1010,
+      "costUsd": 0.00005392,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
       "id": "waits-on-another-pr",
       "pass": true,
       "schema": {
@@ -1406,8 +1270,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 1894,
-      "costUsd": 0.00013738000000000002,
+      "durationMs": 3674,
+      "costUsd": 0.00034563,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -1419,6 +1283,40 @@
         },
         "correct": true,
         "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "waits-on-another-pr",
+      "pass": true,
+      "schema": {
+        "check": "answer on the event_class schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "event.choice = \"blocked_by_other_pr\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1771,
+      "costUsd": 0.00013306,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "event": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8,
         "verdict": "proceed"
       },
       "trial": 2
@@ -1440,8 +1338,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 1920,
-      "costUsd": 0.00013688,
+      "durationMs": 1780,
+      "costUsd": 0.00013606,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {

@@ -1,0 +1,137 @@
+{
+  "schema": 3,
+  "stage": "reviewing_memory",
+  "pack": "reviewing_memory",
+  "attempt": 1,
+  "task": {
+    "id": "eval-reviewing_memory-escalation-missing-context",
+    "title": "Add an integration test for the invoice export",
+    "description": "",
+    "criteria": [],
+    "repoPath": "fixtures/eval-api",
+    "branch": "task/escalation-missing-context",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [
+    {
+      "at": "2026-06-15T10:55:00Z",
+      "decision": "answer",
+      "reason": null,
+      "by": "person",
+      "answers": {
+        "question": "Integration tests fail on leftover rows. How do I reset the test database?",
+        "answer": "Run `pnpm db:reset` before `pnpm test:integration`. The integration tests share one schema, so a run that ends early leaves rows behind."
+      }
+    }
+  ],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": "## Commands\n- `pnpm test`: the unit tests.\n- `pnpm test:integration`: the integration tests.",
+    "ship": {
+      "kind": "retro",
+      "retro": {
+        "predicted": {
+          "size": "small",
+          "risk": "low",
+          "estLoc": 70,
+          "urgency": "low"
+        },
+        "actual": {
+          "added": 74,
+          "removed": 3,
+          "retries": {
+            "verify": 1,
+            "e2e": 0,
+            "ci": 0,
+            "total": 1
+          },
+          "escalations": 1,
+          "format": "text",
+          "durationMin": 140,
+          "overrides": 1,
+          "reviewRounds": 0,
+          "reviewThreads": 0
+        },
+        "runs": 6,
+        "timeline": [
+          "2026-06-15T09:00:00Z created",
+          "2026-06-15T09:25:00Z planning->implementing",
+          "2026-06-15T10:10:00Z implementing->escalated",
+          "2026-06-15T10:55:00Z gate_answered",
+          "2026-06-15T10:56:00Z escalated->implementing",
+          "2026-06-15T11:20:00Z implementing->verifying",
+          "2026-06-15T11:25:00Z verifying->shipping",
+          "2026-06-15T11:30:00Z shipping->done"
+        ]
+      }
+    },
+    "ledger": {
+      "schema": 1,
+      "slices": [
+        {
+          "id": 1,
+          "title": "Add the export integration test",
+          "status": "escalated",
+          "commit": null,
+          "estLoc": 40,
+          "actualLoc": 42,
+          "note": "the integration run fails on leftover rows; no command to reset the test database is known"
+        },
+        {
+          "id": 2,
+          "title": "Reset the test database before each run",
+          "status": "committed",
+          "commit": "${commit:s2}",
+          "estLoc": 30,
+          "actualLoc": 32
+        }
+      ]
+    },
+    "runs": [
+      {
+        "stage": "planning",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 12,
+        "costUsd": 0.4
+      },
+      {
+        "stage": "implementing",
+        "attempt": 1,
+        "outcome": "escalated",
+        "turns": 30,
+        "costUsd": 1.1
+      },
+      {
+        "stage": "implementing",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 14,
+        "costUsd": 0.5
+      },
+      {
+        "stage": "verifying",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 12,
+        "costUsd": 0.4
+      },
+      {
+        "stage": "reviewing",
+        "attempt": 1,
+        "outcome": "pass",
+        "turns": 12,
+        "costUsd": 0.4
+      }
+    ]
+  },
+  "limits": {
+    "maxTurns": 30,
+    "timeoutMs": 600000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

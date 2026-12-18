@@ -35,6 +35,7 @@ struct RunningView: View {
                 }
             }
             .padding(16)
+            .hoverCardHost()
         }
     }
 
@@ -81,6 +82,8 @@ struct RunningTimeline: View {
     let now: Date
     let picked: String?
     let pick: (String) -> Void
+    /// What is hovered at first: the snapshot suite's.
+    var startHovered: String? = nil
     @State private var hovered: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -95,18 +98,6 @@ struct RunningTimeline: View {
                             let x = g.size.width * bar.start.timeIntervalSince(earliest) / span
                             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(RunningStage.color(named: bar.stage))
                                 .frame(width: max(4, g.size.width - x)).offset(x: min(x, g.size.width - 4))
-                                .overlay(alignment: .topLeading) {
-                                    if hovered == bar.id {
-                                        ChartTooltip(title: bar.label, rows: [
-                                            (RunningStage.color(named: bar.stage), "Stage", bar.stage),
-                                            (nil, "Started", bar.start.formatted(date: .omitted, time: .shortened)),
-                                            (nil, "Running for", RunningBoard.elapsed(bar.start, now: now) ?? ""),
-                                        ])
-                                        .fixedSize()
-                                        .offset(x: max(0, min(x, g.size.width - 170)), y: 16)
-                                        .allowsHitTesting(false)
-                                    }
-                                }
                         }
                         .frame(height: 12)
                         Text(RunningBoard.elapsed(bar.start, now: now) ?? "").font(.system(size: 10.5)).monospacedDigit().foregroundStyle(.secondary)
@@ -119,7 +110,7 @@ struct RunningTimeline: View {
                 }
                 .buttonStyle(.plain)
                 .zIndex(hovered == bar.id ? 1 : 0)
-                .onHover { inside in if inside { hovered = bar.id } else if hovered == bar.id { hovered = nil } }
+                .hoverRow(bar.id)
                 .accessibilityLabel("\(bar.label), \(bar.stage), \(RunningBoard.elapsed(bar.start, now: now) ?? "")")
             }
             HStack(spacing: 0) {
@@ -131,7 +122,16 @@ struct RunningTimeline: View {
             .padding(.leading, 96).padding(.trailing, 68)
         }
         .padding(.top, 6)
-        .animation(Motion.press(reduceMotion), value: hovered)
+        .rowHover($hovered, start: startHovered) { id in
+            if let bar = bars.first(where: { $0.id == id }) {
+                ChartTooltip(title: bar.label, rows: [
+                    (RunningStage.color(named: bar.stage), "Stage", bar.stage),
+                    (nil, "Started", bar.start.formatted(date: .omitted, time: .shortened)),
+                    (nil, "Running for", RunningBoard.elapsed(bar.start, now: now) ?? ""),
+                ])
+            }
+        }
+        .animation(.hover(reduceMotion), value: hovered)
     }
 }
 

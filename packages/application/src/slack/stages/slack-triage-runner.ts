@@ -119,7 +119,7 @@ export function createSlackTriager(deps: SlackTriageDeps): Triager {
             const ids = new Set(batch.map((i) => i.id));
             for (const { id, ...verdict } of answer.data.items) {
               // The schema caps `summary` at 90 characters; structured output enforces it in the container.
-              if (ids.has(id) && !answers.has(id)) answers.set(id, verdict);
+              if (ids.has(id) && !answers.has(id)) answers.set(id, { ...verdict, refs: verdict.refs ?? [] });
             }
           }
         }
@@ -145,7 +145,7 @@ export function createSlackTriager(deps: SlackTriageDeps): Triager {
       const answers = new Map<string, TriageAnswer>();
       for (let at = 0; at < items.length; at += TRIAGE_BATCH) {
         const batch = await runBatch(items.slice(at, at + TRIAGE_BATCH), context, at / TRIAGE_BATCH);
-        for (const [id, verdict] of batch.answers) answers.set(id, verdict);
+        for (const [id, verdict] of batch.answers) answers.set(id, { ...verdict, refs: verdict.refs ?? [] });
         if (batch.error !== null) throw new TriageRunError(batch.error, answers);
       }
       return answers;

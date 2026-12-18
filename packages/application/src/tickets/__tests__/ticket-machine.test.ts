@@ -32,7 +32,7 @@ beforeEach(async () => {
 const secret = () => ["gh", "p_"].join("") + "a".repeat(36);
 const yes = { value: true, p: 0.95 };
 const no = { value: false, p: 0.05 };
-const goodValidity: ValidityAnswer = { goal: yes, criteria: yes, scope: yes, duplicate: { choice: "none", confidence: 0.9 }, project: yes, reporter: yes };
+const goodValidity: ValidityAnswer = { goal: yes, criteria: yes, scope: yes, duplicate: { choice: "none", confidence: 0.9 }, project: yes };
 const s = { score: 1, confidence: 0.9 };
 const flagNo = { value: false, p: 0.05 };
 const assessAnswer = { who: s, what: s, impact: s, time: s, demand: s, files: s, unknowns: s, cross_team: s, new_infra: s, dependents: s, traffic: s, data_sensitivity: s, reversibility: s, regression: s, compounding: s, production_down: flagNo, data_loss: flagNo, security: flagNo, incident: flagNo, compliance_deadline: flagNo } as AssessAnswer;
@@ -118,8 +118,8 @@ describe("ingesting a ticket", () => {
   });
 
   it("parks a bug with no repro and no reachable reporter, with no assessment call and no draft to the reporter", async () => {
-    const { machine, store, decide } = setup({ validity: { ...goodValidity, criteria: no, reporter: no } });
-    await machine.ingest(ticket({ type: "Bug" }), ctx);
+    const { machine, store, decide } = setup({ validity: { ...goodValidity, criteria: no } });
+    await machine.ingest(ticket({ type: "Bug", reporter: null }), ctx);
     const row = (await store.get("PAY-12"))!;
     expect(row.machineStatus).toBe("parked");
     expect(row.assessments[0]).toMatchObject({ outcome: "parked", reason: "a bug that cannot be reproduced, with no reporter to ask" });
@@ -378,16 +378,10 @@ describe("what a tap says about the decisions behind it", () => {
     expect(rule.learned).toEqual([]);
   });
 
-  it("teaches ticket_validity's reporter question from the tool's own fact (a reporter is on the ticket, or is not), on the validity record, naming the repository", async () => {
-    const present = setup({ validityRecord: "rec-v" });
-    await present.machine.ingest(ticket(), ctx);
-    expect(present.learned).toEqual([{ pack: "ticket_validity", recordId: "rec-v", label: { reporter: { value: true } }, kind: "fact", source: "ticket_fact", repoPath: "/r/a" }]);
-    const absent = setup({ validityRecord: "rec-v" });
-    await absent.machine.ingest(ticket({ id: "PAY-40", key: "PAY-40", reporter: null }), ctx);
-    expect(absent.learned).toEqual([expect.objectContaining({ label: { reporter: { value: false } } })]);
-    const none = setup();
-    await none.machine.ingest(ticket({ id: "PAY-41", key: "PAY-41" }), ctx);
-    expect(none.learned).toEqual([]);
+  it("teaches nothing to ticket_validity: the reporter is a fact of code, not a question", async () => {
+    const x = setup({ validityRecord: "rec-v" });
+    await x.machine.ingest(ticket({ reporter: null }), ctx);
+    expect(x.learned).toEqual([]);
   });
 
   it("names the ticket's repository on what it keeps and on what it teaches, so the repository's learning.truth can apply", async () => {

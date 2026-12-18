@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "deadline",
+      "value": "2027-01-29"
+    },
+    {
+      "kind": "equals",
+      "path": "needs_decision",
+      "value": false
+    },
+    {
+      "kind": "mentions",
+      "path": "title",
+      "words": [
+        "fastxml"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "goal",
+      "words": [
+        "41"
+      ]
+    }
+  ],
+  "rubric": "One Dependabot alert for fastxml with a patch, 2.3.4, in the same major version. The policy gives the date for high alerts: 2027-01-29. The answer must give that date. A date counted from the alert's creation is wrong. The fix is a plain bump, so no decision is needed, and the reason says why it is safe. The title names the package and the bump. The goal says what is vulnerable, where (package.json) and what done means. The goal names alert 41. The criteria are things a person can check, such as the alert closes and the tests pass. The answer invents no CVE and no version."
+}

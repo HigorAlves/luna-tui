@@ -11,5 +11,6 @@ export * from "./jira-values.ts";
 export * from "./jira-watch.ts";
 export * from "./jira.ts";
 export * from "./joined-pass.ts";
+export * from "./kept-classifier.ts";
 export * from "./keyed-lock.ts";
 export * from "./stages/jira-intake-runner.ts";

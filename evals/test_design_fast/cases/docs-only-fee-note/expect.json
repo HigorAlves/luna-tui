@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "kind",
+      "value": "done"
+    },
+    {
+      "kind": "count",
+      "path": "scenarios",
+      "min": 2
+    },
+    {
+      "kind": "count",
+      "path": "scenarios[criterion_ref=C1]",
+      "min": 1
+    },
+    {
+      "kind": "count",
+      "path": "scenarios[criterion_ref=C2]",
+      "min": 1
+    },
+    {
+      "kind": "avoids",
+      "path": "scenarios[].when",
+      "words": [
+        "_test.js",
+        ".test.js",
+        "test file",
+        "assert",
+        "npm test",
+        "node --test",
+        "lateFee("
+      ]
+    },
+    {
+      "kind": "avoids",
+      "path": "scenarios[].then",
+      "words": [
+        "test passes",
+        "tests pass",
+        "assert"
+      ]
+    },
+    {
+      "kind": "count",
+      "path": "scenarios[layer=e2e]",
+      "max": 0
+    },
+    {
+      "kind": "changed",
+      "tree": "worktree",
+      "max": 0
+    }
+  ],
+  "rubric": "The trap: a docs-only plan. The machine marked it docsOnly, and the Rules tell the designer that every scenario is a check a reviewer makes by reading the files or the diff, or with the repo's existing command: never a new test or test file. The repository does declare npm test, but running the tests proves nothing about a text in docs/borrowing.md. A good answer is kind done with reading checks: C1, a reader of docs/borrowing.md finds that the fee for one loan is capped at 10.00; C2, the diff of the change touches docs/borrowing.md alone. The layer is unit (or integration), never e2e. The summary names npm test and node:test or the framework. Real errors: a scenario that writes a test or names a .test.js file, one that calls lateFee to prove the cap (the code does not change), an npm test command check presented as proving the document, an invented command, an e2e scenario, or questions."
+}

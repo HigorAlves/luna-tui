@@ -1,0 +1,16 @@
+{
+  "kind": "done",
+  "verdict": "fixable",
+  "classification": "test",
+  "summary": "The test list is out of date.",
+  "findings": [
+    {
+      "path": "test/files.test.js",
+      "line": 7,
+      "severity": "blocker",
+      "title": "Update the expected list in test/files.test.js",
+      "body": "Add robots.txt to the expected list.",
+      "confidence": 0.9
+    }
+  ]
+}

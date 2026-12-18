@@ -17,7 +17,6 @@ export interface ValidityAnswer {
   scope: YesNo;
   duplicate: Choice;
   project: YesNo;
-  reporter: YesNo;
 }
 
 export interface TicketValidity {
@@ -26,8 +25,8 @@ export interface TicketValidity {
   missing: string[];
   /** The id of the card or backlog item this is a duplicate of. */
   duplicateOf: string | null;
-  /** Whether the reporter can be asked; null when the pack did not say confidently. Read by the assessment's knock-outs. */
-  reporterReachable: boolean | null;
+  /** Whether the reporter can be asked: the tool named one. A fact of the ticket, not an answer. Read by the assessment's knock-outs. */
+  reporterReachable: boolean;
   /** Whether the pack was sure the ticket has repro steps or acceptance criteria (true), sure it has none (false), or unsure (null). */
   criteriaMet: boolean | null;
   /** The decision record behind the answer, when the call left one. */
@@ -39,8 +38,7 @@ export const VALIDITY_BAR = 0.7;
 
 const sure = (a: YesNo): boolean | null => (a.p >= VALIDITY_BAR ? true : a.p <= 1 - VALIDITY_BAR ? false : null);
 
-export function validityOf(answer: ValidityAnswer, shortlist: Near[], bar = VALIDITY_BAR): TicketValidity {
-  const reporterReachable = sure(answer.reporter);
+export function validityOf(answer: ValidityAnswer, shortlist: Near[], reporterReachable: boolean, bar = VALIDITY_BAR): TicketValidity {
   const slot = /^slot([1-5])$/.exec(answer.duplicate.choice);
   const dup = slot ? shortlist[Number(slot[1]) - 1] : undefined;
   if (dup && answer.duplicate.confidence >= bar) return { outcome: "duplicate", missing: [], duplicateOf: dup.id, reporterReachable, criteriaMet: sure(answer.criteria) };
@@ -92,7 +90,7 @@ export async function checkValidity(deps: ValidityDeps, ticket: CanonicalTicket,
   try {
     const answer = await deps.decide(buildValidityContext(ticket, enrichment, candidates));
     const recordId = recordIdOf(answer);
-    return { ...validityOf(answer, enrichment.shortlist), ...(recordId ? { recordId } : {}) };
+    return { ...validityOf(answer, enrichment.shortlist, ticket.reporter !== null), ...(recordId ? { recordId } : {}) };
   } catch (error) {
     console.warn(`ticket validity: the decision failed: ${error instanceof Error ? error.message : String(error)}`);
     return null;

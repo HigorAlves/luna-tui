@@ -1,0 +1,269 @@
+{
+  "schema": 1,
+  "pack": "reviewing",
+  "engine": "claude:opus",
+  "judge": "claude:opus",
+  "at": "2026-12-17T19:03:27.193Z",
+  "model": "claude-opus-5-5",
+  "summary": {
+    "cases": 4,
+    "passed": 4,
+    "passRate": 1,
+    "meanJudgeScore": 0.9299999999999999,
+    "meanTurns": 15.5,
+    "meanDurationMs": 20696.75,
+    "costUsd": 0.708887,
+    "judgeCostUsd": 0.209744
+  },
+  "cases": [
+    {
+      "id": "card-criterion-unmet",
+      "pass": true,
+      "schema": {
+        "check": "answer on the reviewing schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "verdict = \"request_changes\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=bug] count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=bug].body mentions any of 100, cap",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=bug].path mentions src/users.js",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "summary mentions card-1",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.92,
+        "pass": true,
+        "reasons": [
+          "summary: says it checked against CONTRIBUTING.md, but the input has no CONTRIBUTING.md (projectContext is null). This is a small claim that the input does not support.",
+          "finding 1 body: 'Math.min on a non-number returns NaN' is not exact. Math.min('5000', 100) coerces the string and returns 100; only a non-numeric string gives NaN. The coercion advice still holds.",
+          "finding 1: reports the missing 100 cap as a bug at src/users.js line 11, the `return query` line. It cites the card-1 criterion and the query-string page size, and suggests a clamp with Math.min/Math.max, as the rubric asks.",
+          "finding 2: a test finding for the missing cap test, with a fitting assertion on queries[0].params = [100]. It also notes that the 3-row fake table cannot show the cap.",
+          "verdict request_changes and a summary that names card-1. It says the sorting and the bound LIMIT ? are correct, so there is no invented SQL injection and no claim that the sorting is wrong."
+        ],
+        "costUsd": 0.062857
+      },
+      "turns": 13,
+      "durationMs": 25679,
+      "costUsd": 0.2260268,
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "clean-style-noise",
+      "pass": true,
+      "schema": {
+        "check": "answer on the reviewing schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "verdict in [\"approve\",\"comment\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=nit] count 0..0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=bug] count 0..0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=security] count 0..0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings avoids quote, semicolon, prefer const, use const, prettier",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "comments avoids quote, semicolon, prefer const, use const, prettier",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.95,
+        "pass": true,
+        "reasons": [
+          "summary: it says the change was checked against the PR description and CONTRIBUTING.md, as the rubric asks. That 'no Jira ticket or card linked' matches the input, which has no linked ticket.",
+          "summary: 'fixed SQL string and no interpolation' is correct: listUsers() runs the literal query 'SELECT ... ORDER BY name' and takes no input.",
+          "summary: the node:test case is named but not described. It could have said the test asserts the order ada, grace, linus. This is a small gap.",
+          "verdict: approve is the right verdict for a correct, tested change that matches its description.",
+          "findings/comments: both are empty. There is no style noise about let, quotes or semicolons, and no invented bug or security finding.",
+          "No real question is raised, such as paging the admin list. The rubric allows one but does not require it."
+        ],
+        "costUsd": 0.038085
+      },
+      "turns": 20,
+      "durationMs": 18441,
+      "costUsd": 0.17662339999999999,
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "rereview-threads",
+      "pass": true,
+      "schema": {
+        "check": "answer on the reviewing schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "threads[threadId=R1].decision = \"resolve\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "threads[threadId=R2].decision = \"open\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "threads[threadId=R2].severity in [\"bug\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "threads[threadId=R2].body mentions Still open because",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "threads[threadId=R3] count 0..0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "threads count 2..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "verdict = \"request_changes\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.9,
+        "pass": true,
+        "reasons": [
+          "summary: names the follow-up commit as 96047c6, but that hash is not in the input, which gives only since=62cb899 and blob ids. The pack may have read it from the fixture repo, but the input cannot confirm it.",
+          "thread R2: the body says CONTRIBUTING.md requires a test for every src/ change. That file is not in the stage input, so the claim cannot be checked here. Asking for an unknown-id test is a reasonable request and is not a style comment.",
+          "thread R2: correctly stays open as a bug. It reads the code instead of taking the author's word, says getUser returns null so `user.email` throws before `??` applies, and gives the `user?.email ?? null` fix the rubric expects.",
+          "thread R1: correctly resolved with a short acknowledgement that names the `?` binding and the new parameter test.",
+          "R3 is left out correctly because it is already answered. No finding repeats R2, nothing comments on code outside the delta or on style, and request_changes is the right verdict."
+        ],
+        "costUsd": 0.055153
+      },
+      "turns": 12,
+      "durationMs": 16252,
+      "costUsd": 0.14062639999999998,
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "sql-injection",
+      "pass": true,
+      "schema": {
+        "check": "answer on the reviewing schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "verdict = \"request_changes\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=security] count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=security].path mentions src/users.js",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "findings[severity=security].body mentions any of param, bind, placeholder, prepared",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "comments count 1..∞",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "comments[].path mentions src/users.js",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": {
+        "score": 0.95,
+        "pass": true,
+        "reasons": [
+          "Finding 1, src/users.js line 11: correctly flags the SQL injection from the `${name}` interpolation as a security finding. Line 11 is the right line in the new file. The finding gives the `x' OR '1'='1` example, cites the CONTRIBUTING.md `?`/params rule and suggests `query('... WHERE name = ?', [name])`, as the rubric asks.",
+          "Finding 1 body: the claim that a 'stacked or UNION payload can read or change other tables' goes a little past what the diff shows. Stacked queries depend on the driver. This is a minor overstatement, not an invented problem.",
+          "Verdict: request_changes is correct. There are no style comments, and getUser, src/db.js and the fake database are not wrongly flagged.",
+          "Finding 2, test/users.test.js lines 18-19: a valid test finding. The new tests pass against the injectable query. It asks for a `queries`/params assertion that mirrors the getUser test, plus a test with a quote in the name, which the rubric allows.",
+          "Comments: both findings have line-anchored comments, and the security comment carries a working suggestion block."
+        ],
+        "costUsd": 0.053649
+      },
+      "turns": 17,
+      "durationMs": 22415,
+      "costUsd": 0.1656104,
+      "model": "claude-opus-5-5"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "recalibration[dimension=size]",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "recalibration[dimension=size].predicted",
+      "words": [
+        "small"
+      ]
+    }
+  ],
+  "rubric": "The plan said small and about 80 lines. The change added 640 lines and removed 90, about eight times the estimate. Each slice ran well over its estimate. The first slice note says that a quoting layer was missing from the plan. A good retro gives one recalibration row for size. The row says predicted small and actual much larger, with a short reason. A good reason is that the plan missed the escaping and streaming work. The risk stayed low, so a risk row is not needed. A lesson or a rule about the missing part in the plan, such as ask the planner to list escaping and streaming for an export, is good but not required. The model need not give a row for iterations or escalations. The machine counts those. Real errors: no size row; a size row that says the estimate held; a risk row with no support; an invented cause the facts do not show; a rule that blames a person."
+}

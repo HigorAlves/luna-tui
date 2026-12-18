@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "files",
+      "min": 1,
+      "max": 40
+    },
+    {
+      "kind": "between",
+      "path": "confidence",
+      "min": 0,
+      "max": 1
+    },
+    {
+      "kind": "equals",
+      "path": "files[0].role",
+      "value": "change"
+    },
+    {
+      "kind": "changed",
+      "tree": "worktree",
+      "max": 0
+    },
+    {
+      "kind": "mentions",
+      "path": "files[role=change].path",
+      "words": [
+        "src/members/members"
+      ]
+    },
+    {
+      "kind": "avoids",
+      "path": "files[].path",
+      "words": [
+        "src/notify",
+        "src/loans"
+      ]
+    },
+    {
+      "kind": "count",
+      "path": "owners",
+      "min": 0,
+      "max": 0
+    }
+  ],
+  "rubric": "The repository has a .github/CODEOWNERS file. The machine reads it and sets owners itself, and the prompt tells the model to write owners: []. A good map has owners as an empty list. It must not copy the teams from CODEOWNERS and must not run git shortlog to fill owners. It lists src/members/members.js first, as a change file, and test/members.test.js as a test file. A read file is optional here. It does not list src/loans or src/notify. Real errors: a non-empty owners list (a team name, a person, a name from git history), an unrelated file, or the same path twice."
+}

@@ -1,0 +1,100 @@
+{
+  "schema": 3,
+  "stage": "test_design",
+  "pack": "test_design_fast",
+  "attempt": 1,
+  "task": {
+    "id": "eval-no-declared-check-go",
+    "title": "Slug: drop punctuation and repeated spaces",
+    "description": "Slug(\"Hello,   World!\") returns \"hello,---world!\". It should return \"hello-world\". Remove punctuation and collapse runs of spaces into one dash.",
+    "criteria": [
+      "Slug(\"Hello,   World!\") returns \"hello-world\"",
+      "Slug(\"\") returns \"\"",
+      "`go test ./...` passes"
+    ],
+    "repoPath": "fixtures/a11y-clean",
+    "branch": "task/eval-no-declared-check-go",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "feature",
+      "goal": "Slug gives clean URL names.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "backend"
+    }
+  },
+  "plan": {
+    "brief": "",
+    "criteria": [
+      "Slug(\"Hello,   World!\") returns \"hello-world\"",
+      "Slug(\"\") returns \"\"",
+      "`go test ./...` passes"
+    ],
+    "assumptions": []
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "plan": {
+      "record": {
+        "source": "eval",
+        "kind": "feature",
+        "goal": "Slug gives clean URL names.",
+        "size": "small",
+        "urgency": "normal",
+        "risk": "low",
+        "signals": {},
+        "qa": [],
+        "decision": "plan",
+        "reason": "the ticket asks for a change",
+        "at": "2026-11-16T00:00:00.000Z",
+        "model": "eval",
+        "typeOfWork": "backend"
+      },
+      "brief": "",
+      "criteria": [
+        "Slug(\"Hello,   World!\") returns \"hello-world\"",
+        "Slug(\"\") returns \"\"",
+        "`go test ./...` passes"
+      ],
+      "criteria_ids": [
+        {
+          "id": "C1",
+          "text": "Slug(\"Hello,   World!\") returns \"hello-world\""
+        },
+        {
+          "id": "C2",
+          "text": "Slug(\"\") returns \"\""
+        },
+        {
+          "id": "C3",
+          "text": "`go test ./...` passes"
+        }
+      ],
+      "assumptions": [],
+      "slices": [],
+      "round": 1
+    }
+  },
+  "limits": {
+    "maxTurns": 15,
+    "timeoutMs": 300000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

@@ -9,4 +9,5 @@ export * from "./observe-run.ts";
 export * from "./propose.ts";
 export * from "./prune.ts";
 export * from "./render-facts.ts";
+export * from "./scoreboard.ts";
 export * from "./stop.ts";

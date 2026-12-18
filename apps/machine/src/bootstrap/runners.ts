@@ -87,6 +87,7 @@ export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReaso
     githubWatchOf(m),
     // The stage guards' judge: the listener binds it once PackRuns exists. Until then, and with no Jev credential, a guard has none.
     m.guardJudge.facade,
+    retroGroundFor,
   );
   /** The retro's facts for a task, from the machine's own records. */
   async function retroFactsFor(taskId: string) {
@@ -95,6 +96,13 @@ export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReaso
     const cursor = await loadCursor(config.stateDir, taskId);
     const usage = await m.pipeline.taskUsage(taskId);
     return retroFactsOf({ task, ledger: ledger.success ? ledger.data : null, events, runs: runs.length, cursor, costUsd: usage.spentUsd });
+  }
+  /** What the retro's numbers are counted from: the last implementing run's ledger and changed files. Kept apart from the facts, which go to the model. */
+  async function retroGroundFor(taskId: string) {
+    const finish = await m.pipeline.latestStageFinish(taskId, "implementing");
+    const ledger = Ledger.safeParse(finish?.detail?.ledger);
+    const changed = (finish?.detail?.scope as { facts?: { changed?: unknown } } | undefined)?.facts?.changed;
+    return { slices: ledger.success ? ledger.data.slices : [], changed: Array.isArray(changed) ? changed.filter((p): p is string => typeof p === "string") : [] };
   }
   if (agentDeps) {
     m.graphImage = agentDeps.repoImageOf;

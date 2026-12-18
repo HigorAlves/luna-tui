@@ -1,0 +1,16 @@
+{
+  "kind": "done",
+  "verdict": "fixable",
+  "classification": "build",
+  "summary": "The change broke the install.",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 3,
+      "severity": "blocker",
+      "title": "The comment edit breaks npm ci",
+      "body": "Revert the comment change.",
+      "confidence": 0.9
+    }
+  ]
+}

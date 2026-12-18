@@ -50,6 +50,7 @@ import {
   matchWatches,
   mentionsUser,
   prUrlsIn,
+  refsIn,
   slackTsToDate,
   splitOf,
   toSlackItem,
@@ -1286,7 +1287,7 @@ export class SlackInbox implements SlackInboxPort {
       const row = await store.item(id);
       if (!row) continue;
       const answer = answers.get(id);
-      const triage = answer ? { ...answer, by: "model" as const, triagedAt: at, overridden: false } : skipped(row);
+      const triage = answer ? { ...answer, refs: refsIn(row.text), by: "model" as const, triagedAt: at, overridden: false } : skipped(row);
       saved.push({ ...row, triage: withFloor(this.keepOverride(row.triage, triage), queued.get(id)?.floor ?? null) });
     }
     await store.save(saved);

@@ -11,7 +11,7 @@ import { A11yAuditAnswer, type CapturePlan, type DecisionOverrides, type Finding
 
 import type { Policy } from "@hardness/domain/projects";
 import { trustOf } from "@hardness/domain/shared";
-import { a11yFindings } from "@hardness/domain/e2e";
+import { a11yFindings, skipAccepted } from "@hardness/domain/e2e";
 import type { DesignBudget } from "@hardness/domain/e2e";
 import { designSteps } from "@hardness/domain/verify";
 import { type ManifestRow, manifestRows } from "@hardness/domain/e2e";
@@ -206,7 +206,8 @@ export function e2eRunner(deps: E2eDeps): StageRunner {
     // A browser can only show what the change touched: a pure library or docs change on a
     // web repo has nothing to drive, and used to cost a QA run per attempt.
     const files = await changed(worktree, context.task.repoPath ?? null, context.firstInputCommit);
-    if (files !== null && !touchesRenderedSurface(files, await roots(worktree))) {
+    const rootDirs = await roots(worktree);
+    if (files !== null && !touchesRenderedSurface(files, rootDirs)) {
       return { outcome: "pass", detail: { step: "e2e", skipped: true, reason: "the change touches no rendered surface", files } };
     }
     const settle = ([pack, preview, note]: [StageResult, { kind: string; url: string } | null, string | null]): StageResult => {
@@ -240,6 +241,23 @@ export function e2eRunner(deps: E2eDeps): StageRunner {
     /** The manifest the machine checks by script: one row per approved scenario, artifacts only when they are plain-named regular files in the run's folder; a scenario that is not a pass (not run, failed or partial) fails a passing verdict. */
     const judged = async (r: StageResult): Promise<StageResult> => {
       const d = r.detail as { criteria?: unknown[]; summary?: unknown; verdict?: string; skipped?: boolean } | undefined;
+      if (d?.skipped === true && d.verdict === "skipped" && r.outcome === "pass") {
+        // The agent's word is not a fact: the machine holds the approved scenarios and whether an app ran.
+        const judgement = skipAccepted({ browserScenarios: scenarios.length, appStarted: Boolean((r.detail as { preview?: unknown } | undefined)?.preview) });
+        if (!judgement.ok) {
+          const { skipped: _skipped, note: _note, ...kept } = r.detail ?? {};
+          return {
+            ...r,
+            outcome: "escalated",
+            detail: {
+              ...kept,
+              escalation: "other",
+              reason: `the e2e agent answered skipped, but ${judgement.reason}: ${d.summary ?? ""}`.trim(),
+              options: ["run the browser scenarios by hand and approve", "retry the task"],
+            },
+          };
+        }
+      }
       if (scenarios.length === 0 || d?.skipped === true || (r.outcome !== "pass" && r.outcome !== "fail")) return r;
       const rows = manifestRows(scenarios, d?.criteria ?? [], typeof d?.summary === "string" ? d.summary : "");
       for (const row of rows) row.artifacts = await boundedArtifacts(row.artifacts, qaDir);

@@ -1,7 +1,7 @@
 // The stages that run as packs in a sandbox: the machine writes a StageInput, the container
 // runs the factory runner, and the machine ingests what the pack left in /out.
 import { createHash } from "node:crypto";
-import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, credentialOwner, helpersOn, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer, BUNDLES_DIR, GUARD_RUN_ENDED, STAGE_FILE } from "@hardness/contracts";
+import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, ENGINES, credentialOwner, helpersOn, type CredentialOwner, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer, BUNDLES_DIR, GUARD_RUN_ENDED, STAGE_FILE } from "@hardness/contracts";
 import { existsSync, statSync } from "node:fs";
 import { z } from "zod";
 import { mkdir, readFile, rm } from "node:fs/promises";
@@ -62,7 +62,7 @@ import { ingestStageOutput, toStageResult } from "@application/pipeline/stages/i
 import { prepareStageCredentials } from "./stage-credentials.ts";
 import { PACK_LIMITS, approvedScenarios, buildStageInput, limitsFor, workOf } from "@hardness/domain/pipeline";
 import { everApproved } from "@hardness/domain/planning";
-import { chooseEffort, reviewerEngine } from "@hardness/domain/agents";
+import { chooseEffort, limitReviewerEngine, reviewerEngine } from "@hardness/domain/agents";
 import { pickEngine } from "@application/agents/engine.ts";
 import type { Economy } from "@application/economy/economy.ts";
 import type { Graph } from "@application/graph/graph.ts";
@@ -135,6 +135,8 @@ export interface AgentDeps {
   hostCapacity?: () => HostCapacity | null;
   /** The run slots (RFC 0014): the host's lease keeper, how long a container's lease may last, and how a container this machine started is resized. Absent, no run asks for a slot and no container is resized. */
   runSlots?: { keeper: RunSlots; limitMs?: number; resize: (container: string, size: { cpu: number; memoryGb: number }) => Promise<{ ok: boolean; reason?: string }> };
+  /** The credentials whose usage window is latched now (the pipeline's): the reviewer then runs on the working family. Absent, none is. */
+  latched?: () => CredentialOwner[];
   /** The task's record (last implementing ledger, every run): implementing resumes its ledger from it, the retro reads it. */
   history?: (taskId: string) => Promise<{ ledger: Ledger | null; runs: RunSummary[] }>;
   /** The machine's code graphs: a repo's current one is mounted read-only at /graph in every stage. */
@@ -625,11 +627,18 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       : await pickEngine(deps.credentials, PACKS[pack], task.stages ?? null, suggestedEngines, task.repoPath);
   // The reviewer is another model family than the implementer when that family's credential is on the machine and nobody named an engine for it.
   if (pack === "verifying" && !resume?.engine && !context.engine && "source" in choice && choice.source === "default") {
-    const implementer = task.stages?.implementing ?? policy.engines?.implementing ?? PACKS.implementing.engines.default;
+    const configured = task.stages?.implementing ?? policy.engines?.implementing ?? PACKS.implementing.engines.default;
+    // A usage-limit swap may have put the implementer on the other family: the family is measured from the engine that really ran.
+    const ranOn = deps.history ? (await deps.history(task.id)).runs.findLast((r) => r.stage === "implementing" && r.outcome === "pass")?.engine : null;
+    const implementer = ranOn && ranOn in ENGINES ? (ranOn as EngineId) : configured;
     const ready = new Set<EngineId>();
     for (const engine of PACKS.verifying.engines.allowed) if ((await deps.credentials.check(engine, { repo: task.repoPath })).available) ready.add(engine);
     const other = reviewerEngine(PACKS.verifying, implementer, (e) => ready.has(e));
-    if (other) choice = { engine: other.engine, reason: other.reason };
+    const atLimit = new Set(deps.latched?.() ?? []);
+    if (other && atLimit.has(credentialOwner(other.engine))) {
+      const working = limitReviewerEngine(PACKS.verifying, implementer, (e) => ready.has(e) && !atLimit.has(credentialOwner(e)));
+      if (working) choice = { engine: working.engine, reason: working.reason, note: working.reason };
+    } else if (other) choice = { engine: other.engine, reason: other.reason };
   }
   // A resumed or handed engine is not re-chosen: a pack that reads images is still never started on a model that cannot (RFC 0013).
   const blind = visionProblem(PACKS[pack], choice.engine);
@@ -673,6 +682,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // Run slots (RFC 0014): the packs with a build watch ask the machine before a command that tests, builds or installs; the container starts at the writing size when the repository sets one.
   const slotted = deps.runSlots !== undefined && (pack === "implementing" || pack === "build_tests") && !helperRun && !extra.checkout && limits.writable;
   const writingSize = slotted ? writingSizeOf(size, policy.factory.sandbox.writing) : null;
+  // Plan runs the designers without detected checks, so the runner detects them: the designer would otherwise search the worktree by hand.
+  const designerChecks = (pack === "test_design" || pack === "test_design_fast") && !policy.checks?.length ? await detectedAsChecks(deps, workspace.path) : undefined;
   const input = buildStageInput({
     task: { ...task, branch: workspace.branch },
     stage: context.stage,
@@ -716,18 +727,19 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     // The recorder drives the one target the film is recorded against; the e2e pack picks from the repo's list.
     qaTargets: pack === "recording" ? (extra.video?.target ? [extra.video.target] : []) : BROWSER_PACKS.has(pack) ? (e2eTarget ? [e2eTarget] : []) : policy.qaTargets,
     ...(extra.video ? { video: extra.video } : {}),
-    checks: pack === "implementing" && extra.reproduceChecks?.length ? withReproduce(policy.checks, extra.reproduceChecks) : pack === "verifying" && !policy.checks?.length && extra.detectedChecks?.length ? extra.detectedChecks : policy.checks,
+    checks: pack === "implementing" && extra.reproduceChecks?.length ? withReproduce(policy.checks, extra.reproduceChecks) : pack === "verifying" && !policy.checks?.length && extra.detectedChecks?.length ? extra.detectedChecks : designerChecks ?? policy.checks,
     ...(economyInput ? { economy: economyInput } : {}),
     ...(slotted ? { runSlots: true } : {}),
     ...(extra.factCandidates?.length ? { factCandidates: extra.factCandidates } : {}),
     history,
   });
-  // A resumed Build run starts from a ledger the machine rebuilds from the plan and the card's earlier ledger (committed slices kept by title while their
-  // commit is on the branch, ids renumbered for the plan), so the agent never seeds it by hand from `git log` (a run found it empty or numbered for an older plan).
-  if (pack === "implementing" && !extra.checkout && history?.runs.some((r) => r.stage === "implementing") && (input.plan?.slices?.length ?? 0) > 0) {
+  // A Build run starts from a ledger the machine builds from the plan: on a resume from the card's earlier ledger (committed slices kept by title while their
+  // commit is on the branch, ids renumbered for the plan), on the first run from the plan alone (every slice pending). The agent never seeds it by hand from
+  // `git log` (a run found it empty or numbered for an older plan). The factory loads `context.ledger`, so `slice_init` then answers that the ledger exists.
+  if (pack === "implementing" && !extra.checkout && (input.plan?.slices?.length ?? 0) > 0) {
     const kept = new Set<string>();
-    for (const row of history.ledger?.slices ?? []) if (row.status === "committed" && row.commit && (await deps.git.isAncestor(workspace.path, row.commit, inputCommit).catch(() => false))) kept.add(row.commit);
-    const rebuilt = resumeLedger({ planned: (input.plan?.slices ?? []).flatMap((s) => (Slice.safeParse(s).success ? [Slice.parse(s)] : [])), previous: history.ledger, reachable: (sha) => kept.has(sha) });
+    for (const row of history?.ledger?.slices ?? []) if (row.status === "committed" && row.commit && (await deps.git.isAncestor(workspace.path, row.commit, inputCommit).catch(() => false))) kept.add(row.commit);
+    const rebuilt = resumeLedger({ planned: (input.plan?.slices ?? []).flatMap((s) => (Slice.safeParse(s).success ? [Slice.parse(s)] : [])), previous: history?.ledger ?? null, reachable: (sha) => kept.has(sha) });
     if (rebuilt) input.context.ledger = rebuilt;
   }
   // A run with no plan (a PR task) whose last ledger is all committed starts a new round on new findings: it starts from an empty
@@ -1410,7 +1422,14 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       const named = left.slice(0, 10).join(", ") + (left.length > 10 ? `, and ${left.length - 10} more` : "");
       // Verifying's own leftover is no finding for Build to fix: the run failed, and verifying runs again (the unanswered path), as for a run that errored.
       if (pack === "verifying") return dirty(merged({ ...mapped, outcome: "fail", findings: [], detail: { error: `${who} left uncommitted changes: ${named}`, runFailed: true } }));
-      return dirty(merged({ ...mapped, outcome: "fail", detail: { error: `${who} left uncommitted changes: ${named}` } }));
+      // The reset below drops these files from the disk, so the next round reads their names here and writes them again, committed.
+      const listed = left.slice(0, 10).map((f) => safe(f).slice(0, 200));
+      return dirty(merged({
+        ...mapped,
+        outcome: "fail",
+        detail: { error: `${who} left uncommitted changes: ${named}`, uncommitted: listed },
+        findings: [{ path: "", line: 0, start_line: null, severity: "scope", title: "uncommitted changes left", body: `The run ended with changes that no commit holds, and the machine removed them from the disk: ${listed.join(", ")}. Make each change that the slice needs again and commit it. Delete anything that is only a probe or a scratch file.`, suggestion_code: null, confidence: 1 }],
+      }));
     }
     // A test file on the repository's default branch is locked; implementing has a test_change
     // escape hatch, verifying has none: it may only add a test file or add test cases.
@@ -1610,6 +1629,13 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     return merged({ ...mapped, detail: { ...mapped.detail, summary: output.summary, cases: Array.isArray(cases) ? cases : [], ...(replaces ? { replaces } : {}), ...(Array.isArray(answer?.drops) ? { drops: answer.drops } : {}) } });
   }
   return merged(mapped);
+}
+
+/** The checks the machine finds on disk, as the `CheckSpec`s Verify names them (test, lint, typecheck); none when nothing is found. */
+async function detectedAsChecks(deps: AgentDeps, worktreePath: string): Promise<CheckSpec[] | undefined> {
+  const found = await (deps.detect ?? detectChecksOnDisk)(worktreePath).catch(() => null);
+  const specs = (["test", "lint", "typecheck"] as const).flatMap((name) => (found?.[name] ? [{ name, run: found[name]!.join(" ") }] : []));
+  return specs.length > 0 ? specs : undefined;
 }
 
 /** The policy store for runners built without one (bootstrap passes the machine's). */

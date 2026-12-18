@@ -4,7 +4,7 @@
 // preferred when set) and TypeSafe's own SDK (TYPESAFE_API_KEY). Jev is opt-in and metered: with
 // neither key the stage ends with a reason, not a crash. A call's cost is its tokens at the
 // catalog's price.
-import { type QuestionSet, type ResolvedEngine, lowestBar } from "@hardness/contracts";
+import { type QuestionSet, type ResolvedEngine, costOf, lowestBar } from "@hardness/contracts";
 
 import { decisionSummary, jevCallOf, stateOf } from "../../core/render/decide.ts";
 import { EMPTY_RUN, type RunOutcome } from "../../core/run/output.ts";
@@ -42,14 +42,6 @@ export interface JevTransport {
  *  when its key is missing too). */
 export function jevTransport(env: NodeJS.ProcessEnv = process.env): JevTransport {
   return env.AI_GATEWAY_API_KEY?.trim() ? gatewayTransport() : typesafeTransport();
-}
-
-/** The call's cost at the catalog's price; null without a price or a token count. */
-export function costOf(pricing: ResolvedEngine["pricing"], inputTokens: number | null, outputTokens: number | null): number | null {
-  if (!pricing || inputTokens === null) return null;
-  // Rounded to 8 decimals, what pack_runs keeps: float noise (0.00003255000000000001) stops there.
-  const usd = (inputTokens * pricing.inputPerMTokUsd + (outputTokens ?? 0) * (pricing.outputPerMTokUsd ?? 0)) / 1_000_000;
-  return Math.round(usd * 1e8) / 1e8;
 }
 
 export function jevRuntime(transport: () => JevTransport = jevTransport): Runtime {

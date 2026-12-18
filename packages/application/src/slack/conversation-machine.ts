@@ -6,7 +6,7 @@ import { type RelationAnswers, relationOf } from "@hardness/domain/slack";
 import { type ConversationAnswers, conversationScore } from "@hardness/domain/slack";
 import type { SlackItemRow } from "@hardness/domain/slack";
 import { firstLine } from "@hardness/domain/slack";
-import { prUrlsIn } from "@hardness/domain/slack";
+import { refsIn } from "@hardness/domain/slack";
 import type { Enriched } from "./conversation-enrich.ts";
 
 export interface MachineDeps {
@@ -47,7 +47,7 @@ export class ConversationMachine {
       summary: firstLine(row.text),
       why: score.knockOut ? `${score.kind}; ${score.knockOut}` : `${score.kind}; ${sub}; total ${score.total}`,
       draft: null,
-      refs: prUrlsIn(row.text).map((r) => ({ kind: "pr" as const, ref: `${r.repo}#${r.number}` })),
+      refs: refsIn(row.text),
       deadline: null,
       by: "model",
       triagedAt: now,

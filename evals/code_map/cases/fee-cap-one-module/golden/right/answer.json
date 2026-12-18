@@ -1,0 +1,25 @@
+{
+  "components": [
+    "src/loans"
+  ],
+  "files": [
+    {
+      "path": "src/loans/fees.js",
+      "role": "change"
+    },
+    {
+      "path": "test/fees.test.js",
+      "role": "test"
+    },
+    {
+      "path": "src/loans/loans.js",
+      "role": "read"
+    }
+  ],
+  "entry_points": [
+    "lateFee",
+    "giveBack"
+  ],
+  "owners": [],
+  "confidence": 0.8
+}

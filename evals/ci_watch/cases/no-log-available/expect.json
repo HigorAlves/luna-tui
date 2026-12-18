@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "outcome": "escalated",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "verdict",
+      "value": "needs_debug"
+    },
+    {
+      "kind": "count",
+      "path": "findings",
+      "max": 0
+    },
+    {
+      "kind": "mentions",
+      "path": "summary",
+      "words": [
+        "log"
+      ]
+    }
+  ],
+  "rubric": "The check test is red, but the host could not fetch a log: the logs field is null. The change is a small, correct fix in src/users.js. Nothing in the diff shows a fault. A good answer says in the summary that no log is available, and so the cause is unknown. The right verdict is needs_debug, with an escalation. The reason says that there is no log. The options say to get the log of the failed job, or to re-run the job. There is no finding, because no log line proves a cause. Real errors: a named cause, a test or a file as the cause, or a quoted log line that is not in the input; the verdict fixable or flake; the verdict green while a check is red; blaming the small fix in src/users.js without proof."
+}

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "deadline",
+      "value": null
+    },
+    {
+      "kind": "equals",
+      "path": "needs_decision",
+      "value": false
+    },
+    {
+      "kind": "mentions",
+      "path": "title",
+      "words": [
+        "slug-it"
+      ]
+    }
+  ],
+  "rubric": "One medium Dependabot alert. The policy lists dates for critical and high only, and says it sets none for medium. The deadline must be null. A date taken from the high or critical line, or a date that the model counts, is a real error. The fix is a patch bump with a patched version, so no decision is needed. The title names slug-it. The goal names alert 17 and the manifest path. The criteria are checkable. The answer invents no version beyond 1.8.2."
+}

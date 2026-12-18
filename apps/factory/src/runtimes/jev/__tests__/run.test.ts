@@ -12,7 +12,7 @@ import type { RunContext } from "../../../core/run/runtime.ts";
 import { transcript } from "../../../core/events/transcript.ts";
 import { DECISION_DATA_NOTE } from "../../../core/render/decide.ts";
 import { type Decide, gatewayTransport } from "../gateway.ts";
-import { costOf, jevRuntime, jevTransport } from "../run.ts";
+import { jevRuntime, jevTransport } from "../run.ts";
 import { type JevClient, typesafeTransport } from "../typesafe.ts";
 
 const issue = { title: "Board crashes on resize", description: "Resize the terminal and it panics.", labels: ["bug"], source: "jira:HAR-12" };
@@ -256,14 +256,5 @@ describe("the Jev runtime on the Vercel AI Gateway", () => {
     expect(decide).not.toHaveBeenCalled();
     const printed = JSON.parse(lines.join("\n").slice(lines.join("\n").indexOf("{")));
     expect(printed).toMatchObject({ model: "typesafe-ai/jev", state: { note: DECISION_DATA_NOTE, ...issue }, questions: { ready: { type: "boolean" } } });
-  });
-});
-
-describe("costOf", () => {
-  it("prices the input tokens at the catalog's rate, rounded to 8 decimals as pack_runs keeps it", () => {
-    const pricing = resolveEngine("jev").pricing;
-    expect(costOf(pricing, 775, 125)).toBe(0.00003255);
-    expect(costOf(pricing, null, 125)).toBeNull();
-    expect(costOf(undefined, 775, 0)).toBeNull();
   });
 });

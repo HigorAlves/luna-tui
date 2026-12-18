@@ -685,7 +685,7 @@ describe("agent stages through packs", () => {
     expect((seen!.input as unknown as StageInput).context.testCases).toEqual([]);
   });
 
-  describe("the slice ledger of a resumed Build run", () => {
+  describe("the slice ledger of a Build run", () => {
     const slice = (title: string) => ({ title, est_loc: 5, touchpoints: ["a.ts"], acceptance: ["ok"] });
     const planned = (...titles: string[]) => ({ ...context("implementing"), approvals: [{ id: "ap1", kind: "awaiting_approval", decision: "approved", requested: { brief: "b", criteria: [], assumptions: [], slices: titles.map(slice) } } as unknown as StageContext["approvals"][number]] });
     const earlier = { schema: 1 as const, slices: [{ id: 1, title: "old A", status: "committed" as const, commit: "a".repeat(40) }, { id: 2, title: "old B", status: "pending" as const, commit: null }] };
@@ -703,8 +703,18 @@ describe("agent stages through packs", () => {
       expect((seen!.input as unknown as StageInput).context.ledger?.slices.map((s) => [s.id, s.status, s.commit])).toEqual([[1, "pending", null], [2, "pending", null]]);
     });
 
-    it("is left alone on the card's first Build run", async () => {
-      await runAgent(withHistory(null, []), planned("Add export"), "implementing");
+    it("is built from the plan on the card's first Build run too, so slice_list returns it at once", async () => {
+      await runAgent(withHistory(null, []), planned("Add export", "Wire the button"), "implementing");
+      expect((seen!.input as unknown as StageInput).context.ledger?.slices.map((s) => [s.id, s.title, s.status, s.commit])).toEqual([[1, "Add export", "pending", null], [2, "Wire the button", "pending", null]]);
+    });
+
+    it("is built even when the machine has no record of the card", async () => {
+      await runAgent(deps(fakeSandbox(output())), planned("Add export"), "implementing");
+      expect((seen!.input as unknown as StageInput).context.ledger?.slices.map((s) => [s.id, s.status])).toEqual([[1, "pending"]]);
+    });
+
+    it("is not built for a task with no plan: a PR task seeds its own", async () => {
+      await runAgent(withHistory(null, []), context("implementing"), "implementing");
       expect((seen!.input as unknown as StageInput).context.ledger).toBeUndefined();
     });
 
@@ -726,6 +736,29 @@ describe("agent stages through packs", () => {
     const run = runners(fakeSandbox(output()));
     await run.implementing!(context("implementing"));
     expect((seen!.input as unknown as StageInput).context.checks).toEqual([{ name: "board tests", run: "cargo test", cwd: "board" }]);
+  });
+
+  describe("test design with no checks in luna.yaml", () => {
+    const plan = { record: null, brief: "", criteria: ["A criterion"], assumptions: [], slices: [], round: 1 };
+    const manifest = () => {
+      writeFileSync(join(repo, "package.json"), JSON.stringify({ scripts: { test: "vitest run", lint: "eslint ." } }));
+      git(repo, "add", "-A");
+      git(repo, "commit", "-q", "-m", "manifest");
+    };
+    it.each(["test_design", "test_design_fast"] as const)("hands %s the checks the machine detected in the worktree", async (pack) => {
+      manifest();
+      // Both packs run in the test_design state: the fast lane is a pack, not a state.
+      await runAgent(deps(fakeSandbox(output())), context("test_design"), pack, { plan });
+      expect((seen!.input as unknown as StageInput).context.checks).toEqual([{ name: "test", run: "npm run test" }, { name: "lint", run: "npm run lint" }]);
+    });
+    it("keeps the checks luna.yaml declares", async () => {
+      manifest();
+      writeFileSync(join(repo, "luna.yaml"), "checks:\n  - name: board tests\n    run: cargo test\n    cwd: board\n");
+      git(repo, "add", "-A");
+      git(repo, "commit", "-q", "-m", "config");
+      await runAgent(deps(fakeSandbox(output())), context("test_design"), "test_design", { plan });
+      expect((seen!.input as unknown as StageInput).context.checks).toEqual([{ name: "board tests", run: "cargo test", cwd: "board" }]);
+    });
   });
 
   it("lists a CI finding's reproduce check with the repo's own, for Build only", async () => {
@@ -1302,7 +1335,9 @@ describe("agent stages through packs", () => {
     );
     const result = await run.implementing!(context("implementing"));
     expect(result.outcome).toBe("fail");
-    expect(result.detail).toMatchObject({ error: "implementer left uncommitted changes: ?? junk.txt" });
+    expect(result.detail).toMatchObject({ error: "implementer left uncommitted changes: ?? junk.txt", uncommitted: ["?? junk.txt"] });
+    // The next round learns which files were lost: the reset removed them from the disk.
+    expect(result.findings).toEqual([expect.objectContaining({ title: "uncommitted changes left", body: expect.stringContaining("?? junk.txt") })]);
     expect(existsSync(join(seen!.worktree, "junk.txt"))).toBe(false);
   });
 
@@ -1395,6 +1430,36 @@ describe("the engine a stage runs on", () => {
       pack: "triage",
       engine: "claude:opus",
       reason: expect.stringMatching(/^the task's openai:sol is not allowed for triage/),
+    });
+  });
+
+  describe("the reviewer's family", () => {
+    const verifying = async (over: Partial<AgentDeps> = {}) => {
+      const { credentials } = recordingCredentials();
+      const result = await runAgent({ ...deps(fakeSandbox(output())), credentials, ...over }, context("verifying"), "verifying");
+      return { engine: (seen!.input as unknown as StageInput).engine, event: result.events?.find((e) => e.kind === "engine")?.payload };
+    };
+    const ran = (engine: string, outcome = "pass") => async () => ({ ledger: null, runs: [{ stage: "implementing", attempt: 1, outcome, turns: 1, costUsd: 0, engine, durationMs: 1 }] });
+
+    it("runs on the other family than a default implementer, as before, with no usage limit", async () => {
+      expect((await verifying()).engine).toBe("codex:sol");
+    });
+
+    it("measures the other family from the engine the implementer's last passed run really used (a limit swap put it on Codex)", async () => {
+      const got = await verifying({ history: ran("codex:luna") } as Partial<AgentDeps>);
+      expect(got.engine).toBe("claude:opus");
+    });
+
+    it("reviews on the working family, on another model than the implementer's, and says so, when the other family is at its usage limit", async () => {
+      const got = await verifying({ latched: () => ["codex"] } as Partial<AgentDeps>);
+      expect(got.engine).toBe("claude:opus");
+      expect(got.event).toMatchObject({ reason: expect.stringContaining("the cross-family review did not happen") });
+    });
+
+    it("keeps today's choice when the other family only lacks a credential", async () => {
+      const { credentials } = recordingCredentials(["codex:sol"]);
+      await runAgent({ ...deps(fakeSandbox(output())), credentials }, context("verifying"), "verifying");
+      expect((seen!.input as unknown as StageInput).engine).toBe("claude:opus");
     });
   });
 

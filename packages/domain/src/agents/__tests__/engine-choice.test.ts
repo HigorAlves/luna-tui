@@ -1,7 +1,7 @@
-import { type EngineId, PACKS } from "@hardness/contracts";
+import { type EngineId, PACKS, standIns } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { chooseEffort, chooseEngine, engineProblem, fallbackCandidates, reviewerEngine, stagesProblem } from "../engine-choice.ts";
+import { chooseEffort, chooseEngine, engineProblem, fallbackCandidates, limitCandidates, limitReviewerEngine, reviewerEngine, stagesProblem } from "../engine-choice.ts";
 
 // No pack allows two engines yet, so the choice is proved on one that does.
 const triage = { id: "triage" as const, engines: { default: "claude:opus" as EngineId, allowed: ["claude:opus", "codex:sol", "openai:sol"] as EngineId[] } };
@@ -85,6 +85,28 @@ describe("fallbackCandidates", () => {
   });
 });
 
+describe("limitCandidates", () => {
+  it.each([
+    ["a Claude-only writer", PACKS.implementing, ["claude:sonnet"], ["codex:luna"]],
+    ["a Claude-only opus pack", PACKS.reviewing, ["claude:opus"], ["codex:sol"]],
+    ["a Codex agent pack with no fallback", PACKS.verifying, ["codex:sol"], ["claude:opus", "claude:sonnet"]],
+    ["a decision pack on codex:luna", PACKS.red_check, ["codex:luna"], ["claude:haiku"]],
+    ["a pack's own fallback comes first", PACKS.triage, ["claude:opus"], ["codex:sol"]],
+    ["Jev is never a stand-in, and a decision pack still reaches Codex", PACKS.comment_intent, ["jev"], ["claude:haiku"]],
+  ] as const)("%s", (_name, pack, tried, expected) => {
+    expect(limitCandidates(pack, tried)).toEqual(expected);
+  });
+
+  it("gives an agent pack's Codex stand-in for a Claude engine and the reverse a Claude one, never the family that ran", () => {
+    expect(limitCandidates(PACKS.implementing, ["claude:sonnet", "codex:luna"])).toEqual([]);
+  });
+
+  it("gives a pack that reads images no stand-in its allowed list does not already hold", () => {
+    expect(limitCandidates(PACKS.ui_design, ["claude:sonnet"])).toEqual([]);
+    expect(limitCandidates({ ...PACKS.ui_design, engines: { ...PACKS.ui_design.engines, allowed: ["claude:sonnet", "codex:luna"] } }, ["claude:sonnet"])).toEqual(["codex:luna"]);
+  });
+});
+
 describe("reviewerEngine", () => {
   const pack = PACKS.verifying;
   it("prefers an engine of another family than the implementer's when its credential is there", () => {
@@ -94,6 +116,40 @@ describe("reviewerEngine", () => {
   it("runs as today (null) with only one family's credential, or when the pack allows one family", () => {
     expect(reviewerEngine(pack, "claude:sonnet", (e) => e.startsWith("claude"))).toBeNull();
     expect(reviewerEngine(PACKS.implementing, "claude:sonnet", () => true)).toBeNull();
+  });
+});
+
+describe("the engine's family is latched on a usage limit: the stand-in of each pack", () => {
+  it.each(Object.keys(PACKS) as (keyof typeof PACKS)[])("%s", (id) => {
+    const pack = PACKS[id];
+    const vision = "vision" in pack && pack.vision === true;
+    const got = limitCandidates(pack, [pack.engines.default]);
+    const wanted = standIns(pack.engines.default, pack.kind === "decision" ? "decision" : "agent");
+    if (vision) expect(got.filter((e) => !pack.engines.allowed.includes(e))).toEqual([]);
+    else for (const stand of wanted) expect(got).toContain(stand);
+    expect(got).not.toContain(pack.engines.default);
+  });
+});
+
+describe("limitReviewerEngine", () => {
+  const pack = PACKS.verifying;
+  it("runs the review on the working family, on a model other than the implementer's, and says the cross-family review did not happen", () => {
+    expect(limitReviewerEngine(pack, "claude:sonnet", (e) => e.startsWith("claude"))).toEqual({ engine: "claude:opus", reason: "the cross-family review did not happen: the other family is at its usage limit; the reviewer ran on claude:opus, not the implementer's claude:sonnet" });
+    expect(limitReviewerEngine(pack, "codex:sol", (e) => e.startsWith("codex"))?.engine).toBe("codex:sol");
+    expect(limitReviewerEngine(pack, "codex:sol", () => false)).toBeNull();
+  });
+  it("keeps the implementer's model when the pack allows no other on the working family", () => {
+    expect(limitReviewerEngine(pack, "claude:opus", (e) => e.startsWith("claude"))?.engine).toBe("claude:opus");
+  });
+});
+
+describe("no usage limit: the engine of a first run is the pack's pick, as before", () => {
+  it.each(Object.keys(PACKS) as (keyof typeof PACKS)[])("%s", (id) => {
+    const pack = PACKS[id];
+    expect(chooseEngine({ pack, missing: everything })).toEqual({ engine: pack.engines.default, source: "default", reason: null });
+  });
+  it("reviews on the other family for a default implementer, as before", () => {
+    expect(reviewerEngine(PACKS.verifying, PACKS.implementing.engines.default, () => true)?.engine).toBe("codex:sol");
   });
 });
 

@@ -53,6 +53,7 @@ The text of `docs/agents/project-context.md` in this block holds the rules of th
 1. Use the target above. If no target is listed, start the dev server from the `dev` or `start` script of `package.json`, in the background. Wait for its URL.
 2. The machine started this stage because it found a web package and the change touches a rendered file. The package can be under `apps/`, `packages/`, `services/` or `sites/`.
    - Answer `{"verdict":"skipped","summary":"<reason>"}` only when no package in the worktree has a page that a browser can open.
+   - The machine refuses `skipped` when an approved scenario needs a browser, or when it started the app. A person then decides.
    - An app that exists and does not start is an escalation (see "Rules").
 3. Choose the driver as the `browser-qa` skill says. Drive each scenario as the skill of your driver says.
 4. Reach the web only through the proxy in `HTTPS_PROXY`. Give Playwright the proxy as `proxy.server`.

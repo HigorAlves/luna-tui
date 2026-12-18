@@ -97,7 +97,8 @@ export function buildBudget(runs: readonly RunFacts[], events: readonly BudgetEv
       consecutiveReds = 0;
     } else if (kind === "stage.slice.committed") {
       consecutiveReds = 0;
-    } else if (kind === "build.sweep_failed") {
+    } else if (kind === "build.sweep_failed" || kind === "build.gate_failed") {
+      // A fix round after a gate is an implementer run, as a failed sweep is.
       ledgerIterations += 1;
       machineIterations += 1;
     } else if (kind === "stage.finished" && payload.stage === "verifying") {

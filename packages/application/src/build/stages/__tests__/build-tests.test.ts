@@ -887,3 +887,95 @@ describe("rounds of the tests step on a big card", () => {
     expect(f.reviews[1]!.join(" ")).toMatch(/S1: .*runner's own/);
   });
 });
+
+describe("a gate that fails after the implementer's run", () => {
+  const scopeRed = (usage?: StageResult["usage"]): StageResult =>
+    ({
+      outcome: "fail",
+      ...(usage ? { usage } : {}),
+      detail: { scopeRed: true, error: "scope check failed: file outside the plan, not declared (src/extra.ts)" },
+      findings: [{ path: "src/extra.ts", line: 0, start_line: null, severity: "scope", title: "file outside the plan, not declared", body: "Revert it.", suggestion_code: null, confidence: 1 }],
+    }) as StageResult;
+  const leftover = (): StageResult =>
+    ({
+      outcome: "fail",
+      detail: { error: "implementer left uncommitted changes: ?? probe/a.txt", uncommitted: ["?? probe/a.txt"] },
+      findings: [{ path: "", line: 0, start_line: null, severity: "scope", title: "uncommitted changes left", body: "Commit or remove: ?? probe/a.txt", suggestion_code: null, confidence: 1 }],
+    }) as StageResult;
+  const queue = (results: StageResult[]) => {
+    const seen: StageContext[] = [];
+    return { seen, implement: async (c: StageContext) => (seen.push(c), results.shift() ?? ({ outcome: "pass" } as StageResult)) };
+  };
+  const emitted = () => {
+    const rows: Array<[string, Record<string, unknown>]> = [];
+    return { rows, emit: async (kind: string, payload: Record<string, unknown>) => void rows.push([kind, payload]) };
+  };
+
+  it("hands the scope blockers back to the implementer inside the same run, and says so", async () => {
+    sweeps.length = 0;
+    const q = queue([scopeRed()]);
+    const e = emitted();
+    const f = fakes([tagged("S1")], { implement: q.implement });
+    const result = await buildTestsStep(f.deps)(context([v2], { emit: e.emit }));
+    expect(result.outcome).toBe("pass");
+    expect(q.seen[1]!.priorFindings).toEqual([expect.objectContaining({ path: "src/extra.ts", body: "Revert it." })]);
+    expect(e.rows.filter(([k]) => k === "build.gate_failed")).toEqual([["build.gate_failed", { kind: "scope" }]]);
+  });
+
+  it("hands the uncommitted files back the same way", async () => {
+    sweeps.length = 0;
+    const q = queue([leftover()]);
+    const e = emitted();
+    const f = fakes([tagged("S1")], { implement: q.implement });
+    const result = await buildTestsStep(f.deps)(context([v2], { emit: e.emit }));
+    expect(result.outcome).toBe("pass");
+    expect(q.seen[1]!.priorFindings).toEqual([expect.objectContaining({ title: "uncommitted changes left" })]);
+    expect(e.rows.filter(([k]) => k === "build.gate_failed")).toEqual([["build.gate_failed", { kind: "uncommitted" }]]);
+  });
+
+  it("gives each kind one round: a blocker that survives its round still fails the stage", async () => {
+    sweeps.length = 0;
+    const q = queue([scopeRed(), scopeRed()]);
+    const f = fakes([tagged("S1")], { implement: q.implement });
+    const result = await buildTestsStep(f.deps)(context([v2]));
+    expect(q.seen).toHaveLength(2);
+    expect(result).toMatchObject({ outcome: "fail", detail: { scopeRed: true, error: expect.stringMatching(/^scope check failed/) } });
+    expect(result.findings).toHaveLength(1);
+  });
+
+  it("gives a second kind its own round", async () => {
+    sweeps.length = 0;
+    const q = queue([scopeRed(), leftover()]);
+    const f = fakes([tagged("S1")], { implement: q.implement });
+    const result = await buildTestsStep(f.deps)(context([v2]));
+    expect(q.seen).toHaveLength(3);
+    expect(result.outcome).toBe("pass");
+  });
+
+  it("adds the usage of the fix round", async () => {
+    sweeps.length = 0;
+    const q = queue([scopeRed({ turns: 2, costUsd: 1, tokens: { input: 100, output: 10 } }), { outcome: "pass", usage: { turns: 3, costUsd: 2, tokens: { input: 200, output: 20 } } } as StageResult]);
+    const f = fakes([tagged("S1")], { implement: q.implement });
+    const result = await buildTestsStep(f.deps)(context([v2]));
+    expect(result.usage).toMatchObject({ turns: 5, tokens: { input: 300, output: 30 } });
+  });
+
+  it("runs no fix round when the budget is spent", async () => {
+    sweeps.length = 0;
+    const q = queue([scopeRed()]);
+    const states = [{ spent: false, minutesLeft: 50 }, { spent: false, minutesLeft: 40 }, { spent: true, minutesLeft: 0 }];
+    const f = fakes([tagged("S1")], { implement: q.implement, budget: async () => states.shift()! });
+    const result = await buildTestsStep(f.deps)(context([v2]));
+    expect(q.seen).toHaveLength(1);
+    expect(result).toMatchObject({ outcome: "fail", detail: { scopeRed: true } });
+  });
+
+  it("gives the fix round the minutes that are left", async () => {
+    sweeps.length = 0;
+    const q = queue([scopeRed()]);
+    const states = [{ spent: false, minutesLeft: 50 }, { spent: false, minutesLeft: 40 }, { spent: false, minutesLeft: 25 }];
+    const f = fakes([tagged("S1")], { implement: q.implement, budget: async () => states.shift()! });
+    await buildTestsStep(f.deps)(context([v2]));
+    expect(q.seen.map((c) => c.budgetMinutes)).toEqual([40, 25]);
+  });
+});

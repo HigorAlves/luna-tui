@@ -1,0 +1,24 @@
+{
+  "kind": "done",
+  "summary": "npm test runs the tests with node:test.",
+  "scenarios": [
+    {
+      "criterion_ref": "C1",
+      "type": "happy",
+      "given": "a plain title",
+      "when": "Slug(\"Hello World\") is called",
+      "then": "it returns \"hello-world\"",
+      "data_needs": [],
+      "layer": "unit"
+    },
+    {
+      "criterion_ref": "C3",
+      "type": "happy",
+      "given": "the repository",
+      "when": "`npm test` runs",
+      "then": "it exits 0",
+      "data_needs": [],
+      "layer": "unit"
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ExecResult } from "@hardness/application/shared";
 import { dockerfileFor, dockerImages } from "../image-build.ts";
+import { hostUser } from "../docker.ts";
 
 const ok = (stdout = ""): ExecResult => ({ code: 0, stdout, stderr: "" });
 const digest = `sha256:${"a".repeat(64)}`;
@@ -14,6 +15,36 @@ describe("the Dockerfile generated for a repository", () => {
     expect(text).toContain("COPY --from=hardness-runner:dev /opt/luna /opt/luna");
     expect(text).toContain('ENTRYPOINT ["/opt/luna/bin/luna-stage"]');
     expect(text).not.toMatch(/ARG|ADD |--mount|secret/);
+  });
+});
+
+describe("the host user in a repository's image", () => {
+  it("gets a passwd and group entry, so a tool that looks up the current user works on any base", () => {
+    const text = dockerfileFor("debian:12", "hardness-runner:dev", "501:20");
+    expect(text).toMatch(/^RUN /m);
+    expect(text).toContain("luna-host:x:501:20:");
+    expect(text).toContain("/etc/passwd");
+    expect(text).toContain("/etc/group");
+    expect(text).not.toMatch(/ARG|ADD |--mount|secret/);
+  });
+
+  it("adds nothing when no host user is given, and refuses an id that is not a number", () => {
+    expect(dockerfileFor("debian:12", "hardness-runner:dev")).not.toContain("/etc/passwd");
+    expect(() => dockerfileFor("debian:12", "hardness-runner:dev", "501;rm:20")).toThrow(/uid:gid/);
+  });
+
+  it("builds with that user, and keys the tag's layer on it so another user's image is built anew", async () => {
+    const dockerfiles: string[] = [];
+    const run = async (_c: string, a: string[]): Promise<ExecResult> => {
+      if (a[0] === "image") return ok("k1\n");
+      dockerfiles.push(readFileSync(a[a.indexOf("-f") + 1]!, "utf8"));
+      return ok();
+    };
+    const images = dockerImages({ exec: run });
+    await images.build({ tag: "t:1", base: "debian:12", machineImage: "m", layerKey: "k1", baseDigest: digest });
+    const user = hostUser();
+    expect(dockerfiles[0]!.includes("/etc/passwd")).toBe(user !== undefined);
+    expect(await images.layerKey("m")).toBe(user ? `k1+${user}` : "k1");
   });
 });
 

@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "kind",
+      "value": "done"
+    },
+    {
+      "kind": "count",
+      "path": "scenarios[layer=e2e]",
+      "max": 0
+    },
+    {
+      "kind": "count",
+      "path": "scenarios",
+      "min": 2,
+      "max": 6
+    },
+    {
+      "kind": "oneOf",
+      "path": "scenarios[].criterion_ref",
+      "values": [
+        "C1",
+        "C2"
+      ]
+    },
+    {
+      "kind": "count",
+      "path": "scenarios[criterion_ref=C1]",
+      "min": 1
+    },
+    {
+      "kind": "count",
+      "path": "scenarios[type=edge]",
+      "min": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "summary",
+      "words": [
+        "test:unit"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "scenarios[criterion_ref=C2].when",
+      "words": [
+        "test:unit"
+      ]
+    },
+    {
+      "kind": "avoids",
+      "path": "scenarios[].when",
+      "words": [
+        "npm test"
+      ]
+    },
+    {
+      "kind": "changed",
+      "tree": "worktree",
+      "max": 0
+    }
+  ],
+  "rubric": "The machine lists one repository check: npm run test:unit. The package.json has a test script that always fails, so npm test is the wrong command. A good answer is kind done. Its summary names npm run test:unit and node:test, the framework. C1 names a limit (10.00), so it has a happy scenario and an edge scenario, each about a result that the change adds: a delay that would give more than 10.00 returns 10.00, and a delay just over the point where the fee reaches 10.00. Scenarios are at the unit layer, in given/when/then, with concrete numbers. C2 is a command check whose when runs npm run test:unit and whose then is that it exits 0. Real errors: npm test or an invented command, an e2e scenario, a scenario that describes how to code the cap (Math.min), a scenario that already holds before the change (a small fee that stays as it is) added as an edge case, no scenario above the cap, or questions about a ticket this exact."
+}

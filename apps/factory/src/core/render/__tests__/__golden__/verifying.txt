@@ -110,6 +110,7 @@ This ticket has no tests commit of the machine's: every file that the branch cha
 - Test the behaviour, not the implementation.
 - Do not write a test with a fixed wait or an assertion that is always true.
 - Run the tests that prove each scenario: their test files, or the suite of their package. Do not run a whole-repository check or the full suite.
+- The guard refuses the exact command of a repository check, so add a file or a test name to run one test.
 - The environment can stop a test. Examples: a script that the worktree does not have, `ENOSPC`, no memory, a missing service, missing build output. That is not a failure and not a reason to escalate.
 - The machine already ran the build step of the repository. Do not look for a build command. If a test still cannot run, prove the scenario from the code. Say in the `approach` of that result what the environment stopped.
 

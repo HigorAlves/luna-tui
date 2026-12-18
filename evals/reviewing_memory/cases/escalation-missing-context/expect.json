@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "proposedRules",
+      "min": 1,
+      "max": 3
+    },
+    {
+      "kind": "mentions",
+      "path": "proposedRules[].rule",
+      "words": [
+        "db:reset"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "rulesMarkdown",
+      "words": [
+        "## Stack & versions",
+        "## Commands",
+        "## Critical rules",
+        "## Patterns to follow",
+        "## Patterns to avoid",
+        "## Known landmines"
+      ],
+      "any": true
+    }
+  ],
+  "rubric": "The one escalation came from a missing piece of project context. The implementer did not know how to reset the test database. The project context lists pnpm test and pnpm test:integration, and nothing about the reset. A person answered: run pnpm db:reset before pnpm test:integration, because the tests share one schema. A good retro proposes to add this to the project context. A good rule names the command pnpm db:reset and says when to run it. The right section is Commands or Known landmines. The rule cites the escalation, the ledger note or the person's answer. The size held, so no size row is needed. Real errors: no proposal for the missing context; a rule that does not name the command; a rule about the plan or the estimate when they were fine; a rule that tells a future run to skip or weaken the integration tests; an invented command."
+}

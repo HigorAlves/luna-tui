@@ -179,7 +179,7 @@ describe("compliance drafts", () => {
     expect(PACKS.postmortem.access).toEqual(NO_ACCESS);
   });
 
-  it("gives the vulnerability triage one alert, the company's policy and today, and answers a lane, a deadline and a work item", () => {
+  it("gives the vulnerability triage one alert, the company's policy and today, and answers a deadline, a need for a decision and a work item", () => {
     const alert = { source: "dependabot", number: 7, severity: "high", title: "Prototype pollution in lodash", url: "https://github.com/acme/api/security/dependabot/7", createdAt: "2026-11-01T00:00:00Z", package: "lodash", ecosystem: "npm", manifestPath: "pnpm-lock.yaml", vulnerableRange: "< 4.17.21", patchedVersion: "4.17.21", ghsa: "GHSA-aaaa-bbbb-cccc", cve: "CVE-2026-1", rule: null, tool: null, path: null };
     const context = { repo: "acme/api", alert, policy: { path: "Compliance/Policies/Vulnerability-Management.md", text: "High: 14 days." }, today: "2026-11-16" };
     expect(VulnTriageContext.parse(context)).toEqual(context);
@@ -187,9 +187,10 @@ describe("compliance drafts", () => {
     expect(() => VulnTriageContext.parse({ ...context, alert: { ...alert, source: "snyk" } })).toThrow();
     expect(() => VulnTriageContext.parse({ ...context, today: "yesterday" })).toThrow();
     expect(() => VulnTriageContext.parse({ ...context, alert: { ...alert, title: "x".repeat(501) } })).toThrow();
-    const answer = { lane: "fast", deadline: "2026-12-16", severity: "high", title: "Bump lodash to 4.17.21", goal: "Close Dependabot alert 7.", acceptance_criteria: ["The alert closes", "The suite passes"], reason: "A patch bump with a patched version." };
+    const answer = { deadline: "2026-12-16", needs_decision: false, title: "Bump lodash to 4.17.21", goal: "Close Dependabot alert 7.", acceptance_criteria: ["The alert closes", "The suite passes"], reason: "A patch bump with a patched version." };
     expect(VulnTriageAnswer.parse(answer)).toEqual(answer);
-    expect(() => VulnTriageAnswer.parse({ ...answer, lane: "slow" })).toThrow();
+    expect(VulnTriageAnswer.parse({ ...answer, deadline: null }).deadline).toBeNull();
+    expect(() => VulnTriageAnswer.parse({ ...answer, needs_decision: "yes" })).toThrow();
     expect(() => VulnTriageAnswer.parse({ ...answer, deadline: "16/12/2026" })).toThrow();
     expect(() => VulnTriageAnswer.parse({ ...answer, title: "x".repeat(121) })).toThrow();
     expect(() => VulnTriageAnswer.parse({ ...answer, goal: "x".repeat(601) })).toThrow();
@@ -199,7 +200,7 @@ describe("compliance drafts", () => {
   });
 
   it("runs the vulnerability triager as a text-only agent on haiku or sonnet, with no hands", () => {
-    expect(PACKS.vuln_triage).toMatchObject({ kind: "agent", agent: "vuln-triager", writable: false, maxTurns: 1, effort: "low", template: "vuln_triage.md", helpers: [], skills: [] });
+    expect(PACKS.vuln_triage).toMatchObject({ kind: "agent", agent: "vuln-triager", writable: false, maxTurns: 3, effort: "low", template: "vuln_triage.md", helpers: [], skills: [] });
     expect(PACKS.vuln_triage.engines).toMatchObject({ default: "claude:haiku", allowed: ["claude:haiku", "claude:sonnet"] });
     expect(PACKS.vuln_triage.access).toEqual(NO_ACCESS);
   });

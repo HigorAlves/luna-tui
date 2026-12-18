@@ -2,6 +2,9 @@
 // comments already on it (the sandbox has no GitHub credential), the pr-reviewer pack answers
 // with line-anchored comments and a verdict, and the host posts one COMMENT review at once.
 // An approve / request-changes verdict waits at the gate; `postVerdictRunner` posts it on `a`.
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { type GraphJson, blastRadius } from "@hardness/domain/graph";
 import { type CheckRunNode, type StatusContextNode, summarizeChecks } from "@hardness/domain/github";
 import { CI_WAIT_KEY } from "@hardness/domain/tasks";
 import { ciHoldOf, ciHoldText } from "./ci-state.ts";
@@ -72,6 +75,19 @@ export interface PrReviewDeps {
   links?: PrLinkDeps & {
     /** Told once a review has passed with what it was linked to: the review's own card keeps it and each linked card logs the review. Never fails a review. */
     record?(taskId: string, links: ReviewLinks, pr: { url: string; number: number; repo: string }): Promise<void>;
+  };
+}
+
+/** The files the code graph says depend on what the PR changes (what Verify gives its reviewer); empty without a graph or a readable one. */
+export function reviewRadiusOf(graph: { currentDir(repoPath: string): string | null }): (repoPath: string | null, review: ReviewContext) => Promise<string[]> {
+  return async (repoPath, review) => {
+    const dir = repoPath ? graph.currentDir(repoPath) : null;
+    if (!dir) return [];
+    try {
+      return blastRadius(JSON.parse(await readFile(join(dir, "graphify-out", "graph.json"), "utf8")) as GraphJson, review.files.map((f) => f.path));
+    } catch {
+      return [];
+    }
   };
 }
 

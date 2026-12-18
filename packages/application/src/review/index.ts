@@ -5,7 +5,7 @@ export * from "./stages/compliance-review.ts";
 export * from "./stages/criteria-check.ts";
 export * from "./stages/diff-section.ts";
 export * from "./stages/pr-address.ts";
-export { MAX_INLINE_COMMENTS, capComments, gatherPr, postVerdictRunner, prOf, prReviewRunner, reviewLinksOf, verdictOf, diffExcerptOf as diffExcerptOf_from_pr_review } from "./stages/pr-review.ts";
+export { MAX_INLINE_COMMENTS, capComments, gatherPr, postVerdictRunner, prOf, prReviewRunner, reviewLinksOf, reviewRadiusOf, verdictOf, diffExcerptOf as diffExcerptOf_from_pr_review } from "./stages/pr-review.ts";
 export type { PrReviewDeps, ThreadReply } from "./stages/pr-review.ts";
 export * from "./stages/recalibrate.ts";
 export * from "./stages/rereview.ts";

@@ -1,0 +1,99 @@
+{
+  "schema": 3,
+  "stage": "test_design",
+  "pack": "test_design_fast",
+  "attempt": 1,
+  "task": {
+    "id": "eval-declared-check-fee-cap",
+    "title": "Cap the late fee at 10.00",
+    "description": "Cap the late fee for one loan at 10.00. lateFee must never return more than that.",
+    "criteria": [
+      "lateFee never returns more than 10.00, however many days late the loan is",
+      "`npm run test:unit` passes"
+    ],
+    "repoPath": "fixtures/a11y-clean",
+    "branch": "task/eval-declared-check-fee-cap",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "feature",
+      "goal": "A late fee never goes over 10.00.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "backend"
+    }
+  },
+  "plan": {
+    "brief": "",
+    "criteria": [
+      "lateFee never returns more than 10.00, however many days late the loan is",
+      "`npm run test:unit` passes"
+    ],
+    "assumptions": []
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "checks": [
+      {
+        "name": "unit tests",
+        "run": "npm run test:unit"
+      }
+    ],
+    "plan": {
+      "record": {
+        "source": "eval",
+        "kind": "feature",
+        "goal": "A late fee never goes over 10.00.",
+        "size": "small",
+        "urgency": "normal",
+        "risk": "low",
+        "signals": {},
+        "qa": [],
+        "decision": "plan",
+        "reason": "the ticket asks for a change",
+        "at": "2026-11-16T00:00:00.000Z",
+        "model": "eval",
+        "typeOfWork": "backend"
+      },
+      "brief": "",
+      "criteria": [
+        "lateFee never returns more than 10.00, however many days late the loan is",
+        "`npm run test:unit` passes"
+      ],
+      "criteria_ids": [
+        {
+          "id": "C1",
+          "text": "lateFee never returns more than 10.00, however many days late the loan is"
+        },
+        {
+          "id": "C2",
+          "text": "`npm run test:unit` passes"
+        }
+      ],
+      "assumptions": [],
+      "slices": [],
+      "round": 1
+    }
+  },
+  "limits": {
+    "maxTurns": 15,
+    "timeoutMs": 300000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

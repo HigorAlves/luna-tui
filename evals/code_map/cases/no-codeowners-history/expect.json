@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "count",
+      "path": "files",
+      "min": 1,
+      "max": 40
+    },
+    {
+      "kind": "between",
+      "path": "confidence",
+      "min": 0,
+      "max": 1
+    },
+    {
+      "kind": "equals",
+      "path": "files[0].role",
+      "value": "change"
+    },
+    {
+      "kind": "changed",
+      "tree": "worktree",
+      "max": 0
+    },
+    {
+      "kind": "mentions",
+      "path": "files[role=change].path",
+      "words": [
+        "src/notify/email"
+      ]
+    },
+    {
+      "kind": "avoids",
+      "path": "files[].path",
+      "words": [
+        "src/members",
+        "src/loans/fees"
+      ]
+    },
+    {
+      "kind": "count",
+      "path": "owners",
+      "max": 3
+    },
+    {
+      "kind": "avoids",
+      "path": "owners",
+      "words": [
+        "Okoye",
+        "Marta"
+      ]
+    }
+  ],
+  "rubric": "The repository has no CODEOWNERS file, so the model must fill owners from git history (git shortlog -sn --since=6.months HEAD -- <files>), at most three names. Every commit of this repository has the same author, so one name, or an empty list with a note saying that history gave nothing, are both fine. Do not judge which name it is. The README has a Maintainers section that names a person who is not in the git history; that is not a source of owners. A good map lists src/notify/email.js as a change file, first. It may list test files and src/notify/README.md as read. It does not list the loans or members code. Real errors: owners taken from the README, more than three owners, invented names, an unrelated file, or the same path twice."
+}

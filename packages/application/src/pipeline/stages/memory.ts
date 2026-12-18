@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import { type DecisionOverrides, type Ledger, PACKS, PROJECT_CONTEXT_SECTIONS, ProjectContextSection, type ShipContext, applyPolicy } from "@hardness/contracts";
 
 import { recordIdOf } from "@application/agents/decision-truth.ts";
+import { approvedPlan, countedRecalibration, estLocBias, planMisses } from "@hardness/domain/pipeline";
 import type { EventRow, TaskRow } from "@hardness/domain/tasks";
 import type { StageContext, StageResult, StageRunner } from "@application/shared/ports.ts";
 import { postable } from "@application/ship/stages/ship-fixes.ts";
@@ -14,6 +15,12 @@ import { postable } from "@application/ship/stages/ship-fixes.ts";
 export const CONTEXT_FILE = "docs/agents/project-context.md";
 export const CAP_LINES = 150;
 export const CAP_BYTES = 6144;
+
+/** The data the machine counts the retro's numbers from: the slice ledger of the last implementing run, and the files that run changed. It never reaches the pack. */
+export interface RetroGround {
+  slices: Array<{ estLoc?: number | null | undefined; actualLoc?: number | null | undefined }>;
+  changed: string[];
+}
 
 /** The facts the retro compares: what was predicted and what happened, computed by the machine. */
 export type RetroFacts = NonNullable<ShipContext["retro"]>;
@@ -26,6 +33,8 @@ export interface MemoryDeps {
   stateDir: string;
   /** The task's predicted-against-actual facts; absent or null, the retro runs without them and without the worth_learning question. */
   facts?: (taskId: string) => Promise<RetroFacts | null>;
+  /** What the retro's numbers are counted from. It is not part of the facts, so it never reaches the pack. */
+  ground?: (taskId: string) => Promise<RetroGround | null>;
   /** Runs worth_learning on a retro context; bound late (once PackRuns exists), null asks nothing. */
   decide?: ((pack: "worth_learning", ship: ShipContext, repoPath: string | null) => Promise<Record<string, unknown>>) | null;
   /** The repo's own confidence bars for worth_learning (luna.yaml `policy.decisions`). */
@@ -85,14 +94,27 @@ export function promotionsMarkdown(promotions: ReadonlyArray<{ text: string; sec
   return sections.map((section) => `## ${section}\n${promotions.filter((p) => p.section === section).map((p) => `- ${p.text.replace(/\s+/g, " ").trim()}`).join("\n")}\n`).join("\n");
 }
 
+/** The rows the model may give: the dimensions that need a reading, not a count. */
+const JUDGED: ReadonlySet<string> = new Set(["size", "risk", "urgency"]);
+const judgedRows = (rows: unknown): unknown[] => (Array.isArray(rows) ? rows.filter((r) => JUDGED.has(String((r as { dimension?: unknown } | null)?.dimension))) : []);
+const touchpointsOf = (slice: unknown): string[] => {
+  const points = (slice as { touchpoints?: unknown } | null)?.touchpoints;
+  return Array.isArray(points) ? points.filter((p): p is string => typeof p === "string") : [];
+};
+const biasOf = (ground: RetroGround): { estLocBias: number } | null => {
+  const bias = estLocBias(ground.slices);
+  return bias === null ? null : { estLocBias: bias };
+};
+
 export function memoryReviewRunner(deps: MemoryDeps): StageRunner {
   return async (context) => {
-    const facts = deps.facts ? await deps.facts(context.task.id).catch(() => null) : null;
-    const ship: ShipContext | undefined = facts ? { kind: "retro", retro: facts } : undefined;
+    const known = deps.facts ? await deps.facts(context.task.id).catch(() => null) : null;
+    const ground = deps.ground ? await deps.ground(context.task.id).catch(() => null) : null;
+    const ship: ShipContext | undefined = known ? { kind: "retro", retro: known } : undefined;
     // A task with nothing surprising in it teaches nothing: the question comes before the expensive pack.
     const worth: { id?: string } = {};
-    if (facts && ship && (await notWorthLearning(deps, ship, context.task.repoPath ?? null, worth))) {
-      return { outcome: "pass", detail: { rules: null, note: `no retro: ${factsLine(facts)}` } };
+    if (known && ship && (await notWorthLearning(deps, ship, context.task.repoPath ?? null, worth))) {
+      return { outcome: "pass", detail: { rules: null, note: `no retro: ${factsLine(known)}` } };
     }
     const offered = deps.candidates ? await deps.candidates(context).catch(() => []) : [];
     const result = await deps.runPack(context, ship, offered.map(({ id, text }) => ({ id, text })));
@@ -109,14 +131,20 @@ export function memoryReviewRunner(deps: MemoryDeps): StageRunner {
       }
     }
     const promotions = promotionsOf(answer.factPromotions, offered);
+    // The counts are the machine's: the model's own numbers, misses and count rows are never stored.
+    const judged = judgedRows(answer.recalibration);
+    const recalibration = [...(known ? countedRecalibration(known.actual) : []), ...judged];
+    const misses = ground ? planMisses(ground.changed, (approvedPlan(context.approvals as never)?.slices ?? []).flatMap(touchpointsOf)) : [];
     const learned = {
       ...(promotions.length > 0 ? { factPromotions: promotions } : {}),
-      ...(Array.isArray(answer.recalibration) ? { recalibration: answer.recalibration } : {}),
-      ...(Array.isArray(answer.graphMisses) ? { graphMisses: answer.graphMisses } : {}),
+      ...(recalibration.length > 0 ? { recalibration } : {}),
+      ...(misses.length > 0 ? { graphMisses: misses } : {}),
       ...(Array.isArray(answer.promptUpdates) ? { promptUpdates: answer.promptUpdates } : {}),
       ...(Array.isArray(answer.proposals) ? { proposals: answer.proposals } : {}),
     };
-    const hasLearned = Object.values(learned).some((v) => (v as unknown[]).length > 0);
+    // The counted rows and the bias are stored with a retro, but only what a person approves opens its gate.
+    const { recalibration: _counted, ...approvable } = { ...learned, ...(judged.length > 0 ? { recalibration: judged } : {}) };
+    const hasLearned = Object.values(approvable).some((v) => (v as unknown[]).length > 0);
     if (markdown.trim() === "" && !hasLearned) {
       return {
         ...result,
@@ -131,7 +159,7 @@ export function memoryReviewRunner(deps: MemoryDeps): StageRunner {
         rules: {
           markdown,
           proposedRules: Array.isArray(answer.proposedRules) ? answer.proposedRules : [],
-          calibration: answer.calibration ?? null,
+          calibration: ground ? biasOf(ground) : null,
           incidents: countOf(answer.incidents),
           patterns: countOf(answer.patterns),
           ...learned,

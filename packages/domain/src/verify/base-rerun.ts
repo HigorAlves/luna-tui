@@ -1,5 +1,7 @@
 // What Verify needs to ask "does this check fail on the base too?": the test files a red run names, and the same check narrowed to those files,
 // so the base re-run costs a few seconds and not the whole suite. Pure; the stage runs the commands.
+import { failingFilesOfRunners, narrowedByRunner } from "./narrow-runners.ts";
+
 const COLOUR = /\u001b\[[0-9;]*m/g;
 /** A failing test file: `FAIL file.test.ts > name`, with an optional `|project|` label before the file. */
 const FAIL_LINE = /\bFAIL\s+(?:\|[^|\s]*\|\s+)?([\w@./-]+\.(?:test|spec)\.\w+)/;
@@ -11,7 +13,8 @@ const TURBO_PREFIX = /^(@?[\w.-]+(?:\/[\w.-]+)?):[\w:-]+:\s/;
 /** The test files a check's output names as failing, once each, in order; empty when none is named or there are more than `FILES_CAP`. */
 export function failingTestFiles(text: string): string[] {
   const files = new Set<string>();
-  for (const line of text.replace(COLOUR, "").split("\n")) {
+  const clean = text.replace(COLOUR, "");
+  for (const line of clean.split("\n")) {
     const match = FAIL_LINE.exec(line);
     if (!match) continue;
     // Under turbo a file is its package's (DISC-53: nine lambdas have a src/app.test.ts): named with the package, it is never another's, and
@@ -19,6 +22,7 @@ export function failingTestFiles(text: string): string[] {
     const pkg = TURBO_PREFIX.exec(line)?.[1];
     files.add(pkg ? `${pkg}:${match[1]!}` : match[1]!);
   }
+  for (const file of failingFilesOfRunners(clean)) files.add(file);
   return files.size > FILES_CAP ? [] : [...files];
 }
 
@@ -61,6 +65,8 @@ function narrowedTurbo(line: string, files: string[]): string[] | null {
 export function narrowedArgv(argv: string[], files: string[]): string[] | null {
   if (files.length === 0) return null;
   if (argv[0] === "sh" && argv[1] === "-c" && argv.length === 3 && TURBO_LINE.test(argv[2]!)) return narrowedTurbo(argv[2]!, files);
+  const byRunner = narrowedByRunner(argv, files);
+  if (byRunner) return byRunner;
   if (!files.every((f) => SAFE_FILE.test(f) && !f.startsWith("-"))) return null;
   if (argv[0] === "sh" && argv[1] === "-c" && argv.length === 3) {
     const match = PLAIN_SCRIPT.exec(argv[2]!);

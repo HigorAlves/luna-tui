@@ -1,8 +1,9 @@
 // Factory metrics: how the pipeline is doing over a window. Rows come from Postgres and
 // the numbers are computed here, so a window with no data gives null, never NaN.
-import { type EngineId, type EngineMetrics, type FingerprintMetrics, type FlowMetrics, type Metrics, type MetricsGroupBy, RUNNING, type RepoMetrics, type Slots, type TaskState, WAITING_ON_USER, RUN_OR_GATE, waitsOnPerson, isTerminal } from "@hardness/contracts";
+import { type EngineId, type FailureCauseCount, type HelperClientStats, type PrTimeBySize, type Scoreboard, type StagePassRate, type EngineMetrics, type FingerprintMetrics, type FlowMetrics, type Metrics, type MetricsGroupBy, RUNNING, type RepoMetrics, type Slots, type TaskState, WAITING_ON_USER, RUN_OR_GATE, waitsOnPerson, isTerminal } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
+import { SCOREBOARD_SKIPPED_STAGES, failureCause, prTargetMinutes } from "@hardness/domain/economy";
 import { namesOf } from "@hardness/domain/tasks";
 import { ratio, stats } from "@adapters/http/metrics.ts";
 
@@ -18,6 +19,8 @@ export interface MetricsOptions {
   groupBy?: MetricsGroupBy;
   /** The gate SLA a wait is judged by, in seconds (the machine's default; a repo's own is approximated by it). */
   gateSlaSecs?: number | null;
+  /** False skips the scoreboard (the per-repo rows drop it). */
+  scoreboard?: boolean;
 }
 
 /** The window's numbers for one repo, slimmed to what a per-repo table shows. */
@@ -165,6 +168,129 @@ export function flowMetrics(rows: FlowRow[], window: [Date, Date]): FlowMetrics 
   };
 }
 
+/** One stage run, with the size of its task, as the scoreboard reads it. */
+export interface ScoreRun {
+  task_id: string;
+  size: string | null;
+  stage: string;
+  status: string;
+  outcome: string | null;
+  error: string | null;
+  started_at: Date;
+  ended_at: Date | null;
+}
+
+/** One helper (pack) call, as the scoreboard reads it; `task_id` is null for a call with no card. */
+export interface HelperCall {
+  task_id: string | null;
+  client: string | null;
+  ok: boolean;
+  duration_ms: number;
+  /** numeric comes back from pg as a string. */
+  cost_usd: number | string | null;
+}
+
+const MINUTE = 60_000;
+const SIZE_ORDER = ["XS", "S", "M", "L", "XL"];
+const minutesOf = (r: ScoreRun) => (r.ended_at === null ? 0 : (new Date(r.ended_at).getTime() - new Date(r.started_at).getTime()) / MINUTE);
+
+/** The scoreboard: `runs` are the window's stage runs; `taskRuns` are every run of the tasks that have an
+ *  implementing run, because a task's clock starts before the window may. A task counts in time to PR when
+ *  its PR opened in the window, and as open when it has none and implementing started in the window.
+ *  `helperCalls` are the window's pack calls; `taskHelperCalls` are every call that names one of the tasks in `taskRuns`. */
+export function scoreboard(runs: ScoreRun[], taskRuns: ScoreRun[], window: [Date, Date], helperCalls: HelperCall[] = [], taskHelperCalls: HelperCall[] = []): Scoreboard {
+  const inWindow = (at: Date) => at.getTime() >= window[0].getTime() && at.getTime() <= window[1].getTime();
+
+  const byTask = new Map<string, ScoreRun[]>();
+  for (const r of taskRuns) byTask.set(r.task_id, [...(byTask.get(r.task_id) ?? []), r]);
+  const walls = new Map<string | null, { wall: number[]; machine: number[]; tasks: string[] }>();
+  let open = 0;
+  for (const mine of byTask.values()) {
+    const sorted = [...mine].sort((a, b) => new Date(a.started_at).getTime() - new Date(b.started_at).getTime());
+    const implementing = sorted.find((r) => r.stage === "implementing");
+    if (!implementing) continue;
+    const pr = sorted.find((r) => r.stage === "delivering" && r.status === "passed" && r.ended_at !== null);
+    if (!pr) {
+      if (inWindow(new Date(implementing.started_at))) open += 1;
+      continue;
+    }
+    const opened = new Date(pr.ended_at!);
+    if (!inWindow(opened)) continue;
+    const machine = sorted.filter((r) => r.stage !== "awaiting_ship" && r.ended_at !== null && new Date(r.ended_at) <= opened).reduce((sum, r) => sum + minutesOf(r), 0);
+    const group = walls.get(implementing.size) ?? { wall: [], machine: [], tasks: [] };
+    group.tasks.push(implementing.task_id);
+    group.wall.push((opened.getTime() - new Date(sorted[0]!.started_at).getTime()) / MINUTE);
+    group.machine.push(machine);
+    walls.set(implementing.size, group);
+  }
+  const helpersOf = new Map<string, { calls: number; cost: number }>();
+  for (const c of taskHelperCalls) {
+    if (c.task_id === null) continue;
+    const mine = helpersOf.get(c.task_id) ?? { calls: 0, cost: 0 };
+    mine.calls += 1;
+    mine.cost += Number(c.cost_usd ?? 0);
+    helpersOf.set(c.task_id, mine);
+  }
+  const rank = (size: string | null) => (size === null ? SIZE_ORDER.length : SIZE_ORDER.indexOf(size));
+  const bySize = [...walls]
+    .sort(([a], [b]) => rank(a) - rank(b))
+    .map(([size, { wall, machine, tasks }]): PrTimeBySize => {
+      const targetMinutes = prTargetMinutes(size);
+      // A task with no helper row counts as zero, but a size none of whose tasks has a row has no number.
+      const seen = tasks.some((id) => helpersOf.has(id));
+      const helper = (pick: (h: { calls: number; cost: number }) => number) => (seen ? stats(tasks.map((id) => pick(helpersOf.get(id) ?? { calls: 0, cost: 0 }))).median : null);
+      return { size, tasks: wall.length, wallMinutes: stats(wall), machineMinutes: stats(machine), targetMinutes, metTarget: targetMinutes === null ? null : machine.filter((m) => m <= targetMinutes).length, helperCalls: helper((h) => h.calls), helperCostUsd: helper((h) => h.cost) };
+    });
+
+  const work = runs.filter((r) => !SCOREBOARD_SKIPPED_STAGES.has(r.stage));
+  const stages = [...new Set(work.map((r) => r.stage))].sort();
+  const passRate = stages.map((stage): StagePassRate => {
+    const mine = work.filter((r) => r.stage === stage);
+    const count = (status: string) => mine.filter((r) => r.status === status).length;
+    const [passed, failed, aborted] = [count("passed"), count("failed"), count("aborted")];
+    const perTask = new Map<string, number>();
+    for (const r of mine) perTask.set(r.task_id, (perTask.get(r.task_id) ?? 0) + 1);
+    const minutes = (rows: ScoreRun[]) => rows.reduce((sum, r) => sum + minutesOf(r), 0);
+    return {
+      stage,
+      runs: mine.length,
+      passed,
+      failed,
+      aborted,
+      passRate: ratio(passed, passed + failed + aborted),
+      medianRunsPerTask: stats([...perTask.values()]).median,
+      passedMinutes: minutes(mine.filter((r) => r.status === "passed")),
+      notPassedMinutes: minutes(mine.filter((r) => r.status !== "passed")),
+    };
+  });
+
+  const failures = stages.flatMap((stage) => {
+    const bad = work.filter((r) => r.stage === stage && (r.status === "failed" || r.status === "aborted"));
+    const causes = new Map<string, FailureCauseCount>();
+    for (const r of bad) {
+      const cause = failureCause(r);
+      const entry = causes.get(cause) ?? { cause, count: 0, minutes: 0 };
+      entry.count += 1;
+      entry.minutes += minutesOf(r);
+      causes.set(cause, entry);
+    }
+    return bad.length === 0 ? [] : [{ stage, causes: [...causes.values()].sort((a, b) => b.count - a.count || a.cause.localeCompare(b.cause)) }];
+  });
+
+  const clients = new Map<string | null, HelperClientStats>();
+  for (const c of helperCalls) {
+    const entry = clients.get(c.client) ?? { client: c.client, calls: 0, failed: 0, minutes: 0, costUsd: 0 };
+    entry.calls += 1;
+    if (!c.ok) entry.failed += 1;
+    entry.minutes += c.duration_ms / MINUTE;
+    entry.costUsd += Number(c.cost_usd ?? 0);
+    clients.set(c.client, entry);
+  }
+  const helpers = [...clients.values()].sort((a, b) => (a.client === null ? 1 : b.client === null ? -1 : a.client.localeCompare(b.client)));
+
+  return { timeToPr: { bySize, open }, passRate, failures, helpers };
+}
+
 export async function computeMetrics(db: DataSource, options: MetricsOptions): Promise<Metrics> {
   const { since, slots } = options;
   const until = options.until ?? new Date();
@@ -196,6 +322,31 @@ export async function computeMetrics(db: DataSource, options: MetricsOptions): P
         where r.started_at >= $1 and r.started_at <= $2 and ${inScope}`,
       params,
     );
+  const scoreColumns = `r.task_id, t.record->>'size' as size, r.stage, r.status, r.outcome, r.error, r.started_at, r.ended_at`;
+  const scoreRuns: ScoreRun[] = options.scoreboard === false ? [] : await db.query(
+    `select ${scoreColumns} from stage_runs r join tasks t on t.id = r.task_id
+      where r.started_at >= $1 and r.started_at <= $2 and ${inScope}`,
+    params,
+  );
+  // Every run of the tasks that can appear in the window (a run started or ended in it) and have an
+  // implementing run: a task's clock starts at its first run, whenever that was.
+  const prRuns: ScoreRun[] = options.scoreboard === false ? [] : await db.query(
+    `select ${scoreColumns} from stage_runs r join tasks t on t.id = r.task_id
+      where ${inScope}
+        and exists (select 1 from stage_runs i where i.task_id = r.task_id and i.stage = 'implementing')
+        and exists (select 1 from stage_runs w where w.task_id = r.task_id
+                     and ((w.started_at >= $1 and w.started_at <= $2) or (w.ended_at >= $1 and w.ended_at <= $2)))`,
+    params,
+  );
+  const helperColumns = `p.task_id, p.client, p.ok, p.duration_ms, p.cost_usd`;
+  // A repo scope keeps only calls of that repo's tasks (a call with no card has no repo).
+  const helperCalls: HelperCall[] = options.scoreboard === false ? [] : await db.query(
+    `select ${helperColumns} from pack_runs p left join tasks t on t.id = p.task_id
+      where p.started_at >= $1 and p.started_at <= $2 and ${inScope}`,
+    params,
+  );
+  const prTaskIds = [...new Set(prRuns.map((r) => r.task_id))];
+  const taskHelperCalls: HelperCall[] = prTaskIds.length === 0 ? [] : await db.query(`select ${helperColumns} from pack_runs p where p.task_id = any($1::uuid[])`, [prTaskIds]);
   const escalations: { task_id: string; reason: string | null }[] = await db.query(
     `select e.task_id, e.payload->>'reason' as reason from events e join tasks t on t.id = e.task_id
       where e.kind = 'transition' and e.payload->>'to' = 'escalated' and e.at >= $1 and e.at <= $2 and ${inScope}`,
@@ -309,7 +460,7 @@ export async function computeMetrics(db: DataSource, options: MetricsOptions): P
       const byRepo: RepoMetrics[] = [];
       for (const repo of repos) {
         const { groupBy: _ignored, ...rest } = options;
-        byRepo.push(slim(repo, await computeMetrics(db, { ...rest, until, repo })));
+        byRepo.push(slim(repo, await computeMetrics(db, { ...rest, until, repo, scoreboard: false })));
       }
       grouped = { byRepo };
       break;
@@ -341,6 +492,7 @@ export async function computeMetrics(db: DataSource, options: MetricsOptions): P
     cycleTimeMs: { task: stats(closedRows.map((r) => Number(r.ms))), perStage },
     gates,
     flow: flowMetrics(flowRows, [since, until]),
+    ...(options.scoreboard === false ? {} : { scoreboard: scoreboard(scoreRuns, prRuns, [since, until], helperCalls, taskHelperCalls) }),
     firstPassRate,
     escalations: { rate: ratio(escalatedTasks.size, started.size), topReasons },
     retries: { perTask: stats(touched.map((t) => t.retries.total)), byLoop },

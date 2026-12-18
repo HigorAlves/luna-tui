@@ -1255,6 +1255,58 @@ export interface EconomyMetrics {
   masked: number;
 }
 
+/** Time to an open PR for the tasks of one size. Minutes are wall (first run to PR) and machine (run time, without waits). */
+export interface PrTimeBySize {
+  size: string | null;
+  tasks: number;
+  wallMinutes: Stats;
+  machineMinutes: Stats;
+  targetMinutes: number | null;
+  /** Tasks whose machine minutes met the target; null when the size has none. */
+  metTarget: number | null;
+  /** Median helper (pack) calls and their cost per task; null when no helper row names a task of this size yet. */
+  helperCalls?: number | null;
+  helperCostUsd?: number | null;
+}
+
+/** The window's helper calls of one stage family (`client`; null when a call named none). */
+export interface HelperClientStats {
+  client: string | null;
+  calls: number;
+  failed: number;
+  minutes: number;
+  costUsd: number;
+}
+
+/** One stage's runs started in the window, without the wait stages. */
+export interface StagePassRate {
+  stage: string;
+  runs: number;
+  passed: number;
+  failed: number;
+  aborted: number;
+  /** Passed over passed, failed and aborted; null when none of those ran. */
+  passRate: number | null;
+  medianRunsPerTask: number | null;
+  passedMinutes: number;
+  notPassedMinutes: number;
+}
+
+export interface FailureCauseCount {
+  cause: string;
+  count: number;
+  minutes: number;
+}
+
+export interface Scoreboard {
+  /** Tasks with an `implementing` run: PR opened in the window (`bySize`), or no PR yet (`open`). */
+  timeToPr: { bySize: PrTimeBySize[]; open: number };
+  passRate: StagePassRate[];
+  /** Failed and aborted runs per stage, by cause. */
+  failures: Array<{ stage: string; causes: FailureCauseCount[] }>;
+  helpers?: HelperClientStats[];
+}
+
 export interface Metrics {
   since: string;
   until: string;
@@ -1286,6 +1338,8 @@ export interface Metrics {
   gates: { withinSla: number | null; answered: number; waitMs: Record<string, Stats> };
   /** The diagram's flow numbers; absent on a machine from before wave 8. */
   flow?: FlowMetrics;
+  /** Time to PR by size, pass rate per stage and failures by cause. */
+  scoreboard?: Scoreboard;
   /** The token economy: for `?repo=<path>` that repository's, else the sum over the repositories the machine knows. Absent with `MACHINE_ECONOMY=off`, and for `repo=` (tasks with no repository). */
   economy?: EconomyMetrics;
   /** Share of tasks whose first run of the stage passed. */

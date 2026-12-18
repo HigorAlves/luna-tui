@@ -302,6 +302,8 @@ export interface SweepOutcome {
   /** Each failed check's whole output, for the comparison with the base (`confirmOnBase`), which takes it off: `tail` is shortened. */
   outputs?: Record<string, string>;
   note?: string;
+  /** The tests that fail on the base and on the change: set aside for this change, listed once for a person (`confirmOnBase`). */
+  quarantined?: Array<{ check: string; tests: string[] }>;
   missingTool?: { cmd: string; tail: string };
   aborted?: boolean;
   /** The environment, not the change, stopped a check (an install that failed, a declared secret that is missing, no isolated network): the stage escalates with this detail. */

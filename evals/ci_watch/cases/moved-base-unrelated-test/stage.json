@@ -1,0 +1,49 @@
+{
+  "schema": 3,
+  "stage": "ci_watch",
+  "pack": "ci_watch",
+  "attempt": 1,
+  "task": {
+    "id": "eval-ci_watch-moved-base-unrelated-test",
+    "title": "Add getUserName to the users module",
+    "description": "",
+    "criteria": [],
+    "repoPath": "fixtures/eval-api",
+    "branch": "task/get-user-name",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "baseCommit": "${commit:seed}",
+    "ci": {
+      "pr": {
+        "number": 34,
+        "url": "https://example.com/example/shop/pull/34"
+      },
+      "checks": [
+        {
+          "name": "lint",
+          "state": "success",
+          "url": null
+        },
+        {
+          "name": "test",
+          "state": "failure",
+          "url": null
+        }
+      ],
+      "logs": "##[group]Run actions/checkout@v4\nHEAD is now at 7c41e0a Merge 2b9d5f1 into 90ce3d4\n##[endgroup]\n##[group]Run npm test\nnpm test\nshell: /usr/bin/bash -e {0}\n##[endgroup]\n> eval-api-fixture test\n> node --test\n\n✔ getUser finds a user by id with a bound parameter (1.1ms)\n✔ getUser answers null for an unknown id (0.2ms)\n✖ listPublic names the files under public/ (2.51ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n  + actual - expected\n\n    [\n      'about.html',\n      'hello.txt',\n  +   'robots.txt'\n    ]\n\n      at TestContext.<anonymous> (file:///home/runner/work/shop/shop/test/files.test.js:7:10)\n\nℹ tests 3\nℹ pass 2\nℹ fail 1\n##[error]Process completed with exit code 1.\n"
+    }
+  },
+  "limits": {
+    "maxTurns": 30,
+    "timeoutMs": 600000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

@@ -37,7 +37,7 @@ Use the graph path from the "Code graph" line in each command. Send the calls th
 2. Run `graphify query "<the goal, in the words of the repository>" --graph <path> --budget 1500` one time.
 3. Run `graphify affected "<symbol>" --depth 2 --graph <path>` for at most two symbols that the query names. Its results are leads, not verdicts.
 4. Read at most two cited locations, to be sure of a file.
-5. Find the owners, then answer.
+5. Answer.
 
 When the graph is stale, use it for leads and search with Grep in the areas that the change touches before you name a file. With no graph, answer from what Glob and Grep find, with a low confidence.
 
@@ -50,6 +50,6 @@ When the graph is stale, use it for leads and search with Grep in the areas that
 - `files`: at most 40 entries `{path, role}`, with paths from the repository root, each path once. List the `change` files first.
   - `role` is `change` for a file that the change edits, and `read` for a file that it only needs to understand. `test` is a test file of either.
 - `entry_points`: where the flow that the goal changes starts (a handler, a command, a job), as symbols or paths. Write `[]` when the goal has no single entry.
-- `owners`: the CODEOWNERS entries for those paths when `/work/.github/CODEOWNERS` or `/work/CODEOWNERS` exists. Otherwise the top three names from `git shortlog -sn --since=6.months HEAD -- <files>`. Name `HEAD`: without a revision, git shortlog reads stdin and prints nothing.
+- `owners`: the machine sets `owners` from CODEOWNERS when `/work/.github/CODEOWNERS` or `/work/CODEOWNERS` exists, so write `[]`. When neither file exists, write the top three names from `git shortlog -sn --since=6.months HEAD -- <files>`. Name `HEAD`: without a revision, git shortlog reads stdin and prints nothing.
 - `confidence`: from 0 to 1. A value of 0.5 means you cannot tell. Give a low value when the graph is stale, the query was noisy or the goal names nothing that the graph knows.
 - `note`: what you could not place, in one sentence. Leave it out when nothing is missing.

@@ -5,7 +5,7 @@
 import type { CheckSpec } from "@hardness/contracts";
 
 import { BASE_OUTPUT_CAP, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "@hardness/domain/verify";
-import { checkCommand } from "@hardness/domain/verify";
+import { checkCommand, failingTestFiles, failingTestsOf, isTestOutcomeLine, missingToolIn, missingToolNote, narrowedArgv, testsAgainstBase } from "@hardness/domain/verify";
 import { type LatestDefaultDeps, type Moved, onLatestDefault } from "@application/shared/latest-default.ts";
 
 import { ANSI, FAILING_LINE, LOGGED_LINE, placeOf, type SweepOutcome } from "./sweep.ts";
@@ -35,9 +35,30 @@ export function failingLinesOf(text: string): string[] {
   }).filter(Boolean);
 }
 
-/** Whether the card's failing check fails on the base the same way: the base failed, and every failing line of the card is in the base's output. */
+/** The failing lines that are no test's outcome (a type error, a startup error, a package that exited): a test is compared by its name instead. */
+const otherLinesOf = (text: string): string[] => failingLinesOf(text.split("\n").filter((l) => !isTestOutcomeLine(l)).join("\n"));
+
+/** How many failures a runner's totals report (`Tests  2 failed`, `Tests: 2 failed`), summed over the packages a run printed. */
+const reportedFailures = (text: string): number =>
+  [...text.replace(ANSI, "").matchAll(/^.*\bTests?:?\s+(\d+) failed/gm)].reduce((sum, m) => sum + Number(m[1]), 0);
+
+/** The card's failing tests against the base's, when both name tests and the card's names cover the failures its totals report; null otherwise (the text compare stays). */
+export function quarantineAgainst(cardOutput: string, baseOutput: string): { quarantined: string[]; own: string[] } | null {
+  const tests = testsAgainstBase(cardOutput, baseOutput);
+  if (!tests) return null;
+  return reportedFailures(cardOutput) > failingTestsOf(cardOutput).length ? null : tests;
+}
+
+/** Whether the card's failing check fails on the base the same way: the base failed, and every failing test of the card (or, with no test named, every failing line) is in the base's output. */
 export function alsoOnBase(cardOutput: string, baseOutput: string): boolean {
   if (!baseOutput.trim()) return false;
+  // A test is the base's by its name, whatever the run's counts, order or timings say; what is not a test's line is still compared as text.
+  const tests = quarantineAgainst(cardOutput, baseOutput);
+  if (tests) {
+    if (tests.own.length > 0) return false;
+    const base = new Set(otherLinesOf(baseOutput));
+    return otherLinesOf(cardOutput).every((line) => base.has(line));
+  }
   const base = new Set(failingLinesOf(baseOutput));
   const card = failingLinesOf(cardOutput);
   // No failing line to compare on the card: only an output the same as the base's, timings aside, is the base's.
@@ -131,26 +152,58 @@ export async function confirmOnBase(swept: SweepOutcome, deps: SweepBaselineDeps
       }
     }
     const ran = { reports };
+    // One base run is one sample of a whole suite: which package failed first, or what a hang-up cut, changes what it names. A test the card
+    // fails and the base's answer does not name is asked again alone on the base before it is called the card's.
+    for (const f of outcome.failed) {
+      const there = ran.reports.find((r) => r.name === f.name);
+      const c = commands.find((x) => x.name === f.name);
+      if (!there || there.ok || !c) continue;
+      const named = new Set(failingTestsOf(there.tail));
+      if (!failingTestsOf(whole(f)).some((t) => !named.has(t))) continue;
+      const narrowed = narrowedArgv(c.argv, failingTestFiles(whole(f)));
+      if (!narrowed) continue;
+      clone ??= await deps.clone(base);
+      const again = await deps.run([{ ...c, argv: narrowed }], clone.path);
+      const report = again.reports.find((r) => r.name === c.name);
+      const text = report && !report.ok ? (again.ended?.[c.name]?.text || report.tail).slice(-BASE_OUTPUT_CAP) : "";
+      if (text && !SIGNALLED.test(text) && !CUT_SHORT.test(report!.tail)) there.tail = `${there.tail}\n${text}`;
+    }
     // Every failing check the base fails too, excused or not: a base that is red itself may be out of date (rebaseWhenBaseRed).
     const baseRed = outcome.failed.filter((f) => ran.reports.some((r) => r.name === f.name && !r.ok)).map((f) => f.name);
     const red = outcome.failed.filter((f) => {
       const there = ran.reports.find((r) => r.name === f.name);
       return there !== undefined && !there.ok && alsoOnBase(whole(f), there.tail);
     }).map((f) => f.name);
+    // The tests of an excused check, and of a check that is the card's for other tests: shown once, so a person sees what was set aside.
+    const quarantined = outcome.failed.flatMap((f) => {
+      const there = ran.reports.find((r) => r.name === f.name);
+      const tests = there && !there.ok ? quarantineAgainst(whole(f), there.tail)?.quarantined : undefined;
+      return tests?.length ? [{ check: f.name, tests }] : [];
+    });
+    // A tool the base's run could not find is the repository's image: the card cannot mend it, and a person must.
+    const missing = outcome.failed.flatMap((f) => {
+      const there = ran.reports.find((r) => r.name === f.name);
+      const found = there && !there.ok ? missingToolIn(there.tail) : null;
+      return found ? [missingToolNote(f.name, found.tool)] : [];
+    });
     // A check red on the base too, with lines only the change has: Build gets those lines last (its input keeps the end), so it fixes its own
     // and leaves the repository's (DISC-53: the full lint list mixed develop's errors with the card's, inviting a repo-wide reformat).
     const marked = outcome.failed.filter((f) => !red.includes(f.name)).map((f) => {
       const there = ran.reports.find((r) => r.name === f.name);
       if (!there || there.ok) return f;
       const onBase = new Set(failingLinesOf(there.tail));
-      const own = failingLinesOf(whole(f)).filter((line) => !onBase.has(line));
+      const tests = quarantineAgainst(whole(f), there.tail);
+      // With the tests named, the card's own are those on the card alone, and its other lines are the ones the base lacks.
+      const own = tests ? [...tests.own, ...otherLinesOf(whole(f)).filter((line) => !new Set(otherLinesOf(there.tail)).has(line))] : failingLinesOf(whole(f)).filter((line) => !onBase.has(line));
       if (own.length === 0) return f;
       return { ...f, own: [...new Set(own)], base: base.slice(0, 8) };
     });
-    if (red.length === 0) return { ...outcome, failed: marked, ...(baseRed.length ? { baseRed } : {}) };
+    const quarantine = quarantined.length ? { quarantined } : {};
+    if (red.length === 0) return { ...outcome, failed: marked, ...(missing.length ? { note: [outcome.note, ...missing].filter(Boolean).join("; ") } : {}), ...(baseRed.length ? { baseRed } : {}), ...quarantine };
     const failed = marked;
-    const note = `already failing on the base (${base.slice(0, 8)}) the same way, so not the change's: ${red.join(", ")}`;
-    return { ...outcome, failed, status: failed.length > 0 ? "failed" : "passed", note: outcome.note ? `${outcome.note}; ${note}` : note, redOnBase: red, base, ...(baseRed.length ? { baseRed } : {}) };
+    const set = quarantined.filter((q) => red.includes(q.check));
+    const note = [`already failing on the base (${base.slice(0, 8)}) the same way, so not the change's: ${red.join(", ")}`, ...set.map((q) => `quarantined in ${q.check}: ${q.tests.join(", ")}`), ...missing].join("; ");
+    return { ...outcome, failed, status: failed.length > 0 ? "failed" : "passed", note: outcome.note ? `${outcome.note}; ${note}` : note, redOnBase: red, base, ...(baseRed.length ? { baseRed } : {}), ...quarantine };
   } catch {
     return outcome;
   } finally {

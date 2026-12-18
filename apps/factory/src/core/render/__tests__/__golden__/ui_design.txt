@@ -53,7 +53,7 @@ When this list is not empty, your earlier commits conflicted with the implemente
 ### Repo checks
 (none declared; detect the suite from the worktree)
 
-Run each check from the directory that its line names. Run the checks in this list whose paths cover a file that you changed.
+Call `run_checks` to run the checks that cover your change. Run a check by hand only when the `run_checks` tool is missing. Run it from the directory that its line names.
 
 ### Code graph
 Code graph: (none: search the files)
@@ -82,10 +82,10 @@ Do these steps for the slice, in order.
 3. Call `slice_set` with `{id, status: "red", note}`. `note` is the last lines of the failing output.
 4. Read `check` in the result, and do what the description of `slice_set` says.
 5. Write the smallest code that makes the test pass.
-6. Run the test of the slice. Then run each repo check that covers a file that you changed.
+6. Run the test of the slice. Then call `run_checks`.
 7. Call `slice_set` with `{id, status: "green"}`.
 8. Commit the slice. Obey the commit rule below the steps.
-9. Call `slice_set` with `{id, status: "committed", commit, actualLoc}`. `commit` is the new sha. `actualLoc` is the lines added plus the lines deleted in the commit.
+9. Call `slice_set` with `{id, status: "committed", commit, actualLoc}`. `commit` is the new sha. The machine counts the lines of the commit from git.
 
 Commit rule: Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not credit one in a code comment or in code either. Do not amend a commit. Do not use `--no-verify`. The machine refuses a commit that credits an AI, amends a commit or skips the hooks.
 

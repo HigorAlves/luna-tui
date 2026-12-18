@@ -1,7 +1,7 @@
 import { PACKS } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { DecisionTruth, commentIntentTruth, e2eCauseTruth, eventClassTruth, evidenceFormatTruth, findingTruth, planTruth, decidedBy, recordIdOf, redCheckTruth, tagged, triageConfirmTruth, triageEditTruth, triageOutcomeTruth, worthLearningTruth, ciClassTruth, e2eCompareTruth, escalationResumedTruth, fixScopeTruth, frameCredentialTruth, scopeFactsTruth, sizeTruth } from "../decision-truth.ts";
+import { DecisionTruth, commentIntentTruth, e2eCauseTruth, eventClassTruth, evidenceFormatTruth, findingTruth, planTruth, decidedBy, recordIdOf, redCheckTruth, tagged, triageConfirmTruth, triageEditTruth, triageOutcomeTruth, worthLearningTruth, ciClassTruth, e2eCompareTruth, escalationResumedTruth, fixScopeTruth, frameCredentialTruth, sizeTruth } from "../decision-truth.ts";
 
 describe("what each fact says about the answer", () => {
   it("e2e_failure_cause: a re-run that passed makes env_flake right; one that failed the same way rules it out", () => {
@@ -73,11 +73,6 @@ describe("what the wave 18 facts say about the answer", () => {
     expect(ciClassTruth("rerun_red")).toEqual({ label: { class: { choice: ["real", "infra", "drift"] } }, source: "ci_rerun", kind: "fact" });
     expect(ciClassTruth("fixed")).toEqual({ label: { class: { choice: "real" } }, source: "ci_fixed", kind: "fact" });
     expect(ciClassTruth("rebased")).toEqual({ label: { class: { choice: "drift" } }, source: "ci_rebased", kind: "fact" });
-  });
-
-  it("scope_check: only the questions the diff answered with a no are labelled, from the script", () => {
-    expect(scopeFactsTruth({})).toBeNull();
-    expect(scopeFactsTruth({ no_todo: false, no_test_removed: false })).toEqual({ label: { no_todo: { value: false }, no_test_removed: { value: false } }, source: "scope_facts", kind: "fact" });
   });
 
   it("frame_privacy: a redactor match is a credential; no match labels nothing", () => {

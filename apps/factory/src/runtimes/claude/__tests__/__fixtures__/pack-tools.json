@@ -313,7 +313,8 @@
       "mcp__luna__scope_check",
       "mcp__luna__slice_delegate",
       "mcp__luna__slice_wait",
-      "Bash"
+      "Bash",
+      "mcp__luna__run_checks"
     ],
     "allowedTools": [
       "Read",
@@ -328,6 +329,7 @@
       "mcp__luna__slice_list",
       "mcp__luna__decision_get",
       "mcp__luna__scope_check",
+      "mcp__luna__run_checks",
       "mcp__luna__slice_delegate",
       "mcp__luna__slice_wait",
       "Bash(cat:*)",
@@ -397,6 +399,7 @@
       "mcp__luna__slice_set",
       "mcp__luna__slice_list",
       "mcp__luna__scope_check",
+      "mcp__luna__run_checks",
       "Bash(cat:*)",
       "Bash(ls:*)",
       "Bash(head:*)",
@@ -462,7 +465,8 @@
       "mcp__luna__slice_set",
       "mcp__luna__slice_list",
       "mcp__luna__scope_check",
-      "Bash"
+      "Bash",
+      "mcp__luna__run_checks"
     ]
   },
   "verifying": {
@@ -804,6 +808,7 @@
       "Grep",
       "Skill",
       "mcp__luna__step",
+      "mcp__luna__run_checks",
       "Bash(cat:*)",
       "Bash(ls:*)",
       "Bash(head:*)",
@@ -868,7 +873,8 @@
       "Bash",
       "Agent",
       "Write",
-      "Edit"
+      "Edit",
+      "mcp__luna__run_checks"
     ]
   },
   "jira_intake": {

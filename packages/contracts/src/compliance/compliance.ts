@@ -197,10 +197,10 @@ export const VulnLane = z.enum(["fast", "full", "hold"]);
 export type VulnLane = z.infer<typeof VulnLane>;
 
 export const VulnTriageAnswer = z.object({
-  lane: VulnLane,
-  /** YYYY-MM-DD: from the company's policy when it gave one, else the defaults of the role. */
-  deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
-  severity: z.enum(["critical", "high", "medium", "low"]),
+  /** YYYY-MM-DD: the date the company's policy gives for this alert's severity; null when the policy gives none. The machine counts the default. */
+  deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").nullable(),
+  /** True when the fix needs a design choice, or a choice that only the person can make. */
+  needs_decision: z.boolean(),
   title: z.string().min(1).max(120),
   goal: z.string().min(1).max(600),
   acceptance_criteria: z.array(z.string().min(1).max(300)).min(1).max(5),

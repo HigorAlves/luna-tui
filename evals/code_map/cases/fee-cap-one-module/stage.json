@@ -1,0 +1,113 @@
+{
+  "schema": 3,
+  "stage": "plan",
+  "pack": "code_map",
+  "attempt": 1,
+  "task": {
+    "id": "eval-fee-cap-one-module",
+    "title": "Cap the late fee at 10.00 per loan",
+    "description": "A reader who keeps a book for months is charged a fee that has no limit. Cap the late fee at 10.00 for one loan. The cap lives in the fee rule, not in the code that returns a book.",
+    "criteria": [
+      "lateFee never returns more than 10.00, however many days late the loan is",
+      "lateFee still returns the plain fee below the cap",
+      "`npm test` passes"
+    ],
+    "repoPath": "fixtures/a11y-clean",
+    "branch": "task/eval-fee-cap-one-module",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "feature",
+      "goal": "A late fee never goes over 10.00 for one loan.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "backend"
+    }
+  },
+  "plan": {
+    "brief": "",
+    "criteria": [
+      "lateFee never returns more than 10.00, however many days late the loan is",
+      "lateFee still returns the plain fee below the cap",
+      "`npm test` passes"
+    ],
+    "assumptions": []
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "graph": null,
+    "plan": {
+      "record": {
+        "source": "eval",
+        "kind": "feature",
+        "goal": "A late fee never goes over 10.00 for one loan.",
+        "size": "small",
+        "urgency": "normal",
+        "risk": "low",
+        "signals": {},
+        "qa": [],
+        "decision": "plan",
+        "reason": "the ticket asks for a change",
+        "at": "2026-11-16T00:00:00.000Z",
+        "model": "eval",
+        "typeOfWork": "backend"
+      },
+      "brief": "",
+      "criteria": [
+        "lateFee never returns more than 10.00, however many days late the loan is",
+        "lateFee still returns the plain fee below the cap",
+        "`npm test` passes"
+      ],
+      "criteria_ids": [
+        {
+          "id": "C1",
+          "text": "lateFee never returns more than 10.00, however many days late the loan is"
+        },
+        {
+          "id": "C2",
+          "text": "lateFee still returns the plain fee below the cap"
+        },
+        {
+          "id": "C3",
+          "text": "`npm test` passes"
+        }
+      ],
+      "assumptions": [],
+      "slices": [],
+      "round": 1,
+      "shortlist": {
+        "files": [
+          "src/loans/fees.js",
+          "src/members/members.js",
+          "src/notify/email.js"
+        ],
+        "symbols": [
+          "lateFee",
+          "normaliseName"
+        ],
+        "components": [
+          "loans",
+          "members"
+        ],
+        "owners": []
+      }
+    }
+  },
+  "limits": {
+    "maxTurns": 8,
+    "timeoutMs": 300000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

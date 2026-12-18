@@ -240,8 +240,10 @@ private struct EconomyCharts: View {
 }
 
 /// Each fact a runs tested most: its words, then contradictions to the left of a line and confirmations to the right.
-private struct EconomyFactBars: View {
+struct EconomyFactBars: View {
     let bars: [EconomyBoard.FactBar]
+    /// What is hovered at first: the snapshot suite's.
+    var startHovered: String? = nil
     @State private var hovered: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -276,21 +278,23 @@ private struct EconomyFactBars: View {
                 .padding(.vertical, 3).padding(.horizontal, 4)
                 .background(on ? Color.primary.opacity(0.06) : .clear, in: .rect(cornerRadius: 5, style: .continuous))
                 .opacity(hovered == nil || on ? 1 : 0.5)
-                .contentShape(.rect)
-                .onHover { inside in if inside { hovered = f.id } else if hovered == f.id { hovered = nil } }
+                .hoverRow(f.id)
                 .help(f.text)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(f.text): \(f.state), \(f.confirmed) confirmed, \(f.contradicted) contradicted")
             }
             LegendRow(items: [("Contradicted", ChartPalette.critical), ("Confirmed", ChartPalette.good)])
         }
-        .animation(Motion.press(reduceMotion), value: hovered)
+        .rowHover($hovered, start: startHovered)
+        .animation(.hover(reduceMotion), value: hovered)
     }
 }
 
 /// What the loop guard did, one lane an action, each event a dot at its time; hover a dot for its run.
-private struct EconomyGuardLanes: View {
+struct EconomyGuardLanes: View {
     let marks: [EconomyBoard.GuardMark]
+    /// What is hovered at first: the snapshot suite's.
+    var startHovered: String? = nil
     @State private var hovered: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -318,25 +322,13 @@ private struct EconomyGuardLanes: View {
                             ForEach(here) { m in
                                 let x = marks.count == 1 ? g.size.width / 2 : g.size.width * m.date.timeIntervalSince(first) / span
                                 Circle().fill(Self.color(action)).frame(width: hovered == m.id ? 13 : 9, height: hovered == m.id ? 13 : 9)
+                                    .hoverRow(m.id)
                                     .position(x: min(max(6, x), g.size.width - 6), y: g.size.height / 2)
-                                    .onHover { inside in if inside { hovered = m.id } else if hovered == m.id { hovered = nil } }
-                                    .overlay {
-                                        if hovered == m.id {
-                                            ChartTooltip(title: "\(action.capitalized) · \(m.pack)", rows: [
-                                                (nil, "When", m.date.formatted(date: .abbreviated, time: .shortened)),
-                                                (nil, "After", OpsText.count(m.calls, "call")),
-                                            ] + (m.cause.map { [(nil, "Why", $0)] } ?? []))
-                                            .fixedSize()
-                                            .position(x: min(max(110, x), g.size.width - 110), y: g.size.height / 2 + 50)
-                                            .allowsHitTesting(false)
-                                        }
-                                    }
                             }
                         }
                     }
                     .frame(height: 16)
                 }
-                .zIndex(marks.contains { $0.action == action && $0.id == hovered } ? 1 : 0)
             }
             HStack {
                 Text(first.formatted(date: .abbreviated, time: .omitted))
@@ -345,7 +337,15 @@ private struct EconomyGuardLanes: View {
             }
             .font(.system(size: 10.5)).foregroundStyle(.tertiary).padding(.leading, 100)
         }
-        .animation(Motion.press(reduceMotion), value: hovered)
+        .rowHover($hovered, start: startHovered, points: true) { id in
+            if let m = marks.first(where: { $0.id == id }) {
+                ChartTooltip(title: "\(m.action.capitalized) · \(m.pack)", rows: [
+                    (nil, "When", m.date.formatted(date: .abbreviated, time: .shortened)),
+                    (nil, "After", OpsText.count(m.calls, "call")),
+                ] + (m.cause.map { [(nil, "Why", $0)] } ?? []))
+            }
+        }
+        .animation(.hover(reduceMotion), value: hovered)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("What the loop guard did")
         .accessibilityValue(EconomyBoard.actions.map { a in "\(marks.filter { $0.action == a }.count) \(a)" }.joined(separator: ", "))

@@ -89,6 +89,10 @@ beforeEach(async () => {
   pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
 });
 
+/** A machine with the Claude credential only: no other family can take over at a usage limit, so the stage pauses. */
+const claudeOnly = { check: async (engine: EngineId) => (engine.startsWith("codex") ? { available: false as const, reason: "no Codex login" } : { available: true as const }) };
+const claudeOnlyPipeline = () => new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, credentials: claudeOnly });
+
 /** A ticket in Intake (draft), ready for `pipeline.start()` to run triage. */
 const newTask = () => pipeline.createTask({ title: "Login page", criteria: ["Bad password shows an error"] });
 
@@ -3266,6 +3270,42 @@ describe("the stuck detector", () => {
   });
 });
 
+describe("a run that cannot change the result", () => {
+  const failed = (inputCommit: string, outputCommit: string, error = "scope check failed: file outside the plan, not declared (src/extra.ts)") =>
+    ({ outcome: "fail" as const, workspace: { branch: "task/x", worktreePath: "/wt/x" }, run: { inputCommit, outputCommit }, detail: { error } });
+  const build = (head: string) => new TestPipeline(db, stubs.runnerFor, { policies: previewOn, inline: true, hasConfig: () => true, headOf: async () => head });
+
+  it("asks a person at once when a run fails as the one before and leaves the branch where it found it", async () => {
+    pipeline = build("aaa1111");
+    stubs.plan("implementing", failed("aaa1111", "aaa1111", "sweep failed after 41 s"), failed("aaa1111", "aaa1111", "sweep failed after 7 s"), failed("aaa1111", "aaa1111"));
+    const task = await newTask();
+    const escalated = await startAndApprove(task.id);
+    expect(escalated).toMatchObject({ state: "escalated", resumeTo: "implementing" });
+    expect(escalated.reason).toMatch(/stuck: implementing failed the same way twice and the branch did not change/);
+    expect(escalated.reason).toContain("sweep failed");
+    expect((await pipeline.stageRuns(task.id)).filter((r) => r.stage === "implementing")).toHaveLength(2);
+  });
+
+  it("goes on while the branch moves", async () => {
+    pipeline = build("bbb2222");
+    stubs.plan("implementing", failed("aaa1111", "aaa1111"), failed("aaa1111", "bbb2222"), failed("bbb2222", "bbb2222"));
+    const task = await newTask();
+    await startAndApprove(task.id);
+    expect((await pipeline.stageRuns(task.id)).filter((r) => r.stage === "implementing").length).toBeGreaterThan(2);
+  });
+
+  it("runs again after a person's go-ahead, with the count started over", async () => {
+    pipeline = build("aaa1111");
+    stubs.plan("implementing", failed("aaa1111", "aaa1111"), failed("aaa1111", "aaa1111"), failed("aaa1111", "aaa1111"));
+    const task = await newTask();
+    const escalated = await startAndApprove(task.id);
+    expect(escalated.state).toBe("escalated");
+    await pipeline.decide(task.id, "approved");
+    const runs = (await pipeline.stageRuns(task.id)).filter((r) => r.stage === "implementing");
+    expect(runs.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe("the token economy around a stage", () => {
   const stuck = { outcome: "fail" as const, detail: { error: `${LOOP_STUCK}: the same test fails after each edit, the same failure 4 times over 31 calls`, runFailed: true } };
   const fake = (over: Partial<Economy> = {}) => {
@@ -3473,6 +3513,7 @@ describe("the token economy around a stage", () => {
 
 describe("restart recovery", () => {
   it("re-arms the resume timer of a task paused on a usage limit", async () => {
+    pipeline = claudeOnlyPipeline();
     vi.useFakeTimers();
     try {
       const inOneHour = Math.floor(Date.now() / 1000) + 3600;
@@ -3481,7 +3522,7 @@ describe("restart recovery", () => {
       expect((await startAndApprove(task.id)).state).toBe("paused_rate_limit");
 
       // A new machine over the same database: no timers survive in memory.
-      const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+      const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, credentials: claudeOnly });
       expect(restarted.hasResumeTimer(task.id)).toBe(false);
       await restarted.recover();
       expect(restarted.hasResumeTimer(task.id)).toBe(true);
@@ -3491,12 +3532,13 @@ describe("restart recovery", () => {
   });
 
   it("resumes at once a paused task whose window already reset while the machine was down", async () => {
+    pipeline = claudeOnlyPipeline();
     const past = Math.floor(Date.now() / 1000) - 60;
     stubs.plan("implementing", { outcome: "pass", rateLimited: true, detail: { resetsAt: past } });
     const task = await newTask();
     expect((await startAndApprove(task.id)).state).toBe("paused_rate_limit");
 
-    const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, credentials: claudeOnly });
     await restarted.recover();
     // inline: the resumed implementing run (now a plain pass) drives on to the ship gate.
     expect((await restarted.get(task.id)).state).toBe("awaiting_ship");
@@ -3569,6 +3611,7 @@ describe("the supervisor tick", () => {
   });
 
   it("re-arms the resume timer of a paused task that lost it", async () => {
+    pipeline = claudeOnlyPipeline();
     vi.useFakeTimers();
     try {
       const inOneHour = Math.floor(Date.now() / 1000) + 3600;
@@ -3576,7 +3619,7 @@ describe("the supervisor tick", () => {
       const task = await newTask();
       expect((await startAndApprove(task.id)).state).toBe("paused_rate_limit");
 
-      const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+      const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, credentials: claudeOnly });
       await restarted.tick();
       expect(restarted.hasResumeTimer(task.id)).toBe(true);
     } finally {
@@ -3585,6 +3628,7 @@ describe("the supervisor tick", () => {
   });
 
   it("claims nothing while a usage window is latched, then drains the queue once it resets", async () => {
+    pipeline = claudeOnlyPipeline();
     vi.useFakeTimers();
     try {
       const inOneHour = Math.floor(Date.now() / 1000) + 3600;
@@ -3638,7 +3682,7 @@ describe("one usage window per credential", () => {
           return { outcome: "fail", rateLimited: true, detail: { resetsAt: inOneHour() } };
         };
   /** Every credential but the one triage would fall back to from Codex: the latch is all there is. */
-  const noClaudeFallback = { check: async (engine: EngineId) => (engine === "claude:opus" ? { available: false as const, reason: "unset" } : { available: true as const }) };
+  const noClaudeFallback = { check: async (engine: EngineId) => (engine.startsWith("claude") ? { available: false as const, reason: "unset" } : { available: true as const }) };
   const until = async (check: () => Promise<boolean>) => {
     for (let i = 0; i < 400 && !(await check()); i++) await new Promise((resolve) => setTimeout(resolve, 5));
   };
@@ -3680,17 +3724,23 @@ describe("one usage window per credential", () => {
     // No Codex login while the Claude task runs, so it pauses rather than falling back; then there is one.
     let codexLogin = false;
     const credentials = { check: async (engine: EngineId) => (engine.startsWith("codex") && !codexLogin ? { available: false as const, reason: "unset" } : { available: true as const }) };
-    pipeline = new TestPipeline(db, limitedTriage(limited), { inline: true, policies: previewOn, hasConfig: () => true, credentials });
+    // A run handed an engine by the machine (a stand-in) passes; only the first Claude run hits the window.
+    const runner = (stage: TaskState): StageRunner => (stage !== "triage" ? stubs.runnerFor(stage) : async (ctx) => (ctx.engine || !limited.has(ctx.task.id) ? { outcome: "pass" } : limitedTriage(limited)(stage)(ctx)));
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true, credentials });
     const claude = await newTask();
     limited.set(claude.id, "claude:opus");
     expect((await pipeline.start(claude.id)).state).toBe("paused_rate_limit");
     expect(pipeline.slots.latched).toEqual([{ owner: "claude", until: expect.any(String) }]);
+    // With no Codex login nothing can take the work over, so a Claude task waits.
+    const waits = await newTask();
+    expect(await pipeline.start(waits.id)).toMatchObject({ state: "triage", queued: true });
     codexLogin = true;
 
     const codex = await pipeline.createTask({ title: "on codex", stages: { triage: "codex:sol" } });
     expect((await pipeline.start(codex.id)).state).toBe("awaiting_approval");
+    // With the login there, Codex takes a Claude task's stage over while Claude's window is held.
     const other = await newTask();
-    expect(await pipeline.start(other.id)).toMatchObject({ state: "triage", queued: true });
+    expect(await pipeline.start(other.id)).toMatchObject({ state: "awaiting_approval", queued: false });
   });
 
   it("a restart keeps each credential's window, and a pick that falls back to Claude waits with Claude", async () => {
@@ -3833,7 +3883,7 @@ describe("fallback across engines", () => {
       ["triage", "claude:opus", "passed", "pass"],
     ]);
     const events = await pipeline.events(task.id);
-    expect(events.find((e) => e.kind === "stage.engine")).toMatchObject({ stageRunId: runs[1]!.id, payload: { stage: "triage", engine: "claude:opus", reason: "fallback after codex:sol rate limit" } });
+    expect(events.find((e) => e.kind === "stage.engine")).toMatchObject({ stageRunId: runs[1]!.id, payload: { stage: "triage", engine: "claude:opus", reason: "pinned codex:sol is at its usage limit; ran on claude:opus" } });
     expect(events.find((e) => e.kind === "usage.latched")?.payload).toMatchObject({ owner: "codex", engine: "codex:sol" });
     expect(events.some((e) => e.kind === "transition" && e.payload.to === "paused_rate_limit")).toBe(false);
     // Codex's window is still held for the rest of the queue.
@@ -3893,12 +3943,107 @@ describe("fallback across engines", () => {
     expect(asked).toContainEqual(["codex:sol", "/r/a"]);
   });
 
-  it("never falls back on a stage whose pack has no fallback", async () => {
-    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, credentials: everyCredential });
+  it("runs a Claude-only writer again on its Codex stand-in at a Claude limit, and parks once Codex is at its limit too", async () => {
+    const ran: EngineId[] = [];
+    const runner = (stage: TaskState): StageRunner =>
+      stage !== "implementing"
+        ? stubs.runnerFor(stage)
+        : async ({ task, engine: fallback, started }) => {
+            const engine = fallback ?? "claude:sonnet";
+            ran.push(engine);
+            await started?.({ container: `c-${task.id.slice(0, 8)}`, inputCommit: null, engine });
+            return { outcome: "fail", rateLimited: true, detail: { resetsAt: inOneHour() } };
+          };
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true, credentials: everyCredential });
+    const task = await newTask();
+    expect((await startAndApprove(task.id)).state).toBe("paused_rate_limit");
+    expect(ran).toEqual(["claude:sonnet", "codex:luna"]);
+    expect((await pipeline.events(task.id)).find((e) => e.kind === "stage.engine")?.payload).toMatchObject({ engine: "codex:luna", reason: "fallback after claude:sonnet rate limit" });
+  });
+
+  it("does not run a stage on the other family when only its credential is missing, never at a limit", async () => {
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, credentials: { check: async (engine: EngineId) => (engine.startsWith("codex") ? { available: false as const, reason: "no Codex login" } : { available: true as const }) } });
     stubs.plan("implementing", { outcome: "pass", rateLimited: true, detail: { resetsAt: String(inOneHour()) } });
     const task = await newTask();
     expect((await startAndApprove(task.id)).state).toBe("paused_rate_limit");
     expect((await stagesRun(task.id)).filter((stage) => stage === "implementing")).toHaveLength(1);
+  });
+});
+
+describe("a latched usage window moves new runs to the other family", () => {
+  const everyCredential = { check: async () => ({ available: true as const }) };
+  const inOneHour = () => Math.floor(Date.now() / 1000) + 3600;
+  /** Records the engine each stage run is handed (null: the runner's own pick). Triage on the first run hits Claude's window. */
+  const recording = (ran: Array<[string, string, EngineId | null]>, limitFirstTriage = true) => {
+    let limited = !limitFirstTriage;
+    return (stage: TaskState): StageRunner => {
+      const base = stubs.runnerFor(stage);
+      return async (ctx) => {
+        ran.push([ctx.task.title, stage, ctx.engine ?? null]);
+        if (stage === "triage" && !ctx.engine && !limited) {
+          limited = true;
+          await ctx.started?.({ container: "c", inputCommit: null, engine: "claude:opus" });
+          return { outcome: "fail", rateLimited: true, detail: { resetsAt: inOneHour() } };
+        }
+        return base(ctx);
+      };
+    };
+  };
+  const make = (ran: Array<[string, string, EngineId | null]>, credentials: { check: (engine: EngineId) => Promise<{ available: true } | { available: false; reason: string }> } = everyCredential) =>
+    new TestPipeline(db, recording(ran), { inline: true, policies: previewOn, hasConfig: () => true, credentials });
+
+  it("starts the next stage of the same card on the stand-in while the window is held", async () => {
+    const ran: Array<[string, string, EngineId | null]> = [];
+    pipeline = make(ran);
+    const task = await pipeline.createTask({ title: "one" });
+    await pipeline.start(task.id);
+    expect(pipeline.slots.latched.map((l) => l.owner)).toEqual(["claude"]);
+    const later = ran.filter(([, stage]) => stage !== "triage");
+    expect(later.length).toBeGreaterThan(0);
+    for (const [, , engine] of later) expect(engine?.startsWith("codex")).toBe(true);
+    const events = await pipeline.events(task.id);
+    expect(events.filter((e) => e.kind === "stage.engine").map((e) => e.payload.reason)).toContain("claude:sonnet is at its usage limit; ran on codex:luna");
+  });
+
+  it("starts another card's stage on the stand-in too, and queues nothing", async () => {
+    const ran: Array<[string, string, EngineId | null]> = [];
+    pipeline = make(ran);
+    await pipeline.start((await pipeline.createTask({ title: "one" })).id);
+    ran.length = 0;
+    const other = await pipeline.createTask({ title: "two" });
+    expect(await pipeline.start(other.id)).toMatchObject({ queued: false });
+    expect(ran[0]).toEqual(["two", "triage", "codex:sol"]);
+  });
+
+  it("holds the queue when both families are at their limit, as before", async () => {
+    const ran: Array<[string, string, EngineId | null]> = [];
+    pipeline = make(ran);
+    await pipeline.start((await pipeline.createTask({ title: "one" })).id);
+    (pipeline as unknown as { latch: (owner: string, until: number) => void }).latch("codex", Date.now() + 3600_000);
+    ran.length = 0;
+    const other = await pipeline.createTask({ title: "two" });
+    expect(await pipeline.start(other.id)).toMatchObject({ state: "triage", queued: true });
+    expect(ran).toEqual([]);
+  });
+
+  it("holds the queue when the stand-in has no credential", async () => {
+    const ran: Array<[string, string, EngineId | null]> = [];
+    pipeline = make(ran, claudeOnly);
+    await pipeline.start((await pipeline.createTask({ title: "one" })).id);
+    ran.length = 0;
+    expect(await pipeline.start((await pipeline.createTask({ title: "two" })).id)).toMatchObject({ queued: true });
+  });
+
+  it("runs the normal engine again once the window has reset", async () => {
+    const ran: Array<[string, string, EngineId | null]> = [];
+    pipeline = make(ran);
+    const first = await pipeline.createTask({ title: "one" });
+    await pipeline.start(first.id);
+    (pipeline as unknown as { unlatch: (id: string) => void }).unlatch(first.id);
+    expect(pipeline.slots.latched).toEqual([]);
+    ran.length = 0;
+    await pipeline.start((await pipeline.createTask({ title: "two" })).id);
+    expect(ran[0]).toEqual(["two", "triage", null]);
   });
 });
 
@@ -5056,6 +5201,7 @@ describe("drain and slots", () => {
 
 describe("rate limits", () => {
   it("pauses on a usage limit and re-runs the same stage when the window resets", async () => {
+    pipeline = claudeOnlyPipeline();
     stubs.plan("implementing", { outcome: "pass", rateLimited: true });
     const task = await newTask();
 
@@ -5071,6 +5217,7 @@ describe("rate limits", () => {
   });
 
   it("schedules the resume from a string resetsAt, the shape older runners wrote", async () => {
+    pipeline = claudeOnlyPipeline();
     vi.useFakeTimers();
     try {
       const inOneHour = Math.floor(Date.now() / 1000) + 3600;
@@ -5085,6 +5232,7 @@ describe("rate limits", () => {
   });
 
   it("can abort a paused task, which then waits for you", async () => {
+    pipeline = claudeOnlyPipeline();
     stubs.plan("e2e", { outcome: "pass", rateLimited: true });
     const task = await newTask();
     await startAndApprove(task.id);

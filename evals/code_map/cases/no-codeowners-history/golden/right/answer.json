@@ -1,0 +1,22 @@
+{
+  "components": [
+    "src/notify"
+  ],
+  "files": [
+    {
+      "path": "src/notify/email.js",
+      "role": "change"
+    },
+    {
+      "path": "src/notify/README.md",
+      "role": "read"
+    }
+  ],
+  "entry_points": [
+    "formatMessage"
+  ],
+  "owners": [
+    "evals"
+  ],
+  "confidence": 0.75
+}

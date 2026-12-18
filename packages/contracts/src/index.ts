@@ -44,6 +44,7 @@ export * from "./engines/engines.ts";
 export * from "./packs/access.ts";
 export * from "./packs/mcp.ts";
 export * from "./economy/economy.ts";
+export * from "./economy/cost.ts";
 export * from "./economy/economy-vocabulary.ts";
 export * from "./decisions/questions.ts";
 export * from "./decisions/decisions.ts";
@@ -178,3 +179,5 @@ export const waitsOnPerson = (state: TaskState, gateOpen: boolean): boolean => (
 export { JiraSiteText, jiraSiteOf } from "./jira/jira-site.ts";
 export * from "./planner/projects.ts";
 export * from "./settings/machine-settings.ts";
+export * from "./verify/select-checks.ts";
+export * from "./verify/failing-tests.ts";

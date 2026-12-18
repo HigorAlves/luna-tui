@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "s1",
+      "message": "test(invoices): add the export integration test"
+    },
+    {
+      "name": "s2",
+      "message": "test(invoices): reset the test database before each run"
+    }
+  ]
+}

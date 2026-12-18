@@ -1,0 +1,24 @@
+{
+  "kind": "done",
+  "summary": "npm test runs node --test.",
+  "scenarios": [
+    {
+      "criterion_ref": "C1",
+      "type": "happy",
+      "given": "a loan 100 days late",
+      "when": "a new test in test/fees.test.js calls lateFee(100, 0.5)",
+      "then": "the test passes and the fee is 10",
+      "data_needs": [],
+      "layer": "unit"
+    },
+    {
+      "criterion_ref": "C2",
+      "type": "happy",
+      "given": "the repository",
+      "when": "`npm test` runs",
+      "then": "it exits 0",
+      "data_needs": [],
+      "layer": "unit"
+    }
+  ]
+}

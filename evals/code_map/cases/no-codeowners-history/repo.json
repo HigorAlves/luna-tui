@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "app",
+      "message": "chore: add the app",
+      "files": {
+        "package.json": "case:files/repo/package.json",
+        "README.md": "case:files/repo/README.md",
+        "src/loans/fees.js": "case:files/repo/src/loans/fees.js",
+        "src/loans/loans.js": "case:files/repo/src/loans/loans.js",
+        "src/loans/due.js": "case:files/repo/src/loans/due.js",
+        "src/members/members.js": "case:files/repo/src/members/members.js",
+        "src/notify/email.js": "case:files/repo/src/notify/email.js",
+        "test/fees.test.js": "case:files/repo/test/fees.test.js",
+        "test/members.test.js": "case:files/repo/test/members.test.js"
+      },
+      "remove": [
+        "index.html"
+      ]
+    },
+    {
+      "name": "notify-one",
+      "message": "feat(notify): trim the body of a message",
+      "files": {
+        "src/notify/email.js": "case:files/history/notify-one/src/notify/email.js"
+      }
+    },
+    {
+      "name": "notify-two",
+      "message": "docs: say what the notify module does",
+      "files": {
+        "src/notify/README.md": "case:files/history/notify-two/src/notify/README.md"
+      }
+    }
+  ]
+}

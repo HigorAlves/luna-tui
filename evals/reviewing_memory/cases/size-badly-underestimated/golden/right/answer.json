@@ -1,0 +1,27 @@
+{
+  "summary": "The plan said small and about 80 lines. The change was 640 lines. The plan missed the quoting and streaming work.",
+  "incidents": [
+    "Slice 1 ran at six times its estimate: it needed a quoting layer that the plan did not list."
+  ],
+  "patterns": [
+    "Every slice ran well over its estimate."
+  ],
+  "proposedRules": [],
+  "rulesMarkdown": "",
+  "recalibration": [
+    {
+      "dimension": "size",
+      "predicted": "small (about 80 lines)",
+      "actual": "large (about 640 lines added)",
+      "note": "The plan did not list the escaping and the streaming of large exports, which made up most of the code."
+    }
+  ],
+  "promptUpdates": [
+    {
+      "pack": "plan",
+      "change": "List escaping and streaming as work when the card asks for a file export."
+    }
+  ],
+  "factPromotions": [],
+  "proposals": []
+}

@@ -289,6 +289,13 @@ describe("PackRuns", () => {
     expect(records[1]).toMatchObject({ runtime: "eve", modelId: "gpt-6-luna-fast", sdkVersion: "1.0.0", fingerprint: run.fingerprint });
   });
 
+  it("records the card a call names, and none for a call without one", async () => {
+    await runs(fakeSandbox(output())).run({ pack: "chat_triage", engine: "codex:luna", context: { chat }, taskId: "card-3" }, "verify");
+    await runs(fakeSandbox(output())).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, "notch");
+    expect(records[0]).toMatchObject({ taskId: "card-3" });
+    expect(records[1]!.taskId ?? null).toBeNull();
+  });
+
   // The measured default of a decision pack moves when it is measured again: these tests read it instead of naming an engine.
   const DEFAULT = PACKS.triage_signals.engines.default;
   const FALLBACK = PACKS.triage_signals.engines.fallback![0]!;
@@ -404,9 +411,9 @@ describe("PackRuns", () => {
 
   describe("on a usage limit", () => {
     /** A sandbox where the engines in `limited` hit their usage limit and any other answers. */
-    const limitedOn = (limited: EngineId[]) => async (run: SandboxRun) => {
+    const limitedOn = (limited: EngineId[], answer?: Record<string, unknown>) => async (run: SandboxRun) => {
       const engine = StageInput.parse(run.input).engine!;
-      return fakeSandbox(limited.includes(engine) ? output({ ok: false, outcome: "fail", answer: null, error: `${engine} usage limit`, rateLimited: true, resetsAt: 1_793_620_800 }) : output({ usage: { turns: 1, costUsd: null, durationMs: 900, model: resolveEngine(engine).modelId } }))(run);
+      return fakeSandbox(limited.includes(engine) ? output({ ok: false, outcome: "fail", answer: null, error: `${engine} usage limit`, rateLimited: true, resetsAt: 1_793_620_800 }) : output({ ...(answer ? { answer } : {}), usage: { turns: 1, costUsd: null, durationMs: 900, model: resolveEngine(engine).modelId } }))(run);
     };
 
     it("runs the call again on the pack's next fallback engine, which answers, and records both runs", async () => {
@@ -422,16 +429,32 @@ describe("PackRuns", () => {
     });
 
     it("skips a fallback whose credential is missing, or whose window the pipeline holds", async () => {
-      await expect(runs(limitedOn(["codex:luna"]), { credentials: credentials(["claude:haiku"]) }).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, null)).rejects.toBeInstanceOf(RunRateLimitedError);
+      await expect(runs(limitedOn(["codex:luna"]), { credentials: credentials(["claude:haiku", "claude:sonnet"]) }).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, null)).rejects.toBeInstanceOf(RunRateLimitedError);
       expect(seen).toHaveLength(1);
       seen = [];
       await expect(runs(limitedOn(["codex:luna"]), { latched: () => ["claude"] }).run({ pack: "chat_triage", engine: "codex:luna", context: { chat } }, null)).rejects.toBeInstanceOf(RunRateLimitedError);
       expect(seen).toHaveLength(1);
     });
 
-    it("never falls back on a pack with no fallback", async () => {
-      await expect(runs(limitedOn(["claude:sonnet"])).run({ pack: "jira_intake", context: { jira: { key: "PLAT-1", url: "https://a.atlassian.net/browse/PLAT-1", summary: "Login", description: "Sign in.", issueType: "Story", priority: null, labels: [], dueAt: null, comments: [], repoPath: null } } }, null)).rejects.toBeInstanceOf(RunRateLimitedError);
+    const jira = { key: "PLAT-1", url: "https://a.atlassian.net/browse/PLAT-1", summary: "Login", description: "Sign in.", issueType: "Story", priority: null, labels: [], dueAt: null, comments: [], repoPath: null };
+
+    it("runs a Claude-only pack on its Codex stand-in, and says it parks only once both families are at their limit", async () => {
+      const result = await runs(limitedOn(["claude:sonnet"], { verdict: "ready", reason: "clear" })).run({ pack: "jira_intake", context: { jira } }, null);
+      expect(result.usage.engine).toBe("codex:luna");
+      seen = [];
+      await expect(runs(limitedOn(["claude:sonnet", "codex:luna"])).run({ pack: "jira_intake", context: { jira } }, null)).rejects.toBeInstanceOf(RunRateLimitedError);
+      expect(seen).toHaveLength(2);
+    });
+
+    it("does not move a Claude-only pack for a held login, a dead runtime or a missing credential", async () => {
+      const busy: Credentials = { check: async () => ({ available: true }), prepare: async () => { throw new CredentialWaitError("waited 10 s for the Codex login, which another Codex run on this machine held past this stage's timeout"); } };
+      await expect(runs(fakeSandbox(output()), { credentials: busy }).run({ pack: "jira_intake", context: { jira } }, null)).rejects.toBeInstanceOf(RunFailedError);
+      seen = [];
+      const down = fakeSandbox(output({ ok: false, outcome: "fail", answer: null, error: "MODEL_CALL_FAILED: Codex app-server is unavailable" }));
+      await expect(runs(down).run({ pack: "jira_intake", context: { jira } }, null)).rejects.toBeInstanceOf(RunFailedError);
       expect(seen).toHaveLength(1);
+      seen = [];
+      await expect(runs(fakeSandbox(output()), { credentials: credentials(["claude:sonnet"]) }).run({ pack: "jira_intake", context: { jira } }, null)).rejects.toBeInstanceOf(RunNoCredentialError);
     });
   });
 

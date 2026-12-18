@@ -875,6 +875,21 @@ describe("awaiting_ship and reviewing_memory hold a running stage or an open gat
       expect(transition(at(state), { type: "stage_done", outcome: "escalated", escalation: "head_moved", reason: "r", refresh: "verify" })).toMatchObject({ state: "verifying", effect: { kind: "run", stage: "verifying" } });
     }
   });
+  it("a head_moved that comes back with the same reason after Evidence ran again asks a person: nothing changed, so another round is the same round", () => {
+    const moved = { type: "stage_done", outcome: "escalated", escalation: "head_moved", reason: "the PR head moved after the evidence pack (aaaaaaa → bbbbbbb): Evidence runs again" } as const;
+    const first = transition(at("awaiting_ship"), moved);
+    expect(first).toMatchObject({ state: "evidence" });
+    const back = transition(at("evidence", { retries: first.retries }), { type: "stage_done", outcome: "pass" });
+    expect(back).toMatchObject({ state: "awaiting_ship" });
+    const second = transition(at("awaiting_ship", { retries: back.retries }), moved);
+    expect(second).toMatchObject({ state: "escalated", resumeTo: "evidence", reason: expect.stringMatching(/^stuck: /) });
+    expect(second.effect).not.toMatchObject({ kind: "run" });
+  });
+  it("a head_moved with a new reason, the head having moved again, still runs Evidence", () => {
+    const first = transition(at("awaiting_ship"), { type: "stage_done", outcome: "escalated", escalation: "head_moved", reason: "aaaaaaa → bbbbbbb" });
+    const next = transition(at("awaiting_ship", { retries: first.retries }), { type: "stage_done", outcome: "escalated", escalation: "head_moved", reason: "bbbbbbb → ccccccc" });
+    expect(next).toMatchObject({ state: "evidence" });
+  });
   it("another escalation at awaiting_ship asks a person and resumes there", () => {
     expect(transition(at("awaiting_ship"), { type: "stage_done", outcome: "escalated", reason: "stuck" })).toMatchObject({ state: "escalated", resumeTo: "awaiting_ship", reason: "stuck" });
   });

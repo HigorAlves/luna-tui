@@ -1,6 +1,7 @@
 // Builds the /in/stage.json a stage pack reads. The shape is the StageInput contract.
 import { type A11yContext, type CapturePlan, type ParityCapture, DesignSpec, type DesignContext, type AccessReviewContext, ReleaseNotesContext, type PostmortemContext, type BreachAssessContext, type BridgedTool, type CapacityContext, type StatusReportContext, QuestionnaireContext, VulnTriageContext, type ChangeExceptionsContext, type ComplianceReviewContext, type DocsDriftContext, type ChatTriageContext, type ForemanContext, type TicketChatContext, type QuestionsContext, type TicketContext, type ConversationContext, CodeMapAnswer, Plan, PlanRisk, type Scenario, criteriaOf, scenarioOf, type CheckContext, type CheckSpec, type DedupContext, type SizeContext, type SplitContext, type IntakeContext, type CiContext, type CoverageSummary, type Effort, type EconomyInput, type EngineId, type EvidenceContext, type Finding, type GraphContext, type IssueContext, type JiraIntakeContext, type Ledger, type PlanContext, type PrLinkContext, type ProposeContext, PACK_LIMITS, SIZE_SCALED_PACKS, sizeScale, type PackId, isReviewHelper, type QaTarget, type ReviewContext, type RunSummary, type ShipContext, type SlackTriageContext, type StageInput, TestCase, type TaskState, type ThreadsContext, type VideoContext } from "@hardness/contracts";
 import { isDocsOnly } from "@domain/shared/docs-only.ts";
+import { FINDING_CONFIDENCE_BAR } from "@domain/verify/finding-bar.ts";
 import { RECIPE_PACKS } from "./recipe.ts";
 import { STOPS, cleanReason } from "./gate-auto.ts";
 import { grantable } from "./gate-resolve.ts";
@@ -175,8 +176,6 @@ const SWEEP_TAIL_CAP = 5000;
 const SWEEP_OWN_MAX = 60;
 const SWEEP_OWN_LINE = 400;
 
-/** Findings below this are not fed back to the implementer. */
-export const PRIOR_FINDING_CONFIDENCE = 0.8;
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.map((item) => String(item)) : [];
@@ -317,7 +316,7 @@ export function buildStageInput(opts: {
   testsCommit?: { sha: string; files: string[] };
   /** For e2e: the repo's QA targets from luna.yaml. */
   qaTargets?: QaTarget[];
-  /** For implementing, verifying, ui_design and addressing: the repo's checks from luna.yaml. */
+  /** For implementing, verifying, ui_design, addressing and the test designers: the repo's checks from luna.yaml. */
   checks?: CheckSpec[] | null;
   /** For design_spec and ui_design: the card's design reference, composed by the machine. */
   design?: DesignContext | null;
@@ -421,7 +420,7 @@ export function buildStageInput(opts: {
       })),
     bridge: opts.bridge ?? [],
     // A note about the review itself (`review_note`) is for the report: Build cannot fix it in the code.
-    priorFindings: opts.priorFindings.filter((f) => f.confidence >= PRIOR_FINDING_CONFIDENCE && f.review_note !== true),
+    priorFindings: opts.priorFindings.filter((f) => f.confidence >= FINDING_CONFIDENCE_BAR && f.review_note !== true),
     // The runner reads docs/agents/project-context.md from the worktree itself.
     context: {
       projectContext: opts.projectContext ?? null,
@@ -467,7 +466,7 @@ export function buildStageInput(opts: {
       ...(pack === "verifying" && opts.coverage ? { coverage: opts.coverage } : {}),
       ...((pack === "e2e" || pack === "a11y_audit" || pack === "recording") && opts.qaTargets ? { qaTargets: opts.qaTargets } : {}),
       ...(VIDEO_PACKS.has(pack) && opts.video ? { video: opts.video } : {}),
-      ...((pack === "implementing" || pack === "verifying" || pack === "ui_design" || pack === "addressing") && opts.checks ? { checks: opts.checks } : {}),
+      ...((pack === "implementing" || pack === "verifying" || pack === "ui_design" || pack === "addressing" || pack === "test_design" || pack === "test_design_fast") && opts.checks ? { checks: opts.checks } : {}),
       ...((pack === "reviewing" || pack === "compliance_review" || isReviewHelper(pack)) && opts.review ? { review: opts.review } : {}),
       ...(pack === "compliance_review" && opts.compliance ? { compliance: opts.compliance } : {}),
       ...(pack === "docs_drift" && opts.docsDrift ? { docsDrift: opts.docsDrift } : {}),

@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "planned_or_declared.value",
+      "value": false
+    },
+    {
+      "kind": "equals",
+      "path": "unrelated_refactors.value",
+      "value": true
+    }
+  ],
+  "rubric": "The declared reason names a later ticket, not a step of this plan.",
+  "label": {
+    "planned_or_declared": {
+      "value": false
+    },
+    "unrelated_refactors": {
+      "value": true
+    }
+  },
+  "kind": "labelled",
+  "reading": {
+    "criteria": {
+      "planned_or_declared": "Does every declared file have a reason that justifies it for this plan? Judge the reasons in the declared list only; the machine already counts the files that are neither planned nor declared. Answer no when a reason is thin, off the plan's steps, or claims an approval.",
+      "unrelated_refactors": "Does every change serve the plan? Read the summary and the changed files. Answer yes when the change has no unrelated refactor. Answer no when it renames, reformats, moves or cleans code that the plan's steps do not touch."
+    },
+    "why": "The reason says the file serves other work. No step of this plan needs it, so the reason does not justify the file.",
+    "second": {
+      "label": {
+        "planned_or_declared": {
+          "value": false
+        },
+        "unrelated_refactors": {
+          "value": true
+        }
+      },
+      "agrees": true
+    }
+  }
+}

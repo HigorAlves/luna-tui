@@ -35,6 +35,25 @@ export function stronger(pack: { engines: { default: EngineId; allowed: readonly
   return next && pack.engines.allowed.includes(next) ? next : null;
 }
 
+/** The engine of the other family that takes over a pack when `engine`'s family reaches its usage limit, best first, by tier
+ *  (haiku, sonnet: luna; opus: sol). This is not `allowed`: `allowed` lists what a person may choose as the normal engine,
+ *  while a stand-in runs only after a limit. Metered engines (`openai:*`, `jev`) are never stand-ins. */
+export function standIns(engine: EngineId, kind: "decision" | "agent"): EngineId[] {
+  switch (engine) {
+    case "claude:haiku":
+    case "claude:sonnet":
+      return ["codex:luna"];
+    case "claude:opus":
+      return ["codex:sol"];
+    case "codex:luna":
+      return kind === "decision" ? ["claude:haiku"] : ["claude:sonnet", "claude:haiku"];
+    case "codex:sol":
+      return ["claude:opus", "claude:sonnet"];
+    default:
+      return [];
+  }
+}
+
 export interface ResolvedEngine {
   id: EngineId;
   runtime: RuntimeId;

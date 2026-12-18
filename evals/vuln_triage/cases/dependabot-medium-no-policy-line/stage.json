@@ -1,0 +1,54 @@
+{
+  "schema": 3,
+  "stage": "vuln_triage",
+  "pack": "vuln_triage",
+  "attempt": 1,
+  "task": {
+    "id": "vuln-triage",
+    "title": "Vuln triage",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "vulns": {
+      "repo": "acme/web-shop",
+      "alert": {
+        "source": "dependabot",
+        "number": 17,
+        "severity": "medium",
+        "title": "Regular expression backtracking in slug-it",
+        "url": "https://github.com/acme/web-shop/security/dependabot/0",
+        "createdAt": "2026-12-10T08:00:00Z",
+        "package": "slug-it",
+        "ecosystem": "pip",
+        "manifestPath": "services/api/requirements.txt",
+        "vulnerableRange": "<1.8.2",
+        "patchedVersion": "1.8.2",
+        "ghsa": "GHSA-xxxx-0002-test",
+        "cve": null,
+        "rule": null,
+        "tool": null,
+        "path": null
+      },
+      "policy": {
+        "path": "Compliance/Policies/Vulnerability-Management.md",
+        "text": "# Vulnerability management\n\n## Fix dates for the December patch window\n- Critical: 2026-12-24\n- High: 2027-01-29\n\nThe policy sets no date for medium and low alerts. The team takes them in normal work."
+      },
+      "today": "2026-12-17"
+    }
+  },
+  "limits": {
+    "maxTurns": 0,
+    "timeoutMs": 0
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

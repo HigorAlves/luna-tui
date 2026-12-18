@@ -70,12 +70,6 @@ export function ciClassTruth(fact: CiFact): Derived {
   return { label: { class: { choice: "drift" } }, source: "ci_rebased", kind: "fact" };
 }
 
-/** What the diff's script found for scope_check (each a no); null when it found nothing. */
-export function scopeFactsTruth(found: Partial<Record<string, false>>): Derived | null {
-  const label: Label = Object.fromEntries(Object.entries(found).map(([question, value]) => [question, { value }]));
-  return Object.keys(label).length > 0 ? { label, source: "scope_facts", kind: "fact" } : null;
-}
-
 /** The redactor matched the text read off the frames: a credential was shown. No match proves nothing. */
 export const frameCredentialTruth = (matched: boolean): Derived | null => (matched ? { label: { exposure: { choice: "credential" } }, source: "frame_redactor", kind: "fact" } : null);
 

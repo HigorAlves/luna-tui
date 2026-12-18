@@ -161,7 +161,7 @@ describe("buildContextPackInput", () => {
     expect(contextSchema("vuln_triage").safeParse({ chat }).success).toBe(false);
     const input = buildContextPackInput("vuln_triage", { vulns });
     expect(StageInput.parse(input)).toEqual(input);
-    expect(input).toMatchObject({ pack: "vuln_triage", stage: "vuln_triage", task: { id: "vuln-triage", title: "Vulnerability alert of acme/api", repoPath: "" }, context: { projectContext: null, vulns }, limits: { maxTurns: 1, timeoutMs: 120_000 } });
+    expect(input).toMatchObject({ pack: "vuln_triage", stage: "vuln_triage", task: { id: "vuln-triage", title: "Vulnerability alert of acme/api", repoPath: "" }, context: { projectContext: null, vulns }, limits: { maxTurns: 3, timeoutMs: 120_000 } });
   });
 
   it("builds release_notes' input around a synthetic task named for the release, the PRs under context.release", () => {

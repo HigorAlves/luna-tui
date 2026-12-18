@@ -2,7 +2,7 @@
 // runtimes/claude/guards.test.ts through guardBash and guardWrite; this pins the call shape.
 import { describe, expect, it } from "vitest";
 
-import { checkCall } from "../guards.ts";
+import { checkCall, machineChecksFor } from "../guards.ts";
 
 const WRITABLE = { writable: true, branch: "task/abc" };
 const READ_ONLY = { writable: false, branch: "task/abc" };
@@ -183,5 +183,79 @@ describe("checkCall", () => {
     ])("refuses %j", (url) => {
       expect(fetchCall(url)).toMatchObject({ allow: false });
     });
+  });
+});
+
+describe("a repository check the machine runs itself", () => {
+  const VERIFY = { ...WRITABLE, machineChecks: [["pnpm", "test"], ["pytest"], ["go", "test", "./..."], ["cargo", "test", "--all-features", "--workspace"]] };
+  const bash = (command: string, policy: object = VERIFY) => checkCall({ tool: "bash", input: { command } }, policy as never);
+  const exec = (command: string, policy: object = VERIFY) => checkCall({ tool: "exec", input: { command } }, policy as never);
+  const refused = { allow: false, reason: expect.stringMatching(/machine runs this check itself.*file or a test name/s) };
+
+  it("refuses the exact command and allows it narrowed", () => {
+    expect(bash("pnpm test")).toEqual(refused);
+    expect(bash("pnpm test path/to/a.test.ts")).toEqual({ allow: true });
+    expect(bash("pnpm test --filter a")).toEqual({ allow: true });
+    expect(bash("pytest")).toEqual(refused);
+    expect(bash("pytest tests/test_a.py::test_one")).toEqual({ allow: true });
+    expect(bash("go test ./...")).toEqual(refused);
+    expect(bash("go test ./pkg/a -run TestOne")).toEqual({ allow: true });
+    expect(bash("cargo test --all-features --workspace")).toEqual(refused);
+    expect(bash("cargo test --test name")).toEqual({ allow: true });
+    expect(bash("pnpm lint")).toEqual({ allow: true });
+  });
+
+  it("refuses a check with several words and flags only word for word", () => {
+    expect(bash("cargo test --all-features --workspace --test name")).toEqual({ allow: true });
+    expect(bash("cargo test --workspace")).toEqual({ allow: true });
+  });
+
+  it("sees through env assignments, wrappers and the worktree's own git -C", () => {
+    expect(bash("CI=1 pnpm test")).toEqual(refused);
+    expect(bash("env CI=1 pnpm test")).toEqual(refused);
+    expect(bash("/usr/bin/env pnpm test")).toEqual({ allow: true });
+    expect(bash("git -C /work log", { ...VERIFY, machineChecks: [["git", "log"]], workRoot: "/work" })).toEqual(refused);
+  });
+
+  it("refuses it in each part of a chain, a pipe and a nested shell", () => {
+    for (const command of ["cd x && pnpm test", "true; pnpm test", "pnpm test | tail -5", "pnpm lint && pnpm test", "bash -c 'pnpm test'", "bash -c 'cd x && pnpm test'", "eval 'pnpm test'"]) {
+      expect(bash(command), command).toEqual(refused);
+    }
+    expect(bash("cd x && pnpm test a.test.ts")).toEqual({ allow: true });
+  });
+
+  it("applies to an exec argv as well", () => {
+    expect(exec("pnpm test")).toEqual(refused);
+    expect(exec("pnpm test a.test.ts")).toEqual({ allow: true });
+  });
+
+  it("leaves a stage with no refused commands unchanged", () => {
+    expect(bash("pnpm test", WRITABLE)).toEqual({ allow: true });
+    expect(bash("pnpm test", { ...WRITABLE, machineChecks: [] })).toEqual({ allow: true });
+  });
+
+  it("keeps every other refusal", () => {
+    expect(bash("git push origin main", VERIFY)).toEqual({ allow: false, reason: expect.any(String) });
+    expect(bash("pnpm lint", { ...VERIFY, commands: ["pnpm test"] })).toEqual({ allow: false, reason: expect.stringMatching(/allow-list/) });
+  });
+});
+
+describe("machineChecksFor", () => {
+  const checks = [{ name: "unit", run: "pnpm test" }, { name: "lint", run: "CI=1 pnpm lint" }, { name: "pkg", run: "cd packages/a && pnpm test" }, { name: "both", run: "make build; pytest -q" }];
+
+  it("lists each check's last command for the verifying pack only", () => {
+    expect(machineChecksFor("verifying", checks)).toEqual([["pnpm", "test"], ["pnpm", "lint"], ["pnpm", "test"], ["pytest", "-q"]]);
+    expect(machineChecksFor("implementing", checks)).toEqual([]);
+    expect(machineChecksFor("verifying", undefined)).toEqual([]);
+  });
+
+  it("keeps a prerequisite step of a chain allowed", () => {
+    const policy = { writable: true, machineChecks: machineChecksFor("verifying", [{ run: "pnpm build && pnpm test" }, { run: "make build; pytest -q" }]) };
+    const run = (command: string) => checkCall({ tool: "bash", input: { command } }, policy);
+    expect(run("pnpm test")).toEqual({ allow: false, reason: expect.any(String) });
+    expect(run("pnpm build")).toEqual({ allow: true });
+    expect(run("pnpm build && pnpm test a.test.ts")).toEqual({ allow: true });
+    expect(run("make build")).toEqual({ allow: true });
+    expect(run("pytest -q")).toEqual({ allow: false, reason: expect.any(String) });
   });
 });

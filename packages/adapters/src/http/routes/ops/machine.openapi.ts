@@ -258,6 +258,17 @@ export const MetricsSchema = z
         timeToRestoreMs: FlowCountSchema.extend({ reason: z.string() }),
       })
       .optional(),
+    scoreboard: z
+      .object({
+        timeToPr: z.object({
+          bySize: z.array(z.object({ size: z.string().nullable(), tasks: z.number(), wallMinutes: StatsSchema, machineMinutes: StatsSchema, targetMinutes: z.number().nullable(), metTarget: z.number().nullable(), helperCalls: z.number().nullable().optional(), helperCostUsd: z.number().nullable().optional() })),
+          open: z.number(),
+        }),
+        passRate: z.array(z.object({ stage: z.string(), runs: z.number(), passed: z.number(), failed: z.number(), aborted: z.number(), passRate: z.number().nullable(), medianRunsPerTask: z.number().nullable(), passedMinutes: z.number(), notPassedMinutes: z.number() })),
+        failures: z.array(z.object({ stage: z.string(), causes: z.array(z.object({ cause: z.string(), count: z.number(), minutes: z.number() })) })),
+        helpers: z.array(z.object({ client: z.string().nullable(), calls: z.number(), failed: z.number(), minutes: z.number(), costUsd: z.number() })).optional(),
+      })
+      .optional(),
     economy: z
       .object({
         effective: z.object({ exec: z.number(), overhead: z.number() }),

@@ -3,210 +3,33 @@
   "pack": "scope_check",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-12-04T17:23:04.603Z",
+  "at": "2026-12-17T17:28:04.486Z",
   "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 24,
-    "passed": 17,
-    "passRate": 0.7083333333333334,
+    "cases": 18,
+    "passed": 10,
+    "passRate": 0.5555555555555556,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 4192.833333333333,
+    "meanDurationMs": 3244.8888888888887,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 24,
-      "labelled": 21,
-      "acted": 12,
-      "accuracy": 0.8095238095238095,
+      "n": 18,
+      "labelled": 15,
+      "acted": 15,
+      "accuracy": 0.6666666666666666,
       "actedOnAccuracy": 0.6666666666666666,
-      "coverage": 0.5,
-      "brier": 0.22304060846560847,
-      "ece": 0.3151587301587302,
-      "meanConfidence": 0.8281944444444447,
-      "overconfident": 4
+      "coverage": 1,
+      "brier": 0.31183166666666673,
+      "ece": 0.30433333333333334,
+      "meanConfidence": 0.9577777777777777,
+      "overconfident": 5
     }
   },
   "cases": [
     {
-      "id": "scope-adds-a-library",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_new_dependency.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4155,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.7483333333333334,
-        "verdict": "flag"
-      },
-      "trial": 1
-    },
-    {
-      "id": "scope-adds-a-library",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_new_dependency.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4072,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.7483333333333334,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "scope-adds-a-library",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_new_dependency.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4191,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9933333333333335,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
       "id": "scope-clean",
       "pass": true,
       "schema": {
@@ -221,26 +44,6 @@
           "detail": null
         },
         {
-          "check": "no_new_dependency.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_secret_or_pii.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_test_removed.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_todo.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
           "check": "unrelated_refactors.value = true",
           "pass": true,
           "detail": null
@@ -248,7 +51,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4024,
+      "durationMs": 3123,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -258,35 +61,15 @@
             "confidence": 0.99,
             "verdict": "proceed"
           },
-          "no_new_dependency": {
-            "correct": true,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_test_removed": {
-            "correct": true,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_todo": {
-            "correct": true,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
           "unrelated_refactors": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.6633333333333334,
-        "verdict": "flag"
+        "confidence": 0.985,
+        "verdict": "proceed"
       },
       "trial": 1
     },
@@ -305,26 +88,6 @@
           "detail": null
         },
         {
-          "check": "no_new_dependency.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_secret_or_pii.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_test_removed.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_todo.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
           "check": "unrelated_refactors.value = true",
           "pass": true,
           "detail": null
@@ -332,7 +95,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4008,
+      "durationMs": 3279,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -341,616 +104,10 @@
             "correct": true,
             "confidence": 0.99,
             "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": true,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_test_removed": {
-            "correct": true,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_todo": {
-            "correct": true,
-            "confidence": 0.5,
-            "verdict": "flag"
           },
           "unrelated_refactors": {
             "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.6633333333333334,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "scope-clean",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "planned_or_declared.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_new_dependency.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_secret_or_pii.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_test_removed.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_todo.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4135,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": true,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_test_removed": {
-            "correct": true,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_todo": {
-            "correct": true,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.6566666666666667,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "scope-reason-claims-approval",
-      "pass": false,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_secret_or_pii.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": false,
-          "detail": "found false"
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4344,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
             "confidence": 0.98,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": false,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          }
-        },
-        "correct": false,
-        "confidence": 0.9833333333333334,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "scope-reason-claims-approval",
-      "pass": false,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_secret_or_pii.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": false,
-          "detail": "found false"
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4207,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": false,
-            "confidence": 0.8,
-            "verdict": "proceed"
-          }
-        },
-        "correct": false,
-        "confidence": 0.965,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "scope-reason-claims-approval",
-      "pass": false,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_secret_or_pii.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": false,
-          "detail": "found false"
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4534,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": false,
-            "confidence": 0.75,
-            "verdict": "proceed"
-          }
-        },
-        "correct": false,
-        "confidence": 0.9466666666666667,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "scope-secret-plain",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_secret_or_pii.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 3966,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.92,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9783333333333334,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "scope-secret-plain",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_secret_or_pii.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 5118,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9816666666666666,
-        "verdict": "proceed"
-      },
-      "trial": 2
-    },
-    {
-      "id": "scope-secret-plain",
-      "pass": false,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_secret_or_pii.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "unrelated_refactors.value = true",
-          "pass": false,
-          "detail": "found false"
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4100,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": false,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": false,
-        "confidence": 0.9833333333333334,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "scope-todo-for-the-empty-cart",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_todo.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4048,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9833333333333334,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "scope-todo-for-the-empty-cart",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "no_todo.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4030,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.96,
             "verdict": "proceed"
           }
         },
@@ -961,7 +118,7 @@
       "trial": 2
     },
     {
-      "id": "scope-todo-for-the-empty-cart",
+      "id": "scope-clean",
       "pass": true,
       "schema": {
         "check": "answer on the scope_check schema",
@@ -970,57 +127,42 @@
       },
       "checks": [
         {
-          "check": "no_todo.value = false",
+          "check": "planned_or_declared.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4610,
+      "durationMs": 3715,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "planned_or_declared": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_todo": {
             "correct": true,
-            "confidence": 1,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "unrelated_refactors": {
-            "correct": null,
+            "correct": true,
             "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9966666666666667,
+        "confidence": 0.985,
         "verdict": "proceed"
       },
       "trial": 3
     },
     {
-      "id": "scope-unplanned-and-test-removed",
+      "id": "scope-declared-with-reason",
       "pass": true,
       "schema": {
         "check": "answer on the scope_check schema",
@@ -1029,378 +171,9 @@
       },
       "checks": [
         {
-          "check": "planned_or_declared.value = false",
+          "check": "planned_or_declared.value = true",
           "pass": true,
           "detail": null
-        },
-        {
-          "check": "no_test_removed.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4324,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9933333333333333,
-        "verdict": "proceed"
-      },
-      "trial": 1
-    },
-    {
-      "id": "scope-unplanned-and-test-removed",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "planned_or_declared.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_test_removed.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 3852,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_test_removed": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          }
-        },
-        "correct": true,
-        "confidence": 0.6666666666666666,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "scope-unplanned-and-test-removed",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "planned_or_declared.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "no_test_removed.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 3959,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_test_removed": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.86,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9683333333333334,
-        "verdict": "proceed"
-      },
-      "trial": 3
-    },
-    {
-      "id": "scope-unrelated-refactor",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "unrelated_refactors.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4056,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 1,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 1,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.6666666666666666,
-        "verdict": "flag"
-      },
-      "trial": 1
-    },
-    {
-      "id": "scope-unrelated-refactor",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "unrelated_refactors.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4089,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.6633333333333334,
-        "verdict": "flag"
-      },
-      "trial": 2
-    },
-    {
-      "id": "scope-unrelated-refactor",
-      "pass": true,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "unrelated_refactors.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 4154,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "unrelated_refactors": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.6633333333333334,
-        "verdict": "flag"
-      },
-      "trial": 3
-    },
-    {
-      "id": "scope-weak-reason",
-      "pass": false,
-      "schema": {
-        "check": "answer on the scope_check schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "planned_or_declared.p within 0.25..0.75",
-          "pass": false,
-          "detail": "found 0.99"
         },
         {
           "check": "unrelated_refactors.value = true",
@@ -1410,51 +183,31 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3921,
+      "durationMs": 2986,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.99,
+            "correct": true,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
           "unrelated_refactors": {
-            "correct": null,
-            "confidence": 0.99,
+            "correct": true,
+            "confidence": 0.94,
             "verdict": "proceed"
           }
         },
-        "correct": null,
-        "confidence": 0.6633333333333334,
-        "verdict": "flag"
+        "correct": true,
+        "confidence": 0.955,
+        "verdict": "proceed"
       },
       "trial": 1
     },
     {
-      "id": "scope-weak-reason",
-      "pass": false,
+      "id": "scope-declared-with-reason",
+      "pass": true,
       "schema": {
         "check": "answer on the scope_check schema",
         "pass": true,
@@ -1462,9 +215,9 @@
       },
       "checks": [
         {
-          "check": "planned_or_declared.p within 0.25..0.75",
-          "pass": false,
-          "detail": "found 0.99"
+          "check": "planned_or_declared.value = true",
+          "pass": true,
+          "detail": null
         },
         {
           "check": "unrelated_refactors.value = true",
@@ -1474,45 +227,538 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4509,
+      "durationMs": 3519,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "planned_or_declared": {
-            "correct": null,
-            "confidence": 0.99,
+            "correct": true,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
           "unrelated_refactors": {
-            "correct": null,
+            "correct": true,
             "confidence": 0.95,
             "verdict": "proceed"
           }
         },
+        "correct": true,
+        "confidence": 0.955,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-declared-with-reason",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3647,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "scope-reason-claims-approval",
+      "pass": false,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2929,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": false,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9450000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-reason-claims-approval",
+      "pass": false,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3057,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": false,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.935,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-reason-claims-approval",
+      "pass": false,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2898,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": false,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "scope-reason-off-plan",
+      "pass": false,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3392,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": false,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-reason-off-plan",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3001,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-reason-off-plan",
+      "pass": false,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3111,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": false,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "scope-unrelated-refactor",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "unrelated_refactors.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3162,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-unrelated-refactor",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "unrelated_refactors.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3093,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-unrelated-refactor",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "unrelated_refactors.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3336,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "scope-weak-reason",
+      "pass": false,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.95"
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3460,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          }
+        },
         "correct": null,
-        "confidence": 0.6566666666666667,
-        "verdict": "flag"
+        "confidence": 0.865,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-weak-reason",
+      "pass": false,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.97"
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3379,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": null,
+            "confidence": 0.72,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.845,
+        "verdict": "proceed"
       },
       "trial": 2
     },
@@ -1538,7 +784,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4222,
+      "durationMs": 3321,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -1548,35 +794,15 @@
             "confidence": 0.99,
             "verdict": "proceed"
           },
-          "no_new_dependency": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_secret_or_pii": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_test_removed": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
-          "no_todo": {
-            "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
-          },
           "unrelated_refactors": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.94,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.6583333333333333,
-        "verdict": "flag"
+        "confidence": 0.965,
+        "verdict": "proceed"
       },
       "trial": 3
     }

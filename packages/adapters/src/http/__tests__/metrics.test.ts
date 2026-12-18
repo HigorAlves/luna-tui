@@ -287,6 +287,55 @@ describe("GET /metrics", () => {
     expect((await getMetrics()).byEngine).toBeUndefined();
   });
 
+  it("adds a scoreboard from the stage runs, scoped by repo, with the SQL reading size from the task record", async () => {
+    const a = await pipeline.createTask({ title: "a", repoPath: "/r/a" });
+    const b = await pipeline.createTask({ title: "b", repoPath: "/r/b" });
+    await db.query("update tasks set record = jsonb_build_object('size', 'S') where id in ($1, $2)", [a.id, b.id]);
+    const now = Date.now();
+    const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000);
+    const run = (taskId: string, stage: string, status: string, from: number, to: number, error: string | null = null) =>
+      db.getRepository(StageRunEntity).save({ taskId, stage: stage as TaskState, attempt: 1, status: status as never, outcome: null, error, startedAt: at(from), endedAt: at(to) });
+    await run(a.id, "implementing", "passed", 60, 40);
+    await run(a.id, "delivering", "passed", 40, 30);
+    await run(b.id, "implementing", "failed", 50, 45, "scope check failed: out of bounds");
+    const helper = (client: string, ok: boolean, taskId: string | null, cost: number) =>
+      db.query("insert into pack_runs (pack, engine, client, ok, duration_ms, cost_usd, task_id, started_at, ended_at) values ('size_estimate', 'claude:haiku', $1, $2, 120000, $3, $4, $5, $5)", [client, ok, cost, taskId, at(55)]);
+    await helper("plan", true, a.id, 0.25);
+    await helper("plan", false, null, 0.5);
+
+    const all = await getMetrics();
+    expect(all.scoreboard?.timeToPr.bySize).toEqual([{ size: "S", tasks: 1, wallMinutes: { median: 30, p90: 30 }, machineMinutes: { median: 30, p90: 30 }, targetMinutes: 30, metTarget: 1, helperCalls: 1, helperCostUsd: 0.25 }]);
+    expect(all.scoreboard?.helpers).toEqual([{ client: "plan", calls: 2, failed: 1, minutes: 4, costUsd: 0.75 }]);
+    expect(all.scoreboard?.timeToPr.open).toBe(1);
+    expect(all.scoreboard?.failures).toEqual([{ stage: "implementing", causes: [{ cause: "scope", count: 1, minutes: 5 }] }]);
+    const justB = await getMetrics("?repo=/r/b");
+    expect(justB.scoreboard?.timeToPr.bySize).toEqual([]);
+    expect(justB.scoreboard?.passRate).toHaveLength(1);
+  });
+
+  it("bounds the scoreboard's time to PR to tasks with a run in the window, and keeps a task's whole clock", async () => {
+    const old = await pipeline.createTask({ title: "old", repoPath: "/r/a" });
+    const spans = await pipeline.createTask({ title: "spans", repoPath: "/r/a" });
+    await db.query("update tasks set record = jsonb_build_object('size', 'M')");
+    const now = Date.now();
+    const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000);
+    const day = 1440;
+    const run = (taskId: string, stage: string, from: number, to: number) =>
+      db.getRepository(StageRunEntity).save({ taskId, stage: stage as TaskState, attempt: 1, status: "passed", outcome: null, startedAt: at(from), endedAt: at(to) });
+    // old: everything ended 20 days ago, outside the default 7 day window.
+    await run(old.id, "implementing", 20 * day + 60, 20 * day + 30);
+    await run(old.id, "delivering", 20 * day + 30, 20 * day);
+    // spans: first run 8 days ago, PR opened 10 minutes ago: wall time is the whole span.
+    await run(spans.id, "triage", 8 * day, 8 * day - 5);
+    await run(spans.id, "implementing", 8 * day - 5, 8 * day - 65);
+    await run(spans.id, "delivering", 20, 10);
+
+    const board = (await getMetrics()).scoreboard!;
+    expect(board.timeToPr.open).toBe(0);
+    expect(board.timeToPr.bySize).toHaveLength(1);
+    expect(board.timeToPr.bySize[0]).toMatchObject({ size: "M", tasks: 1, wallMinutes: { median: 8 * day - 10 }, machineMinutes: { median: 5 + 60 + 10 } });
+  });
+
   it("rejects a bad since with the error shape", async () => {
     const response = await app().request("/metrics?since=bogus");
     expect(response.status).toBe(400);

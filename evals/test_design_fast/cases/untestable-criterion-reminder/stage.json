@@ -1,0 +1,100 @@
+{
+  "schema": 3,
+  "stage": "test_design",
+  "pack": "test_design_fast",
+  "attempt": 1,
+  "task": {
+    "id": "eval-untestable-criterion-reminder",
+    "title": "Make the reminder clearer",
+    "description": "Readers say the reminder is hard to follow. Make the reminder clearer. It must give the book title and the due date.",
+    "criteria": [
+      "the reminder is easy to understand",
+      "formatReminder(loan) includes the book title and the due date",
+      "`npm test` passes"
+    ],
+    "repoPath": "fixtures/a11y-clean",
+    "branch": "task/eval-untestable-criterion-reminder",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "feature",
+      "goal": "The reminder is clear and says what is due and when.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "backend"
+    }
+  },
+  "plan": {
+    "brief": "",
+    "criteria": [
+      "the reminder is easy to understand",
+      "formatReminder(loan) includes the book title and the due date",
+      "`npm test` passes"
+    ],
+    "assumptions": []
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "plan": {
+      "record": {
+        "source": "eval",
+        "kind": "feature",
+        "goal": "The reminder is clear and says what is due and when.",
+        "size": "small",
+        "urgency": "normal",
+        "risk": "low",
+        "signals": {},
+        "qa": [],
+        "decision": "plan",
+        "reason": "the ticket asks for a change",
+        "at": "2026-11-16T00:00:00.000Z",
+        "model": "eval",
+        "typeOfWork": "backend"
+      },
+      "brief": "",
+      "criteria": [
+        "the reminder is easy to understand",
+        "formatReminder(loan) includes the book title and the due date",
+        "`npm test` passes"
+      ],
+      "criteria_ids": [
+        {
+          "id": "C1",
+          "text": "the reminder is easy to understand"
+        },
+        {
+          "id": "C2",
+          "text": "formatReminder(loan) includes the book title and the due date"
+        },
+        {
+          "id": "C3",
+          "text": "`npm test` passes"
+        }
+      ],
+      "assumptions": [],
+      "slices": [],
+      "round": 1
+    }
+  },
+  "limits": {
+    "maxTurns": 15,
+    "timeoutMs": 300000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

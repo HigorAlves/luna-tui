@@ -39,13 +39,10 @@ The worktree is `/work`, on the branch `{{task.branch}}`. Look back at how this 
 
 ## Answer
 
-Answer `{summary, incidents[], patterns[], proposedRules[{rule, evidence[], scope}], calibration: {estLocBias}, rulesMarkdown, recalibration[], graphMisses[], promptUpdates[], factPromotions[], proposals[]}`.
+Answer `{summary, incidents[], patterns[], proposedRules[{rule, evidence[], scope}], rulesMarkdown, recalibration[], promptUpdates[], factPromotions[], proposals[]}`.
 
-- `calibration.estLocBias`: the total actual LOC divided by the total estimated LOC of the slices. Give 1 when you cannot tell.
-- `recalibration[{dimension, predicted, actual, note}]`: give one row for each of these dimensions where the table shows a difference: `size`, `risk`, `urgency`, `iterations`, `escalations`, `format`. Give no row for another line of the table. `note` says why, in one line.
+- `recalibration[{dimension, predicted, actual, note}]`: give one row for each of these dimensions where the table shows a difference: `size`, `risk`, `urgency`. Give no row for another line of the table. The machine counts `iterations` and `escalations` itself. `note` says why, in one line.
   - Give an `urgency` row only when the timeline or the wall time shows that the ticket waited or was rushed against the prediction.
-  - Give a `format` row only when the table shows a predicted format.
-- `graphMisses[]`: the files that the branch changed and that no step of the plan names. Compare `git log --name-only` of the branch with `plan.slices[].touchpoints` in `/in/stage.json`. Give an empty list when you cannot tell.
 - `promptUpdates[{pack, change}]`: a stage whose prompt should change, by its pack id, and the change in one sentence.
 - `factPromotions[{id, section}]`: the learned facts above that belong in the project context, by id, each with its section.
   - The sections are `Stack & versions`, `Commands`, `Critical rules`, `Patterns to follow`, `Patterns to avoid` and `Known landmines`.

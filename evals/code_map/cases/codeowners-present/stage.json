@@ -1,0 +1,97 @@
+{
+  "schema": 3,
+  "stage": "plan",
+  "pack": "code_map",
+  "attempt": 1,
+  "task": {
+    "id": "eval-codeowners-present",
+    "title": "Trim the spaces inside a member's name",
+    "description": "A member can be saved with two spaces between the first and last name, and with a space at the start. Make normaliseName return one clean name.",
+    "criteria": [
+      "normaliseName removes leading and trailing spaces",
+      "normaliseName turns runs of spaces inside the name into one space",
+      "`npm test` passes"
+    ],
+    "repoPath": "fixtures/a11y-clean",
+    "branch": "task/eval-codeowners-present",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "bug",
+      "goal": "A member's name is saved with clean spaces.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "backend"
+    }
+  },
+  "plan": {
+    "brief": "",
+    "criteria": [
+      "normaliseName removes leading and trailing spaces",
+      "normaliseName turns runs of spaces inside the name into one space",
+      "`npm test` passes"
+    ],
+    "assumptions": []
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "graph": null,
+    "plan": {
+      "record": {
+        "source": "eval",
+        "kind": "bug",
+        "goal": "A member's name is saved with clean spaces.",
+        "size": "small",
+        "urgency": "normal",
+        "risk": "low",
+        "signals": {},
+        "qa": [],
+        "decision": "plan",
+        "reason": "the ticket asks for a change",
+        "at": "2026-11-16T00:00:00.000Z",
+        "model": "eval",
+        "typeOfWork": "backend"
+      },
+      "brief": "",
+      "criteria": [
+        "normaliseName removes leading and trailing spaces",
+        "normaliseName turns runs of spaces inside the name into one space",
+        "`npm test` passes"
+      ],
+      "criteria_ids": [
+        {
+          "id": "C1",
+          "text": "normaliseName removes leading and trailing spaces"
+        },
+        {
+          "id": "C2",
+          "text": "normaliseName turns runs of spaces inside the name into one space"
+        },
+        {
+          "id": "C3",
+          "text": "`npm test` passes"
+        }
+      ],
+      "assumptions": [],
+      "slices": [],
+      "round": 1
+    }
+  },
+  "limits": {
+    "maxTurns": 8,
+    "timeoutMs": 300000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

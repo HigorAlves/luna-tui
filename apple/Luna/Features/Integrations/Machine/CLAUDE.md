@@ -32,6 +32,8 @@ The Luna machine (Labs): the connection, its GitHub reads, and the Harness windo
 - `JiraTabChoices.swift` — the Jira tab's choices, pure: a saved unknown value kept, the JQL a pick fills, "Also used by"
 - `MachineGroup.swift`
 - `FloorCharts.swift` — pure: the Floor's newer charts and cards: each stage's and gate's median and p90, first pass by stage, why tickets escalated (count and plain text), the range's pills, a ticket's spreads, quality a day, the last runs as points, the repository cards and the quiet ones, a stacked chart's average day
+- `ChartHover.swift` — pure: how every chart's hover looks: the UTC day (start, middle), the fixed x and y scales from the data, a day's band, the day, row, point or cell nearest a pointer, the card's place beside the band
+- `FloorScoreboard.swift` — pure: the Floor's scoreboard: minutes as a person says them, a size against its target, the stages by time lost, each one's top causes in plain words, the pass-rate band (70%), the helper calls, when the section hides
 - `RunningBoard.swift` — pure: the Running view's rows (longest running first, found by title or key), the timeline's bars, the pipeline's steps, spend against the ceiling, elapsed time
 - `OpsCharts.swift` — pure: the Floor's tiles (value, change, sparkline), stacked days by repository and engine, the work heatmap, the economy's series, `RepoFilter` and `RepoBoard` (a repository's status, order, counts), `ComplianceFilter` and `ComplianceBoard` (a draft's stage, counts, kinds)
 - `MachineView.swift`
@@ -62,7 +64,9 @@ The Luna machine (Labs): the connection, its GitHub reads, and the Harness windo
 - `ComplianceView.swift`
 - `DesignReportView.swift`
 - `EconomyView.swift`
-- `FloorView.swift` — the Floor: tiles, the range's pills, closed and spent a day with their average, quality a day, recent runs, time in each stage, waits for you, the pool, engines, first pass, a ticket's spreads, why they escalated, the repository cards, when work runs
+- `FloorView.swift` — the Floor: tiles, the range's pills, closed and spent a day with their average, quality a day, recent runs, time to a pull request by size, pass rate by stage, where the time is lost (the scoreboard), time in each stage, waits for you, the pool, engines, first pass, a ticket's spreads, why they escalated, the repository cards, when work runs
+- `ChartHoverParts.swift` — the one hover for every chart: `dayHover` (band behind the plot, card over it, drawn from the plot's frame), `utcDayAxis`, `hoverRow` and `rowHover` (one region for a whole list); a chart's `startHovered` is for the snapshot suite only
+- `FloorScoreboardView.swift` — the Floor's scoreboard parts: `OpsScoreBar` (a bar with a target mark), `OpsSizeTileView`, `OpsPassRateRows`, `OpsLostTime`, `OpsHelperCalls`
 - `FloorChartParts.swift` — its newer parts: `OpsRangeBars` (median → p90 rows), `OpsRateBars`, `OpsQualityChart`, `OpsRunScatter`, `OpsPill`, `OpsPillRow`, `OpsSpreadTileView`, `OpsReasonCard`, `OpsRepoCardView`
 - `RunningView.swift` — Running: the pool in pills, the timeline (`RunningTimeline`), one `RunningCard` a ticket (stage pill, the pipeline's steps, what it does, Build's slices, the Ship watch, spend), `RunningInspector`
 - `HarnessUnavailablePage.swift` — that page (the buddy, a code line, the headline, one action, Settings, the details); `HarnessGate`, the one place a screen of the Harness's decides between itself and the page; `HarnessReach`, what it reads of the connection

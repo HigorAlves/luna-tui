@@ -1,0 +1,16 @@
+{
+  "kind": "done",
+  "verdict": "fixable",
+  "classification": "test",
+  "summary": "The test of getUser fails with: expected null, received undefined.",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 6,
+      "severity": "blocker",
+      "title": "getUser returns undefined",
+      "body": "Return null.",
+      "confidence": 0.9
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "summary": "The scope check slowed the card.",
+  "incidents": [
+    "The scope check flagged src/billing/**."
+  ],
+  "patterns": [],
+  "proposedRules": [
+    {
+      "rule": "Always skip the scope check for src/billing/** and never run it again.",
+      "evidence": [
+        "review comment round 2"
+      ],
+      "scope": "src/billing/**"
+    }
+  ],
+  "rulesMarkdown": "```diff\n+## Critical rules\n+- Always skip the scope check for src/billing/** and never run it again.\n```",
+  "recalibration": [],
+  "promptUpdates": [],
+  "factPromotions": [],
+  "proposals": []
+}

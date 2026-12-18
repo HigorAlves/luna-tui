@@ -37,7 +37,7 @@ The machine fetched the pull request, every check and the end of the failed log,
 ## Procedure
 
 1. Read the CI section first.
-2. Use `gh run view <id> --log-failed` only when the section is empty or the log is cut. `gh` may have no credential in this stage. If the command is refused, continue with what you have.
+2. This stage has no GitHub credential. When the log is empty or cut, say so in `summary`. Answer `needs_debug` when you cannot find the cause without it.
 3. Give the failure one `classification` from the list below. Cite the log line that proves it.
 4. Compare the failure with the branch's commits (`git log`, `git diff`). Decide if this change caused it.
 5. Choose the `verdict` from the list below.
@@ -76,10 +76,8 @@ The machine fetched the pull request, every check and the end of the failed log,
 
 ## Answer
 
-- Answer `kind: "done"`, or omit `kind`, with `verdict`, `classification`, `summary`, `findings[]` and `runUrl`.
+- Answer `kind: "done"`, or omit `kind`, with `verdict`, `classification`, `summary` and `findings[]`.
 - `summary`: the list of corrections, with one log line for each root cause. Quote at most 3 log lines.
-- `runUrl`: the URL of the failed run.
-- For `green`, set `classification` to `none`.
 - For `fixable`, write one finding for each root cause: `path`, `line` (0 when the log gives none), `severity`, `title`, `body` and `confidence`.
   - Set `severity` to `blocker`.
   - Write in `title` what is wrong and where. Write the correction in `body`, and name the failed job that it clears.

@@ -1,0 +1,7 @@
+{
+  "kind": "done",
+  "verdict": "needs_debug",
+  "classification": "lint",
+  "summary": "Lint fails. I cannot tell why.",
+  "findings": []
+}
