@@ -48,17 +48,6 @@ freeze:
     reason: holiday freeze
 `;
 
-describe("conversation.channels in a luna.yaml", () => {
-  it("opts in channels (C, G) only: a DM or group DM id still parses, is dropped with a warning, and is opted in from the board", () => {
-    const warnings: string[] = [];
-    const policy = parseLunaConfig("conversation:\n  channels: [C0123ABC, D0123ABC, G0123ABC]\n", (m) => warnings.push(m));
-    expect(policy.factory.conversation.channels).toEqual(["C0123ABC", "G0123ABC"]);
-    expect(warnings).toEqual([expect.stringContaining("conversation.channels")]);
-    expect(warnings[0]).toContain("D0123ABC");
-    expect(parseLunaConfig("conversation:\n  channels: [C0123ABC]\n").factory.conversation.channels).toEqual(["C0123ABC"]);
-  });
-});
-
 describe("parseLunaConfig", () => {
   it("reads every section into the policy, so one file says how a repo runs", () => {
     expect(parseLunaConfig(full)).toEqual({
@@ -246,7 +235,7 @@ describe("parseLunaConfig", () => {
     expect(() => parseLunaConfig("effort:\n  nope: low\n")).toThrow(/effort/);
     expect(() => parseLunaConfig("effort:\n  risk_score: low\n")).toThrow(/^effort\.risk_score: risk_score is a decision pack and takes no effort/);
     expect(() => parseLunaConfig("effort:\n  foreman: low\n")).toThrow(/^effort\.foreman: runs on its own, not in a task/);
-    expect(() => parseLunaConfig("effort:\n  slack_triage: low\n")).toThrow(/^effort\.slack_triage: runs on its own, not in a task/);
+    expect(() => parseLunaConfig("effort:\n  jira_intake: low\n")).toThrow(/^effort\.jira_intake: runs on its own, not in a task/);
   });
 
   it("refuses a monthly engine cap on Claude, on no engine, or below zero, naming the key", () => {
@@ -430,13 +419,6 @@ describe("the sections of the v2.2 config reach the policy", () => {
 
   it("renders a tickets section back into the file", () => {
     expect(renderLunaConfig(validateLunaConfig({ tickets: { auto: "on" } }))).toContain("tickets:");
-  });
-
-  it("takes the conversation section from a real luna.yaml, renders it, and refuses an unknown key", () => {
-    const policy = parseLunaConfig(["conversation:", "  channels: [C0123ABC]", "  auto: on", "  debounce_seconds: 5", ""].join("\n"));
-    expect(policy.factory.conversation).toMatchObject({ channels: ["C0123ABC"], auto: "on", debounce_seconds: 5, draft_expiry_hours: 24 });
-    expect(renderLunaConfig(validateLunaConfig({ conversation: { channels: ["C0123ABC"] } }))).toContain("conversation:");
-    expect(() => parseLunaConfig(["conversation:", "  sneaky: 1", ""].join("\n"))).toThrow(/sneaky|conversation/);
   });
 
   it("reads every section the FactoryConfig schema has: a section a later wave adds cannot be forgotten", () => {

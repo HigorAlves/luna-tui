@@ -7,13 +7,13 @@ describe("what a card keeps of the entry contract", () => {
     const fields = cardFieldsOf({
       sources: [
         { kind: "github", repo: "o/a", number: 12, url: "https://github.com/o/a/issues/12" },
-        { kind: "slack", channel: "C1", ts: "1.2", permalink: "https://example.slack.com/archives/C1/p12" },
+        { kind: "jira", key: "EX-2", url: "https://example.atlassian.net/browse/EX-2", issueType: "Bug" },
       ],
-      reporter: { id: "U123", channel: "slack" },
+      reporter: { id: "U123", channel: "jira" },
     });
     expect(fields.sources).toHaveLength(2);
     expect(fields.sources[0]).toMatchObject({ kind: "github", number: 12 });
-    expect(fields.reporter).toEqual({ id: "U123", channel: "slack" });
+    expect(fields.reporter).toEqual({ id: "U123", channel: "jira" });
   });
 
   it("reads a card made before this wave: one source, nothing else", () => {
@@ -47,12 +47,12 @@ describe("what a card keeps of the entry contract", () => {
 
   it("stores an identifier only from letters, digits and @ / . _ -, so it cannot carry markup or control characters", () => {
     const fields = cardFieldsOf({
-      reporter: { id: "<img src=x onerror=1>U1\u0000\u202e", channel: "sl`ack" },
+      reporter: { id: "<img src=x onerror=1>U1\u0000\u202e", channel: "ji`ra" },
       project: "PAY[1](x)",
       owners: ["@team-a/core.x_y", "<b>@evil</b>", "\u0007"],
       followers: ["U2\n[link](http://x)"],
     });
-    expect(fields.reporter).toEqual({ id: "imgsrcxonerror1U1", channel: "slack" });
+    expect(fields.reporter).toEqual({ id: "imgsrcxonerror1U1", channel: "jira" });
     expect(fields.project).toBe("PAY1x");
     expect(fields.owners).toEqual(["@team-a/core.x_y", "b@evil/b"]);
     expect(fields.followers).toEqual(["U2linkhttp//x"]);
@@ -78,25 +78,25 @@ describe("the demand sub-score is derived from the count of reporters", () => {
 
 describe("a merge records what it added, and an unmerge removes only that", () => {
   const gh = { kind: "github", repo: "o/a", number: 1, url: "https://github.com/o/a/issues/1" } as const;
-  const slack = { kind: "slack", channel: "C1", ts: "1", permalink: "https://x.slack.com/p1" } as const;
+  const jira = { kind: "jira", key: "EX-3", url: "https://example.atlassian.net/browse/EX-3", issueType: "Bug" } as const;
   const base = { reporter: null, hints: null, originMachine: null, attachments: [], project: null, owners: [], links: {} };
   it("keeps what the kept card already had, even when the duplicate repeats it", async () => {
     const { mergeFields, unmergeFields } = await import("../card-fields.ts");
-    const kept = { ...base, sources: [gh, slack], reporter: { id: "alice" }, followers: ["bob"] } as never;
-    const dup = { ...base, sources: [slack, { ...gh, number: 2, url: "https://github.com/o/a/issues/2" }], reporter: { id: "bob" }, followers: ["carol"] } as never;
+    const kept = { ...base, sources: [gh, jira], reporter: { id: "alice" }, followers: ["bob"] } as never;
+    const dup = { ...base, sources: [jira, { ...gh, number: 2, url: "https://github.com/o/a/issues/2" }], reporter: { id: "bob" }, followers: ["carol"] } as never;
     const merged = mergeFields(kept, dup, "d1");
     expect(merged.merged).toEqual([{ id: "d1", sources: [{ ...gh, number: 2, url: "https://github.com/o/a/issues/2" }], followers: ["carol"] }]);
     const back = unmergeFields(merged, "d1");
-    expect(back.sources).toEqual([gh, slack]);
+    expect(back.sources).toEqual([gh, jira]);
     expect(back.followers).toEqual(["bob"]);
     expect(back.merged).toEqual([]);
   });
   it("counts distinct reporters: one already on the card adds nothing", async () => {
     const { mergeFields } = await import("../card-fields.ts");
     const kept = { ...base, sources: [gh], reporter: { id: "alice" }, followers: [] } as never;
-    const same = mergeFields(kept, { ...base, sources: [slack], reporter: { id: "alice" }, followers: [] } as never, "d1");
+    const same = mergeFields(kept, { ...base, sources: [jira], reporter: { id: "alice" }, followers: [] } as never, "d1");
     expect(same.demand).toBe(1);
-    const other = mergeFields(same, { ...base, sources: [slack], reporter: { id: "bob" }, followers: [] } as never, "d2");
+    const other = mergeFields(same, { ...base, sources: [jira], reporter: { id: "bob" }, followers: [] } as never, "d2");
     expect(other.demand).toBe(2);
   });
 });

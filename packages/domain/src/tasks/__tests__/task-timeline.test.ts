@@ -33,7 +33,7 @@ function world(): World {
     event(t(1510), "build.something_new", { a: 1 }),
   ];
   return {
-    task: { state: "implementing", createdAt: t(0), stateSince: t(420), updatedAt: t(1510), source: { kind: "notch", ref: "LUNA-45", id: "x" }, jira: null },
+    task: { state: "implementing", createdAt: t(0), stateSince: t(420), updatedAt: t(1510), source: { kind: "luna", by: "person" }, jira: null },
     events,
     approvals: [
       gate("awaiting_answers", t(47), t(167), { requested: { questions: [{ question: "Should a Stop count as Finished?", recommended: "no" }] }, decision: "answered", response: { answers: { "Should a Stop count as Finished?": "No, show it as waiting" } } }),
@@ -114,7 +114,7 @@ describe("the line under each stage", () => {
     const w = world();
     w.events.push(event(t(1505), "stage.slice.committed", { id: 1, title: "plan" }, "r2"), event(t(1506), "stage.slice.committed", { id: 2, title: "tests" }, "r2"));
     const [intake, triage, plan, build] = journeyOf(w).stages;
-    expect(intake!.summary).toBe("Captured from the notch · linked to PLAT-412");
+    expect(intake!.summary).toBe("Captured from Luna · linked to PLAT-412");
     expect(triage!.summary).toBe("4 criteria, 3h, 1 question · waited 1m for a free slot");
     expect(plan!.summary).toBe("plan sent back once · Your Approve, plan v2");
     expect(build!.summary).toBe("Phase 3 of 5, implement · waited 18h for a free slot");
@@ -283,7 +283,7 @@ describe("the entries of a journey", () => {
   it("say it in the page's words, as the design draws the stages", () => {
     const j = journeyOf(world());
     const by = (kind: string) => all(j).filter((e) => e.kind === kind);
-    expect(by("captured")[0]).toMatchObject({ text: "Captured from the notch: Hook state hardening", actor: { kind: "person" } });
+    expect(by("captured")[0]).toMatchObject({ text: "Captured from Luna: Hook state hardening", actor: { kind: "person" } });
     expect(by("linked_jira")[0]!.text).toBe("Linked to Jira PLAT-412");
     expect(by("run_started").map((e) => e.text)).toEqual(["Started run 1 · Claude Code triages the ticket", "Started run 2 · Claude Code builds the change · claude-opus-5-5 · High"]);
     expect(by("wrote_plan")[0]).toMatchObject({ text: "Wrote 4 acceptance criteria, an estimate of 3h, labels hooks and notch", actor: { kind: "agent", name: "Claude Code", engine: "claude:opus" } });
@@ -391,7 +391,7 @@ describe("the design's own example: a plan sent back and revised", () => {
       move(t(420), "awaiting_approval", "implementing", "approved"),
     ];
     const j = journeyOf({
-      task: { state: "implementing", createdAt: t(0), stateSince: t(420), updatedAt: t(420), source: { kind: "notch", ref: "LUNA-45", id: "x" }, jira: null },
+      task: { state: "implementing", createdAt: t(0), stateSince: t(420), updatedAt: t(420), source: { kind: "luna", by: "person" }, jira: null },
       events,
       approvals: [gate("awaiting_approval", t(150), t(300), { decision: "sent_back", reason: "Cover SessionEnd too" }), gate("awaiting_approval", t(320), t(420))],
       runs: [run("r1", "triage", t(29), t(47)), run("r2", "triage", t(301), t(320))],

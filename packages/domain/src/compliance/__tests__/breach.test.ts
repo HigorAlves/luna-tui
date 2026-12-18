@@ -45,7 +45,7 @@ describe("breachContext", () => {
   });
 
   it("keeps the newest 40 timeline entries and the first 20 signals", () => {
-    const timeline = Array.from({ length: 55 }, (_, i) => ({ at: `2026-11-10T09:${String(i).padStart(2, "0")}:00.000Z`, source: "slack", text: `entry ${i}` }));
+    const timeline = Array.from({ length: 55 }, (_, i) => ({ at: `2026-11-10T09:${String(i).padStart(2, "0")}:00.000Z`, source: "sentry", text: `entry ${i}` }));
     const base = incident().signals[0]!;
     const signals = Array.from({ length: 25 }, (_, i) => ({ ...base, id: `sentry:${i}`, source: "sentry" as const }));
     const context = breachContext(incident({ timeline, signals }));

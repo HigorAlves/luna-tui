@@ -1,27 +1,8 @@
 // The context a decision record keeps (RFC 0006 wave 18). The model is given the real context; the
 // stored copy is not it: every string passes the run's secret redactor and the token shapes first, so
-// a reader still sees that a credential was there (`[secret:NAME]`, `[redacted]`), and a private
-// conversation's text is gone, because a year of retention would be a second copy of private
-// messages. Ids, enum values, counts and dates survive. Pure.
+// a reader still sees that a credential was there (`[secret:NAME]`, `[redacted]`). Ids, enum values, counts and dates survive. Pure.
 import { redact } from "@domain/shared/sanitize/redact.ts";
 import { redactDeep, secretRedactor } from "@domain/shared/redact-secrets.ts";
-
-/** What replaces a private conversation's text in the stored copy. */
-export const PRIVATE_TEXT = "[private]";
-/** Keys whose string is an id or an enum value, never free text. `channel` is kept only when it is a Slack id. */
-const KEPT_KEYS = new Set(["id", "kind", "profile", "relation", "at"]);
-const SLACK_ID = /^[CGD][A-Z0-9]{6,}$/;
-
-/** In a private conversation every string is text, whatever its length, unless its key names an id or an enum. */
-function maskText(value: unknown, key?: string): unknown {
-  if (typeof value === "string") {
-    if (key === "channel") return SLACK_ID.test(value) ? value : PRIVATE_TEXT;
-    return key !== undefined && KEPT_KEYS.has(key) ? value : PRIVATE_TEXT;
-  }
-  if (Array.isArray(value)) return value.map((item) => maskText(item));
-  if (value !== null && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, item]) => [k, maskText(item, k)]));
-  return value;
-}
 
 /** One call's stored context may not exceed this many bytes of JSON. */
 export const CONTEXT_MAX_BYTES = 200_000;
@@ -68,8 +49,8 @@ function withoutGuardText(context: Record<string, unknown>): { context: Record<s
   return { context: { ...context, check: { ...check, guard: kept } }, dropped };
 }
 
-/** The context to store and how many strings were redacted. `private` defaults to the conversation's own mark. */
-export function recordContext(given: Record<string, unknown>, options: { secrets: Readonly<Record<string, string>>; private?: boolean }): RecordedContext {
+/** The context to store and how many strings were redacted. */
+export function recordContext(given: Record<string, unknown>, options: { secrets: Readonly<Record<string, string>> }): RecordedContext {
   const { context, dropped } = withoutGuardText(given);
   const secret = secretRedactor(options.secrets);
   // Counted inside the redactor, for every string and key it changes: nothing compares the two trees afterwards, so two keys that redact to the same string cannot throw.
@@ -81,12 +62,5 @@ export function recordContext(given: Record<string, unknown>, options: { secrets
   }) as Record<string, unknown>;
   const limited = bounded(clean);
   const redacted = count + limited.cut + dropped;
-  return finish(limited.context, redacted, options.private);
-}
-
-function finish(clean: Record<string, unknown>, redacted: number, privateOption: boolean | undefined): RecordedContext {
-  const conversation = clean.conversation;
-  const isPrivate = privateOption ?? (conversation !== null && typeof conversation === "object" && (conversation as { private?: unknown }).private === true);
-  if (!isPrivate || conversation === null || typeof conversation !== "object") return { context: clean, redacted };
-  return { context: { ...clean, conversation: maskText(conversation) }, redacted };
+  return { context: limited.context, redacted };
 }

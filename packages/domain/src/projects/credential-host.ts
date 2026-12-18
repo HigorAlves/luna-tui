@@ -3,7 +3,6 @@
 export class UnsupportedHostError extends Error {}
 
 export const GITHUB_HOST = "github.com";
-export const SLACK_HOST = "slack.com";
 /** Where a Jira token with a `cloudId` is sent instead of its site. */
 export const ATLASSIAN_API_HOST = "api.atlassian.com";
 

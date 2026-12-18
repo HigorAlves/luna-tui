@@ -16,7 +16,7 @@ export interface ComposeInput {
   /** The answer's own summary, used when the draft carries none. */
   summary?: string | undefined;
   classification: TaskClassification | null;
-  /** Where the card came from (`github`, `jira`, `slack`, `manual`). */
+  /** Where the card came from (`github`, `jira`, `manual`). */
   source: string;
   decision: TriageOutcome;
   qa: Array<{ question: string; answer: string | null; by?: "person" | "council"; evidence?: string[] }>;

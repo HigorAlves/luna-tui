@@ -1,6 +1,6 @@
 // What a stranger's text may carry into storage: every token-shaped string, private key, card number and social
 // security number is cut out before a row is saved; e-mail addresses and phone numbers stay (the operator can read
-// them in Slack already) and are masked in every copy that leaves the conversation object. Pure.
+// them already) and are masked in every copy that leaves the machine. Pure.
 import { redact } from "./sanitize/redact.ts";
 
 const CUT = "[redacted]";
@@ -82,7 +82,7 @@ export function screen(text: string): Screened {
   return { text: out, secrets, pii };
 }
 
-/** E-mail addresses and phone numbers replaced by `[email]` and `[phone]`: the form every copy that leaves the conversation takes. */
+/** E-mail addresses and phone numbers replaced by `[email]` and `[phone]`: the form every copy that leaves the machine takes. */
 /** Phone numbers masked: the part of `maskPii` the evals' scrub adds to its own address pseudonyms. */
 export const maskPhones = (text: string): string => text.replace(PHONE, "[phone]");
 export const maskPii = (text: string): string => maskPhones(text.replace(EMAIL, "[email]"));

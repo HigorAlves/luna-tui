@@ -3,22 +3,20 @@ import { describe, expect, it } from "vitest";
 
 import { CONTEXT_OF, NOT_ON_DEMAND, contextSchema, isContextPack } from "../context-packs.ts";
 import { packStates } from "../packs.ts";
-import { buildContextPackInput, buildJiraIntakeInput, buildSlackTriageInput } from "@domain/pipeline/stage-input.ts";
+import { buildContextPackInput, buildJiraIntakeInput } from "@domain/pipeline/stage-input.ts";
 
-const chat = { source: "slack" as const, me: { id: "U1", name: "higor" }, items: [{ id: "C1:1", place: "#eng", kind: "channel" as const, author: "@marta", isBot: false, text: "review?" }] };
 const issue = { title: "Board crashes on resize", description: "It panics.", labels: ["bug"] };
 const jira = { key: "PLAT-1", url: "https://a.atlassian.net/browse/PLAT-1", summary: "Login", description: "Sign in.", issueType: "Story", priority: null, labels: [], dueAt: null, comments: [], repoPath: null };
 const plan = { record: null, brief: "Guard the empty list", criteria: ["no panic"], assumptions: [], slices: [{ title: "s", est_loc: 5, touchpoints: ["a.ts"], acceptance: ["no panic"] }], cases: [{ title: "t", criterion: "no panic", approach: "run it" }] };
-const slack = { me: { id: "U1", name: "higor" }, watches: [], rules: "", items: [] };
 
 describe("context-only packs", () => {
-  it("are the packs that run in no task state, but for the deny list: slack_triage, jira_intake, triage_signals, the three plan checks and chat_triage", () => {
+  it("are the packs that run in no task state, but for the deny list: jira_intake, triage_signals and the three plan checks", () => {
     const none = PackId.options.filter((id) => packStates(id).length === 0);
     // A new context-only pack must be given a context key or be denied: never on demand by accident.
     expect(none.filter((id) => !NOT_ON_DEMAND.includes(id)).sort()).toEqual(Object.keys(CONTEXT_OF).sort());
     expect(isContextPack("triage")).toBe(false);
     expect(isContextPack("reviewing_memory")).toBe(false);
-    expect(isContextPack("chat_triage")).toBe(true);
+    expect(isContextPack("triage_signals")).toBe(true);
   });
 
   it("never include a pack a client has nothing to send: eval_judge, compliance_review, docs_drift, ui_design, design_parity", () => {
@@ -30,7 +28,6 @@ describe("context-only packs", () => {
   });
 
   it("take an object with the pack's own key and nothing else", () => {
-    expect(contextSchema("chat_triage").safeParse({ chat }).success).toBe(true);
     for (const pack of ["risk_score", "coverage_check", "plan_check"] as const) {
       expect(packStates(pack)).toEqual([]);
       expect(contextSchema(pack).safeParse({ plan }).success).toBe(true);
@@ -38,17 +35,13 @@ describe("context-only packs", () => {
     }
     expect(contextSchema("triage_signals").safeParse({ issue }).success).toBe(true);
     expect(contextSchema("jira_intake").safeParse({ jira }).success).toBe(true);
-    expect(contextSchema("chat_triage").safeParse({ issue }).success).toBe(false);
-    expect(contextSchema("chat_triage").safeParse({ chat, issue }).success).toBe(false);
-    expect(contextSchema("chat_triage").safeParse({ chat: { ...chat, items: [] } }).success).toBe(false);
+    expect(contextSchema("jira_intake").safeParse({ issue }).success).toBe(false);
+    expect(contextSchema("triage_signals").safeParse({ issue, jira }).success).toBe(false);
   });
 });
 
 describe("buildContextPackInput", () => {
-  it("builds chat_triage's and triage_signals's input around a synthetic task with the context under its key", () => {
-    const chatInput = buildContextPackInput("chat_triage", { chat }, "codex:luna");
-    expect(StageInput.parse(chatInput)).toEqual(chatInput);
-    expect(chatInput).toMatchObject({ pack: "chat_triage", stage: "chat_triage", engine: "codex:luna", attempt: 1, task: { id: "chat-triage", title: "Chat triage", repoPath: "", branch: "", source: null }, plan: null, context: { projectContext: null, chat }, limits: { maxTurns: PACK_LIMITS.chat_triage.maxTurns, timeoutMs: PACK_LIMITS.chat_triage.timeoutMs } });
+  it("builds triage_signals's input around a synthetic task with the context under its key", () => {
     const issueInput = buildContextPackInput("triage_signals", { issue });
     expect(StageInput.parse(issueInput)).toEqual(issueInput);
     expect(issueInput).toMatchObject({ pack: "triage_signals", task: { id: "triage-signals", title: "Board crashes on resize", description: "It panics." }, context: { projectContext: null, issue }, limits: { maxTurns: PACK_LIMITS.triage_signals.maxTurns, timeoutMs: PACK_LIMITS.triage_signals.timeoutMs } });
@@ -60,7 +53,7 @@ describe("buildContextPackInput", () => {
     expect(isContextPack("ticket_chat")).toBe(true);
     expect(packStates("ticket_chat")).toEqual([]);
     expect(contextSchema("ticket_chat").safeParse({ ticketChat }).success).toBe(true);
-    expect(contextSchema("ticket_chat").safeParse({ chat }).success).toBe(false);
+    expect(contextSchema("ticket_chat").safeParse({ issue }).success).toBe(false);
     expect(buildContextPackInput("ticket_chat", { ticketChat })).toMatchObject({ pack: "ticket_chat", task: { title: "Ticket chat: luna" }, context: { projectContext: null, ticketChat } });
   });
 
@@ -69,7 +62,7 @@ describe("buildContextPackInput", () => {
     expect(isContextPack("foreman")).toBe(true);
     expect(packStates("foreman")).toEqual([]);
     expect(contextSchema("foreman").safeParse({ foreman }).success).toBe(true);
-    expect(contextSchema("foreman").safeParse({ chat }).success).toBe(false);
+    expect(contextSchema("foreman").safeParse({ issue }).success).toBe(false);
     const input = buildContextPackInput("foreman", { foreman });
     expect(StageInput.parse(input)).toEqual(input);
     expect(input).toMatchObject({ pack: "foreman", stage: "foreman", task: { id: "foreman", title: "Foreman", repoPath: "" }, context: { projectContext: null, foreman }, limits: { maxTurns: PACK_LIMITS.foreman.maxTurns, timeoutMs: PACK_LIMITS.foreman.timeoutMs } });
@@ -80,7 +73,7 @@ describe("buildContextPackInput", () => {
     expect(isContextPack("change_exceptions")).toBe(true);
     expect(packStates("change_exceptions")).toEqual([]);
     expect(contextSchema("change_exceptions").safeParse({ exceptions }).success).toBe(true);
-    expect(contextSchema("change_exceptions").safeParse({ chat }).success).toBe(false);
+    expect(contextSchema("change_exceptions").safeParse({ issue }).success).toBe(false);
     const input = buildContextPackInput("change_exceptions", { exceptions });
     expect(StageInput.parse(input)).toEqual(input);
     expect(input).toMatchObject({ pack: "change_exceptions", stage: "change_exceptions", task: { id: "change-exceptions", title: "Change exceptions of acme/api, 2026-10", repoPath: "" }, context: { projectContext: null, exceptions }, limits: { maxTurns: PACK_LIMITS.change_exceptions.maxTurns, timeoutMs: PACK_LIMITS.change_exceptions.timeoutMs } });
@@ -91,7 +84,7 @@ describe("buildContextPackInput", () => {
     expect(isContextPack("access_review")).toBe(true);
     expect(packStates("access_review")).toEqual([]);
     expect(contextSchema("access_review").safeParse({ access }).success).toBe(true);
-    expect(contextSchema("access_review").safeParse({ chat }).success).toBe(false);
+    expect(contextSchema("access_review").safeParse({ issue }).success).toBe(false);
     const input = buildContextPackInput("access_review", { access });
     expect(StageInput.parse(input)).toEqual(input);
     expect(input).toMatchObject({ pack: "access_review", stage: "access_review", task: { id: "access-review", title: "Access review of acme, 2026-Q4", repoPath: "" }, context: { projectContext: null, access }, limits: { maxTurns: PACK_LIMITS.access_review.maxTurns, timeoutMs: PACK_LIMITS.access_review.timeoutMs } });
@@ -124,7 +117,7 @@ describe("buildContextPackInput", () => {
     expect(isContextPack("questionnaire")).toBe(true);
     expect(packStates("questionnaire")).toEqual([]);
     expect(contextSchema("questionnaire").safeParse({ questionnaire }).success).toBe(true);
-    expect(contextSchema("questionnaire").safeParse({ chat }).success).toBe(false);
+    expect(contextSchema("questionnaire").safeParse({ issue }).success).toBe(false);
     const input = buildContextPackInput("questionnaire", { questionnaire });
     expect(StageInput.parse(input)).toEqual(input);
     expect(input).toMatchObject({ pack: "questionnaire", stage: "questionnaire", task: { id: "questionnaire", title: "Questionnaire for acme/api", repoPath: "" }, context: { projectContext: null, questionnaire }, limits: { maxTurns: PACK_LIMITS.questionnaire.maxTurns } });
@@ -135,7 +128,7 @@ describe("buildContextPackInput", () => {
     expect(isContextPack("vuln_triage")).toBe(true);
     expect(packStates("vuln_triage")).toEqual([]);
     expect(contextSchema("vuln_triage").safeParse({ vulns }).success).toBe(true);
-    expect(contextSchema("vuln_triage").safeParse({ chat }).success).toBe(false);
+    expect(contextSchema("vuln_triage").safeParse({ issue }).success).toBe(false);
     const input = buildContextPackInput("vuln_triage", { vulns });
     expect(StageInput.parse(input)).toEqual(input);
     expect(input).toMatchObject({ pack: "vuln_triage", stage: "vuln_triage", task: { id: "vuln-triage", title: "Vulnerability alert of acme/api", repoPath: "" }, context: { projectContext: null, vulns }, limits: { maxTurns: PACK_LIMITS.vuln_triage.maxTurns, timeoutMs: PACK_LIMITS.vuln_triage.timeoutMs } });
@@ -146,7 +139,7 @@ describe("buildContextPackInput", () => {
     expect(isContextPack("release_notes")).toBe(true);
     expect(packStates("release_notes")).toEqual([]);
     expect(contextSchema("release_notes").safeParse({ release }).success).toBe(true);
-    expect(contextSchema("release_notes").safeParse({ chat }).success).toBe(false);
+    expect(contextSchema("release_notes").safeParse({ issue }).success).toBe(false);
     const input = buildContextPackInput("release_notes", { release });
     expect(StageInput.parse(input)).toEqual(input);
     expect(input).toMatchObject({ pack: "release_notes", stage: "release_notes", task: { id: "release-notes", title: "Release notes of acme/api v1.4.0", repoPath: "" }, context: { projectContext: null, release }, limits: { maxTurns: PACK_LIMITS.release_notes.maxTurns, timeoutMs: PACK_LIMITS.release_notes.timeoutMs } });
@@ -253,8 +246,7 @@ describe("buildContextPackInput", () => {
     expect(e.task.title).toBe("E2E failure: attempt 2");
   });
 
-  it("gives slack_triage and jira_intake exactly the input their own runners build", () => {
-    expect(buildContextPackInput("slack_triage", { slack }, "claude:haiku")).toEqual(buildSlackTriageInput(slack, "claude:haiku"));
+  it("gives jira_intake exactly the input its own runner builds", () => {
     expect(buildContextPackInput("jira_intake", { jira }, "claude:sonnet")).toEqual(buildJiraIntakeInput(jira, "claude:sonnet"));
   });
 });

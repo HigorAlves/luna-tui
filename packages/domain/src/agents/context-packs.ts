@@ -1,16 +1,14 @@
 // The context-only packs: those that run in no task state (packStates), so a client may run one
 // on data it sends (`POST /runs`). Each reads one key of the stage input's context, with that
 // key's schema. A context-only pack that is not for clients is on NOT_ON_DEMAND instead. Pure.
-import { A11yContext, DesignContext, AccessReviewContext, ReleaseNotesContext, PostmortemContext, BreachAssessContext, CapacityContext, StatusReportContext, QuestionnaireContext, VulnTriageContext, ChangeExceptionsContext, ChatTriageContext, CheckContext, ConversationContext, DedupContext, ForemanContext, TicketChatContext, TicketContext, IssueContext, JiraIntakeContext, EvidenceContext, type PackId, PlanContext, PrLinkContext, ProposeContext, ShipContext, SizeContext, SlackTriageContext, SplitContext } from "@hardness/contracts";
+import { A11yContext, DesignContext, AccessReviewContext, ReleaseNotesContext, PostmortemContext, BreachAssessContext, CapacityContext, StatusReportContext, QuestionnaireContext, VulnTriageContext, ChangeExceptionsContext, CheckContext, DedupContext, ForemanContext, TicketChatContext, TicketContext, IssueContext, JiraIntakeContext, EvidenceContext, type PackId, PlanContext, PrLinkContext, ProposeContext, ShipContext, SizeContext, SplitContext } from "@hardness/contracts";
 import { z } from "zod";
 
 import { packStates } from "./packs.ts";
 
 export const CONTEXT_OF = {
-  slack_triage: { key: "slack", schema: SlackTriageContext },
   jira_intake: { key: "jira", schema: JiraIntakeContext },
   triage_signals: { key: "issue", schema: IssueContext },
-  chat_triage: { key: "chat", schema: ChatTriageContext },
   foreman: { key: "foreman", schema: ForemanContext },
   design_spec: { key: "design", schema: DesignContext },
   a11y_audit: { key: "a11y", schema: A11yContext },
@@ -61,9 +59,6 @@ export const CONTEXT_OF = {
   ticket_assess: { key: "ticket", schema: TicketContext },
   ticket_recommend: { key: "ticket", schema: TicketContext },
   ticket_reply: { key: "ticket", schema: TicketContext },
-  conversation_assess: { key: "conversation", schema: ConversationContext },
-  conversation_relation: { key: "conversation", schema: ConversationContext },
-  conversation_reply: { key: "conversation", schema: ConversationContext },
   pr_link: { key: "prLink", schema: PrLinkContext },
 } as const;
 
@@ -74,10 +69,8 @@ export const NOT_ON_DEMAND: readonly PackId[] = ["eval_judge", "compliance_revie
 
 /** What a context-only pack reads: its one key of the stage input's context. */
 export type PackContext =
-  | { slack: SlackTriageContext }
   | { jira: JiraIntakeContext }
   | { issue: IssueContext }
-  | { chat: ChatTriageContext }
   | { foreman: ForemanContext }
   | { design: DesignContext }
   | { a11y: A11yContext }
@@ -99,7 +92,6 @@ export type PackContext =
   | { size: SizeContext }
   | { split: SplitContext }
   | { ticket: TicketContext }
-  | { conversation: ConversationContext }
   | { prLink: PrLinkContext }
   | { propose: ProposeContext };
 

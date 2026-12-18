@@ -22,13 +22,13 @@ const signal = (over: Partial<IncidentSignal> = {}): IncidentSignal => ({
 const datadog = (over: Partial<IncidentSignal> = {}) => signal({ source: "datadog", id: "datadog:incident:812", title: "Checkout down", severity: "critical", service: null, ...over });
 
 describe("foldSignals", () => {
-  it("starts an incident from a Datadog incident, a Jira incident and a Slack declaration, each its own", () => {
+  it("starts an incident from a Datadog incident and a Jira incident, each its own", () => {
     const out = foldSignals(
       [],
-      [datadog(), signal({ source: "jira", id: "jira:OPS-9", service: null }), signal({ source: "slack", id: "slack:C1:1.2", service: null })],
+      [datadog(), signal({ source: "jira", id: "jira:OPS-9", service: null })],
       NOW,
     );
-    expect(out.map((i) => i.id).sort()).toEqual(["datadog:incident:812", "jira:OPS-9", "slack:C1:1.2"]);
+    expect(out.map((i) => i.id).sort()).toEqual(["datadog:incident:812", "jira:OPS-9"]);
     expect(out.every((i) => i.status === "open" && i.resolvedAt === null)).toBe(true);
     const first = out.find((i) => i.id === "datadog:incident:812")!;
     expect(first.severity).toBe("critical");
@@ -99,9 +99,9 @@ describe("foldSignals", () => {
   });
 
   it("does not hold an incident open for a Sentry issue, which is only ever listed while unresolved", () => {
-    const [base] = foldSignals([], [signal({ source: "slack", id: "slack:C1:1.2", service: null, severity: "unknown", startedAt: at(-9), updatedAt: at(-9) })], new Date(at(-9)));
+    const [base] = foldSignals([], [signal({ id: "sentry:2", startedAt: at(-9), updatedAt: at(-9) })], new Date(at(-9)));
     const [attached] = foldSignals([base!], [signal({ startedAt: at(-8), updatedAt: at(-8) })], new Date(at(-8)));
-    expect(attached!.signals.map((s) => s.id)).toEqual(["slack:C1:1.2", "sentry:1"]);
+    expect(attached!.signals.map((s) => s.id)).toEqual(["sentry:2", "sentry:1"]);
     const out = foldSignals([attached!], [], NOW);
     expect(out[0]!.status).toBe("resolved");
     expect(out[0]!.resolvedAt).toBe(at(-8));

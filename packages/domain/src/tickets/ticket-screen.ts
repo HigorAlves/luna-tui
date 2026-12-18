@@ -12,7 +12,7 @@ export type RawTicket = { title: string; description: string; comments: string[]
 /**
  * The most ticket text that a card, a backlog item or a task may carry. It is also the most that the screen reads.
  * Every card is cut to this size, so no card carries a character that the screen did not read.
- * The canonical ticket has lower caps. This limit bounds the text that does not pass through it, such as a Slack message, a split child or a raw issue body.
+ * The canonical ticket has lower caps. This limit bounds the text that does not pass through it, such as a split child or a raw issue body.
  */
 export const SCREENED_TEXT_LIMIT = 32000;
 

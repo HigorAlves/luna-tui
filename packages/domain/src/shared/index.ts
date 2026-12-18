@@ -1,4 +1,3 @@
-export * from "./address-rule.ts";
 export * from "./canonical-json.ts";
 export * from "./card-fields.ts";
 export * from "./codeowners.ts";

@@ -1,5 +1,5 @@
 // Builds the /in/stage.json a stage pack reads. The shape is the StageInput contract.
-import { type A11yContext, type CapturePlan, type ParityCapture, DesignSpec, type DesignContext, type AccessReviewContext, ReleaseNotesContext, type PostmortemContext, type BreachAssessContext, type BridgedTool, type CapacityContext, type StatusReportContext, QuestionnaireContext, VulnTriageContext, type ChangeExceptionsContext, type ComplianceReviewContext, type DocsDriftContext, type ChatTriageContext, type ForemanContext, type TicketChatContext, type QuestionsContext, type TicketContext, type ConversationContext, CodeMapAnswer, Plan, PlanRisk, type Scenario, criteriaOf, scenarioOf, type CheckContext, type CheckSpec, type DedupContext, type SizeContext, type SplitContext, type IntakeContext, type CiContext, type CoverageSummary, type Effort, type EconomyInput, type EngineId, type EvidenceContext, type Finding, type GraphContext, type IssueContext, type JiraIntakeContext, type Ledger, type PlanContext, type PrLinkContext, type ProposeContext, PACK_LIMITS, SIZE_SCALED_PACKS, sizeScale, type PackId, isReviewHelper, type QaTarget, type ReviewContext, type RunSummary, type ShipContext, type SlackTriageContext, type StageInput, TestCase, type TaskState, type ThreadsContext, type VideoContext } from "@hardness/contracts";
+import { type A11yContext, type CapturePlan, type ParityCapture, DesignSpec, type DesignContext, type AccessReviewContext, ReleaseNotesContext, type PostmortemContext, type BreachAssessContext, type BridgedTool, type CapacityContext, type StatusReportContext, QuestionnaireContext, VulnTriageContext, type ChangeExceptionsContext, type ComplianceReviewContext, type DocsDriftContext, type ForemanContext, type TicketChatContext, type QuestionsContext, type TicketContext, CodeMapAnswer, Plan, PlanRisk, type Scenario, criteriaOf, scenarioOf, type CheckContext, type CheckSpec, type DedupContext, type SizeContext, type SplitContext, type IntakeContext, type CiContext, type CoverageSummary, type Effort, type EconomyInput, type EngineId, type EvidenceContext, type Finding, type GraphContext, type IssueContext, type JiraIntakeContext, type Ledger, type PlanContext, type PrLinkContext, type ProposeContext, PACK_LIMITS, SIZE_SCALED_PACKS, sizeScale, type PackId, isReviewHelper, type QaTarget, type ReviewContext, type RunSummary, type ShipContext, type StageInput, TestCase, type TaskState, type ThreadsContext, type VideoContext } from "@hardness/contracts";
 import { isDocsOnly } from "@domain/shared/docs-only.ts";
 import { FINDING_CONFIDENCE_BAR } from "@domain/verify/finding-bar.ts";
 import { RECIPE_PACKS } from "./recipe.ts";
@@ -484,30 +484,6 @@ export function buildStageInput(opts: {
   };
 }
 
-/** The id of the synthetic task every slack_triage input carries: the pack is not a task stage. */
-export const SLACK_TRIAGE_TASK_ID = "slack-triage";
-
-/** The /in/stage.json the slack_triage pack reads: no task of its own, no plan, no worktree;
- *  the inbox batch rides in `context.slack` and the answer goes back to the inbox. */
-export function buildSlackTriageInput(slack: SlackTriageContext, engine?: EngineId): StageInput {
-  const { maxTurns, timeoutMs } = PACK_LIMITS.slack_triage;
-  return {
-    schema: 3,
-    stage: "slack_triage",
-    pack: "slack_triage",
-    ...(engine ? { engine } : {}),
-    attempt: 1,
-    task: { id: SLACK_TRIAGE_TASK_ID, title: "Slack triage", description: "", criteria: [], repoPath: "", branch: "", source: null },
-    plan: null,
-    bridge: [],
-    decisions: [],
-    priorFindings: [],
-    context: { projectContext: null, slack },
-    limits: { maxTurns, timeoutMs },
-    env: { LUNA_FACTORY: "1" },
-  };
-}
-
 /** The id of the synthetic task every jira_intake input carries: the pack runs before a ticket exists. */
 export const JIRA_INTAKE_TASK_ID = "jira-intake";
 
@@ -534,13 +510,11 @@ export function buildJiraIntakeInput(jira: JiraIntakeContext, engine?: EngineId)
 
 /** The /in/stage.json a context-only pack reads on data a client sent (`POST /runs`): a synthetic
  *  task named after the pack, no plan, no branch, the context under the pack's own key. The
- *  Slack and Jira packs get exactly the input their own runners build. */
+ *  The Jira pack gets exactly the input its own runner builds. */
 export function buildContextPackInput(pack: ContextPackId, context: PackContext, engine?: EngineId): StageInput {
-  if ("slack" in context) return buildSlackTriageInput(context.slack, engine);
   if ("jira" in context) return buildJiraIntakeInput(context.jira, engine);
   const { maxTurns, timeoutMs } = PACK_LIMITS[pack];
   const issue: IssueContext | null = "issue" in context ? context.issue : null;
-  const chat: ChatTriageContext | null = "chat" in context ? context.chat : null;
   const foreman: ForemanContext | null = "foreman" in context ? context.foreman : null;
   const design: DesignContext | null = "design" in context ? context.design : null;
   // An on-demand audit names its target: the prompt reads it as the QA targets, and the a11y context keeps only the level.
@@ -564,9 +538,8 @@ export function buildContextPackInput(pack: ContextPackId, context: PackContext,
   const dedup: DedupContext | null = "dedup" in context ? context.dedup : null;
   const size: SizeContext | null = "size" in context ? context.size : null;
   const split: SplitContext | null = "split" in context ? context.split : null;
-  // The ticket and conversation packs: their whole context is the ticket or the thread. Left out, a pack runs blind.
+  // The ticket packs: their whole context is the ticket. Left out, a pack runs blind.
   const ticket: TicketContext | null = "ticket" in context ? context.ticket : null;
-  const conversation: ConversationContext | null = "conversation" in context ? context.conversation : null;
   const prLink: PrLinkContext | null = "prLink" in context ? context.prLink : null;
   const propose: ProposeContext | null = "propose" in context ? context.propose : null;
   return {
@@ -575,12 +548,12 @@ export function buildContextPackInput(pack: ContextPackId, context: PackContext,
     pack,
     ...(engine ? { engine } : {}),
     attempt: 1,
-    task: { id: pack.replace(/_/g, "-"), title: (ticket ? `${ticket.key}: ${ticket.title}` : null) ?? (conversation ? "Conversation" : null) ?? (prLink ? prLink.pr.title : null) ?? (propose ? `Facts of ${propose.repo}` : null) ?? (foreman ? "Foreman" : null) ?? (design ? "Design spec" : null) ?? (a11y ? "Accessibility audit" : null) ?? (ticketChat ? `Ticket chat: ${ticketChat.repo.name}` : null) ?? (exceptions ? `Change exceptions of ${exceptions.repo}, ${exceptions.period}` : null) ?? (access ? `Access review of ${access.org}, ${access.period}` : null) ?? (breach ? `Incident: ${breach.title}` : null) ?? (capacity ? `Capacity of ${capacity.week}` : null) ?? (status ? `Status of ${status.week}` : null) ?? (postmortem ? `Postmortem: ${postmortem.incident.title}` : null) ?? (questionnaire ? `Questionnaire for ${questionnaire.repo}` : null) ?? (vulns ? `Vulnerability alert of ${vulns.repo}` : null) ?? (release ? `Release notes of ${release.repo} ${release.tag}` : null) ?? issue?.title ?? dedup?.title ?? size?.title ?? split?.origin.title ?? plan?.brief.split("\n")[0] ?? (check ? checkTitle(check) : evidence ? evidenceTitle(evidence) : ship ? shipTitle(ship) : "Chat triage"), description: issue?.description ?? "", criteria: [], repoPath: "", branch: "", source: null },
+    task: { id: pack.replace(/_/g, "-"), title: (ticket ? `${ticket.key}: ${ticket.title}` : null) ?? (prLink ? prLink.pr.title : null) ?? (propose ? `Facts of ${propose.repo}` : null) ?? (foreman ? "Foreman" : null) ?? (design ? "Design spec" : null) ?? (a11y ? "Accessibility audit" : null) ?? (ticketChat ? `Ticket chat: ${ticketChat.repo.name}` : null) ?? (exceptions ? `Change exceptions of ${exceptions.repo}, ${exceptions.period}` : null) ?? (access ? `Access review of ${access.org}, ${access.period}` : null) ?? (breach ? `Incident: ${breach.title}` : null) ?? (capacity ? `Capacity of ${capacity.week}` : null) ?? (status ? `Status of ${status.week}` : null) ?? (postmortem ? `Postmortem: ${postmortem.incident.title}` : null) ?? (questionnaire ? `Questionnaire for ${questionnaire.repo}` : null) ?? (vulns ? `Vulnerability alert of ${vulns.repo}` : null) ?? (release ? `Release notes of ${release.repo} ${release.tag}` : null) ?? issue?.title ?? dedup?.title ?? size?.title ?? split?.origin.title ?? plan?.brief.split("\n")[0] ?? (check ? checkTitle(check) : evidence ? evidenceTitle(evidence) : ship ? shipTitle(ship) : "Context pack"), description: issue?.description ?? "", criteria: [], repoPath: "", branch: "", source: null },
     plan: null,
     bridge: [],
     decisions: [],
     priorFindings: [],
-    context: { projectContext: null, ...(issue ? { issue } : {}), ...(chat ? { chat } : {}), ...(foreman ? { foreman } : {}), ...(design ? { design } : {}), ...(a11y ? { a11y } : {}), ...(a11yTargets.length ? { qaTargets: a11yTargets } : {}), ...(ticketChat ? { ticketChat } : {}), ...(exceptions ? { exceptions } : {}), ...(access ? { access } : {}), ...(breach ? { breach } : {}), ...(capacity ? { capacity } : {}), ...(status ? { status } : {}), ...(postmortem ? { postmortem } : {}), ...(questionnaire ? { questionnaire } : {}), ...(vulns ? { vulns } : {}), ...(release ? { release } : {}), ...(plan ? { plan } : {}), ...(check ? { check } : {}), ...(evidence ? { evidence } : {}), ...(ship ? { ship } : {}), ...(dedup ? { dedup } : {}), ...(size ? { size } : {}), ...(split ? { split } : {}), ...(ticket ? { ticket } : {}), ...(conversation ? { conversation } : {}), ...(prLink ? { prLink } : {}), ...(propose ? { propose } : {}) },
+    context: { projectContext: null, ...(issue ? { issue } : {}), ...(foreman ? { foreman } : {}), ...(design ? { design } : {}), ...(a11y ? { a11y } : {}), ...(a11yTargets.length ? { qaTargets: a11yTargets } : {}), ...(ticketChat ? { ticketChat } : {}), ...(exceptions ? { exceptions } : {}), ...(access ? { access } : {}), ...(breach ? { breach } : {}), ...(capacity ? { capacity } : {}), ...(status ? { status } : {}), ...(postmortem ? { postmortem } : {}), ...(questionnaire ? { questionnaire } : {}), ...(vulns ? { vulns } : {}), ...(release ? { release } : {}), ...(plan ? { plan } : {}), ...(check ? { check } : {}), ...(evidence ? { evidence } : {}), ...(ship ? { ship } : {}), ...(dedup ? { dedup } : {}), ...(size ? { size } : {}), ...(split ? { split } : {}), ...(ticket ? { ticket } : {}), ...(prLink ? { prLink } : {}), ...(propose ? { propose } : {}) },
     limits: { maxTurns, timeoutMs },
     env: { LUNA_FACTORY: "1" },
   };

@@ -2,7 +2,7 @@
 // look like a topic. Open cards and those closed or archived in the last 90 days, matched on the title by shared words;
 // the answer is ids, titles and states, at most ten, never a summary or a description, never a card of another repository
 // and never a card from another source: the agent reads untrusted text and may fetch URLs, so a GitHub-sourced card must not
-// learn what a private Jira ticket or Slack thread says. A card typed in the TUI has no source and sees all: it is the operator's own. Pure.
+// learn what a private Jira ticket says. A card typed in the TUI has no source and sees all: it is the operator's own. Pure.
 import { tokens } from "@domain/graph/graph-locate.ts";
 
 export interface CardHit {
@@ -17,7 +17,7 @@ interface SearchableCard {
   state: string;
   repoPath: string | null;
   stateSince: Date | null;
-  /** Where the card came from (`github`, `jira`, `slack`, `notch`...); null for a card typed in the TUI. */
+  /** Where the card came from (`github`, `jira`...); null for a card typed in the TUI. */
   source: { kind: string } | null;
   /** The Jira issue the card is linked to; a card with no source and a link is Jira's. */
   jira?: unknown | null;

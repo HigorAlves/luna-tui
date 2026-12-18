@@ -4,7 +4,7 @@
 import type { DdIncident, DdMonitorGroup } from "./datadog-types.ts";
 import type { SentryIssue } from "./sentry-types.ts";
 
-export type IncidentSource = "datadog" | "sentry" | "slack" | "jira";
+export type IncidentSource = "datadog" | "sentry" | "jira";
 export type IncidentSeverity = "critical" | "high" | "medium" | "low" | "unknown";
 
 export interface IncidentSignal {
