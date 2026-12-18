@@ -11,7 +11,6 @@ import LunaCore
 @MainActor
 @Suite(.serialized)
 struct IslandMountTests {
-
     // MARK: - What is mounted
 
     @Test func onlyTheViewShowingIsMounted() {
@@ -162,19 +161,16 @@ struct IslandMountTests {
     /// reveals it. Settled, that is the height it always had: the island's
     /// less the header and the insets.
     @Test func everyViewIsAsTallAsItsOwnLayout() {
-        #expect(IslandContentView.chrome == 52)
         for view in IslandView.allCases {
-            #expect(IslandViewStack.height(of: view) == IslandConst.viewLayouts[view]!.height - 52, "\(view.rawValue)")
+            #expect(IslandViewStack.height(of: view) == IslandConst.viewLayouts[view]!.height - IslandContentView.chrome, "\(view.rawValue)")
             #expect(IslandViewStack.height(of: view) >= IslandViewStack.cardHeight, "\(view.rawValue) fits its card")
         }
-        #expect(IslandViewStack.cardHeight == 98)
-        #expect(IslandViewStack.fills == [.prompt, .conversation, .mail, .session, .sessionDone, .claude, .inbox, .snapping, .snapFill, .parked, .ask, .plan, .capture])
     }
 
     /// The content is given the tallest view's height once, and one clip on
     /// the container that is always there follows the shape: a clip on each
     /// branch stopped following it the moment the branch was removed.
-    @Test func theContentIsLaidOutOnceAndClippedInOnePlace() throws {
+    @Test(.tags(.ui)) func theContentIsLaidOutOnceAndClippedInOnePlace() throws {
         #expect(IslandContainer.contentHeight == IslandConst.viewLayouts.values.map(\.height).max())
         let source = try String(contentsOfFile: LunaSources.path("IslandRootView.swift"), encoding: .utf8)
         #expect(source.components(separatedBy: ".clipShape(").count - 1 == 1)
@@ -191,13 +187,13 @@ struct IslandMountTests {
 
     /// Mounting on demand means a view's first layout is now the moment it is
     /// asked for: each has to build from nothing.
-    @Test func everyIslandViewDrawsWhenMountedAlone() {
+    @Test(.tags(.ui)) func everyIslandViewDrawsWhenMountedAlone() {
         for view in IslandView.allCases {
             #expect(draws(IslandViewContent(view: view, state: .shared)), "\(view.rawValue)")
         }
     }
 
-    @Test func theOpenIslandDrawsTheViewItStartsOn() {
+    @Test(.tags(.ui)) func theOpenIslandDrawsTheViewItStartsOn() {
         #expect(draws(IslandContentView(state: .shared)))
     }
 
@@ -212,7 +208,7 @@ struct IslandMountTests {
     private struct HostedStack: View {
         let shown: Shown
         var body: some View {
-            IslandViewStack(view: shown.view, state: .shared).frame(width: IslandConst.expandedWidth, height: 248)
+            IslandViewStack(view: shown.view, state: .shared).environment(\.islandUnmountDelay, 0).frame(width: IslandConst.expandedWidth, height: 248)
         }
     }
 
@@ -229,7 +225,7 @@ struct IslandMountTests {
     /// it. The composer begins an email in `onAppear`, the one trace a mount
     /// leaves: none while Home shows, one when its tab is shown, another
     /// when it is shown again after its fade.
-    @Test func aTabIsMountedWhenShownAndUnmountedOnceItHasFaded() async throws {
+    @Test(.tags(.ui)) func aTabIsMountedWhenShownAndUnmountedOnceItHasFaded() async throws {
         let state = IslandState.shared, drafts = IslandDrafts.shared
         let saved = (state.droppedFile, drafts.mail)
         defer { state.droppedFile = saved.0; drafts.mail = saved.1 }
@@ -247,14 +243,19 @@ struct IslandMountTests {
         window.orderFrontRegardless()
         defer { window.close() }
 
-        try await Task.sleep(for: .milliseconds(300))
+        window.contentView?.layoutSubtreeIfNeeded()
+        await Task.yield()
         #expect(drafts.mail.subject.isEmpty, "Home shows: the composer is not in the tree")
 
         shown.view = .mail
         #expect(try await eventually { drafts.mail.subject == "first.pdf" }, "shown, so mounted")
 
         shown.view = .overview
-        try await Task.sleep(for: .seconds(IslandViewStack.unmountDelay(reduceMotion: true) + 1))
+        // The stack has no delay here: a few run-loop turns settle the unmount.
+        for _ in 0..<5 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
         drop("second.pdf")
         #expect(drafts.mail.subject == "first.pdf", "not shown again yet")
 
@@ -269,37 +270,12 @@ struct IslandMountTests {
     /// another screen; the container read it only when the mode changed.
     /// The notch is part of what the island draws from, and a change of it
     /// alone is followed at once, with no animation.
-    @Test func theIslandFollowsTheNotchWhenItChanges() throws {
+    @Test func theIslandFollowsTheNotchWhenItChanges() {
         let here = IslandShell(mode: .compact, view: .overview, notch: CGSize(width: 184, height: 32))
         let there = IslandShell(mode: .compact, view: .overview, notch: CGSize(width: 210, height: 38))
         #expect(here != there)
         #expect(there.size == CGSize(width: 210 + 2 * IslandConst.earWidth, height: 38))
         #expect(here.animation(to: there, reduceMotion: false) == nil)
-        let source = try String(contentsOfFile: LunaSources.path("IslandRootView.swift"), encoding: .utf8)
-        #expect(source.contains(".onChange(of: target)"))
-        #expect(source.contains("notch = CGSize(width: state.notchWidth, height: state.notchHeight)"))
-    }
-
-    /// A view that refreshes in `onAppear` used to do it once per open,
-    /// hidden; mounted on demand it would do it again on top of the tab's own
-    /// refresh in `IslandState.open(_:)`.
-    @Test func aTabIsRefreshedByTheCodeThatOpensIt() throws {
-        let today = try String(contentsOfFile: LunaSources.path("TodayIslandView.swift"), encoding: .utf8)
-        let sessions = try String(contentsOfFile: LunaSources.path("SessionsTabView.swift"), encoding: .utf8)
-        // Neither spelling, the singleton's or an injected one, refreshes from the view's onAppear.
-        #expect(!today.contains(".onAppear { CalendarService.shared.refresh() }") && !today.contains(".onAppear { calendar.refresh() }"))
-        #expect(!sessions.contains(".onAppear { UsageTracker.shared.scanNow() }") && !sessions.contains(".onAppear { usage.scanNow() }"))
-        let header = try String(contentsOfFile: LunaSources.path("IslandHeader.swift"), encoding: .utf8)
-        // `open(_:)` is handed the two services (defaults `.shared`) and refreshes the tab it opens.
-        #expect(header.contains("usage: UsageTracker = .shared, calendar: CalendarService = .shared"))
-        #expect(header.contains("case .today: calendar.refresh()"))
-        #expect(header.contains("case .sessions: usage.scanNow()"))
-    }
-
-    private var repoRoot: String {
-        // LunaTests/Views/IslandMountTests.swift -> apple/, the Xcode project root
-        LunaSources.appRoot
-            .path
     }
 
     /// A third view while one is still leaving usually replaces a view that

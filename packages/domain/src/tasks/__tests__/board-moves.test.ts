@@ -4,10 +4,6 @@ import { describe, expect, it } from "vitest";
 import { type BoardFacts, type MoveCommand, actionsOf, moveOf, movesOf } from "../board-moves.ts";
 import { NO_RETRIES, TransitionError, transition } from "../transition.ts";
 
-// The three tests that walk every state, route and column take up to a second alone; under a loaded, parallel suite
-// they can pass vitest's 5 s default, so they get room of their own.
-const EXHAUSTIVE_MS = 20_000;
-
 const facts = (state: TaskState, over: Partial<BoardFacts> = {}): BoardFacts => ({ state, route: "feature", resumeTo: null, queued: false, handoffPending: false, session: null, gate: null, worktree: false, branch: false, merged: false, ...over });
 const gate = (state: TaskState, requested: Record<string, unknown> = {}) => ({ id: "g1", state, requested });
 const legal = (f: BoardFacts): Column[] => movesOf(f).filter((m) => m.allowed).map((m) => m.to);
@@ -32,6 +28,10 @@ function* everyCard(): Generator<BoardFacts> {
           }
 }
 
+// Built once: each of the three walks below reads every card.
+const CARDS = [...everyCard()];
+const labelOf = (f: BoardFacts) => `${f.state}/${f.route}/${JSON.stringify(f.gate?.requested ?? null)}/${f.resumeTo}/${f.queued ? "queued" : "free"}`;
+
 /** A draft's moves, by route: the start where the route enters (when that is past Intake), and the cancel. */
 const DRAFT_MOVES: Record<TaskRoute, Partial<Record<Column, MoveCommand>>> = {
   feature: { Triage: { kind: "start" }, Done: { kind: "cancel" } },
@@ -44,30 +44,37 @@ const DRAFT_MOVES: Record<TaskRoute, Partial<Record<Column, MoveCommand>>> = {
 
 describe("a move on the board", () => {
   it("names every column once, and is allowed exactly when it gives no reason", () => {
-    for (const f of everyCard()) {
+    // The walk collects its failures: one expect per card costs seconds over this many cards.
+    const problems: string[] = [];
+    for (const f of CARDS) {
+      const at = labelOf(f);
       const moves = movesOf(f);
-      expect(moves.map((m) => m.to)).toEqual([...COLUMNS]);
+      if (moves.map((m) => m.to).join() !== [...COLUMNS].join()) problems.push(`${at}: columns are ${moves.map((m) => m.to).join()}`);
       for (const m of moves) {
-        expect(m.allowed).toBe(m.reason === null);
-        expect(m.allowed).toBe(m.command !== null);
-        if (!m.allowed) expect(m.reason!.length).toBeGreaterThan(5);
+        if (m.allowed !== (m.reason === null)) problems.push(`${at} → ${m.to}: allowed ${m.allowed} with reason ${m.reason}`);
+        if (m.allowed !== (m.command !== null)) problems.push(`${at} → ${m.to}: allowed ${m.allowed} with command ${JSON.stringify(m.command)}`);
+        if (!m.allowed && !(m.reason!.length > 5)) problems.push(`${at} → ${m.to}: reason too short`);
       }
-      for (const a of actionsOf(f)) expect(a.allowed).toBe(a.reason === null);
+      for (const a of actionsOf(f)) if (a.allowed !== (a.reason === null)) problems.push(`${at} action ${a.id}: allowed ${a.allowed} with reason ${a.reason}`);
     }
-  }, EXHAUSTIVE_MS);
+    expect(problems).toEqual([]);
+  });
 
   it("moves only a draft that waits for no slot: every state × route × column, with any gate", () => {
-    for (const f of everyCard()) {
+    const problems: string[] = [];
+    for (const f of CARDS) {
       const expected = f.state === "draft" && !f.queued ? DRAFT_MOVES[f.route] : {};
       for (const to of COLUMNS) {
         const move = moveOf(f, to);
         const want = expected[to];
-        const at = `${f.state}/${f.route}/${JSON.stringify(f.gate?.requested ?? null)}/${f.resumeTo}/${f.queued ? "queued" : "free"} → ${to}`;
-        expect(move.command, at).toEqual(want ?? null);
-        expect(move.confirm, at).toBe(want?.kind === "cancel" ? CANCEL : null);
+        const at = `${labelOf(f)} → ${to}`;
+        if (JSON.stringify(move.command) !== JSON.stringify(want ?? null)) problems.push(`${at}: command ${JSON.stringify(move.command)}`);
+        const confirm = want?.kind === "cancel" ? CANCEL : null;
+        if (move.confirm !== confirm) problems.push(`${at}: confirm ${JSON.stringify(move.confirm)}`);
       }
     }
-  }, EXHAUSTIVE_MS);
+    expect(problems).toEqual([]);
+  });
 
   it("starts a feature draft in Triage, and cancels any draft in Done after its sentence", () => {
     expect(legal(facts("draft"))).toEqual(["Triage", "Done"]);
@@ -166,8 +173,10 @@ describe("what a drag no longer does, a ticket's action does", () => {
   });
 
   it("asks for a note only of a send-back, and only when it is allowed", () => {
-    for (const f of everyCard()) for (const a of actionsOf(f)) expect(a.needsReason, `${f.state}/${a.id}`).toBe(a.allowed && a.id === "request_changes");
-  }, EXHAUSTIVE_MS);
+    const problems: string[] = [];
+    for (const f of CARDS) for (const a of actionsOf(f)) if (a.needsReason !== (a.allowed && a.id === "request_changes")) problems.push(`${labelOf(f)}/${a.id}: needsReason ${a.needsReason}`);
+    expect(problems).toEqual([]);
+  });
 });
 
 describe("a ticket's actions", () => {
@@ -221,5 +230,22 @@ describe("a ticket's actions", () => {
   it("says what an approve at the ticket's spent ceiling grants, and nothing at another escalation", () => {
     expect(action(facts("escalated", { resumeTo: "triage", gate: gate("escalated", { taskCeiling: { spentUsd: 2, ceilingUsd: 2 } }) }), "approve").confirm).toContain("ceiling");
     expect(action(facts("escalated", { resumeTo: "triage", gate: gate("escalated") }), "approve").confirm).toBeNull();
+  });
+});
+
+describe("the confirmation of a refused action", () => {
+  it("is null: only an action that can run asks the person to confirm", () => {
+    // Reject is refused with no gate open, and it would ask to archive the ticket if it could run.
+    const refused = action(facts("awaiting_approval"), "reject");
+    expect(refused.allowed).toBe(false);
+    expect(refused.confirm).toBeNull();
+    // The same action, allowed on a plan's gate, asks.
+    expect(action(facts("awaiting_approval", { gate: gate("awaiting_approval") }), "reject")).toMatchObject({ allowed: true, confirm: "This archives the ticket." });
+  });
+
+  it("is null for an action refused because a session holds the ticket", () => {
+    const ended = action(facts("in_session", { session: { stage: "Build" } }), "archive");
+    expect(ended.allowed).toBe(false);
+    expect(ended.confirm).toBeNull();
   });
 });

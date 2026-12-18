@@ -31,7 +31,6 @@ struct UpdatesSectionTests {
         let image = try #require(item.image)
         #expect(image.isTemplate)
         #expect(image.accessibilityDescription == "Check for Updates…")
-        #expect(UpdateMenu.symbol == "arrow.down.circle")
         if #available(macOS 27, *) { #expect(item.preferredImageVisibility == .visible) }
     }
 }

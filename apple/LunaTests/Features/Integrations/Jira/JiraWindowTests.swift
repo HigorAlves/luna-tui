@@ -24,8 +24,9 @@ struct JiraWindowTests {
     // MARK: The mode
 
     @Test func jiraIsOneOfTheSwitchsModes() {
-        #expect(AgentsView.modes(gitBadge: 3).map(\.mode.name) == ["Board", "Inbox", "Sessions", "Git", "Jira", "Harness"])
-        #expect(AgentsView.modes(gitBadge: 3).first { $0.mode == .jira }?.badge == nil)
+        let jira = AgentsView.modes(gitBadge: 3).first { $0.mode == .jira }
+        #expect(jira != nil, "Jira is one of the modes")
+        #expect(jira?.badge == nil)
     }
 
     @Test func theWindowOpensOnJiraWhenItWasAskedLast() {

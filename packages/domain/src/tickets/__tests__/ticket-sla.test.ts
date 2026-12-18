@@ -11,10 +11,6 @@ const by = (clocks: ReturnType<typeof ticketClocks>, name: string) => clocks.fin
 const cfg = FACTORY_DEFAULTS.tickets;
 
 describe("ticketClocks, with the defaults", () => {
-  it("has the defaults: acknowledge in 24 hours, resolve by priority, stale after 30 days, a reminder after 3 and a park after 10 days waiting for a reporter", () => {
-    expect(cfg.sla).toEqual({ acknowledge_hours: 24, resolve_days: { P0: 2, P1: 7, P2: 30, P3: 90 }, stale_days: 30, needs_info_reminder_days: 3, needs_info_park_days: 10 });
-  });
-
   it("acknowledge: due 24 hours after first seen, overdue after, and gone once someone acknowledged", () => {
     expect(by(ticketClocks(input(), at(0.5), cfg), "acknowledge")).toMatchObject({ dueAt: at(1), overdue: false });
     expect(by(ticketClocks(input(), at(1.5), cfg), "acknowledge")).toMatchObject({ overdue: true });

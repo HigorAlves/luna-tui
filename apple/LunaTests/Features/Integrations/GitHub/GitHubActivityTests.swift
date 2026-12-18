@@ -140,19 +140,11 @@ struct GitHubEventTests {
     }
 }
 
-/// The login shell's tagged lines survive a banner.
-struct LoginShellTests {
-    @Test func taggedLinesSurviveABanner() {
-        let out = "Welcome!\n\nLUNA_PATH=/opt/homebrew/bin:/usr/bin\nLUNA_GH=/opt/homebrew/bin/gh\n"
-        #expect(LoginShell.tagged(out) == ["LUNA_PATH": "/opt/homebrew/bin:/usr/bin", "LUNA_GH": "/opt/homebrew/bin/gh"])
-    }
-}
-
 /// Once the machine works out the inbox its pull requests are said from its notices: GitHub's own line stays silent, and Home's digest still hears it.
 @MainActor
 struct GitHubActivityGuardTests {
     @Test func theMachinesPullRequestsAreSaidOnce() {
-        #expect(!ChatSay.saysOwn(byMachine: true), "the machine's notices say it")
+        #expect(!ChatSay.saysOwn(byMachine: true, machine: InboxMachine()), "the machine's notices say it")
         #expect(!ChatSay.saysOwn(byMachine: true, noNotices: false), "what the machine read is its notices'")
         #expect(ChatSay.saysOwn(byMachine: false, noNotices: false), "what Luna read is Luna's")
         #expect(ChatSay.saysOwn(byMachine: true, noNotices: true), "nobody else says it")

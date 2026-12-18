@@ -133,7 +133,7 @@ struct CodexHookTests {
 
     private func reset() { IslandState.shared.tasks.removeAll { $0.id.hasPrefix("claude_") } }
 
-    @Test func codexTerminalEventsAreCodexSessions() {
+    @Test(.tags(.ui)) func codexTerminalEventsAreCodexSessions() {
         reset()
         let payload: [String: Any] = ["hook_event_name": "UserPromptSubmit", "session_id": "cx-1", "cwd": "/w/release",
                                       "prompt": "run the dry run", "agent": CodexHooks.agent]
@@ -171,8 +171,7 @@ struct CodexHookTests {
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let bundled = root.appendingPathComponent("luna-codex-hook.js")
         try Data("// bridge".utf8).write(to: bundled)
-        let defaults = UserDefaults(suiteName: "codex-install-\(UUID().uuidString)")!
-        return (CodexHookInstaller(codexHome: home, supportDir: support, bundledScript: bundled, defaults: defaults), root)
+        return (CodexHookInstaller(codexHome: home, supportDir: support, bundledScript: bundled, defaults: MemoryDefaults()), root)
     }
 
     @Test func installThenRemoveLeavesNothingOfLunas() throws {

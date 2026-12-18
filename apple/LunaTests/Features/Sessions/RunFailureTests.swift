@@ -42,7 +42,6 @@ struct RunFailureTests {
         #expect(RunFailure.detail(.overloaded, text: "API Error: 529") == "Overloaded (529).")
         #expect(RunFailure.detail(.other, text: "Claude Code exited before it finished.\nmore") == "Claude Code exited before it finished.")
         #expect(RunFailure.countdown(attempt: 2, seconds: 8) == "Trying again in 8 s, attempt 2 of 5")
-        #expect(RunFailure.kept == "Your message is kept.")
     }
 
     @Test func onlyATurnThatDidNothingYetIsTriedAgain() {

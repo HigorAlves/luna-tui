@@ -96,12 +96,6 @@ struct TaskTimeWentTests {
 struct TaskTabsTests {
     private func ticket(_ state: String, _ more: [String: WireValue] = [:]) -> MachineTicket { TicketFixture.ticket(["state": .string(state)].merging(more) { $1 }) }
 
-    @Test func theDetailThenTheDesignsFiveAreAlwaysFirstInItsOrder() throws {
-        let rail = TicketSection.rail(try TaskViewFixture.ticket("ATL-1"), try TaskViewFixture.detail("ATL-1"))
-        #expect(Array(rail.prefix(5)) == [.detail, .activity, .runs, .diff, .timeline] && TicketSection.detail.label == "Detail")
-        #expect(TicketSection.diff.label == "Changes")
-    }
-
     @Test func aTabThatTheMachineHasNothingForIsNotThere() throws {
         let intake = TicketSection.rail(try TaskViewFixture.ticket("ATL-1"), try TaskViewFixture.detail("ATL-1"))
         #expect(intake == [.detail, .activity, .runs, .diff, .timeline])

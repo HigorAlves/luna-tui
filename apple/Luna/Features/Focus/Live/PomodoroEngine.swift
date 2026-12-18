@@ -505,7 +505,9 @@ final class PomodoroEngine {
 
     private func recordIfFocus(seconds: TimeInterval) {
         guard phase.isFocus, seconds >= 1 else { return }
-        if let history { history.record(minutes: seconds / 60) } else { unsaved.record(minutes: seconds / 60) }
+        // On the engine's own clock, so a given clock decides the day the minutes land on.
+        let day = FocusStore.dayString(from: now())
+        if let history { history.record(minutes: seconds / 60, on: day, at: now()) } else { unsaved.record(minutes: seconds / 60, on: day) }
         onFocusRecorded?(seconds, taskId)
     }
 

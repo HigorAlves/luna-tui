@@ -19,7 +19,7 @@ private final class Fired: @unchecked Sendable {
 /// what a reply streaming at 30 Hz redraws — the one view showing it, never
 /// the list, the board's facts or another session's view.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct NotchSessionsLiveTests {
     private func task(_ sid: String, _ state: BotState = .working) -> AgentTask {
         var t = AgentTask(id: "claude_\(sid)", name: sid, color: "#fff", state: state, steps: ["Edit a.swift"], source: .claudeCode)

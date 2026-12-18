@@ -1104,44 +1104,42 @@ describe("a review is one piece of work", () => {
 describe("the watch's stops follow the escalation contract", () => {
   const detailOf = (stopped: { detail?: Record<string, unknown> }) => stopped.detail as { reason: string; options: string[]; fault?: string; failing?: string };
 
-  it("a plan found wrong is a person's: no suggestion, whose fault, a reason with the reviewer's quote", async () => {
+  it("a plan found wrong is a person's, sent back to the planner: no suggestion, whose fault, a reason with the reviewer's quote, and the thread carried whole for the planner's evidence", async () => {
     const world = loopWorld({ choices: { comment_intent: "change_request", fix_scope: "re_plan" } });
     const { run } = review(world);
-    const d = detailOf(await run());
-    expect(d).toMatchObject({ fault: "change", options: [], reason: expect.stringContaining("please rename x") });
-    expect(d.reason).not.toMatch(/[\r\n]/);
+    const result = await run();
+    expect(result).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong", fault: "change", options: [], reason: expect.stringContaining("please rename x"), thread: expect.stringContaining("bo: please rename x") } });
+    expect(detailOf(result).reason).not.toMatch(/[\r\n]/);
   });
 
-  it("a disagreement is a person's: no suggestion, with the quote", async () => {
+  it("a disagreement is a person's: no suggestion, with the reviewer's quote of the thread", async () => {
     const world = loopWorld({ choices: { comment_intent: "disagreement" } });
     const { run } = review(world);
-    expect(detailOf(await run())).toMatchObject({ options: [], fault: "unknown", reason: expect.stringContaining("please rename x") });
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { options: [], fault: "unknown", reason: expect.stringContaining('a reviewer disagrees: src/export.ts:12: bo: "please rename x"') } });
   });
 
-  it("a poison item that threw is the harness's, marked seen once", async () => {
+  it("a poison item that threw is the harness's, escalated once and marked seen, and the error's text is redacted from the reason", async () => {
     const world = loopWorld();
-    const { run } = review(world, { prThreads: async () => { throw new Error("boom"); } });
-    expect(detailOf(await run())).toMatchObject({ fault: "harness", reason: expect.stringContaining("could not be handled") });
+    const { run } = review(world, { prThreads: async () => { throw new Error(`boom <!channel> ${TOKEN}`); } });
+    const result = await run();
+    expect(result).toMatchObject({ outcome: "escalated", detail: { fault: "harness", reason: expect.stringContaining("a review event could not be handled") } });
+    expect(detailOf(result).reason).not.toMatch(/<!channel>|ghp_/);
+    expect((await loadCursor(stateDir, "t1"))!.seen).toEqual(["review_comment:1"]);
   });
 
-  it("a fix whose checks failed says whose problem it is and the failing line", async () => {
+  it("a fix whose checks failed says whose problem it is and the failing line, resets, and pushes and posts nothing", async () => {
     const world = loopWorld({ choices: { comment_intent: "change_request" }, checks: { outcome: "fail", detail: { error: "lint: 2 errors in src/export.ts" } } });
-    const { run } = review(world);
-    expect(detailOf(await run())).toMatchObject({ fault: "change", failing: expect.stringContaining("lint: 2 errors") });
+    const { run, github } = review(world);
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { fault: "change", failing: expect.stringContaining("lint: 2 errors"), reason: expect.stringContaining("checks failed after the fix") } });
+    expect(world.git.filter((a) => a[0] === "reset").map((a) => a[3])).toEqual([world.NEW, HEAD]);
+    expect(world.pushes()).toEqual([]);
+    expect(calls(github, "replyToThread")).toEqual([]);
   });
 
   it("a PR that moved under a fix suggests running the watch again", async () => {
     const world = loopWorld({ choices: { comment_intent: "change_request" } });
     const { run } = review(world, { prHeadSha: async () => "d".repeat(40) });
     expect(detailOf(await run())).toMatchObject({ fault: "change", options: [expect.stringContaining("run the watch again")] });
-  });
-
-  it("an ordinary Ship stop never gets the machine's own answer: the readiness stop and the merge stay a person's", async () => {
-    const { STOPS, stopKindOf } = await import("@hardness/domain/pipeline");
-    const stop = (extra: Record<string, unknown>) => stopKindOf({ reason: "a stop", resumeTo: "awaiting_ship", route: "feature", requested: { options: ["x"], ...extra } });
-    expect(STOPS[stop({})].auto).toBeNull();
-    expect(STOPS[stop({ gate: "ship_approval" })].auto).toBeNull();
-    expect(STOPS[stopKindOf({ reason: "ship failed", resumeTo: "shipping", route: "feature", requested: { unsureDecision: true } })].auto).toBeNull();
   });
 });
 
@@ -1352,15 +1350,6 @@ describe("the review loop: fixes", () => {
     expect(verifying![2]).toEqual({ baseCommit: HEAD, fixDelta: { base: HEAD, request: expect.any(String) } });
   });
 
-  it("resets and asks a person when the checks fail after the fix: nothing is pushed or posted", async () => {
-    const world = loopWorld({ choices: { comment_intent: "change_request" }, checks: { outcome: "fail", detail: { error: "`pnpm test` failed" } } });
-    const { run, github } = review(world);
-    expect(await run()).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("checks failed after the fix") } });
-    expect(world.git.filter((a) => a[0] === "reset").map((a) => a[3])).toEqual([world.NEW, HEAD]);
-    expect(world.pushes()).toEqual([]);
-    expect(calls(github, "replyToThread")).toEqual([]);
-  });
-
   it("asks a person about a third round trip on one thread, before any model is asked about it", async () => {
     const world = loopWorld({ choices: { comment_intent: "change_request" } });
     const thread = threadOf({ comments: [{ author: "bo", body: "please rename x", at: ACTIVITY_AT }, { author: "me", body: "Done.", at: "t" }, { author: "bo", body: "again", at: "t2" }, { author: "me", body: "Done again.", at: "t3" }] });
@@ -1377,18 +1366,6 @@ describe("the review loop: fixes", () => {
     const { run } = review(world);
     expect(await run()).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("3 fix rounds are spent"), fault: "change", options: [expect.stringContaining("raise ship.max_fix_rounds in luna.yaml")] } });
     expect(world.runPack.mock.calls.map((c) => c[0])).not.toContain("addressing");
-  });
-
-  it("asks a person on a disagreement, quoting the thread", async () => {
-    const world = loopWorld({ choices: { comment_intent: "disagreement" } });
-    const { run } = review(world);
-    expect(await run()).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining('a reviewer disagrees: src/export.ts:12: bo: "please rename x"') } });
-  });
-
-  it("sends a change that needs a new plan back to the planner, with the thread quoted and carried whole for the planner's evidence", async () => {
-    const world = loopWorld({ choices: { comment_intent: "change_request", fix_scope: "re_plan" } });
-    const { run } = review(world);
-    expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong", reason: expect.stringContaining("please rename x"), thread: expect.stringContaining("bo: please rename x") } });
   });
 });
 
@@ -1779,15 +1756,6 @@ describe("the review loop: what the security pass found", () => {
     expect(world.runPack.mock.calls.map((c) => c[0])).toContain("pr_reply");
   });
 
-  it("escalates once when handling an item throws, and does not handle it again", async () => {
-    const world = loopWorld();
-    const { run } = review(world, { prThreads: async () => { throw new Error(`boom <!channel> ${TOKEN}`); } });
-    const result = await run();
-    expect(result).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("a review event could not be handled") } });
-    expect(String((result.detail as { reason: string }).reason)).not.toMatch(/<!channel>|ghp_/);
-    expect((await loadCursor(stateDir, "t1"))!.seen).toEqual(["review_comment:1"]);
-  });
-
   it("leaves the item unread when handling it threw a failure that is not about it (GitHub failed for a moment), and reads it when the card goes on", async () => {
     const world = loopWorld({ choices: { comment_intent: "change_request" } });
     let threads = 0;
@@ -1924,14 +1892,6 @@ describe("the read step, fix_scope for every change, and the fix guard", () => {
     const { run } = review(world);
     await run();
     expect((world.decide.mock.calls.find((c) => c[0] === "comment_intent")![1] as { comment: object }).comment).not.toHaveProperty("reading");
-  });
-
-  it("posts the read's own reply for a question: pr_reply runs once", async () => {
-    const world = loopWorld();
-    const { run, github } = review(world);
-    await run();
-    expect(world.runPack.mock.calls.filter((c) => c[0] === "pr_reply")).toHaveLength(1);
-    expect(calls(github, "replyToThread")).toEqual([["replyToThread", "o/a", "T1", "See scenario 1."]]);
   });
 
   it("sends a nit through fix_scope like any change (a nit needing a new plan is a re-plan)", async () => {

@@ -7,6 +7,7 @@ import LunaDesign
 
 /// What every buddy must do.
 @MainActor
+@Suite(.tags(.heavy))
 struct BuddyPortTests {
 
     nonisolated static let ported: [BuddyID] = BuddyID.allCases

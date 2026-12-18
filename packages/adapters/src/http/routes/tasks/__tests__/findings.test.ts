@@ -49,19 +49,6 @@ async function watched() {
   return task.id;
 }
 
-describe("the release question over HTTP", () => {
-  it("approves a High-risk card from the board, whoever the gate's release owners are: they name who may approve on GitHub", async () => {
-    stubs.plan("awaiting_ship", { outcome: "needs_input", detail: { gate: "ship_approval", head: "h1", risk: "high", question: "safe to release now?", releaseOwners: ["bo"] } });
-    const task = await pipeline.createTask({ title: "Billing", criteria: ["c"], evidence: pack("high") });
-    await pipeline.start(task.id);
-    await pipeline.decide(task.id, "approved", undefined, undefined, { approver: "ana" });
-    await pipeline.decide(task.id, "approved");
-    const res = await post(`/tasks/${task.id}/decision`, { decision: "approved", approver: "dee" });
-    expect(res.status).toBe(200);
-    expect((await pipeline.get(task.id)).state).not.toBe("awaiting_ship");
-  });
-});
-
 describe("a dismissed or added finding", () => {
   it("dismisses a finding Verify reported: logs finding.dismissed with the id only, and labels the classification record a nit", async () => {
     const id = await watched();

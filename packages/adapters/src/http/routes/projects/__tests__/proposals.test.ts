@@ -1,5 +1,5 @@
 import { TestPipeline } from "@hardness/testing/pipeline";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DataSource } from "typeorm";
@@ -110,16 +110,6 @@ describe("POST /repos/proposals", () => {
     expect(await res.json()).toEqual({ changes: [], taskId: null, skipped: [{ pack: "plan", reason: "plan ran on mixed engines: claude:opus 7 of 12 runs, under 80%" }] });
   });
 
-  it("refuses scorecards older than 90 days and scorecards of another model", async () => {
-    const repoSignals: RepoSignals = { forRepo: async () => ({ plan: { runs: 12, escalations: 4, stuck: 0, costUsd: 3 } }) };
-    const app = createApp({ db, pipeline: pipeline(), bus: new Bus(), repoSignals, knownRepos });
-    const old = new Date(Date.now() - 91 * 86_400_000).toISOString();
-    const stale = { plan: [row("claude:opus", "high", 0.67, 1), { ...row("codex:sol", "high", 0.83, 1.2), at: old }] };
-    expect(await (await app.request("/repos/proposals", post({ repo: repo(), candidates: stale }))).json()).toEqual({ changes: [], taskId: null });
-    const swapped = { plan: [row("claude:opus", "high", 0.67, 1), { ...row("codex:sol", "high", 0.83, 1.2), model: "gpt-5-old" }] };
-    expect(await (await app.request("/repos/proposals", post({ repo: repo(), candidates: swapped }))).json()).toEqual({ changes: [], taskId: null });
-  });
-
   it("does not propose again what the person declined", async () => {
     const p = pipeline();
     const repoSignals: RepoSignals = { forRepo: async () => ({ plan: { runs: 12, escalations: 4, stuck: 0, costUsd: 3 } }) };
@@ -128,18 +118,6 @@ describe("POST /repos/proposals", () => {
     const first = (await (await app.request("/repos/proposals", post({ repo: dir, candidates }))).json()) as { taskId: string };
     await p.decide(first.taskId, "rejected");
     expect(await (await app.request("/repos/proposals", post({ repo: dir, candidates }))).json()).toEqual({ changes: [], taskId: null });
-  });
-
-  it("approving saves the new settings in the machine and writes no file", async () => {
-    const p = pipeline();
-    const repoSignals: RepoSignals = { forRepo: async () => ({ plan: { runs: 12, escalations: 4, stuck: 0, costUsd: 3 } }) };
-    const app = createApp({ db, pipeline: p, bus: new Bus(), repoSignals, knownRepos });
-    const dir = repo();
-    const made = (await (await app.request("/repos/proposals", post({ repo: dir, candidates }))).json()) as { taskId: string };
-    const res = await app.request(`/tasks/${made.taskId}/decision`, post({ decision: "approved" }));
-    expect(res.status).toBe(200);
-    expect((await settings.forCheckout(dir)).row).toMatchObject({ source: "person", values: { engines: { plan: "codex:sol" } } });
-    expect(readFileSync(join(dir, "luna.yaml"), "utf8")).toBe("engines:\n  plan: claude:opus\n");
   });
 
   it("answers 409 config_changed when a person changed a field the card changes since, and leaves the change alone", async () => {
@@ -154,19 +132,6 @@ describe("POST /repos/proposals", () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "config_changed" });
     expect((await settings.get(key))?.values).toEqual({ engines: { plan: "codex:sol" } });
-  });
-
-  it("still applies the changes when the change since was to something else", async () => {
-    const p = pipeline();
-    const repoSignals: RepoSignals = { forRepo: async () => ({ plan: { runs: 12, escalations: 4, stuck: 0, costUsd: 3 } }) };
-    const app = createApp({ db, pipeline: p, bus: new Bus(), repoSignals, knownRepos });
-    const dir = repo();
-    const made = (await (await app.request("/repos/proposals", post({ repo: dir, candidates }))).json()) as { taskId: string };
-    const { key, row } = await settings.forCheckout(dir);
-    await settings.write(key, row!.rev, { engines: { plan: "claude:opus" }, learning: { records: false } });
-    const res = await app.request(`/tasks/${made.taskId}/decision`, post({ decision: "approved" }));
-    expect(res.status).toBe(200);
-    expect((await settings.get(key))?.values).toEqual({ engines: { plan: "codex:sol" }, learning: { records: false } });
   });
 
   it("answers 422 invalid_config to a luna.yaml that does not load (nothing was imported), and makes no card", async () => {

@@ -10,10 +10,11 @@ import LunaDesign
 /// into that child's environment at each later spawn. The agent learns
 /// only given or refused, never the value; reserved names are refused.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.ui))
 struct SessionSecretsTests {
-    private func eventually(_ condition: () -> Bool) async {
+    private func eventually(sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool) async {
         for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+        if !condition() { Issue.record("the condition was still false after about 3 s", sourceLocation: sourceLocation) }
     }
 
     @Test func aNameMustBeAnEnvironmentVariableOfItsOwn() {

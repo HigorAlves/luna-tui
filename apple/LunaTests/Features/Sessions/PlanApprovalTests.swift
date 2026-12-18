@@ -8,6 +8,7 @@ import LunaDesign
 /// Claude's `ExitPlanMode` is a plan waiting on you, not a generic approval:
 /// it carries the plan's Markdown, a deny can carry your review (Claude keeps
 /// planning and rewrites it), and an allow takes the session out of plan mode.
+@Suite(.tags(.process))
 struct PlanApprovalTests {
     static let plan = "# Timeout for paused hooks\n\nA Stop with background tasks pauses the card.\n\n## Steps\n\n1. Add `pauseTimeout`.\n2. Start a timer.\n"
 
@@ -47,9 +48,9 @@ struct PlanApprovalTests {
         let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in let f = FakeTransport(); made.append(f); return f }, held: held)
         let a = try await store.open(kind: .claudeCode, cwd: URL(fileURLWithPath: "/w"), mode: "plan")
         made[0].feed.yield(.started(sessionId: "plan-1"))
-        await Task.yield(); try? await Task.sleep(for: .milliseconds(20))
+        await soon { store.sessions[0].agentSessionId == "plan-1" }
         held.approvedPlans = ["plan-1"]
-        await Task.yield(); try? await Task.sleep(for: .milliseconds(20))
+        await soon { store.sessions[0].mode == "default" }
         #expect(store.sessions[0].mode == "default")
         #expect(made[0].modes == ["default"], "the transport's next run leaves plan mode too")
         #expect(held.approvedPlans.isEmpty, "said once")

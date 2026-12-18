@@ -1,24 +1,15 @@
 import { TestPipeline } from "@hardness/testing/pipeline";
-import { type EconomyConfig, type EconomyStatus, type Metrics, type PackId } from "@hardness/contracts";
-import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { type EconomyConfig, type EconomyStatus, type PackId } from "@hardness/contracts";
+import { describe, expect, it } from "vitest";
 
 import { type Economy, noEconomy } from "@hardness/application/economy";
-import { Pipeline } from "@hardness/application/pipeline";
 import { StubStages } from "@hardness/application/pipeline";
-import { freshTestDatabase } from "@hardness/testing/database";
 import { createApp } from "../../../app.ts";
 import { Bus } from "../../../bus.ts";
 
-let db: DataSource;
-let pipeline: Pipeline;
-beforeAll(async () => {
-  db = await freshTestDatabase();
-  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, maxConcurrentTasks: 2 });
-});
-afterAll(async () => {
-  await db.destroy();
-});
+// No route here reads a table: the data source is never used.
+const db = {} as never;
+const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, maxConcurrentTasks: 2 });
 
 const config = { guard: { envelope_min_samples: 3 } } as EconomyConfig;
 const status = (over: Partial<EconomyStatus> = {}): EconomyStatus => ({ envelopes: {}, guard: [], cost: { exec: 0, overhead: 0, overheadShare: 0, overheadUnpriced: 0 }, ...over });
@@ -138,54 +129,5 @@ describe("the routes without an economy", () => {
     expect((await app.request("/economy?repo=/a/shop")).status).toBe(404);
     expect((await post(app as never, "/economy/import", { repo: "/a/shop" })).status).toBe(404);
     expect((await post(app as never, "/economy/mask/approve", { repo: "/a/shop", pack: "triage" })).status).toBe(404);
-  });
-});
-
-describe("GET /metrics economy", () => {
-  const shown = status({
-    cost: { exec: 900, overhead: 100, overheadShare: 0.1, overheadUnpriced: 2 },
-    guard: [
-      { action: "redirect", calls: 3, at: "t", runId: "r1", pack: "implementing" },
-      { action: "stop", calls: 9, at: "t", runId: "r2", pack: "implementing" },
-      { action: "gate", calls: 1, at: "t", runId: "r3", pack: "implementing" },
-    ],
-    facts: [
-      { id: "a", family: "f", source: "free", state: "active", text: "t", confirmations: 3, contradictions: 0, exercised: 1, fired: 1 },
-      { id: "b", family: "f", source: "free", state: "promoted", text: "t", confirmations: 3, contradictions: 0, exercised: 1, fired: 1 },
-      { id: "c", family: "f", source: "free", state: "candidate", text: "t", confirmations: 1, contradictions: 0, exercised: 0, fired: 0 },
-    ],
-    tools: { triage: { mask: ["web", "agent"], proposal: [] } },
-  });
-
-  it("is the selected repository's economy", async () => {
-    const res = await appOf(spy(shown).port).request("/metrics?repo=/a/shop");
-    const metrics = (await res.json()) as Metrics;
-    expect(metrics.economy).toEqual({ effective: { exec: 900, overhead: 100 }, overheadShare: 0.1, overheadUnpriced: 2, guard: { redirects: 1, stops: 1 }, facts: { active: 1, promoted: 1 }, masked: 2 });
-  });
-
-  it("is the sum over the known repositories when none is selected", async () => {
-    const metrics = (await (await appOf(spy(shown).port).request("/metrics")).json()) as Metrics;
-    expect(metrics.economy).toEqual({ effective: { exec: 1800, overhead: 200 }, overheadShare: 0.1, overheadUnpriced: 4, guard: { redirects: 2, stops: 2 }, facts: { active: 2, promoted: 2 }, masked: 4 });
-  });
-
-  it("leaves the economy out for a repository the machine does not know, and reads nothing for it", async () => {
-    const { calls, port } = spy(shown);
-    const configured: string[] = [];
-    const app = createApp({ db, pipeline, bus: new Bus(), economy: { port, knownRepos: async () => ["/a/shop"], configOf: async (repo) => (configured.push(repo), config) } });
-    const res = await app.request("/metrics?repo=/etc/somewhere");
-    expect(res.status).toBe(200);
-    const metrics = (await res.json()) as Metrics;
-    expect(metrics.economy).toBeUndefined();
-    expect(metrics.budget).toBeDefined();
-    expect(calls).toEqual([]);
-    expect(configured).toEqual([]);
-    expect(((await (await app.request("/metrics?repo=/a/shop")).json()) as Metrics).economy).toBeDefined();
-  });
-
-  it("is absent without an economy, and for the tasks with no repository", async () => {
-    const without = (await (await createApp({ db, pipeline, bus: new Bus() }).request("/metrics")).json()) as Metrics;
-    expect(without.economy).toBeUndefined();
-    const none = (await (await appOf(spy(shown).port).request("/metrics?repo=")).json()) as Metrics;
-    expect(none.economy).toBeUndefined();
   });
 });

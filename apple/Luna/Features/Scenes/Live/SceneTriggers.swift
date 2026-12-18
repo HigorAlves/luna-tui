@@ -69,6 +69,7 @@ final class SceneTriggers {
     var guards: () -> SceneGuards
     var settings: () -> BuddySettings
     var now: () -> Date = { Date() }
+    var calendar: () -> Calendar = { .current }
     var buddy: () -> BuddyID
     /// When the morning hello was last said: kept across launches.
     var lastMorning: () -> Date? = { UserDefaults.standard.object(forKey: "sceneMorningHello") as? Date }
@@ -219,7 +220,7 @@ final class SceneTriggers {
 
     /// The first time the Mac is used in a morning, once a day.
     func morning() {
-        let t = now(), cal = Calendar.current, hour = cal.component(.hour, from: t)
+        let t = now(), cal = calendar(), hour = cal.component(.hour, from: t)
         guard (5..<12).contains(hour), !(lastMorning().map { cal.isDate($0, inSameDayAs: t) } ?? false) else { return }
         guard event(Self.morningEvent(state.githubSnapshot), answered: { choice in
             if choice == "Show me" { NotificationCenter.default.post(name: .hookExpand, object: IslandView.overview) }
@@ -368,7 +369,8 @@ final class SceneTriggers {
     /// Focus or an approval holds everything back whatever the desktop looks
     /// like, so the look is skipped — unless a scene is out, which a share
     /// takes away at once where focus only sends it home.
-    static func guards(focus: Bool, approval: Bool, playing: Bool, hasScreen: Bool = !NSScreen.screens.isEmpty) -> SceneGuards {
+    static func guards(focus: Bool, approval: Bool, playing: Bool, hasScreen: Bool = !NSScreen.screens.isEmpty,
+                       windows readWindows: () -> [[String: Any]] = { SceneWorldReader.windowInfo() }) -> SceneGuards {
         var g = SceneGuards()
         g.focus = focus
         g.approval = approval
@@ -376,7 +378,7 @@ final class SceneTriggers {
         guard hasScreen else { g.noScreen = true; return g }
         if g.held != nil, !playing { return g }
         g.typing = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 2.5
-        let windows = SceneWorldReader.windowInfo(), world = SceneWorldReader.world(from: windows)
+        let windows = readWindows(), world = SceneWorldReader.world(from: windows)
         g.sharing = isSharing(windows)
         g.fullScreen = isFullScreen(world, screen: IslandGeometry.screenRect())
         g.world = world

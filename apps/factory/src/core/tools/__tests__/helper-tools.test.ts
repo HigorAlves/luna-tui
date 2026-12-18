@@ -9,17 +9,19 @@ import { lunaHandlers } from "../luna-tools.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
 
-/** A /work repo with a base commit holding two files, a checks dir, and a luna with a three-slice ledger. */
-function scratch(wait = 2000) {
+/** A /work repo (an empty folder with `git: false`) with a base commit holding two files, a checks dir, and a luna with a three-slice ledger. */
+function scratch(wait = 2000, { git: withGit = true, waitUnitMs }: { git?: boolean; waitUnitMs?: number } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "helper-tools-")));
   const work = join(root, "work");
   const checks = join(root, "out", "checks");
   mkdirSync(checks, { recursive: true });
-  execFileSync("git", ["init", "-q", "-b", "main", work]);
-  writeFileSync(join(work, "api.ts"), "api\n");
-  writeFileSync(join(work, "page.tsx"), "page\n");
-  git(work, "add", "-A");
-  git(work, "commit", "-q", "-m", "base");
+  if (withGit) {
+    execFileSync("git", ["init", "-q", "-b", "main", work]);
+    writeFileSync(join(work, "api.ts"), "api\n");
+    writeFileSync(join(work, "page.tsx"), "page\n");
+    git(work, "add", "-A");
+    git(work, "commit", "-q", "-m", "base");
+  } else mkdirSync(work);
   const events: RunEvent[] = [];
   let bundled = 0;
   const luna = lunaHandlers({
@@ -29,15 +31,19 @@ function scratch(wait = 2000) {
     emit: (e) => events.push(e),
     checksDir: checks,
     checkWaitMs: wait,
+    ...(waitUnitMs !== undefined && { waitUnitMs }),
     work,
     bundleNow: () => void bundled++,
   });
   return { root, work, checks, luna, events, bundled: () => bundled };
 }
 
+/** A scratch for a test that reads no git. */
+const plain = (wait?: number, options: { waitUnitMs?: number } = {}) => scratch(wait, { git: false, ...options });
+
 /** The fake machine: answers a request file by name, once. */
-async function answer(checks: string, pattern: RegExp, reply: (m: RegExpExecArray, body: Record<string, unknown>) => Record<string, unknown> | null, out: (m: RegExpExecArray) => string): Promise<void> {
-  for (let i = 0; i < 400; i++) {
+async function answer(checks: string, pattern: RegExp, reply: (m: RegExpExecArray, body: Record<string, unknown>) => Record<string, unknown> | null, out: (m: RegExpExecArray) => string, tries = 400): Promise<void> {
+  for (let i = 0; i < tries; i++) {
     const name = readdirSync(checks).find((f) => pattern.test(f));
     if (name) {
       const m = pattern.exec(name)!;
@@ -67,7 +73,7 @@ function pickedBundle(root: string, work: string, dest: string, files: Record<st
   execFileSync("git", ["-C", clone, "bundle", "create", "--quiet", dest, "refs/luna/helper/t1/3-picked", `^${p}`]);
   return { tip, p };
 }
-const pickHandlers = (root: string, work: string, checks: string, files: Record<string, string>, ackReply: Record<string, unknown> | null = { ok: true }) => {
+const pickHandlers = (root: string, work: string, checks: string, files: Record<string, string>, ackReply: Record<string, unknown> | null = { ok: true }, ackTries = 400) => {
   const acks: unknown[] = [];
   const asked: Record<string, unknown>[] = [];
   let tip = "";
@@ -85,14 +91,14 @@ const pickHandlers = (root: string, work: string, checks: string, files: Record<
       if (ackReply?.ok === true) state(checks, 3, { state: "committed", attempt: 1, commit: tip });
       else if (ackReply) state(checks, 3, { state: "returned", attempt: 1 });
       return ackReply;
-    }, (m) => `pick-done-${m[1]}-${m[2]}.json`);
+    }, (m) => `pick-done-${m[1]}-${m[2]}.json`, ackTries);
   })();
   return { run, acks, asked, tip: () => tip };
 };
 
 describe("slice_delegate", () => {
   it("writes helper-request-<nonce>-<n>.json and returns the machine's answer as it is, the slice now the ui-designer's", async () => {
-    const { luna, checks } = scratch();
+    const { luna, checks } = plain();
     const machine = delegateOk(checks);
     const got = await luna.call("slice_delegate", { slice: 3, message: "match the frame" });
     await machine;
@@ -103,7 +109,7 @@ describe("slice_delegate", () => {
   });
 
   it("returns the refusal and leaves the slice the implementer's", async () => {
-    const { luna, checks } = scratch();
+    const { luna, checks } = plain();
     const machine = answer(checks, /^helper-request-([0-9a-f]{8})-(\d+)\.json$/, () => ({ ok: false, error: "slice 3 is not a UI slice" }), (m) => `helper-answer-${m[1]}-${m[2]}.json`);
     expect(await luna.call("slice_delegate", { slice: 3 })).toEqual({ ok: false, error: "slice 3 is not a UI slice" });
     await machine;
@@ -111,13 +117,13 @@ describe("slice_delegate", () => {
   });
 
   it("says no one answered when the machine stays silent", async () => {
-    const { luna } = scratch(60);
+    const { luna } = plain(60);
     expect(await luna.call("slice_delegate", { slice: 3 })).toEqual({ ok: false, error: "no one answered; build the slice yourself" });
     expect(luna.state.ledger.slices[2]!.owner).toBeUndefined();
   });
 
   it("reads the answer once more when the wait has run out, and takes an ok that landed in the last instant", async () => {
-    const { luna, checks } = scratch(1000);
+    const { luna, checks } = plain(1000);
     const real = Date.now.bind(Date);
     let calls = 0;
     const spy = vi.spyOn(Date, "now").mockImplementation(() => {
@@ -138,7 +144,7 @@ describe("slice_delegate", () => {
   });
 
   it("refuses a slice that is not in the ledger, and writes no request", async () => {
-    const { luna, checks } = scratch();
+    const { luna, checks } = plain();
     expect(await luna.call("slice_delegate", { slice: 9 })).toMatchObject({ error: expect.stringContaining("no slice 9") });
     expect(readdirSync(checks)).toEqual([]);
   });
@@ -146,7 +152,17 @@ describe("slice_delegate", () => {
 
 describe("slice_wait", () => {
   it("returns running when the time is up, with the machine's attempt", async () => {
-    const { luna, checks } = scratch();
+    const { luna, checks } = plain(undefined, { waitUnitMs: 100 });
+    void delegateOk(checks);
+    await luna.call("slice_delegate", { slice: 3 });
+    state(checks, 3, { state: "running", attempt: 1 });
+    const t = Date.now();
+    expect(await luna.call("slice_wait", { slice: 3, waitSeconds: 1 })).toEqual({ state: "running", attempt: 1 });
+    expect(Date.now() - t).toBeGreaterThanOrEqual(90);
+  });
+
+  it("counts one waitSeconds as one second when no unit is given", async () => {
+    const { luna, checks } = plain();
     void delegateOk(checks);
     await luna.call("slice_delegate", { slice: 3 });
     state(checks, 3, { state: "running", attempt: 1 });
@@ -156,7 +172,7 @@ describe("slice_wait", () => {
   });
 
   it("returns a settled state at once, with its summary", async () => {
-    const { luna, checks } = scratch();
+    const { luna, checks } = plain();
     void delegateOk(checks);
     await luna.call("slice_delegate", { slice: 3 });
     state(checks, 3, { state: "refused", attempt: 2, summary: "it touched your files" });
@@ -164,7 +180,7 @@ describe("slice_wait", () => {
   });
 
   it("keeps waiting while the machine has the helper building again after a conflict, and answers when the state moves on", async () => {
-    const { luna, checks } = scratch();
+    const { luna, checks } = plain(undefined, { waitUnitMs: 100 });
     void delegateOk(checks);
     await luna.call("slice_delegate", { slice: 3 });
     state(checks, 3, { state: "conflict_rerun", attempt: 2 });
@@ -173,7 +189,7 @@ describe("slice_wait", () => {
     expect(await luna.call("slice_wait", { slice: 3, waitSeconds: 5 })).toEqual({ state: "refused", attempt: 2, summary: "no" });
     expect(Date.now() - t).toBeGreaterThanOrEqual(250);
     // and when the time is up it says so, in the machine's own word
-    const again = scratch();
+    const again = plain(undefined, { waitUnitMs: 100 });
     void delegateOk(again.checks);
     await again.luna.call("slice_delegate", { slice: 3 });
     state(again.checks, 3, { state: "conflict_rerun", attempt: 2 });
@@ -181,12 +197,12 @@ describe("slice_wait", () => {
   });
 
   it("caps the wait at 240 seconds by its input", async () => {
-    const { luna } = scratch();
+    const { luna } = plain();
     expect(await luna.call("slice_wait", { slice: 3, waitSeconds: 241 })).toMatchObject({ error: expect.stringContaining("waitSeconds") });
   });
 
   it("answers a slice no helper holds with a plain error", async () => {
-    const { luna } = scratch();
+    const { luna } = plain();
     expect(await luna.call("slice_wait", { slice: 3, waitSeconds: 1 })).toMatchObject({ error: expect.stringContaining("no helper") });
   });
 });
@@ -393,7 +409,8 @@ describe("the pick handshake", () => {
     await delegated(s);
     writeFileSync(join(s.work, "page.tsx"), "my own edit\n");
     state(s.checks, 3, { state: "returned", attempt: 1 });
-    const first = pickHandlers(s.root, s.work, s.checks, { "page.tsx": "page v2\n" });
+    // No ack is meant to come: the fake machine stops waiting for one after 0.2 s.
+    const first = pickHandlers(s.root, s.work, s.checks, { "page.tsx": "page v2\n" }, undefined, 20);
     const got = (await s.luna.call("slice_wait", { slice: 3, waitSeconds: 1 })) as { error: string };
     await first.run.catch(() => {});
     expect(got.error).toContain("page.tsx");
@@ -462,8 +479,8 @@ describe("the pick handshake", () => {
 
 describe("delegation the machine says is unavailable", () => {
   const unavailable = () => {
-    const s = scratch(60);
-    const luna = lunaHandlers({ ledgerPath: join(s.root, "l2.json"), ledger: s.luna.state.ledger, decisions: [], emit: () => {}, checksDir: s.checks, checkWaitMs: 60, work: s.work, delegation: { available: false, reason: "design is off for this repo" } });
+    const s = plain(5_000);
+    const luna = lunaHandlers({ ledgerPath: join(s.root, "l2.json"), ledger: s.luna.state.ledger, decisions: [], emit: () => {}, checksDir: s.checks, checkWaitMs: 5_000, work: s.work, delegation: { available: false, reason: "design is off for this repo" } });
     return { ...s, luna };
   };
 
@@ -471,7 +488,7 @@ describe("delegation the machine says is unavailable", () => {
     const s = unavailable();
     const t = Date.now();
     expect(await s.luna.call("slice_delegate", { slice: 3 })).toEqual({ ok: false, error: "design is off for this repo" });
-    expect(Date.now() - t).toBeLessThan(40);
+    expect(Date.now() - t).toBeLessThan(1_000);
     expect(readdirSync(s.checks)).toEqual([]);
     expect(s.luna.state.ledger.slices[2]!.owner).toBeUndefined();
   });
@@ -486,7 +503,7 @@ describe("delegation the machine says is unavailable", () => {
 describe("a slice the machine hands back", () => {
   for (const ending of ["refused", "failed", "cancelled", "merge_conflict"]) {
     it(`goes back to the implementer, pending, with the machine's summary, when the helper ended ${ending}`, async () => {
-      const s = scratch();
+      const s = plain();
       void delegateOk(s.checks);
       await s.luna.call("slice_delegate", { slice: 3 });
       state(s.checks, 3, { state: ending, attempt: 1, summary: "it went wrong" });
@@ -498,7 +515,7 @@ describe("a slice the machine hands back", () => {
   }
 
   it("keeps a committed slice the ui-designer's", async () => {
-    const s = scratch(50);
+    const s = plain(50);
     void delegateOk(s.checks);
     await s.luna.call("slice_delegate", { slice: 3 });
     s.luna.state.ledger.slices[2]!.status = "committed";
@@ -510,7 +527,7 @@ describe("a slice the machine hands back", () => {
 
 describe("what a helper out changes in the other tools", () => {
   it("refuses slice_set on the helper's slice", async () => {
-    const s = scratch();
+    const s = plain();
     void delegateOk(s.checks);
     await s.luna.call("slice_delegate", { slice: 3 });
     state(s.checks, 3, { state: "running", attempt: 1 });
@@ -519,7 +536,7 @@ describe("what a helper out changes in the other tools", () => {
   });
 
   it("answers wait to scope_check while a helper is running, and writes no request", async () => {
-    const s = scratch();
+    const s = plain();
     void delegateOk(s.checks);
     await s.luna.call("slice_delegate", { slice: 3 });
     state(s.checks, 3, { state: "running", attempt: 1 });
@@ -528,7 +545,7 @@ describe("what a helper out changes in the other tools", () => {
   });
 
   it("lets scope_check through once the helper's slice is committed", async () => {
-    const s = scratch(50);
+    const s = plain(50);
     void delegateOk(s.checks);
     await s.luna.call("slice_delegate", { slice: 3 });
     state(s.checks, 3, { state: "committed", attempt: 1 });

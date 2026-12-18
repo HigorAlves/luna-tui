@@ -225,16 +225,19 @@ describe("JiraSync", () => {
 
   it("serializes reactions per task, so two quick transitions land in order and the later status wins", async () => {
     const { pipeline, jira, sync } = wire(jiraPolicy({ on: { implementing: "In Progress", awaiting_ship: "In Review" } }));
-    // A slow Jira: every reaction in flight at once would read the transitions from "To Do" and the later one would find no way to In Review.
+    // A slow Jira, held until both reactions are queued: every reaction in flight at once would read the transitions from "To Do" and the later one would find no way to In Review.
     const read = jira.transitions.bind(jira);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
     jira.transitions = async (key) => {
       const found = await read(key);
-      await new Promise((r) => setTimeout(r, 50));
+      await held;
       return found;
     };
     const task = await pipeline.createTask({ title: "PLAT-123", repoPath: "/r/a" });
     await pipeline.start(task.id);
     await pipeline.decide(task.id, "approved");
+    release();
     await sync.idle();
     expect(jira.issues.get("PLAT-123")!.status).toBe("In Review");
     expect(jira.writes.filter((w) => w[0] === "transition").map((w) => w[2])).toEqual(["11", "21"]);

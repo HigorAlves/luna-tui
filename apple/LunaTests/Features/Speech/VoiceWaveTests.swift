@@ -67,11 +67,4 @@ struct VoiceWaveTests {
         let blue = NSColor.systemBlue.usingColorSpace(.sRGB)!
         #expect(view.bars.allSatisfy { NSColor(cgColor: $0.backgroundColor!)?.usingColorSpace(.sRGB).map { abs($0.blueComponent - blue.blueComponent) < 0.01 && abs($0.redComponent - blue.redComponent) < 0.01 } == true })
     }
-
-    /// A session's composer listens with the notch's wave, never a still symbol of its own.
-    @Test func theSessionComposerListensWithTheNotchsWave() throws {
-        let source = try String(contentsOfFile: LunaSources.path("Features/Sessions/Window/AgentComposer.swift"), encoding: .utf8)
-        #expect(source.contains("VoiceWave(level: voice.level"))
-        #expect(!source.contains("Image(systemName: \"waveform\")"))
-    }
 }

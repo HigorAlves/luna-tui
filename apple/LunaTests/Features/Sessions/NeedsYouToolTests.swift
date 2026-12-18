@@ -10,19 +10,15 @@ import LunaDesign
 /// notch's Inbox; Done or Not now goes back as the tool's reply; three open
 /// a session at most. It never approves, answers or starts anything.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.process))
 struct NeedsYouToolTests {
     final class Told: @unchecked Sendable {
         var lines: [(UUID, String)] = []
     }
 
-    private func desk(hold: Duration = .seconds(30), told: Told = Told()) -> SessionAskDesk {
-        SessionAskDesk(holdFor: hold, tell: { told.lines.append(($0, $1)) })
-    }
-
-    /// Waits for `condition`, up to about three seconds.
-    private func eventually(_ condition: () -> Bool) async {
-        for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+    private func desk(hold: Duration = .seconds(30), told: Told = Told(), sleeper: ManualSleeper? = nil) -> SessionAskDesk {
+        guard let sleeper else { return SessionAskDesk(holdFor: hold, tell: { told.lines.append(($0, $1)) }) }
+        return SessionAskDesk(holdFor: hold, tell: { told.lines.append(($0, $1)) }, sleep: { await sleeper.sleep($0) })
     }
 
     @Test func theHostListsNeedsYouOnlyWithSessionTools() async throws {
@@ -50,7 +46,7 @@ struct NeedsYouToolTests {
         let session = UUID()
         let call = Task { await d.needsYou(session: session, agentSessionId: "c1", who: "Claude Code in Tighten the hook state",
                                            project: "luna-notch", title: "Sign in to Sentry", why: "To read the crash.") }
-        await eventually { !d.steps.isEmpty }
+        await soon { !d.steps.isEmpty }
         let step = try #require(d.steps.first)
         var sources = InboxQueue.Sources()
         sources.steps = d.steps
@@ -73,7 +69,7 @@ struct NeedsYouToolTests {
     @Test func notNowIsTheReplyToo() async throws {
         let d = desk()
         let call = Task { await d.needsYou(session: UUID(), agentSessionId: nil, who: "Codex", project: nil, title: "Plug in the phone", why: "To run on it.") }
-        await eventually { !d.steps.isEmpty }
+        await soon { !d.steps.isEmpty }
         d.resolve(try #require(d.steps.first).id, .notNow)
         let reply = await call.value
         #expect(reply.text == SessionAsks.reply(.notNow, title: "Plug in the phone"))
@@ -86,13 +82,13 @@ struct NeedsYouToolTests {
         for i in 0..<3 {
             calls.append(Task { await d.needsYou(session: session, agentSessionId: nil, who: "Claude Code", project: nil, title: "Step \(i)", why: "w") })
         }
-        await eventually { d.steps.count == 3 }
+        await soon { d.steps.count == 3 }
         let fourth = await d.needsYou(session: session, agentSessionId: nil, who: "Claude Code", project: nil, title: "Step 4", why: "w")
         #expect(fourth.isError)
         #expect(d.steps.count == 3)
         // Another session has its own three.
         let other = Task { await d.needsYou(session: UUID(), agentSessionId: nil, who: "Codex", project: nil, title: "Other", why: "w") }
-        await eventually { d.steps.count == 4 }
+        await soon { d.steps.count == 4 }
         d.closed(session: session)
         for c in calls { #expect(await c.value.text == SessionAsks.reply(.closed, title: "")) }
         #expect(d.steps.count == 1, "a closed session's steps go with it")
@@ -102,9 +98,13 @@ struct NeedsYouToolTests {
 
     @Test func aHoldThatRunsOutLeavesTheStepAndDoneLaterIsYourClick() async throws {
         let told = Told()
-        let d = desk(hold: .milliseconds(50), told: told)
+        let sleeper = ManualSleeper()
+        let d = desk(hold: .milliseconds(50), told: told, sleeper: sleeper)
         let session = UUID()
-        let reply = await d.needsYou(session: session, agentSessionId: nil, who: "Claude Code", project: nil, title: "Sign in", why: "w")
+        let call = Task { await d.needsYou(session: session, agentSessionId: nil, who: "Claude Code", project: nil, title: "Sign in", why: "w") }
+        await sleeper.untilWaiting(1)
+        sleeper.fire()
+        let reply = await call.value
         #expect(reply.text == SessionAsks.reply(.stillOpen, title: "Sign in"))
         let step = try #require(d.steps.first, "still in Needs you")
         d.resolve(step.id, .done)

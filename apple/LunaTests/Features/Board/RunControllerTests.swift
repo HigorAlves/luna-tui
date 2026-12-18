@@ -9,20 +9,19 @@ import LunaDesign
 /// variables, the frame while it waits, the comment at each turn's end, a
 /// reply that continues it, and a harness's reports for its own ticket only.
 @MainActor
+@Suite(.tags(.process))
 struct RunControllerTests {
     private struct Rig {
         let store: BoardStore
         let sessions: AgentSessionStore
         let fake: FakeTransport
         let runs: RunController
-        let luna: LunaStore
         let project: BoardProject
         /// HookServer's queue, as the sessions read it.
         let held: HookServer.HeldRequests
     }
 
     private func make(folder: Bool = true) -> Rig {
-        let luna = try! LunaStore(mode: .local(.testHost), inMemory: true)
         let store = BoardStore(folders: ProjectFolders(defaults: nil))
         let fake = FakeTransport()
         let held = HookServer.HeldRequests()
@@ -30,10 +29,8 @@ struct RunControllerTests {
         let runs = RunController(store: { store }, sessions: sessions, catalog: HarnessCatalog(pluginsFile: URL(fileURLWithPath: "/nonexistent")),
                                  device: "mac-1")
         let project = store.addProject(named: "luna-notch", folder: folder ? URL(fileURLWithPath: "/Users/me/Developer/luna-notch") : nil)
-        return Rig(store: store, sessions: sessions, fake: fake, runs: runs, luna: luna, project: project, held: held)
+        return Rig(store: store, sessions: sessions, fake: fake, runs: runs, project: project, held: held)
     }
-
-    private func settle() async { try? await Task.sleep(for: .milliseconds(60)) }
 
     @Test func startRunsTheRecipeInTheFolderWithTheTicketsVariables() async throws {
         let rig = make()
@@ -81,15 +78,15 @@ struct RunControllerTests {
         let t = rig.store.addTask(title: "T", project: rig.project.id)
         _ = try await rig.runs.launch(t.id)
         rig.fake.feed.yield(.started(sessionId: "s-run"))
-        await settle()
+        await eventually("session id heard") { rig.sessions.sessions.first?.agentSessionId == "s-run" }
         rig.held.approvals = [ApprovalInfo(sessionId: "s-run", tool: "Bash", command: "xcodebuild test")]
-        await settle()
+        await eventually("waiting on you") { rig.store.task(t.id).map { rig.runs.state(of: $0) == .waitingOnYou } == true }
         var ticket = try #require(rig.store.task(t.id))
         #expect(rig.runs.state(of: ticket) == .waitingOnYou && rig.runs.waiting(in: rig.store.board) == [t.id])
         #expect(ticket.runs.last?.waitingReason == "Wants to run xcodebuild test")
         rig.fake.feed.yield(.message("Done: the suite is green.\nNext: QA."))
         rig.fake.feed.yield(.turnEnded(TurnSummary()))
-        await settle()
+        await eventually("summary") { rig.store.task(t.id)?.comments.contains { $0.kind == .summary } == true }
         ticket = try #require(rig.store.task(t.id))
         #expect(!BoardLogic.isWaitingOnYou(rig.runs.state(of: ticket)), "the turn ended: the frame comes off")
         let summary = try #require(ticket.comments.last { $0.kind == .summary })
@@ -104,7 +101,7 @@ struct RunControllerTests {
         try rig.runs.report(token: token, task: t.id.uuidString, .comment("Implement done. PR #28 is a draft."))
         rig.fake.feed.yield(.message("ok"))
         rig.fake.feed.yield(.turnEnded(TurnSummary()))
-        await settle()
+        await eventually("the turn ended") { rig.sessions.sessions.first?.status == .idle }
         let summaries = rig.store.task(t.id)!.comments.filter { $0.kind == .summary }
         #expect(summaries.map(\.body) == ["Implement done. PR #28 is a draft."])
     }
@@ -146,13 +143,13 @@ struct RunControllerTests {
         let t = rig.store.addTask(title: "T", project: rig.project.id)
         _ = try await rig.runs.launch(t.id)
         rig.runs.reply(to: t.id, "Keep the buddy on the rail.", send: true)
-        await settle()
+        await eventually("steered") { !rig.fake.steered.isEmpty }
         // The run is mid-turn: the reply joins it rather than waiting for the next.
         #expect(rig.fake.steered.last?.0 == "Keep the buddy on the rail.")
         let c = try #require(rig.store.task(t.id)?.comments.last { $0.author == .you })
         #expect(c.kind == .answer)
         rig.runs.reply(to: t.id, "A note to self", send: false)
-        await settle()
+        await eventually("noted") { rig.store.task(t.id)?.comments.last?.kind == .note }
         #expect(rig.fake.sent.count == 1 && rig.fake.steered.count == 1 && rig.store.task(t.id)?.comments.last?.kind == .note,
                 "comment only: nothing sent")
     }
@@ -179,12 +176,30 @@ struct RunControllerTests {
 
     // MARK: - The queue and Start
 
+    /// The moment a transport's process is up: the test ends it, so Start stays opening until then.
+    private final class Opening: @unchecked Sendable {
+        private let lock = NSLock()
+        private var isOver = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        func wait() async {
+            await withCheckedContinuation { c in
+                let now = lock.withLock { () -> Bool in if !isOver { waiting.append(c) }; return isOver }
+                if now { c.resume() }
+            }
+        }
+        func end() {
+            let all = lock.withLock { () -> [CheckedContinuation<Void, Never>] in isOver = true; defer { waiting = [] }; return waiting }
+            all.forEach { $0.resume() }
+        }
+    }
+
     /// A transport whose process takes a moment to start: Start is still opening it.
     private final class SlowTransport: AgentTransport, @unchecked Sendable {
         let events: AsyncStream<AgentEvent>
         let feed: AsyncStream<AgentEvent>.Continuation
-        init() { (events, feed) = AsyncStream.makeStream(of: AgentEvent.self) }
-        func start() async throws { try await Task.sleep(for: .milliseconds(120)) }
+        private let opening: Opening
+        init(opening: Opening) { self.opening = opening; (events, feed) = AsyncStream.makeStream(of: AgentEvent.self) }
+        func start() async throws { await opening.wait() }
         func send(_ text: String) async throws {}
         func setModel(_ model: String?) async throws {}
         func setMode(_ mode: String) async throws {}
@@ -194,14 +209,14 @@ struct RunControllerTests {
         func stop() { feed.finish() }
     }
 
-    private func makeSlow() -> (store: BoardStore, sessions: AgentSessionStore, runs: RunController, project: BoardProject, luna: LunaStore) {
-        let luna = try! LunaStore(mode: .local(.testHost), inMemory: true)
+    private func makeSlow() -> (store: BoardStore, sessions: AgentSessionStore, runs: RunController, project: BoardProject, opening: Opening) {
         let store = BoardStore(folders: ProjectFolders(defaults: nil))
-        let sessions = AgentSessionStore(makeTransport: { _, _, _, _, _ in SlowTransport() })
+        let opening = Opening()
+        let sessions = AgentSessionStore(makeTransport: { _, _, _, _, _ in SlowTransport(opening: opening) })
         let runs = RunController(store: { store }, sessions: sessions, catalog: HarnessCatalog(pluginsFile: URL(fileURLWithPath: "/nonexistent")),
                                  device: "mac-1")
         let project = store.addProject(named: "luna-notch", folder: URL(fileURLWithPath: "/Users/me/Developer/luna-notch"))
-        return (store, sessions, runs, project, luna)
+        return (store, sessions, runs, project, opening)
     }
 
     @Test func aQueuedTicketStartsWhenATurnEndsAndFreesTheSlot() async throws {
@@ -213,7 +228,7 @@ struct RunControllerTests {
         rig.store.letASessionWork(b.id); rig.runs.startHere(b.id)
         #expect(rig.runs.queued == [b.id])
         rig.fake.feed.yield(.turnEnded(TurnSummary()))
-        await settle()
+        await eventually("B started") { rig.store.task(b.id)?.runs.count == 1 }
         #expect(rig.runs.queued.isEmpty && rig.store.task(b.id)?.runs.count == 1, "between A's turns its slot is B's")
     }
 
@@ -227,7 +242,7 @@ struct RunControllerTests {
         #expect(rig.runs.queued == [b.id])
         let session = try #require(rig.store.task(a.id)?.runs.last?.id)
         rig.sessions.close(session)
-        await settle()
+        await eventually("B started") { rig.store.task(b.id)?.runs.count == 1 }
         #expect(rig.runs.queued.isEmpty && rig.store.task(b.id)?.runs.count == 1, "A's session closed in Sessions: its slot is B's")
     }
 
@@ -239,7 +254,7 @@ struct RunControllerTests {
         _ = try await rig.runs.launch(a.id)
         rig.store.letASessionWork(b.id); rig.runs.startHere(b.id)
         rig.runs.stop(a.id)
-        await settle()
+        await eventually("B started") { rig.store.task(b.id)?.runs.count == 1 }
         #expect(rig.runs.queued.isEmpty && rig.store.task(b.id)?.runs.count == 1)
     }
 
@@ -248,7 +263,9 @@ struct RunControllerTests {
         let t = rig.store.addTask(title: "T", column: BoardStage.build.rawValue, project: rig.project.id)
         _ = try await rig.runs.launch(t.id)
         rig.store.letASessionWork(t.id); rig.runs.startHere(t.id)
-        await settle()
+        // The press leaves a comment; it was read, and no second run came with it.
+        await eventually("pressed") { rig.store.task(t.id)?.comments.contains { $0.body.hasPrefix("You pressed Start") } == true }
+        try await Task.sleep(for: .milliseconds(30))
         #expect(rig.store.task(t.id)?.runs.count == 1 && rig.sessions.sessions.count == 1)
     }
 
@@ -257,7 +274,9 @@ struct RunControllerTests {
         let t = rig.store.addTask(title: "T", column: BoardStage.build.rawValue, project: rig.project.id)
         rig.store.letASessionWork(t.id); rig.runs.startHere(t.id)
         rig.store.letASessionWork(t.id); rig.runs.startHere(t.id)
-        try await Task.sleep(for: .milliseconds(350))
+        rig.opening.end()
+        await eventually("opened") { rig.sessions.sessions.count == 1 && rig.store.task(t.id)?.runs.count == 1 }
+        try await Task.sleep(for: .milliseconds(30))
         #expect(rig.sessions.sessions.count == 1 && rig.store.task(t.id)?.runs.count == 1)
     }
 

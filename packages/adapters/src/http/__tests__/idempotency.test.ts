@@ -70,16 +70,21 @@ describe("a key's first request", () => {
     expect(sends).toHaveLength(1);
   });
 
-  it.each([
-    ["another body", { text: "bye" }, "/items/1/reply"],
-    ["one more field", { text: "hi", extra: null }, "/items/1/reply"],
-    ["another item", { text: "hi" }, "/items/2/reply"],
-    ["another query", { text: "hi" }, "/items/1/reply?dry=1"],
-  ])("makes %s a conflict (409), and sends nothing", async (_what, body, path) => {
-    await post("k");
-    const other = await post("k", body, path);
-    expect([other.status, await other.json()]).toMatchObject([409, { error: "idempotency_conflict" }]);
-    expect(sends).toHaveLength(1);
+  it("makes another body, one more field, another item and another query a conflict (409), and sends nothing", async () => {
+    const rows: [string, unknown, string][] = [
+      ["another body", { text: "bye" }, "/items/1/reply"],
+      ["one more field", { text: "hi", extra: null }, "/items/1/reply"],
+      ["another item", { text: "hi" }, "/items/2/reply"],
+      ["another query", { text: "hi" }, "/items/1/reply?dry=1"],
+    ];
+    for (const [what, body, path] of rows) {
+      store = new FakeStore();
+      sends = [];
+      await post("k");
+      const other = await post("k", body, path);
+      expect([other.status, await other.json()], what).toMatchObject([409, { error: "idempotency_conflict" }]);
+      expect(sends, what).toHaveLength(1);
+    }
   });
 
   it("is another key's own, and another route's own", async () => {
@@ -98,11 +103,15 @@ describe("a request whose answer was never recorded", () => {
     expect(sends).toHaveLength(0);
   });
 
-  it.each([500, 502, 499])("stays pending after a %s: it may have been sent", async (status) => {
-    answer = () => new Response("{}", { status, headers: { "content-type": "application/json" } });
-    await post("k");
-    expect((await post("k")).status).toBe(409);
-    expect(sends).toHaveLength(1);
+  it("stays pending after a 500, a 502 and a 499: it may have been sent", async () => {
+    for (const status of [500, 502, 499]) {
+      store = new FakeStore();
+      sends = [];
+      answer = () => new Response("{}", { status, headers: { "content-type": "application/json" } });
+      await post("k");
+      expect((await post("k")).status, `after a ${status}`).toBe(409);
+      expect(sends, `after a ${status}`).toHaveLength(1);
+    }
   });
 
   it("stays pending when the handler throws, and when the answer could not be recorded, which the first caller still gets", async () => {

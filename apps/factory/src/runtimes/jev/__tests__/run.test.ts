@@ -103,12 +103,13 @@ describe("the Jev runtime", () => {
     const { ctx, lines, events } = context();
     const run = await jevRuntime(() => typesafeTransport(() => client)).run(ctx);
     expect(run).toMatchObject({ ok: true, error: null, turns: 1, model: "jev-2026-10", rateLimited: false });
-    expect(run.costUsd).toBeCloseTo((412 * 0.042) / 1_000_000, 8);
+    const cost = (412 * resolveEngine("jev").pricing!.inputPerMTokUsd) / 1_000_000;
+    expect(run.costUsd).toBeCloseTo(cost, 8);
     expect(run.structured).toEqual({ kind: { choice: "bug", confidence: 0.91 }, type_of_work: { choice: "backend", confidence: 0.55 }, ready: { value: true, p: 0.83 }, size: { choice: "S", confidence: 0.75 }, who: { score: 1, confidence: 0.7 }, what: { score: 1, confidence: 0.7 }, impact: { score: 1, confidence: 0.7 }, time: { score: 0, confidence: 0.8 }, demand: { score: 0, confidence: 0.8 }, risk_prelim: { choice: "low", confidence: 0.8 }, archive: { value: false, p: 0.05 }, archive_reason: { choice: "none", confidence: 0.9 } });
     expect(PACKS.triage_signals.answer.safeParse(run.structured).success).toBe(true);
     expect(run.durationMs).toBeGreaterThanOrEqual(0);
     expect(run.text).toBe("kind bug (0.91) · type_of_work backend (0.55) · ready yes (p 0.83) · size S (0.75) · who 1 (0.70) · what 1 (0.70) · impact 1 (0.70) · time 0 (0.80) · demand 0 (0.80) · risk_prelim low (0.80) · archive no (p 0.05) · archive_reason none (0.90) · below 0.6: type_of_work");
-    expect(events).toContainEqual({ kind: "usage", payload: { model: "jev-2026-10", inputTokens: 412, outputTokens: 9, costUsd: 0.0000173 } });
+    expect(events).toContainEqual({ kind: "usage", payload: { model: "jev-2026-10", inputTokens: 412, outputTokens: 9, costUsd: expect.closeTo(cost, 7) } });
     expect(lines.join("\n")).toContain("412 in · 9 out");
   });
 
@@ -221,7 +222,7 @@ describe("the Jev runtime on the Vercel AI Gateway", () => {
     const run = await jevRuntime(() => transport).run(ctx);
     expect(run).toMatchObject({ ok: true, turns: 1, model: "typesafe-ai/jev-1.14.0" });
     expect(run.structured).toEqual({ kind: { choice: "bug", confidence: 0.93 }, type_of_work: { choice: "backend", confidence: 0.55 }, ready: { value: true, p: 0.83 }, size: { choice: "S", confidence: 0.75 }, who: { score: 1, confidence: 1 }, what: { score: 1, confidence: 0.5 }, impact: { score: 1, confidence: 1 }, time: { score: 0, confidence: 1 }, demand: { score: 0, confidence: 1 }, risk_prelim: { choice: "low", confidence: 0.8 }, archive: { value: false, p: 0.05 }, archive_reason: { choice: "none", confidence: 0.9 } });
-    expect(run.costUsd).toBeCloseTo((380 * 0.042) / 1_000_000, 12);
+    expect(run.costUsd).toBeCloseTo((380 * resolveEngine("jev").pricing!.inputPerMTokUsd) / 1_000_000, 12);
     expect(lines.join("\n")).toContain("via gateway · 380 in · 0 out");
   });
 

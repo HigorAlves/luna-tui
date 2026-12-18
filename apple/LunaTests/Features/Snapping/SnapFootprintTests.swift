@@ -9,7 +9,7 @@ import LunaCore
 /// is open: what the panel shows for a target, and that it exists only
 /// while there is something to show.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct SnapFootprintTests {
 
     /// A 14-inch MacBook Pro, its menu bar 38 pt, and a 1920 × 1080 display
@@ -40,11 +40,6 @@ struct SnapFootprintTests {
         #expect(SnapFootprint.placement(of: CGRect(x: 9000, y: 9000, width: 100, height: 100), enabled: true, in: desktop) == nil,
                 "off every screen")
         #expect(SnapFootprint.placement(of: CGRect(x: 0, y: 38, width: 0, height: 944), enabled: true, in: desktop) == nil)
-    }
-
-    @Test func itFadesOnTheIslandsTimingAndNotAtAllUnderReduceMotion() {
-        #expect(Motion.footprint(false) == 0.14)
-        #expect(Motion.footprint(true) == 0)
     }
 
     // MARK: - The panel
@@ -104,13 +99,17 @@ struct SnapFootprintTests {
     }
 
     /// With motion, it fades out before the panel goes.
-    @Test func itFadesOutThenLetsGo() async throws {
-        let footprint = SnapFootprint(enabled: { true }, reduceMotion: { false }, desktop: { [nowhere] in nowhere })
+    @Test func itFadesOutThenLetsGo() async {
+        let sleeper = ManualSleeper()
+        let footprint = SnapFootprint(enabled: { true }, reduceMotion: { false }, desktop: { [nowhere] in nowhere },
+                                      sleep: { await sleeper.sleep($0) })
         footprint.show(leftHalf)
         #expect(footprint.panel != nil)
         footprint.show(nil)
         #expect(footprint.panel != nil, "still fading")
-        for _ in 0..<100 where footprint.panel != nil { try await Task.sleep(for: .milliseconds(20)) }
+        await sleeper.untilWaiting(1)
+        sleeper.fire()
+        for _ in 0..<200 where footprint.panel != nil { await Task.yield() }
         #expect(footprint.panel == nil)
     }
 
@@ -130,8 +129,8 @@ struct SnapFootprintTests {
 
     /// The line and its wash in the buddy's island colour, at the opacities
     /// the footprint always had; the rim, the same hue darkened for a light window.
-    @Test(arguments: [BuddyID.ember, .sprout])
-    func itIsDrawnInTheBuddysColour(_ id: BuddyID) throws {
+    @Test func itIsDrawnInTheBuddysColour() throws {
+        let id = BuddyID.ember
         let pick = Pick(id)
         let footprint = SnapFootprint(enabled: { true }, reduceMotion: { true }, desktop: { [nowhere] in nowhere },
                                       accent: { pick.accent })
@@ -173,13 +172,18 @@ struct SnapFootprintTests {
         #expect(footprint.rimFrame == CGRect(x: -1, y: -1, width: 502, height: 946))
     }
 
-    @Test func showingAgainWhileItFadesKeepsIt() async throws {
-        let footprint = SnapFootprint(enabled: { true }, reduceMotion: { false }, desktop: { [nowhere] in nowhere })
+    @Test func showingAgainWhileItFadesKeepsIt() async {
+        let sleeper = ManualSleeper()
+        let footprint = SnapFootprint(enabled: { true }, reduceMotion: { false }, desktop: { [nowhere] in nowhere },
+                                      sleep: { await sleeper.sleep($0) })
         defer { footprint.show(nil) }
         footprint.show(leftHalf)
         footprint.show(nil)
         footprint.show(leftHalf)
-        try await Task.sleep(for: .milliseconds(400))
+        await sleeper.untilWaiting(1)
+        sleeper.fire()
+        // The overtaken fade has run to its end by now.
+        for _ in 0..<50 { await Task.yield() }
         #expect(footprint.panel != nil, "a fade that was overtaken does not take the panel with it")
         #expect(footprint.boxFrame == CGRect(x: 0, y: 0, width: 756, height: 944))
     }

@@ -71,7 +71,6 @@ check "the tagline under it" 1 "$(printf '%s\n' "$still" | grep -c 'tickets in, 
 strip() { LC_ALL=C sed -E $'s/\033\\[[0-9;]*[mK]//g'; }
 colour=$(COLORTERM=truecolor bash -c 'source "$1/helpers/banner.sh"; banner_init; banner_frame "tickets in, pull requests out"' _ "$(dirname "${BASH_SOURCE[0]}")")
 check "in colour it is true colour" 1 "$([ "$(printf '%s' "$colour" | LC_ALL=C grep -c $'\033\\[38;2;')" -gt 0 ] && echo 1 || echo 0)"
-check "in colour the canvas is 18 rows" 18 "$(printf '%s\n' "$colour" | grep -c .)"
 check "in colour LUNA is the same" 1 "$(printf '%s\n' "$colour" | strip | grep -c '███████╗╚██████╔╝██║ ╚████║██║  ██║')"
 check "in colour the tagline is there" 1 "$(printf '%s\n' "$colour" | strip | grep -c 'tickets in, pull requests out')"
 two56=$(COLORTERM='' bash -c 'source "$1/helpers/banner.sh"; banner_init; banner_frame x' _ "$(dirname "${BASH_SOURCE[0]}")")

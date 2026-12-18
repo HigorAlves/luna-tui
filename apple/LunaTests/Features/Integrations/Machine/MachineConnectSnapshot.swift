@@ -19,7 +19,7 @@ struct MachineConnectCardTests {
 /// `GitSnapshot` and `JiraMachineSnapshot`.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/MachineConnectSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct MachineConnectSnapshot {
     private func draw(_ view: some View, _ name: String, width: CGFloat, height: CGFloat? = nil) throws {
         let dir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"]!)

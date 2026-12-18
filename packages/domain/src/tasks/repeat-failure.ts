@@ -17,10 +17,11 @@ const same = (a: string, b: string): boolean => a.startsWith(b) || b.startsWith(
  * The reason to ask a person at once, or null. The latest run of the stage failed as the run before it did, and the branch is where that run started:
  * the run changed nothing, so another run starts from the same commit with the same findings and ends the same way. `since` (epoch ms) is the last
  * answer of a person: a run from before it does not count, since the answer may have changed the plan, a locked test or the branch.
+ * A run that starts in the answer's own millisecond counts: the answer started it.
  */
 export function certainRepeat(input: { runs: RunFacts[]; head: string | null; since: number; stage?: string }): string | null {
   const [now, before] = input.runs
-    .filter((r) => (input.stage === undefined || r.stage === input.stage) && r.startedAt.getTime() > input.since)
+    .filter((r) => (input.stage === undefined || r.stage === input.stage) && r.startedAt.getTime() >= input.since)
     .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
   if (!now || !before) return null;
   if (now.status !== "failed" || before.status !== "failed" || now.outcome !== "fail" || before.outcome !== "fail") return null;

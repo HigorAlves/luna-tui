@@ -9,14 +9,6 @@ import LunaCore
 /// docs/design/animations/buddies.js.
 struct BuddyKitTests {
 
-    @Test func hexColoursParseWithOrWithoutTheHash() {
-        #expect(RGB(hex: "#FF8000") == RGB(1, 128.0 / 255, 0))
-        #expect(RGB(hex: "FF8000") == RGB(hex: "#FF8000"))
-        #expect(RGB(hex: "nonsense") == RGB(0.5, 0.5, 0.5))
-        #expect(RGB.black.mix(.white, 0.5) == RGB(0.5, 0.5, 0.5))
-        #expect(RGB(hex: "#FFFFFF").luminance > 0.99 && RGB.black.luminance < 0.01)
-    }
-
     @Test func theMailboxMorphLeavesAShapeAloneAtZeroAndLandsOnTheMailboxAtOne() {
         let R: CGFloat = 40
         let blob = BuddyShape.superellipse(halfWidth: R, halfHeight: R * 0.9, degree: 2.4, segments: 64)

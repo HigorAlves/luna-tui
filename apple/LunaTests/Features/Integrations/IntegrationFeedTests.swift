@@ -62,7 +62,7 @@ struct IntegrationFeedTests {
 
 /// Up next's integration lines open the integration's own card.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.process))
 struct IntegrationCardOpeningTests {
     @Test func anIntegrationOpensItsCardUnderHome() {
         let state = IslandState.shared, saved = (state.view, state.openedIntegration)

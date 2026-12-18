@@ -41,12 +41,10 @@ struct MachineGroupTests {
         #expect(SettingsPane.Group.chat.visiblePanes(labsUnlocked: false, isOn: noFlag, machine: .hidden).isEmpty, "Chat has nothing to list")
     }
 
-    @Test func theGroupSitsAfterIntegrationsWithItsSevenPanes() {
+    @Test func theGroupSitsAfterIntegrations() {
         let groups = SettingsPane.Group.allCases
         #expect(groups.firstIndex(of: .machine) == groups.firstIndex(of: .integrations).map { $0 + 1 })
-        #expect(SettingsPane.Group.machine.title == "Harness")
-        #expect(SettingsPane.Group.machine.panes.map(\.title) == ["Projects", "Tickets & Planner", "Inbox", "Budgets", "Storage"])
-        #expect(SettingsPane.machine.title == "Harness", "Integrations' machine pane, shown to the user as the Harness")
+        #expect(SettingsPane.Group.machine.panes == [.projects, .machineTickets, .machineInbox, .budgets, .storage])
         #expect(SettingsPane.Group.integrations.panes.contains(.machine))
     }
 
@@ -72,14 +70,14 @@ struct MachineGroupTests {
 
     /// Integrations → Machine's form is saved from its Save; the ticket budget in Tickets & Planner is kept on
     /// Return. They must not share one draft, or a Return there would send what was typed here.
-    @MainActor @Test func theSaveGatedFormAndTheBudgetFieldDoNotShareADraft() {
+    @MainActor @Test(.tags(.serial)) func theSaveGatedFormAndTheBudgetFieldDoNotShareADraft() {
         #expect(MachinePanes.machineWide !== MachinePanes.ticketBudgets)
         MachinePanes.machineWide.forget()
         #expect(!MachinePanes.machineWide.isDirty && !MachinePanes.ticketBudgets.isDirty)
     }
 
     /// Storage reads Docker's usage and edits `settings/docker`: its own desks, forgotten with the rest.
-    @MainActor @Test func storageHasTheDockerAreaAndItsOwnDesk() {
+    @MainActor @Test(.tags(.serial)) func storageHasTheDockerAreaAndItsOwnDesk() {
         #expect(SettingsPane.storage.rawValue == "machine.storage" && SettingsPane.storage.needsHarness)
         #expect(MachinePanes.dockerSettings.name == .docker)
         MachinePanes.forget()

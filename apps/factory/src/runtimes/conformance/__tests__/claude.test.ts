@@ -17,8 +17,9 @@ conformance(
     return Object.assign(claudeRuntime(query), { told: () => query.told });
   },
   { resetsAt: true, schemaIssue: true, tools: true, text: true, delegate: true, economy: true, imageParts: false, toolGuard: true },
+  { hangTimeoutMs: 300 },
 );
-conformance("claude (decide)", "claude:haiku", (script) => claudeRuntime(scriptedQuery(script)), { resetsAt: true, schemaIssue: true, ...CAPS_NO_TOOLS, economy: false }, { table: DECISION_TABLE });
+conformance("claude (decide)", "claude:haiku", (script) => claudeRuntime(scriptedQuery(script)), { resetsAt: true, schemaIssue: true, ...CAPS_NO_TOOLS, economy: false }, { table: DECISION_TABLE, hangTimeoutMs: 300 });
 
 it("the Claude runtime's transcript of the golden run", async () => {
   const root = mkdtempSync(join(tmpdir(), "golden-"));

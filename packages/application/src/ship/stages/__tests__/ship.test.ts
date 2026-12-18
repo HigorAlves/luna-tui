@@ -34,7 +34,6 @@ describe("mergeRunner (shipping)", () => {
     const { run, github, settle } = await wire({ github: { mergePr: async () => { merged = true; return { merged: true as const, sha: null }; }, prMerged: async () => (merged ? { merged: true, mergedSha: MERGE_COMMIT, state: "closed", mergedAt: "2026-11-06T10:00:00Z" } : open) } });
     const result = await run(context);
     expect(result).toMatchObject({ outcome: "pass", detail: { merged: { sha: MERGE_COMMIT, by: "machine" }, number: 3 } });
-    expect(MERGE_COMMIT).not.toBe(HEAD);
     expect(github.mergePr).toHaveBeenCalledWith("a/b", 3, expect.objectContaining({ sha: HEAD }));
     expect(settle).toHaveBeenCalledTimes(1);
   });

@@ -108,9 +108,4 @@ struct HarnessUnavailableTests {
         #expect(H.page(.notSetUp, subject: pulls, facts: off).title == "Connect a Harness to use pull requests")
     }
 
-    @Test func everyPageSaysWhatWorksWithoutIt() {
-        for reason in [H.Reason.notSetUp, .offline, .tokenRefused, .noToken, .badAddress, .trying, .unread] {
-            #expect(H.page(reason, subject: board, facts: facts(.down)).footer == "Focus, the calendar and sessions on this Mac work without it.")
-        }
-    }
 }

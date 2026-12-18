@@ -10,7 +10,7 @@ import LunaCore
 /// sheet for a person to compare with docs/design/animations/buddy-roster.html.
 /// Opt-in: `LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test -only-testing:LunaTests/BuddySnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct BuddySnapshot {
 
     /// One cell: a label, and how to set the engine up.

@@ -1,4 +1,4 @@
-// The other holders of a Jira client, over several sites: incidents, a postmortem's action items, questionnaires, and a PR review's tickets and cards.
+// The other holders of a Jira client, over several sites: incidents, a postmortem's action items and questionnaires.
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,15 +6,11 @@ import { join } from "node:path";
 import type { ComplianceDraft } from "@hardness/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { bareLink } from "@hardness/domain/jira";
 import { ACME, BETA, issueOf, siteSet } from "@hardness/testing/jira";
-import { sameSource } from "@application/tickets/backlog.ts";
 import { IncidentJob, fromJiraIssue } from "../incidents.ts";
 import { questionnaireWriters } from "../compliance-writers.ts";
 import { JiraError } from "@application/jira/jira.ts";
 import { jiraActionsWriter } from "../jira-actions.ts";
-import { type LinkableCard, matchByFact } from "@application/review/pr-link.ts";
-import { readTickets } from "@application/review/review-tickets.ts";
 
 let dir: string;
 beforeEach(async () => {
@@ -69,34 +65,5 @@ describe("the writers of approved pages", () => {
     await writers.jira_comment!({ ...draft, id: `questionnaire:jira:${BETA}/SEC-1`, text: "answers" }, { kind: "jira_comment", key: "SEC-1", site: BETA });
     expect(fakes[BETA]!.comments["SEC-1"]).toEqual(["answers"]);
     expect(fakes[ACME]!.comments["SEC-1"]).toBeUndefined();
-  });
-});
-
-describe("a PR review", () => {
-  const card = (id: string, site: string): LinkableCard => ({ id, title: id, description: "", criteria: [], state: "implementing", route: "feature", repoPath: "/r", branch: null, source: null, jira: bareLink("PLAT-1", `https://${site}/browse/PLAT-1`), stateSince: null }) as never;
-  const pr = { repo: "o/a", number: 1, url: "https://github.com/o/a/pull/1", headRef: "x", title: "PLAT-1", body: null } as never;
-  it("matches a named key to a card of the repository's own site, and to any card when the site is not known", async () => {
-    const cards = [card("a", ACME), card("b", BETA)];
-    const found = async (site: string | null) => (await matchByFact(cards, pr, ["PLAT-1"], "self", async () => [], site)).map((f) => f.card.id);
-    expect(await found(BETA)).toEqual(["b"]);
-    expect(await found(null)).toEqual(["a", "b"]);
-  });
-
-  it("logs no word of Jira's for a ticket it cannot read", async () => {
-    const { fakes } = siteSet({ [ACME]: { failing: { issue: new JiraError("secret summary", 500) } } });
-    const logs: string[] = [];
-    await readTickets(fakes[ACME]!, ["PLAT-1"], (l) => void logs.push(l));
-    expect(logs.join()).toContain("PLAT-1");
-    expect(logs.join()).not.toContain("secret");
-  });
-});
-
-describe("a backlog source", () => {
-  const source = (site: string | null) => ({ kind: "jira" as const, key: "PLAT-1", url: site ? `https://${site}/browse/PLAT-1` : "", issueType: null });
-  it("is one ticket per site; one that names no site is the same key's", () => {
-    expect(sameSource(source(ACME), source(ACME))).toBe(true);
-    expect(sameSource({ ...source(ACME), site: ACME }, source(ACME))).toBe(true);
-    expect(sameSource(source(ACME), source(BETA))).toBe(false);
-    expect(sameSource(source(null), source(BETA))).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { processPort } from "@hardness/testing/adapters/process";
-import { RepoMap, originSlug } from "../repo-map.ts";
+import { RepoMap } from "../repo-map.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -26,21 +26,6 @@ function gitRepo(parent: string, name: string, origin: string | null): string {
   if (origin) execFileSync("git", ["-C", dir, "remote", "add", "origin", origin]);
   return dir;
 }
-
-describe("originSlug", () => {
-  it("reads owner/name from ssh and https GitHub remotes, with or without .git", () => {
-    expect(originSlug("git@github.com:Owner/Name.git")).toBe("Owner/Name");
-    expect(originSlug("https://github.com/owner/name")).toBe("owner/name");
-    expect(originSlug("https://github.com/owner/name.git\n")).toBe("owner/name");
-    expect(originSlug("ssh://git@github.com/owner/name.git")).toBe("owner/name");
-    expect(originSlug("https://gitlab.com/owner/name.git")).toBeNull();
-    expect(originSlug("")).toBeNull();
-  });
-
-  it.each(["https://evil.example/github.com/owner/name.git", "https://notgithub.com/owner/name.git", "https://github.com.evil.example/owner/name.git", "git@evil.example:github.com/owner/name.git", "https://github.com/owner/.."])("names no repository for %s, whose host is not github.com", (url) => {
-    expect(originSlug(url)).toBeNull();
-  });
-});
 
 describe("RepoMap.resolve", () => {
   it("answers from the explicit map first", async () => {

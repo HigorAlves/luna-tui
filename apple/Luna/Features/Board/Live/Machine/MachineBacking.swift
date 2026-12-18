@@ -43,6 +43,8 @@ final class MachineBacking {
     private var save: Task<Void, Never>?
     /// How long after the board changes it is kept for the next launch.
     private let keepAfter: Duration
+    /// How the wait before keeping is made; a test steps it.
+    private let sleep: @Sendable (Duration) async throws -> Void
     private var keeping: Task<Void, Never>?
     /// Where the board is written, one write at a time: it is every ticket, too much for the main thread.
     private static let writing = DispatchQueue(label: "dev.higoralves.Luna.board-cache", qos: .utility)
@@ -60,6 +62,7 @@ final class MachineBacking {
 
     init(source: any MachineTicketsSource, local: any BoardFile = BoardDiskFile.live("board-local.json"), cache: any BoardFile = BoardDiskFile.live("board-cache.json"),
          now: @escaping () -> Date = Date.init, pause: Duration = .milliseconds(600), keepAfter: Duration = .seconds(10),
+         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
          open: (@MainActor (UUID) -> Void)? = nil, navigator: BoardNavigator = .shared,
          focused: @escaping @MainActor (UUID, Int, String) -> Void = { _, _, _ in }) {
         self.source = source
@@ -68,6 +71,7 @@ final class MachineBacking {
         self.now = now
         self.pause = pause
         self.keepAfter = keepAfter
+        self.sleep = sleep
         opening = open ?? { navigator.pageTask = $0 }
         self.focused = focused
     }
@@ -568,8 +572,8 @@ final class MachineBacking {
 
     private func scheduleKeep() {
         guard keeping == nil else { return }
-        keeping = Task { [weak self, keepAfter] in
-            try? await Task.sleep(for: keepAfter)
+        keeping = Task { [weak self, keepAfter, sleep] in
+            try? await sleep(keepAfter)
             guard !Task.isCancelled else { return }
             self?.keepNow()
         }

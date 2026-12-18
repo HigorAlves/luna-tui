@@ -7,8 +7,11 @@ import LunaDesign
 
 /// Stand-in `codex app-server` processes, one per turn: shell scripts that
 /// answer each request by its id, like Codex, and log what they were sent.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.process))
 struct CodexAppServerTransportTests {
+    /// Takes the fakes' folders away when the test ends.
+    private let temps = TestTemporaries()
+
     private struct Fake {
         let dir: URL
         var executable: URL { dir.appendingPathComponent("codex") }
@@ -18,8 +21,7 @@ struct CodexAppServerTransportTests {
 
     /// `turn` is what the server says once the turn starts; `onReply` what it says to an answer.
     private func fake(turn: String, onReply: String = "", silent: Bool = false) throws -> Fake {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("luna-codex-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = try temps.folder()
         let script = dir.appendingPathComponent("codex")
         try (silent ? "#!/bin/sh\ncat > /dev/null\n" : """
         #!/bin/sh
@@ -74,8 +76,9 @@ struct CodexAppServerTransportTests {
         }
     }
 
-    private func eventually(_ condition: () -> Bool) async throws {
+    private func eventually(sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool) async throws {
         for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(30)) }
+        if !condition() { Issue.record("the condition was still false after about 3 s", sourceLocation: sourceLocation) }
     }
 
     @Test func aTurnIsOneProcessWithItsWholePolicy() async throws {
@@ -94,7 +97,8 @@ struct CodexAppServerTransportTests {
         let r = fake.requests
         #expect(r.contains(#""experimentalApi":true"#) && r.contains(#""method":"initialized""#))
         #expect(r.contains(#""approvalPolicy":"never""#) && r.contains(#""type":"readOnly""#), "the mode's policy rides on the turn")
-        try await eventually { fake.launches == 1 && !r.isEmpty }
+        try await eventually { fake.launches == 1 }
+        #expect(fake.launches == 1, "one process for the turn")
         t.stop()
     }
 
@@ -238,9 +242,12 @@ struct CodexAppServerTransportTests {
         let r = fake.requests
         #expect(r.contains(#""mcp_servers.luna""#) && r.contains("http://127.0.0.1:") && r.contains(#""Authorization":"Bearer "#))
         let port = try #require(r.firstMatch(of: /127\.0\.0\.1:(\d+)\/mcp/)?.output.1)
-        try await Task.sleep(for: .milliseconds(200))
         let url = try #require(URL(string: "http://127.0.0.1:\(port)/mcp"))
-        await #expect(throws: (any Error).self, "the run is over: so is its server") { _ = try await URLSession.shared.data(from: url) }
+        var refused = false
+        for _ in 0..<100 where !refused {
+            do { _ = try await URLSession.shared.data(from: url); try await Task.sleep(for: .milliseconds(20)) } catch is CancellationError { throw CancellationError() } catch { refused = true }
+        }
+        #expect(refused, "the run is over: so is its server")
         t.stop()
     }
 
@@ -252,8 +259,9 @@ struct CodexAppServerTransportTests {
         try await t.send("one")
         _ = await reader.value
         reader = collect(t)
-        Task { try? await Task.sleep(for: .milliseconds(400)); t.stop() }
         try await t.send("/compact")
+        try await eventually { fake.requests.contains(#""method":"thread/compact/start""#) }
+        t.stop()
         _ = await reader.value
         #expect(fake.requests.contains(#""method":"thread/compact/start""#))
         #expect(fake.requests.components(separatedBy: #""method":"turn/start""#).count == 2, "no turn of its own")

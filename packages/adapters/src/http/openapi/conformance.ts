@@ -16,8 +16,14 @@ export interface Violation {
   problem: string;
 }
 
-/** What the machine's tests collected (test/openapi-conformance.ts reads and clears it). */
-export const violations: Violation[] = [];
+/**
+ * Held on `globalThis`, so the test setup file (packages/testing/src/openapi-conformance.ts) reads and clears it without
+ * importing the HTTP layer: a test file that never loads this module has nothing to check.
+ */
+export const VIOLATIONS_KEY = Symbol.for("hardness.openapi.violations");
+
+/** What the machine's tests collected. */
+export const violations: Violation[] = ((globalThis as Record<symbol, unknown>)[VIOLATIONS_KEY] ??= []) as Violation[];
 
 /** On when `MACHINE_OPENAPI_CONFORMANCE=1` (the machine's vitest setup sets it). */
 export const conformanceOn = (): boolean => process.env.MACHINE_OPENAPI_CONFORMANCE === "1";

@@ -1,5 +1,5 @@
 import { REVIEW_HELPER_PACKS, type Finding } from "@hardness/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { TaskRow } from "@hardness/domain/tasks";
 import { fakeGitHub } from "@hardness/testing/github";
@@ -162,12 +162,11 @@ describe("reviewing with the review passes", () => {
       runPack: async () => (events.push("main started"), await mainGate, events.push("main done"), { outcome: "fail", detail: { error: "main failed" } }),
       helpers: {
         decide: null,
-        run: async (_c, pack) => (events.push(`${pack} started`), await new Promise((r) => setTimeout(r, 10)), events.push(`${pack} done`), { outcome: "pass", detail: { answer: { summary: "s", findings: [] } } }),
+        run: async (_c, pack) => (events.push(`${pack} started`), await Promise.resolve(), events.push(`${pack} done`), { outcome: "pass", detail: { answer: { summary: "s", findings: [] } } }),
       },
     });
     const result = run(context);
-    await new Promise((r) => setTimeout(r, 30));
-    expect(events.filter((e) => e.endsWith("started")).length).toBe(8);
+    await vi.waitFor(() => expect(events.filter((e) => e.endsWith("started")).length).toBe(8));
     expect(events).not.toContain("main done");
     finishMain();
     const out = await result;

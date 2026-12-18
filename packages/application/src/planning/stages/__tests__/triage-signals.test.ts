@@ -40,7 +40,9 @@ describe("withTriageSignals's record", () => {
 
   it("raises the version on a re-triage and puts only the previous version's number on the finished run", async () => {
     const previous = TriageRecord.parse({ ...composeFixture(), version: 2 });
-    const result = await withTriageSignals(async () => agentPass(), { classify: null, save: async (_id, patch) => void expect((patch.record as { version: number }).version).toBe(3) })(context({ task: task({ classification, record: previous }) }));
+    const saved: Array<{ record: { version: number } }> = [];
+    const result = await withTriageSignals(async () => agentPass(), { classify: null, save: async (_id, patch) => void saved.push(patch as never) })(context({ task: task({ classification, record: previous }) }));
+    expect(saved.map((patch) => patch.record.version)).toEqual([3]);
     expect(result.detail).toMatchObject({ previousVersion: 2 });
     expect(JSON.stringify(result.detail)).not.toContain(previous.goal);
   });

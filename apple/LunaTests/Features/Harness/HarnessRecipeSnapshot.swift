@@ -10,7 +10,7 @@ import LunaCore
 /// a card and the inspector with Start's line, light and dark. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/HarnessRecipeSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct HarnessRecipeSnapshot {
     private let choices = HarnessChoices(settings: HarnessSettings(),
                                          facts: HarnessFacts(signIn: [.claude: .signedIn(plan: "Claude Max"), .codex: .signedIn(plan: "ChatGPT")],

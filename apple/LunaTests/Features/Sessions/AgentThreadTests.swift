@@ -135,7 +135,6 @@ struct AgentThreadTests {
         #expect(SessionHeader.limitLabel(until: nil) == "Limited")
         let reset = Date(timeIntervalSince1970: 0)
         #expect(SessionHeader.limitLabel(until: reset) == "Limited until \(reset.formatted(date: .omitted, time: .shortened))")
-        #expect(WindowChrome.bandHeight == 56, "the header, the board's band and the inspector's tabs line up")
     }
 
     /// A click in the thread focuses it (its keys, Session tools) unless it put the cursor in a field: the question card's

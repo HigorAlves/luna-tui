@@ -1,28 +1,26 @@
 // What the machine leaves beside a card's folder, by every name it has ever made, and what removes each.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import { ensureClone, removeCardSiblings, removeLeftovers } from "../clone.ts";
 import { configureMachineRepos, machineGitDir } from "../machine-repo.ts";
-import { workspaceFor } from "../worktree.ts";
+import { helperWorkspace } from "../helper.ts";
+import { headCommit, workspaceFor } from "../worktree.ts";
+import { gitTemplate, plainRepo } from "./git-template.ts";
 
 const ID = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...ID, ...args], { encoding: "utf8" }).trim();
 const task = { id: "11111111-2222-3333-4444-555555555555", title: "Fix it" } as never;
 const SHA = "0123456789abcdef";
 
+const template = gitTemplate(plainRepo);
+
 async function card(prefix: string) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+  const root = template.copy(prefix);
   const repo = join(root, "repo");
-  mkdirSync(repo);
-  git(repo, "init", "-q", "-b", "main");
-  writeFileSync(join(repo, "a.txt"), "a\n");
-  git(repo, "add", "-A");
-  git(repo, "commit", "-q", "-m", "init");
   configureMachineRepos(join(root, "state-repos"));
   const dir = join(root, "cards");
   const workspace = workspaceFor(task, repo, dir);
@@ -73,5 +71,14 @@ describe("what the machine leaves beside a card's folder", () => {
     expect(removed).toEqual([legacy]);
     expect(existsSync(machineGitDir(legacy))).toBe(false);
     expect(existsSync(current)).toBe(true);
+  });
+
+  it("leaves a workspace a restart cut off where the card's sibling cleanup removes it", async () => {
+    const { workspace } = await card("restart-cut-");
+    const tip = await headCommit(workspace.path);
+    const made = await helperWorkspace.make(workspace.path, tip, "11111111-2222-3333-4444-555555555555", 1, 1);
+    await removeCardSiblings(workspace.path);
+    expect(existsSync(made.path)).toBe(false);
+    expect(existsSync(machineGitDir(made.path))).toBe(false);
   });
 });

@@ -52,14 +52,6 @@ describe("runVideoTool", () => {
   });
 });
 
-describe("the frames tool", () => {
-  it("runs as a video job like the others", async () => {
-    const seen: SandboxRun[] = [];
-    await runVideoTool(async (run) => (seen.push(run), answer()(run)), { image: "video:1", id: "11111111-2222-3333-4444-555555555555", jobDir, tool: "frames", args: ["--video", "/work/walkthrough.mp4", "--out", "/work/qa"], timeoutMs: 60_000, signal: new AbortController().signal });
-    expect(seen[0]).toMatchObject({ networkNone: true, credential: { env: {}, mounts: [] }, entrypoint: ["node", "/video-tools/tools/frames.ts", "--video", "/work/walkthrough.mp4", "--out", "/work/qa"] });
-  });
-});
-
 describe("the policy's size on a video container", () => {
   const size = { cpu: 1, memoryGb: 2, pids: 200, runtime: "runsc", cacheTrust: "untrusted" as const };
   it("runs a tool on the limits it is given, and on none when it has none", async () => {

@@ -6,6 +6,7 @@ import LunaDesign
 
 /// The away summary starts at the first turn that ended while the session wasn't shown.
 @MainActor
+@Suite(.tags(.process))
 struct SessionAwayTests {
     private func settle() async { await Task.yield(); try? await Task.sleep(for: .seconds(AgentSessionStore.streamBeat * 2)) }
 
@@ -19,7 +20,7 @@ struct SessionAwayTests {
         let first = try #require(store.sessions[0].messages.last?.id)
         fake.feed.yield(.message("Done."))
         fake.feed.yield(.turnEnded(TurnSummary()))
-        await settle()
+        await soon { store.sessions[0].unseenFrom == first }
         #expect(store.sessions[0].unseenFrom == first)
 
         try await store.send("second", to: id)
@@ -39,7 +40,7 @@ struct SessionAwayTests {
         store.viewing = id
         try await store.send("go", to: id)
         fake.feed.yield(.turnEnded(TurnSummary()))
-        await settle()
+        await soon { store.sessions[0].status == .idle }
         #expect(store.sessions[0].unseenFrom == nil)
     }
 }

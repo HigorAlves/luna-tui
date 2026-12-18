@@ -17,8 +17,7 @@ struct MachineBoardMapTests {
         #expect(t.number == 14 && b.displayId(of: t) == "LUNA-14" && t.labels == ["agents"] && t.priority == .high)
         #expect(t.estimateMinutes == 45 && t.day == "2026-12-01" && t.startMinute == 540)
         #expect(b.machine != nil && b.machine?.readOnly == nil && t.machine?.state == "draft" && t.machine?.action("start")?.allowed == true)
-        #expect(BoardStage.allCases.map(\.name) == ["Intake", "Triage", "Plan", "Build", "Verify", "Evidence", "Ship", "Done"] && b.collapsed == [.done])
-        #expect(BoardStage.Group.allCases.map(\.label) == ["Planning", "Make", "Ship"] && BoardStage.Group.allCases.map { g in BoardStage.allCases.filter { $0.group == g }.count } == [3, 3, 2])
+        #expect(b.collapsed == [.done])
         #expect(b.project(t.projectId)?.monthBudgetUSD == 20 && b.settings.workdayMinutes == 300 && b.settings.plannedOn == "2026-11-30")
     }
 

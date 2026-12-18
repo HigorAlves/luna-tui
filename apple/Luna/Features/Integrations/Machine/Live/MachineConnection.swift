@@ -98,6 +98,8 @@ final class MachineConnection {
     @ObservationIgnored private let workspace: NotificationCenter
     @ObservationIgnored private let pause: @Sendable (TimeInterval) async throws -> Void
     @ObservationIgnored private let now: () -> Date
+    /// How the quiet watchdog waits between two looks; a test steps it.
+    @ObservationIgnored private let watch: @Sendable (TimeInterval) async throws -> Void
     /// When the health was last read, and the token the stream was opened with.
     @ObservationIgnored private var healthAt = Date.distantPast
     @ObservationIgnored private var fingerprint: Int?
@@ -110,13 +112,14 @@ final class MachineConnection {
 
     @MainActor private final class Open {
         /// When the stream last said anything, for the watchdog.
-        var lastWord = Date()
+        var lastWord: Date
         var isReady = false
         /// The tasks as listed before it, for the first read of the domains that hear it whole.
         var listed: MachineClient.TaskList?
         var hearing: Set<ObjectIdentifier> = []
         /// A domain's reads landed: the next wait starts over.
         var onRead: () -> Void = {}
+        init(at lastWord: Date) { self.lastWord = lastWord }
     }
 
     /// `running` says which domains read: all of them (nil), or the ones a test is about.
@@ -127,7 +130,8 @@ final class MachineConnection {
          listLimit: Duration = MachineConnection.listLimit,
          workspace: NotificationCenter = NSWorkspace.shared.notificationCenter,
          now: @escaping () -> Date = { Date() },
-         pause: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }) {
+         pause: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
+         watch: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }) {
         let link = MachineLink(client: client.at(endpoint()), isTestHost: isTestHost)
         self.link = link
         address = link.client.label
@@ -137,6 +141,7 @@ final class MachineConnection {
         self.workspace = workspace
         self.now = now
         self.pause = pause
+        self.watch = watch
         isSetUp = isTestHost
         domains = MachineDomains(link: link, host: host)
         slots = (running?(domains) ?? domains.all).map(Slot.init)
@@ -324,7 +329,7 @@ final class MachineConnection {
         let stream = try await client.events(since: since)
         try Task.checkCancellation()
         cursor.opened(since: since)
-        let here = Open()
+        let here = Open(at: now())
         here.onRead = onRead
         if since != nil {
             here.listed = listed
@@ -339,9 +344,9 @@ final class MachineConnection {
                 endReads(.handOn)
             }
         }
-        let reader = Task { @MainActor [weak self] in
+        let reader = Task { @MainActor [weak self, now] in
             for try await message in stream {
-                here.lastWord = Date()
+                here.lastWord = now()
                 guard let self else { return }
                 try Task.checkCancellation()
                 switch message {
@@ -352,10 +357,10 @@ final class MachineConnection {
             }
         }
         let limit = quietLimit
-        let watchdog = Task { @MainActor in
+        let watchdog = Task { @MainActor [watch, now] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(limit / 3))
-                if Date().timeIntervalSince(here.lastWord) > limit { reader.cancel(); return }
+                try? await watch(limit / 3)
+                if now().timeIntervalSince(here.lastWord) > limit { reader.cancel(); return }
             }
         }
         defer { watchdog.cancel() }

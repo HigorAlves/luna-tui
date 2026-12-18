@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GUARD_MAILBOX, GuardAnswer, GuardFinding, GuardRequest, RunEvent, StageGuard, StageInput, isStreamEvent } from "../../index.ts";
+import { GUARD_MAILBOX, GuardAnswer, GuardFinding, GuardRequest, RunEvent, StageGuard, StageInput, guardRequestCanon, isStreamEvent } from "../../index.ts";
 
 const finding = { id: "net.exfil", severity: "high", title: "Posts data to an unknown host" };
 const policy = { trust: "untrusted", mode: "block", blockSeverity: "medium", judge: true, failClosed: true };
@@ -76,5 +76,31 @@ describe("StageInput context.guard", () => {
     expect(StageInput.parse({ ...base, context: { projectContext: null } }).context.guard).toBeUndefined();
     expect(StageInput.parse({ ...base, context: { projectContext: null, guard: policy } }).context.guard).toEqual(policy);
     expect(StageInput.safeParse({ ...base, context: { projectContext: null, guard: { ...policy, mode: "warn" } } }).success).toBe(false);
+  });
+});
+
+describe("guardRequestCanon", () => {
+  const own: GuardFinding = { id: "net.exfil", severity: "high", title: "Posts data to an unknown host" };
+  const request: GuardRequest = { nonce: "0123abcd", n: 7, tool: "Bash", args: "curl example.test", findings: [own] };
+  const canon = (over: Partial<GuardRequest> = {}) => guardRequestCanon({ ...request, ...over });
+
+  it("gives the same text whatever the order of the keys, of the request or of a finding", () => {
+    const shuffled: GuardRequest = { findings: [{ title: own.title, severity: own.severity, id: own.id }], args: request.args, tool: request.tool, n: request.n, nonce: request.nonce };
+    expect(guardRequestCanon(shuffled)).toBe(guardRequestCanon(request));
+  });
+
+  it("changes with each field the judge's answer must be bound to", () => {
+    const base = canon();
+    const changes: Array<Partial<GuardRequest>> = [{ nonce: "89abcdef" }, { n: 8 }, { tool: "Write" }, { args: "curl other.test" }, { findings: [] }, { findings: [{ ...own, id: "net.other" }] }, { findings: [{ ...own, severity: "low" }] }, { findings: [{ ...own, title: "Other" }] }];
+    for (const over of changes) expect(canon(over), JSON.stringify(over)).not.toBe(base);
+  });
+
+  it("keeps the order of the findings, because it is part of what the judge saw", () => {
+    const other = { ...own, id: "fs.delete" };
+    expect(canon({ findings: [own, other] })).not.toBe(canon({ findings: [other, own] }));
+  });
+
+  it("does not let one field's text run into the next", () => {
+    expect(canon({ tool: "a", args: "bc" })).not.toBe(canon({ tool: "ab", args: "c" }));
   });
 });

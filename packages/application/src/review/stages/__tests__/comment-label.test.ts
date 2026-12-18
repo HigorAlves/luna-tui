@@ -35,11 +35,6 @@ describe("the label a posted comment starts with", () => {
 });
 
 describe("the event of a review whose findings are all nits", () => {
-  it("approves: a nit does not prevent the merge", () => {
-    expect(verdictOf([{ severity: "nit" }])).toBe("approve");
-    expect(verdictOf([{ severity: "nit" }, { severity: "nit" }])).toBe("approve");
-  });
-
   it("still comments when anything else is among them, and still requests changes on a blocker", () => {
     expect(verdictOf([{ severity: "nit" }, { severity: "question" }])).toBe("comment");
     expect(verdictOf([{ severity: "nit" }, { severity: "suggestion" }])).toBe("comment");

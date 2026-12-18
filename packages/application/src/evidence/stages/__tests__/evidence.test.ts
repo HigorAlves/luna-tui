@@ -116,7 +116,9 @@ describe("evidenceRunner: one manifest row per approved scenario", () => {
 
   it("asks nothing of a skipped manifest", async () => {
     write({ verdict: "skipped" });
-    expect((await runner({ runId: "e2e-run" })(approved)).outcome).toBe("pass");
+    const result = await runner({ runId: "e2e-run" })(approved);
+    expect(result.detail).toMatchObject({ verdict: "skipped" });
+    expect(result.detail).not.toHaveProperty("error");
   });
 });
 
@@ -159,9 +161,9 @@ describe("evidenceRunner", () => {
   it("passes on a partial manifest and on an unreadable one", async () => {
     const dir = qaDir();
     writeFileSync(join(dir, "qa-manifest.json"), JSON.stringify({ verdict: "partial" }));
-    expect((await runner({ runId: "e2e-run" })(context)).outcome).toBe("pass");
+    expect((await runner({ runId: "e2e-run" })(context)).detail).toMatchObject({ verdict: "partial" });
     writeFileSync(join(dir, "qa-manifest.json"), "{not json");
-    expect((await runner({ runId: "e2e-run" })(context)).outcome).toBe("pass");
+    expect((await runner({ runId: "e2e-run" })(context)).detail).toMatchObject({ verdict: "unreadable" });
   });
 
   it("passes a skipped manifest", async () => {

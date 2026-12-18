@@ -8,9 +8,11 @@ import LunaDesign
 /// A root's life, by real key events and clicks: replaced, beside other
 /// views, in two windows at once; what it must never take from anyone else.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct KeyRootTests {
     @Observable @MainActor final class Shown {
+        /// Whether the second surface of a test's screen is on it.
+        var beside = false
         var id = 0
         var first = true
         var popup = false
@@ -46,7 +48,9 @@ struct KeyRootTests {
         for id in 1...2 {
             shown.focus = false
             shown.id = id
-            await w.rest(400)
+            await w.turn()
+            await w.settle { demo.router.window === w.window }
+            await w.focused()
             #expect(demo.router.window === w.window)
             await w.press("a")
             #expect(demo.ran.last == "start a", "its keys")
@@ -69,7 +73,9 @@ struct KeyRootTests {
         defer { w.close() }
         await w.settle { demo.desk.hears }
         shown.first = false
-        await w.rest(400)
+        await w.turn()
+        await w.settle { demo.router.window === w.window }
+        await w.focused()
         shown.focus = true
         await w.settle { w.editor != nil }
         await w.type("da")
@@ -83,12 +89,12 @@ struct KeyRootTests {
         let w = KeyWindow(Color.gray.surfaceKeys(demo.desk, demo.source).keyRoot(demo.router))
         defer { w.close() }
         await w.settle { demo.desk.hears }
-        await w.rest(300)
+        await w.focused()
         demo.desk.openPalette(text: ":dup ")
         await w.settle { w.editor != nil }
         await w.type("a1")
         #expect(demo.desk.palette?.text == "dup a1")
-        await w.rest(400)
+        demo.pass()
         await w.press("esc")
         demo.desk.ask(demo.words("too big"))
         await w.settle { w.editor != nil }
@@ -101,7 +107,7 @@ struct KeyRootTests {
         let w = KeyWindow(Color.gray.surfaceKeys(demo.desk, demo.source).keyRoot(demo.router))
         defer { w.close() }
         await w.settle { demo.desk.hears }
-        await w.rest(300)
+        await w.focused()
         await w.press(":")
         await w.type("a")
         await w.press("delete")
@@ -121,7 +127,7 @@ struct KeyRootTests {
         let w = KeyWindow(Color.gray.surfaceKeys(desk, KeySource([.surface(Deletes.self, facts: { true }) { _, _ in ran.n += 1 }])).keyRoot(router))
         defer { w.close() }
         await w.settle { desk.hears }
-        await w.rest(300)
+        await w.focused()
         await w.press("delete")
         #expect(ran.n == 1)
         #expect(KeyInput.read(key: KeyEquivalent("\u{7F}"), characters: "\u{7F}", modifiers: []) == KeyInput(KeyStroke(.delete)))
@@ -136,23 +142,23 @@ struct KeyRootTests {
         await w.settle { demo.desk.hears }
         // The window gives its field the cursor as it opens.
         demo.desk.refocus()
-        await w.rest(500)
+        await w.focused()
         demo.desk.ask(demo.words("why"))
         await w.settle { w.editor != nil }
-        await w.rest(500)
+        demo.pass()
         await w.press("tab")
         #expect(demo.desk.stop == .cancel && w.editor == nil)
         await w.press("z", "tab", "tab")
         await w.settle { w.editor != nil }
-        await w.rest(200)
         await w.type("!")
         #expect(demo.desk.promptText == "why!" && shown.value == "", "\(demo.desk.promptText)")
         await w.press("shift+tab", "space")
         #expect(demo.answers == ["text(\"why!\")"] && demo.desk.prompt == nil)
         // No field: the board's stays out of reach.
-        await w.rest(500)
+        await w.focused()
         demo.desk.ask(demo.destroy())
-        await w.rest(500)
+        await w.settle { demo.desk.prompt != nil }
+        demo.pass()
         for _ in 0..<4 { await w.press("tab") }
         #expect(w.editor == nil && shown.value == "")
         await w.press("enter")
@@ -166,11 +172,12 @@ struct KeyRootTests {
         defer { w.close() }
         await w.settle { demo.desk.hears }
         demo.desk.refocus()
-        await w.rest(500)
+        await w.focused()
         demo.desk.ask(demo.destroy())
-        await w.rest(200)
+        await w.settle { demo.desk.prompt != nil }
         shown.focus = true
-        await w.rest(500)
+        await w.turn()
+        demo.pass()
         await w.press("y")
         #expect(shown.value == "" && demo.answers == ["delete LUNA-1"])
     }
@@ -200,7 +207,9 @@ struct KeyRootTests {
         await w.settle { board.desk.hears }
         shown.sheet = true
         await w.settle { popover.desk.hears }
-        await w.rest(300)
+        // The popover's surface is its own root, with a router of its own that the test cannot reach: its
+        // "just arrived" moment is real time.
+        await w.rest(400)
         #expect(popover.desk.hears && board.desk.hears, "two windows, two sets of keys")
         await w.press("a")
         #expect(board.ran.isEmpty && popover.ran == ["start a"])
@@ -210,10 +219,10 @@ struct KeyRootTests {
         await w.type("da")
         #expect(shown.value == "da" && popover.ran == ["start a"] && popover.desk.overlay == nil && board.ran.isEmpty, "\(shown.value) \(popover.ran) \(String(describing: w.window.firstResponder)) \(popover.desk.prompt != nil) \(board.desk.prompt != nil) \(board.ran)")
         shown.sheet = false
-        await w.rest(400)
+        await w.settle { w.window.childWindows?.isEmpty != false }
         shown.focus = false
         w.window.makeFirstResponder(nil)
-        await w.rest(200)
+        await w.focused()
         await w.press("a")
         #expect(board.ran == ["start a"])
     }
@@ -231,7 +240,7 @@ struct KeyRootTests {
         var said: [String] = []
         let report = KeyRootClash.report, after = KeyRootClash.after
         KeyRootClash.report = { said.append($0) }
-        KeyRootClash.after = 0.2
+        KeyRootClash.after = 0
         defer { KeyRootClash.report = report; KeyRootClash.after = after }
         let a = KeyDeskTests.Demo(attached: false), b = KeyDeskTests.Demo(attached: false)
         let w = KeyWindow(Screen(a: a, b: b))
@@ -241,7 +250,7 @@ struct KeyRootTests {
         said = []
         let fine = KeyWindow(Screen(a: a, b: b, one: true))
         await fine.settle { a.desk.hears || b.desk.hears }
-        await fine.rest(500)
+        await fine.turn()
         #expect(said.isEmpty)
         fine.close()
     }
@@ -263,8 +272,13 @@ struct KeyRootTests {
         await w.settle { board.desk.hears }
         shown.sheet = true
         await w.settle { w.window.attachedSheet != nil && sheet.desk.hears }
-        await w.rest(400)
+        await w.settle { board.desk.cover == .none }
+        board.pass()
         let own = try #require(w.window.attachedSheet)
+        await w.settle("(the sheet's window has the keys)") { !KeyRoot.isSwiftUIs(own.firstResponder) }
+        // The sheet's surface is its own root, with a router of its own that the test cannot reach: its
+        // "just arrived" moment is real time.
+        await w.rest(400)
         #expect(sheet.desk.hears && board.desk.hears && board.desk.cover == .none, "two windows, two sets of keys")
         await w.press("a")
         #expect(board.ran == ["start a"] && sheet.ran.isEmpty, "typed in the main window")
@@ -274,7 +288,7 @@ struct KeyRootTests {
         #expect(sheet.desk.sheet != nil && board.router.presenting == nil)
         shown.sheet = false
         await w.settle { w.window.attachedSheet == nil }
-        await w.rest(300)
+        await w.focused()
         await w.press("a")
         #expect(board.ran == ["start a", "start a"])
     }
@@ -287,9 +301,9 @@ struct KeyRootTests {
         let w = KeyWindow(Color.gray.surfaceKeys(desk, source).keyRoot(router))
         defer { w.close() }
         await w.settle { desk.hears }
-        await w.rest(300)
+        await w.focused()
         await w.press(":")
-        await w.rest(300)
+        await w.settle { desk.palette != nil && w.editor != nil }
         let before = reads.n
         await w.type("fold")
         #expect(desk.palette?.text == "fold" && reads.n == before, "\(reads.n - before) reads")
@@ -327,7 +341,7 @@ struct KeyRootTests {
         #expect(sidebar())
         shown.popup = true
         await w.settle { popup.desk.hears }
-        await w.rest(200)
+        await w.turn()
         #expect(popup.desk.hears && sidebar())
     }
 
@@ -350,7 +364,10 @@ struct KeyRootTests {
             let a: KeyDeskTests.Demo, b: KeyDeskTests.Demo
             let canvas: Canvas
             var body: some View {
-                HStack { CanvasView(canvas: canvas); Color.gray.surfaceKeys(a.desk, a.source); if shown.popup { Color.white.surfaceKeys(b.desk, b.source) } }
+                HStack {
+                    CanvasView(canvas: canvas); Color.gray.surfaceKeys(a.desk, a.source)
+                    if shown.popup { Color.white.surfaceKeys(b.desk, b.source).onAppear { shown.beside = true }.onDisappear { shown.beside = false } }
+                }
                     .keyRoot(a.router)
             }
         }
@@ -358,11 +375,12 @@ struct KeyRootTests {
         let w = KeyWindow(Screen(shown: shown, a: a, b: b, canvas: canvas))
         defer { w.close() }
         await w.settle { a.desk.hears }
-        await w.rest(300)
+        await w.held()
         w.window.makeFirstResponder(canvas)
         for open in [true, false] {
             shown.popup = open
-            await w.rest(300)
+            await w.settle { shown.beside == open }
+            await w.turn()
             #expect(w.window.firstResponder === canvas)
             await w.press("a")
         }
@@ -384,7 +402,7 @@ struct KeyRootTests {
         let w = KeyWindow(Screen(shown: shown, a: a, b: b))
         defer { w.close() }
         await w.settle { a.desk.hears }
-        await w.rest(300)
+        await w.focused()
         await w.press("X")
         #expect(a.desk.notice == "nothing is running")
         w.host.layoutSubtreeIfNeeded()

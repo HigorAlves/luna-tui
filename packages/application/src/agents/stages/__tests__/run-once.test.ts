@@ -439,7 +439,7 @@ describe("runPackOnce's tool-call guard (RFC 0012, Track C)", () => {
       const stopped = await new Promise<boolean>((resolve) => {
         if (r.signal?.aborted) return resolve(true);
         r.signal?.addEventListener("abort", () => resolve(true), { once: true });
-        setTimeout(() => resolve(false), 2_000);
+        setTimeout(() => resolve(false), 1_200);
       });
       return { exitCode: stopped ? 137 : 0, timedOut: false, aborted: stopped, transcriptPath: "" };
     };

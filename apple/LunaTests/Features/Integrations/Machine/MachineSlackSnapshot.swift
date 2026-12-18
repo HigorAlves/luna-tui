@@ -10,7 +10,7 @@ import LunaCore
 /// Renders Slack's machine screens to PNGs, light and dark, on a scripted machine.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/MachineSlackSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct MachineSlackSnapshot {
     private let machine = FakeMachine()
     private let fake = FakeHost()

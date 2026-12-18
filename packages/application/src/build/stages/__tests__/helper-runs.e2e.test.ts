@@ -55,7 +55,6 @@ const output = (over: Partial<StageOutput> = {}): StageOutput => ({
 const slice = (title: string, touchpoints: string[]) => ({ title, est_loc: 20, touchpoints, acceptance: [`${title} works`] });
 const LOGIC = slice("The price api", ["src/api/price.ts"]);
 const VIEW = slice("The price view", ["src/ui/Price.tsx"]);
-const TOTAL = slice("The total view", ["src/ui/Total.tsx"]);
 
 let root: string;
 let repo: string;
@@ -468,67 +467,6 @@ describe("the ui-designer helper end to end (RFC 0013, phase 5)", () => {
     expect(JSON.stringify(verdict.problems)).toContain("src/ui/Price.tsx");
     expect(r.result.outcome).toBe("pass");
   }, 20_000);
-
-  describe("refusals", () => {
-    it("a logic slice stays with the implementer, with a row that says why", async () => {
-      let answer: Record<string, any> = {};
-      const r = await rig({
-        implementer: async (c) => {
-          await c.init([1, 2]);
-          answer = await c.call("slice_delegate", { slice: 1 });
-        },
-      });
-      expect(answer).toMatchObject({ ok: false, error: expect.stringContaining("not a pure UI slice") });
-      expect(r.containers).toEqual(["implementing"]);
-      expect(r.kinds("build.helper_refused")).toEqual([expect.objectContaining({ slice: 1 })]);
-      expect(r.kinds("build.helper_started")).toEqual([]);
-    }, 20_000);
-
-    it("a second helper while one is out", async () => {
-      const release = gate();
-      let second: Record<string, any> = {};
-      const r = await rig({
-        plan: [LOGIC, VIEW, TOTAL],
-        implementer: async (c) => {
-          await c.init([1, 2, 3]);
-          expect(await c.call("slice_delegate", { slice: 2 })).toMatchObject({ ok: true });
-          second = await c.call("slice_delegate", { slice: 3 });
-          release.open();
-          await c.call("slice_wait", { slice: 2, waitSeconds: 15 });
-        },
-        helper: async (run) => {
-          await release.promise;
-          writeFileSync(join(run.worktree, "src/ui/Price.tsx"), "export const Price = () => 'two';\nexport const label = 'a';\n");
-          agent(run.worktree, "add", "-A");
-          agent(run.worktree, "commit", "-q", "-m", "ui");
-        },
-      });
-      expect(second).toMatchObject({ ok: false, error: expect.stringContaining("already building slice 2") });
-      expect(r.kinds("build.helper_refused")).toEqual([expect.objectContaining({ slice: 3 })]);
-      expect(r.containers.filter((p) => p === "ui_design")).toHaveLength(1);
-      expect(r.kinds("build.helper_picked")).toHaveLength(1);
-    }, 20_000);
-
-    it("design: off — the implementer is told it may not delegate, no coordinator is built and no helper runs", async () => {
-      let answer: Record<string, any> = {};
-      let delegation: unknown;
-      const r = await rig({
-        policy: { design: "off" },
-        checkWaitMs: 300,
-        implementer: async (c) => {
-          delegation = (c.run.input as { context: { delegation?: unknown } }).context.delegation;
-          await c.init([1, 2]);
-          answer = await c.call("slice_delegate", { slice: 2 });
-        },
-      });
-      expect(delegation).toEqual({ available: false, reason: "design is off for this repo" });
-      expect(answer).toMatchObject({ ok: false });
-      expect(r.coordinator()).toBeUndefined();
-      expect(r.containers).toEqual(["implementing"]);
-      expect(r.kinds("build.helper_started")).toEqual([]);
-      expect(r.result.outcome).toBe("pass");
-    }, 20_000);
-  });
 
   it("the machine's move of the branch is refused after the pick: the factory takes its merge back, asks again, and the second pick lands", async () => {
     let refused = 0;

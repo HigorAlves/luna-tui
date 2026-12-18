@@ -9,7 +9,7 @@ import LunaCore
 /// Renders the machine's credentials card and its sheets to PNGs, light and dark. Nothing is asked of a network.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/MachineCredentialsSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct MachineCredentialsSnapshot {
     private let machine = FakeMachine()
     private nonisolated static let acme = #"{"teamId":"T1","teamName":"Acme","userId":"U1","userName":"higor"}"#

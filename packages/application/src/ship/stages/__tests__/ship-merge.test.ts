@@ -1,6 +1,6 @@
 import { processPort } from "@hardness/testing/adapters/process";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -17,8 +17,8 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, 
 /** git on the card's workspace the way the host runs it: the machine's repository, the folder as the work tree. */
 const wgit = (path: string, ...args: string[]) => execFileSync("git", ["--git-dir=" + machineGitDir(path), "--work-tree=" + path, "-C", path, ...ID, ...args], { encoding: "utf8" }).trim();
 
-/** A repository with a bare origin, a card's workspace on `card` with its own change to `doc.md`, and `main` moved on by someone else. */
-async function world(theirs: string, file = "doc.md", cardAlso?: string, baseAlso?: string) {
+/** Builds, with real git, a repository with a bare origin, a card's workspace on `card` with its own change to `doc.md`, and `main` moved on by someone else. */
+async function buildWorld(theirs: string, file = "doc.md", cardAlso?: string, baseAlso?: string) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "ship-merge-")));
   configureMachineRepos(join(root, "machine-repos"));
   const remote = join(root, "remote.git");
@@ -48,6 +48,33 @@ async function world(theirs: string, file = "doc.md", cardAlso?: string, baseAls
   wgit(workspace.path, "fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main");
   const base = wgit(workspace.path, "rev-parse", "refs/remotes/origin/main");
   return { root, remote, repo, workspace, before, base };
+}
+
+type World = Awaited<ReturnType<typeof buildWorld>>;
+const templates = new Map<string, Promise<World>>();
+
+/** Text files of a world that hold its absolute root: the origin of the repository and of the card's machine repository, and the machine repository's alternates. */
+const pathFiles = (w: Pick<World, "repo" | "workspace">) => [join(w.repo, ".git", "config"), join(machineGitDir(w.workspace.path), "config"), join(machineGitDir(w.workspace.path), "objects", "info", "alternates")];
+
+/**
+ * A world as `buildWorld` makes it, copied from a template that is built once for each kind: about 20 git commands cost more than a copy.
+ * The copy gets its own root, so the machine's repository (named by a hash of the workspace path) moves with the workspace.
+ */
+async function world(theirs: string, file = "doc.md", cardAlso?: string, baseAlso?: string): Promise<World> {
+  const key = JSON.stringify([theirs, file, cardAlso, baseAlso]);
+  if (!templates.has(key)) templates.set(key, buildWorld(theirs, file, cardAlso, baseAlso));
+  const template = await templates.get(key)!;
+  configureMachineRepos(join(template.root, "machine-repos"));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "ship-merge-")));
+  const oldMachine = machineGitDir(template.workspace.path);
+  cpSync(template.root, root, { recursive: true, verbatimSymlinks: true });
+  configureMachineRepos(join(root, "machine-repos"));
+  const moved = (path: string) => join(root, path.slice(template.root.length + 1));
+  const workspace = { path: moved(template.workspace.path), branch: template.workspace.branch };
+  const copy = { root, remote: moved(template.remote), repo: moved(template.repo), workspace, before: template.before, base: template.base };
+  renameSync(join(root, "machine-repos", oldMachine.split("/").pop()!), machineGitDir(workspace.path));
+  for (const file of pathFiles(copy)) writeFileSync(file, readFileSync(file, "utf8").replaceAll(template.root, root));
+  return copy;
 }
 
 function deps(w: Awaited<ReturnType<typeof world>>, resolve: ((path: string) => void) | null, checks: StageResult = { outcome: "pass" }, packCommits = true, escalates?: string) {

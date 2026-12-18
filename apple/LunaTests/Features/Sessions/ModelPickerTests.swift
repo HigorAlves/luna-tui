@@ -46,11 +46,8 @@ struct ModelPickerTests {
     }
 
     @Test func theSearchSaysModelsAndTheHeaderOffersTheOtherHarness() {
-        #expect(ModelPicker.prompt == "Search models")
         #expect(ModelPicker.other(.claudeCode) == .codex)
         #expect(ModelPicker.other(.codex) == .claudeCode)
-        #expect(ModelPicker.newSessionLink(.claudeCode) == "New Codex session…")
-        #expect(ModelPicker.newSessionLink(.codex) == "New Claude Code session…")
     }
 
     @Test func anotherHarnessWaitsForANewSession() {

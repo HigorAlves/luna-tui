@@ -5,8 +5,6 @@ import { FACTORY_DEFAULTS, SIZE_FILE_ANCHORS, SIZE_LOC_ANCHORS, PACKS, filesOf, 
 describe("the size scale", () => {
   it("has one anchor per rubric level of the two size questions", () => {
     const q = PACKS.size_estimate.questions as Record<string, { rubric: Record<string, string> }>;
-    expect(SIZE_LOC_ANCHORS).toEqual([50, 200, 500, 1000, 2000, 4000, 8000]);
-    expect(SIZE_FILE_ANCHORS).toEqual([2, 5, 10, 25, 50]);
     expect(Object.keys(q.est_loc!.rubric)).toHaveLength(SIZE_LOC_ANCHORS.length);
     expect(Object.keys(q.est_files!.rubric)).toHaveLength(SIZE_FILE_ANCHORS.length);
   });

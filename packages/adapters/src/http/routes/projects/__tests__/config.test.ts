@@ -2,24 +2,17 @@ import { TestPipeline } from "@hardness/testing/pipeline";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
 
 import { ConfigProofs } from "@hardness/application/projects";
 import { Pipeline } from "@hardness/application/pipeline";
 import { StubStages } from "@hardness/application/pipeline";
-import { freshTestDatabase } from "@hardness/testing/database";
 import { createApp } from "../../../app.ts";
 import { Bus } from "../../../bus.ts";
 
-let db: DataSource;
-beforeAll(async () => {
-  db = await freshTestDatabase();
-});
-afterAll(async () => {
-  await db.destroy();
-});
+// No test here reads a table: the data source is never used.
+const db = {} as never;
 
 const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } }) as const;
 

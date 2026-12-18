@@ -131,7 +131,7 @@ struct IslandLayoutTests {
     /// formula copied in four places. It now has two heights, each laid out
     /// once: fresh at the read height, and the session's once a
     /// conversation is going, however long it gets.
-    @MainActor @Test func theChatHasTwoHeights() {
+    @MainActor @Test(.tags(.ui)) func theChatHasTwoHeights() {
         let state = IslandState.shared, saved = (state.chatHistory, state.view, state.mode)
         defer { state.chatHistory = saved.0; state.setView(saved.1); state.setMode(saved.2) }
         state.chatHistory = []

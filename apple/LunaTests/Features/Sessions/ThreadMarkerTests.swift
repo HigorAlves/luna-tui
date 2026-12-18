@@ -32,6 +32,7 @@ struct ThreadMarkerTests {
 
 /// The store marks a stop, a model or mode change, a compaction and a refused prompt.
 @MainActor
+@Suite(.tags(.process))
 struct ThreadMarkerStoreTests {
     private func make() async throws -> (AgentSessionStore, FakeTransport, UUID) {
         let fake = FakeTransport()
@@ -41,15 +42,13 @@ struct ThreadMarkerStoreTests {
         return (store, fake, id)
     }
 
-    private func settle() async { await Task.yield(); try? await Task.sleep(for: .milliseconds(100)) }
-
     private func markers(_ store: AgentSessionStore) -> [String] {
         store.sessions[0].messages.filter { $0.role == .marker }.map(\.text)
     }
 
     @Test func aStopIsMarkedOnlyWhileATurnRuns() async throws {
         let (store, _, id) = try await make()
-        await settle()
+        await soon { store.sessions[0].agentSessionId == "abc" }
         await store.interrupt(id)
         #expect(markers(store).isEmpty, "nothing to stop")
         try await store.send("go", to: id)
@@ -71,18 +70,18 @@ struct ThreadMarkerStoreTests {
         fake.feed.yield(.usage(usedTokens: 380_000, contextWindow: 1_000_000))
         fake.feed.yield(.compacting)
         fake.feed.yield(.compacted)
-        await settle()
+        await soon { markers(store) == ["Compacted from 380K"] }
         #expect(markers(store) == ["Compacted from 380K"])
         fake.feed.yield(.usage(usedTokens: 41_000, contextWindow: nil))
         fake.feed.yield(.usage(usedTokens: 45_000, contextWindow: nil))
-        await settle()
+        await soon { markers(store) == ["Compacted: 380K → 41K"] }
         #expect(markers(store) == ["Compacted: 380K → 41K"])
     }
 
     @Test func aRefusedPromptIsMarked() async throws {
         let (store, fake, _) = try await make()
         fake.feed.yield(.promptRefused("No secrets in prompts"))
-        await settle()
+        await soon { markers(store) == ["A hook refused the prompt: No secrets in prompts"] }
         #expect(markers(store) == ["A hook refused the prompt: No secrets in prompts"])
     }
 

@@ -9,6 +9,7 @@ import { previewOn } from "@hardness/testing/policies";
 import { Pipeline } from "../pipeline.ts";
 import type { StageResult, StageRunner } from "@application/shared/ports.ts";
 import { StubStages } from "../stages/stubs.ts";
+import { until } from "./pipeline-fixture.ts";
 
 let db: DataSource;
 const stubs = new StubStages();
@@ -61,7 +62,7 @@ describe("retrying before parking", () => {
     expect(gate.requested).toMatchObject({ escalation: "env_broken", fault: "environment" });
     expect(gate.requested.tried).toHaveLength(2);
     expect((gate.requested.tried as string[])[0]).toMatch(/again after/);
-    // The wait before each retry is the table's: 30 s, then 2 min.
+    // Each retry slept once for the wait this test gives it (`transientBackoffMs`: none).
     expect(sleeps).toEqual([0, 0]);
   });
 
@@ -142,14 +143,14 @@ describe("a stage lost to a restart", () => {
     // First restart: the stage is run again (a stage that never ends stands for one the next restart cuts off).
     const first = await lost();
     void first.recover();
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await until(async () => (await first.events(task.id)).filter((e) => e.kind === "stage.retry").length >= 1, "the first retry");
     expect((await first.get(task.id)).state).toBe("verifying");
     expect((await first.events(task.id)).filter((e) => e.kind === "stage.retry")).toHaveLength(1);
     await first.shutdown();
     await running(task.id);
     const second = await lost();
     void second.recover();
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await until(async () => (await second.events(task.id)).filter((e) => e.kind === "stage.retry").length >= 2, "the second retry");
     expect((await second.events(task.id)).filter((e) => e.kind === "stage.retry")).toHaveLength(2);
     await second.shutdown();
     await running(task.id);

@@ -15,7 +15,7 @@ import LunaCore
 /// buddy on the rail. Luna's colour unless a render names another buddy:
 /// `-ember`, `-sprout` and `-pixel` show the highlight following the buddy.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct SnapPaletteSnapshot {
 
     private func write(_ view: some View, _ name: String) throws {

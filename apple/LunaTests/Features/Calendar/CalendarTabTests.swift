@@ -9,7 +9,12 @@ import LunaDesign
 @Suite
 struct CalendarTabTests {
 
-    private let cal = Calendar.current
+    /// A fixed calendar and zone, so no host setting decides a day.
+    private let cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }()
     private var now: Date { cal.date(bySettingHour: 9, minute: 52, second: 0, of: Date(timeIntervalSince1970: 1_800_000_000))! }
 
     private func event(_ title: String, at hour: Double, length: Double = 0.5, dayOffset: Int = 0, allDay: Bool = false) -> CalendarEventItem {
@@ -46,7 +51,7 @@ struct CalendarTabTests {
     // MARK: - The day
 
     @Test func theTimelineSpansNineToSixWithANowLine() {
-        let t = CalendarService.timeline(of: [event("Standup", at: 10, length: 0.25), event("Review", at: 12, length: 1)], now: now)
+        let t = CalendarService.timeline(of: [event("Standup", at: 10, length: 0.25), event("Review", at: 12, length: 1)], now: now, calendar: cal)
         #expect(t.startHour == 9 && t.endHour == 18)
         #expect(t.blocks.count == 2)
         #expect(abs(t.blocks[0].start - (1.0 / 9.0)) < 0.001)
@@ -54,12 +59,12 @@ struct CalendarTabTests {
     }
 
     @Test func theTimelineGrowsToFitAnEarlyOrLateEvent() {
-        let t = CalendarService.timeline(of: [event("Early", at: 7.5), event("Late", at: 19, length: 1)], now: now)
+        let t = CalendarService.timeline(of: [event("Early", at: 7.5), event("Late", at: 19, length: 1)], now: now, calendar: cal)
         #expect(t.startHour == 7 && t.endHour == 20)
     }
 
     @Test func theTimelineLeavesOutAllDayAndOtherDays() {
-        let t = CalendarService.timeline(of: [event("Birthday", at: 0, allDay: true), event("Tomorrow", at: 10, dayOffset: 1)], now: now)
+        let t = CalendarService.timeline(of: [event("Birthday", at: 0, allDay: true), event("Tomorrow", at: 10, dayOffset: 1)], now: now, calendar: cal)
         #expect(t.blocks.isEmpty)
     }
 
@@ -67,12 +72,12 @@ struct CalendarTabTests {
         let events = [event("Standup", at: 10, length: 0.25), event("Review", at: 12), event("1:1", at: 14.5),
                       event("Planning", at: 16), event("Tomorrow", at: 10, dayOffset: 1)]
         let hero = CalendarService.hero(in: events, now: now)
-        #expect(CalendarService.following(hero, in: events, now: now).map(\.title) == ["Review", "1:1"])
+        #expect(CalendarService.following(hero, in: events, now: now, calendar: cal).map(\.title) == ["Review", "1:1"])
     }
 
     @Test func tomorrowsFirstFillsAnEmptyAfternoon() {
         let events = [event("Standup", at: 10, length: 0.25), event("Planning", at: 10, dayOffset: 1), event("Later", at: 15, dayOffset: 1)]
         let hero = CalendarService.hero(in: events, now: now)
-        #expect(CalendarService.following(hero, in: events, now: now).map(\.title) == ["Planning"])
+        #expect(CalendarService.following(hero, in: events, now: now, calendar: cal).map(\.title) == ["Planning"])
     }
 }

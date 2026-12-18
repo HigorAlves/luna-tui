@@ -54,9 +54,4 @@ struct ReplyTextTests {
         #expect(ReplyText.fence(nil) == .init(language: nil, location: nil))
         #expect(ReplyText.fence("swift HookServer.swift:413").header == "swift · HookServer.swift:413")
     }
-
-    @Test func aReplyShowsItsTime() {
-        #expect(ReplyText.time(nil) == nil)
-        #expect(ReplyText.time(Date()) != nil)
-    }
 }

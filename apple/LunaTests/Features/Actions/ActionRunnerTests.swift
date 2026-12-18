@@ -186,10 +186,7 @@ struct ActionRunnerTests {
     /// The live hands on a real shelf over a made-up bridge: parking as the
     /// app does it, and no window of the user's touched.
     func shelfHands() -> (hands: LiveActionHands, shelf: ParkedShelf, bridge: ParkedShelfTests.Bridge) {
-        let name = "ActionRunnerTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
-        let service = SnapService(defaults: defaults, persists: false)
+        let service = SnapService(defaults: MemoryDefaults(), persists: false)
         let bridge = ParkedShelfTests.Bridge()
         bridge.apps = [5: (nil, "Slack"), 6: (nil, "Notes"), 7: (nil, "Mail")]
         let shelf = ParkedShelf(bridge: bridge, island: ParkedShelfTests.Island().hooks)

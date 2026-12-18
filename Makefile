@@ -72,7 +72,10 @@ boundaries: ## The layer and import rules (dependency-cruiser)
 scripts-test: ## shellcheck the setup scripts, and their tests
 	@$(UI) step "shellcheck" shellcheck -x -P SCRIPTDIR $(SETUP)/*.sh $(SETUP)/helpers/*.sh
 	@$(UI) step "Setup script tests" bash $(SETUP)/lib.test.sh
+	@$(UI) step "Update script tests" bash $(SETUP)/update.test.sh
 	@$(UI) step "Make UI tests" bash $(SETUP)/make-ui.test.sh
+	@$(UI) step "Start script tests" bash scripts/start.test.sh
+	@$(UI) step "App script tests" node --test scripts/notch/coverage.test.mjs scripts/notch/lint-swift.test.mjs
 
 plugin-test: ## The luna plugin: validate it, its mod tests, its Codex bridge tests
 	@$(UI) step "Validate the plugin" claude plugin validate --strict tools/plugins/luna
@@ -96,7 +99,7 @@ LOG        := $(BUILD_DIR)/xcodebuild.log
 TEST_LOG   := $(BUILD_DIR)/xcodebuild-test.log
 XCODEBUILD := xcodebuild -project Luna.xcodeproj -scheme $(SCHEME) -configuration $(CONFIG) -derivedDataPath $(BUILD_DIR)
 
-.PHONY: app-generate app-build app-warnings app-install app-run app-test app-test-ci app-release-build app-quit app-uninstall app-clean
+.PHONY: app-generate app-build app-warnings app-install app-run app-lint app-test app-test-ci app-test-ui app-test-process app-test-heavy app-test-serial app-test-snapshots app-coverage app-release-build app-quit app-uninstall app-clean
 
 app-run: app-build app-quit ## [SCHEME= CONFIG=] Build Luna, then launch it from apple/build
 	@$(UI) step "Launch Luna" open "$(APP)"
@@ -111,38 +114,52 @@ app-install: app-build app-quit ## [INSTALL_TO=] Build Luna, then put it in /App
 	@$(UI) step "Copy Luna.app into $(INSTALL_TO)" bash -c 'rm -rf "$(INSTALL_TO)/Luna.app" && cp -R "$(APP)" "$(INSTALL_TO)/Luna.app"'
 	@$(UI) ok "Installed $(INSTALL_TO)/Luna.app"
 
-app-test: app-generate ## Every Swift Testing suite of the app
+# One run of a test plan (apple/TestPlans). Each plan runs the suites of one tag, or all but the
+# tagged ones: LunaTests/Support/Tags.swift names the tags. $(1) names the step, $(2) is the plan,
+# $(3) environment variables for xcodebuild, $(4) YES or NO for parallel testing: only the CI plan runs in parallel.
+# A parallel run prints no "Test run with" line, so the count then comes from its passed test cases.
+define APP_TEST
 	@mkdir -p $(BUILD_DIR)
-	@$(UI) step "App tests" bash -c 'cd $(APPLE) && $(XCODEBUILD) test > "$(TEST_LOG)" 2>&1 \
+	@$(UI) step "$(1)" bash -c 'cd $(APPLE) && $(3) $(XCODEBUILD) test -testPlan $(2) -parallel-testing-enabled $(4) > "$(TEST_LOG)" 2>&1 \
 		|| { grep -E "(recorded an issue|Test .* failed|: error: |^error: )" "$(TEST_LOG)" | head -60; echo "the full log: $(TEST_LOG)"; exit 1; }'
-	@$(UI) info "$$(grep -E 'Test run with' $(TEST_LOG) | tail -1 | sed -E 's/^[^A-Za-z]*//')"
+	@$(UI) info "$$(grep -E 'Test run with' $(TEST_LOG) | tail -1 | sed -E 's/^[^A-Za-z]*//')$$(grep -qE 'Test run with' $(TEST_LOG) || echo "$$(grep -c "^Test case .* passed" $(TEST_LOG)) test cases passed")"
+endef
 
-# The suites CI runs on every pull request: the machine, the inbox, the board and their keys. They
-# need no window, no account and no timing; a suite that measures (IdleCostTests) or draws stays local.
-CI_SUITES := \
-	MachineConnectionTests MachineConnectionLoopTests HarnessUnavailableTests ProjectAddTests MachineDomainsTests MachineDomainStoreTests MachineRegistryTests MachineCredentialsTests MachineSlackTests SlackKeysTests MachineSettingsTests MachineLifecycleTests MachineProcessRunnerTests \
-	MachineOpsDomainTests OpsChartsTests FloorChartsTests FloorScoreboardTests ChartHoverTests RunningBoardTests MachineKeysTests RunLogModelTests MachineGitHubTests MachineWritesTests MachineReviewFixesTests GitMachineRulesTests GitMachineCardTests GitMachineViewsTests \
-	SettingsPaneTests MachineAccountsTests MachineGitHubPicksTests GitUpdatedSinceReviewTests \
-	GitHubReadsTests GitDeskTests GitPullDetailsTests MachinePullsTests PullKeysTests \
-	InboxTests InboxDeckTests InboxNeedsTests InboxQueueTests InboxSlackTests InboxTeamsTests InboxCardKeysTests NotchInboxRowTests \
-	GitInboxTests JiraInboxTests TeamsInboxTests TicketPartsTests \
-	BoardLogicTests BoardStoreTests BoardVerbsTests BoardModelsTests BoardClocksTests BoardFiltersTests BoardLabelsTests BoardSavedViewsTests \
-	BoardSettingsRulesTests BoardNavigatorFlagTests BoardPlannerTests \
-	KeyStrokeTests KeyTableTests KeyChordTests KeyPromptTests PaletteCommandsTests KeyRouterTests KeyDeskTests WindowKeyRootTests \
-	MachineJiraDomainTests JiraMachineTests JiraSurfaceTests JiraTabChoicesTests \
-	MachineBoardMapTests MachineBoardChangesTests MachineBackingTests MachineReportsTests MachineBoardTests MachineRunsTests \
-	TicketVerbsTests ReviewHunkTests ReviewWordsTests ReviewEditorTests TicketKeysTests TicketWorkspaceTests MachineBoardKeysTests MachineCardTests \
-	MachineSessionToolsTests ProposalDeskTests SessionToolsScanTests StartWorkTests OutsideToolsTests \
-	MachineInboxTests InboxMachineTests InboxMachineKeysTests GitHubActivityGuardTests \
-	MachineGroupTests StorageWordsTests MachineGroupWordsTests ProjectKeysTests ProjectsWordsTests MachineBoardClientTests MachineLabelsProjectsTests MachineChatTicketsTests MachineRunControllerTests BoardCardStatesTests BoardPerformanceTests MachineStreamReplayTests TaskScreenTests TaskClickTests TaskPanelHeightTests
+app-lint: ## The app's source rules that need no build: motion tokens, singletons, the island's window (scripts/notch/lint-swift.mjs)
+	@$(UI) step "Swift source rules" node scripts/notch/lint-swift.mjs
 
-app-test-ci: app-generate ## The suites CI runs: the machine, the inbox, the board and their keys
-	@$(UI) step "Every CI_SUITES name is a suite" bash -c 'for suite in $(CI_SUITES); do \
-		grep -rqE "(struct|class) $$suite([^A-Za-z0-9]|$$)" $(APPLE)/LunaTests || { echo "No suite named $$suite (CI_SUITES)"; exit 1; }; done'
+app-test: app-generate ## Every Swift Testing suite of the app, one at a time (not the snapshots)
+	$(call APP_TEST,App tests,All,,NO)
+
+app-test-ci: app-generate ## What CI runs: every suite except the tagged ones, in parallel
+	$(call APP_TEST,CI suites,Ci,,YES)
+
+app-test-ui: app-generate ## The suites tagged .ui: windows, screens, hotkeys, the live app
+	$(call APP_TEST,UI suites,Ui,,NO)
+
+app-test-process: app-generate ## The suites tagged .process: real processes, sockets, real waits
+	$(call APP_TEST,Process suites,Process,,NO)
+
+app-test-heavy: app-generate ## The suites tagged .heavy
+	$(call APP_TEST,Heavy suites,Heavy,,NO)
+
+app-test-serial: app-generate ## The suites tagged .serial: shared singletons, one at a time
+	$(call APP_TEST,Serial suites,Serial,,NO)
+
+SNAPSHOT_DIR ?= $(BUILD_DIR)/snapshots
+app-test-snapshots: app-generate ## [SNAPSHOT_DIR=] Draw every snapshot suite to PNG files (the LunaSnapshots target)
+	@mkdir -p $(SNAPSHOT_DIR)
+	$(call APP_TEST,Snapshots,Snapshots,TEST_RUNNER_LUNA_SNAPSHOT_DIR=$(SNAPSHOT_DIR),NO)
+	@$(UI) info "PNG files in $(SNAPSHOT_DIR)"
+
+# A new bundle name each run: xcodebuild refuses to write over a bundle that exists.
+COVERAGE_BUNDLE = $(BUILD_DIR)/coverage-$(shell date +%Y%m%d-%H%M%S).xcresult
+app-coverage: app-generate ## [MIN=] Line coverage of the app's Logic and API folders and of each Swift package; fails under a floor (scripts/notch/coverage-floors.json)
 	@mkdir -p $(BUILD_DIR)
-	@$(UI) step "CI suites" bash -c 'cd $(APPLE) && $(XCODEBUILD) test $(CI_SUITES:%=-only-testing:LunaTests/%) > "$(TEST_LOG)" 2>&1 \
-		|| { grep -E "(recorded an issue|Test .* failed|: error: |^error: )" "$(TEST_LOG)" | head -60; echo "the full log: $(TEST_LOG)"; exit 1; }'
-	@$(UI) info "$$(grep -E 'Test run with' $(TEST_LOG) | tail -1 | sed -E 's/^[^A-Za-z]*//')"
+	@bundle="$(COVERAGE_BUNDLE)"; \
+	$(UI) step "App tests with coverage" bash -c 'cd $(APPLE) && $(XCODEBUILD) test -testPlan All -parallel-testing-enabled NO -enableCodeCoverage YES -resultBundlePath "'"$$bundle"'" > "$(TEST_LOG)" 2>&1 \
+		|| { grep -E "(recorded an issue|Test .* failed|: error: |^error: )" "$(TEST_LOG)" | head -60; echo "the full log: $(TEST_LOG)"; exit 1; }'; \
+	node scripts/notch/coverage.mjs --xcresult "$$bundle" --packages --floors scripts/notch/coverage-floors.json $(if $(MIN),--min $(MIN))
 
 app-warnings: ## The warnings of the last build, one line each
 	@$(UI) header "Warnings" "of the last build ($(LOG))"

@@ -8,6 +8,7 @@ import LunaDesign
 /// The system's spell checker answers before any model: instant, offline, and
 /// never asked about a word the user put in their dictionary.
 @MainActor
+@Suite(.tags(.process))
 struct SpellLayerTests {
 
     @Test func spellingFixesComeFromTheChecker() {
@@ -34,6 +35,7 @@ struct SpellLayerTests {
         _ = SpellLayer.check("warm up", language: "en", dictionary: [])
         let start = Date()
         _ = SpellLayer.check(text, language: "en", dictionary: [])
-        #expect(Date().timeIntervalSince(start) < 0.1)
+        // A hang or a model call takes far longer; a loaded or parallel run can still slow a fast check.
+        #expect(Date().timeIntervalSince(start) < 1)
     }
 }

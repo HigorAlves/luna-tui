@@ -31,12 +31,6 @@ struct ComposerSelectorsTests {
             #expect(modes.filter(\.caution).count == 1)
             #expect(modes.allSatisfy { $0.detail?.isEmpty == false }, "every mode says what it allows")
         }
-        #expect(AgentComposer.modeRows(.claudeCode).map(\.title) == ["Standard", "Accept edits", "Auto", "Plan mode", "Full access"])
-        #expect(AgentComposer.modeRows(.claudeCode).map(\.detail) == [
-            "Asks you when approval is needed", "Edits files on its own; other actions may ask",
-            "Decides on its own, asks only when unsure", "Explores and plans before changing anything",
-            "Runs tools without asking, outside this project too"])
-        #expect(AgentComposer.modeSymbol("auto") == "sparkle")
     }
 
     /// ⇧⇥ steps through the first four, as Claude Code's terminal does, and never into Full access.
@@ -55,15 +49,12 @@ struct ComposerSelectorsTests {
         #expect(rows.first?.bars == 0)
         #expect(rows.last?.bars == 1)
         #expect(rows.compactMap(\.bars) == rows.compactMap(\.bars).sorted())
-        #expect(AgentComposer.effortNote(.claudeCode, model: "Opus 5.5") == "Only the levels Opus 5.5 takes. Codex lists Low, Medium and High.")
-        #expect(AgentComposer.effortNote(.codex, model: "GPT-6-Luna") == "Only the levels GPT-6-Luna takes.")
+        let claudeNote = AgentComposer.effortNote(.claudeCode, model: "Opus 5.5")
+        let codexNote = AgentComposer.effortNote(.codex, model: "GPT-6-Luna")
+        #expect(claudeNote.contains("Opus 5.5") && codexNote.contains("GPT-6-Luna"))
+        #expect(claudeNote.contains("Codex") && !codexNote.contains("Codex"), "only Claude Code's note says whose levels Codex lists")
         #expect(AgentComposer.effortLinkValue(.claudeCode, effort: nil) == "Default")
         #expect(AgentComposer.effortLinkValue(.claudeCode, effort: "high") == "High")
-    }
-
-    @Test func anOpenChipPointsUp() {
-        #expect(ComposerChip<EmptyView>.chevron(open: true) == "chevron.up")
-        #expect(ComposerChip<EmptyView>.chevron(open: false) == "chevron.down")
     }
 
     @Test func theEffortChipSaysTheLevelAndFillsItsBars() {

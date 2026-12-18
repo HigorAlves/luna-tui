@@ -11,7 +11,7 @@ import LunaCore
 /// in a light buddy's (Sol: `keys-sol-…`). Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test -only-testing:LunaTests/KeysSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct KeysSnapshot {
     private func write(_ view: some View, _ name: String, width: CGFloat, height: CGFloat) throws {
         for dark in [false, true] {

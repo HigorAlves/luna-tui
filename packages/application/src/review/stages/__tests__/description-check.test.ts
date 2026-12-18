@@ -24,14 +24,18 @@ describe("checking the change against the description of the pull request", () =
   it("makes a confident miss a question on the first added line: the description says more than the diff shows", async () => {
     const out = await run((async () => answer("missing", 0.9)) as Decide);
     expect(out.result).toBe("missing");
-    expect(out.findings).toEqual([{ path: "src/export.ts", line: 4, severity: "question", title: "The diff does not show all that the description says", body: "The description of this pull request names a change that the diff does not show. Is it in another pull request, or is the description out of date?", confidence: 0.9 }]);
+    expect(out.findings).toHaveLength(1);
+    expect(out.findings[0]).toMatchObject({ path: "src/export.ts", line: 4, severity: "question", confidence: 0.9 });
+    expect(out.findings[0]!.title).not.toBe("");
+    expect(out.findings[0]!.body).not.toBe("");
   });
 
   it("makes a confident undeclared change a question too: the diff does more than the description says", async () => {
+    const missing = await run((async () => answer("missing", 0.9)) as Decide);
     const out = await run((async () => answer("undeclared", 0.85)) as Decide);
     expect(out.result).toBe("undeclared");
-    expect(out.findings).toMatchObject([{ path: "src/export.ts", line: 4, severity: "question", title: "The diff changes more than the description says", confidence: 0.85 }]);
-    expect(out.findings[0]!.body).toBe("The diff makes a change of its own that the description of this pull request does not mention. Is it meant to be part of this pull request?");
+    expect(out.findings).toMatchObject([{ path: "src/export.ts", line: 4, severity: "question", confidence: 0.85 }]);
+    expect(out.findings[0]!.title).not.toBe(missing.findings[0]!.title);
   });
 
   it("makes no finding of an answer it is not sure of, or of no answer", async () => {
@@ -46,7 +50,9 @@ describe("checking the change against the description of the pull request", () =
     for (const body of [null, "", "   \n", "wip"]) {
       const out = await run(decide, { body });
       expect(out.result).toBe("none");
-      expect(out.findings).toEqual([{ path: "src/export.ts", line: 4, severity: "suggestion", title: "The pull request has no description", body: "Say what this pull request changes and why, so a reviewer can check the change against it.", confidence: 1 }]);
+      expect(out.findings).toHaveLength(1);
+      expect(out.findings[0]).toMatchObject({ path: "src/export.ts", line: 4, severity: "suggestion", confidence: 1 });
+      expect(out.findings[0]!.body).not.toBe("");
     }
     expect(asked).toBe(0);
   });

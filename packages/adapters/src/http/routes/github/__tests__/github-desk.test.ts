@@ -3,8 +3,7 @@ import type { IssueHit, OpenPrInput, PrDetail, PrLink } from "@hardness/contract
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { GitHubError } from "@hardness/application/shared";
 import { OctokitGitHub, type OctokitLike } from "@adapters/github/octokit.ts";
@@ -12,22 +11,15 @@ import { Pipeline } from "@hardness/application/pipeline";
 import { OutsideReposError, PrDesk, type PrDeskPort, PushFailedError } from "@hardness/application/github";
 import { GitHubPulls, NoPullError } from "@hardness/application/github";
 import { StubStages } from "@hardness/application/pipeline";
-import { freshTestDatabase } from "@hardness/testing/database";
 import { fakeGitHub } from "@hardness/testing/github";
 import { createApp } from "../../../app.ts";
 import { Bus } from "../../../bus.ts";
 
-let db: DataSource;
+// No desk or pulls route reads a table: the data source is never used.
+const db = {} as never;
 let pipeline: Pipeline;
 
-beforeAll(async () => {
-  db = await freshTestDatabase();
-});
-afterAll(async () => {
-  await db.destroy();
-});
-beforeEach(async () => {
-  await db.query("truncate tasks cascade");
+beforeEach(() => {
   pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true });
 });
 
@@ -220,11 +212,6 @@ describe("one PR on demand over HTTP", () => {
     const app = createApp({ db, pipeline, bus: new Bus() });
     expect((await app.request("/github/prs/o/a/7")).status).toBe(404);
     expect((await app.request("/github/search?repo=o/a&kind=pr&q=x")).status).toBe(404);
-  });
-
-  it("says on /health which folder the machine sees, for a client's clone and push", async () => {
-    const app = createApp({ db, pipeline, bus: new Bus(), reposDir: "/Users/me/Developer" });
-    expect(await (await app.request("/health")).json()).toMatchObject({ ok: true, reposDir: "/Users/me/Developer" });
   });
 });
 

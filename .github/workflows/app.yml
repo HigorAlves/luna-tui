@@ -72,10 +72,8 @@ jobs:
           xcodebuild -project Luna.xcodeproj -scheme Luna -configuration Release build
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
 
-  debug:
-    # The App Store build compiles, and the suites that need no window, account
-    # or timing pass inside Luna.app (Makefile, CI_SUITES: the same list
-    # `make app-test-ci` runs here). Apart from the Release build, so the two run at once.
+  appstore:
+    # The App Store build compiles, unsigned. Apart from `debug`, so the two builds run at once.
     runs-on: xcode-27
     timeout-minutes: 25
     permissions:
@@ -87,12 +85,56 @@ jobs:
       - run: brew install xcodegen
       - name: App Store build, unsigned
         run: make app-build SCHEME=LunaAppStore
-      - name: Machine, inbox, board and key suites
-        run: make app-test-ci
-      # make keeps Xcode's transcripts in files and prints only the errors: the last of each, when a step failed.
-      - name: Xcode logs
+      # make keeps Xcode's transcript in a file and prints only the errors: the last of it, when a step failed.
+      - name: Xcode log
         if: failure()
-        run: tail -n 200 apple/build/xcodebuild.log apple/build/xcodebuild-test.log 2>/dev/null || true
+        run: tail -n 200 apple/build/xcodebuild.log 2>/dev/null || true
+
+  coverage:
+    # Line coverage of the app's Logic and API folders and of each Swift package, against its floor
+    # (scripts/notch/coverage-floors.json). Apart from `debug`: a build with coverage is another build.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - name: Coverage against the floors
+        run: make app-coverage
+      - name: Xcode log
+        if: failure()
+        run: tail -n 200 apple/build/xcodebuild-test.log 2>/dev/null || true
+
+  debug:
+    # Every suite that no tag keeps out (apple/LunaTests/Support/Tags.swift) passes inside
+    # Luna.app, in parallel: `make app-test-ci`. A suite that needs a window, a real process,
+    # a shared singleton or real time carries a tag and runs on a Mac with `make app-test`.
+    runs-on: xcode-27
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      # No build needed: the rules that read the app's sources, and the tests of the app's scripts.
+      - name: Swift source rules
+        run: make app-lint
+      - name: App script tests
+        run: node --test scripts/notch/coverage.test.mjs scripts/notch/lint-swift.test.mjs
+      - name: Suites no tag keeps out
+        run: make app-test-ci
+      # CI ran window and process suites before the tags came: it still does, one suite at a time.
+      - name: Suites with a shared singleton, a real process or a window
+        run: make app-test-serial app-test-process app-test-ui
+      # make keeps Xcode's transcript in a file and prints only the errors: the last of it, when a step failed.
+      - name: Xcode log
+        if: failure()
+        run: tail -n 200 apple/build/xcodebuild-test.log 2>/dev/null || true
 
   mod:
     # `claude plugin validate` and `claude plugin test` need no sign-in.

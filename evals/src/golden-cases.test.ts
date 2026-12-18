@@ -1,24 +1,10 @@
-// Every agent-pack case with golden legs, self-tested without docker or a model: each loads, its right answer is on the pack's schema and
-// passes its answer checks, and `check-case` (git only; `run` checks skipped) finds it well behaved. `pnpm eval check-case` runs the rest.
-import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+// The golden cases run in `golden-cases.<group>.test.ts` (see `golden-suite.ts`). This file guards the split.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
 
-import { PACKS, type PackId } from "@hardness/contracts";
-
-import { loadCases } from "./cases.ts";
-import { checkCase, formatCaseReport, packsWithGolden } from "./check-case.ts";
-import { isRepoCheck, runCheck } from "./expect.ts";
-import { withDummies } from "./repo-spec.ts";
-import { useMachineRepos } from "./workspace.ts";
-
-const EVALS = resolve(import.meta.dirname, "..");
-const ROOT = resolve(EVALS, "..");
-/** The agent packs the stage evals cover: the stages, the three review passes that have cases of their own, and the packs of a stage that read the repository (the code map, the fast test design, the CI watch, the retro). */
-const STAGE_PACKS: PackId[] = ["implementing", "build_tests", "verifying", "addressing", "reviewing", "test_design", "e2e", "setup", "review_supply", "review_privacy", "review_patterns", "code_map", "test_design_fast", "ci_watch", "reviewing_memory"];
-
-beforeAll(() => useMachineRepos(realpathSync(mkdtempSync(join(tmpdir(), "evals-golden-repos-")))));
+import { packsWithGolden } from "./check-case.ts";
+import { EVALS, GOLDEN_GROUPS, STAGE_PACKS } from "./golden-suite.ts";
 
 describe("the stage packs' golden cases", () => {
   const packs = packsWithGolden(EVALS);
@@ -28,16 +14,10 @@ describe("the stage packs' golden cases", () => {
     for (const pack of packs) expect(STAGE_PACKS, pack).toContain(pack);
   });
 
-  const cases = packs.flatMap((pack) => loadCases(EVALS, pack).map((c) => [`${pack}/${c.id}`, c] as const));
-
-  it.each(cases)("%s: golden/right/answer.json is on the pack's schema and passes the answer checks", (_name, c) => {
-    const answer = withDummies(JSON.parse(readFileSync(join(c.caseDir!, "golden", "right", "answer.json"), "utf8"))) as Record<string, unknown>;
-    expect(PACKS[c.pack].answer.safeParse(answer).success).toBe(true);
-    for (const check of c.expect.checks.filter((k) => !isRepoCheck(k))) expect(runCheck(answer, check), runCheck(answer, check).check).toMatchObject({ pass: true });
+  it("are all in exactly one test file group", () => {
+    const grouped = Object.values(GOLDEN_GROUPS).flat();
+    expect(new Set(grouped).size, "a pack is in two groups").toBe(grouped.length);
+    for (const pack of packs) expect(grouped, `${pack} has golden cases but is in no group`).toContain(pack);
+    for (const group of Object.keys(GOLDEN_GROUPS)) expect(existsSync(join(import.meta.dirname, `golden-cases.${group}.test.ts`)), `group ${group} has no test file`).toBe(true);
   });
-
-  it.each(cases)("%s: check-case without docker (git only) finds it well behaved", async (_name, c) => {
-    const report = await checkCase(c, ["right", "base", "wrong"], { root: ROOT, run: null });
-    expect(report.ok, formatCaseReport(report)).toBe(true);
-  }, 60_000);
 });

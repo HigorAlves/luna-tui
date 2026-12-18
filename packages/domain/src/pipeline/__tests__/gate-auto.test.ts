@@ -106,6 +106,13 @@ describe("the Ship stops the machine may answer: only an unsure reading of a rev
       expect(plan({ facts: f }), f.reason).toHaveProperty("autoOff");
     }
   });
+
+  it("an ordinary Ship stop never gets the machine's own answer: the readiness stop and the merge stay a person's", () => {
+    const stop = (extra: Record<string, unknown>) => stopKindOf({ reason: "a stop", resumeTo: "awaiting_ship", route: "feature", requested: { options: ["x"], ...extra } });
+    expect(STOPS[stop({})].auto).toBeNull();
+    expect(STOPS[stop({ gate: "ship_approval" })].auto).toBeNull();
+    expect(STOPS[stopKindOf({ reason: "ship failed", resumeTo: "shipping", route: "feature", requested: { unsureDecision: true } })].auto).toBeNull();
+  });
 });
 
 describe("the kind of a stop", () => {
@@ -278,7 +285,9 @@ describe("a gate that explains itself", () => {
 
   it("says which files conflict when all the text it was given is git's progress", () => {
     const out = explainGate(facts({ escalation: "merge_conflict", reason: "Rebasing (1/24)\rRebasing (2/24)\rRebasing (24/24)", requested: { conflicts: ["src/a.ts", "src/b.ts"] } }));
-    expect(out.reason).toBe("The ui-designer's commits conflict with the implementer's in src/a.ts, src/b.ts.");
+    expect(out.reason).toContain("src/a.ts");
+    expect(out.reason).toContain("src/b.ts");
+    expect(out.reason).not.toContain("Rebasing");
   });
 
   it("keeps what the stop gave: its own options, fault, failing line and what was tried", () => {

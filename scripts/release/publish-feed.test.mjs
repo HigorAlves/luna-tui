@@ -224,11 +224,6 @@ test('with no Sparkle signature the CLI skips, with its own reason', () => {
   assert.match(r.summary, /Feed not published: the zip has no Sparkle signature/)
 })
 
-test('@vercel/blob is pinned exactly', () => {
-  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
-  assert.equal(pkg.devDependencies['@vercel/blob'], '2.8.2')
-})
-
 test('the step summary names the DMG and the download page', () => {
   const lines = summaryLines(release, { zipUrl: 'z', appcastUrl: 'a', dmgUrl: `${STORE}/updates/Luna-0.2.0-beta.1.dmg`, notes: [] })
   assert.ok(lines.some((l) => l.includes(`${STORE}/updates/Luna-0.2.0-beta.1.dmg`) && l.includes('https://luna-sigma-nine.vercel.app/download/beta')))

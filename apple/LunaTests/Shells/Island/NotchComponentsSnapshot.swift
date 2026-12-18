@@ -12,7 +12,7 @@ import LunaCore
 /// Rendered under the light appearance too: the window's chip and list must
 /// read on black whatever the Mac's.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct NotchComponentsSnapshot {
 
     private func write(_ view: some View, _ name: String, dark: Bool) throws {

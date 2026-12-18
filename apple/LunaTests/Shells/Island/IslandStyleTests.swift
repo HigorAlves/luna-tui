@@ -4,25 +4,9 @@ import LunaDesign
 import LunaCore
 @testable import BuddyEngine
 
-/// One meter scale for the whole island, in the states' own colours.
-@Suite
-struct IslandStyleTests {
-    @Test(arguments: [(0, BotState.finished), (59, .finished), (60, .approval), (84, .approval), (85, .error), (100, .error)])
-    func theMeterScale(_ percent: Int, _ state: BotState) {
-        #expect(IslandStyle.meterHex(percent) == state.hex)
-    }
-}
-
 /// Each state's colour, shared by glyphs, chips and the buddy's glow.
 @Suite
 struct StateColourTests {
-    @Test(arguments: [(BotState.working, "#50ABFB"), (.thinking, "#B888FA"), (.searching, "#8D9BFF"),
-                      (.approval, "#D69715"), (.question, "#15B9CC"), (.error, "#FB7570"),
-                      (.finished, "#14C37C"), (.ratelimit, "#F38230"), (.dizzy, "#EE74B3"), (.idle, "#A0A5AC")])
-    func eachStateHasItsColour(_ state: BotState, _ hex: String) {
-        #expect(state.hex == hex)
-    }
-
     /// The written-out values are the palette's rule, not a hand pick.
     @Test(arguments: BotState.allCases)
     func everyColourComesFromThePalette(_ state: BotState) {

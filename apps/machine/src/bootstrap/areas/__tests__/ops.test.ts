@@ -8,8 +8,6 @@ import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Bus } from "@hardness/adapters/http";
-import { AddJobs1795710000000 } from "@hardness/adapters/persistence";
-import { MIGRATIONS } from "@hardness/adapters/persistence";
 import { noEconomy } from "@hardness/application/economy";
 import { RunFailedError } from "@hardness/application/agents";
 import { Pipeline } from "@hardness/application/pipeline";
@@ -29,11 +27,6 @@ let pipeline: Pipeline;
 let bus: Bus;
 beforeAll(async () => {
   db = await freshTestDatabase();
-  if (!MIGRATIONS.includes(AddJobs1795710000000)) {
-    const runner = db.createQueryRunner();
-    await new AddJobs1795710000000().up(runner);
-    await runner.release();
-  }
 });
 afterAll(async () => {
   await db.destroy();

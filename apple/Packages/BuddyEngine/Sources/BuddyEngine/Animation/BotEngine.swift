@@ -149,6 +149,9 @@ public final class BotEngine {
     /// teleport when the clock jumps.
     static let maxFrameDelta: Double = 0.05
 
+    /// The seconds on the clock every timestamp here comes from. A test sets its own and moves it by hand.
+    public var clock: () -> CFTimeInterval = { CACurrentMediaTime() }
+
     var lastTime = CACurrentMediaTime()
     /// The engine's own clock's zero, set back a random few seconds so two
     /// buddies never breathe in step.
@@ -309,7 +312,7 @@ public final class BotEngine {
     public func slap() {
         interruptGreet()
         guard state != .dizzy else { return }
-        let now = CACurrentMediaTime()
+        let now = clock()
         slapTimes = slapTimes.filter { now - $0 < 2 } + [now]
         BuddyEnvironment.playSound("slap")
         squash()
@@ -334,7 +337,7 @@ public final class BotEngine {
     /// The buddy's hello: happy eyes throughout, a hop, the hands out with a
     /// wave and a squash at 0.225 s, two blinks, the hands away at 1.395 s.
     func greet() {
-        let now = CACurrentMediaTime()
+        let now = clock()
         cancel(.greet)
         waveStart = now + 0.405
         waveUntil = now + 1.395
@@ -356,13 +359,13 @@ public final class BotEngine {
         // One last smile as it settles.
         after(1.575, group: .greet) { engine in
             engine.eyeOverride = .happy
-            engine.eyeOverrideUntil = CACurrentMediaTime() + 0.30
+            engine.eyeOverrideUntil = engine.clock() + 0.30
         }
     }
 
     /// Cuts a greeting short: the hands go away in 150 ms.
     func interruptGreet() {
-        guard hands > 0.01 || CACurrentMediaTime() < waveUntil else { return }
+        guard hands > 0.01 || clock() < waveUntil else { return }
         cancel(.greet)
         waveUntil = 0
         waveStart = 0
@@ -385,7 +388,7 @@ public final class BotEngine {
         let shared = SharedEmotes.spec(emote)
         guard shared != nil || take != nil else { return }
         let length = duration ?? take?.duration ?? shared?.duration ?? 1.8
-        let now = CACurrentMediaTime()
+        let now = clock()
         if let eye = take?.eye ?? shared?.eye {
             eyeOverride = eye
             eyeOverrideUntil = now + length
@@ -405,7 +408,7 @@ public final class BotEngine {
 
     /// A wave: the buddies that have an arm, an ear or an antenna wag it.
     public func wave(duration: Double = 1.6) {
-        let now = CACurrentMediaTime()
+        let now = clock()
         waveStart = now
         waveUntil = now + duration
     }
@@ -462,7 +465,7 @@ public final class BotEngine {
     /// delta and the draw clock come from the same `CACurrentMediaTime()`
     /// reading; tests call it directly to drive the simulation deterministically.
     public func update(dt: Double) {
-        let now = CACurrentMediaTime()
+        let now = clock()
         isUpdating = true
         runDueActions(now: now)
         runTweens(now: now)
@@ -637,7 +640,7 @@ public final class BotEngine {
     /// the main queue — so it cannot fire while the engine is paused, and a
     /// `group` can cancel it.
     public func after(_ delay: Double, group: ActionGroup? = nil, _ run: @escaping (BotEngine) -> Void) {
-        scheduled.append(ScheduledAction(dueAt: CACurrentMediaTime() + delay, group: group, run: run))
+        scheduled.append(ScheduledAction(dueAt: clock() + delay, group: group, run: run))
         wake()
     }
 
@@ -670,7 +673,7 @@ public final class BotEngine {
     /// Runs `property` through `keys`, holding it until the last one lands.
     public func anim(_ key: BotProp, keys: [TweenKey], onComplete: (() -> Void)? = nil) {
         tweens[key] = Tween(property: key, keys: keys, from: pose[keyPath: key.keyPath],
-                            startTime: CACurrentMediaTime() * 1000, onComplete: onComplete)
+                            startTime: clock() * 1000, onComplete: onComplete)
         locks.insert(key)
         wake()
     }

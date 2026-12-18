@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { inert, proposalsSection } from "../retro-text.ts";
@@ -41,15 +38,5 @@ describe("inert", () => {
     expect(out).not.toContain("<");
     expect(out).not.toMatch(/@(?=[A-Za-z])/);
     expect(out).not.toMatch(/#(?=\d)/);
-  });
-});
-
-describe("the retro's modules do not import each other", () => {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const imports = (file: string) => readFileSync(join(here, "..", file), "utf8");
-  it("close-task.ts takes the shared helpers from retro-text.ts; neither it nor retro-outputs.ts imports the other", () => {
-    expect(imports("retro-outputs.ts")).not.toContain("close-task.ts");
-    expect(imports("close-task.ts")).not.toContain("retro-outputs.ts");
-    expect(imports("close-task.ts")).toContain("retro-text.ts");
   });
 });

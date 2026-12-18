@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { LUNA_TOOLS, lunaHandlers } from "../luna-tools.ts";
+import { lunaHandlers } from "../luna-tools.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd, encoding: "utf8" }).trim();
 
@@ -29,10 +29,6 @@ const docs = { name: "docs", run: "echo docs ok", paths: ["docs/**"] };
 const lint = { name: "lint", run: "echo lint ok" };
 
 describe("run_checks", () => {
-  it("is described for the runtimes", () => {
-    expect(Object.keys(LUNA_TOOLS)).toContain("run_checks");
-  });
-
   it("selects by the files changed against the base, committed, edited and new", async () => {
     writeFileSync(join(work, "web", "a.ts"), "two\n");
     const r = (await make([web, docs, lint]).call("run_checks", {})) as { ran: { name: string; passed: boolean }[]; skipped: { name: string; reason: string }[] };

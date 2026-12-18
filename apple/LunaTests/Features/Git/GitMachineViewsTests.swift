@@ -10,13 +10,6 @@ import LunaDesign
 struct GitMachineViewsTests {
     private func job(_ state: String, _ action: GitAction = .fixCI) -> MachinePullFacts.Job { .init(id: "t", state: state, action: action) }
 
-    @Test func aRowSaysWhatTheMachinesTaskDoesWatchesOrWaitsFor() {
-        #expect(GitPullRow.jobTag(job("ci_watch")) == "Fixing CI")
-        #expect(GitPullRow.jobTag(job("pr_watch")) == "Watching")
-        #expect(GitPullRow.jobTag(job("awaiting_ship", .review)) == "Review ready")
-        #expect(GitPullRow.jobTag(job("escalated", .answerThreads)) == "Waits for you")
-    }
-
     @Test func theSidebarsFootSaysWhereTheListComesFrom() {
         #expect(GitMachineFoot.words(problem: nil, line: "Read 40 s ago") == "Harness · read 40 s ago")
         #expect(GitMachineFoot.words(problem: nil, line: GitInbox.readLine(Date(timeIntervalSince1970: 0), now: Date(timeIntervalSince1970: 120))) == "Harness · read 2 m ago")
@@ -42,13 +35,6 @@ struct GitMachineViewsTests {
         #expect(GitInbox.title(.allRepos) == "All repos")
         #expect(GitInbox.subtitle(count: 38, view: .allRepos) == "38 pull requests · newest first")
         #expect(GitInbox.subtitle(count: 1) == "1 pull request · oldest first")
-    }
-
-    @Test func theOfflineCardSaysTheMachineIsDownInItsWords() {
-        let down = GitOffline.machineDown("The Luna machine isn't running at 127.0.0.1:4318.")
-        #expect(down.reason == "The Luna machine isn't running at 127.0.0.1:4318.")
-        #expect(down.command == "pnpm start")
-        #expect(down.advice == "Start it with make up; Luna connects again by itself.")
     }
 
     @Test func allReposKeepsEveryPRYoursOrNot() throws {

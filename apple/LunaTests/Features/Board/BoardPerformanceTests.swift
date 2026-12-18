@@ -5,6 +5,7 @@ import Testing
 
 /// What keeps a board of hundreds of tickets quick.
 @MainActor
+@Suite(.tags(.process))
 struct BoardPerformanceTests {
     private func board() -> (Board, BoardTask) {
         var b = Board()
@@ -43,15 +44,21 @@ struct BoardPerformanceTests {
 
     /// The machine's updates come in bunches, and each draw rebuilds the whole board.
     @Test func updatesThatArriveTogetherAreDrawnTogether() async throws {
-        let rig = MachineBoardRig(gather: .milliseconds(30))
+        let sleeper = ManualSleeper()
+        let rig = MachineBoardRig(gather: .milliseconds(30), gatherSleep: { await sleeper.sleep($0) })
         try await rig.live()
         let draw = rig.domain.onChange
         var drawn: [String] = []
         rig.domain.onChange = { draw?(); drawn.append(rig.task.title) }
         for seq in 101...105 { rig.says(["title": .string("v\(seq)")], seq: seq) }
         #expect(drawn == ["v101"], "the first at once")
+        await eventually("the first gather is waiting") { sleeper.waitingCount == 1 }
+        sleeper.fire()
         await eventually("the rest, in one") { drawn == ["v101", "v105"] }
-        try await Task.sleep(for: .milliseconds(80))
+        // Drawing the rest starts one more gather; it ends with nothing held.
+        await eventually("the next gather is waiting") { sleeper.waitingCount == 1 }
+        sleeper.fire()
+        for _ in 0..<10 { await Task.yield() }
         rig.says(["title": "later"], seq: 110)
         #expect(drawn.last == "later", "one on its own isn't held back")
     }
@@ -108,11 +115,14 @@ struct BoardPerformanceTests {
 
     /// Keeping the board for the next launch writes every ticket: now and then, never after each update.
     @Test func theBoardIsKeptAWhileAfterItChanges() async throws {
-        let rig = MachineBoardRig(keepAfter: .milliseconds(150))
+        let sleeper = ManualSleeper()
+        let rig = MachineBoardRig(keepAfter: .milliseconds(150), keepSleep: { await sleeper.sleep($0) })
         try await rig.live()
         rig.says(["title": "one"], seq: 101)
         rig.says(["title": "two"], seq: 102)
         #expect(rig.cache.read() == nil, "not as it happens")
+        await eventually("the keep is waiting") { sleeper.waitingCount == 1 }
+        sleeper.fire()
         await eventually("kept") { rig.cache.read().map { String(decoding: $0, as: UTF8.self).contains("two") } == true }
     }
 

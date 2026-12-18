@@ -23,25 +23,27 @@ struct SnapMenuTests {
     }
 
     @Test func desksHasASubmenu() throws {
-        let items = SnapMenu.shared.items()
+        let menu = SnapMenu()
+        let items = menu.items()
         let desks = try #require(items.first { $0.title == "Desks" })
         expectSymbol(desks)
         #expect(desks.submenu != nil)
-        #expect(desks.submenu?.delegate === SnapMenu.shared, "filled when it opens, from the desks as they are")
+        #expect(desks.submenu?.delegate === menu, "filled when it opens, from the desks as they are")
     }
 
     /// Park Window sits beside Desks and parks the window in front; the
     /// windows parked come back from Parked Windows ▸ after it.
     @Test func parkWindowIsBesideDesks() throws {
-        let items = SnapMenu.shared.items()
+        let menu = SnapMenu()
+        let items = menu.items()
         #expect(items.map(\.title) == ["Desks", "Park Window", "Parked Windows"])
         let park = try #require(items.first { $0.title == "Park Window" })
         expectSymbol(park)
         #expect(park.action == #selector(SnapMenu.parkWindow(_:)))
-        #expect(park.target === SnapMenu.shared)
+        #expect(park.target === menu)
         let parked = try #require(items.last)
         expectSymbol(parked)
-        #expect(parked.submenu?.delegate === SnapMenu.shared, "filled when it opens, from the shelf as it is")
+        #expect(parked.submenu?.delegate === menu, "filled when it opens, from the shelf as it is")
     }
 
     // MARK: - Parked windows
@@ -175,12 +177,14 @@ struct SnapMenuTests {
     /// Saving names the key the desk will be on as it is bound — moved to
     /// another combination, or none — never a ⌃⌥ it may not have.
     @Test func savingNamesTheDesksKeyAsItIsBound() {
-        #expect(SnapMenu.saveMessage(slot: 2, key: "⌃⌥2") == "Every window on every display, by app. ⌃⌥2 puts them back.")
-        #expect(SnapMenu.saveMessage(slot: 2, key: "⌃⌥⌘2") == "Every window on every display, by app. ⌃⌥⌘2 puts them back.")
+        #expect(SnapMenu.saveMessage(slot: 2, key: "⌃⌥2").contains("⌃⌥2"))
+        let moved = SnapMenu.saveMessage(slot: 2, key: "⌃⌥⌘2")
+        #expect(moved.contains("⌃⌥⌘2"))
         let unbound = SnapMenu.saveMessage(slot: 2, key: nil)
         #expect(!unbound.contains("⌃⌥"))
         #expect(unbound.contains("Desk 2"))
-        #expect(SnapMenu.saveMessage(slot: 0, key: nil) == "Every window on every display, by app.")
+        let none = SnapMenu.saveMessage(slot: 0, key: nil)
+        #expect(!none.contains("⌃⌥") && !none.contains("Desk"), "slot 0 has no desk and no key")
     }
 
     /// The key a desk on slot N gets is Desk N's, as Settings has it.

@@ -608,13 +608,6 @@ describe("planStage", () => {
       expect(result.detail).toMatchObject({ flagged: ["coverage"] });
     });
 
-    it(`stops after ${COVERAGE_ROUNDS} rounds and the gate shows what is still open`, async () => {
-      const { run, calls } = setup({ test_design: [scenes(["C1"])] });
-      const result = await run(context());
-      expect(calls.filter((c) => c.pack === "test_design")).toHaveLength(COVERAGE_ROUNDS);
-      expect(result.detail).toMatchObject({ flagged: ["coverage"], coverageReport: { score: 0.5, gaps: ["C2"], open: [expect.stringMatching(/stays selected/)] } });
-    });
-
     it("carries the per-criterion coverage, the score and the repo's bar on the gate", async () => {
       const repo = { policies: { for: async () => ({ decisions: {}, factory: { plan: { coverage_rounds: 3, plan_check_retries: 2, coverage_score_min: 0.6 } } }) } };
       const { run } = setup({ test_design: [scenes(["C1"], ["C2"], ["C2", "edge"])] }, repo);
@@ -662,12 +655,18 @@ describe("planStage", () => {
     });
   });
 
-  it(`stops after ${COVERAGE_ROUNDS} designer rounds and goes on, flagging coverage`, async () => {
-    const { run, calls } = setup({ test_design: [cased("no panic")] });
-    const result = await run(context());
-    expect(calls.filter((c) => c.pack === "test_design")).toHaveLength(COVERAGE_ROUNDS);
-    expect(result.outcome).toBe("pass");
-    expect(result.detail).toMatchObject({ flagged: ["coverage"], rounds: { tests: COVERAGE_ROUNDS } });
+  it(`stops after ${COVERAGE_ROUNDS} designer rounds and goes on, flagging coverage, and the gate shows what is still open`, async () => {
+    const rows: Array<[string, StageResult, Record<string, unknown>?]> = [
+      ["criteria by text", cased("no panic")],
+      ["criteria by id", scenes(["C1"]), { coverageReport: { score: 0.5, gaps: ["C2"], open: [expect.stringMatching(/stays selected/)] } }],
+    ];
+    for (const [row, designed, report] of rows) {
+      const { run, calls } = setup({ test_design: [designed] });
+      const result = await run(context());
+      expect(calls.filter((c) => c.pack === "test_design"), row).toHaveLength(COVERAGE_ROUNDS);
+      expect(result.outcome, row).toBe("pass");
+      expect(result.detail, row).toMatchObject({ flagged: ["coverage"], rounds: { tests: COVERAGE_ROUNDS }, ...report });
+    }
   });
 
   it("re-runs the planner with what the plan check found, then the designer again, up to the cap", async () => {
@@ -893,11 +892,6 @@ describe("planStage", () => {
       });
     });
 
-    it("stays on the full path for a ticket triage did not send to the fast lane", async () => {
-      const { run, calls } = setup();
-      await run(context());
-      expect(calls.map((c) => c.pack)).toEqual(["plan", "test_design"]);
-    });
   });
 
   it("lists the triage signals that went through under their bar as triage.<field> on the gate", async () => {

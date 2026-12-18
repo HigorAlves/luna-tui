@@ -120,7 +120,7 @@ struct ClaudePluginInstallerTests {
 /// TEST_RUNNER_CLAUDE_CONFIG_DIR=/tmp/somewhere xcodebuild test …`.
 @MainActor
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_CLI_INTEGRATION"] != nil
-                              && ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"] != nil))
+                              && ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"] != nil), .tags(.process))
 struct ClaudePluginManagerIntegrationTests {
     @Test func installsAndUninstallsTheBundledMod() async {
         let manager = ClaudePluginManager.shared

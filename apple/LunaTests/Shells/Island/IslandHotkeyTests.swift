@@ -12,7 +12,7 @@ import LunaDesign
 /// Carbon hotkey now, which needs no permission. These bind for real, on
 /// combinations nothing uses.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct IslandHotkeyTests {
 
     /// ⌃⌥⇧⌘ plus a function-row key — nothing claims these.

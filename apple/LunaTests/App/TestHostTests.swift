@@ -13,7 +13,7 @@ import LunaDesign
 /// shared services does any of it under the test host; a test that needs one
 /// builds its own over an injected directory, fetch or permission.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct TestHostTests {
 
     @Test func theSuiteRunsInsideTheTestHost() {

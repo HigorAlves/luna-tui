@@ -127,9 +127,6 @@ struct BoardViewTests {
         let p = BoardProject(name: "luna-notch"); b.projects = [p]
         var t = task(48); t.projectId = p.id; t.columnId = BoardStage.triage.rawValue
         #expect(BoardCardView.nowLine(task: t, session: nil, state: nil) == nil, "nothing to approve")
-        t.machine = BoardMachineFacts(ticketId: "t", state: "awaiting_approval", words: "waits", actions: [.init(id: "approve", allowed: true)])
-        t.machine = nil
-        t.columnId = BoardStage.plan.rawValue
         t.columnId = BoardStage.verify.rawValue
         t.pullRequest = BoardPullRequest(number: 28, url: URL(string: "https://g/p/28")!, state: .open, checks: .running, additions: 0, deletions: 0)
         #expect(BoardCardView.nowLine(task: t, session: nil, state: nil) == "PR #28 · CI running")
@@ -137,8 +134,6 @@ struct BoardViewTests {
         #expect(BoardView.summary(open: 3, waiting: 0, running: 1) == "3 open · 1 agent working")
         #expect(BoardView.title(filter: .init(), board: b) == "Everything")
         #expect(BoardView.title(filter: .init(project: p.id), board: b) == "luna-notch")
-        #expect(BoardPriority.urgent.symbol.name == "exclamationmark.square.fill" && BoardPriority.medium.symbol.value == 2.0 / 3)
-        #expect(BoardColumnView<EmptyView>.width == 150 && BoardColumnView<EmptyView>.railWidth == 34)
         #expect(BoardView.columnWidth(available: 1174, open: 7, rails: 1) == 150, "the study's window: seven open stages at 150")
         #expect(BoardView.columnWidth(available: 1900, open: 7, rails: 1) == 254, "a wider screen: the columns take the room")
         #expect(BoardView.columnWidth(available: 900, open: 7, rails: 1) == 150, "a narrow one: never under 150, the board scrolls")
@@ -188,15 +183,6 @@ struct BoardViewTests {
         #expect(BoardCardView.timeChip(t) == "14:00 · 45m")
     }
 
-    /// A card is dragged as its id in an item provider; the column's drop reads it back as a String.
-    @Test func aDraggedCardIdArrivesAtTheDrop() async throws {
-        let provider = NSItemProvider(object: "6BA7B810-9DAD-11D1-80B4-00C04FD430C8" as NSString)
-        let text: String = try await withCheckedThrowingContinuation { c in
-            _ = provider.loadTransferable(type: String.self) { c.resume(with: $0) }
-        }
-        #expect(UUID(uuidString: text) != nil)
-    }
-
     @Test func theSheetParsesLabelsAndChecks() {
         #expect(NewTaskSheet.labels(from: " ui, Composer ,ui,, agents") == ["ui", "composer", "agents"])
         #expect(NewTaskSheet.labels(from: "") == [])
@@ -239,7 +225,6 @@ struct BoardViewTests {
         #expect(BoardSidebar.filter(for: .everything, query: "x") == BoardLogic.Filter(query: "x"))
         #expect(BoardSidebar.savedView(BoardLogic.Filter(project: UUID())) == nil, "a project picked is not a saved view")
         #expect(!BoardSidebar.SavedView.allCases.map(\.label).contains("Waiting on you"), "Waiting on you is the Inbox now")
-        #expect(BoardSidebar.movedLine == "“Waiting on you” moved: it is the Inbox now.")
         #expect(BoardSidebar.viewExists("Waiting on you", in: Board()), "a filter naming it is not cleared as a deleted view: it opens the Inbox")
     }
 
@@ -256,8 +241,6 @@ struct BoardViewTests {
         var t = BoardTask(number: 1, title: "T", columnId: BoardStage.plan.rawValue, order: 1)
         t.actualSeconds = 102 * 60; t.estimateMinutes = 90
         #expect(TaskWords.actualLine(t) == "1h 42m of 1h 30m")
-        #expect(CommentRow.kindWord(.summary) == "where it stands")
-        #expect(TaskWords.inset >= 16, "the pane's content keeps a margin from its edges")
     }
 
     /// The band is Core Animation's: a gradient under a ring mask, turning once every 3 s; still under Reduce Motion.

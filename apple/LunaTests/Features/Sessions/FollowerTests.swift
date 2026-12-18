@@ -9,7 +9,7 @@ import LunaDesign
 /// is capped. Both followed the list's count, which stops changing at the cap
 /// while the list keeps moving — so both stopped following there.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct FollowerTests {
 
     private func send(_ event: String, file: String) {

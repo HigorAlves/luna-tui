@@ -49,6 +49,9 @@ describe("certainRepeat", () => {
     expect(certainRepeat({ runs: [run(10, { error: null }), run(0, { error: null })], head: "aaa1111", since: 0 })).toBeNull();
     expect(certainRepeat({ runs: [run(10, { inputCommit: null }), run(0)], head: null, since: 0 })).toBeNull();
   });
+  it("counts a run that started in the same millisecond as the person's answer: the answer started it", () => {
+    expect(certainRepeat({ runs: [run(10), run(0)], head: "aaa1111", since: at(0).getTime() })).not.toBeNull();
+  });
 
   it("looks only at the stage asked about", () => {
     expect(certainRepeat({ runs: [run(10, { stage: "verifying" }), run(0)], head: "aaa1111", since: 0, stage: "implementing" })).toBeNull();

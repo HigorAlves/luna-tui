@@ -11,9 +11,8 @@ import LunaDesign
 /// nothing happens is pinned in `IdleCostTests`; this is the panel itself and
 /// the monitors it listens through.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct IslandWindowTests {
-
     // MARK: - The panel
 
     /// The open spring (response 0.5, damping 0.72) overshoots by about 4 %. A
@@ -84,13 +83,6 @@ struct IslandWindowTests {
         #expect(panel.notchHeight == placement.notchHeight)
     }
 
-    /// The loop read `NSScreen.main!` on every tick. It now reads the screen
-    /// the island was last placed on, and skips the tick while there is none.
-    @Test func noTickForceUnwrapsAScreen() throws {
-        let source = try LunaSources.islandWindowSource()
-        #expect(source.contains("NSScreen.main!") == false)
-    }
-
     // MARK: - Attach-drag ghost
 
     @Test func theGhostIsHeldByItsCentre() {
@@ -106,15 +98,6 @@ struct IslandWindowTests {
         #expect(IslandWindowController.ghostMove(from: here, pointer: pointer, size: 60) == nil)
         #expect(IslandWindowController.ghostMove(from: here, pointer: CGPoint(x: 500.5, y: 400), size: 60)
                 == CGPoint(x: 470.5, y: 370))
-    }
-
-    /// Moved from the 60 Hz tick alone, the ghost stepped behind the pointer on
-    /// a 120 Hz display. The drag's events arrive as often as the pointer moves.
-    @Test func theGhostFollowsTheDragsOwnEvents() throws {
-        let source = try LunaSources.islandWindowSource()
-        let monitor = try #require(source.range(of: "addLocalMonitorForEvents(matching: .leftMouseDragged)"))
-        let body = source[monitor.upperBound...].prefix(700)
-        #expect(body.contains("updateDragGhost()"))
     }
 
     // MARK: - The buddy pulled out
@@ -150,15 +133,6 @@ struct IslandWindowTests {
         #expect(!outline.isVisible)
         #expect(drag.ghost == nil && drag.highlight == nil)
         #expect(!drag.active && !drag.underway)
-    }
-
-    /// Every end of the drag goes through `end()`: a bare reset drops the
-    /// panels without closing them.
-    @Test func theDragIsNeverResetAroundItsPanels() throws {
-        let source = try LunaSources.islandWindowSource()
-        let resets = source.components(separatedBy: "\n")
-            .filter { $0.contains("attach = AttachDrag()") && !$0.contains("var attach") }
-        #expect(resets.isEmpty, "\(resets)")
     }
 
     /// A release no monitor saw (a system gesture mid-drag) left the buddy out
@@ -242,12 +216,6 @@ struct IslandWindowTests {
         #expect(IslandWindowController.highlightNeedsProbe(last: last, pointer: CGPoint(x: 494, y: 394)))
     }
 
-    private var repoRoot: String {
-        // LunaTests/Views/IslandWindowTests.swift -> apple/, the Xcode project root
-        LunaSources.appRoot
-            .path
-    }
-
     /// A session at work keeps the closed island out. One whose turn never
     /// said it ended — an interrupt, a compact by hand — must not keep it out
     /// for good.
@@ -262,17 +230,4 @@ struct IslandWindowTests {
             #expect(!IslandWindowController.keepsTheIslandOut(state: state, lastActivity: now, now: now), "\(state)")
         }
     }
-
-    /// Opened by the hotkey or the menu, the island must close again by
-    /// itself: the state machine has to hear of it.
-    @Test func openingFromOutsideTellsTheStateMachine() throws {
-        let controller = try LunaSources.islandWindowSource()
-        let open = try #require(controller.range(of: "func open(to view: IslandView) {"))
-        #expect(controller[open.upperBound...].prefix(120).contains("fsm.openedElsewhere(hovering: wasInIsland)"))
-        #expect(controller.contains("self.open(to: .overview)"), "the hotkey")
-        #expect(controller.contains("host.open(to: .prompt)"), "a window dropped on the buddy")
-        let delegate = try String(contentsOfFile: LunaSources.path("AppDelegate.swift"), encoding: .utf8)
-        #expect(delegate.contains("islandController?.open(to: .overview)"), "the menu")
-    }
-
 }

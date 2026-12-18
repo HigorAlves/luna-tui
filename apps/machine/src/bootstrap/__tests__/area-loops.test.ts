@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { testSettings } from "@hardness/testing/settings";
 import { startAreaLoops } from "../area-loops.ts";
@@ -25,10 +25,18 @@ describe("startAreaLoops", () => {
     const hangs = (name: string) => ({ ...loop(name), gate: "jira" as const, settled: () => new Promise(() => {}) });
     const running = await startAreaLoops([{ id: "x", loops: [hangs("a"), hangs("b"), { ...loop("c"), gate: "jira" as const }] }], settings, undefined, 200);
     log.length = 0;
-    const at = Date.now();
-    await settings.patch("jira", 1, { enabled: false });
+    vi.useFakeTimers();
+    try {
+      let patched = false;
+      const patch = settings.patch("jira", 1, { enabled: false }).then(() => (patched = true));
+      // One 200 ms advance is enough only if the three hanging loops wait together: in series it would take 600 ms.
+      await vi.advanceTimersByTimeAsync(200);
+      expect(patched).toBe(true);
+      await patch;
+    } finally {
+      vi.useRealTimers();
+    }
     expect(log.sort()).toEqual(["stop a", "stop b", "stop c"]);
-    expect(Date.now() - at).toBeLessThan(390);
     await running.stop();
   });
 

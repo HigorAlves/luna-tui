@@ -5,8 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { ComplianceDraft } from "@hardness/contracts";
-import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChangeEvidence } from "@hardness/application/compliance";
 import { ComplianceDrafts, publisher } from "@hardness/application/compliance";
@@ -15,17 +14,11 @@ import { Pipeline } from "@hardness/application/pipeline";
 import { StubStages } from "@hardness/application/pipeline";
 import { WikiError, type Wiki } from "@hardness/application/compliance";
 import type { Incident } from "@hardness/domain/compliance";
-import { freshTestDatabase } from "@hardness/testing/database";
 import { createApp } from "../../../app.ts";
 import { Bus } from "../../../bus.ts";
 
-let db: DataSource;
-beforeAll(async () => {
-  db = await freshTestDatabase();
-});
-afterAll(async () => {
-  await db.destroy();
-});
+// Drafts live in files and the wiki and jobs are fakes: no route reads a table.
+const db = {} as never;
 
 const auth = { authorization: "Bearer tok", "content-type": "application/json" };
 const ID = "change_evidence:acme/web:2026-10";

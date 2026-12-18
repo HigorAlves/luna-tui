@@ -12,7 +12,7 @@ import LunaDesign
 /// and unbind for real. They use deliberately obscure combinations so a
 /// half-finished run cannot leave something bound over a key anyone uses.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.process))
 struct GlobalHotkeyCenterTests {
 
     /// ⌃⌥⇧ plus a function-row key — nothing claims these.

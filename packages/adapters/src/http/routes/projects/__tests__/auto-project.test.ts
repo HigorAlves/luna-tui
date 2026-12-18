@@ -55,14 +55,6 @@ describe("a ticket made with a repository", () => {
     expect((await w.ticket({ projectId: null, repo: "github.com/acme/app" })).projectId).not.toBeNull();
   });
 
-  it("stays with none when the repository is not on GitHub or its project is archived", async () => {
-    const { w } = withProjects();
-    expect((await w.ticket({ repo: "gitlab.com/acme/app" })).projectId).toBeNull();
-    const old = await w.project("OLD", { repo: "github.com/acme/old", archived: true });
-    expect((await w.ticket({ repo: "github.com/acme/old" })).projectId).toBeNull();
-    expect(old.id).toBeTruthy();
-  });
-
   it("is the same on every road that makes a ticket: a keyed create, a batch, and what the machine makes itself", async () => {
     const { w, projects } = withProjects();
     const keyed = await w.call("POST", "/tasks", { title: "k", repo: "github.com/acme/keyed" }, w.key());

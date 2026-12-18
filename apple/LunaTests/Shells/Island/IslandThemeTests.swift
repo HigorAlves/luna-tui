@@ -8,14 +8,15 @@ import LunaCore
 /// message, said at the top of the Inbox. State colours — the question's cyan, approval's amber — are
 /// meanings, and stay what they are for every buddy.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct IslandThemeTests {
 
-    @Test(arguments: [BuddyID.luna, .ember, .sprout])
-    func theBuddySpeaksInItsOwnColour(_ id: BuddyID) {
+    @Test func theBuddySpeaksInItsOwnColour() {
         let state = IslandState.shared, saved = state.buddySettings
         defer { state.buddySettings = saved }
-        state.buddySettings.buddy = id
-        #expect(InboxIslandView.voiceHex(state) == state.theme.island)
+        for id in [BuddyID.luna, .ember, .sprout] {
+            state.buddySettings.buddy = id
+            #expect(InboxIslandView.voiceHex(state) == state.theme.island, "\(id)")
+        }
     }
 }

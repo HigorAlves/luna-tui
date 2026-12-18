@@ -9,7 +9,7 @@ import LunaDesign
 /// The machine's Inbox as a window gives it: the registry's keys, each gate
 /// by its prompt, the list walked, nothing sent while it is away.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct InboxMachineViewTests {
     static let ship = "0f8c1d1e-0000-4000-8000-000000000026"
 

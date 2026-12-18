@@ -93,6 +93,8 @@ export interface LunaToolsOptions {
   checksDir?: string;
   /** How long a check waits for its answer, in ms; 0 asks and does not wait. */
   checkWaitMs?: number;
+  /** What one `waitSeconds` of slice_wait lasts, in ms (helper-tools.ts). Only a test sets it. */
+  waitUnitMs?: number;
   /** The repository's checks from the stage input (`context.checks`): the only commands `run_checks` runs. */
   checks?: CheckSpec[] | undefined;
   /** The stage's base commit (`context.baseCommit`). */
@@ -156,7 +158,7 @@ export function lunaHandlers(options: LunaToolsOptions) {
   const persist = () => writeFileSync(options.ledgerPath, JSON.stringify(state.ledger, null, 2) + "\n");
   const note = (event: RunEvent) => options.emit(event);
   const helper = options.checksDir && options.work
-    ? helperTools({ checksDir: options.checksDir, work: options.work, ledger: () => state.ledger, persist, emit: options.emit, bundleNow: options.bundleNow ?? (() => {}), checkWaitMs: options.checkWaitMs ?? 0 })
+    ? helperTools({ checksDir: options.checksDir, work: options.work, ledger: () => state.ledger, persist, emit: options.emit, bundleNow: options.bundleNow ?? (() => {}), checkWaitMs: options.checkWaitMs ?? 0, ...(options.waitUnitMs !== undefined && { waitUnitMs: options.waitUnitMs }) })
     : null;
   const refusal = options.delegation && !options.delegation.available ? { ok: false, error: options.delegation.reason ?? "delegation is not available in this run" } : null;
   /** A returned helper slice is picked before the tool answers; an error of the pick rides on the answer. */

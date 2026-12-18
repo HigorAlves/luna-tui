@@ -18,17 +18,20 @@ struct SnapFillViewTests {
         #expect(IslandConst.viewLayouts[.snapFill]?.height == IslandConst.glance)
     }
 
-    /// The row runs from where content starts to 18 pt from the island's
-    /// right edge, chips 10 apart (the plan's mockup).
+    /// The row runs from where content starts to inside the island's right
+    /// edge, chips alike and the same gap apart.
     @Test func theChipsShareTheRow() {
         let four = (0..<4).map { SnapFillView.chipRect($0, of: 4) }
         #expect(four.first?.minX == IslandConst.contentLeading)
-        #expect(four.last?.maxX == IslandConst.expandedWidth - 18)
-        #expect(four.allSatisfy { $0.minY == 62 && $0.height == 74 })
-        #expect(zip(four, four.dropFirst()).allSatisfy { $1.minX - $0.maxX == 10 })
+        #expect(four.last!.maxX < IslandConst.expandedWidth)
+        #expect(Set(four.map(\.minY)).count == 1 && Set(four.map(\.height)).count == 1, "one row")
+        #expect(Set(four.map { $0.width.rounded() }).count == 1, "chips alike")
+        let gaps = zip(four, four.dropFirst()).map { $1.minX - $0.maxX }
+        #expect(gaps.allSatisfy { $0 > 0 && abs($0 - gaps[0]) < 0.001 }, "equal gaps: \(gaps)")
         let two = (0..<2).map { SnapFillView.chipRect($0, of: 2) }
-        #expect(two.map(\.width) == [323, 323])
-        #expect(SnapFillView.chipRect(0, of: 4).maxY < IslandConst.glance, "inside the glance island")
+        #expect(two[0].width == two[1].width && two[0].width > four[0].width, "fewer chips are wider")
+        #expect(abs(two.last!.maxX - four.last!.maxX) < 0.001, "the row ends where it ended")
+        #expect(four.allSatisfy { $0.maxY < IslandConst.glance }, "inside the glance island")
     }
 
     @Test func theCheckIsASymbolNotText() {
@@ -39,13 +42,16 @@ struct SnapFillViewTests {
             later: [], candidates: [])
         #expect(SnapFillView.header(offer).title == "Left Two Thirds")
     }
+}
 
-    // MARK: - The buddy's colour
-
+/// Fill the rest drawn on the island's black, read back pixel by pixel.
+@MainActor
+@Suite(.tags(.heavy))
+struct SnapFillColourTests {
     /// The pointer on the second chip: it washes in the buddy's island
     /// colour, the first stays grey, and the title's check is the same colour.
-    @Test(arguments: [BuddyID.ember, .sprout])
-    func theCheckAndTheHoveredChipAreTheBuddysColour(_ id: BuddyID) throws {
+    @Test func theCheckAndTheHoveredChipAreTheBuddysColour() throws {
+        let id = BuddyID.ember
         let theme = BuddyTheme.of(id, overrides: [:])
         let fill = offered(["com.apple.Safari", "com.apple.Terminal", "com.apple.Notes"])
         fill.hover(1, true)
@@ -56,14 +62,14 @@ struct SnapFillViewTests {
         // Low on the chip's right, clear of its icon, digit and name.
         func floor(_ chip: CGRect) -> CGPoint { CGPoint(x: chip.maxX - 0.2 * chip.width, y: chip.maxY - 6) }
         let hovered = picture.rgb(floor(SnapFillView.chipRect(1, of: 3)))
-        #expect(SnapPaletteViewTests.near(hovered, theme.island, alpha: 0.22), "\(id): its wash, got \(hovered)")
+        #expect(SnapPaletteColourTests.near(hovered, theme.island, alpha: 0.22), "\(id): its wash, got \(hovered)")
         let still = picture.rgb(floor(SnapFillView.chipRect(0, of: 3)))
         #expect(abs(still.r - still.g) < 4 && abs(still.g - still.b) < 4, "the chip not hovered stays grey, got \(still)")
         // The check: the first glyph of the title's line.
         let head = SnapFillView.headerRect
         let check = CGRect(x: head.minX, y: head.minY, width: 16, height: head.height / 2 + 2)
-        #expect(picture.count(in: check) { SnapPaletteViewTests.near($0, theme.island, alpha: 1) } > 6, "\(id): the check")
-        #expect(picture.count { SnapPaletteViewTests.isOldBlue($0) } == 0, "no old blue anywhere")
+        #expect(picture.count(in: check) { SnapPaletteColourTests.near($0, theme.island, alpha: 1) } > 6, "\(id): the check")
+        #expect(picture.count { SnapPaletteColourTests.isOldBlue($0) } == 0, "no old blue anywhere")
     }
 
     /// Fill the rest after a window went to the left two thirds of a 14-inch

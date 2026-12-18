@@ -8,6 +8,7 @@ import LunaDesign
 /// draws what a message carries: the message keeps what it named (ids and
 /// tokens, never the text), through the queue and a relaunch.
 @MainActor
+@Suite(.tags(.ui))
 struct SessionMentionsThreadTests {
     private let ticket = SessionMention(token: "LUNA-14", ref: .task(UUID()))
     private let issue = SessionMention(token: "PLAT-412", ref: .jira("PLAT-412"))

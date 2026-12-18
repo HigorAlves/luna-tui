@@ -1,26 +1,18 @@
 import { TestPipeline } from "@hardness/testing/pipeline";
-import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
 
 import { Pipeline } from "@hardness/application/pipeline";
 import { StubStages } from "@hardness/application/pipeline";
-import { freshTestDatabase } from "@hardness/testing/database";
 import { createApp } from "../../../app.ts";
 import { Bus } from "../../../bus.ts";
 
-let db: DataSource;
+// No test here reads a table: the data source is never used.
+const db = {} as never;
 const stubs = new StubStages();
 let pipeline: Pipeline;
 
-beforeAll(async () => {
-  db = await freshTestDatabase();
-});
-afterAll(async () => {
-  await db.destroy();
-});
-beforeEach(async () => {
-  await db.query("truncate tasks cascade");
+beforeEach(() => {
   stubs.reset();
   pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, maxConcurrentTasks: 2 });
 });

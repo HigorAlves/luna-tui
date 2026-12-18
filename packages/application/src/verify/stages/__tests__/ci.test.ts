@@ -181,7 +181,7 @@ describe("ci_watch classifies a red run by a typed decision", () => {
     const { run, context, runPack } = setup({ polls: red(), classOf: "real", pack: pack({ verdict: "fixable", summary: "s", findings: [finding] }) });
     const result = await run(context);
     expect(runPack).toHaveBeenCalledTimes(1);
-    expect(result).toMatchObject({ outcome: "fail", detail: { verdict: "fixable", class: "real" }, findings: [finding] });
+    expect(result).toMatchObject({ outcome: "fail", detail: { verdict: "fixable", class: "real", findings: [finding] }, findings: [finding] });
   });
 
   it("re-runs a flake once (verify.ci_flaky_reruns) and passes when it goes green, never asking the investigator", async () => {
@@ -334,16 +334,6 @@ describe("ci_watch", () => {
     expect((await run(context)).outcome).toBe("pass");
     expect(github.prChecks).toHaveBeenCalledTimes(3);
     expect(sleeps).toEqual([10, 10]);
-  });
-
-  it("fails fixable with the pack's findings", async () => {
-    const { run, context, runPack } = setup({
-      polls: [checks(["lint", "FAILURE"])],
-      pack: pack({ verdict: "fixable", summary: "lint broke", findings: [finding] }),
-    });
-    const result = await run(context);
-    expect(runPack).toHaveBeenCalledTimes(1);
-    expect(result).toMatchObject({ outcome: "fail", detail: { verdict: "fixable", findings: [finding] }, findings: [finding] });
   });
 
   it("re-runs a flake once and passes when it goes green", async () => {
@@ -509,11 +499,7 @@ describe("ci_watch", () => {
     expect(result.outcome).toBe("escalated");
     expect(result.detail).toMatchObject({ fault: "harness", escalation: "env_broken", reason: expect.stringContaining("did not settle") });
     expect((result.detail?.options as string[])[0]).toMatch(/watch/i);
-  });
-
-  it("shows the checks as the watch last read them when it gives up, not an earlier commit's list or none", async () => {
-    const { run, context } = setup({ polls: [checks(["lint", "PENDING"])], maxWaitMs: 0 });
-    const result = await run(context);
+    // The checks are the watch's last read, not an earlier commit's list or none.
     expect(result.detail?.checks).toEqual([expect.objectContaining({ name: "lint", state: "PENDING" })]);
   });
 

@@ -4,7 +4,7 @@ import { gitPort } from "@hardness/testing/adapters/git";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { ExecResult } from "@application/shared/ports/process.ts";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
@@ -67,8 +67,8 @@ describe("checks beside the review", () => {
     const t = rig({
       pack: async (context) => {
         await context.started?.({ container: "c-1", inputCommit: null });
-        // Give the steady checks time to run before the review ends.
-        await new Promise((r) => setTimeout(r, 30));
+        // The review ends only after the three steady checks ran.
+        await vi.waitFor(() => expect(scripts(t.calls, "/card.verify-run1steady")).toHaveLength(3), { timeout: 2_000, interval: 5 });
         seenWhileReviewing = [...scripts(t.calls, "/card.verify-run1steady")];
         return passed;
       },

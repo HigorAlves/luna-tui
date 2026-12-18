@@ -61,7 +61,7 @@ describe("the factory's run slot client", () => {
 
   it("reads an answer that is not a grant, or is not JSON, as no slot", async () => {
     for (const answer of [{ ok: false, reason: "no" }, "garbage", { ok: "yes" }]) {
-      const { client, files, answerer } = setup({ waitMs: 200 });
+      const { client, files, answerer } = setup({ waitMs: 50 });
       const stop = answerer(answer);
       await client.before("c", "pnpm test");
       stop();

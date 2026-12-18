@@ -25,14 +25,18 @@ final class MachineTicketsDomain: MachineDomainStore<MachineTicket>, MachineTick
     @ObservationIgnored private var tellingZone = false
     /// How long after an update is drawn the ones that follow it are gathered.
     @ObservationIgnored private let gather: Duration
+    /// How the gathering waits; a test steps it.
+    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var gathering: Task<Void, Never>?
     @ObservationIgnored private var undrawn = false
 
     init(link: MachineLink, now: @escaping () -> Date = { Date() }, gather: Duration = .milliseconds(300),
+         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
          defaults: UserDefaults? = HookServer.isTestHost ? nil : .standard, zone: @escaping @MainActor () -> String = { TimeZone.autoupdatingCurrent.identifier }) {
         self.defaults = defaults
         self.zone = zone
         self.gather = gather
+        self.sleep = sleep
         super.init(link: link, now: now)
     }
 
@@ -111,8 +115,8 @@ final class MachineTicketsDomain: MachineDomainStore<MachineTicket>, MachineTick
         guard gather > .zero else { onChange?(); return }
         guard gathering == nil else { undrawn = true; return }
         onChange?()
-        gathering = Task { [weak self, gather] in
-            try? await Task.sleep(for: gather)
+        gathering = Task { [weak self, gather, sleep] in
+            try? await sleep(gather)
             guard !Task.isCancelled, let self else { return }
             gathering = nil
             guard undrawn else { return }

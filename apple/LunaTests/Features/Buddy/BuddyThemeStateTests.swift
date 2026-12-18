@@ -34,7 +34,7 @@ struct BuddyThemeStateTests {
         #expect(s.theme == BuddyTheme.of(.ember, overrides: ["outer": "#2F6BFF"]))
     }
 
-    @Test func switchingBuddyTellsTheThemesReaders() {
+    @Test(.tags(.ui)) func switchingBuddyTellsTheThemesReaders() {
         let state = IslandState.shared, saved = state.buddySettings
         defer { state.buddySettings = saved }
         let told = Flag()
@@ -44,7 +44,7 @@ struct BuddyThemeStateTests {
         #expect(state.theme == state.buddySettings.theme)
     }
 
-    @Test func recolouringTellsTheThemesReaders() {
+    @Test(.tags(.ui)) func recolouringTellsTheThemesReaders() {
         let state = IslandState.shared, saved = state.buddySettings
         defer { state.buddySettings = saved }
         let told = Flag()

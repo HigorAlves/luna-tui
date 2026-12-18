@@ -1,15 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { TRANSIENT_BACKOFF_MS, TRANSIENT_RETRIES, transientCause, transientError } from "../transient.ts";
+import { transientCause, transientError } from "../transient.ts";
 
 const install = (reason: string, logTail = "") => ({ escalation: "env_broken", envBroken: true, step: "install", reason, logTail });
 
 describe("a transient environment failure, which a retry can fix", () => {
-  it("is retried twice, 30 s then 2 min apart", () => {
-    expect(TRANSIENT_RETRIES).toBe(2);
-    expect(TRANSIENT_BACKOFF_MS).toEqual([30_000, 120_000]);
-  });
-
   it.each([
     ["a fetch that failed", "Internal Error: fetch failed"],
     ["a closed connection", "RequestError: socket hang up\n    at ... UND_ERR_SOCKET"],

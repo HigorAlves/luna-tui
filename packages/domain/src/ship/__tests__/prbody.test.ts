@@ -253,3 +253,12 @@ describe("Design & accessibility (RFC 0013)", () => {
     expect(buildPr({ ...input, extra: {} }).body).toBe(buildPr(input).body);
   });
 });
+
+describe("the follow-up PR's body", () => {
+  it("says which merged PR it follows up", () => {
+    const card = { id: "t1", title: "fix: later", description: "d", criteria: [], source: null, record: null } as unknown as TaskRow;
+    const { body } = buildPr({ task: card, plan: null, repoSlug: "acme/widgets", extra: { followsUp: 214 } });
+    expect(body).toMatch(/Follows up #214/);
+    expect(buildPr({ task: card, plan: null, repoSlug: "acme/widgets" }).body).not.toMatch(/Follows up/);
+  });
+});

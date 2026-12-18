@@ -49,7 +49,7 @@ struct KeyHandbackTests {
     /// The click is read once: the next handback is the click's, the one
     /// after it is not.
     @MainActor
-    @Test func theTabClickIsReadOnce() {
+    @Test(.tags(.serial)) func theTabClickIsReadOnce() {
         IslandTabClick.note(now: 100)
         #expect(IslandTabClick.take(now: 100.2))
         #expect(!IslandTabClick.take(now: 100.3), "forgotten once read")

@@ -11,7 +11,7 @@ import Testing
 /// panes' are; everything is held in memory and nothing is asked or run.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/MachinePaneSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct MachinePaneSnapshot {
     private final class Runner: MachineCommandRunner {
         var heard: ((MachineRunEvent) -> Void)?

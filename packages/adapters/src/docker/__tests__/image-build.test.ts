@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import type { ExecResult } from "@hardness/application/shared";
 import { dockerfileFor, dockerImages } from "../image-build.ts";
-import { hostUser } from "../docker.ts";
 
 const ok = (stdout = ""): ExecResult => ({ code: 0, stdout, stderr: "" });
 const digest = `sha256:${"a".repeat(64)}`;
@@ -40,11 +39,17 @@ describe("the host user in a repository's image", () => {
       dockerfiles.push(readFileSync(a[a.indexOf("-f") + 1]!, "utf8"));
       return ok();
     };
-    const images = dockerImages({ exec: run });
-    await images.build({ tag: "t:1", base: "debian:12", machineImage: "m", layerKey: "k1", baseDigest: digest });
-    const user = hostUser();
-    expect(dockerfiles[0]!.includes("/etc/passwd")).toBe(user !== undefined);
-    expect(await images.layerKey("m")).toBe(user ? `k1+${user}` : "k1");
+    const stageUser = process.env.MACHINE_STAGE_USER;
+    process.env.MACHINE_STAGE_USER = "501:20";
+    try {
+      const images = dockerImages({ exec: run });
+      await images.build({ tag: "t:1", base: "debian:12", machineImage: "m", layerKey: "k1", baseDigest: digest });
+      expect(dockerfiles[0]).toContain("/etc/passwd");
+      expect(await images.layerKey("m")).toBe("k1+501:20");
+    } finally {
+      if (stageUser === undefined) delete process.env.MACHINE_STAGE_USER;
+      else process.env.MACHINE_STAGE_USER = stageUser;
+    }
   });
 });
 

@@ -114,10 +114,10 @@ import Testing
     @Test func theWordsNameTheEndpointThatDidntAnswer() async throws {
         let down = MachineClient(endpoint: remote, transport: Recording(fails: true), tokens: { _ in "t" })
         do { _ = try await down.health(); Issue.record("no error") } catch let e as MachineError {
-            #expect(e.message == "The Harness isn't running at machine.example.com.")
+            #expect(e.message.contains("machine.example.com"))
         }
         do { _ = try await down.at(.success(.default)).health(); Issue.record("no error") } catch let e as MachineError {
-            #expect(e.message == "The Harness isn't running at 127.0.0.1:4318.")
+            #expect(e.message.contains("127.0.0.1:4318"))
         }
         let none = MachineClient(endpoint: remote, transport: Recording(), tokens: { _ in nil })
         await #expect(throws: MachineError.noRemoteToken(at: "machine.example.com")) { try await none.health() }

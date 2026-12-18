@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type Picks, NO_PICKS, ownerKey, parseRepo, repoKey, routeOf } from "../github-routing.ts";
+import { type Picks, NO_PICKS, ownerKey, parseRepo, repoKey, routeOf, slugOfRemote } from "../github-routing.ts";
 
 const picks = (over: Partial<Picks>): Picks => ({ ...NO_PICKS, ...over });
 const A = "acc-a";
@@ -57,5 +57,24 @@ describe("names", () => {
   it("keys owners and repositories with their host, without regard to case", () => {
     expect(ownerKey("GitHub.com", "Acme")).toBe("github.com/acme");
     expect(repoKey("github.com", "Acme", "Web")).toBe("github.com/acme/web");
+  });
+});
+
+describe("slugOfRemote", () => {
+  it("reads owner/name from ssh and https GitHub remotes, with or without .git, and names none when the host is not github.com", () => {
+    const rows: [string, string | null][] = [
+      ["git@github.com:Owner/Name.git", "Owner/Name"],
+      ["https://github.com/owner/name", "owner/name"],
+      ["https://github.com/owner/name.git\n", "owner/name"],
+      ["ssh://git@github.com/owner/name.git", "owner/name"],
+      ["https://gitlab.com/owner/name.git", null],
+      ["", null],
+      ["https://evil.example/github.com/owner/name.git", null],
+      ["https://notgithub.com/owner/name.git", null],
+      ["https://github.com.evil.example/owner/name.git", null],
+      ["git@evil.example:github.com/owner/name.git", null],
+      ["https://github.com/owner/..", null],
+    ];
+    for (const [url, slug] of rows) expect(slugOfRemote(url), url).toBe(slug);
   });
 });

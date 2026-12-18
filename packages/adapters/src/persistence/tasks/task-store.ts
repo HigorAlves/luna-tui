@@ -365,7 +365,9 @@ export class PgTaskStore implements TaskStore {
           return manager.findOneBy(ApprovalEntity, { taskId, decision: IsNull() });
         },
         async decideApproval(open: ApprovalRow, decision: DecideApprovalInput) {
-          await manager.save(ApprovalEntity, { ...open, ...decision, decidedAt: new Date() });
+          // The database's clock, as a run's start and end have: the pipeline compares a decision with a run, and the process clock is another clock.
+          const [{ now }] = (await manager.query("select clock_timestamp() as now")) as [{ now: Date }];
+          await manager.save(ApprovalEntity, { ...open, ...decision, decidedAt: now });
         },
         async updateApprovalRequested(open: ApprovalRow, requested: Record<string, unknown>) {
           await manager.save(ApprovalEntity, { ...open, requested });

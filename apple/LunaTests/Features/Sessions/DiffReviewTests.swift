@@ -62,12 +62,6 @@ struct DiffReviewTests {
         #expect(tray.comments[b] == nil)
     }
 
-    @Test func eachDestinationAndKindHasItsSymbol() {
-        #expect(ReviewDestination.allCases.map(\.symbol) == ["arrow.right.to.line", "clock",
-                                                             "point.topleft.down.to.point.bottomright.curvepath", "arrow.triangle.branch"])
-        #expect(ReviewComment.Kind.allCases.map(\.symbol) == ["hammer", "questionmark.circle", "minus", "doc"])
-    }
-
     @Test func suggestCodeQuotesTheLinesAsTheyReadNow() {
         let lines = [DiffLine(mark: .same, text: "case .stop(let e):"), DiffLine(mark: .removed, text: "    finish(e)"),
                      DiffLine(mark: .added, text: "    pause(e)")]

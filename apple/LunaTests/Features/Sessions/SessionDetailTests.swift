@@ -7,7 +7,7 @@ import LunaDesign
 
 /// One session: this turn's tool steps show in the feed as quiet lines.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct SessionDetailTests {
 
     private func send(_ event: String, tool: String? = nil, file: String = "/tmp/a.swift") {

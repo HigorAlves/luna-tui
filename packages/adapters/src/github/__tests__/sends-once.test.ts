@@ -118,13 +118,14 @@ describe("a call whose pass ends while it waits its turn", () => {
 
 describe("two accounts", () => {
   it("wait each for its own turn: one that is busy holds no call of the other", { timeout: 4_000 }, async () => {
-    const started = Date.now();
     const a = wire(() => ({ status: 201, body: { id: 1, html_url: "u" } }));
     const b = wire(() => ({ status: 201, body: { id: 1, html_url: "u" } }));
     void a.github.commentOnIssue("o/a", 1, "one");
     void a.github.commentOnIssue("o/a", 1, "two");
     await b.github.commentOnIssue("o/a", 1, "theirs");
-    expect(Date.now() - started).toBeLessThan(900);
+    // a's second write still waits its second; with one queue for both, it would have gone before b's.
+    expect(a.calls.length).toBeLessThan(2);
+    expect(b.calls).toHaveLength(1);
   });
 
   it("two clients of one token share its turn", { timeout: 8_000 }, async () => {

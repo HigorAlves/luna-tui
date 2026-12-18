@@ -7,15 +7,14 @@ import LunaDesign
 struct IntegrationFilterRowTests {
     private let all = ["api", "docs", "web"]
 
-    @Test func untickingOneWhileAllAreFollowedListsTheOthers() {
-        #expect(IntegrationFilterRow.filter([], setting: "docs", to: false, among: all) == ["api", "web"])
-    }
-
-    @Test func tickingTheLastOneBackIsAllAgain() {
-        #expect(IntegrationFilterRow.filter(["api", "web"], setting: "docs", to: true, among: all) == [])
-    }
-
-    @Test func untickingFromAListKeepsTheRest() {
-        #expect(IntegrationFilterRow.filter(["api", "web"], setting: "web", to: false, among: all) == ["api"])
+    @Test func tickingAProjectChangesTheFilter() {
+        let rows: [(String, current: Set<String>, name: String, on: Bool, expected: Set<String>)] = [
+            ("unticking one while all are followed lists the others", [], "docs", false, ["api", "web"]),
+            ("ticking the last one back is all again", ["api", "web"], "docs", true, []),
+            ("unticking from a list keeps the rest", ["api", "web"], "web", false, ["api"]),
+        ]
+        for row in rows {
+            #expect(IntegrationFilterRow.filter(row.current, setting: row.name, to: row.on, among: all) == row.expected, Comment(rawValue: row.0))
+        }
     }
 }

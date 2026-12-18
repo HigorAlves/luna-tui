@@ -108,9 +108,14 @@ struct SnapCoordinatorTests {
 
     @Test func aLayoutThatIsGoneMovesNothing() {
         let (c, _, moves) = following()
+        let routed = Box(0)
+        c.onPalette = { routed.value += 1 }
+        c.onDesk = { _ in routed.value += 1 }
         c.layouts = { [] }
         c.handle(.layout(review.id))
+        c.handle(.layout(UUID()))
         #expect(moves.value.isEmpty)
+        #expect(routed.value == 0, "a layout key opens neither the palette nor a desk")
     }
 
     @Test func aLayoutsShortcutWithNothingFocusedSaysSo() {
@@ -145,13 +150,19 @@ struct SnapCoordinatorTests {
     }
 
     @Test func aSuccessClearsAStaleFailure() {
-        let (c, _) = make(fails: "something went wrong")
+        let failing = Box(true)
+        let controller = SnapController(
+            mover: { _, target in
+                failing.value ? .failure(SnapController.MoveError("something went wrong")) : .success(target)
+            },
+            displays: { [self.screen] })
+        let c = SnapCoordinator(controller: controller, focusedWindow: { DraggedWindow(id: 1, frame: CGRect(x: 10, y: 30, width: 400, height: 300)) })
         c.performOnFocusedWindow(.left)
         #expect(c.lastFailure != nil)
 
-        let (ok, _) = make()
-        ok.performOnFocusedWindow(.left)
-        #expect(ok.lastFailure == nil)
+        failing.value = false
+        c.performOnFocusedWindow(.left)
+        #expect(c.lastFailure == nil)
     }
 
     @Test func restoringAnUntouchedWindowIsNotReportedAsAFailure() {
@@ -305,16 +316,6 @@ struct SnapCoordinatorTests {
         #expect(moves.value.last == CGRect(x: 2472, y: 0, width: 960, height: 1080))
         c.handle(.command(.undo))
         #expect(moves.value.last == CGRect(x: 756, y: 25, width: 756, height: 920))
-    }
-
-    @Test func aLayoutHotkeyIsIgnoredForNow() {
-        let (c, moves) = makeTwo()
-        let routed = Box(0)
-        c.onPalette = { routed.value += 1 }
-        c.onDesk = { _ in routed.value += 1 }
-        c.handle(.layout(UUID()))
-        #expect(moves.value.isEmpty)
-        #expect(routed.value == 0)
     }
 
     // MARK: - After a grid apply

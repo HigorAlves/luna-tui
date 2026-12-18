@@ -1,4 +1,5 @@
 import SwiftUI
+import Testing
 import AppKit
 @testable import Luna
 import LunaCore
@@ -40,9 +41,32 @@ final class KeyWindow {
         window.close()
     }
 
-    /// Until it is so, or a second has passed.
-    func settle(_ done: () -> Bool) async {
+    /// Until it is so. A second later the test fails: what it waits for did not come.
+    func settle(_ what: String = "", _ done: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
         for _ in 0..<100 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
+        if !done() { Issue.record("settle timed out \(what)", sourceLocation: sourceLocation) }
+    }
+
+    /// Until SwiftUI has given the window's keys to the root's view.
+    func focused(sourceLocation: SourceLocation = #_sourceLocation) async {
+        for _ in 0..<100 where !(window.firstResponder is KeyCatcherView) { try? await Task.sleep(for: .milliseconds(10)) }
+        if !(window.firstResponder is KeyCatcherView) {
+            Issue.record("the root never had the keys: \(String(describing: window.firstResponder))", sourceLocation: sourceLocation)
+        }
+    }
+
+    /// Until SwiftUI has let go of the first responder: the window's own view, a field's editor or a view of the test has the keys.
+    func held(sourceLocation: SourceLocation = #_sourceLocation) async {
+        func swiftUIs() -> Bool { KeyRoot.isSwiftUIs(window.firstResponder) && !(window.firstResponder is NSTextView) }
+        for _ in 0..<100 where swiftUIs() { try? await Task.sleep(for: .milliseconds(10)) }
+        if swiftUIs() {
+            Issue.record("SwiftUI never let go of the keys: \(String(describing: window.firstResponder))", sourceLocation: sourceLocation)
+        }
+    }
+
+    /// One turn of the main queue: what it holds for "now" has run.
+    func turn() async {
+        await withCheckedContinuation { c in DispatchQueue.main.asyncAfter(deadline: .now()) { c.resume() } }
     }
 
     /// What SwiftUI has in flight, done.
@@ -87,7 +111,9 @@ final class KeyWindow {
             if type == .keyDown, let root = window.contentView.flatMap(Self.catcher), root.typed(event) { break }
             window.sendEvent(event)
         }
-        await rest()
+        host.layoutSubtreeIfNeeded()
+        // What the key queued on the main queue (a binding written, a focus moved) runs before the next key.
+        await turn()
     }
 
     private static func catcher(_ view: NSView) -> KeyCatcherView? {
@@ -123,10 +149,40 @@ enum AXWords {
         NSApp.accessibilitySetValue(on as NSNumber, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
     }
 
+    private static func labels(_ object: NSObject) -> [String] {
+        func read(_ key: String) -> Any? { object.responds(to: Selector((key))) ? object.value(forKey: key) : nil }
+        return ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].compactMap { read($0) as? String }.filter { !$0.isEmpty }
+    }
+
+    private static func children(_ object: NSObject) -> [Any] {
+        let key = "accessibilityChildren"
+        return (object.responds(to: Selector((key))) ? object.value(forKey: key) as? [Any] : nil) ?? []
+    }
+
     private static func words(_ element: Any, _ depth: Int) -> [String] {
         guard depth < 40, let object = element as? NSObject else { return [] }
-        func read(_ key: String) -> Any? { object.responds(to: Selector((key))) ? object.value(forKey: key) : nil }
-        let own = ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].compactMap { read($0) as? String }.filter { !$0.isEmpty }
-        return own + ((read("accessibilityChildren") as? [Any]) ?? []).flatMap { words($0, depth + 1) }
+        return labels(object) + children(object).flatMap { words($0, depth + 1) }
+    }
+
+    /// Presses an element as VoiceOver's user would. SwiftUI's elements answer the press without saying
+    /// they conform to the protocol, so it is called through the runtime.
+    static func press(_ element: NSObject) -> Bool {
+        let press = NSSelectorFromString("accessibilityPerformPress")
+        guard element.responds(to: press) else { return false }
+        typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(element.method(for: press), to: Press.self)(element, press)
+    }
+
+    /// Where an element is, on the screen.
+    static func frame(_ element: NSObject) -> CGRect? { (element.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue }
+
+    /// The first element, in the tree's order, with a label, title or value `matches`.
+    static func element(in view: NSView, where matches: (String) -> Bool) -> NSObject? { find(view, 0, matches) }
+
+    private static func find(_ element: Any, _ depth: Int, _ matches: (String) -> Bool) -> NSObject? {
+        guard depth < 40, let object = element as? NSObject else { return nil }
+        if labels(object).contains(where: matches) { return object }
+        for child in children(object) { if let found = find(child, depth + 1, matches) { return found } }
+        return nil
     }
 }

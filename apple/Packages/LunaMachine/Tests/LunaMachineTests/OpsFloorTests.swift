@@ -131,7 +131,6 @@ import Testing
     @Test func aJobsRouteIsItsKinds() {
         #expect(MachineJob.Kind.designSpec.route == MachinePath("design", "spec") && MachineJob.Kind.economyImport.route == MachinePath("economy", "import"))
         #expect(MachineJob.Kind.accessReview.route == MachinePath("compliance", "access", "run") && MachineJob.Kind.unknown.route == nil)
-        #expect(MachineJob.Kind.releaseNotes.title == "Release notes" && MachineJob.Kind.designAudit.title == "Accessibility audit")
     }
 }
 

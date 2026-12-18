@@ -10,7 +10,7 @@ import LunaCore
 /// Renders the machine's board and a ticket nothing answered for to PNGs, light and dark. Opt-in:
 /// `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test -only-testing:LunaTests/MachineBoardSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct MachineBoardSnapshot {
     /// Made again for each appearance: a question is asked once, and a window has its own root.
     private func write(_ name: String, width: CGFloat, height: CGFloat, _ view: @MainActor () async throws -> some View) async throws {

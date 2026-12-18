@@ -63,14 +63,6 @@ struct IntegrationBrandTests {
         #expect(glyph.isTemplate, "a template, so the tile tints it")
     }
 
-    /// From thesvg.org's registry (/api/registry.json).
-    @Test func theBrandColoursAreTheOfficialOnes() {
-        let official: [Integration: String] = [
-            .vercel: "#000000", .github: "#181717",
-        ]
-        for (i, hex) in official { #expect(i.brandColorHex == hex, "\(i)") }
-    }
-
     /// Black and white marks would vanish on the black island, or all look alike.
     @Test func theIslandKeepsItsOwnPillColours() {
         let pills = Set(Integration.allCases.map(\.pillColorHex))

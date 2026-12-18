@@ -41,6 +41,7 @@
     "@semantic-release/release-notes-generator": "14.1.1",
     "@swc/core": "1.16.22",
     "@vercel/blob": "2.8.2",
+    "@vitest/coverage-v8": "5.0.5",
     "conventional-changelog-conventionalcommits": "9.3.1",
     "dependency-cruiser": "18.8.0",
     "turbo": "^2.11.13"

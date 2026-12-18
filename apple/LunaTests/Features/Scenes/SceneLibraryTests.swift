@@ -9,7 +9,7 @@ import LunaCore
 /// buddy home, on a made-up desktop with two displays and two windows,
 /// and inside the island.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.heavy))
 struct SceneLibraryTests {
 
     private static let main = SceneDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),

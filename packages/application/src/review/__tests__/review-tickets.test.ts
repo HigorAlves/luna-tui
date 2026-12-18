@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { fakeJira } from "@hardness/testing/jira";
-import { MAX_REVIEW_TICKETS, TICKET_DESCRIPTION_CAP, acceptanceCriteriaOf, findPrJiraKeys, gatherTickets } from "../review-tickets.ts";
+import { ACME, fakeJira, siteSet } from "@hardness/testing/jira";
+import { JiraError } from "@application/jira/jira.ts";
+import { TICKET_DESCRIPTION_CAP, acceptanceCriteriaOf, findPrJiraKeys, gatherTickets, readTickets } from "../review-tickets.ts";
 
 const pr = (over: Partial<{ title: string; headRef: string; body: string | null }> = {}) => ({ title: "Export CSV", headRef: "feat/export", body: null, ...over });
 
@@ -14,7 +15,6 @@ describe("findPrJiraKeys", () => {
   });
 
   it("keeps at most three", () => {
-    expect(MAX_REVIEW_TICKETS).toBe(3);
     expect(findPrJiraKeys(pr({ body: "AB-1 BC-2 CD-3 DE-4 EF-5" }))).toEqual(["AB-1", "BC-2", "CD-3"]);
   });
 
@@ -89,5 +89,15 @@ describe("gatherTickets", () => {
     const jira = fakeJira({ issues });
     const tickets = await gatherTickets({ jira, projects: async () => ["PLAT"] }, pr({ title: "DISC-939" }));
     expect(tickets).toEqual([]);
+  });
+});
+
+describe("readTickets", () => {
+  it("logs no word of Jira's for a ticket it cannot read", async () => {
+    const { fakes } = siteSet({ [ACME]: { failing: { issue: new JiraError("secret summary", 500) } } });
+    const logs: string[] = [];
+    await readTickets(fakes[ACME]!, ["PLAT-1"], (l) => void logs.push(l));
+    expect(logs.join()).toContain("PLAT-1");
+    expect(logs.join()).not.toContain("secret");
   });
 });

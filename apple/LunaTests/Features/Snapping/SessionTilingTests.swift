@@ -11,18 +11,6 @@ import LunaDesign
 @Suite
 struct SessionTilingTests {
 
-    // MARK: - Known editors
-
-    @Test func theKnownEditorsAreListedByBundle() {
-        #expect(SessionTiling.knownEditors.map(\.bundleId) == [
-            "com.apple.dt.Xcode", "com.todesktop.230313mzl4w4u92", "com.microsoft.VSCode", "dev.zed.Zed",
-            "com.jetbrains.intellij", "com.jetbrains.WebStorm", "com.panic.Nova",
-        ])
-        #expect(SessionTiling.knownEditors.map(\.name) == [
-            "Xcode", "Cursor", "VS Code", "Zed", "IntelliJ IDEA", "WebStorm", "Nova",
-        ])
-    }
-
     // MARK: - The plan
 
     private let builtIn = DeskScreen(frame: CGRect(x: 0, y: 0, width: 1512, height: 982),

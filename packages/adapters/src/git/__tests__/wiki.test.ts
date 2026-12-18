@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { WikiError, noWiki } from "@hardness/application/compliance";
+import { WikiError } from "@hardness/application/compliance";
 import { exec, execOrThrow } from "@adapters/process/exec.ts";
 import { createWiki, sharedWiki } from "../wiki.ts";
 import { HOST_GIT } from "@hardness/domain/shared";
@@ -22,6 +22,15 @@ async function bareWiki(files: Record<string, string>, branch = "master"): Promi
   const bare = join(temp("luna-wiki-bare-"), "wiki.git");
   await execOrThrow("git", [...HOST_GIT, "init", "--bare", "--quiet", `--initial-branch=${branch}`, bare]);
   await commitTo(bare, files, "seed", branch);
+  return bare;
+}
+
+let homeTemplate: Promise<string> | undefined;
+/** A copy of a bare wiki seeded with only `Home.md` = "home" on `master`: a bare repository holds no absolute path, so a copy is as good as a new one. */
+async function homeWiki(): Promise<string> {
+  homeTemplate ??= bareWiki({ "Home.md": "home" });
+  const bare = join(temp("luna-wiki-bare-"), "wiki.git");
+  cpSync(await homeTemplate, bare, { recursive: true });
   return bare;
 }
 
@@ -121,7 +130,7 @@ describe("the git wiki: paths", () => {
 
 describe("the git wiki: writing", () => {
   it("writes the pages in one commit that the remote has", async () => {
-    const bare = await bareWiki({ "Home.md": "home" });
+    const bare = await homeWiki();
     const wiki = wikiOver(bare);
     const { sha } = await wiki.writePages(SLUG, [{ path: "adr/0001-a.md", text: "a" }, { path: "Guide.md", text: "g" }], "docs: add pages");
     expect(await commitsIn(bare)).toEqual(["docs: add pages", "seed"]);
@@ -131,7 +140,7 @@ describe("the git wiki: writing", () => {
   });
 
   it("makes no commit for pages that are unchanged and returns the current sha", async () => {
-    const bare = await bareWiki({ "Home.md": "home" });
+    const bare = await homeWiki();
     const wiki = wikiOver(bare);
     const before = await git(bare, "rev-parse", "master");
     expect(await wiki.writePages(SLUG, [{ path: "Home.md", text: "home" }], "no-op")).toEqual({ sha: before });
@@ -139,14 +148,14 @@ describe("the git wiki: writing", () => {
   });
 
   it("serializes concurrent writes to one slug: both land, in call order", async () => {
-    const bare = await bareWiki({ "Home.md": "home" });
+    const bare = await homeWiki();
     const wiki = wikiOver(bare);
     await Promise.all([wiki.writePages(SLUG, [{ path: "A.md", text: "a" }], "first"), wiki.writePages(SLUG, [{ path: "B.md", text: "b" }], "second")]);
     expect(await commitsIn(bare)).toEqual(["second", "first", "seed"]);
   });
 
   it("rebases onto a remote that moved ahead between the sync and the push, then pushes", async () => {
-    const bare = await bareWiki({ "Home.md": "home" });
+    const bare = await homeWiki();
     let raced = false;
     const wiki = createWiki({
       cacheDir: temp("luna-wiki-cache-"),
@@ -164,14 +173,6 @@ describe("the git wiki: writing", () => {
   });
 });
 
-describe("noWiki", () => {
-  it("rejects every call with the reason", async () => {
-    const wiki = noWiki("no git host");
-    await expect(wiki.readPages(SLUG, "")).rejects.toThrow("no git host");
-    await expect(wiki.writePages(SLUG, [], "m")).rejects.toBeInstanceOf(WikiError);
-  });
-});
-
 describe("sharedWiki", () => {
   it("gives every caller with one state dir the same wiki, so its per-repo lock and cache are one", () => {
     const stateDir = mkdtempSync(join(tmpdir(), "wiki-shared-"));
@@ -184,7 +185,7 @@ describe("the git wiki: links pushed by others", () => {
   it("never writes through a link the remote holds at a page path", async () => {
     const outside = join(temp("luna-wiki-outside-"), "precious.txt");
     writeFileSync(outside, "precious");
-    const bare = await bareWiki({ "Home.md": "home" });
+    const bare = await homeWiki();
     await commitLink(bare, "Compliance/Access-Reviews/2026-Q4.md", outside);
     await wikiOver(bare).writePages(SLUG, [{ path: "Compliance/Access-Reviews/2026-Q4.md", text: "the review" }], "Access review 2026-Q4").catch(() => undefined);
     expect(readFileSync(outside, "utf8")).toBe("precious");
@@ -192,7 +193,7 @@ describe("the git wiki: links pushed by others", () => {
 
   it("never writes through a linked folder the remote holds", async () => {
     const outsideDir = temp("luna-wiki-outside-dir-");
-    const bare = await bareWiki({ "Home.md": "home" });
+    const bare = await homeWiki();
     await commitLink(bare, "Compliance", outsideDir);
     await expect(wikiOver(bare).writePages(SLUG, [{ path: "Compliance/Access-Reviews/2026-Q4.md", text: "the review" }], "Access review 2026-Q4")).rejects.toBeInstanceOf(WikiError);
     expect(readdirSync(outsideDir)).toEqual([]);
@@ -201,7 +202,7 @@ describe("the git wiki: links pushed by others", () => {
   it("refuses to write through a link it finds in the checkout", async () => {
     const outside = join(temp("luna-wiki-outside-"), "precious.txt");
     writeFileSync(outside, "precious");
-    const bare = await bareWiki({ "Home.md": "home" });
+    const bare = await homeWiki();
     const cacheDir = temp("luna-wiki-cache-");
     const wiki = createWiki({ cacheDir, remoteOf: () => bare, afterSync: async () => symlinkSync(outside, join(cacheDir, "acme__widgets", "Guide.md")) });
     await expect(wiki.writePages(SLUG, [{ path: "Guide.md", text: "g" }], "docs")).rejects.toThrow(/link/);

@@ -14,7 +14,7 @@ import SwiftData
 /// It runs inside the test host, whose calendar service may replace the
 /// sample events with the real ones while it renders; the PNGs stay local.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct IslandTabsSnapshot {
 
     private func write(_ view: some View, _ name: String) throws {

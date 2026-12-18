@@ -12,7 +12,7 @@ import LunaDesign
 /// `IntegrationDriver` takes its fetch as a closure, so a whole poll cycle runs
 /// here with no network and no timer.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.process))
 struct IntegrationDriverTests {
 
     private func reset() {
@@ -134,8 +134,9 @@ struct IntegrationDriverTests {
     // MARK: - A source with no credential
 
     /// Waits for `condition`, for as long as a loaded machine may need.
-    private func eventually(_ condition: @Sendable () -> Bool) async {
+    private func eventually(_ what: String = "", _ condition: @MainActor () -> Bool) async {
         for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+        if !condition() { Issue.record("never happened: \(what)") }
     }
 
     /// It used to be woken every `interval` to find, again, that it had no
@@ -143,28 +144,29 @@ struct IntegrationDriverTests {
     @Test func aSourceWithNoCredentialIsNotPolledAtItsInterval() async {
         let probe = IdleSource.probe
         probe.reset(token: nil)
-        let driver = IntegrationDriver<IdleSource>(respond: { _ in (Data(), 200) })
+        let sleeper = ManualSleeper()
+        let driver = IntegrationDriver<IdleSource>(respond: { _ in (Data(), 200) }, sleep: { await sleeper.sleep(.seconds($0)) })
         await driver.start()
-        await eventually { probe.credentialChecks >= 1 }
-        // Fifteen of its intervals.
-        try? await Task.sleep(for: .milliseconds(300))
+        await eventually("resting") { probe.credentialChecks >= 1 && sleeper.waitingCount == 1 }
         await driver.stop()
 
         #expect(probe.loads == 0)
         #expect(probe.credentialChecks == 1)
+        #expect(sleeper.asked == [.seconds(300)], "the slow recheck of five minutes, not the 20 ms interval")
     }
 
     @Test func aConfigurationChangeWakesASourceWaitingForACredential() async {
         let probe = IdleSource.probe
         probe.reset(token: nil)
-        let driver = IntegrationDriver<IdleSource>(respond: { _ in (Data(), 200) })
+        let sleeper = ManualSleeper()
+        let driver = IntegrationDriver<IdleSource>(respond: { _ in (Data(), 200) }, sleep: { await sleeper.sleep(.seconds($0)) })
         await driver.start()
-        await eventually { probe.credentialChecks >= 1 }
+        await eventually("resting") { probe.credentialChecks >= 1 && sleeper.waitingCount == 1 }
         #expect(probe.loads == 0)
 
         probe.reset(token: "saved-just-now")
         await driver.configurationChanged()
-        await eventually { probe.loads >= 1 }
+        await eventually("polled") { probe.loads >= 1 }
         await driver.stop()
 
         #expect(probe.loads >= 1, "it polls as soon as it is told, not at the next slow recheck")
@@ -175,12 +177,6 @@ struct IntegrationDriverTests {
         #expect(IntegrationDriver<VercelSource>.rest(configured: false) == 300)
         // The timer may slip by a tenth of the rest, so wake-ups can share one.
         #expect(IntegrationDriver<VercelSource>.tolerance(for: 30) == 3)
-    }
-
-    @Test func eachSourceKeepsItsOwnStaggerAndInterval() {
-        #expect(VercelSource.startDelay == 5)
-        #expect(VercelSource.interval == 30)
-        #expect(VercelSource.integration == .vercel)
     }
 
 }

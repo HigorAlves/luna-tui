@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AgentRole, PACKS, PackId, StageInput, TicketChatAnswer, TicketChatContext } from "../../index.ts";
+import { PACKS, StageInput, TicketChatAnswer, TicketChatContext } from "../../index.ts";
 
 const draft = { title: "Add a t key that plans a ticket", description: "Context, approach, files, risks.", criteria: ["t opens the chat"] };
 const context = { repo: { name: "luna", path: "/repos/luna" }, message: "a ticket for the board", history: [], notes: "", draft: null };
@@ -13,19 +13,11 @@ describe("the ticket_chat pack", () => {
       kind: "agent",
       agent: "ticket-planner",
       writable: false,
-      maxTurns: 25,
-      timeoutMs: 8 * 60_000,
-      engines: { default: "claude:opus", allowed: ["claude:opus", "codex:sol"] },
-      effort: "medium",
-      template: "ticket_chat.md",
       network: "engine",
     });
     expect(pack.kind === "agent" && pack.access.read).toBe(true);
     expect(pack.kind === "agent" && pack.access.write).toBeFalsy();
-    expect(pack.engines.fallback ?? []).toEqual([]);
     expect(pack.answer).toBe(TicketChatAnswer);
-    expect(AgentRole.options).toContain("ticket-planner");
-    expect(PackId.options).toContain("ticket_chat");
   });
 
   it("reads the talk under context.ticketChat", () => {

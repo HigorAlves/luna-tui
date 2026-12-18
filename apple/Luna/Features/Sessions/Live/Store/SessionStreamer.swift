@@ -11,13 +11,17 @@ final class SessionStreamer {
 
     private var gathered: [UUID: String] = [:]
     private let beats = KeyedTasks()
+    /// How the wait is made; a test steps it.
+    private let sleep: @MainActor (Duration) async -> Void
+
+    init(sleep: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) { self.sleep = sleep }
 
     /// A piece waits for the beat; `land` is called with the session when it comes.
     func gather(_ piece: String, for id: UUID, land: @escaping @MainActor (UUID) -> Void) {
         gathered[id, default: ""] += piece
         guard !beats.has(id) else { return }
         beats.start(id) { [weak self] in
-            try? await Task.sleep(for: .seconds(Self.beat))
+            await self?.sleep(.seconds(Self.beat))
             guard !Task.isCancelled else { return }
             self?.beats.finish(id)
             land(id)

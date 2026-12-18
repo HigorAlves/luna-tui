@@ -32,6 +32,7 @@ const valid = {
 };
 
 conformance("jev", "jev", (script) => jevRuntime(() => typesafeTransport(() => scriptedClient(script))), { resetsAt: false, schemaIssue: true, tools: false, text: false, delegate: false, economy: false, imageParts: false }, {
+  hangTimeoutMs: 300,
   table: { pack, valid, expected: fromJev(pack.questions, valid), off: { ...valid, kind: { type: "choice", choice: "epic", confidence: 0.9, probabilities: {} } } },
 });
 
@@ -51,6 +52,7 @@ const decided = {
 };
 
 conformance("jev (gateway)", "jev", (script) => jevRuntime(() => gatewayTransport(scriptedDecide(script))), { resetsAt: false, schemaIssue: true, tools: false, text: false, delegate: false, economy: false, imageParts: false }, {
+  hangTimeoutMs: 300,
   table: { pack, valid: decided, expected: fromDecide(pack.questions, decided), off: { ...decided, kind: { type: "choice", choice: "epic", probabilities: { epic: 0.9 } } } },
 });
 

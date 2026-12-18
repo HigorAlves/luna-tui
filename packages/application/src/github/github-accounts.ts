@@ -70,6 +70,8 @@ export interface ConnectedAccount {
   host: string;
   login: string | null;
   github: GitHub;
+  /** A digest of the client's token: the same while the token is. Absent, the client itself says it. */
+  key?: string;
 }
 
 /** The environment's one account (`GITHUB_TOKEN`, else `GH_TOKEN`), or none. */

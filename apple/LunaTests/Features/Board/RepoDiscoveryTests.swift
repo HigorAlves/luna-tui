@@ -32,12 +32,12 @@ struct RepoDiscoveryTests {
         let repos = RepoDiscovery.scan(root)
         #expect(Set(repos.map(\.name)) == ["luna", "backend", "gatherapi"], "a worktree, three folders down and inside a repository are skipped")
         #expect(repos.first { $0.name == "gatherapi" }?.group == "work/orchid" && repos.first { $0.name == "gatherapi" }?.remote == "orchid/gatherapi")
-        let tui = try #require(repos.first { $0.name == "luna" })
-        #expect(tui.group == nil && tui.remote == "HigorAlves/luna" && tui.branch == "main" && tui.changed != nil)
+        let luna = try #require(repos.first { $0.name == "luna" })
+        #expect(luna.group == nil && luna.remote == "HigorAlves/luna" && luna.branch == "main" && luna.changed != nil)
         let backend = try #require(repos.first { $0.name == "backend" })
         #expect(backend.group == "itafest" && backend.remote == "itafest/backend" && backend.branch == "develop")
         #expect(NewProjectSheet.groups(repos, query: "").map(\.group).contains("itafest"))
-        #expect(NewProjectSheet.groups(repos, query: "tui").flatMap(\.repos).map(\.name) == ["luna"])
+        #expect(NewProjectSheet.groups(repos, query: "luna").flatMap(\.repos).map(\.name) == ["luna"])
     }
 
     @Test func itReadsARowLikeTheStudy() {

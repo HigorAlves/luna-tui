@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CONSUMED_FROM, FACTORY_DEFAULTS, factoryConfigOf } from "../config-v22.ts";
+import { FACTORY_DEFAULTS, factoryConfigOf } from "../config-v22.ts";
 import { LunaConfig } from "../../stage/stage.ts";
 
 describe("sandbox.prepare: the commands that run once after an install", () => {
@@ -8,7 +8,6 @@ describe("sandbox.prepare: the commands that run once after an install", () => {
 
   it("is empty by default, so a repository that sets nothing gets no step, and is read by the machine", () => {
     expect(FACTORY_DEFAULTS.sandbox.prepare).toEqual([]);
-    expect(CONSUMED_FROM["sandbox.prepare"]).toBe(11);
   });
 
   it("takes a list of command lines over the default and leaves the other sandbox settings", () => {

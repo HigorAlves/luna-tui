@@ -28,13 +28,23 @@ describe("JiraMapping", () => {
 
   it("with several sites and none named, takes the one site that has the repository's project, and never guesses between two", async () => {
     const keys = (list: string[]) => list.map((key) => ({ id: key, key, name: key }));
-    const on = (acme: string[], beta: string[], betaDown = false) =>
-      new JiraMapping({
-        sites: siteSet({ [ACME]: { projects: keys(acme) }, [BETA]: { projects: keys(beta), ...(betaDown ? { failing: { projects: new Error("down") } } : {}) } }).sites,
+    const projectReads: Record<string, number> = { [ACME]: 0, [BETA]: 0 };
+    const on = (acme: string[], beta: string[], betaDown = false) => {
+      const set = siteSet({ [ACME]: { projects: keys(acme) }, [BETA]: { projects: keys(beta), ...(betaDown ? { failing: { projects: new Error("down") } } : {}) } });
+      for (const site of [ACME, BETA]) {
+        const read = set.fakes[site]!.projects.bind(set.fakes[site]);
+        set.fakes[site]!.projects = async (...args) => {
+          projectReads[site]!++;
+          return read(...args);
+        };
+      }
+      return new JiraMapping({
+        sites: set.sites,
         settings: () => JiraSettings.parse({}),
         repoOf: async () => "github.com/acme/ops",
         policies: { for: async () => ({ ...DEFAULT_POLICY, jira: { project: "PLAT", intake: null, on: {}, comments: "milestones", fields: {}, branch: "{type}/{key}" } }) },
       });
+    };
     expect((await on(["PLAT"], ["OPS"]).siteOf("/r/ops")).site?.site).toBe(ACME);
     expect(await on(["PLAT"], ["PLAT"]).siteOf("/r/ops")).toEqual({ site: null, why: "site_required" });
     expect(await on(["X"], ["OPS"]).siteOf("/r/ops")).toEqual({ site: null, why: "site_required" });
@@ -42,8 +52,11 @@ describe("JiraMapping", () => {
     expect((await on(["PLAT"], ["PLAT"], true).siteOf("/r/ops")).site?.site).toBe(ACME);
     // The lists are read once, not on every check.
     const cached = on(["PLAT"], ["OPS"]);
+    projectReads[ACME] = 0;
+    projectReads[BETA] = 0;
     await cached.siteOf("/r/ops");
     expect((await cached.siteOf("/r/ops")).site?.site).toBe(ACME);
+    expect(projectReads).toEqual({ [ACME]: 1, [BETA]: 1 });
   });
 
   it("hands out the repo's policy with the mapping over luna.yaml, for that repository alone", async () => {

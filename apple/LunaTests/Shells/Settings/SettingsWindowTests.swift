@@ -34,7 +34,7 @@ struct SettingsWindowTests {
 
     /// A closed window that is kept keeps its whole SwiftUI graph: observers
     /// still registered, `TimelineView` canvases still drawing every frame.
-    @Test func aClosedSettingsWindowLetsGoOfItsContent() async {
+    @Test(.tags(.ui)) func aClosedSettingsWindowLetsGoOfItsContent() async {
         let delegate = AppDelegate()
         weak var content: NSView?
         autoreleasepool {
@@ -57,7 +57,7 @@ struct SettingsWindowTests {
         #expect(content == nil, "the hosting view, and the SwiftUI graph under it, are released")
     }
 
-    @Test func anotherWindowClosingLeavesSettingsAlone() async {
+    @Test(.tags(.ui)) func anotherWindowClosingLeavesSettingsAlone() async {
         let delegate = AppDelegate()
         let settings = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: true)
         settings.contentView = NSHostingView(rootView: Text("Settings"))

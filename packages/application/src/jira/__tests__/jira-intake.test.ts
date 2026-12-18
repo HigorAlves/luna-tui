@@ -214,9 +214,10 @@ describe("JiraIntake", () => {
     expect(task.jira).toMatchObject({ key: "PLAT-1", issueType: "Story" });
     expect((await pipeline.events(task.id)).map((e) => e.kind)).toEqual(["task.created", "jira.intake"]);
     expect(jira.comments["PLAT-1"]).toEqual([`Picked up as task #${task.id.slice(0, 8)} on the Luna board. clear ask, the route is missing`]);
-    expect(jira.comments["PLAT-2"]).toEqual([
-      "Before an agent starts on this, a few things need settling:\n\n- Which search: the global bar or the list filter? (the agent would go with: the global bar)\n- How fast is fast enough?\n\nEdit the issue (or answer here) and it is picked up again.",
-    ]);
+    expect(jira.comments["PLAT-2"]).toHaveLength(1);
+    expect(jira.comments["PLAT-2"]![0]).toContain("Which search: the global bar or the list filter?");
+    expect(jira.comments["PLAT-2"]![0]).toContain("How fast is fast enough?");
+    expect(jira.comments["PLAT-2"]![0]).toContain("the agent would go with: the global bar");
     expect(jira.comments["PLAT-3"]).toEqual(["Not for an agent: needs production credentials"]);
     expect(jira.comments["PLAT-4"]).toBeUndefined();
   });

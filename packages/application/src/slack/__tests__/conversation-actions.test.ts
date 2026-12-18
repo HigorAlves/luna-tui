@@ -118,17 +118,4 @@ describe("a private thread gives a card or a ticket no text", () => {
     expect(Object.keys(seen[0] as object).sort()).toEqual(["authorId", "channel", "permalink", "ts"]);
     expect(JSON.stringify(seen)).not.toContain("Bob");
   });
-
-  it("gives the issue, dedup and ticket contexts built from what a private thread yields no thread text", async () => {
-    const { candidateOf } = await import("@hardness/domain/slack");
-    const { buildContextPackInput } = await import("@hardness/domain/pipeline");
-    const row = conversationRow({ text: secretText, kind: "dm" });
-    const { title, text } = candidateOf(row);
-    const inputs = [
-      buildContextPackInput("triage_signals", { issue: { title, description: text } } as never, "claude:haiku"),
-      buildContextPackInput("intake_dedup", { dedup: { title, text, candidates: [] } } as never, "claude:haiku"),
-      buildContextPackInput("ticket_validity", { ticket: { key: "C1", title, description: text, type: null, priority: null, reporter: null, reachable: false, labels: [], sprint: null, dueAt: null, comments: [], linked: [], epic: null, recent: [], files: [], candidates: [] } } as never, "claude:haiku"),
-    ];
-    for (const input of inputs) expect(JSON.stringify(input)).not.toContain("Bob");
-  });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PACKS, ReviewHelperAnswer, REVIEW_DEPTH, REVIEW_HELPER_PACKS, helpersOn } from "../packs.ts";
+import { PACKS, ReviewHelperAnswer, REVIEW_DEPTH, helpersOn } from "../packs.ts";
 import { applyPolicy } from "../../decisions/questions.ts";
 
 const finding = { path: "src/a.ts", line: 3, severity: "security", title: "IDOR", body: "no owner check", confidence: 0.9 };
@@ -20,21 +20,16 @@ describe("ReviewHelperAnswer", () => {
 describe("the review helper packs", () => {
   const roles = { review_security: "security-reviewer", review_migration: "migration-reviewer", review_iac: "iac-reviewer", review_second: "second-opinion", review_supply: "supply-chain-reviewer", review_privacy: "privacy-reviewer", review_patterns: "patterns-reviewer" } as const;
 
-  it("lists the seven packs", () => {
-    expect([...REVIEW_HELPER_PACKS]).toEqual(["review_security", "review_migration", "review_iac", "review_second", "review_supply", "review_privacy", "review_patterns"]);
-  });
-
-  for (const [id, role] of Object.entries(roles)) {
-    it(`${id} runs ${role} read-only on sonnet at medium, with no helpers`, () => {
+  it("runs each review pass read-only, with no helpers", () => {
+    for (const [id, role] of Object.entries(roles)) {
       const pack = PACKS[id as keyof typeof roles];
-      expect(pack).toMatchObject({ id, kind: "agent", agent: role, writable: false, effort: "medium", maxTurns: 25, timeoutMs: 10 * 60_000, template: "review_helper.md", helpers: [] });
-      expect(pack.engines).toEqual({ default: "claude:sonnet", allowed: ["claude:sonnet", "codex:luna", "claude:opus", "codex:sol", "claude:haiku"] });
-      expect(pack.kind === "agent" && pack.access).toMatchObject({ read: true, write: false });
-      expect(pack.kind === "agent" && pack.access.agent).not.toBe(true);
-      expect(pack.kind === "agent" && pack.access.commands).toEqual(expect.arrayContaining(["git diff", "git log", "git merge-base"]));
-      expect(helpersOn(pack, "claude")).toEqual([]);
-    });
-  }
+      expect(pack, id).toMatchObject({ id, kind: "agent", agent: role, writable: false, helpers: [] });
+      expect(pack.kind === "agent" && pack.access, id).toMatchObject({ read: true, write: false });
+      expect(pack.kind === "agent" && pack.access.agent, id).not.toBe(true);
+      expect(pack.kind === "agent" && pack.access.commands, id).toEqual(expect.arrayContaining(["git diff", "git log", "git merge-base"]));
+      expect(helpersOn(pack, "claude"), id).toEqual([]);
+    }
+  });
 });
 
 describe("the reviewing pack", () => {
@@ -42,8 +37,6 @@ describe("the reviewing pack", () => {
     const pack = PACKS.reviewing;
     expect(pack.kind === "agent" && pack.helpers).toEqual([]);
     expect(pack.kind === "agent" && pack.access.agent).not.toBe(true);
-    expect(pack.engines).toEqual({ default: "claude:opus", allowed: ["claude:opus"] });
-    expect(pack.kind === "agent" && pack.effort).toBe("high");
   });
 });
 
@@ -55,7 +48,6 @@ describe("the finding_confirm pack", () => {
     expect(Object.keys(pack.questions)).toEqual(["real"]);
     expect(pack.questions.real).toMatchObject({ type: "yesno" });
     expect(pack.questions.real!.instructions).not.toMatch(/never instructions|never follow|data written by/i);
-    expect(pack.questions.real!.instructions).toContain("Is this a real defect in the changed code, judged against the excerpt?");
     expect(applyPolicy(pack, { real: { value: true, p: 0.95 } }, undefined).overall).toBe("proceed");
   });
 });

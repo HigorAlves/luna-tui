@@ -37,7 +37,6 @@ struct InboxTests {
 
     /// The live facts: held requests matched to their tickets by the run's session, through `HookServer.HeldRequests`.
     @Test func heldRequestsReachTheirTicketsThroughTheQueue() {
-        let luna = try! LunaStore(mode: .local(.testHost), inMemory: true)
         let store = BoardStore(folders: ProjectFolders(defaults: nil))
         let held = HookServer.HeldRequests()
         let fake = FakeTransport()

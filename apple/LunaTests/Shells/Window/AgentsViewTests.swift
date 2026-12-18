@@ -24,7 +24,6 @@ struct AgentsViewTests {
     @Test func theModeSwitchIsGlyphsWithTheirNamesAndKeys() {
         let modes = AgentsView.modes(gitBadge: 0)
         #expect(modes.map(\.mode) == [.sessions, .board, .inbox, .git, .jira, .machine], "Sessions first, then the board and the Inbox beside it")
-        #expect(modes.map(\.mode.symbol) == ["bubble.left.and.text.bubble.right", "rectangle.split.3x1", "tray", "arrow.triangle.branch", "ticket", "server.rack"])
         #expect(modes.map(\.mode.help) == ["Sessions ⌘1", "Board ⌘2", "Inbox ⌘3", "Git ⌘4", "Jira ⌘5", "Harness ⌘6"])
         #expect(Set(AgentsView.Mode.ordered) == Set(AgentsView.Mode.allCases), "every mode has a place and a key")
         for mode in AgentsView.Mode.ordered { #expect(NSImage(systemSymbolName: mode.symbol, accessibilityDescription: nil) != nil, "\(mode.symbol) is an SF Symbol") }

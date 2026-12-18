@@ -84,12 +84,14 @@ describe("a ticket a session holds, against every event", () => {
 });
 
 describe("the session's events, against every state", () => {
-  it.each(TaskState.options)("%s", (state) => {
-    for (const route of TaskRoute.options) {
-      for (const type of SESSION_EVENTS) {
-        const got = tried(at(state, { route }), EVENTS[type]);
-        if (state === "in_session") continue; // above
-        expect(got, `${type} on ${route}`).toBe(type === "session_taken" && state === "draft" && route === "feature" ? "in_session/move" : "invalid_transition");
+  // The in_session state is covered by the table above.
+  it("refuses every session event on every state but a feature draft's session_taken", () => {
+    for (const state of TaskState.options.filter((s) => s !== "in_session")) {
+      for (const route of TaskRoute.options) {
+        for (const type of SESSION_EVENTS) {
+          const got = tried(at(state, { route }), EVENTS[type]);
+          expect(got, `${state}: ${type} on ${route}`).toBe(type === "session_taken" && state === "draft" && route === "feature" ? "in_session/move" : "invalid_transition");
+        }
       }
     }
   });

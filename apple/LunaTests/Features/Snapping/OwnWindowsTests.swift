@@ -8,6 +8,7 @@ import LunaDesign
 /// Luna's own windows take its snapping shortcuts: a titled, resizable
 /// window is snapped as an `NSWindow`; the island's panels never are.
 @MainActor
+@Suite(.tags(.ui))
 struct OwnWindowsTests {
     @Test func onlyTitledResizableWindowsAreSnapped() {
         let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 1100, height: 700),

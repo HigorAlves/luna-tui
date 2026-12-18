@@ -73,9 +73,13 @@ struct ThreadReportsTests {
         #expect(ThreadReports.relays(for: stranger.id, in: all).isEmpty)
         #expect(ThreadReports.threads(of: lead.id, in: all).map(\.id) == [waiting.id, working.id])
     }
+}
 
-    // MARK: - At work, in the store
-
+/// The same threads at work in `AgentSessionStore`, which builds its default
+/// singletons and is waited on in real time: its own suite, so the pure rules above run in CI.
+@MainActor
+@Suite(.timeLimit(.minutes(1)), .tags(.serial))
+struct ThreadReportsStoreTests {
     final class Fakes {
         var made: [FakeTransport] = []
     }

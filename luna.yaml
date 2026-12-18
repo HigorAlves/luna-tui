@@ -20,7 +20,7 @@ checks:
     paths: ["apps/machine/**", "apps/factory/**", "evals/**", "packages/**", "config/**", "turbo.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
     minutes: 3
   - name: tests
-    run: pnpm turbo run test --filter='!site' --concurrency=2
+    run: pnpm turbo run test --filter='!site' --concurrency=2 -- --coverage
     paths: ["apps/machine/**", "apps/factory/**", "evals/**", "packages/**", "config/**", "turbo.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
     minutes: 10
   - name: boundaries
@@ -35,10 +35,10 @@ checks:
     run: node apps/machine/scripts/golden-task.mjs --selftest
     paths: ["fixtures/**", "apps/machine/scripts/golden-*.mjs"]
     minutes: 2
-  # make setup's scripts: shellcheck (in the runner image), the .env and credential writes on temp files, and the Makefile's UI.
+  # make setup's scripts: shellcheck (in the runner image), the .env and credential writes on temp files, make update on a temp clone, the Makefile's UI and pnpm start.
   - name: setup scripts
-    run: shellcheck -x -P SCRIPTDIR scripts/setup/*.sh scripts/setup/helpers/*.sh && bash scripts/setup/lib.test.sh && bash scripts/setup/make-ui.test.sh
-    paths: ["scripts/setup/**"]
+    run: shellcheck -x -P SCRIPTDIR scripts/setup/*.sh scripts/setup/helpers/*.sh && bash scripts/setup/lib.test.sh && bash scripts/setup/update.test.sh && bash scripts/setup/make-ui.test.sh && bash scripts/start.test.sh
+    paths: ["scripts/setup/**", "scripts/start.sh", "scripts/start.test.sh"]
     minutes: 2
 
   - name: site facts

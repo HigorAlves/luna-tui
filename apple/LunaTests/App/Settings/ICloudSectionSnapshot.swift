@@ -11,7 +11,7 @@ import LunaCore
 /// AppKit control, which `ImageRenderer` can't draw.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/ICloudSectionSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct ICloudSectionSnapshot {
 
     @Test func renderEachStateLightAndDark() throws {

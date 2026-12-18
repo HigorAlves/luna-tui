@@ -269,14 +269,6 @@ describe("verifying stage", () => {
     expect(result.findings).toEqual([expect.objectContaining({ title: "off by one" })]);
   });
 
-  it("a red check after a clean review fails with its output as a finding of category tests", async () => {
-    const { run, context, runPack } = setup({ checks: { "pnpm run test": { code: 1, stdout: "boom", stderr: "" } } });
-    const result = await run(context);
-    expect(runPack).toHaveBeenCalledTimes(1);
-    expect(result.outcome).toBe("fail");
-    expect(result.findings).toEqual([expect.objectContaining({ category: "tests", body: "boom" })]);
-  });
-
   it("fails on a red check with its tail as a test finding, after the review", async () => {
     const tail = Array.from({ length: 100 }, (_, i) => `line ${i}`).join("\n");
     const { run, context, runPack, stateDir } = setup({
@@ -292,7 +284,7 @@ describe("verifying stage", () => {
     expect(detail.failed[0]!.tail.split("\n")).toHaveLength(60);
     expect(detail.failed[0]!.tail).toContain("line 99");
     expect(result.findings).toEqual([
-      expect.objectContaining({ path: "", line: 0, severity: "test", title: "test failed", confidence: 1, body: detail.failed[0]!.tail }),
+      expect.objectContaining({ path: "", line: 0, severity: "test", category: "tests", title: "test failed", confidence: 1, body: detail.failed[0]!.tail }),
     ]);
     expect((result.detail as { findings: unknown[] }).findings).toEqual(result.findings);
     expect(readFileSync(join(stateDir, "runs", "run-1", "checks.log"), "utf8")).toContain("line 99");
@@ -1091,11 +1083,6 @@ describe("verify on a fresh clone", () => {
       expect(result.findings).toMatchObject([{ severity: "blocker", category: "env", body: expect.stringContaining("Cargo.lock") }]);
     });
 
-    it("fails on a lockfile that differs at the same commit", async () => {
-      const { runner, context } = runnerFor({ image: "sha256:build", lockfiles: { "Cargo.lock": "h9" } });
-      expect(await runner(context)).toMatchObject({ outcome: "fail", findings: [{ category: "env" }] });
-    });
-
     it("compares, runs the checks and runs the review in one image, chosen once, even when the repository's image moves in between", async () => {
       // A floating base moves: each resolution of the repository's image answers a new one.
       let resolutions = 0;
@@ -1430,11 +1417,6 @@ describe("a failing check asked again on the base", () => {
     expect(tries).toBe(1);
     expect(result.detail).toMatchObject({ flaky: [{ name: "machine tests", tests: ["src/clone.test.ts"] }] });
     expect(ran.filter((r) => r.where === "base")).toHaveLength(0);
-  });
-
-  it("still blames the change for a failing file that fails again on the second run", async () => {
-    const { runner, context } = rig({ head: () => fail(RED), base: () => ok });
-    expect((await runner(context)).outcome).toBe("fail");
   });
 
   it("asks the base once per (base, image, check, files): a second card on the same base reuses the answer", async () => {

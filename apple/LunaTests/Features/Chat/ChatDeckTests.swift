@@ -58,7 +58,7 @@ struct ChatDeckTests {
 
     /// Chat leaving the island (another tab, closed) drops a take that was
     /// typing into its field: the microphone off, its words nowhere.
-    @Test func leavingChatDropsItsTake() {
+    @Test(.tags(.ui)) func leavingChatDropsItsTake() {
         let dropped = Box(0)
         let deck = ChatDeck(state: .shared, dropTake: { dropped.value += 1 })
         deck.islandShows(.prompt, open: true)
@@ -82,7 +82,7 @@ struct ChatDeckTests {
 
     /// Luna's state is offered only when Apple answers; "this" about a window
     /// only when it reaches what answers.
-    @Test func theFactsSayWhatTheNextAnswerCanKnow() {
+    @Test(.tags(.ui)) func theFactsSayWhatTheNextAnswerCanKnow() {
         let state = IslandState.shared
         let saved = (state.promptContext, state.assistantEngine)
         defer { (state.promptContext, state.assistantEngine) = saved }

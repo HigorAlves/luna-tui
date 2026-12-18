@@ -6,7 +6,7 @@ import LunaCore
 import LunaDesign
 
 /// A run's MCP server answers the process it was started for: its token is in no argv, and is no use to another.
-@Suite(.timeLimit(.minutes(1)), .serialized)
+@Suite(.timeLimit(.minutes(1)), .serialized, .tags(.process))
 struct LunaMCPBindingTests {
     private func host(bound: Bool = true) async throws -> LunaMCPHost {
         let host = LunaMCPHost(hasTicket: false, bound: bound, sessionTools: { false }, machineTools: { false }, call: { _, _ in .init(text: "ok") })

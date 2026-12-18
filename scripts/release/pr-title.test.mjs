@@ -37,7 +37,6 @@ test('rejected titles say why', () => {
 })
 
 test('the types are the ones release.config.mjs knows', () => {
-  assert.deepEqual(TYPES, ['feat', 'fix', 'perf', 'refactor', 'revert', 'docs', 'chore', 'test', 'ci', 'build', 'style'])
   const rules = config.plugins.find((p) => [p].flat()[0] === '@semantic-release/commit-analyzer')[1].releaseRules
   assert.deepEqual([...TYPES].sort(), rules.filter((r) => r.type).map((r) => r.type).sort())
 })

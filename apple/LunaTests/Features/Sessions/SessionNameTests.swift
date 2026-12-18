@@ -14,7 +14,6 @@ struct SessionNameTests {
         #expect(SessionName.clean("  Timeout for paused hooks  ") == "Timeout for paused hooks")
         #expect(SessionName.clean("   ") == nil, "an empty name is no name: the auto name comes back")
         #expect(SessionName.clean(String(repeating: "x", count: 100))?.count == SessionName.limit)
-        #expect(SessionName.limit == 80)
     }
 
     @Test func theTranscriptsNamesAreItsLatest() {

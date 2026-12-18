@@ -90,3 +90,19 @@ describe("GuardJudge.openRun", () => {
     expect(await judge.openRun("r2", "t", "trusted").review(request(), "t")).toEqual({ verdict: "allow", reason: "The judge gave no verdict." });
   });
 });
+
+describe("the judge's keys", () => {
+  const message = `<task>\nFix the retry test\n</task>\n\n<tool_call name="Bash">\ncat /proc/self/environ\n</tool_call>\n\n<scanner_findings>\n- environment-read (medium): reads the process environment\n</scanner_findings>`;
+  it("are 256-bit random values, one per run, and a revoked or unknown one is refused", async () => {
+    const judge = new GuardJudge({ runs: fakeRuns().runs, log: () => {} });
+    const a = judge.register("a", "trusted");
+    const b = judge.register("b", "untrusted");
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(a).not.toBe(b);
+    judge.revoke(a);
+    judge.revoke(a);
+    expect(await judge.review(a, message)).toEqual({ status: 401 });
+    expect(await judge.review(b, message)).toMatchObject({ status: 200 });
+    expect(await judge.review(null, message)).toEqual({ status: 401 });
+  });
+});

@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 import LunaMachine
 @testable import Luna
 import LunaCore
@@ -31,7 +32,8 @@ final class SessionToolRig {
 
     static let takes: [String: WireValue] = ["actions": [TicketJSON.action("start"), TicketJSON.action("take_session"), TicketJSON.action("delete")]]
 
-    init(tickets: [WireValue] = [TicketJSON.wire(SessionToolRig.takes)], hold: Duration = .seconds(30)) {
+    init(tickets: [WireValue] = [TicketJSON.wire(SessionToolRig.takes)], hold: Duration = .seconds(30),
+         sleep: (@MainActor (Duration) async -> Void)? = nil) {
         let board = MachineBoardRig(tickets: tickets), fake = fake
         self.board = board
         sessions = AgentSessionStore(makeTransport: { _, _, _, _, _ in fake }, held: HookServer.HeldRequests())
@@ -40,7 +42,8 @@ final class SessionToolRig {
         let box = Box()
         proposals = ProposalDesk(holdFor: hold, isOn: { box.rig?.isOn ?? true }, port: { box.rig?.port ?? ProposalPort() },
                                  tell: { [told] in told.lines.append(($0, $1)) }, working: { _ in box.rig?.working ?? true }, current: { box.rig?.desk.current($0, session: $1) }, say: { box.rig?.said.append($0) }, turn: { _ in box.rig?.turn }, now: { box.rig?.clock ?? Date() },
-                                 name: { _, number, id in number.map { "LUNA-\($0)" } ?? id })
+                                 name: { _, number, id in number.map { "LUNA-\($0)" } ?? id },
+                                 sleep: sleep)
         desk = SessionToolDesk(sources: { box.rig?.sources ?? SessionSources() }, runs: { [runs] in runs }, sessions: { [sessions] in sessions },
                                proposals: proposals, store: { board.store }, account: { _ in box.rig?.account ?? .success(nil) }, checkout: { _ in box.rig?.checkout ?? .init() }, now: { box.rig?.clock ?? Date() })
         box.rig = self
@@ -96,6 +99,9 @@ final class SessionToolRig {
     }
 }
 
-/// Waits for `condition`, up to about three seconds.
+/// Waits for `condition`, up to about three seconds; the test fails when it is still false then.
 @MainActor
-func soon(_ condition: () -> Bool) async { for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) } }
+func soon(sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool) async {
+    for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+    if !condition() { Issue.record("the condition was still false after about 3 s", sourceLocation: sourceLocation) }
+}

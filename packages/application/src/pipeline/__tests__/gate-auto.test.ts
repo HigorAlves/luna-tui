@@ -12,6 +12,7 @@ import { PREVIEW_ON } from "@hardness/testing/policies";
 import { NoGateToHoldError, Pipeline, StaleGateError } from "../pipeline.ts";
 import type { StageContext, StageResult, StageRunner } from "@application/shared/ports.ts";
 import { StubStages } from "../stages/stubs.ts";
+import { until } from "./pipeline-fixture.ts";
 
 let db: DataSource;
 const stubs = new StubStages();
@@ -246,7 +247,8 @@ describe("what the machine never grants", () => {
   person("a check switched off in place", { escalation: "undeclared_scope", reason: "test or check switched off in place (lint config)" });
 
   it("leaves the Build run cap for a person: more runs are a grant", async () => {
-    const p = make(async () => ({ outcome: "fail" as const, detail: { error: `a different failure ${Math.random()}` } }));
+    let failures = 0;
+    const p = make(async () => ({ outcome: "fail" as const, detail: { error: `a different failure ${failures++}` } }));
     const id = await stopped(p);
     const gate = await openGate(p, id);
     expect(gate.requested.autoOff).toMatch(/runs/);
@@ -259,9 +261,9 @@ describe("what the machine never grants", () => {
     const p = new TestPipeline(db, (stage: TaskState) => (stage === "implementing" ? holding : stubs.runnerFor(stage)), { hasConfig: () => true, policies: policiesWith() });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
-    while ((await p.get(task.id)).state !== "awaiting_approval") await new Promise((resolve) => setTimeout(resolve, 5));
+    await until(async () => (await p.get(task.id)).state === "awaiting_approval", "the plan gate");
     await p.decide(task.id, "approved");
-    while (reached < 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    await until(async () => reached >= 1, "the implementer to start");
     await p.abort(task.id);
     const gate = await openGate(p, task.id);
     expect(gate.requested.autoOff).toMatch(/aborted|stopped/);
@@ -311,6 +313,22 @@ describe("what the machine never grants", () => {
     expect(atShip.state).toBe("awaiting_ship");
     expect(await shipping.answerEscalations(new Date(Date.now() + 10_000 * MIN))).toBe(0);
     expect((await shipping.get(ship.id)).state).toBe("awaiting_ship");
+  });
+});
+
+describe("the gate that opens for a stop", () => {
+  it("replaces git's raw progress lines with the conflicting files, on the gate, the card and the event", async () => {
+    const progress = "Rebasing (1/24)\rRebasing (2/24)\rRebasing (24/24)\r";
+    const p = make(stops(() => ({ escalation: "merge_conflict", escalationFact: "merge_conflict", reason: progress, conflicts: ["src/a.ts", "src/b.ts"] })).runner);
+    const id = await stopped(p);
+    const gate = await openGate(p, id);
+    const expected = "The ui-designer's commits conflict with the implementer's in src/a.ts, src/b.ts.";
+    expect(gate.requested.reason).toBe(expected);
+    expect((await p.get(id)).reason).toBe(expected);
+    const moved = (await p.events(id)).findLast((e) => e.kind === "transition" && e.payload.to === "escalated");
+    expect(moved?.payload.reason).toBe(expected);
+    // A person merges the helper's commits: the machine suggests nothing for this stop.
+    expect(gate.requested.options).toEqual([]);
   });
 });
 

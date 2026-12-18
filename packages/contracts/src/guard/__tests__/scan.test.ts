@@ -561,10 +561,15 @@ describe("how it reads a command", () => {
 describe("a call with no usable input", () => {
   const odd: unknown[] = [undefined, null, 0, "", "x", [], {}, { command: 5 }, { command: null }, { path: {} }, { url: [] }, { command: "\u0000\u0001" }, { command: "a".repeat(200_000) }, { command: `${"(".repeat(5000)}x` }, { command: `${"$(".repeat(300)}env` }];
   const tools = ["bash", "exec", "read", "write", "fetch"] as const;
-  it.each(tools.flatMap((tool) => odd.map((input) => [tool, input] as const)))("%s with %j does not throw", (tool, input) => {
-    const result = scan({ tool, input, ...(tool === "write" && { content: 5 as unknown as string }) });
-    expect(["clean", "suspicious", "blocked"]).toContain(result.verdict);
-    expect(Array.isArray(result.findings)).toBe(true);
+  it("does not throw on any odd input, for any tool", () => {
+    for (const tool of tools) {
+      for (const input of odd) {
+        const row = `${tool} ${JSON.stringify(input)}`;
+        const result = scan({ tool, input, ...(tool === "write" && { content: 5 as unknown as string }) });
+        expect(["clean", "suspicious", "blocked"], row).toContain(result.verdict);
+        expect(Array.isArray(result.findings), row).toBe(true);
+      }
+    }
   });
 
   it("names a scan that fails as one critical finding", () => {

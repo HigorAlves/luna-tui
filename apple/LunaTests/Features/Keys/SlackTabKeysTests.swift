@@ -9,7 +9,7 @@ import LunaDesign
 /// The machine's Slack tab and its keys, as a window gives them. Nothing is
 /// connected: what a key would send is refused and said.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct SlackTabKeysTests {
     private func item(_ id: String, _ split: ChatSplit = .needsReply, priority: ChatPriority = .p1) -> SlackItem {
         var i = SlackItem(id: id, kind: .mention, channel: .init(id: "C1", name: "incidents", kind: .channel), author: .init(id: "U2", name: "Mika Kato", isBot: false),
@@ -27,8 +27,7 @@ struct SlackTabKeysTests {
         pane.slack = inbox
         pane.pick(nil)
         let window = KeyWindow(InboxSlackView(board: Board(), onOpen: { _ in }), width: 1000, height: 600)
-        await window.rest(150)
-        await window.settle { window.window.firstResponder is KeyCatcherView }
+        await window.focused()
         await body(window, pane, inbox)
         window.close()
         pane.forgetAll()
@@ -38,6 +37,7 @@ struct SlackTabKeysTests {
 
     @Test func theReplyBoxDoesNotHoldTheCursorWhenTheTabShows() async {
         await tab { window, pane, _ in
+            // "Not within a moment": the reply box could take the cursor late, so this wait stays real.
             await window.rest(300)
             #expect(!BoardView.isTyping(window.window))
             #expect(window.window.firstResponder is KeyCatcherView)
@@ -73,12 +73,12 @@ struct SlackTabKeysTests {
             await window.settle { pane.watching }
             #expect(pane.watching)
             pane.watching = false
-            await window.rest(150)
+            await window.focused()
             await window.press("t")
             await window.settle { pane.ticketing != nil }
             #expect(pane.ticketing == pane.selected)
             pane.ticketing = nil
-            await window.rest(150)
+            await window.focused()
             let id = pane.selected!
             await window.press("!")
             await window.settle { inbox.refusals[id] != nil }
@@ -91,14 +91,18 @@ struct SlackTabKeysTests {
         await tab { window, pane, inbox in
             await window.settle { pane.selected != nil }
             let id = pane.selected!
-            await window.press("r")
-            await window.settle { BoardView.isTyping(window.window) }
+            // The box hands back a cursor it was not asked for, and it is built again while the pane fills: press r once more.
+            for _ in 0..<5 where !BoardView.isTyping(window.window) {
+                await window.press("r")
+                for _ in 0..<40 where !BoardView.isTyping(window.window) { try? await Task.sleep(for: .milliseconds(10)) }
+            }
+            await window.settle("(the box has the cursor)") { BoardView.isTyping(window.window) }
             #expect(BoardView.isTyping(window.window))
             await window.type("dtW")
             await window.settle { pane.draft(id) == "dtW" }
-            #expect(pane.draft(id) == "dtW" && pane.ticketing == nil && !pane.watching && pane.selected == id)
+            #expect(pane.draft(id) == "dtW" && pane.ticketing == nil && !pane.watching && pane.selected == id, "draft \(pane.draft(id)), ticketing \(String(describing: pane.ticketing)), watching \(pane.watching)")
             await window.press("enter")
-            await window.rest()
+            await window.turn()
             #expect(inbox.unsettled.isEmpty && pane.sending == nil, "a bare ↩ sends nothing")
         }
     }

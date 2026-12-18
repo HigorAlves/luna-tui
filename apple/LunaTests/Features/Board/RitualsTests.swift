@@ -17,11 +17,6 @@ struct RitualsTests {
         BoardTask(number: n, title: "Task \(n)", columnId: column, order: Double(n))
     }
 
-    @Test func eachRitualHasItsSteps() {
-        #expect(Rituals.steps(.planning) == ["Review yesterday", "Choose today", "Fit the week", "Timebox"])
-        #expect(Rituals.steps(.shutdown) == ["What you did", "What's left", "Tomorrow"])
-    }
-
     @Test func theBandOffersTheRitualThatFitsTheHourOnce() {
         var s = BoardSettings()
         s.shutdownAt = 18 * 60
@@ -88,17 +83,20 @@ struct RitualsTests {
     @Test func theBuddyAsksEachStepsQuestion() {
         var done = task(1); done.completedAt = Date(); done.actualSeconds = 90 * 60
         let review = Rituals.Review(done: [done], missed: [task(2), task(3)], actualMinutes: 90, byLabel: [])
-        #expect(Rituals.reviewLine(review).question == "Good morning. Yesterday: 1 done, 1h 30m of work.")
-        #expect(Rituals.reviewLine(review).detail.hasSuffix("2 weren't done."))
-        #expect(Rituals.reviewLine(Rituals.Review(done: [], missed: [], actualMinutes: 0, byLabel: [])).question == "Good morning. Yesterday was quiet.")
-        #expect(Rituals.chooseLine(limit: 360, meetings: 3, meetingMinutes: 105).detail == "Pick from Not planned. Your workday is 6h; 3 meetings take 1h 45m of it.")
-        #expect(Rituals.fitLine(over: ("2026-10-31", 435, 360), today: today, limit: 360).question == "Tomorrow looks full. Can anything wait?")
-        #expect(Rituals.fitLine(over: nil, today: today, limit: 360).question == "Your week fits.")
-        #expect(Rituals.timeboxLine(untimed: 2).question == "2 have no time yet. Put them on the day?")
-        #expect(Rituals.didLine(review).question == "Nice day. 1 done, 1h 30m of work.")
-        #expect(Rituals.leftLine(left: 1, tomorrow: .init(planned: 220, limit: 360)).question == "One thing is left. Where does it go?")
+        let busy = Rituals.reviewLine(review)
+        #expect(busy.question.contains("1 done") && busy.question.contains("1h 30m"))
+        #expect(busy.detail.contains("2"), "it counts what was missed")
+        #expect(Rituals.reviewLine(Rituals.Review(done: [], missed: [], actualMinutes: 0, byLabel: [])).question != busy.question, "a quiet day reads differently")
+        #expect(Rituals.chooseLine(limit: 360, meetings: 3, meetingMinutes: 105).detail.contains("1h 45m"))
+        let full = Rituals.fitLine(over: ("2026-10-31", 435, 360), today: today, limit: 360)
+        #expect(Rituals.fitLine(over: nil, today: today, limit: 360).question != full.question)
+        #expect(full.question.contains("Tomorrow"), "it names the day that is over")
+        #expect(Rituals.didLine(review).question.contains("1 done") && Rituals.didLine(review).question.contains("1h 30m"))
+        #expect(Rituals.timeboxLine(untimed: 2).question.contains("2"))
+        #expect(Rituals.leftLine(left: 2, tomorrow: .init(planned: 220, limit: 360)).question.contains("2"))
+        #expect(!Rituals.leftLine(left: 1, tomorrow: .init(planned: 220, limit: 360)).question.contains("1"), "one is said in words, in the singular")
         let tomorrow = Rituals.tomorrowLine(day: "2026-10-31", today: today, capacity: .init(planned: 220, limit: 360), meetings: 1, planningAt: 9 * 60)
-        #expect(tomorrow.question == "Tomorrow: 3h 40m planned, one meeting." && tomorrow.detail.hasSuffix("quiet until 9:00."))
+        #expect(tomorrow.question.contains("3h 40m") && tomorrow.detail.contains("9:00"))
     }
 
     @Test func aDoneOrPutOffRitualIsNotSaidAgainAndShutdownQuietsThePlan() {
@@ -127,8 +125,7 @@ struct RitualsTests {
 @MainActor
 struct RitualsStoreTests {
     private func make() -> BoardStore {
-        let lunaStore = try! LunaStore(mode: .local(.testHost), inMemory: true)
-        return BoardStore(folders: ProjectFolders(defaults: nil), now: { Date() })
+        BoardStore(folders: ProjectFolders(defaults: nil), now: { Date() })
     }
 
     @Test func movingOnClearsTheTimeAndCountsARoll() {

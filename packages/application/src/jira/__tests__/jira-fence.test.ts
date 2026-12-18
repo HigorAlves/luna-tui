@@ -111,7 +111,7 @@ describe("an intake pass", () => {
     await until(() => at.waiting.length > 0);
     at.open();
     await Promise.all([second, third]);
-    await rest();
+    await until(() => w.rows.size === 1);
     expect(w.rows.size).toBe(1);
     expect(w.client(ACME, "old").writes).toEqual([]);
     expect(w.client(ACME, "new").comments["PLAT-1"]).toHaveLength(1);

@@ -37,7 +37,7 @@ struct MomentTextTests {
 }
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct TurnLengthTests {
     @Test func aTurnRemembersHowLongItRan() {
         IslandState.shared.tasks.removeAll { $0.id.hasPrefix("claude_") }

@@ -1,16 +1,16 @@
 import { TestPipeline } from "@hardness/testing/pipeline";
-import type { EngineId, Metrics, TaskState } from "@hardness/contracts";
+import type { EconomyConfig, EconomyStatus, EngineId, Metrics, TaskState } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
 
+import { type Economy, noEconomy } from "@hardness/application/economy";
 import { Pipeline } from "@hardness/application/pipeline";
 import type { StageResult } from "@hardness/application/shared";
 import { StubStages } from "@hardness/application/pipeline";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { createApp } from "../app.ts";
 import { Bus } from "../bus.ts";
-import { percentile } from "../metrics.ts";
 import { EventEntity, StageRunEntity } from "@adapters/persistence/schemas.ts";
 import type { StageRunRow } from "@hardness/domain/tasks";
 
@@ -56,18 +56,6 @@ async function seed() {
   const backlog = await pipeline.createTask({ title: "backlog" });
   return { closed, escalated, backlog };
 }
-
-describe("percentile", () => {
-  it("interpolates like percentile_cont", () => {
-    expect(percentile([1, 2, 3, 4], 0.5)).toBe(2.5);
-    expect(percentile([10, 20, 30, 40, 50], 0.9)).toBe(46);
-    expect(percentile([7], 0.9)).toBe(7);
-  });
-
-  it("is null without data, never NaN", () => {
-    expect(percentile([], 0.5)).toBeNull();
-  });
-});
 
 describe("GET /metrics for a card at a state that holds a stage or a gate", () => {
   it("counts a watched card (awaiting_ship, no open approval) as running, and one with an open approval as waiting on you", async () => {
@@ -340,5 +328,65 @@ describe("GET /metrics", () => {
     const response = await app().request("/metrics?since=bogus");
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: "invalid_request" });
+  });
+});
+
+describe("GET /metrics economy", () => {
+const economyConfig = { guard: { envelope_min_samples: 3 } } as EconomyConfig;
+const economyStatus = (over: Partial<EconomyStatus> = {}): EconomyStatus => ({ envelopes: {}, guard: [], cost: { exec: 0, overhead: 0, overheadShare: 0, overheadUnpriced: 0 }, ...over });
+
+/** An economy that remembers what it was asked. */
+function spy(shown: EconomyStatus = economyStatus()) {
+  const calls: unknown[][] = [];
+  const port: Economy = { ...noEconomy(), status: async (...args) => (calls.push(["status", ...args]), shown) };
+  return { calls, port };
+}
+const appOf = (port: Economy, known = ["/a/shop", "/a/api"]) => createApp({ db, pipeline, bus: new Bus(), economy: { port, knownRepos: async () => known, configOf: async () => economyConfig } });
+
+  const shown = economyStatus({
+    cost: { exec: 900, overhead: 100, overheadShare: 0.1, overheadUnpriced: 2 },
+    guard: [
+      { action: "redirect", calls: 3, at: "t", runId: "r1", pack: "implementing" },
+      { action: "stop", calls: 9, at: "t", runId: "r2", pack: "implementing" },
+      { action: "gate", calls: 1, at: "t", runId: "r3", pack: "implementing" },
+    ],
+    facts: [
+      { id: "a", family: "f", source: "free", state: "active", text: "t", confirmations: 3, contradictions: 0, exercised: 1, fired: 1 },
+      { id: "b", family: "f", source: "free", state: "promoted", text: "t", confirmations: 3, contradictions: 0, exercised: 1, fired: 1 },
+      { id: "c", family: "f", source: "free", state: "candidate", text: "t", confirmations: 1, contradictions: 0, exercised: 0, fired: 0 },
+    ],
+    tools: { triage: { mask: ["web", "agent"], proposal: [] } },
+  });
+
+  it("is the selected repository's economy", async () => {
+    const res = await appOf(spy(shown).port).request("/metrics?repo=/a/shop");
+    const metrics = (await res.json()) as Metrics;
+    expect(metrics.economy).toEqual({ effective: { exec: 900, overhead: 100 }, overheadShare: 0.1, overheadUnpriced: 2, guard: { redirects: 1, stops: 1 }, facts: { active: 1, promoted: 1 }, masked: 2 });
+  });
+
+  it("is the sum over the known repositories when none is selected", async () => {
+    const metrics = (await (await appOf(spy(shown).port).request("/metrics")).json()) as Metrics;
+    expect(metrics.economy).toEqual({ effective: { exec: 1800, overhead: 200 }, overheadShare: 0.1, overheadUnpriced: 4, guard: { redirects: 2, stops: 2 }, facts: { active: 2, promoted: 2 }, masked: 4 });
+  });
+
+  it("leaves the economy out for a repository the machine does not know, and reads nothing for it", async () => {
+    const { calls, port } = spy(shown);
+    const configured: string[] = [];
+    const app = createApp({ db, pipeline, bus: new Bus(), economy: { port, knownRepos: async () => ["/a/shop"], configOf: async (repo) => (configured.push(repo), economyConfig) } });
+    const res = await app.request("/metrics?repo=/etc/somewhere");
+    expect(res.status).toBe(200);
+    const metrics = (await res.json()) as Metrics;
+    expect(metrics.economy).toBeUndefined();
+    expect(metrics.budget).toBeDefined();
+    expect(calls).toEqual([]);
+    expect(configured).toEqual([]);
+    expect(((await (await app.request("/metrics?repo=/a/shop")).json()) as Metrics).economy).toBeDefined();
+  });
+
+  it("is absent without an economy, and for the tasks with no repository", async () => {
+    const without = (await (await createApp({ db, pipeline, bus: new Bus() }).request("/metrics")).json()) as Metrics;
+    expect(without.economy).toBeUndefined();
+    const none = (await (await appOf(spy(shown).port).request("/metrics?repo=")).json()) as Metrics;
+    expect(none.economy).toBeUndefined();
   });
 });

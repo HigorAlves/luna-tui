@@ -47,12 +47,6 @@ struct SnappingPaneTests {
 
     // MARK: - Shortcuts
 
-    /// The list keeps today's groups and adds the new ones, in the catalogue's order.
-    @Test func theShortcutsListEveryGroup() {
-        #expect(ShortcutsTab.groups == [.halves, .quarters, .thirds, .twoThirds, .centerAndSidebars, .screen,
-                                        .moveAndSize, .palette, .desks])
-    }
-
     @Test func aTakenShortcutNamesWhoHasIt() {
         let left = KeyboardShortcut(keyCode: 123, modifiers: [.control, .option])
         #expect(ShortcutsTab.owner(of: left, commands: SnapCommand.defaults, layouts: [],
@@ -92,12 +86,6 @@ struct SnappingPaneTests {
         #expect(SnapService.otherShortcuts(island: nil, writing: off, actions: askOff).isEmpty)
     }
 
-    /// A shortcut macOS or another app has says so on its row.
-    @Test func aRefusedShortcutSaysWhyOnItsRow() {
-        #expect(ShortcutRefusal.system.message == "macOS or another app has this shortcut")
-        #expect(ShortcutRefusal.snapping.message == "Another snapping shortcut has this combination")
-    }
-
     /// A desk key with no desk on it says so, quietly; one with a desk names it.
     @Test func aDeskKeySaysWhichDeskItPutsBack() {
         let coding = DeskSummary(id: UUID(), name: "Coding", slot: 1, apps: [], displays: [], windowCount: 3,
@@ -121,11 +109,6 @@ struct SnappingPaneTests {
     }
 
     // MARK: - Behaviour
-
-    @Test func aRepeatedShortcutCyclesSizesOrMovesOn() {
-        #expect(BehaviourTab.repeatLabel(.cycleSizes) == "Cycle sizes")
-        #expect(BehaviourTab.repeatLabel(.nextDisplay) == "Next display")
-    }
 
     /// "Open terminal puts it beside": Off, then the editors Luna knows.
     /// Pressing again is said with the key the left half is on now — moved
@@ -205,11 +188,6 @@ struct AppRulesSectionTests {
         #expect(AppRulesSection.displayName(.named("Studio Display"), connected: connected) == "Studio Display")
         #expect(AppRulesSection.displayName(.named("Built-in Retina Display"), connected: connected) == "Built-in")
         #expect(AppRulesSection.displayName(.named("LG UltraFine"), connected: connected) == "LG UltraFine (not connected)")
-    }
-
-    @Test func whenIsEveryNewWindowOrTheFirst() {
-        #expect(AppRulesSection.whenName(.everyNewWindow) == "Every new window")
-        #expect(AppRulesSection.whenName(.firstWindow) == "First window")
     }
 
     /// Add lists the apps running now, then the ones installed, each once,

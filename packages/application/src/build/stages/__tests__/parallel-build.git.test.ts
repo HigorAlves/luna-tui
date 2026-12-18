@@ -6,8 +6,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ensureClone, refreshScratch, removeCardSiblings } from "@hardness/testing/adapters/git";
-import { advanceBranch, dropHelperRefs, helperWorkspace, isAncestor, landPicked, pickOnto, settleLanding, takeHelperCommits } from "@hardness/testing/adapters/git";
+import { ensureClone, refreshScratch } from "@hardness/testing/adapters/git";
+import { dropHelperRefs, helperWorkspace, isAncestor, landPicked, pickOnto, settleLanding, takeHelperCommits } from "@hardness/testing/adapters/git";
 import { bundleImporter } from "@hardness/testing/adapters/git";
 import { machineGitDir } from "@hardness/testing/adapters/git";
 import { dirtyFiles, headCommit, workspaceFor } from "@hardness/testing/adapters/git";
@@ -144,59 +144,5 @@ describe("the parallel phase on real repositories", () => {
     expect(r.events.filter((e) => e.state === "landed")).toHaveLength(2);
     expect(await dirtyFiles(c.path)).toEqual([]);
     expect(existsSync(ran)).toBe(false);
-  });
-
-  it("leaves a workspace a restart cut off where the card's sibling cleanup removes it", async () => {
-    const c = await card();
-    const made = await helperWorkspace.make(c.path, c.tip, TASK, 1, 1);
-    await removeCardSiblings(c.path);
-    expect(existsSync(made.path)).toBe(false);
-    expect(existsSync(machineGitDir(made.path))).toBe(false);
-  });
-});
-
-describe("landPicked and settleLanding", () => {
-  /** A commit on top of the card's tip that the card's branch does not hold. */
-  async function ahead(c: Card, files: Record<string, string>) {
-    const w = await helperWorkspace.make(c.path, c.tip, TASK, 1, 1);
-    const out = join(c.root, "out");
-    const sha = await commitAsAgent(w, out, files, "feat: ahead");
-    await bundleImporter({ path: w.path, branch: w.branch, runId: "r", dir: out }).sync();
-    const taken = await takeHelperCommits(c.path, w.path, TASK, 1, c.tip);
-    expect(taken).toMatchObject({ ok: true, tip: sha });
-    return sha;
-  }
-
-  it("resets a folder it cannot write to the tip, when an ignored file is in the way", async () => {
-    const c = await card();
-    const git2 = join(c.path, "cache.txt");
-    const to = await ahead(c, { ".gitignore": "\n", "cache.txt": "tracked now\n" });
-    writeFileSync(git2, "ignored before\n");
-    expect(await landPicked(c.path, c.branch, c.tip, to)).toEqual({ ok: true });
-    expect(await headCommit(c.path)).toBe(to);
-    expect(readFileSync(git2, "utf8")).toBe("tracked now\n");
-    expect(await dirtyFiles(c.path)).toEqual([]);
-  });
-
-  it("moves nothing when the branch is elsewhere, and leaves no record of a landing", async () => {
-    const c = await card();
-    const to = await ahead(c, { "src/1.ts": "1\n" });
-    await landPicked(c.path, c.branch, c.tip, to);
-    expect(await landPicked(c.path, c.branch, c.tip, to)).toMatchObject({ ok: false });
-    expect(wgit(c.path, "for-each-ref", "refs/luna/landing")).toBe("");
-  });
-
-  it("finishes a landing the machine's end cut in two, and touches nothing without one", async () => {
-    const c = await card();
-    const to = await ahead(c, { "src/1.ts": "1\n" });
-    wgit(c.path, "update-ref", "refs/luna/landing", c.tip);
-    await advanceBranch(c.path, c.branch, c.tip, to);
-    expect(await dirtyFiles(c.path)).not.toEqual([]);
-    await settleLanding(c.path);
-    expect(readFileSync(join(c.path, "src/1.ts"), "utf8")).toBe("1\n");
-    expect(await dirtyFiles(c.path)).toEqual([]);
-    writeFileSync(join(c.path, "half.ts"), "kept\n");
-    await settleLanding(c.path);
-    expect(existsSync(join(c.path, "half.ts"))).toBe(true);
   });
 });

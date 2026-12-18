@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { type Evidence, evidenceOf, factId } from "../envfacts.ts";
-import { FIRE_GATE, FIRE_MIN_CARDS, FIRE_MIN_N, GAMMA, K_PROMOTE, LAMBDA, SCORE_FLOOR, dropFact, type FactRecord, fires, foldFacts } from "../lifecycle.ts";
+import { dropFact, type FactRecord, fires, foldFacts } from "../lifecycle.ts";
 import type { ObservedCall } from "../observe-run.ts";
 
 const evidence = (over: Partial<Evidence> = {}): Evidence => ({ family: "env_value", key: "APP_ENV", text: "Code that imports the project needs `APP_ENV` set here: `APP_ENV=test` works.", confirms: true, contradicts: false, exercised: true, fired: true, ...over });
@@ -13,12 +13,6 @@ const contradict = evidence({ text: "", confirms: false, contradicts: true });
 const quiet = evidence({ text: "", confirms: false, exercised: false, fired: false });
 const record = (over: Partial<FactRecord> = {}): FactRecord => ({
   id: factId("env_value", "APP_ENV"), family: "env_value", source: "free", key: "APP_ENV", text: "t", state: "active", confirmations: 5, contradictions: 0, score: 3, exercised: 6, fired: 6, cards: ["c1", "c2"], firstRun: "r0", lastRun: "r0", streak: 0, ...over,
-});
-
-describe("the lifecycle's constants", () => {
-  it("are upstream's validated replay constants", () => {
-    expect([K_PROMOTE, GAMMA, LAMBDA, SCORE_FLOOR, FIRE_GATE, FIRE_MIN_N, FIRE_MIN_CARDS]).toEqual([3, 0.8, 5, 0, 0.4, 4, 2]);
-  });
 });
 
 describe("foldFacts: formation", () => {

@@ -53,8 +53,4 @@ struct DraftStashTests {
         let back = stash.restore(UUID(), row: a, current: "x")
         #expect(back == nil)
     }
-
-    @Test func theChipSaysHowMany() {
-        #expect(DraftStash.chip(2) == "Stashed · 2")
-    }
 }

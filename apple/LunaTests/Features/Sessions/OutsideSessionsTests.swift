@@ -7,7 +7,7 @@ import LunaDesign
 
 /// Sessions started outside Luna (Labs: Session tools), read only from Claude
 /// Code's transcripts and Codex's thread list; Show in Luna resumes one.
-@Suite @MainActor struct OutsideSessionsTests {
+@Suite(.tags(.ui)) @MainActor struct OutsideSessionsTests {
     private var projects: URL {
         LunaSources.testsRoot
             .appendingPathComponent("Support/OutsideProjects")
@@ -48,9 +48,11 @@ import LunaDesign
         _ = OutsideSessions.claude(projects: projects, skipping: [])
         #expect(try Data(contentsOf: pandacode) == before)
         #expect(try FileManager.default.attributesOfItem(atPath: pandacode.path)[.modificationDate] as? Date == stamp)
-        let file = try #require(try LunaSources.all().first { $0.name == "OutsideSessions.swift" })
+        let source = try #require(LunaSources.urls(containing: "/OutsideSessions.swift").first)
+        let code = try String(contentsOf: source, encoding: .utf8).components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
         for needle in ["forWritingTo", "forUpdating", ".write(to", "createFile", "removeItem", "moveItem", "custom-title"] {
-            #expect(!file.contains(needle), "\(needle)")
+            #expect(!code.contains { $0.contains(needle) }, "\(needle)")
         }
     }
 
@@ -71,10 +73,6 @@ import LunaDesign
         #expect(threads[0].lastActivity == Date(timeIntervalSince1970: 1_762_500_000))
         #expect(threads[1].title == "site", "no preview: the folder's name")
         #expect(threads[0].messages.map(\.text) == ["release dry run"], "the preview is what search reads of it")
-    }
-
-    @Test func theRequestsCodexIsAsked() {
-        #expect(OutsideSessions.codexListParams["limit"] as? Int == OutsideSessions.codexLimit)
     }
 
     @Test func newestFirstAndTheirWords() {

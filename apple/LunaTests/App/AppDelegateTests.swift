@@ -9,6 +9,7 @@ import LunaDesign
 /// `NSApp.delegate` is SwiftUI's wrapper under `@NSApplicationDelegateAdaptor`, so
 /// casting it to `AppDelegate` is always nil and the button did nothing.
 @MainActor
+@Suite(.tags(.ui))
 struct AppDelegateTests {
     @Test func theLiveDelegateIsReachable() {
         #expect(AppDelegate.shared != nil)

@@ -1,28 +1,20 @@
 import { TestPipeline } from "@hardness/testing/pipeline";
 import type { PrSnapshot, PullRequest } from "@hardness/contracts";
-import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { GitHubError } from "@hardness/application/shared";
 import { Pipeline } from "@hardness/application/pipeline";
 import { PrBusyError } from "@hardness/application/github";
 import { CloneError, NoPullError, NotReadyError, type PullsPort } from "@hardness/application/github";
 import { StubStages } from "@hardness/application/pipeline";
-import { freshTestDatabase } from "@hardness/testing/database";
 import { createApp } from "../../../app.ts";
 import { Bus } from "../../../bus.ts";
 
-let db: DataSource;
+// No desk or pulls route reads a table: the data source is never used.
+const db = {} as never;
 let pipeline: Pipeline;
 
-beforeAll(async () => {
-  db = await freshTestDatabase();
-});
-afterAll(async () => {
-  await db.destroy();
-});
-beforeEach(async () => {
-  await db.query("truncate tasks cascade");
+beforeEach(() => {
   pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true });
 });
 

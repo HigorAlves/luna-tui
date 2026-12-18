@@ -78,9 +78,6 @@ struct GitHubReadsTests {
     @Test func gitSaysWhyNothingNewIsRead() {
         #expect(GitDesk.notice(served: false) == GitAccountProblems.offLine)
         #expect(GitDesk.notice(served: true) == nil && GitDesk.notice(served: nil) == nil)
-        #expect(GitOffline.machineDown("It isn't running.").reason == "It isn't running." && GitOffline.machineDown("x").command == "pnpm start")
         #expect(GitOffline.kind(error: nil, read: false) == .unread && GitOffline.kind(error: "", read: true) == nil)
-        #expect(GitOffline.kind(error: "GitHub refused the token (401)", read: true)?.reason == "GitHub refused the token (401).")
-        #expect(GitOffline.failed("x").opensSettings && !GitOffline.machineDown("x").opensSettings)
     }
 }

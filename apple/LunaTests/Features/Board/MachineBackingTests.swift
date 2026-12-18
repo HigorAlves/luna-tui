@@ -87,7 +87,10 @@ struct MachineBackingTests {
         #expect(rig.store.task(made.id)?.machine?.unmade?.contains("hasn't answered") == true)
         #expect(BoardCardView.machineLine(rig.store.task(made.id)!.machine!, isDone: false)?.hasPrefix("Not made") == true && BoardCardView.footer(rig.store.task(made.id)!)?.opens == .edit)
         // The machine doesn't have it: no key of a ticket's is for it.
-        #expect(TicketKeyFacts.of(rig.store.task(made.id), workspace: nil, board: rig.store.board, runs: RunController.shared, onBoard: true).ticket == nil)
+        let store = rig.store
+        let runs = RunController(store: { store }, sessions: AgentSessionStore(makeTransport: { _, _, _, _, _ in FakeTransport() }, held: HookServer.HeldRequests()),
+                                catalog: HarnessCatalog(pluginsFile: URL(fileURLWithPath: "/nonexistent")), device: "mac-1")
+        #expect(TicketKeyFacts.of(rig.store.task(made.id), workspace: nil, board: rig.store.board, runs: runs, onBoard: true).ticket == nil)
         rig.store.tryAgain(made.id)
         await eventually("made") { rig.backing.unmade.isEmpty && rig.store.task(made.id)?.machine?.state == "draft" && rig.store.task(made.id)?.machine?.isPending == false }
         let keys = rig.machine.calls.filter { $0.key == "POST /tasks" }.map { $0.headers["Idempotency-Key"] }

@@ -281,3 +281,23 @@ describe("one account, the environment's", () => {
     expect(behind.calls).toEqual(bare.calls);
   });
 });
+
+describe("the poller's clients, one set for each poll", () => {
+  it("do not ask GitHub who the account is again at the next poll, and send nothing once their pass has ended", async () => {
+    let viewers = 0;
+    const alive: Array<(() => boolean) | undefined> = [];
+    const connect = (_token: string, isAlive?: () => boolean) => {
+      alive.push(isAlive);
+      return fakeGitHub({ viewer: async () => (viewers++, { login: "me", teams: [] }), searchMyPrs: async () => [], listOpenPrs: async () => ({ prs: [], capped: [], calls: 1 }) });
+    };
+    const routed = new RoutedGitHub({ store: envAccounts("tok"), picks: memoryPicks(), connect });
+    const pulls = new GitHubPulls({ process: { exec: async () => ({ code: 0, stdout: "", stderr: "" }) }, github: routed.github, accounts: (pass) => routed.accounts(pass), routing: () => routed.routing(), intervalMs: 60_000, allIntervalMs: 600_000, resolveRepo: async () => "/r", findTask: async () => null, publish: () => {}, publishAll: () => {} });
+    await pulls.pollOnce();
+    await pulls.pollOnce();
+    expect(viewers).toBe(1);
+    expect(alive.length).toBeGreaterThanOrEqual(2);
+    expect(alive.every((isAlive) => isAlive !== undefined)).toBe(true);
+    pulls.stop();
+    expect(alive.map((isAlive) => isAlive!())).toContain(false);
+  });
+});

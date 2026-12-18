@@ -8,7 +8,6 @@ import { freshTestDatabase } from "@hardness/testing/database";
 import { memoryJobStore } from "@hardness/testing/memory-jobs";
 import { PgJobStore } from "../job-store.ts";
 import { AddJobs1795710000000 } from "../../migrations/1795710000000-AddJobs.ts";
-import { MIGRATIONS } from "../../migrations/index.ts";
 
 let db: DataSource;
 const migrate = async (way: "up" | "down") => {
@@ -18,7 +17,6 @@ const migrate = async (way: "up" | "down") => {
 };
 beforeAll(async () => {
   db = await freshTestDatabase();
-  if (!MIGRATIONS.includes(AddJobs1795710000000)) await migrate("up");
 });
 afterAll(async () => {
   await db.destroy();

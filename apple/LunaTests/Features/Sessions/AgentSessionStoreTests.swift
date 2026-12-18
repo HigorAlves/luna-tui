@@ -72,14 +72,24 @@ final class FakeTransport: AgentTransport, @unchecked Sendable {
 
 /// The store: every session Luna runs, as the window reads it.
 @MainActor
+@Suite(.tags(.process))
 struct AgentSessionStoreTests {
     private func make() -> (AgentSessionStore, FakeTransport) {
         let fake = FakeTransport()
-        return (AgentSessionStore(makeTransport: { _, _, _, _, _ in fake }), fake)
+        return (AgentSessionStore(makeTransport: { _, _, _, _, _ in fake }, streamSleep: streamSleep), fake)
     }
 
+    /// The streamed beat waits here until `settle` ends it.
+    private let beat = ManualSleeper()
+    private var streamSleep: @MainActor (Duration) async -> Void { { [beat] in await beat.sleep($0) } }
+
     /// Lets the store's event task run, and a streamed beat land.
-    private func settle() async { await Task.yield(); try? await Task.sleep(for: .seconds(AgentSessionStore.streamBeat * 2)) }
+    private func settle() async {
+        for round in 0..<500 {
+            await Task.yield()
+            if round % 25 == 24 { beat.fire() }
+        }
+    }
 
     /// `--include-partial-messages` hands over a reply a few characters at a
     /// time, and every piece changed `sessions`: the whole window, the board
@@ -326,7 +336,7 @@ struct AgentSessionStoreTests {
     @Test func aSessionsDenyRulesStayWithIt() async throws {
         let kept = try archive()
         var made: [FakeTransport] = []
-        let first = AgentSessionStore(makeTransport: { _, _, _, _, _ in let f = FakeTransport(); made.append(f); return f }, archive: kept)
+        let first = AgentSessionStore(makeTransport: { _, _, _, _, _ in let f = FakeTransport(); made.append(f); return f }, archive: kept, streamSleep: streamSleep)
         let named = UUID()
         let id = try await first.open(kind: .claudeCode, cwd: URL(fileURLWithPath: "/w/luna"), id: named, denied: ["Edit", "Bash(gh api *)"])
         #expect(id == named, "the caller names it before it exists")
@@ -336,7 +346,7 @@ struct AgentSessionStoreTests {
         #expect(first.sessions.first { $0.id == fork }?.denied == ["Edit", "Bash(gh api *)"])
         kept.flush()
 
-        let again = AgentSessionStore(makeTransport: { _, _, _, _, _ in let f = FakeTransport(); made.append(f); return f }, archive: kept)
+        let again = AgentSessionStore(makeTransport: { _, _, _, _, _ in let f = FakeTransport(); made.append(f); return f }, archive: kept, streamSleep: streamSleep)
         #expect(again.sessions.first { $0.id == id }?.denied == ["Edit", "Bash(gh api *)"], "kept across a relaunch")
         try await again.send("more", to: id)
         #expect(made.last?.denied == ["Edit", "Bash(gh api *)"], "the wake starts with them")
@@ -344,7 +354,7 @@ struct AgentSessionStoreTests {
 
         let cannot = FakeTransport()
         cannot.denies = false
-        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in cannot })
+        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in cannot }, streamSleep: streamSleep)
         await #expect(throws: AgentSessionStore.CannotDeny.self) {
             try await store.open(kind: .codex, cwd: URL(fileURLWithPath: "/w"), denied: ["Edit"])
         }
@@ -358,7 +368,7 @@ struct AgentSessionStoreTests {
         let kept = try archive()
         let fake = FakeTransport()
         var resumed: [String?] = []
-        let first = AgentSessionStore(makeTransport: { _, _, resume, _, _ in resumed.append(resume); return fake }, archive: kept)
+        let first = AgentSessionStore(makeTransport: { _, _, resume, _, _ in resumed.append(resume); return fake }, archive: kept, streamSleep: streamSleep)
         let id = try await first.open(kind: .claudeCode, cwd: URL(fileURLWithPath: "/w/luna"))
         try await first.send("go", to: id)
         fake.feed.yield(.started(sessionId: "s-42"))
@@ -369,7 +379,7 @@ struct AgentSessionStoreTests {
 
         // Previous sessions off (Labs: Session tools): Close deletes, as it always did.
         let again = AgentSessionStore(makeTransport: { _, _, resume, _, _ in resumed.append(resume); return fake }, archive: kept,
-                                      keepsClosed: { false })
+                                      keepsClosed: { false }, streamSleep: streamSleep)
         let back = try #require(again.sessions.first)
         #expect(back.id == id && back.agentSessionId == "s-42" && back.status == .idle)
         #expect(back.messages.map(\.text) == ["go", "done"] && back.costUSD == 0.5)
@@ -382,7 +392,7 @@ struct AgentSessionStoreTests {
     /// A fork is a new session with the thread; its first message carries the history.
     @Test func aForkCarriesTheConversationInItsFirstMessage() async throws {
         var made: [FakeTransport] = []
-        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in let f = FakeTransport(); made.append(f); return f })
+        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in let f = FakeTransport(); made.append(f); return f }, streamSleep: streamSleep)
         let id = try await store.open(kind: .claudeCode, cwd: URL(fileURLWithPath: "/tmp"))
         try await store.send("Fix the ring", to: id)
         made[0].feed.yield(.started(sessionId: "s1"))
@@ -486,7 +496,7 @@ struct AgentSessionStoreTests {
     @Test func anApprovalWaitsOnTheQueueNotTheSession() async throws {
         let held = HookServer.HeldRequests()
         let fake = FakeTransport()
-        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in fake }, held: held)
+        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in fake }, held: held, streamSleep: streamSleep)
         _ = try await store.open(kind: .codex, cwd: URL(fileURLWithPath: "/tmp"))
         #expect(store.sessions[0].mode == "workspace-write")
         fake.feed.yield(.started(sessionId: "t1"))
@@ -527,7 +537,7 @@ struct AgentSessionStoreTests {
     @Test func aStartThatThrowsLeavesNoSession() async {
         let fake = FakeTransport()
         fake.startThrows = ClaudeCodeTransport.NotFound()
-        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in fake })
+        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in fake }, streamSleep: streamSleep)
         await #expect(throws: ClaudeCodeTransport.NotFound.self) {
             try await store.open(kind: .claudeCode, cwd: URL(fileURLWithPath: "/tmp"))
         }
@@ -629,7 +639,7 @@ struct AgentSessionStoreTests {
     /// agent writes nothing into the session that took its place.
     @Test func closingMidAwaitWritesIntoNoOtherSession() async throws {
         var made: [FakeTransport] = []
-        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in let f = FakeTransport(); made.append(f); return f })
+        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in let f = FakeTransport(); made.append(f); return f }, streamSleep: streamSleep)
         let a = try await store.open(kind: .claudeCode, cwd: URL(fileURLWithPath: "/a"))
         let b = try await store.open(kind: .claudeCode, cwd: URL(fileURLWithPath: "/b"))
         var letGo: CheckedContinuation<Void, Never>?
@@ -649,15 +659,22 @@ struct AgentSessionStoreTests {
     /// Two quick messages to a resting session start one agent, not two.
     @Test func twoQuickSendsWakeOneAgent() async throws {
         var made: [FakeTransport] = []
+        // Once both sends are issued, the first start waits here: the second send comes while it is under way.
+        var letGo: CheckedContinuation<Void, Never>?
+        var gating = false
         let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in
             let f = FakeTransport()
-            f.gate = { try? await Task.sleep(for: .milliseconds(50)) }
+            f.gate = { guard gating else { return }; gating = false; await withCheckedContinuation { letGo = $0 } }
             made.append(f); return f
-        })
+        }, streamSleep: streamSleep)
         let id = try await store.open(kind: .claudeCode, cwd: URL(fileURLWithPath: "/tmp"))
         let forked = try #require(store.fork(id))
+        gating = true
         async let one: Void = store.send("one", to: forked)
         async let two: Void = store.send("two", to: forked)
+        for _ in 0..<500 where letGo == nil { await Task.yield() }
+        for _ in 0..<50 { await Task.yield() }
+        letGo?.resume()
         _ = try await (one, two)
         #expect(made.count == 2, "the source's agent and one for the fork")
         #expect(made[1].starts == 1)

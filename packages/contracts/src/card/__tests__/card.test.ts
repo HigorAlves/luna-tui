@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CreateCardInput, NewTaskInput } from "../../api/api.ts";
-import { CardHints, HINT_WEIGHT } from "../card.ts";
+import { CardHints } from "../card.ts";
 import { TriageRecord } from "../../stage/stage.ts";
 
 const v1Record = {
@@ -75,9 +75,5 @@ describe("the create_card entry contract", () => {
     for (const url of ["file:///etc/passwd", "javascript:alert(1)", "data:text/html,x", "/etc/passwd"]) expect(NewTaskInput.safeParse({ title: "t", attachments: [{ name: "a", url }] }).success).toBe(false);
     expect(NewTaskInput.safeParse({ title: "t", attachments: [{ name: "a", url: "http://x/a" }] }).success).toBe(true);
     for (const url of ["https://x/a b", "https://x/<b>", "https://x/\"", "https://x/'", "https://x/a\nb"]) expect(NewTaskInput.safeParse({ title: "t", attachments: [{ name: "a", url }] }).success, url).toBe(false);
-  });
-
-  it("weighs a hint at half", () => {
-    expect(HINT_WEIGHT).toBe(0.5);
   });
 });

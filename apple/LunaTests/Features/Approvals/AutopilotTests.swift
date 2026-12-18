@@ -101,7 +101,7 @@ struct AutopilotTests {
         #expect(Autopilot.marker(.allow, tool: "Bash", detail: "swift test") == "Autopilot allowed Bash: swift test")
     }
 
-    @Test func itAnswersThroughDecideAndNothingElse() async throws {
+    @Test(.tags(.ui)) func itAnswersThroughDecideAndNothingElse() async throws {
         let sid = "autopilot-\(UUID().uuidString)"
         let server = HookServer.shared
         let before = server.autopilot

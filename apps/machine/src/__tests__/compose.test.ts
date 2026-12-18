@@ -1,6 +1,5 @@
 // compose.yaml against the code: every variable the config reads reaches the container, and the credentials stay in a volume only the machine mounts.
-import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,55 +58,5 @@ describe("compose.yaml", () => {
     const files = ["package.json", "Makefile", "scripts/start.sh", ...readdirSync(join(ROOT, "scripts"), { recursive: true, encoding: "utf8" }).filter((f) => /\.(sh|mjs|ts)$/.test(f)).map((f) => join("scripts", f))];
     const down = files.filter((file) => /\bdown\b[^\n"&|;]*\s(-v|--volumes)\b|docker volume (rm|prune)|system prune/.test(readFileSync(join(ROOT, file), "utf8")));
     expect(down).toEqual([]);
-  });
-});
-
-describe("make update", () => {
-  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main", ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  function checkout() {
-    const dir = mkdtempSync(join(tmpdir(), "update-"));
-    const [origin, clone, bin] = ["origin", "clone", "bin"].map((name) => join(dir, name)) as [string, string, string];
-    mkdirSync(origin);
-    mkdirSync(bin);
-    cpSync(join(ROOT, "scripts"), join(origin, "scripts"), { recursive: true });
-    git(origin, "init", "-q");
-    git(origin, "add", "-A");
-    git(origin, "commit", "-qm", "one");
-    git(dir, "clone", "-q", origin, clone);
-    // `pnpm` only says what it was asked: nothing is installed or started.
-    writeFileSync(join(bin, "pnpm"), `#!/bin/sh\necho "pnpm $*" >> "${dir}/ran"\n`);
-    chmodSync(join(bin, "pnpm"), 0o755);
-    const run = () => {
-      const result = spawnSync("bash", [join(clone, "scripts/setup/update.sh")], { encoding: "utf8", input: "", env: { PATH: `${bin}:${process.env.PATH}`, HOME: dir, GIT_CONFIG_NOSYSTEM: "1", LUNA_BANNER_SHOWN: "1" } });
-      let ran = "";
-      try {
-        ran = readFileSync(join(dir, "ran"), "utf8");
-      } catch {
-        // Nothing was run.
-      }
-      return { status: result.status, ran };
-    };
-    return { origin, clone, run };
-  }
-
-  it("fast-forwards, installs and starts, asking nothing", () => {
-    const { origin, clone, run } = checkout();
-    git(origin, "commit", "-q", "--allow-empty", "-m", "two");
-    expect(run()).toEqual({ status: 0, ran: "pnpm install --frozen-lockfile\npnpm start\n" });
-    expect(git(clone, "log", "-1", "--format=%s")).toBe("two");
-  });
-
-  it("leaves a checkout alone that has changes, went another way or is on no branch", () => {
-    const changed = checkout();
-    writeFileSync(join(changed.clone, "scripts/start.sh"), "mine");
-    expect(changed.run()).toEqual({ status: 1, ran: "" });
-    const diverged = checkout();
-    git(diverged.origin, "commit", "-q", "--allow-empty", "-m", "theirs");
-    git(diverged.clone, "commit", "-q", "--allow-empty", "-m", "mine");
-    expect(diverged.run()).toEqual({ status: 1, ran: "" });
-    expect(git(diverged.clone, "log", "-1", "--format=%s")).toBe("mine");
-    const detached = checkout();
-    git(detached.clone, "checkout", "-q", "--detach");
-    expect(detached.run()).toEqual({ status: 1, ran: "" });
   });
 });

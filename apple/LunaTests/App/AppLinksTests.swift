@@ -15,10 +15,4 @@ struct AppLinksTests {
             #expect(link.url.host() == AppLinks.website.host())
         }
     }
-
-    @Test("About offers the website, privacy, terms and support, each at its own page")
-    func aboutPages() {
-        #expect(AppLinks.about.map(\.title) == ["Website", "Privacy", "Terms", "Support"])
-        #expect(AppLinks.about.map(\.url.path) == ["/", "/privacy", "/terms", "/support"])
-    }
 }

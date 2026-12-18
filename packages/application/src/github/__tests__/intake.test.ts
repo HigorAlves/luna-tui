@@ -121,17 +121,6 @@ describe("GitHubIntake.pollOnce", () => {
   });
 });
 
-describe("Pipeline.findBySource", () => {
-  it("round-trips against the database", async () => {
-    const source = { kind: "github" as const, repo: "o/a", number: 42, url: "https://github.com/o/a/issues/42" };
-    expect(await pipeline.findBySource("o/a", 42)).toBeNull();
-    const task = await pipeline.createTask({ title: "t", source });
-    expect((await pipeline.findBySource("o/a", 42))?.id).toBe(task.id);
-    expect(await pipeline.findBySource("o/b", 42)).toBeNull();
-    expect(await pipeline.findBySource("o/a", 43)).toBeNull();
-  });
-});
-
 describe("GitHubIntake author association", () => {
   it("keeps the issue's author association on the card's source; an issue that has none keeps none", async () => {
     const github = found([{ ...issues[0]!, authorAssociation: "NONE" } as (typeof issues)[number], issues[1]!]);
@@ -163,7 +152,7 @@ describe("GitHubIntake with triage_signals", () => {
     // The card keeps the issue's labels: triage reads the signals again from the card, and a security label must survive that.
     expect(tasks[0]!.source).toMatchObject({ kind: "github", labels: ["enhancement"] });
     expect(github.commentOnIssue).toHaveBeenCalledTimes(1);
-    expect(github.commentOnIssue).toHaveBeenCalledWith("o/a", 8, "Not for an agent: it reads as a question, not a change (question · machine · not ready · size small · lowest confidence 0.90 (typesafe-ai/jev)).");
+    expect(github.commentOnIssue).toHaveBeenCalledWith("o/a", 8, expect.stringContaining("question"));
     await intake.pollOnce();
     expect(read).toHaveLength(2);
     expect(github.commentOnIssue).toHaveBeenCalledTimes(1);

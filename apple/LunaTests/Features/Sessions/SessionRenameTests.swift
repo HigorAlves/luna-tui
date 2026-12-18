@@ -8,6 +8,7 @@ import LunaDesign
 /// A session Luna runs can be renamed: the name is the user's from then on
 /// (the first prompt no longer titles it) and survives a relaunch.
 @MainActor
+@Suite(.tags(.process))
 struct SessionRenameTests {
     private func archive() throws -> SessionArchive {
         let schema = Schema(versionedSchema: LunaSchemaCurrent.self)
@@ -84,18 +85,18 @@ struct SessionRenameTests {
         try (try String(contentsOf: file, encoding: .utf8) + #"{"type":"ai-title","aiTitle":"Let held hooks go","sessionId":"s1"}"# + "\n")
             .write(to: file, atomically: true, encoding: .utf8)
         made[0].feed.yield(.turnEnded(TurnSummary()))
-        try await Task.sleep(for: .milliseconds(150))
+        try await until { store.sessions[0].title == "Let held hooks go" }
         #expect(store.sessions[0].title == "Let held hooks go" && store.sessions[0].autoTitle == "Let held hooks go")
 
         store.rename(id, to: "Timeout for paused hooks")
-        try await Task.sleep(for: .milliseconds(150))
+        try await until { titles.names(sessionId: "s1").custom == "Timeout for paused hooks" }
         #expect(titles.names(sessionId: "s1").custom == "Timeout for paused hooks", "the resume picker shows it")
 
         // A /rename in the terminal comes back at the next turn's end.
         try (try String(contentsOf: file, encoding: .utf8) + SessionName.titleLine("From the terminal", sessionId: "s1"))
             .write(to: file, atomically: true, encoding: .utf8)
         made[0].feed.yield(.turnEnded(TurnSummary()))
-        try await Task.sleep(for: .milliseconds(150))
+        try await until { store.sessions[0].title == "From the terminal" }
         #expect(store.sessions[0].title == "From the terminal" && store.sessions[0].renamed)
         store.close(id)
         try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
@@ -121,8 +122,9 @@ struct SessionRenameTests {
         store.close(id)
     }
 
-    private func until(_ condition: () -> Bool) async throws {
+    private func until(sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool) async throws {
         for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(20)) }
+        if !condition() { Issue.record("the condition was still false after about 2 s", sourceLocation: sourceLocation) }
     }
 
     /// Named before its first turn, a Codex session's name reaches the thread once Codex starts it.

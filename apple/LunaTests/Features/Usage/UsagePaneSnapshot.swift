@@ -9,7 +9,7 @@ import LunaCore
 /// Renders the Usage pane to PNGs for a person to look at — charts are only
 /// right once seen. Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test …`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct UsagePaneSnapshot {
 
     private func sampleDays() -> [UsageDay] {

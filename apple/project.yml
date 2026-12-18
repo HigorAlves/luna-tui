@@ -213,17 +213,68 @@ targets:
     type: bundle.unit-test
     platform: macOS
     sources:
+      # The *Snapshot.swift files only draw PNGs for a person to look at: they are
+      # LunaSnapshots', so `make app-test` does not compile them. Three of them also
+      # hold a suite that runs, so those stay here.
       - path: LunaTests
-        excludes: ["**/*.allow"]
+        excludes: ["**/*Snapshot.swift"]
+      - path: LunaTests/Features/Integrations/Machine/MachineConnectSnapshot.swift
+      - path: LunaTests/Features/Integrations/Machine/MachineGroupSnapshot.swift
+      - path: LunaTests/Features/Integrations/Machine/ProjectsSnapshot.swift
     dependencies:
       - target: Luna
-    settings:
+    settings: &testSettings
       base:
         MACOSX_DEPLOYMENT_TARGET: "26.0"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "6.0"
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGNING_ALLOWED: NO
+  # Opt-in (`make app-test-snapshots`): each suite draws a view to a PNG. It shares
+  # Support/ with LunaTests and compiles it again.
+  LunaSnapshots:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: LunaTests/Support
+      # Suites whose helpers snapshots use. Their suites carry no .snapshot tag, so
+      # the Snapshots test plan skips them here, and LunaTests runs them.
+      - path: LunaTests
+        includes:
+          - "**/*Snapshot.swift"
+          - Features/Actions/AskVoiceTests.swift
+          - Features/Integrations/Machine/MachineWindowTests.swift
+          - Features/Sessions/SessionPullRequestTests.swift
+          - Features/Writing/WritingServiceTests.swift
+          - Features/Actions/ActionRunnerTests.swift
+          - Features/Actions/AskControllerTests.swift
+          - Features/Actions/RequestPlannerTests.swift
+          - Features/Inbox/InboxMachineTests.swift
+          - Features/Inbox/InboxMachineViewTests.swift
+          - Features/Integrations/Machine/MachineInboxTests.swift
+          - Features/Integrations/Machine/MachineOpsDomainTests.swift
+          - Features/Snapping/SnapSessionTests.swift
+          - Features/Sessions/AgentSessionStoreTests.swift
+          - Features/Keys/KeyAudit.swift
+          - Features/Buddy/BuddyRendering.swift
+          - Features/Integrations/Teams/TeamsClientTests.swift
+          - Features/Inbox/InboxTeamsTests.swift
+          - Features/Integrations/Teams/TeamsInboxTests.swift
+          - Features/Speech/SpeakControllerTests.swift
+          - Features/Git/GitInboxTests.swift
+          - Features/Integrations/Jira/JiraInboxTests.swift
+          - Features/Keys/DemoKeys.swift
+          - Features/Keys/KeyWindow.swift
+          - Features/Snapping/ParkedShelfTests.swift
+          - Features/Git/GitPullDetailsTests.swift
+          - Features/Keys/KeyDeskTests.swift
+        excludes:
+          - Features/Integrations/Machine/MachineConnectSnapshot.swift
+          - Features/Integrations/Machine/MachineGroupSnapshot.swift
+          - Features/Integrations/Machine/ProjectsSnapshot.swift
+    dependencies:
+      - target: Luna
+    settings: *testSettings
 
 schemes:
   Luna:
@@ -234,9 +285,15 @@ schemes:
       config: Debug
     test:
       config: Debug
-      gatherCoverageData: true
-      targets:
-        - LunaTests
+      testPlans:
+        - path: TestPlans/All.xctestplan
+          defaultPlan: true
+        - path: TestPlans/Ci.xctestplan
+        - path: TestPlans/Ui.xctestplan
+        - path: TestPlans/Process.xctestplan
+        - path: TestPlans/Heavy.xctestplan
+        - path: TestPlans/Serial.xctestplan
+        - path: TestPlans/Snapshots.xctestplan
     archive:
       config: Release
   LunaAppStore:

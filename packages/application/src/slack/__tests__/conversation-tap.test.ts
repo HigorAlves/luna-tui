@@ -4,7 +4,7 @@
 import { TestPipeline } from "@hardness/testing/pipeline";
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@hardness/domain/tasks";
 import { freshTestDatabase } from "@hardness/testing/database";
@@ -110,7 +110,7 @@ describe("nothing reaches Slack without a tap", () => {
     await w.inbox.pollOnce(true);
     w.clock.ms += 5 * 60_000;
     w.inbox.tick();
-    await new Promise((r) => setTimeout(r, 20));
+    await w.inbox.idle();
     w.inbox.handleSocketEvent({ type: "message", channel: "C1", ts: ts(1), user: "U2", text: "<@U1> still failing", thread_ts: ts(10) } as never);
     w.inbox.handleSocketEvent({ type: "reaction_added", user: "U3", reaction: "eyes", item_user: "U1", item: { type: "message", channel: "C1", ts: ts(10) }, event_ts: ts(0) } as never);
     w.inbox.handleSocketEvent({ type: "message", subtype: "message_changed", channel: "C1", ts: ts(0), message: { ts: ts(10), text: "<@U1> checkout fails again" } } as never);
@@ -125,7 +125,7 @@ describe("nothing reaches Slack without a tap", () => {
   it("keeps the drafts of a thread waiting (not posted) while it is assessed", async () => {
     const w = await world();
     await w.inbox.pollOnce();
-    await new Promise((r) => setTimeout(r, 20));
+    await w.inbox.idle();
     const waiting = await w.drafts.allWaiting();
     expect(waiting.map((d) => d.text)).toEqual(["It is queued."]);
     expect(w.writes()).toEqual([]);
@@ -134,7 +134,7 @@ describe("nothing reaches Slack without a tap", () => {
   it("turns every outbound event of a Slack-sourced card into a draft on the thread it came from, and posts nothing", async () => {
     const w = await world();
     await w.inbox.pollOnce();
-    await new Promise((r) => setTimeout(r, 20));
+    await w.inbox.idle();
     const card = await slackCard(w.pipeline);
     const row = [...w.store.rows.values()][0]!;
     await w.store.save([{ ...row, linked: { ...row.linked, taskId: card.id } }]);
@@ -167,7 +167,7 @@ describe("nothing reaches Slack without a tap", () => {
   it("never drafts Ship's clock lines: with auto off they are a comment on the issue and nothing in Slack", async () => {
     const w = await world();
     await w.inbox.pollOnce();
-    await new Promise((r) => setTimeout(r, 20));
+    await w.inbox.idle();
     const card = await slackCard(w.pipeline);
     const row = [...w.store.rows.values()][0]!;
     await w.store.save([{ ...row, linked: { ...row.linked, taskId: card.id } }]);
@@ -263,7 +263,7 @@ describe("each tap makes exactly one write, recorded with its route", () => {
   const ready = async () => {
     const w = await world();
     await w.inbox.pollOnce();
-    await new Promise((r) => setTimeout(r, 20));
+    await w.inbox.idle();
     const row = [...w.store.rows.values()][0]!;
     return { ...w, row, id: row.id };
   };
@@ -286,7 +286,7 @@ describe("each tap makes exactly one write, recorded with its route", () => {
     (w.slack.postMessage as unknown as { mockImplementation: (f: () => Promise<string>) => void }).mockImplementation(async () => (posts++, await gate, "9.9"));
     const seen = await proof(w);
     const first = w.inbox.reply(w.id, "It is queued.", tapOf("POST /slack/items/:id/reply"), false, seen);
-    await new Promise((r) => setTimeout(r, 10));
+    await vi.waitFor(() => expect(posts).toBe(1));
     const second = w.inbox.reply(w.id, "It is queued.", tapOf("POST /slack/items/:id/reply"), false, seen);
     await expect(second).rejects.toBeInstanceOf(SlackRefusedError);
     release();

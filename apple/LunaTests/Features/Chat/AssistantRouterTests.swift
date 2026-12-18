@@ -124,7 +124,7 @@ struct AssistantRouterTests {
 
     @Test func autoIsTheDefaultAndPrivateCloudIsOn() {
         #expect(AssistantPreference.default == .auto)
-        #expect(AssistantPreference.load(from: UserDefaults(suiteName: "AssistantRouterTests.\(UUID())")!) == .auto)
+        #expect(AssistantPreference.load(from: MemoryDefaults()) == .auto)
         #expect(AssistantPreference.allCases == [.auto, .onDevice, .claude, .codex])
     }
 }
@@ -132,7 +132,7 @@ struct AssistantRouterTests {
 /// The choice is kept under the keys every later build reads.
 struct AssistantPreferenceTests {
     @Test func aSavedChoiceIsRead() {
-        let defaults = UserDefaults(suiteName: "AssistantPreferenceTests.\(UUID())")!
+        let defaults = MemoryDefaults()
         defaults.set("onDevice", forKey: "assistantEngine")
         #expect(AssistantPreference.load(from: defaults) == .onDevice)
         defaults.set("gone", forKey: "assistantEngine")
@@ -140,7 +140,7 @@ struct AssistantPreferenceTests {
     }
 
     @Test func claudeKeepsItsKeyAndCodexItsSubscriptionUntilChanged() {
-        let defaults = UserDefaults(suiteName: "AssistantPreferenceTests.\(UUID())")!
+        let defaults = MemoryDefaults()
         #expect(AssistantAccounts.load(from: defaults) == AssistantAccounts(claude: .apiKey, codex: .subscription))
         let changed = AssistantAccounts(claude: .subscription, codex: .apiKey)
         defaults.set(try? JSONEncoder().encode(changed), forKey: "assistantAccounts")
@@ -148,7 +148,7 @@ struct AssistantPreferenceTests {
         #expect(changed[.claude] == .subscription && changed[.codex] == .apiKey)
     }
 
-    @MainActor @Test func privateCloudIsOnUntilTurnedOff() {
+    @MainActor @Test(.tags(.ui)) func privateCloudIsOnUntilTurnedOff() {
         #expect(Preference.privateCloud.rawValue == "privateCloud")
         #expect(IslandState.shared.usePrivateCloud == (Preference.privateCloud.read(Bool.self) ?? true))
     }

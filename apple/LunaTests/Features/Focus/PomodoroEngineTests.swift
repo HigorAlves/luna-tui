@@ -43,7 +43,7 @@ struct PomodoroEngineTests {
         #expect(e.phase == .shortBreak)
         #expect(e.completedFocus == 0)
         #expect(e.isRunning, "a running timer keeps running")
-        #expect(abs((e.store.lastSevenDays().last?.minutes ?? 0) - 5) < 0.01)
+        #expect(abs((e.store.lastSevenDays(asOf: FocusStore.dayString(from: clock.now)).last?.minutes ?? 0) - 5) < 0.01)
     }
 
     @Test func skippingABreakGoesBackToFocus() {
@@ -381,7 +381,7 @@ struct PomodoroEngineTests {
         clock.advance(3000)
         e.tick()
         #expect(e.phase == .shortBreak)
-        #expect(abs((e.store.lastSevenDays().last?.minutes ?? 0) - 50) < 0.01)
+        #expect(abs((e.store.lastSevenDays(asOf: FocusStore.dayString(from: clock.now)).last?.minutes ?? 0) - 50) < 0.01)
         e.skip()
         e.start()
         #expect(e.remaining == 25 * 60)
@@ -468,7 +468,7 @@ struct PomodoroEngineTests {
         #expect(recorded.count == 1 && abs(recorded[0].0 - 600) < 0.01 && recorded[0].1 == a)
         #expect(e.lastEnded?.focusID == first && e.lastEnded?.completed == false && e.lastEnded?.taskId == a)
         #expect(e.focusID != first && e.taskId == b && e.isRunning && e.remaining == 25 * 60)
-        #expect(abs((e.store.lastSevenDays().last?.minutes ?? 0) - 10) < 0.01)
+        #expect(abs((e.store.lastSevenDays(asOf: FocusStore.dayString(from: clock.now)).last?.minutes ?? 0) - 10) < 0.01)
     }
 
     @Test func startFocusOverAPausedFocusAskingNothingElseResumesIt() {
@@ -502,7 +502,7 @@ struct PomodoroEngineTests {
         let first = e.focusID
         e.startStopwatch()
         #expect(e.lastEnded?.focusID == first && e.lastEnded?.seconds == 300 && e.lastEnded?.completed == false)
-        #expect(abs((e.store.lastSevenDays().last?.minutes ?? 0) - 5) < 0.01)
+        #expect(abs((e.store.lastSevenDays(asOf: FocusStore.dayString(from: clock.now)).last?.minutes ?? 0) - 5) < 0.01)
         #expect(e.phase == .stopwatch && e.isRunning && e.focusID != first)
     }
 

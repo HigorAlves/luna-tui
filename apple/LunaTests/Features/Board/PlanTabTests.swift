@@ -38,19 +38,16 @@ struct PlanTabTests {
         #expect(TicketPlanWords.stale(0) == "Stale: the graph is many commits behind the default branch; treat the map as a lead")
     }
 
-    @Test func theDetailTabIsFirstAndTheDigitsFollow() {
-        #expect(TicketSection.detail.label == "Detail" && TicketSection.digit(1, in: [.detail, .activity]) == .detail)
-    }
-
     @Test func aCheckSaysItsVerdictInWords() {
         #expect(["proceed", "flag", "ask", "skipped"].map(TicketPlanWords.verdict) == ["Clear", "Flagged", "Unsure", "Skipped"])
     }
 
     /// The risk meter: the level in words and where its mark sits on the green-to-red bar.
     @Test func theRiskMeterMarksTheLevel() {
-        #expect(TicketPlanWords.risk("low") == ("Low", 0.12))
-        #expect(TicketPlanWords.risk("medium") == ("Medium", 0.5))
-        #expect(TicketPlanWords.risk("high") == ("High", 0.88))
-        #expect(TicketPlanWords.risk("HIGH") == ("High", 0.88))
+        let low = TicketPlanWords.risk("low"), medium = TicketPlanWords.risk("medium"), high = TicketPlanWords.risk("high")
+        #expect([low.words, medium.words, high.words] == ["Low", "Medium", "High"])
+        #expect(TicketPlanWords.risk("HIGH") == high, "the level's case does not matter")
+        #expect(TicketPlanWords.risk("unheard of") == medium, "an unknown level reads as Medium")
+        #expect(0 < low.mark && low.mark < medium.mark && medium.mark < high.mark && high.mark < 1, "the mark rises along the bar")
     }
 }

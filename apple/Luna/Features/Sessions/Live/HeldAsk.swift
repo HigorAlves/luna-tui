@@ -7,8 +7,13 @@ import Foundation
 final class HeldAsk<Outcome: Sendable> {
     private var waiting: [UUID: (call: UUID, done: CheckedContinuation<Outcome, Never>)] = [:]
     private let holdFor: Duration
+    private let sleep: @MainActor (Duration) async -> Void
 
-    init(holdFor: Duration) { self.holdFor = holdFor }
+    /// `sleep` is the wait itself: nil is a real one.
+    init(holdFor: Duration, sleep: (@MainActor (Duration) async -> Void)? = nil) {
+        self.holdFor = holdFor
+        self.sleep = sleep ?? { try? await Task.sleep(for: $0) }
+    }
 
     func isWaiting(_ id: UUID) -> Bool { waiting[id] != nil }
 
@@ -17,9 +22,9 @@ final class HeldAsk<Outcome: Sendable> {
         await withCheckedContinuation { (done: CheckedContinuation<Outcome, Never>) in
             let call = UUID()
             waiting[id] = (call, done)
-            let limit = holdFor
+            let limit = holdFor, sleep = sleep
             Task { [weak self] in
-                try? await Task.sleep(for: limit)
+                await sleep(limit)
                 // Another call may wait under the same id by then (a proposal revised): its time is its own.
                 guard self?.waiting[id]?.call == call else { return }
                 self?.finish(id, late)

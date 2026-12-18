@@ -77,7 +77,7 @@ afterEach(async () => {
   for (const stop of stops.splice(0).reverse()) await stop();
 });
 
-async function machine(env: Record<string, string> = {}, options: { keep?: string; fresh?: boolean; holdUser?: (token: string) => Promise<void> | undefined } = {}) {
+async function machine(env: Record<string, string> = {}, options: { keep?: string; fresh?: boolean; holdUser?: (token: string) => Promise<void> | undefined; holdSearch?: () => Promise<void> | undefined } = {}) {
   if (options.fresh !== false) await (await freshTestDatabase()).destroy();
   const dir = options.keep ?? mkdtempSync(join(tmpdir(), "build-"));
   const config: Config = loadConfig({
@@ -85,8 +85,12 @@ async function machine(env: Record<string, string> = {}, options: { keep?: strin
   });
   const { calls, doFetch: given } = world();
   // A test may hold GitHub's answer of who a token is: it then arrives when the test says, not when the machine asks.
+  const sent: Array<{ path: string; afterStop: boolean }> = [];
+  let stopCalled = false;
   const doFetch = (async (input: string, init: RequestInit = {}) => {
-    const held = new URL(input).pathname === "/user" ? options.holdUser?.(new Headers(init.headers).get("authorization") ?? "") : undefined;
+    const path = new URL(input).pathname;
+    sent.push({ path, afterStop: stopCalled });
+    const held = path === "/user" ? options.holdUser?.(new Headers(init.headers).get("authorization") ?? "") : path === "/search/issues" ? options.holdSearch?.() : undefined;
     if (held) await held;
     return given(input, init);
   }) as unknown as typeof fetch;
@@ -94,14 +98,17 @@ async function machine(env: Record<string, string> = {}, options: { keep?: strin
   const app = buildApp(m);
   const running = await startMachine(m, domains);
   let stopped: Promise<void> | undefined;
-  const stop = () => (stopped ??= running.stop());
+  const stop = () => {
+    stopCalled = true;
+    return (stopped ??= running.stop());
+  };
   stops.push(stop);
   const call = async (method: string, at: string, body?: unknown, headers: Record<string, string> = {}) => {
     const response = await app.request(at, { method, headers: { host: "127.0.0.1:4317", authorization: `Bearer ${API}`, ...(body ? { "content-type": "application/json" } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const text = await response.text();
     return { status: response.status, text, body: (text ? JSON.parse(text) : null) as Record<string, never> };
   };
-  return { m, domains, call, calls, dir, stop };
+  return { m, domains, call, calls, dir, stop, sent };
 }
 const until = async (done: () => boolean) => {
   for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5));
@@ -234,6 +241,8 @@ describe("the machine", () => {
   it("polls no workspace while the area is off, though a person refreshes the list, and polls it once it is on", async () => {
     const { m, call, calls, domains } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" });
     await vi.waitFor(() => expect(domains.running().slack).toEqual(["T1"]));
+    // The machine writes the workspace it found into the same settings: the rev is read after that write, or the PATCH is stale.
+    await vi.waitFor(() => expect(m.slack.settings.current().imported?.workspace).toBe("T1"));
     expect(await call("PATCH", "/settings/slack", { enabled: false }, { "if-match": String(m.settings.get("slack").rev) })).toMatchObject({ status: 200 });
     await vi.waitFor(() => expect(domains.running().slack).toEqual([]));
     await m.slack.hub.settled();
@@ -247,7 +256,8 @@ describe("the machine", () => {
   it("asks Slack nothing while its area is off: at boot, for a credential, or by the minute; only for a person's click, a test, or the switch", async () => {
     const first = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" });
     await vi.waitFor(() => expect(first.domains.running().slack).toEqual(["T1"]));
-    await first.call("PATCH", "/settings/slack", { enabled: false }, { "if-match": String(first.m.settings.get("slack").rev) });
+    await vi.waitFor(() => expect(first.m.slack.settings.current().imported?.workspace).toBe("T1"));
+    expect(await first.call("PATCH", "/settings/slack", { enabled: false }, { "if-match": String(first.m.settings.get("slack").rev) })).toMatchObject({ status: 200 });
     await first.stop();
     const { m, call, calls, domains } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" }, { keep: first.dir, fresh: false });
     const asked = () => calls.filter((c) => c.host === "slack.com").map((c) => `${c.path} ${c.authorization.includes("second") ? "second" : c.authorization.includes("third") ? "third" : "env"}`);
@@ -328,6 +338,20 @@ describe("the machine", () => {
     expect(m.db.isInitialized).toBe(false);
     expect(outside).toEqual([]);
   });
+
+  it("sends no search to GitHub once stop was called, though the poll's first search was still waiting for its answer", async () => {
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => void (release = resolve));
+    let asked = false;
+    const { stop, sent } = await machine({ GITHUB_TOKEN: OLD }, { holdSearch: () => ((asked = true), held) });
+    await until(() => asked);
+    // The search is one method of two requests: the second waits its turn behind the first, and stop does not wait that long.
+    const stopping = stop();
+    release();
+    await stopping;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(sent.filter((c) => c.path === "/search/issues" && c.afterStop)).toEqual([]);
+  });
 });
 
 describe("git's credentials when the machine stops", () => {
@@ -367,19 +391,28 @@ describe("a ticket's card facts on the stream", () => {
     const off = m.bus.subscribe((message) => void (message.type === "task.updated" && updates.push(message.task.id)));
     const task = await m.pipeline.createTask({ title: "Login" });
     await vi.waitFor(() => expect(updates).toContain(task.id));
-    // Making the task says it more than once (made, then its first move): those settle before the count starts.
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
-    await settle();
+    // Making the task says it more than once (made, then its first move): those settle before the count starts. Settled is a count that holds for 100 ms, within a time limit.
+    const settled = async () => {
+      let last = -1;
+      let since = Date.now();
+      await vi.waitFor(() => {
+        if (updates.length !== last) [last, since] = [updates.length, Date.now()];
+        expect(Date.now() - since).toBeGreaterThanOrEqual(100);
+      }, { timeout: 10_000, interval: 20 });
+    };
+    // What does not happen needs a real wait.
+    const quiet = () => new Promise((resolve) => setTimeout(resolve, 300));
+    await settled();
     const log = (kind: string, payload: Record<string, unknown>) => (m.pipeline as unknown as { log(id: string, kind: string, payload: Record<string, unknown>): Promise<void> }).log(task.id, kind, payload);
     for (const [kind, payload] of [["stage.ship_waiting", { ready: true, why: "ready; a person merges it" }], ["stage.activity", { label: "Rebasing onto main" }], ["stage.slice.committed", { id: 1, title: "Parse" }]] as const) {
       const before = updates.length;
       await log(kind, payload);
       await vi.waitFor(() => expect(updates.length, kind).toBeGreaterThan(before));
     }
-    await settle();
+    await settled();
     const before = updates.length;
     await log("stage.note", { note: "a note" });
-    await settle();
+    await quiet();
     expect(updates).toHaveLength(before);
     off();
   });
@@ -617,11 +650,6 @@ describe("a card and the switches", () => {
 });
 
 describe("the inbox, the floor and the jobs", () => {
-  it("every area is mounted, each with routes of its own or loops", async () => {
-    const { m } = await machine();
-    expect(m.areas.map((area) => area.id)).toEqual(["settings", "stream", "github", "jira", "slack", "inbox", "ops", "projects", "tickets"]);
-  });
-
   it("are served over the machine's own parts, with what a ticket can be asked, and name a repository by its name", async () => {
     const { m, call } = await machine();
     const said: string[] = [];

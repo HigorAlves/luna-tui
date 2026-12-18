@@ -14,7 +14,7 @@ import LunaCore
 /// inbox is held in memory and answers nothing: no network.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild … test -only-testing:LunaTests/TeamsSettingsSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct TeamsSettingsSnapshot {
     private static let nowhere = TeamsTransport { _ in throw CancellationError() }
 

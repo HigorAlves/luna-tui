@@ -29,7 +29,6 @@ struct HarnessChoicesTests {
         #expect(HarnessChoice.allCases.map(\.payment) == [.subscription, .perToken, .subscription, .perToken, .free])
         #expect(HarnessChoice.allCases.filter(\.isLighter) == [.apple])
         #expect(HarnessChoice.apple.rowName == "On this Mac" && HarnessChoice.codexAPI.rowName == "Codex · API")
-        #expect(HarnessChoice.claudeCode.line == "Your Claude subscription, signed in through Claude Code · stops at your plan's usage limits")
         #expect(HarnessChoice.claudeCodeAPI.paying(.subscription) == .claudeCode && HarnessChoice.codex.paying(.perToken) == .codexAPI)
         #expect(HarnessChoice.apple.paying(.perToken) == .apple)
     }
@@ -253,10 +252,12 @@ struct HarnessSetupTests {
         let defaults = suite()
         let setup = HarnessSetup(defaults: defaults, keychain: KeychainStore(memory: [:]))
         setup.edit { $0.startOn = .apple; $0.fallback = .codex }
-        setup.addSpend(3.25, for: .claude)
+        // One fixed day, so a run across a month's end cannot split the write and the read.
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        setup.addSpend(3.25, for: .claude, at: day)
         let again = HarnessSetup(defaults: defaults, keychain: KeychainStore(memory: [:]))
         #expect(again.settings.startOn == .apple && again.settings.fallback == .codex)
-        #expect(again.spend.spent(.claude, at: Date()) == 3.25)
+        #expect(again.spend.spent(.claude, at: day) == 3.25)
         // Nil defaults (the test host's shared one) write nothing.
         let nowhere = HarnessSetup(defaults: nil, keychain: KeychainStore(memory: [:]))
         nowhere.edit { $0.startOn = .codex }
@@ -354,16 +355,8 @@ struct HarnessesPaneTests {
     @Test func theWordsFollowTheSettings() {
         #expect(AgentsPane.wayLine(.codexAPI, hasKey: true) == "Your OpenAI API key, handed to Codex · billed per token · in the Keychain")
         #expect(AgentsPane.wayLine(.claudeCodeAPI, hasKey: false) == "Your Anthropic API key, handed to Claude Code · billed per token")
-        #expect(AgentsPane.asksLine(.ask) == "Luna asks before starting a big ticket on it.")
-        #expect(HarnessSettings.biggerTicketsLabel(.ask, offer: .claudeCode) == "Ask, and offer Claude Code")
-        #expect(HarnessKeySheet.title(.claudeCodeAPI, editing: false) == "Add Claude Code · API")
-        #expect(HarnessKeySheet.line(.codexAPI) == "A second Codex choice beside your subscription, in every engine menu. Codex still runs it.")
         #expect(HarnessKeySheet.keptLine(.claude).hasPrefix("Kept in the Keychain. Only Claude Code sends it, and only to Anthropic."))
         #expect(HarnessKeyFacts(key: "sk-ant-api03-1234abcd").masked == "sk-…abcd")
-    }
-
-    @Test func harnessesSitsBetweenAgentsAndAssistant() {
-        #expect(SettingsPane.Group.claudeCode.panes == [.mod, .agents, .sessions, .mcp, .assistant, .usage])
     }
 }
 

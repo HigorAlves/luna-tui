@@ -12,24 +12,19 @@ import { ensureClone } from "../clone.ts";
 import { at, machineGitDir } from "../machine-repo.ts";
 import { commitAll, diffSince, fileAtRev, diffText, dirtyFiles, headCommit, resetWorktree, restoreFiles, stagePending, workspaceFor } from "../worktree.ts";
 import { HOST_GIT } from "@hardness/domain/shared";
+import { gitTemplate, remotedRepo } from "./git-template.ts";
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
 
 const task = { id: "11111111-2222-3333-4444-555555555555", title: "Fix it" } as never;
 
+const template = gitTemplate(remotedRepo, { origin: true });
+
 async function card() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "mrepo-")));
+  const root = template.copy("mrepo-");
   const repo = join(root, "repo");
   const remote = join(root, "remote.git");
-  mkdirSync(repo);
-  execFileSync("git", ["init", "-q", "--bare", "-b", "main", remote]);
-  git(repo, "init", "-q", "-b", "main");
-  writeFileSync(join(repo, "a.txt"), "a\n");
-  git(repo, "add", "-A");
-  git(repo, "commit", "-q", "-m", "init");
-  git(repo, "remote", "add", "origin", remote);
-  git(repo, "push", "-q", "origin", "main");
   const workspace = workspaceFor(task, repo, join(root, "cards"));
   await ensureClone(repo, workspace);
   return { root, repo, remote, workspace };

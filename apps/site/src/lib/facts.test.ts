@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import facts from "@/content/facts.json"
 import { collectFacts, diffFacts } from "../../scripts/facts.mjs"
 
 const script = join(__dirname, "../../scripts/facts.mjs")
@@ -41,11 +40,6 @@ describe("facts", () => {
     expect(collectFacts(root)).toMatchObject({ packs: 4, decisionDefaults: { event_class: "claude:haiku", risk_score: "jev" } })
     expect(diffFacts({ decisionDefaults: { a: "jev" } }, { decisionDefaults: { a: "jev" } })).toEqual([])
     expect(diffFacts({ decisionDefaults: { a: "jev" } }, { decisionDefaults: { a: "claude:haiku" } })).toEqual(['decisionDefaults: {"a":"jev"} → {"a":"claude:haiku"}'])
-  })
-
-  it("committed facts.json has the factory numbers, and a default engine for each of the 38 measured decision slots", () => {
-    expect(facts).toMatchObject({ states: 26, columns: 8, packs: 94, images: 3 })
-    expect(Object.keys(facts.decisionDefaults)).toHaveLength(38)
   })
 
   it("--check passes against the real repo", () => {

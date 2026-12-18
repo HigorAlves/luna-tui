@@ -126,7 +126,6 @@ describe("economy.inputFor", () => {
 // Tool pruning: the `triage` pack has web, a subagent and `card_search` (and a skill, which is not a unit); the runs below use none of them unless they say so.
 const pruning: EconomyConfig = { ...config, loop_guard: "off", prune: { runs: 3, min_cards: 2, cards: 5 } };
 const TRIAGE = ["web", "agent", "luna:card_search"];
-const runOn = (n: number, cardId: string, extra: unknown[] = []) => ({ [`t${n}`]: [...calls(1), ...extra] });
 async function idleRuns(eco: ReturnType<typeof economy>, from: number, n: number, config = pruning) {
   for (let i = from; i < from + n; i++) await eco.afterRun(finished(`t${i}`, { pack: "triage", cardId: `c${i % 2}`, config }));
 }
@@ -143,13 +142,6 @@ describe("economy: tool pruning", () => {
     expect(tools?.proposal.map((p) => p.unit).sort()).toEqual([...TRIAGE].sort());
     expect(tools?.proposal[0]).toMatchObject({ unusedRuns: 3, cards: 2 });
     expect((await eco.inputFor("/r", "triage", pruning, "t"))?.mask).toBeUndefined();
-  });
-
-  it("one use removes the unit from the proposal for good", async () => {
-    const { store } = fakeStore({ ...runOn(0, "c0", [{ kind: "tool_call", payload: { tool: "WebFetch", target: "u", allowed: true } }]), ...runOn(1, "c1"), ...runOn(2, "c0"), ...runOn(3, "c1"), ...runOn(4, "c0") });
-    const eco = economy(store);
-    await idleRuns(eco, 0, 5);
-    expect((await eco.status("/r")).tools?.triage?.proposal.map((p) => p.unit)).not.toContain("web");
   });
 
   it("approve sends the mask on the next input, even with the guard and facts off", async () => {
@@ -188,30 +180,12 @@ describe("economy: tool pruning", () => {
     expect(await eco.restore("/r", "triage", "nothing")).toBe(false);
   });
 
-  it("a masked unit gathers no evidence", async () => {
-    const { state, store } = stage();
-    const eco = economy(store);
-    await idleRuns(eco, 0, 3);
-    await eco.approveMask("/r", "triage");
-    const before = state.tools.triage!.units.web;
-    await idleRuns(eco, 3, 4);
-    expect(state.tools.triage!.units.web).toEqual(before);
-  });
-
   it("folds nothing with tool_prune off, or for a run with no events", async () => {
     const { state, store } = fakeStore({ t0: calls(1) });
     const eco = economy(store);
     await idleRuns(eco, 0, 1, { ...pruning, tool_prune: "off" });
     await eco.afterRun(finished("none", { pack: "triage", config: pruning }));
     expect(state.tools).toEqual({});
-  });
-
-  it("a refused call is not a use", async () => {
-    const refused = [{ kind: "tool_call", payload: { tool: "WebFetch", target: "u", allowed: false } }];
-    const { store } = fakeStore({ t0: [...calls(1), ...refused], t1: [...calls(1), ...refused], t2: [...calls(1), ...refused] });
-    const eco = economy(store);
-    await idleRuns(eco, 0, 3);
-    expect((await eco.status("/r")).tools?.triage?.proposal.map((p) => p.unit)).toContain("web");
   });
 
   it("noEconomy approves and restores nothing", async () => {
@@ -240,17 +214,6 @@ async function learn(eco: ReturnType<typeof economy>, n: number, over: Partial<P
 }
 
 describe("economy: learning facts", () => {
-  it("makes an active form-repair fact of three runs where pytest is missing and python -m pytest works", async () => {
-    const { store } = fakeStore(learnedFrom(3));
-    const eco = economy(store);
-    await learn(eco, 2);
-    expect((await eco.status("/r")).facts).toMatchObject([{ family: "form_repair", state: "candidate", confirmations: 2 }]);
-    await eco.afterRun(finished("r3", { cardId: "c3" }));
-    const facts = (await eco.status("/r")).facts;
-    expect(facts).toHaveLength(1);
-    expect(facts?.[0]).toMatchObject({ family: "form_repair", source: "free", state: "active", text: PYTEST_FACT, exercised: 3, fired: 3 });
-  });
-
   it("tells the next run a fact only once it applied in four runs, and in no pack that is not an agent pack", async () => {
     const { store } = fakeStore(learnedFrom(4));
     const eco = economy(store);

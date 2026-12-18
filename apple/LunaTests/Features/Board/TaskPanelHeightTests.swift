@@ -9,6 +9,7 @@ import LunaDesign
 /// The right-side panels at short windows: every row of the page's rail and of the inspector is inside a scroll view, never clipped
 /// to the window's height. Hosted windows from 680 (the shortest the window gets) up.
 @MainActor
+@Suite(.tags(.ui))
 struct TaskPanelHeightTests {
     private static let fixtures = LunaSources.appRoot
         .appending(path: "Packages/LunaMachine/Tests/LunaMachineTests/Fixtures/task-view")
@@ -22,7 +23,17 @@ struct TaskPanelHeightTests {
         window.setFrameOrigin(NSPoint(x: -9000, y: -9000))
         window.orderFrontRegardless()
         host.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(500))
+        // Laid out when the scroll views are there and their frames hold still for three looks in a row.
+        var last: [CGRect] = [], same = 0
+        let end = ContinuousClock.now + .seconds(10)
+        while ContinuousClock.now < end, same < 3 {
+            try await Task.sleep(for: .milliseconds(20))
+            host.layoutSubtreeIfNeeded()
+            let now = scrolls(host).map(\.frame)
+            same = !now.isEmpty && now == last ? same + 1 : 0
+            last = now
+        }
+        #expect(same >= 3, "the hosted page was never laid out")
         return (window, host)
     }
 
@@ -45,8 +56,7 @@ struct TaskPanelHeightTests {
         let all = try JSONDecoder().decode([WireValue].self, from: Data(contentsOf: Self.fixtures.appending(path: "tasks.json")))
         let rig = MachineBoardRig(tickets: all)
         try await rig.live()
-        let tickets = try JSONDecoder().decode([MachineTicket].self, from: Data(contentsOf: Self.fixtures.appending(path: "tasks.json")))
-        let id = UUID(uuidString: tickets.first { $0.identifier == key }!.id)!
+        let id = UUID(uuidString: rig.domain.tickets.values.first { $0.identifier == key }!.id)!
         if longTitle { rig.store.edit(id) { $0.title = String(repeating: "Keep the cart across every browser session and device ", count: 3) } }
         let detail = try JSONDecoder().decode(TicketDetail.self, from: Data(contentsOf: Self.fixtures.appending(path: "detail-\(key).json")))
         let store = rig.store

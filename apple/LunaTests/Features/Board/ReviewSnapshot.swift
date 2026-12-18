@@ -9,7 +9,7 @@ import LunaCore
 /// Renders the review block of a Result tab to PNGs, light and dark: as drafted, then with changes.
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test -only-testing:LunaTests/ReviewSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct ReviewSnapshot {
     private static let patch = """
     @@ -276,6 +276,8 @@ export const participantReviewersSchemaOf = <T extends z.ZodTypeAny>(item: T) =>

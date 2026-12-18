@@ -16,7 +16,7 @@ import LunaDesign
 /// singleton and relies on `reset()` having run, so Swift Testing's default
 /// parallel execution would let them interleave and clobber each other.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct HookRoutingTests {
 
     private func payload(_ term: String, event: String = "PreToolUse",
@@ -477,6 +477,7 @@ struct HookRoutingTests {
 
 /// The session detail view reads `steps` like terminal scrollback.
 @MainActor
+@Suite(.tags(.ui))
 struct SessionScrollbackTests {
 
     private func event(_ i: Int) -> [String: Any] {

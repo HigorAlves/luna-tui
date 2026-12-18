@@ -182,4 +182,12 @@ struct BoardLogicTests {
         #expect(BoardLogic.arranged(ids, moving: hi2.id, before: hi.id, among: [hi, lo, hi2]) == [hi2.id, hi.id, lo.id], "inside its level")
         #expect(BoardLogic.arranged(ids, moving: hi2.id, before: lo.id, among: [hi, lo, hi2]) == [hi.id, lo.id, hi2.id], "by a card of another level: the end of its own")
     }
+
+    @Test func theGridIsWalkedAndWhatNeedsYouIsStepped() {
+        let a = UUID(), b = UUID(), c = UUID(), d = UUID()
+        let grid = [[a, b], [], [c], [d]]
+        #expect(BoardView.moved(grid, from: nil, down: 1) == a && BoardView.moved(grid, from: a, down: 1) == b && BoardView.moved(grid, from: b, down: 9) == b)
+        #expect(BoardView.moved(grid, from: b, right: 1) == c && BoardView.moved(grid, from: c, right: -1) == a && BoardView.moved(grid, from: d, right: 1) == d)
+        #expect(BoardView.stepped([a, c], from: a, 1) == c && BoardView.stepped([a, c], from: c, 1) == a && BoardView.stepped([a, c], from: nil, -1) == c && BoardView.stepped([], from: a, 1) == nil)
+    }
 }

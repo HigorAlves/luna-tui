@@ -41,6 +41,8 @@ export interface HelperToolsOptions {
   /** Writes the run's commits as a bundle for the machine (apps/factory/src/core/run/bundles.ts). */
   bundleNow: () => void;
   checkWaitMs: number;
+  /** What one `waitSeconds` lasts, in ms. Only a test sets it. */
+  waitUnitMs?: number;
 }
 
 const gitRaw = (work: string, args: string[]): string => execFileSync("git", ["-C", work, ...HARD, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -258,7 +260,7 @@ export function helperTools(options: HelperToolsOptions) {
       const row = slices().find((s) => s.id === slice);
       if (!row) return { error: `no slice ${slice}; call slice_list` };
       if (row.owner !== "ui-designer") return { error: `no helper holds slice ${slice}` };
-      const until = Date.now() + Math.min(240, Math.max(1, waitSeconds)) * 1000;
+      const until = Date.now() + Math.min(240, Math.max(1, waitSeconds)) * (options.waitUnitMs ?? 1000);
       for (;;) {
         const problem = await syncPicks();
         if (problem) return { error: problem };

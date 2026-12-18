@@ -247,14 +247,12 @@ struct AppleFileToolsTests {
         #expect(AppleDecision.from([:]) == .deny)
     }
 
-    @Test func theToolsAreFiveAndNoneRunsACommand() {
+    @Test func theToolsAreFiveAndNoneRunsACommand() throws {
         #expect(AppleFileToolSet.names == ["listFiles", "readFile", "searchFiles", "editFile", "writeFile"])
-        let source = try? String(contentsOf: LunaSources.root
+        let source = try String(contentsOf: LunaSources.root
             .appendingPathComponent("Features/Sessions/Engines/Apple/AppleFileTools.swift"), encoding: .utf8)
-        if let source {
-            for banned in ["Process(", "LineProcess", "/bin/sh", "NSTask", "posix_spawn"] {
-                #expect(!source.contains(banned), "Apple's runner never runs a command: \(banned)")
-            }
+        for banned in ["Process(", "LineProcess", "/bin/sh", "NSTask", "posix_spawn"] {
+            #expect(!source.contains(banned), "Apple's runner never runs a command: \(banned)")
         }
     }
 }

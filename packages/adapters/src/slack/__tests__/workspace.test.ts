@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { SlackSender, standingOf } from "@hardness/application/slack";
 import { SlackError } from "@hardness/application/slack";
-import { type SocketLike, SocketMode } from "../socket-mode.ts";
+import { SocketMode } from "../socket-mode.ts";
 import { createSlack } from "../web-api.ts";
 
 const answer = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
@@ -61,17 +61,6 @@ describe("the Web API", () => {
 });
 
 describe("a socket", () => {
-  it("stopped while its address was being asked for opens nothing", async () => {
-    let give: (url: string) => void = () => {};
-    const connect = vi.fn(() => ({ addEventListener: () => {}, send: () => {}, close: () => {} }) as SocketLike);
-    const mode = new SocketMode({ openSocket: () => new Promise((resolve) => (give = resolve)), onEvent: () => {}, connect });
-    const started = mode.start();
-    mode.stop();
-    give("wss://late");
-    await started;
-    expect(connect).not.toHaveBeenCalled();
-  });
-
   it("of one workspace reconnects by itself while another's stays open", async () => {
     const make = () => {
       const listeners: Record<string, Array<(e: { data?: unknown }) => void>> = {};

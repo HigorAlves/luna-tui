@@ -40,4 +40,5 @@ final class MemoryDefaults: UserDefaults, @unchecked Sendable {
     override func removeObject(forKey key: String) { lock.withLock { values[key] = nil } }
     override func string(forKey key: String) -> String? { object(forKey: key) as? String }
     override func data(forKey key: String) -> Data? { object(forKey: key) as? Data }
+    override func stringArray(forKey key: String) -> [String]? { object(forKey: key) as? [String] }
 }

@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { connect as netConnect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type EgressProxy, createEgressProxy, parseRelayMeta } from "./proxy.ts";
 
@@ -86,19 +86,23 @@ const oauth = { authorization: `Bearer ${PLACEHOLDER}`, "anthropic-version": "20
 describe("the engine relay", () => {
   it("streams the response: the first chunk reaches the client before the upstream ends", async () => {
     let upstreamEnded = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
     const { port } = await start((_req, res) => {
       const out = res as import("node:http").ServerResponse;
       out.writeHead(200, { "content-type": "text/event-stream" });
       out.write("event: first\n\n");
-      setTimeout(() => out.write("event: second\n\n"), 300);
-      setTimeout(() => {
-        upstreamEnded = Date.now();
+      void gate.then(() => {
+        out.write("event: second\n\n");
+        upstreamEnded = performance.now();
         out.end("event: done\n\n");
-      }, 600);
+      });
     });
+    let finished!: Promise<void>;
     const firstAt = await new Promise<number>((resolve, reject) => {
       const req = request({ host: "127.0.0.1", port, method: "POST", path: "/v1/messages?beta=true", headers: oauth }, (res) => {
-        res.once("data", () => resolve(Date.now()));
+        finished = new Promise<void>((done) => res.once("end", done));
+        res.once("data", () => resolve(performance.now()));
         res.resume();
       });
       req.on("error", reject);
@@ -106,7 +110,8 @@ describe("the engine relay", () => {
     });
     expect(upstreamEnded).toBe(0);
     expect(firstAt).toBeGreaterThan(0);
-    await new Promise((r) => setTimeout(r, 700));
+    release();
+    await finished;
     expect(upstreamEnded).toBeGreaterThan(firstAt);
   });
 
@@ -129,8 +134,7 @@ describe("the engine relay", () => {
       req.end("{}");
     });
     expect(outcome).toBe("errored");
-    await new Promise((r) => setTimeout(r, 100));
-    expect(lines.map((l) => JSON.parse(l) as { relay: Record<string, unknown> }).some((l) => l.relay.path === "/v1/messages" && l.relay.aborted === true)).toBe(true);
+    await vi.waitFor(() => expect(lines.map((l) => JSON.parse(l) as { relay: Record<string, unknown> }).some((l) => l.relay.path === "/v1/messages" && l.relay.aborted === true)).toBe(true));
   });
 
   it("replaces the OAuth placeholder with the real token and keeps the path, the query and the other headers", async () => {
@@ -176,7 +180,7 @@ describe("the engine relay", () => {
       expect(reply.headers["anthropic-ratelimit-unified-reset"]).toBe("1790000000");
       expect(reply.headers["anthropic-ratelimit-unified-representative-claim"]).toBe("five_hour");
       expect(reply.headers["content-type"]).toBe("application/json");
-      await new Promise((r) => setTimeout(r, 50));
+      await vi.waitFor(() => expect(lines.length).toBeGreaterThan(0));
       expect(lines.map((l) => JSON.parse(l) as { relay: Record<string, unknown> })[0]!.relay).toMatchObject({ method: "POST", path: "/v1/messages", status });
     });
   }

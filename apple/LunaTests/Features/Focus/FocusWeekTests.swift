@@ -90,7 +90,7 @@ struct FocusWeekTests {
         clock.advance(5 * 60)
         engine.stop()
         #expect(invalidated.isSet)
-        #expect(abs((FocusWeekCard.week(of: engine).days.last?.minutes ?? 0) - 5) < 0.01)
+        #expect(abs((engine.store.lastSevenDays(asOf: FocusStore.dayString(from: clock.now)).last?.minutes ?? 0) - 5) < 0.01)
     }
 
     /// The Pomodoro surfaces use no `TimelineView` (CLAUDE.md), the new card
@@ -101,13 +101,5 @@ struct FocusWeekTests {
             let source = try String(contentsOfFile: "\(folder)/\(file)", encoding: .utf8)
             #expect(!source.contains("TimelineView("), "\(file)")
         }
-        let tab = try String(contentsOfFile: "\(folder)/PomodoroView.swift", encoding: .utf8)
-        #expect(tab.contains("FocusWeekCard(engine: engine"))
-    }
-
-    private var repoRoot: String {
-        // LunaTests/Views/FocusWeekTests.swift -> apple/, the Xcode project root
-        LunaSources.appRoot
-            .path
     }
 }

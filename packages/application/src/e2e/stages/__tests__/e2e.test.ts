@@ -32,9 +32,11 @@ describe("detectWeb", () => {
   it("is false for an empty directory", async () => {
     expect(await detectWeb(fsPort, dir)).toBe(false);
   });
-  it.each(["dev", "start", "preview"])("is true with a %s script", async (name) => {
-    pkg({ scripts: { [name]: "x" } });
-    expect(await detectWeb(fsPort, dir)).toBe(true);
+  it("is true with a dev, start or preview script", async () => {
+    for (const name of ["dev", "start", "preview"]) {
+      pkg({ scripts: { [name]: "x" } });
+      expect(await detectWeb(fsPort, dir), name).toBe(true);
+    }
   });
   it("is true with a framework dependency, dev or not", async () => {
     pkg({ devDependencies: { svelte: "5" } });
@@ -409,12 +411,14 @@ describe("e2e_failure_cause", () => {
     expect((result.detail as { options: string[] }).options).toHaveLength(2);
   });
 
-  it.each(["product_bug", "test_bug"])("fails once with the cause recorded on %s", async (choice) => {
-    const runPack = vi.fn().mockResolvedValue(failing);
-    const result = await run(runPack, async () => cause(choice));
-    expect(runPack).toHaveBeenCalledTimes(1);
-    expect(result.outcome).toBe("fail");
-    expect(result.detail).toMatchObject({ cause: choice });
+  it("fails once with the cause recorded on a product bug or a test bug", async () => {
+    for (const choice of ["product_bug", "test_bug"]) {
+      const runPack = vi.fn().mockResolvedValue(failing);
+      const result = await run(runPack, async () => cause(choice));
+      expect(runPack, choice).toHaveBeenCalledTimes(1);
+      expect(result.outcome, choice).toBe("fail");
+      expect(result.detail, choice).toMatchObject({ cause: choice });
+    }
   });
 
   it("treats a low-confidence flake as a product bug", async () => {

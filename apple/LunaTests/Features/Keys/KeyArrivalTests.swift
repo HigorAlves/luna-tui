@@ -9,7 +9,7 @@ import LunaDesign
 /// What opens by itself (an answer come back, a popup of its own) while
 /// someone types or has just pressed a key: the next letter is theirs.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct KeyArrivalTests {
     @Observable @MainActor final class Shown {
         var popup = false
@@ -45,10 +45,9 @@ struct KeyArrivalTests {
         let shown = Shown(), demo = KeyDeskTests.Demo(attached: false)
         let w = KeyWindow(Screen(shown: shown, demo: demo, popup: popup))
         await w.settle { demo.desk.hears }
-        await w.rest(200)
+        await w.held()
         shown.focus = true
         await w.settle { w.editor != nil }
-        await w.rest(100)
         await w.type("da")
         return (w, shown, demo)
     }
@@ -68,14 +67,14 @@ struct KeyArrivalTests {
         demo.desk.ask(demo.destroy())
         await w.type("y")
         #expect(shown.value == "day" && demo.answers.isEmpty && demo.desk.prompt != nil, "\(shown.value) \(demo.answers)")
-        await w.rest(500)
+        demo.pass()
         await w.type("yn")
         #expect(shown.value == "dayyn" && demo.answers.isEmpty && demo.desk.prompt != nil, "however long after: the field keeps the cursor")
         await w.press("esc")
         #expect(demo.desk.prompt != nil && w.editor == nil, "esc gives the prompt the keys \(demo.router.parked) \(String(describing: w.window.firstResponder))")
         await w.press("y")
         #expect(demo.answers.isEmpty, "not the letter that came with it")
-        await w.rest(500)
+        demo.pass()
         await w.press("y")
         #expect(demo.answers == ["delete LUNA-1"] && shown.value == "dayyn")
     }
@@ -84,7 +83,7 @@ struct KeyArrivalTests {
         let (w, shown, demo) = await typing()
         defer { w.close() }
         demo.desk.ask(demo.destroy())
-        await w.rest(300)
+        await w.settle("(its card is drawn)") { demo.router.cardMark?.window === w.window }
         // Its card, off its buttons.
         await w.click(x: 400, y: 315)
         #expect(w.editor == nil && demo.desk.prompt != nil)
@@ -117,20 +116,21 @@ struct KeyArrivalTests {
         let (w, shown, demo) = await typing()
         defer { w.close() }
         demo.desk.ask(demo.words("draft"))
-        await w.rest(300)
+        await w.settle("(it waits)") { demo.router.parked }
         await w.type("x")
         #expect(shown.value == "dax" && demo.desk.promptText == "draft")
         await w.press("esc")
-        await w.settle { w.editor != nil }
-        await w.rest(500)
+        await w.settle("(the prompt's field has the cursor)") { demo.router.cursorIsOverlays(w.window) }
+        demo.pass()
         await w.type("!")
         #expect(demo.desk.promptText == "draft!" && shown.value == "dax")
         demo.desk.close()
-        shown.focus = false; await w.rest(100); shown.focus = true
+        shown.focus = false
+        await w.turn()
+        shown.focus = true
         await w.settle { w.editor != nil }
-        await w.rest(500)
         demo.desk.openPalette(text: "dup ")
-        await w.rest(300)
+        await w.settle("(it waits)") { demo.router.parked }
         await w.type("z")
         #expect(demo.desk.palette?.text == "dup " && shown.value.contains("z"))
     }
@@ -141,11 +141,11 @@ struct KeyArrivalTests {
         defer { w.close() }
         shown.popup = true
         await w.settle { popup.desk.cover == .none && demo.desk.cover == .other }
-        await w.rest(300)
+        await w.settle("(it waits)") { demo.router.parked }
         await w.type("ad")
         #expect(shown.value == "daad" && popup.ran.isEmpty && popup.desk.overlay == nil, "\(shown.value) \(popup.ran)")
         await w.press("esc")
-        await w.rest(500)
+        demo.pass()
         await w.press("a")
         #expect(popup.ran == ["start a"] && shown.value == "daad")
     }
@@ -156,15 +156,15 @@ struct KeyArrivalTests {
         defer { w.close() }
         for prompt in [demo.destroy(), demo.words("draft")] {
             demo.desk.ask(prompt)
-            await w.rest(400)
+            await w.settle("(it waits)") { demo.router.parked }
             let held = shown.value
             await w.click(x: x, y: y)
-            await w.rest(100)
+            await w.turn()
             await w.type("ad")
             #expect(shown.value == held + "ad" && demo.ran.isEmpty && demo.answers.isEmpty && demo.desk.promptText != "draftad", "\(shown.value) \(demo.ran)")
             #expect(w.editor != nil)
             demo.desk.close()
-            await w.rest(300)
+            await w.settle("(the field has the cursor back)") { w.editor != nil && demo.desk.prompt == nil }
         }
     }
 
@@ -174,7 +174,7 @@ struct KeyArrivalTests {
         defer { w.close() }
         shown.popup = true
         await w.settle { demo.desk.cover == .other }
-        await w.rest(300)
+        await w.settle("(it waits)") { demo.router.parked }
         await w.click(x: 100, y: 200)
         await w.type("a")
         #expect(shown.value == "daa" && popup.ran.isEmpty && demo.ran.isEmpty)
@@ -208,18 +208,18 @@ struct KeyArrivalTests {
         let w = KeyWindow(Wide(shown: shown, demo: demo))
         defer { w.close() }
         await w.settle { demo.desk.hears }
-        await w.rest(200)
+        await w.held()
         shown.focus = true
         await w.settle { w.editor != nil }
         await w.type("da")
         demo.desk.ask(demo.destroy())
-        await w.rest(400)
+        await w.settle("(it waits)") { demo.router.parked }
         await w.click(x: 600, y: 555)
         await w.type("ad")
         #expect(demo.ran.isEmpty && demo.answers.isEmpty && w.editor != nil)
         demo.desk.ask(demo.destroy())
-        await w.rest(400)
-        for _ in 0..<3 where !shown.disabled { await w.click(x: 100, y: 300); await w.rest(200) }
+        await w.settle("(it waits)") { demo.router.parked }
+        for _ in 0..<3 where !shown.disabled { await w.click(x: 100, y: 300); await w.settle { shown.disabled || w.editor != nil } }
         #expect(shown.disabled, "the sidebar is its own")
         await w.type("ay")
         #expect(demo.ran.isEmpty && demo.answers.isEmpty && demo.desk.prompt != nil && w.editor != nil)
@@ -248,8 +248,7 @@ struct KeyArrivalTests {
         defer { w.close() }
         await w.settle { demo.desk.hears }
         shown.sheet = true
-        await w.settle { w.window.childWindows?.isEmpty == false }
-        await w.rest(400)
+        await w.settle { w.window.childWindows?.first?.isVisible == true }
         func fields(_ view: NSView) -> [NSTextField] { ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap { fields($0) } }
         w.window.makeFirstResponder(fields(w.host).first { $0.isEditable })
         await w.settle { w.editor != nil }
@@ -269,7 +268,7 @@ struct KeyArrivalTests {
         defer { w.close() }
         NotificationCenter.default.post(name: NSMenu.didSendActionNotification, object: NSMenu())
         demo.desk.ask(demo.destroy())
-        await w.rest(50)
+        await w.settle("(the prompt takes the cursor)") { w.editor == nil }
         #expect(!demo.router.parked && w.editor == nil)
         await w.press("y")
         #expect(demo.answers == ["delete LUNA-1"])
@@ -281,14 +280,14 @@ struct KeyArrivalTests {
         let (w, _, demo) = await typing()
         defer { w.close() }
         demo.desk.refocus()
-        await w.rest(500)
+        await w.focused()
         await w.press("j")
         demo.desk.ask(demo.destroy())
         await w.press("y")
         #expect(demo.answers.isEmpty && demo.desk.prompt != nil)
         await w.press("y", "n")
         #expect(demo.desk.prompt != nil && demo.answers.isEmpty, "a burst is one")
-        await w.rest(500)
+        demo.pass()
         await w.press("y")
         #expect(demo.answers == ["delete LUNA-1"])
     }
@@ -298,7 +297,7 @@ struct KeyArrivalTests {
         let (w, shown, demo) = await typing(popup: popup)
         defer { w.close() }
         demo.desk.refocus()
-        await w.rest(500)
+        await w.focused()
         await w.press("d", "y")
         #expect(demo.answers == ["delete LUNA-1"])
         demo.onRun = { if $0 == .start { shown.popup = true } }
@@ -314,12 +313,15 @@ struct KeyArrivalTests {
         let (w, shown, demo) = await typing()
         defer { w.close() }
         demo.desk.refocus()
-        await w.rest(400)
+        await w.focused()
         await w.press(":")
         await w.settle { w.editor != nil }
         await w.type("fo")
-        shown.focus = false; await w.rest(50); shown.focus = true
-        await w.rest(400)
+        let called = demo.router.fieldCalls
+        shown.focus = false
+        await w.turn()
+        shown.focus = true
+        await w.settle("(the palette's field has the cursor back)") { demo.router.fieldCalls > called && demo.router.cursorIsOverlays(w.window) }
         await w.type("ld")
         #expect(demo.desk.palette?.text == "fold" && shown.value == "da", "\(demo.desk.palette?.text ?? "-") \(shown.value)")
     }
@@ -329,17 +331,15 @@ struct KeyArrivalTests {
         defer { w.close() }
         demo.router.tabReachesButtons = { true }
         demo.desk.refocus()
-        await w.rest(500)
+        await w.focused()
         demo.onRun = { if $0 == .start { demo.desk.ask(demo.words("why")) } }
         await w.press("a")
-        await w.settle { w.editor != nil }
-        await w.rest(200)
+        await w.settle { w.editor != nil && demo.desk.prompt != nil }
         await w.press("tab")
         #expect(demo.desk.stop == .cancel && w.editor == nil)
         func fields(_ view: NSView) -> [NSTextField] { ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap { fields($0) } }
         w.window.makeFirstResponder(fields(w.host).last { $0.isEditable })
-        await w.settle { w.editor != nil }
-        await w.rest(200)
+        await w.settle { w.editor != nil && demo.desk.stop == nil }
         #expect(demo.desk.stop == nil && w.editor != nil)
         await w.type(" ")
         #expect(demo.desk.prompt != nil, "a space typed, not Cancel pressed")
@@ -376,7 +376,7 @@ struct KeyArrivalTests {
         let w = KeyWindow(Beside(demo: demo, canvas: canvas, pressed: Binding(get: { pressed }, set: { pressed = $0 })))
         defer { w.close() }
         await w.settle { demo.desk.hears }
-        await w.rest(300)
+        await w.held()
         w.window.makeFirstResponder(canvas)
         await w.press("a")
         for _ in 0..<4 where pressed == 0 {
@@ -426,10 +426,10 @@ struct KeyArrivalTests {
         let w = KeyWindow(Nested(shown: shown, parent: parent, child: child, disabled: disabled, parents: a, childs: b))
         defer { w.close() }
         await w.settle { parent.desk.hears }
-        await w.rest(500)
+        await w.focused()
         shown.popup = true
         await w.settle { child.desk.hears && !a.on }
-        await w.rest(200)
+        await w.turn()
         #expect(!a.on && b.on == !disabled)
     }
 
@@ -454,10 +454,11 @@ struct KeyArrivalTests {
         let w = KeyWindow(Nested(shown: shown, parent: parent, child: child, parents: a, childs: b))
         defer { w.close() }
         await w.settle { parent.desk.hears }
-        await w.rest(500)
+        await w.focused()
         shown.popup = true
         await w.settle { child.desk.hears && !a.on }
-        await w.rest(500)
+        await w.focused()
+        parent.pass()
         await w.press("a")
         #expect(b.on && !a.on && child.ran == ["start a"])
         shown.disabled = true
@@ -488,20 +489,22 @@ struct KeyArrivalTests {
         var said: [String] = []
         let report = KeyRootClash.report, after = KeyRootClash.after
         KeyRootClash.report = { said.append($0) }
-        KeyRootClash.after = 0.3
+        KeyRootClash.after = 0
         defer { KeyRootClash.report = report; KeyRootClash.after = after }
         let w = KeyWindow(Sheeted(shown: shown, board: board, outer: outer, inner: inner))
         defer { w.close() }
         await w.settle { board.desk.hears }
         shown.sheet = true
         await w.settle { w.window.attachedSheet != nil && (inner.desk.hears || outer.desk.hears) }
-        await w.rest(700)
+        // The sheet's surfaces are their own root, with a router of its own that the test cannot reach:
+        // its "just arrived" moment is real time.
+        await w.rest(400)
         let own = try #require(w.window.attachedSheet)
         #expect(said.isEmpty, "\(said)")
         #expect(inner.desk.hears != outer.desk.hears, "one hears, of two that share")
         await w.press("a", in: own)
         #expect(inner.ran.count + outer.ran.count == 1 && board.ran.isEmpty)
         shown.sheet = false
-        await w.rest(400)
+        await w.settle { w.window.attachedSheet == nil }
     }
 }

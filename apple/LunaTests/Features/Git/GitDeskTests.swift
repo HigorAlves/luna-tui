@@ -7,7 +7,7 @@ import LunaDesign
 
 /// What Git asks before it sends anything through the machine, and what it holds meanwhile.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.serial))
 struct GitDeskTests {
     private typealias T = GitInboxTests
 
@@ -87,21 +87,21 @@ struct GitDeskTests {
             #expect(desk.holds(target, pull.id, action: .merge))
             show([machinePR(head: "def")])
             _ = store.pulls
-            try await Task.sleep(for: .milliseconds(20))
+            await eventually("the push is seen") { !desk.holds(target, pull.id, action: .merge) }
             #expect(!desk.holds(target, pull.id, action: .merge), "pushed since")
             #expect(desk.holds(target, pull.id), "a comment doesn't mind a push")
             show([machinePR(blockers: [.merge: "a check is red"])])
-            try await Task.sleep(for: .milliseconds(20))
+            await eventually("the blocker is seen") { desk.holds(target, pull.id, action: .close) }
             #expect(!desk.holds(target, pull.id, action: .merge) && desk.holds(target, pull.id, action: .close))
             show([machinePR()])
-            try await Task.sleep(for: .milliseconds(20))
+            await eventually("the blocker is gone") { desk.holds(target, pull.id, action: .merge) }
             world.writer = .login("me-work")
             #expect(!desk.holds(target, pull.id, action: .merge) && !desk.holds(target, pull.id), "never as another account than the one shown")
             world.writer = .refused("why")
             #expect(!desk.holds(target, pull.id))
             world.writer = .login("me")
             show([])
-            try await Task.sleep(for: .milliseconds(20))
+            await eventually("the pull is gone") { !desk.holds(target, pull.id) }
             #expect(!desk.holds(target, pull.id), "gone")
         }
     }

@@ -134,10 +134,12 @@ describe("TurnFollower", () => {
   });
 
   it("prices a Codex run's cache reads at the cached price, from the real catalog", () => {
-    const turn = new TurnFollower(PACK, 3, () => {}, "m", null, resolveEngine("codex:luna").pricing);
+    const p = resolveEngine("codex:luna").pricing!;
+    expect(p.cachedInputPerMTokUsd!).toBeLessThan(p.inputPerMTokUsd);
+    const turn = new TurnFollower(PACK, 3, () => {}, "m", null, p);
     turn.take({ type: "usage.recorded", data: { usage: { inputTokens: 1_000_000, cacheReadTokens: 600_000, cacheWriteTokens: 0, outputTokens: 100_000 } } });
-    // 400k x 0.20 + 600k x 0.02 + 100k x 1.00, per million.
-    expect(turn.result.costUsd).toBeCloseTo(0.08 + 0.012 + 0.1, 8);
+    // 400k fresh input, 600k cached input and 100k output, per million.
+    expect(turn.result.costUsd).toBeCloseTo((400_000 * p.inputPerMTokUsd + 600_000 * p.cachedInputPerMTokUsd! + 100_000 * p.outputPerMTokUsd!) / 1_000_000, 8);
   });
 
   it("reports a paused turn or eve's usage limit as the pack's own budget, never a rate limit", () => {

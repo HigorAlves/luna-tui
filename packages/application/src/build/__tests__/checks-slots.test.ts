@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { CHECK_LEASE_MARGIN_MS, holdingSlot } from "../checks-slots.ts";
 import { runSlots } from "../run-slots.ts";
@@ -41,13 +41,22 @@ describe("the machine's own checks take a run slot", () => {
   });
 
   it("limits a lease to the check's own limit and a margin", async () => {
-    const keeper = runSlots({ slots: 1 });
-    const gate = deferred();
-    void holdingSlot(keeper, { card: "c", timeoutMs: 1_000 }, () => gate.promise);
-    await tick();
-    expect(CHECK_LEASE_MARGIN_MS).toBeGreaterThan(0);
-    expect(keeper.snapshot().held).toHaveLength(1);
-    gate.done();
+    vi.useFakeTimers();
+    try {
+      const keeper = runSlots({ slots: 1 });
+      const gate = deferred();
+      void holdingSlot(keeper, { card: "c", timeoutMs: 1_000 }, () => gate.promise);
+      await vi.advanceTimersByTimeAsync(0);
+      let ran = false;
+      void holdingSlot(keeper, { card: "c2" }, async () => void (ran = true));
+      await vi.advanceTimersByTimeAsync(1_000 + CHECK_LEASE_MARGIN_MS - 1);
+      expect(ran).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(ran).toBe(true);
+      gate.done();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("Verify's steady checks beside the reviewer never wait for the review: the reviewer holds no lease, so each check waits for another command at most", async () => {

@@ -10,6 +10,8 @@ import Foundation
 actor IntegrationDriver<S: IntegrationSource> {
 
     private let fetch: IntegrationFetch
+    /// How the rest between two polls is waited; a test steps it.
+    private let sleep: @Sendable (TimeInterval) async -> Void
     private var task: Task<Void, Never>?
     /// The rest between two polls, kept so it can be cut short.
     private var nap: Task<Void, Never>?
@@ -19,13 +21,14 @@ actor IntegrationDriver<S: IntegrationSource> {
     /// change that lands while the credential is being looked for is not lost.
     private var lookAgain = false
 
-    init(fetch: IntegrationFetch? = nil) {
+    init(fetch: IntegrationFetch? = nil, sleep: (@Sendable (TimeInterval) async -> Void)? = nil) {
         self.fetch = fetch ?? .live
+        self.sleep = sleep ?? { seconds in _ = try? await Task.sleep(for: .seconds(seconds), tolerance: .seconds(Self.tolerance(for: seconds))) }
     }
 
     /// Convenience for tests: drive the source from a canned response.
-    init(respond: @escaping @Sendable (URLRequest) async throws -> (Data, Int)) {
-        self.fetch = IntegrationFetch(perform: respond)
+    init(respond: @escaping @Sendable (URLRequest) async throws -> (Data, Int), sleep: (@Sendable (TimeInterval) async -> Void)? = nil) {
+        self.init(fetch: IntegrationFetch(perform: respond), sleep: sleep)
     }
 
     /// Starts the repeating poll loop. Idempotent.
@@ -68,10 +71,7 @@ actor IntegrationDriver<S: IntegrationSource> {
         lookAgain = false
         let configured = await pollNow()
         let seconds = !configured && lookAgain ? 0 : Self.rest(configured: configured)
-        let tolerance = Self.tolerance(for: seconds)
-        let nap = Task {
-            _ = try? await Task.sleep(for: .seconds(seconds), tolerance: .seconds(tolerance))
-        }
+        let nap = Task { [sleep] in await sleep(seconds) }
         self.nap = nap
         waitingForCredential = !configured
         return nap

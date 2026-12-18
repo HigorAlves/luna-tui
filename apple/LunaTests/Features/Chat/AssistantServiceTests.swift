@@ -75,7 +75,7 @@ struct AssistantRouteCostTests {
 /// A chat turn: routed, streamed into the chat a beat at a time, named, and
 /// emoted. The engines are fakes; no model runs.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct AssistantServiceTests {
 
     /// Each test starts from an empty chat on Auto, and leaves the shared state as it found it.
@@ -173,7 +173,6 @@ struct AssistantServiceTests {
         #expect(!scene.state.chatWaiting)
         #expect(scene.state.chatHistory.last?.isStreaming == false)
         #expect(scene.emotes == [.laugh])
-        #expect(AssistantService.streamBeat == 1.0 / 30)
     }
 
     @Test func aReplyWithNoMoodIsHappy() async {

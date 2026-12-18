@@ -18,7 +18,7 @@ private final class UnboundedProp: SceneProp {
 /// while its own is out, and handles it being clicked, carried, tossed or
 /// shooed. Driven by hand, frame by frame, on a made-up desktop.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.serial))
 struct SceneDirectorTests {
 
     private let display = SceneDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
@@ -466,5 +466,33 @@ struct SceneDirectorTests {
         }
         #expect(behind[0] > 20, "still catching up a tenth of a second later")
         #expect(abs(behind[0] - behind[1]) < 2, "\(behind)")
+    }
+
+    /// How many times the window list is read while `body` runs, `windows` standing in for it.
+    /// It swaps a static, which is why it lives in this serialized suite.
+    private func windowReads(_ windows: [[String: Any]] = [], _ body: () -> Void) -> Int {
+        var reads = 0
+        let live = SceneWorldReader.windowInfo
+        SceneWorldReader.windowInfo = { reads += 1; return windows }
+        defer { SceneWorldReader.windowInfo = live }
+        body()
+        return reads
+    }
+
+    /// The guards look at the desktop, and the scene starts on what they saw.
+    @Test func startingASceneReadsTheWindowListOnce() {
+        let d = SceneDirector.shared
+        d.stopNow()
+        d.onFinish = nil
+        let t = SceneTriggers(enabled: true, timers: false)
+        // Typing would send it into the island, and open the real one.
+        t.guards = { var g = SceneTriggers.guards(focus: false, approval: false, playing: false, hasScreen: true); g.typing = false; return g }
+        let waits = SceneDefinition(id: "waits", label: "Waits") { a, _, _ in _ = try await a.clock.frame() }
+        let reads = windowReads {
+            #expect(t.tryScene(waits) == nil)
+        }
+        #expect(d.isPlaying && d.stage?.kind == .desktop)
+        #expect(reads == 1)
+        d.stopNow()
     }
 }

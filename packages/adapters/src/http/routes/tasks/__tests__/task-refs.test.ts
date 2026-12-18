@@ -90,21 +90,6 @@ describe("a task's references", () => {
     expect(task).toMatchObject({ identifier: null, projectRef: null, labelRefs: [], commentCount: 0, subtaskCount: 0, subtasksDone: 0 });
   });
 
-  it("answer the list with the queries of one task however many it lists", async () => {
-    const p = await w.project("LUNA");
-    const l = await label("bug", 3);
-    const make = async () => {
-      const t = await w.ticket({ projectId: p.id, labels: [l.id] });
-      await w.call("POST", `/tasks/${t.id}/comments`, { body: "c" }, w.key());
-      await w.call("POST", `/tasks/${t.id}/subtasks`, { text: "s" }, w.key());
-    };
-    await make();
-    const few = await queriesDuring(async () => expect((await w.call("GET", "/tasks")).body).toHaveLength(1));
-    for (let i = 0; i < 9; i++) await make();
-    const many = await queriesDuring(async () => expect((await w.call("GET", "/tasks")).body).toHaveLength(10));
-    expect(many).toBe(few);
-  });
-
   it("count the criteria the Verify run passed, by the rule criteriaStatus uses", async () => {
     const t = await w.ticket({ criteria: ["c1", "c2", "c3"] });
     await plan(t.id, { brief: "b", criteria: ["c1", "c2"], cases: [{ title: "t1", criterion: "c1" }, { title: "t2", criterion: "c2" }, { title: "t3", criterion: "c2" }] });
@@ -242,8 +227,12 @@ describe("a task's references", () => {
   });
 
   it("answer the list with the same queries for 1 task as for 50, card facts included", async () => {
+    const project = await w.project("LUNA");
+    const bug = await label("bug", 3);
     const make = async () => {
-      const t = await w.ticket({ criteria: ["c1"] });
+      const t = await w.ticket({ criteria: ["c1"], projectId: project.id, labels: [bug.id] });
+      await w.call("POST", `/tasks/${t.id}/comments`, { body: "c" }, w.key());
+      await w.call("POST", `/tasks/${t.id}/subtasks`, { text: "s" }, w.key());
       await plan(t.id, { brief: "b", criteria: ["c1"], cases: [{ title: "t1", criterion: "c1" }], plan: { steps: [{ description: "Parse" }] } });
       await run(t.id, "implementing");
       await run(t.id, "verifying", [{ title: "t1", ok: true }]);
@@ -259,7 +248,7 @@ describe("a task's references", () => {
     const fifty = await queriesDuring(async () => {
       const body = (await w.call("GET", "/tasks")).body;
       expect(body).toHaveLength(50);
-      expect(body.every((row: { criteriaDone: number; buildPhase: unknown; evidenceSummary: unknown; evidenceThumbs: unknown[]; failedCheck: string | null }) => row.criteriaDone === 1 && row.buildPhase !== null && row.evidenceSummary !== null && row.evidenceThumbs.length === 2 && row.failedCheck === "unit tests")).toBe(true);
+      expect(body.every((row: { criteriaDone: number; buildPhase: unknown; evidenceSummary: unknown; evidenceThumbs: unknown[]; failedCheck: string | null; labelRefs: unknown[]; commentCount: number }) => row.criteriaDone === 1 && row.buildPhase !== null && row.evidenceSummary !== null && row.evidenceThumbs.length === 2 && row.failedCheck === "unit tests" && row.labelRefs.length === 1 && row.commentCount === 1)).toBe(true);
     });
     expect(fifty).toBe(one);
   });

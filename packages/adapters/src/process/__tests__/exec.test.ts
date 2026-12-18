@@ -80,7 +80,7 @@ describe("exec's silence watchdog (idleTimeoutMs)", () => {
   });
 
   it("lets a slow command run that keeps printing, however long it takes", async () => {
-    const result = await exec("sh", ["-c", "for i in 1 2 3 4 5 6; do echo tick $i; sleep 0.2; done"], { idleTimeoutMs: 500 });
+    const result = await exec("sh", ["-c", "for i in 1 2 3 4 5 6; do echo tick $i; sleep 0.1; done"], { idleTimeoutMs: 300 });
     expect(result.idle).toBeUndefined();
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("tick 6");

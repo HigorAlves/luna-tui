@@ -36,9 +36,6 @@ describe("the blast radius in the review prompts", () => {
     });
   }
 
-  it("reviewing: the agent runs the command only for a symbol the list does not cover", () => {
-    expect(render("reviewing", { blastRadius: ["src/caller.ts"] })).toMatch(/does not cover/);
-  });
 });
 
 describe("the test command in the test design prompts", () => {
@@ -50,12 +47,4 @@ describe("the test command in the test design prompts", () => {
       expect(render(pack)).toContain("(none declared; detect the suite from the worktree)");
     });
   }
-});
-
-describe("the code owners in the code map prompt", () => {
-  it("leaves CODEOWNERS to the machine and keeps the git fallback", () => {
-    const prompt = render("code_map");
-    expect(prompt).toMatch(/machine sets `owners` from CODEOWNERS/);
-    expect(prompt).toContain("git shortlog");
-  });
 });

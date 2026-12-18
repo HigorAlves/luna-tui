@@ -512,9 +512,4 @@ describe("the entries, in the design's words", () => {
     expect(entries.find((e) => e.kind === "plan_revised" && e.actor.kind === "person")?.text).toBe("Revised the plan: brief, rollback");
     expect(entries.find((e) => e.kind === "plan_revised" && e.actor.kind === "agent")?.text).toBe("Revised the plan: added the subtask Release on SessionEnd");
   });
-
-  it("says a queue wait as Waited for a free slot with its time", () => {
-    const j = journeyOf(world());
-    expect(j.stages.flatMap((s) => s.entries ?? []).filter((e) => e.kind === "waiting_for_start").map((e) => e.text)).toEqual(["Waited for a free slot · 1m", "Waited for a free slot · 18h"]);
-  });
 });

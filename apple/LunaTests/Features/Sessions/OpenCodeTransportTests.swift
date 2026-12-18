@@ -9,6 +9,7 @@ import LunaDesign
 /// events, the requests, a permission into HookServer's queue and the click
 /// back, on a fake server: OpenCode is not started here (nor installed on
 /// the Mac this was built on; the shapes are OpenCode 2.0's as Ghostex drives it).
+@Suite(.tags(.process))
 struct OpenCodeStreamTests {
     @Test func itsListenLineSaysWhereItAnswersLocalOnly() {
         #expect(OpenCodeStream.listenURL("opencode server listening on http://127.0.0.1:4096")?.absoluteString == "http://127.0.0.1:4096")
@@ -61,14 +62,15 @@ struct OpenCodeStreamTests {
     @Test func otherCLIsAreListedNotOffered() {
         #expect(AgentKind.offered(opencode: false) == [.claudeCode, .codex])
         #expect(AgentKind.offered(opencode: true) == [.claudeCode, .codex, .opencode])
-        #expect(MoreAgents.line(installed: []) == "Also: OpenCode (not installed), Cursor CLI (not in Luna yet), Gemini CLI (not in Luna yet), GitHub Copilot CLI (not in Luna yet).")
+        #expect(MoreAgents.line(installed: []).contains("OpenCode (not installed)"))
         #expect(MoreAgents.line(installed: ["opencode"]).hasPrefix("Also: Cursor CLI"))
-        #expect(HarnessChoice.allCases.count == 5, "OpenCode is a session's engine, not a board choice")
+        #expect(HarnessChoice(rawValue: "opencode") == nil, "OpenCode is a session's engine, not a board choice")
     }
 }
 
 /// The transport on a fake server.
 @MainActor
+@Suite
 struct OpenCodeTransportTests {
     final class Server: @unchecked Sendable {
         let lock = NSLock()
@@ -90,8 +92,6 @@ struct OpenCodeTransportTests {
         var released: [UUID] = []
         let token = UUID()
     }
-
-    private func settle() async { try? await Task.sleep(for: .milliseconds(80)) }
 
     @Test func itMakesASessionSendsPromptsAndInterrupts() async throws {
         let server = Server()
@@ -127,17 +127,17 @@ struct OpenCodeTransportTests {
         try await t.start()
         t.take(#"data: {"type":"permission.asked","data":{"id":"per_1","sessionID":"ses_1","action":"bash","resources":["rm -rf build"]}}"#)
         t.take(#"data: {"type":"permission.asked","data":{"id":"per_x","sessionID":"other","action":"bash","resources":["ls"]}}"#)
-        await settle()
+        await soon { held.asks.count == 1 }
         #expect(held.asks.count == 1)
         #expect(held.asks.first?.0.id == "per_1")
         held.asks.first?.1.send(#"{"behavior":"allow"}"#)
-        await settle()
+        await soon { server.requests.last?.path.hasSuffix("/per_1/reply") == true }
         let reply = server.requests.last
         #expect(reply?.path == "/api/session/ses_1/permission/per_1/reply")
         #expect(reply?.body["decision"] as? String == "once")
         // Answered in OpenCode's own TUI: the card comes off.
         t.take(#"data: {"type":"permission.asked","data":{"id":"per_2","sessionID":"ses_1","action":"edit","resources":["a.swift"]}}"#)
-        await settle()
+        await soon { held.asks.count == 2 }
         t.take(#"data: {"type":"permission.replied","data":{"requestID":"per_2","sessionID":"ses_1"}}"#)
         #expect(held.released == [held.token])
         t.stop()

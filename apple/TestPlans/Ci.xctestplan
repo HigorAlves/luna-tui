@@ -1,0 +1,33 @@
+{
+  "configurations": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "Configuration 1",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "codeCoverage": false
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:Luna.xcodeproj",
+        "identifier": "LunaTests",
+        "name": "LunaTests"
+      },
+      "skippedTags": {
+        "tags": [
+          "ui",
+          "process",
+          "heavy",
+          "snapshot",
+          "serial"
+        ],
+        "mode": "or"
+      },
+      "parallelizable": true
+    }
+  ],
+  "version": 1
+}

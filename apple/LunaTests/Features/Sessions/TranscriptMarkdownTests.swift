@@ -80,20 +80,25 @@ import LunaDesign
     }
 
     /// Its own window is an NSWindow in the Dock while open, and never in the test host.
-    @Test @MainActor func itsOwnWindowIsInTheDockWhileOpen() throws {
-        let file = try #require(try LunaSources.all().first { $0.name == "SessionWindow.swift" })
-        // The window is handed the Dock presence (`dock: DockPresence = .shared`) and tells it both ends.
-        #expect(file.contains("dock: DockPresence = .shared"))
-        #expect(file.contains("dock.opened(win)") && file.contains("dock.closed(window)"))
-        #expect(file.contains("func windowWillClose") && file.contains("HookServer.isTestHost"))
+    @Test(.tags(.ui)) @MainActor func itsOwnWindowIsInTheDockWhileOpen() throws {
+        let code = try Self.code("SessionWindow.swift")
+        // The window tells the Dock presence both ends.
+        #expect(code.contains { $0.contains("dock.opened(") } && code.contains { $0.contains("dock.closed(") })
+        #expect(code.contains { $0.contains("func windowWillClose") } && code.contains { $0.contains("HookServer.isTestHost") })
         SessionWindows.shared.open(UUID(), title: "t")
         #expect(NSApp.windows.allSatisfy { $0.title != "t" }, "no window in the test host")
     }
 
     /// The file goes only where the save panel says.
     @Test func theSaveGoesWhereThePanelSays() throws {
-        let file = try #require(try LunaSources.all().first { $0.name == "ExportSheet.swift" })
-        #expect(file.contains("NSSavePanel()") && file.contains("panel.url"))
-        #expect(!file.contains("FileManager.default.createFile") && !file.contains("cwd"))
+        let code = try Self.code("ExportSheet.swift")
+        #expect(code.contains { $0.contains("NSSavePanel()") } && code.contains { $0.contains("panel.url") })
+        #expect(!code.contains { $0.contains("FileManager.default.createFile") || $0.contains("cwd") })
+    }
+
+    /// One source file's lines, comment-only lines left out.
+    private static func code(_ file: String) throws -> [String] {
+        try String(contentsOfFile: LunaSources.path(file), encoding: .utf8).components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
     }
 }

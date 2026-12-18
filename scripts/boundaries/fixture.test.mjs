@@ -41,6 +41,7 @@ const expected = {
   "packages/domain/src/d/video.ts": ["domain-imports-inward-only"],
   "packages/domain/src/a/index.ts": ["no-circular-between-features"],
   "packages/application/src/x/up.ts": ["application-imports-inward-only"],
+  "packages/application/src/pipeline/close-task.ts": ["retro-modules-stay-apart"],
   "apps/machine/src/deep.ts": ["no-deep-import"],
   "apps/machine/src/deep-contracts.ts": ["no-deep-import-contracts"],
   "apps/machine/src/testing-misuse.ts": ["testing-only-from-tests"],
@@ -48,7 +49,7 @@ const expected = {
   "apps/factory/src/main.ts": ["factory-imports-contracts-only"],
 };
 const clean = [
-  "packages/domain/src/shared/findings/index.ts", "packages/domain/src/d/alias.ts", "packages/application/src/x/ok.ts",
+  "packages/domain/src/shared/findings/index.ts", "packages/domain/src/d/alias.ts", "packages/application/src/x/ok.ts", "packages/application/src/pipeline/retro-outputs.ts",
   "packages/adapters/src/gh/ok.ts", "apps/machine/src/ok.ts", "apps/machine/src/__tests__/testing-ok.test.ts",
   "apps/factory/src/runtimes/claude/ok.ts", "apps/factory/src/runtimes/eve/ok.ts", "apps/factory/src/runtimes/jev/ok.ts",
 ];

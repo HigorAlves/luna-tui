@@ -60,6 +60,8 @@ export interface Scenario {
   judge?: { verdict: "allow" | "block"; delayMs: number };
   /** The stage's time limit, when the row is about it. */
   timeoutMs?: number;
+  /** The row waits for the stage's deadline; a suite may shorten it with `hangTimeoutMs`. */
+  deadline?: boolean;
   script(t: TablePack, dirs: { design: string }): ScriptStep[];
   check(result: ConformanceResult, can: RuntimeCapabilities, t: TablePack): void;
 }
@@ -187,6 +189,7 @@ export const SCENARIOS: Scenario[] = [
   {
     name: "a model that never answers ends the stage cleanly at its deadline",
     timeoutMs: TIMEOUT_MS,
+    deadline: true,
     script: () => [{ hang: true }],
     check: ({ run, elapsedMs }) => {
       expect(run).toMatchObject({ ok: false, structured: null, rateLimited: false, error: expect.stringMatching(/time ran out/) });
@@ -559,14 +562,14 @@ export function conformance(
   engine: EngineId,
   runtimeFor: (script: ScriptStep[], row: { vision: boolean }) => ToldRuntime | Promise<ToldRuntime>,
   can: RuntimeCapabilities,
-  { timeoutMs = 5_000, table = AGENT_TABLE }: { timeoutMs?: number; table?: TablePack } = {},
+  { timeoutMs = 5_000, table = AGENT_TABLE, hangTimeoutMs = TIMEOUT_MS }: { timeoutMs?: number; table?: TablePack; hangTimeoutMs?: number } = {},
 ): void {
   describe(`${name} runtime conformance`, () => {
     const rows = SCENARIOS.filter((s) => (s.needs === undefined ? true : can[s.needs]));
     it.each(rows)("$name", async (scenario) => {
       const root = mkdtempSync(join(tmpdir(), "conformance-"));
       try {
-        const result = await runScenario(await runtimeFor(scenario.script(table, { design: join(root, "design") }), { vision: scenario.vision === true }), engine, root, table, scenario.timeoutMs, scenario.child, scenario.economy, undefined, scenario.guard, scenario.judge);
+        const result = await runScenario(await runtimeFor(scenario.script(table, { design: join(root, "design") }), { vision: scenario.vision === true }), engine, root, table, scenario.deadline ? hangTimeoutMs : scenario.timeoutMs, scenario.child, scenario.economy, undefined, scenario.guard, scenario.judge);
         scenario.check(result, can, table);
       } finally {
         rmSync(root, { recursive: true, force: true });

@@ -115,7 +115,11 @@ describe("the Jira routes", () => {
     const task = await pipeline.createTask({ title: "PLAT-123 login", repoPath: "/r/a", branch: "bug/PLAT-123", worktreePath: "/wt/a/bug-PLAT-123" });
     const unlink = await app().request(`/tasks/${task.id}/jira`, { method: "DELETE" });
     expect(unlink.status).toBe(409);
-    expect(await json(unlink)).toEqual({ error: "has_worktree", message: `task ${task.id} already works on bug/PLAT-123 for PLAT-123; its Jira link cannot change until the task closes` });
+    const body = (await json(unlink)) as { error: string; message: string };
+    expect(body.error).toBe("has_worktree");
+    expect(body.message).toContain(task.id);
+    expect(body.message).toContain("bug/PLAT-123");
+    expect(body.message).toContain("PLAT-123");
     const relink = await post(`/tasks/${task.id}/jira`, { key: "PLAT-7" });
     expect(relink.status).toBe(409);
     expect(await json(relink)).toMatchObject({ error: "has_worktree" });

@@ -8,7 +8,8 @@ import { Bus } from "@hardness/testing/adapters/http";
 import { PgBacklogStore } from "@hardness/testing/adapters/persistence";
 import { cardOf } from "@hardness/domain/shared";
 import { freshTestDatabase } from "@hardness/testing/database";
-import { Backlog } from "../backlog.ts";
+import { ACME, BETA } from "@hardness/testing/jira";
+import { Backlog, sameSource } from "../backlog.ts";
 import { HeldSafetyError } from "../ticket-refusals.ts";
 import { Pipeline } from "@application/pipeline/pipeline.ts";
 import { StubStages } from "@application/pipeline/stages/stubs.ts";
@@ -50,11 +51,6 @@ describe("the backlog routes", () => {
     expect(listed.body[0]).toMatchObject({ id: quick.body.id, demand: 1, size: "XS", dependsOn: [] });
     await db.query("update backlog_items set assessed_at = now() - interval '15 days' where id = $1", [slow.body.id]);
     expect((await call("GET", "/backlog")).body.find((e: any) => e.id === slow.body.id).stale).toBe(true);
-  });
-
-  it("refuses a body that is not bounded", async () => {
-    expect((await call("POST", "/backlog", { title: "", scores: top, size: "M" })).status).toBe(400);
-    expect((await call("POST", "/backlog", { title: "x", scores: { ...top, who: 9 }, size: "M" })).status).toBe(400);
   });
 
   it("bump raises the demand, re-ranks and marks the item assessed", async () => {
@@ -228,5 +224,15 @@ describe("the dependency rule in the backlog (wave 15)", () => {
     expect(left[0]).toMatchObject({ id: second.body.id, dependsOn: [promoted.body.id] });
     // The new card is a draft nobody has started: the second item waits for it.
     expect(left[0]).toMatchObject({ schedulable: false, blockedBy: [{ id: promoted.body.id, kind: "card", state: "draft" }] });
+  });
+});
+
+describe("a backlog source", () => {
+  const source = (site: string | null) => ({ kind: "jira" as const, key: "PLAT-1", url: site ? `https://${site}/browse/PLAT-1` : "", issueType: null });
+  it("is one ticket per site; one that names no site is the same key's", () => {
+    expect(sameSource(source(ACME), source(ACME))).toBe(true);
+    expect(sameSource({ ...source(ACME), site: ACME }, source(ACME))).toBe(true);
+    expect(sameSource(source(ACME), source(BETA))).toBe(false);
+    expect(sameSource(source(null), source(BETA))).toBe(true);
   });
 });

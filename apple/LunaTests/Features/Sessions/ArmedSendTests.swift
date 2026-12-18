@@ -11,13 +11,9 @@ import LunaDesign
 /// launch; any message of yours or Cancel takes it away; missed by an hour
 /// or more (the Mac asleep), it is skipped and said, never sent late.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.process))
 struct ArmedSendTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
-
-    private func eventually(_ condition: () -> Bool) async {
-        for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
-    }
 
     @Test func continueIsArmedAMinuteAfterTheReset() {
         let reset = now.addingTimeInterval(3600)
@@ -44,27 +40,43 @@ struct ArmedSendTests {
         #expect(back.armed == s.armed)
     }
 
+    /// The store's clock and its waits, both in the test's hands.
+    private final class Clock { var now: Date; init(_ now: Date) { self.now = now } }
+
     @Test func armedItSendsAtItsTimeAndYourMessageCancelsIt() async throws {
         let fake = FakeTransport()
-        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in fake }, armedSends: true)
+        let clock = Clock(now), sleeper = ManualSleeper()
+        let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in fake }, armedSends: true,
+                                      armedNow: { clock.now }, armedSleep: { await sleeper.sleep($0) })
         let id = try await store.open(kind: .claudeCode, cwd: URL(fileURLWithPath: "/tmp/armed"))
-        store.arm(ArmedSend(text: "Continue where you stopped", at: Date().addingTimeInterval(0.2)), for: id)
+        store.arm(ArmedSend(text: "Continue where you stopped", at: now.addingTimeInterval(0.2)), for: id)
         #expect(store.sessions.first?.armed != nil)
-        await eventually { fake.sent.contains { $0.contains("Continue where you stopped") } }
+        await sleeper.untilWaiting(1)
+        #expect(fake.sent.isEmpty, "not before its time")
+        clock.now = now.addingTimeInterval(0.2)
+        sleeper.fire()
+        await soon { fake.sent.contains { $0.contains("Continue where you stopped") } }
         #expect(fake.sent.contains { $0.contains("Continue where you stopped") })
         #expect(store.sessions.first?.armed == nil, "one send, then gone")
 
         fake.feed.yield(.turnEnded(TurnSummary()))
-        await eventually { store.sessions.first?.status == .idle }
-        store.arm(ArmedSend(text: "Later", at: Date().addingTimeInterval(0.3)), for: id)
+        await soon { store.sessions.first?.status == .idle }
+        store.arm(ArmedSend(text: "Later", at: now.addingTimeInterval(0.5)), for: id)
+        await sleeper.untilWaiting(1)
         try await store.send("I'm back", to: id)
         #expect(store.sessions.first?.armed == nil, "any message of yours takes it away")
-        try await Task.sleep(for: .milliseconds(500))
+        // Its time comes, and nothing is sent: the wait was cancelled, not just late.
+        clock.now = now.addingTimeInterval(0.5)
+        sleeper.fire()
+        for _ in 0..<50 { await Task.yield() }
         #expect(!fake.sent.contains { $0.contains("Later") })
 
-        store.arm(ArmedSend(text: "Never", at: Date().addingTimeInterval(0.2)), for: id)
+        store.arm(ArmedSend(text: "Never", at: now.addingTimeInterval(0.7)), for: id)
+        await sleeper.untilWaiting(1)
         store.disarm(id)
-        try await Task.sleep(for: .milliseconds(400))
+        clock.now = now.addingTimeInterval(0.7)
+        sleeper.fire()
+        for _ in 0..<50 { await Task.yield() }
         #expect(!fake.sent.contains { $0.contains("Never") })
     }
 
@@ -73,7 +85,7 @@ struct ArmedSendTests {
         let store = AgentSessionStore(makeTransport: { _, _, _, _, _ in fake }, armedSends: true)
         let id = try await store.open(kind: .claudeCode, cwd: URL(fileURLWithPath: "/tmp/late"))
         store.arm(ArmedSend(text: "Too late", at: Date().addingTimeInterval(-2 * 3600)), for: id)
-        await eventually { store.sessions.first?.armed == nil }
+        await soon { store.sessions.first?.armed == nil }
         #expect(fake.sent.isEmpty)
         #expect(store.sessions.first?.messages.last?.markerKind == .note)
     }
@@ -102,10 +114,10 @@ struct ArmedSendTests {
         let b = try await store.open(kind: .claudeCode, cwd: URL(fileURLWithPath: "/tmp/b"))
         try await store.send("Build the charts", to: a)
         store.arm(ArmedSend(text: "Now the docs", at: nil, after: a, afterTitle: "charts"), for: b)
-        try await Task.sleep(for: .milliseconds(200))
+        for _ in 0..<50 { await Task.yield() }
         #expect(made[1].sent.isEmpty, "not before it finishes")
         made[0].feed.yield(.turnEnded(TurnSummary()))
-        await eventually { made[1].sent.contains { $0.contains("Now the docs") } }
+        await soon { made[1].sent.contains { $0.contains("Now the docs") } }
         #expect(made[1].sent.contains { $0.contains("Now the docs") })
         #expect(store.sessions.first { $0.id == b }?.armed == nil)
     }

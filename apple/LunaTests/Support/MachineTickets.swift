@@ -49,11 +49,13 @@ struct MachineBoardRig {
     let seen = Seen()
 
     /// `gather` is zero unless a test is about it: every update is drawn as it is said.
-    init(tickets: [WireValue] = [TicketJSON.wire()], cache: Data? = nil, gather: Duration = .zero, keepAfter: Duration = .seconds(10)) {
+    init(tickets: [WireValue] = [TicketJSON.wire()], cache: Data? = nil, gather: Duration = .zero, keepAfter: Duration = .seconds(10),
+         gatherSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+         keepSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         link = MachineLink(client: MachineClient(transport: machine, tokens: { _ in "t" }), isTestHost: false)
-        domain = MachineTicketsDomain(link: link, gather: gather)
+        domain = MachineTicketsDomain(link: link, gather: gather, sleep: gatherSleep)
         self.cache.write(cache)
-        backing = MachineBacking(source: domain, local: local, cache: self.cache, pause: .milliseconds(5), keepAfter: keepAfter, open: { [seen] in seen.opened.append($0) },
+        backing = MachineBacking(source: domain, local: local, cache: self.cache, pause: .milliseconds(5), keepAfter: keepAfter, sleep: keepSleep, open: { [seen] in seen.opened.append($0) },
                                  focused: { [seen] in seen.focused.append(($0, $1, $2)) })
         machine.answer("GET /tasks", 200, TicketJSON.text(.array(tickets)))
         machine.header("GET /tasks", "X-Luna-Seq", "100")

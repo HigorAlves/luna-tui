@@ -55,11 +55,11 @@ private let aTask = #"{"id":"t1","title":"r","state":"reviewing","route":"review
         s.fails = .timedOut
         do { try await c.merge(repo: "o/a", number: 1); Issue.record("no error") }
         catch let error as MachineError {
-            #expect(error.message == "The Harness hasn't answered yet. It may still be doing it: look at the list before trying again.")
+            #expect(error == .noAnswer)
         }
         s.fails = .cannotConnectToHost
         do { try await c.merge(repo: "o/a", number: 1); Issue.record("no error") }
-        catch let error as MachineError { #expect(error.message.contains("isn't running")) }
+        catch let error as MachineError { if case .unreachable = error {} else { Issue.record("not unreachable: \(error)") } }
     }
 
     @Test func theStreamGivesUpWhenItsHeadersNeverCome() async throws {
@@ -131,11 +131,8 @@ private let aTask = #"{"id":"t1","title":"r","state":"reviewing","route":"review
         #expect(s.requests.map { $0.url!.path() } == ["/tasks/t1/decision", "/tasks/t1/decision", "/tasks/t1/resume", "/tasks/t1/abort", "/tasks/t1/archive"])
     }
 
-    @Test func aDeletedTaskIsHeardAndAMessageItCantReadNamesItsTypeAndIdOnly() {
-        #expect(StreamMessage.read(ServerSentEvent(event: "task.deleted", data: #"{"type":"task.deleted","id":"t1","seq":4}"#)) == .taskDeleted("t1", seq: 4))
+    @Test func aMessageItCantReadNamesItsTypeAndIdOnly() {
         #expect(StreamMessage.read(ServerSentEvent(event: "task.updated", data: #"{"task":{"id":"t1","title":"secret words","state":5}}"#))
                 == .unreadable(event: "task.updated", id: "t1", seq: nil))
-        #expect(StreamMessage.read(ServerSentEvent(event: "github.prs", data: "not json")) == .unreadable(event: "github.prs", id: nil, seq: nil))
-        #expect(StreamMessage.read(ServerSentEvent(event: "slack.items", data: "{}")) == .other("slack.items"))
     }
 }

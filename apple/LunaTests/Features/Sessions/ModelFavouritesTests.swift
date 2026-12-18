@@ -37,7 +37,7 @@ struct ModelFavouritesTests {
     }
 
     @Test func keptPerMacAndNotReadInTheTestHost() throws {
-        let defaults = try #require(UserDefaults(suiteName: "ModelFavouritesTests-\(UUID())"))
+        let defaults = TestTemporaries().defaults()
         ModelFavourites.save(["claudeCode/opus"], in: defaults)
         #expect(ModelFavourites.starred(in: defaults) == ["claudeCode/opus"])
         #expect(defaults.stringArray(forKey: "agents.modelFavourites") == ["claudeCode/opus"])

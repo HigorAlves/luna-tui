@@ -37,13 +37,14 @@ const s = { score: 1, confidence: 0.9 };
 const flagNo = { value: false, p: 0.05 };
 const assessAnswer = { who: s, what: s, impact: s, time: s, demand: s, files: s, unknowns: s, cross_team: s, new_infra: s, dependents: s, traffic: s, data_sensitivity: s, reversibility: s, regression: s, compounding: s, production_down: flagNo, data_loss: flagNo, security: flagNo, incident: flagNo, compliance_deadline: flagNo } as AssessAnswer;
 
+type CardMaker = (input: any, key: string) => Promise<{ id: string }>;
 const ticket = (over: Partial<CanonicalTicket> = {}): CanonicalTicket => ({
   tool: "jira", id: "PAY-12", key: "PAY-12", title: "Refund fails", description: "It fails.", type: "Task", status: "To Do", priority: "High",
   reporter: { id: "u1", name: "Ana" }, assignee: "bo", labels: [], components: [], links: { blocks: [], duplicates: [], epic: null },
   comments: [], attachments: [], sprint: null, dueAt: null, createdAt: null, updatedAt: "2026-11-05T10:00:00Z", permalink: "https://x/browse/PAY-12", ...over,
 });
 
-function setup(over: { screen?: { answer?: Record<string, { value: boolean; p: number }>; fail?: "throw" | "null"; recordId?: string }; validity?: ValidityAnswer; validityRecord?: string; recommend?: string; silent?: boolean; noRecord?: boolean; reply?: string; hold?: Promise<void>; split?: { children?: Array<Record<string, unknown>> | "none"; failAt?: number; failTimes?: number; check?: Record<string, unknown> }; size?: { answer?: Record<string, unknown>; fail?: boolean; candidates?: Array<{ id: string; kind: "open" | "closed" | "backlog"; title: string; text: string; repo: string | null; closedAt: Date | null }>; counted?: Record<string, { added: number; removed: number }> } } = {}) {
+function setup(over: { screen?: { answer?: Record<string, { value: boolean; p: number }>; fail?: "throw" | "null"; recordId?: string }; validity?: ValidityAnswer; validityRecord?: string; recommend?: string; silent?: boolean; noRecord?: boolean; reply?: string; hold?: Promise<void>; split?: { children?: Array<Record<string, unknown>> | "none"; failAt?: number; failTimes?: number; check?: Record<string, unknown> }; size?: { answer?: Record<string, unknown>; fail?: boolean; candidates?: Array<{ id: string; kind: "open" | "closed" | "backlog"; title: string; text: string; repo: string | null; closedAt: Date | null }>; counted?: Record<string, { added: number; removed: number }> }; wrapCard?: (make: CardMaker) => CardMaker; association?: (slug: string, number: number) => Promise<string | null>; record?: (cardId: string, kind: string, payload: Record<string, unknown>) => Promise<void>; candidates?: (t: CanonicalTicket) => Promise<never[]> } = {}) {
   const learned: Array<Record<string, any>> = [];
   const kept: Array<Record<string, any>> = [];
   const half = { score: 0.5, confidence: 1 };
@@ -78,11 +79,13 @@ function setup(over: { screen?: { answer?: Record<string, { value: boolean; p: n
     store,
     ...(over.screen ? { screen: createTicketScreen({ decide: screenDecide }) } : {}),
     port: () => port,
-    candidates: async () => over.size?.candidates ?? [],
+    candidates: over.candidates ?? (async () => over.size?.candidates ?? []),
     config: async () => FACTORY_DEFAULTS,
     ...(over.size ? { size: { decide: sizeDecide, counted: async (ids: string[]) => ids.flatMap((id) => (over.size!.counted?.[id] ? [{ id, ...over.size!.counted[id]! }] : [])) } } : {}),
     ...(over.split ? { split: { decompose: async () => ({ children: over.split!.children === "none" ? [] : over.split!.children ?? SPLIT_KIDS }), check: over.split.check ? async () => over.split!.check! : null } } : {}),
-    createCard: async (input, key) => (cards.push({ ...input, key }), { id: "card-1" }),
+    createCard: (over.wrapCard ?? ((make: CardMaker) => make))(async (input, key) => (cards.push({ ...input, key }), { id: "card-1" })),
+    ...(over.association ? { association: over.association } : {}),
+    ...(over.record ? { record: over.record } : {}),
     validity: { decide: decide.validity }, assess: { decide: decide.assess }, recommend: { decide: decide.recommend }, reply: { write: decide.write },
     truth: { learned: async (f) => (learned.push(f), true), draft: async (e) => void kept.push(e) },
     backlog: { upsertFromSource: async (input, o) => { const i = items.findIndex((x) => JSON.stringify(x.sources) === JSON.stringify(input.sources)); if (i >= 0) { items[i] = { ...input, id: "b1" }; return { id: "b1", created: false }; } if (!o.createIfMissing) return null; items.push({ ...input, id: "b1" }); return { id: "b1", created: true }; } },
@@ -209,9 +212,7 @@ describe("what a tap does", () => {
   });
 
   it("two simultaneous card taps make one card; a failed creation releases the claim", async () => {
-    const { machine, cards, store } = await held();
-    const make = (machine as any).deps.createCard;
-    (machine as any).deps.createCard = async (input: unknown, key: string) => (await new Promise((r) => setTimeout(r, 50)), make(input, key));
+    const { machine, cards, store } = await held({ wrapCard: (make: CardMaker) => async (input: any, key: string) => (await new Promise((r) => setTimeout(r, 50)), make(input, key)) });
     const results = await Promise.allSettled([machine.card("PAY-12"), machine.card("PAY-12")]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
@@ -220,11 +221,9 @@ describe("what a tap does", () => {
   });
 
   it("a card creation that threw leaves the ticket free to be carded again", async () => {
-    const x = setup();
-    await x.machine.ingest(ticket(), ctx);
-    const real = (x.machine as any).deps.createCard;
     let fail = true;
-    (x.machine as any).deps.createCard = async (input: unknown, key: string) => { if (fail) { fail = false; throw new Error("boom"); } return real(input, key); };
+    const x = setup({ wrapCard: (make) => async (input, key) => { if (fail) { fail = false; throw new Error("boom"); } return make(input, key); } });
+    await x.machine.ingest(ticket(), ctx);
     await expect(x.machine.card("PAY-12")).rejects.toThrow("boom");
     await expect(x.machine.card("PAY-12")).resolves.toEqual({ id: "card-1" });
     expect(x.cards).toHaveLength(1);
@@ -631,11 +630,16 @@ describe("a ticket's split (wave 15)", () => {
     expect(x.creates.every((c) => c.origin === "PAY-12")).toBe(true);
     expect(x.creates[0]!.body).toContain("Part 1 of 2 of PAY-12");
     expect(x.creates[1]!.body).toContain("After: PAY-101");
-    expect(x.creates[1]!.body).toContain(["The whole change, split into parts. Build only part 2.", "1. Part A (done before yours)", "2. Part B (yours)"].join("\n"));
+    expect(x.creates[1]!.body).toContain("Part B (yours)");
+    expect(x.creates[1]!.body).toContain("Part A");
     const row = (await x.store.get("PAY-12"))!;
     expect(row.machineStatus).toBe("epic");
     expect(row.machineLinks.filter((l) => l.kind === "child").map((l) => l.target)).toEqual(["PAY-101", "PAY-102"]);
-    expect(x.writes.filter((w) => w[0] === "comment")).toEqual([["comment", "PAY-12", "Split into: PAY-101, PAY-102."]]);
+    const comments = x.writes.filter((w) => w[0] === "comment");
+    expect(comments).toHaveLength(1);
+    expect(comments[0]![1]).toBe("PAY-12");
+    expect(comments[0]![2]).toContain("PAY-101");
+    expect(comments[0]![2]).toContain("PAY-102");
     expect((row.drafts as any[]).find((d) => d.kind === "split")).toMatchObject({ status: "posted", created: [{ n: 1, key: "PAY-101" }, { n: 2, key: "PAY-102" }] });
     // Each child is read back, linked to its origin and the sibling it waits for, and assessed as any ticket.
     const b = (await x.store.get("PAY-102"))!;
@@ -813,8 +817,8 @@ describe("a ticket's split (wave 15)", () => {
 
 describe("a GitHub ticket's author association", () => {
   const gh = (over: Partial<CanonicalTicket> = {}) => ticket({ tool: "github", id: "o/a#3", key: "o/a#3", permalink: "https://github.com/o/a/issues/3", ...over });
-  const held = async (t: CanonicalTicket) => {
-    const x = setup();
+  const held = async (t: CanonicalTicket, over: Parameters<typeof setup>[0] = {}) => {
+    const x = setup(over);
     await x.machine.ingest(t, ctx);
     return x;
   };
@@ -828,9 +832,9 @@ describe("a GitHub ticket's author association", () => {
   });
 
   it("is fetched once through the GitHub port when the ticket carries none", async () => {
-    const x = await held(gh());
     const association = vi.fn(async () => "MEMBER");
-    (x.machine as any).deps.association = association;
+    const x = await held(gh(), { association });
+    association.mockClear();
     await x.machine.card("o/a#3");
     expect(association).toHaveBeenCalledOnce();
     expect(association).toHaveBeenCalledWith("o/a", 3);
@@ -838,10 +842,8 @@ describe("a GitHub ticket's author association", () => {
   });
 
   it("stays absent when the fetch fails: the card is untrusted and says so once", async () => {
-    const x = await held(gh());
     const records: unknown[][] = [];
-    (x.machine as any).deps.association = async () => { throw new Error("github is down"); };
-    (x.machine as any).deps.record = async (...a: unknown[]) => void records.push(a);
+    const x = await held(gh(), { association: async () => { throw new Error("github is down"); }, record: async (...a: unknown[]) => void records.push(a) });
     await x.machine.card("o/a#3");
     const source = (x.cards[0] as { source: Parameters<typeof trustOf>[0]["source"] }).source;
     expect(source).not.toHaveProperty("authorAssociation");
@@ -851,14 +853,10 @@ describe("a GitHub ticket's author association", () => {
 
   it("is looked up for the candidates of a ticket that carries none, and left absent on a failure", async () => {
     const seen: Array<string | undefined> = [];
-    const x = setup();
-    (x.machine as any).deps.candidates = async (t: CanonicalTicket) => (seen.push(t.authorAssociation), []);
-    (x.machine as any).deps.association = async () => "COLLABORATOR";
+    const x = setup({ candidates: async (t) => (seen.push(t.authorAssociation), []), association: async () => "COLLABORATOR" });
     await x.machine.ingest(gh(), ctx);
     expect(seen).toEqual(["COLLABORATOR"]);
-    const y = setup();
-    (y.machine as any).deps.candidates = async (t: CanonicalTicket) => (seen.push(t.authorAssociation), []);
-    (y.machine as any).deps.association = async () => { throw new Error("down"); };
+    const y = setup({ candidates: async (t) => (seen.push(t.authorAssociation), []), association: async () => { throw new Error("down"); } });
     await db.query("truncate tickets");
     await y.machine.ingest(gh(), ctx);
     expect(seen).toEqual(["COLLABORATOR", undefined]);

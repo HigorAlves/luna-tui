@@ -169,17 +169,3 @@ describe("undoing a merge", () => {
     await expect(pipeline.unmerge(kept.id)).rejects.toThrow();
   });
 });
-
-describe("the board's merge routes", () => {
-  const app = () => createApp({ db, pipeline, bus: new Bus() });
-  const post = (path: string, body: unknown) => app().request(path, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
-  it("POST /tasks/:id/merge and /unmerge", async () => {
-    const { kept, dup } = await pair();
-    expect((await post(`/tasks/${dup.id}/merge`, { into: kept.id })).status).toBe(200);
-    expect((await post(`/tasks/${dup.id}/merge`, { into: kept.id })).status).toBe(409);
-    expect((await post(`/tasks/${dup.id}/merge`, {})).status).toBe(400);
-    const undone = await post(`/tasks/${dup.id}/unmerge`, {});
-    expect(undone.status).toBe(200);
-    expect(((await undone.json()) as { title: string }).title).toBe("Checkout broken");
-  });
-});

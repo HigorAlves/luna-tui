@@ -9,7 +9,7 @@ import LunaCore
 /// screen while the plan is previewed: grouped by screen, worn in the buddy's
 /// island colour, and held only while previewing.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct PlanFootprintsTests {
 
     // Two screens side by side, the primary on the left; y-up frames as AppKit gives them.
@@ -76,12 +76,16 @@ struct PlanFootprintsTests {
     }
 
     /// With motion, the footprints fade before the panels go.
-    @Test func itFadesOutThenLetsGo() async throws {
-        let fp = PlanFootprints(reduceMotion: { false }, desktop: { [nowhere] in nowhere }, accent: { SnapAccent(ember) })
+    @Test func itFadesOutThenLetsGo() async {
+        let sleeper = ManualSleeper()
+        let fp = PlanFootprints(reduceMotion: { false }, desktop: { [nowhere] in nowhere }, accent: { SnapAccent(ember) },
+                                sleep: { await sleeper.sleep($0) })
         fp.show([safari])
         fp.hide()
         #expect(!fp.panels.isEmpty, "still fading")
-        for _ in 0..<100 where !fp.panels.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        await sleeper.untilWaiting(1)
+        sleeper.fire()
+        for _ in 0..<200 where !fp.panels.isEmpty { await Task.yield() }
         #expect(fp.panels.isEmpty)
     }
 }

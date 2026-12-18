@@ -1,0 +1,27 @@
+{
+  "configurations": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "Configuration 1",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "codeCoverage": false
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:Luna.xcodeproj",
+        "identifier": "LunaSnapshots",
+        "name": "LunaSnapshots"
+      },
+      "selectedTags": {
+        "tags": [
+          "snapshot"
+        ]
+      }
+    }
+  ],
+  "version": 1
+}

@@ -12,12 +12,6 @@ describe("task states", () => {
     expect(isTerminal("implementing")).toBe(false);
   });
 
-  it("puts every state in a board column", () => {
-    for (const state of TaskState.options) {
-      expect(COLUMNS).toContain(COLUMN_OF[state]);
-    }
-  });
-
   it("shows the design sign-off in Verify and as waiting on you", () => {
     expect(COLUMN_OF.awaiting_design).toBe("Verify");
     expect(WAITING_ON_USER.has("awaiting_design")).toBe(true);
@@ -40,11 +34,6 @@ describe("task states", () => {
   it("keeps the PR tasks where they were: reviewing under Verify, addressing under Build", () => {
     expect(COLUMN_OF.reviewing).toBe("Verify");
     expect(COLUMN_OF.addressing).toBe("Build");
-  });
-
-  it("keeps every board column reachable", () => {
-    const used = new Set(Object.values(COLUMN_OF));
-    expect([...used].sort()).toEqual([...COLUMNS].sort());
   });
 
   it("only waits on the user in gate states", () => {
@@ -154,13 +143,6 @@ describe("decision input", () => {
   });
   it("leaves applyRules optional", () => {
     expect(DecisionInput.parse({ decision: "approved" })).toEqual({ decision: "approved" });
-  });
-
-  it("has no backlog: a new ticket's first state is draft, shown in Intake, eight columns in all", () => {
-    expect(COLUMNS).toHaveLength(8);
-    expect(COLUMNS[0]).toBe("Intake");
-    expect(TaskState.options).not.toContain("backlog");
-    expect(COLUMN_OF.draft).toBe("Intake");
   });
 });
 

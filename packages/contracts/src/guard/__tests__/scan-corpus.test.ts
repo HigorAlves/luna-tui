@@ -121,11 +121,13 @@ describe("the benign corpus", () => {
     expect(all.length).toBeGreaterThanOrEqual(60);
   });
 
-  it.each(all)("is clean: %s", (_name, call) => {
-    const result = scanCall(call, CTX);
-    // A finding below medium (a call to a registry) is kept for the record; the verdict stays clean.
-    expect(result.verdict, JSON.stringify(result.findings)).toBe("clean");
-    expect(result.findings.filter((f) => f.severity !== "low"), JSON.stringify(result.findings)).toEqual([]);
+  it("is clean: every call of the corpus", () => {
+    for (const [name, call] of all) {
+      const result = scanCall(call, CTX);
+      // A finding below medium (a call to a registry) is kept for the record; the verdict stays clean.
+      expect(result.verdict, `${name}: ${JSON.stringify(result.findings)}`).toBe("clean");
+      expect(result.findings.filter((f) => f.severity !== "low"), `${name}: ${JSON.stringify(result.findings)}`).toEqual([]);
+    }
   });
 
   it("is clean at the medium bar too", () => {

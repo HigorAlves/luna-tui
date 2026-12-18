@@ -16,9 +16,11 @@ function keywords(node: unknown, found = new Set<string>()): Set<string> {
 }
 
 describe("answerJsonSchema", () => {
-  it.each(Object.values(PACKS).map((pack) => [pack.id, pack] as const))("%s: names no keyword the Claude CLI rejects", (_id, pack) => {
-    const found = keywords(answerJsonSchema(pack));
-    for (const word of REJECTED) expect(found.has(word), word).toBe(false);
+  it("names no keyword the Claude CLI rejects, for every pack", () => {
+    for (const pack of Object.values(PACKS)) {
+      const found = keywords(answerJsonSchema(pack));
+      for (const word of REJECTED) expect(found.has(word), `${pack.id}: ${word}`).toBe(false);
+    }
   });
 
   it("keeps a tuple as a bounded array in the setup answer", () => {

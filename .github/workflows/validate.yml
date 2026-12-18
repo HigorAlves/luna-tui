@@ -49,16 +49,20 @@ jobs:
         run: pnpm turbo run build --filter='!site'
       # Includes the factory conformance test (every answer a pack may give must ingest) and the evals' replay grading.
       # The site's tests run in the site job: its jsdom suites time out when they share a runner with the database suites.
+      # With coverage: a package fails under its floor of line coverage (config/vitest-config/base.ts: 90%; a package below it names its own).
       - name: Unit tests
-        run: pnpm turbo run test --filter='!site' --concurrency=2
+        run: pnpm turbo run test --filter='!site' --concurrency=2 -- --coverage
+      - name: Coverage of each package
+        if: always()
+        run: node scripts/ci/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
       # The layer rules (.dependency-cruiser.cjs), then the rules' own test.
       - name: Boundaries
         run: pnpm boundaries
       - name: Boundaries fixture
         run: pnpm boundaries:fixture
-      # make setup's scripts: shellcheck, the .env and credential writes on temp files, and the Makefile's UI.
+      # make setup's scripts: shellcheck, the .env and credential writes on temp files, make update on a temp clone, the Makefile's UI and pnpm start.
       - name: Setup scripts
-        run: shellcheck -x -P SCRIPTDIR scripts/setup/*.sh scripts/setup/helpers/*.sh && bash scripts/setup/lib.test.sh && bash scripts/setup/make-ui.test.sh
+        run: shellcheck -x -P SCRIPTDIR scripts/setup/*.sh scripts/setup/helpers/*.sh && bash scripts/setup/lib.test.sh && bash scripts/setup/update.test.sh && bash scripts/setup/make-ui.test.sh && bash scripts/start.test.sh
       # Every golden fixture ticket must be red with its seed and green with its reference
       # patch; a fixture that drifts would grade real agent runs against a broken bar.
       - name: Golden fixtures self-validate

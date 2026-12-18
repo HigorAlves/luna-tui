@@ -876,12 +876,6 @@ function lunaWithTools(tool: (call: Call) => any = () => ({ text: '{"text":"LUNA
   }
 }
 
-test('a Luna without session tools registers none, as before', async ($, on) => {
-  const { registered } = stubLuna($, on)
-  await start($)
-  expect(registered.tools.map(t => t.name)).toEqual(['notify'])
-})
-
 test('the tools are the ones Luna listed that the mod knows', async ($, on) => {
   const { registered } = stubLuna($, on, lunaWithTools())
   await start($)

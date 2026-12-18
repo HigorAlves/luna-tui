@@ -22,7 +22,11 @@ const world = () => {
   return out;
 };
 
-describe("proposeWeights", () => {
+// The search over the weights takes about 4 s of CPU a call: the tests that read the same proposal share one call, and the 5 s default limit is too near.
+let shared: ReturnType<typeof proposeWeights> | undefined;
+const proposed = () => (shared ??= proposeWeights(world()));
+
+describe("proposeWeights", { timeout: 30_000 }, () => {
   it("says too few under thirty files, or under ten where the person changed the level", () => {
     expect(proposeWeights(world().slice(0, 10)).proposal).toBeNull();
     const same = world().map((f) => ({ ...f, personLevel: f.machineLevel! }));
@@ -37,7 +41,7 @@ describe("proposeWeights", () => {
   });
 
   it("finds weights and bands that agree with the person more often than today's, and counts the cards it would change", () => {
-    const out = proposeWeights(world());
+    const out = proposed();
     expect(out.proposal).not.toBeNull();
     expect(out.today.agreement).toBeLessThan(out.proposal!.agreement);
     expect(out.proposal!.weights.who).toBeGreaterThanOrEqual(0);
@@ -57,7 +61,7 @@ describe("proposeWeights", () => {
   });
 
   it("prints luna.yaml lines marked proposed, not applied, and no card text", () => {
-    const text = renderWeights(proposeWeights(world())).join("\n");
+    const text = renderWeights(proposed()).join("\n");
     expect(text).toMatch(/scoring\.weights: \{ who: \d, what: \d, impact: \d, time: \d, demand: \d \}/);
     expect(text).toMatch(/scoring\.bands: \{ P0: \d+, P1: \d+, P2: \d+ \}/);
     expect(text).toContain("proposed, not applied");

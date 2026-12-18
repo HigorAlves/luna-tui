@@ -9,7 +9,7 @@ import LunaRuntime
 
 /// The session tools for a Claude Code session outside Luna: its socket is the user's alone, and no session speaks as another.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .tags(.process))
 struct OutsideToolsTests {
     private let rig = SessionToolRig()
     private final class Alive { var dead: Set<pid_t> = [] }

@@ -11,7 +11,7 @@ import LunaCore
 /// dark, from the machine's real answers over the demo database (`Packages/LunaMachine/Tests/LunaMachineTests/Fixtures/task-view`).
 /// Opt-in: `TEST_RUNNER_LUNA_SNAPSHOT_DIR=/some/dir xcodebuild test -only-testing:LunaTests/TaskSnapshot`.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LUNA_SNAPSHOT_DIR"] != nil), .tags(.snapshot))
 struct TaskSnapshot {
     private static let fixtures = LunaSources.appRoot
         .appending(path: "Packages/LunaMachine/Tests/LunaMachineTests/Fixtures/task-view")

@@ -8,7 +8,7 @@ import LunaDesign
 
 /// Git's rules while the Luna machine reads GitHub: agents at work, All repos, clones, F and Refresh.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.serial))
 struct GitMachineRulesTests {
     private typealias T = GitInboxTests
 
@@ -48,11 +48,17 @@ struct GitMachineRulesTests {
         #expect(GitInbox.blocker(T.pull(waiting, asked: true), .review) != nil)
     }
 
-    @Test func aRowsTagSaysReviewReadyOnlyAtTheReviewsGate() {
-        let tag = { (state: String) in GitPullRow.jobTag(.init(id: "t", state: state, action: .review)) }
-        #expect(tag("awaiting_ship") == "Review ready")
-        #expect(tag("escalated") == "Waits for you" && tag("paused_rate_limit") == "Waits for you")
-        #expect(tag("reviewing") == "Reviewing")
+    @Test func aRowsTagSaysWhatTheMachinesTaskDoesWatchesOrWaitsFor() {
+        let rows: [(state: String, action: GitAction, tag: String)] = [
+            ("awaiting_ship", .review, "Review ready"),
+            ("escalated", .review, "Waits for you"), ("paused_rate_limit", .review, "Waits for you"),
+            ("reviewing", .review, "Reviewing"),
+            ("ci_watch", .fixCI, "Fixing CI"), ("pr_watch", .fixCI, "Watching"),
+            ("escalated", .answerThreads, "Waits for you"),
+        ]
+        for row in rows {
+            #expect(GitPullRow.jobTag(.init(id: "t", state: row.state, action: row.action)) == row.tag, "\(row.state) \(row.action)")
+        }
     }
 
     @Test func allReposFindsItsRowsHidesWhatWasMergedAndFallsBackWhenItsListIsGone() async {

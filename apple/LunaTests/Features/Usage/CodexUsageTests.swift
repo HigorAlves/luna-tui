@@ -83,9 +83,12 @@ struct CodexUsageTests {
         #expect(UsageTracker.rate(forModel: "gpt-6-luna") != UsageTracker.fallbackRate)
         #expect(UsageTool(model: "claude-opus-5-5") == .claude)
         #expect(UsageTool(model: "gpt-6-luna") == .codex)
-        let day = UsageDay(date: UsageTracker.dayString(from: Date()),
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let today = Date(timeIntervalSince1970: 1_800_000_000)
+        let day = UsageDay(date: UsageTracker.dayString(from: today, calendar: utc),
                            byModel: ["claude-opus-5": TokenCounts(input: 10), "gpt-5": TokenCounts(input: 30)])
-        let tools = UsageInsights(days: [day], range: .week).tools
+        let tools = UsageInsights(days: [day], range: .week, today: today, calendar: utc).tools
         #expect(tools.map(\.tool) == [.codex, .claude], "by tokens")
         #expect(tools.first?.tokens == 30)
     }

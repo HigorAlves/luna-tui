@@ -10,7 +10,7 @@ import LunaDesign
 /// heard while a field has the cursor (`BoardView.isTyping`), and a surface
 /// on screen that hears, opens its overlays and lets go.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct SurfaceKeysTests {
 
     // MARK: A press

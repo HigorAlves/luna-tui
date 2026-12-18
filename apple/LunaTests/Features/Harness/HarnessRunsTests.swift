@@ -12,6 +12,7 @@ import LunaRuntime
 /// the menus' rows; Apple Intelligence on the same Start path; the gate's
 /// question. No process, no Keychain, no network.
 @MainActor
+@Suite(.tags(.serial))
 struct HarnessRunsTests {
     /// What a shell may have exported before Luna started.
     private let parent = ["HOME": "/Users/me", "ANTHROPIC_API_KEY": "sk-ant-shell", "ANTHROPIC_AUTH_TOKEN": "bearer-shell",
@@ -115,7 +116,7 @@ struct HarnessRunsTests {
         #expect(fake.billing == .apiKey(.claude) && store.sessions.first { $0.id == api }?.harness == .claudeCodeAPI)
         fake.feed.yield(.limited(resetsAt: nil))
         fake.feed.yield(.turnEnded(TurnSummary(costUSD: 0.42)))
-        try await Task.sleep(for: .milliseconds(60))
+        await eventually("the key's turn is counted") { spent.count == 1 }
         #expect(spent.count == 1 && spent[0].0 == .claude && spent[0].1 == 0.42)
         #expect(limits.isEmpty && lifted.isEmpty, "a key's limits are the API's, not the plan's")
 
@@ -128,7 +129,7 @@ struct HarnessRunsTests {
         #expect(subFake.billing == .subscription)
         subFake.feed.yield(.limited(resetsAt: now))
         subFake.feed.yield(.turnEnded(TurnSummary(costUSD: 1)))
-        try await Task.sleep(for: .milliseconds(60))
+        await eventually("the subscription's turn is lifted") { limits == [.codex] && lifted == [.codex] }
         #expect(spent.count == 1 && limits == [.codex] && lifted == [.codex])
     }
 
@@ -246,14 +247,12 @@ struct HarnessRunsTests {
         let sessions: AgentSessionStore
         let fake: FakeTransport
         let runs: RunController
-        let luna: LunaStore
         let project: BoardProject
         let box: Box
         var kinds: () -> [AgentKind]
     }
 
     private func rig(_ c: HarnessChoices) -> Rig {
-        let luna = try! LunaStore(mode: .local(.testHost), inMemory: true)
         let store = BoardStore(folders: ProjectFolders(defaults: nil))
         let fake = FakeTransport()
         final class Kinds { var all: [AgentKind] = [] }
@@ -264,24 +263,22 @@ struct HarnessRunsTests {
         let runs = RunController(store: { store }, sessions: sessions, catalog: HarnessCatalog(pluginsFile: URL(fileURLWithPath: "/nonexistent")),
                                  device: "mac-1", harness: { box.choices })
         let project = store.addProject(named: "luna-notch", folder: URL(fileURLWithPath: "/Users/me/Developer/luna-notch"))
-        return Rig(store: store, sessions: sessions, fake: fake, runs: runs, luna: luna, project: project, box: box, kinds: { kinds.all })
+        return Rig(store: store, sessions: sessions, fake: fake, runs: runs, project: project, box: box, kinds: { kinds.all })
     }
-
-    private func settle() async { try? await Task.sleep(for: .milliseconds(80)) }
 
     @Test func startOnARestingKeySaysWhyOnTheTicketAndOffersTheFallback() async {
         let r = rig(choices(keys: [.codex], spent: [.codex: 40]))
         let t = r.store.addTask(title: "T", column: BoardStage.plan.rawValue, project: r.project.id)
         r.store.edit(t.id) { $0.engine = .codexAPI }
         r.store.letASessionWork(t.id); r.runs.startHere(t.id)
-        await settle()
+        await eventually("the refusal is said") { r.runs.lastError != nil }
         #expect(r.runs.lastError?.message.hasPrefix("Codex · API is resting until Dec 1 ($40 of $40)") == true)
         #expect(r.runs.lastError?.offer == .codex)
         #expect(r.store.task(t.id)?.comments.last?.body.hasPrefix("Did not start: Codex · API is resting until Dec 1 ($40 of $40)") == true)
         #expect(r.fake.starts == 0 && r.store.task(t.id)?.runs.isEmpty == true)
         // The user's click on the offer runs it there, on the subscription.
         r.store.letASessionWork(t.id); r.runs.startHere(t.id, on: .codex)
-        await settle()
+        await eventually("the run starts on the fallback") { r.store.task(t.id)?.runs.last != nil }
         #expect(r.store.task(t.id)?.runs.last?.engine == .codex && r.fake.billing == .subscription && r.kinds() == [.codex])
     }
 
@@ -289,7 +286,7 @@ struct HarnessRunsTests {
         let r = rig(choices(signIn: [.claude: .signedOut, .codex: .signedIn(plan: "ChatGPT")]) { $0.fallback = .codex })
         let t = r.store.addTask(title: "T", column: BoardStage.plan.rawValue, project: r.project.id)
         r.store.letASessionWork(t.id); r.runs.startHere(t.id)
-        await settle()
+        await eventually("the run starts on the fallback") { r.store.task(t.id)?.runs.last != nil }
         let ticket = r.store.task(t.id)
         #expect(ticket?.runs.last?.engine == .codex && ticket?.runs.last?.kind == .codex && r.kinds() == [.codex])
         #expect(ticket?.comments.contains { $0.body == "Switched to Codex: Claude Code is signed out" && $0.runId == ticket?.runs.last?.id } == true)
@@ -312,12 +309,14 @@ struct HarnessRunsTests {
         let t = r.store.addTask(title: "T", column: BoardStage.plan.rawValue, project: r.project.id)
         r.store.edit(t.id) { $0.engine = .claudeCodeAPI }
         _ = try await r.runs.launch(t.id)
+        var spent = 0
+        r.sessions.onKeySpend = { _, _ in spent += 1 }
         r.fake.feed.yield(.turnEnded(TurnSummary(costUSD: 0.1)))
-        await settle()
+        await eventually("the turn's spend is counted") { spent == 1 }
         let sent = r.fake.sent.count
         r.box.choices = choices(keys: [.claude], spent: [.claude: 40])
         r.runs.reply(to: t.id, "Go on.", send: true)
-        await settle()
+        await eventually("the refusal lands on the ticket") { r.store.task(t.id)?.comments.last?.body.hasPrefix("Not sent:") == true }
         #expect(r.fake.sent.count == sent, "never a turn on a resting key")
         #expect(r.store.task(t.id)?.comments.last?.body.hasPrefix("Not sent: Claude Code · API is resting until Dec 1 ($40 of $40)") == true)
     }
@@ -335,7 +334,7 @@ struct HarnessRunsTests {
         #expect(r.fake.sent.count == 1 && r.fake.sent[0].hasPrefix("Summarize"), "Start's prompt, as any run's")
         #expect(r.store.task(t.id)?.runs.last?.engine == .apple && r.store.task(t.id)?.runs.last?.kind == .apple)
         r.fake.feed.yield(.turnEnded(TurnSummary(costUSD: 0.5)))
-        await settle()
+        await eventually("the turn ends") { r.sessions.sessions.first { $0.id == id }?.status == .idle }
         #expect(spent.isEmpty, "its turns cost nothing and go on no key's month")
     }
 
@@ -346,10 +345,10 @@ struct HarnessRunsTests {
                                           anyway: .apple, offer: .claudeCode)
         r.runs.gate = HarnessStartGate { $0.choice == .claudeCode ? .ask(q) : .allow }
         r.store.letASessionWork(t.id); r.runs.startHere(t.id)
-        await settle()
+        await eventually("the gate asks") { r.runs.gateQuestion != nil }
         #expect(r.runs.gateQuestion?.task == t.id && r.runs.gateQuestion?.question == q && r.fake.starts == 0)
         r.store.letASessionWork(t.id); r.runs.startHere(t.id, on: .claudeCode, confirmed: true)
-        await settle()
+        await eventually("the answer starts it") { r.fake.starts == 1 }
         #expect(r.store.task(t.id)?.runs.count == 1 && r.fake.starts == 1)
     }
 

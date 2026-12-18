@@ -40,16 +40,6 @@ const atPlanGate = async (level: "low" | "high") => {
 };
 
 describe("POST /tasks/:id/decision with an approver", () => {
-  it("approves a plan of any other risk at once and keeps who approved", async () => {
-    const id = await atPlanGate("low");
-    const approved = await decide(id, { decision: "approved", approver: "ana" });
-    expect(approved).toMatchObject({ status: 200, body: { state: "awaiting_ship" } });
-    const gate = (await pipeline.approvals(id)).find((a) => a.kind === "awaiting_approval");
-    expect(gate).toMatchObject({ decision: "approved", response: { approver: "ana" } });
-    const bare = await atPlanGate("low");
-    expect((await decide(bare, { decision: "approved" })).status).toBe(200);
-  });
-
   it("keeps a High-risk gate open after the first name, showing 1 of 2, and closes it on a second, distinct name", async () => {
     const id = await atPlanGate("high");
     const first = await decide(id, { decision: "approved", approver: "ana" });
@@ -124,6 +114,12 @@ describe("POST /tasks/:id/decision at a split gate", () => {
     expect(first).toMatchObject({ decision: "approved", reason: "one change", response: { keepWhole: true } });
   });
 
+  it("refuses a `design` answer that is not off, a keepWhole that is not a boolean and an approval that is not a string (400)", async () => {
+    expect((await decide(await atPlanGate("low"), { decision: "approved", design: "on" })).status, "design: on").toBe(400);
+    expect((await decide(await atSplit("split"), { decision: "approved", keepWhole: "yes" })).status, "keepWhole: yes").toBe(400);
+    expect((await decide(await atPlanGate("low"), { decision: "approved", approval: 7 })).status, "approval: 7").toBe(400);
+  });
+
   it("accepts `design: off`, and the pipeline drops it at a gate that is not a design_budget escalation (RFC 0013, D10)", async () => {
     const id = await atPlanGate("low");
     expect((await decide(id, { decision: "approved", design: "off" })).status).toBe(200);
@@ -132,23 +128,10 @@ describe("POST /tasks/:id/decision at a split gate", () => {
     expect(gate.response ?? {}).not.toHaveProperty("design");
   });
 
-  it("refuses a `design` answer that is not off", async () => {
-    expect((await decide(await atPlanGate("low"), { decision: "approved", design: "on" })).status).toBe(400);
-  });
-
-  it("refuses a keepWhole that is not a boolean", async () => {
-    expect((await decide(await atSplit("split"), { decision: "approved", keepWhole: "yes" })).status).toBe(400);
-  });
 });
 
 describe("POST /tasks/:id/decision that names the gate it answers", () => {
   const open = async (id: string) => (await pipeline.approvals(id)).find((a) => a.decision === null)!;
-
-  it("goes through when the named gate is the card's open one", async () => {
-    const id = await atPlanGate("low");
-    const gate = await open(id);
-    expect(await decide(id, { decision: "approved", approval: gate.id })).toMatchObject({ status: 200, body: { state: "awaiting_ship" } });
-  });
 
   it("answers 409 stale_gate and changes nothing when the named gate is not the open one", async () => {
     const id = await atPlanGate("low");
@@ -165,12 +148,4 @@ describe("POST /tasks/:id/decision that names the gate it answers", () => {
     expect((await open(id)).id).toBe(now.id);
   });
 
-  it("behaves exactly as before when no gate is named", async () => {
-    const id = await atPlanGate("low");
-    expect((await decide(id, { decision: "approved" })).status).toBe(200);
-  });
-
-  it("refuses an approval that is not a string", async () => {
-    expect((await decide(await atPlanGate("low"), { decision: "approved", approval: 7 })).status).toBe(400);
-  });
 });

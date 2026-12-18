@@ -95,15 +95,6 @@ describe("pruneOldRuns", () => {
     expect(result).toEqual({ events: 0, stageRuns: 0 });
   });
 
-  it("is a no-op when retentionDays is 0", async () => {
-    const old = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
-    await seedClosedTask(old);
-
-    const result = await pruneOldRuns(db, 0);
-
-    expect(result).toEqual({ events: 0, stageRuns: 0 });
-  });
-
   describe("run folders", () => {
     async function runFolder(stateDir: string, taskId: string): Promise<string> {
       const [row] = await db.getRepository(StageRunEntity).findBy({ taskId });
@@ -149,11 +140,11 @@ describe("pruneOldRuns", () => {
       await expect(pruneOldRuns(db, 90, stateDir)).resolves.toEqual({ events: 1, stageRuns: 1 });
     });
 
-    it("removes nothing when retentionDays is 0", async () => {
+    it("is a no-op when retentionDays is 0: no row and no folder is removed", async () => {
       const stateDir = mkdtempSync(join(tmpdir(), "prune-"));
       const id = await seedClosedTask(new Date(Date.now() - 365 * 24 * 60 * 60 * 1000));
       const dir = await runFolder(stateDir, id);
-      await pruneOldRuns(db, 0, stateDir);
+      expect(await pruneOldRuns(db, 0, stateDir)).toEqual({ events: 0, stageRuns: 0 });
       expect(existsSync(dir)).toBe(true);
     });
   });

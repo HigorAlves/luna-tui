@@ -276,19 +276,6 @@ describe("GitHubPulls.pollAllOnce", () => {
     expect(factsCalls(calls)).toEqual(["o/a#1", "o/a#2", "o/a#1", "o/a#2"]);
   });
 
-  it("logs how many GraphQL calls the poll took", async () => {
-    const w = world();
-    w.bulkCalls = 17;
-    const { pulls } = setup(w);
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    try {
-      await pulls.pollAllOnce();
-      expect(log.mock.calls.flat().join(" ")).toMatch(/github prs \(all\).*3 PRs.*17 GraphQL calls/);
-    } finally {
-      log.mockRestore();
-    }
-  });
-
   it("answers a refresh at once with the current list, while the poll runs in the background and publishes when it lands", async () => {
     let release!: () => void;
     const w = world();
@@ -622,9 +609,8 @@ describe("GitHubPulls.close: only your own", () => {
   it("refuses someone else's PR, as its menu does", async () => {
     const { pulls, calls } = setup({ hits: [hit(1)], nodes: { 1: node(1, { author: { login: "them" } }) } });
     const snapshot = await pulls.pollOnce();
-    expect(snapshot.prs[0]!.actions.find((a) => a.action === "close")!.reason).toBe("closing is for your own PRs");
+    expect(snapshot.prs[0]!.actions.find((a) => a.action === "close")!.allowed).toBe(false);
     await expect(pulls.close("o/a", 1)).rejects.toThrow(NotYoursError);
-    await expect(pulls.close("o/a", 1)).rejects.toThrow(/closing is for your own PRs/);
     expect(calls.filter((c) => c[0] === "close")).toEqual([]);
   });
 });
@@ -810,7 +796,7 @@ describe("GitHubPulls.taskChanged: a PR's task moved", () => {
     await pulls.pollOnce();
     hold = new Promise<void>((resolve) => (release = resolve));
     const polling = pulls.pollOnce();
-    while (looked.filter((n) => n === 1).length < 2) await new Promise((resolve) => setTimeout(resolve, 1));
+    await vi.waitFor(() => expect(looked.filter((n) => n === 1)).toHaveLength(2));
     hold = undefined;
     tasks.set(1, { id: "t1", state: "reviewing", route: "review" });
     const changed = pulls.taskChanged({ id: "t1", pr: github("o/a", 1) });

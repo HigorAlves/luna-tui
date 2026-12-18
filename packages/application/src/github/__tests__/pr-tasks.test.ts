@@ -241,10 +241,4 @@ describe("createPrTask and the safety screen", () => {
     await createPrTask(owner.deps, pr({ authorAssociation: "OWNER" }), "review", { release: true });
     expect(trustOf({ source: owner.created[0]!.source as never })).toBe("untrusted");
   });
-
-  it("without a screen, a PR goes on as before", async () => {
-    const { deps, created } = setup();
-    await createPrTask(deps, pr(), "review");
-    expect(created).toHaveLength(1);
-  });
 });

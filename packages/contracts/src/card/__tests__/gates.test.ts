@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { FACTORY_DEFAULTS, CONSUMED_FROM, factoryConfigOf } from "../../config/config-v22.ts";
-import { GateAuto, GateFault, GateHoldInput, GatePayload } from "../gates.ts";
+import { factoryConfigOf } from "../../config/config-v22.ts";
+import { GateAuto, GateHoldInput, GatePayload } from "../gates.ts";
 import { LunaConfig, StageInput } from "../../stage/stage.ts";
 
 describe("the gate payload", () => {
@@ -9,7 +9,6 @@ describe("the gate payload", () => {
     const parsed = GatePayload.parse({ reason: "the install failed twice", options: ["run the install again"], fault: "environment", failing: "fetch failed", tried: ["installed twice, 30 s apart"] });
     expect(parsed).toMatchObject({ fault: "environment", options: ["run the install again"] });
     expect(GatePayload.safeParse({ fault: "nobody" }).success).toBe(false);
-    expect(GateFault.options).toEqual(["change", "base", "environment", "harness", "unknown"]);
   });
 
   it("says when the machine will answer by itself, which answer it is, and the ceiling", () => {
@@ -31,9 +30,7 @@ describe("the gate payload", () => {
 
 describe("gates.escalated in luna.yaml", () => {
   it("answers after 5 minutes, twice for one stop and ten times for a card, and 0 turns it off", () => {
-    expect(FACTORY_DEFAULTS.gates).toEqual({ escalated: { auto_after_minutes: 5, auto_max: 2, auto_card_max: 10 } });
     expect(factoryConfigOf({ gates: { escalated: { auto_after_minutes: 0 } } }).gates.escalated).toEqual({ auto_after_minutes: 0, auto_max: 2, auto_card_max: 10 });
-    for (const key of ["auto_after_minutes", "auto_max", "auto_card_max"]) expect(CONSUMED_FROM[`gates.escalated.${key}`], key).toBe(19);
   });
 
   it("refuses a negative wait, a fraction of an answer and a key it does not know", () => {

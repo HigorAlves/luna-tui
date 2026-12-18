@@ -7,13 +7,16 @@ import LunaDesign
 /// The window's one root: its panes hear by turns, a mode with no keys of the
 /// registry keeps its own, and no second root is in it.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct WindowKeyRootTests {
     @Observable @MainActor final class Shown {
         enum Mode: CaseIterable { case two, one, none }
         var mode = Mode.two
         var inspector = true
         var pressed: [String] = []
+        /// How far a test has moved the router's clock on, to let "just arrived" pass without waiting.
+        var passed: TimeInterval = 0
+        func pass() { passed += 1 }
     }
 
     /// The window as `AgentsView` lays it out: the sidebar, the mode, its inspector beside it, one root around all.
@@ -47,15 +50,16 @@ struct WindowKeyRootTests {
         var said: [String] = []
         let report = KeyRootClash.report, after = KeyRootClash.after
         KeyRootClash.report = { said.append($0) }
-        KeyRootClash.after = 0.2
+        KeyRootClash.after = 0
         defer { KeyRootClash.report = report; KeyRootClash.after = after }
         let shown = Shown(), a = KeyDeskTests.Demo(attached: false), b = KeyDeskTests.Demo(attached: false), router = KeyRouter()
         router.tabReachesButtons = { false }
+        router.now = { Date().addingTimeInterval(shown.passed) }
         let w = KeyWindow(Screen(shown: shown, a: a, b: b, router: router), width: 900, height: 500)
         await w.settle { a.desk.hears || b.desk.hears }
-        await w.rest(150)
+        await w.focused()
         await body(w, shown, a, b, router)
-        await w.rest(400)
+        await w.turn()
         #expect(said.isEmpty)
         w.close()
     }
@@ -96,8 +100,7 @@ struct WindowKeyRootTests {
             await w.click(x: 800, y: 250)
             await w.settle { b.desk.hears }
             shown.inspector = false
-            await w.settle { a.desk.hears }
-            await w.rest(150)
+            await w.settle { w.window.firstResponder is KeyCatcherView && a.desk.hears }
             await w.press("a")
             #expect(a.ran == ["start a"] && b.ran.isEmpty)
         }
@@ -105,16 +108,18 @@ struct WindowKeyRootTests {
 
     /// A mode whose keys aren't the registry's hears its own under the root, and the next hears again.
     @Test func everyModeHearsItsOwn() async {
-        await window { w, shown, a, _, _ in
+        await window { w, shown, a, _, router in
             shown.mode = .none
-            await w.rest(300)
+            await w.settle("(the yellow view has the keys)") { !(w.window.firstResponder is KeyCatcherView) }
             await w.press("z")
             #expect(shown.pressed == ["z"] && a.ran.isEmpty)
+            // The router takes the keys back from the window's own view once the window has been up half a second.
+            shown.pass()
             shown.mode = .one
             await w.settle { a.desk.hears }
-            await w.rest(200)
+            await w.focused()
             await w.press("a")
-            #expect(a.ran == ["start a"])
+            #expect(a.ran == ["start a"], "keys \(String(describing: w.window.firstResponder)), parked \(router.parked)")
             #expect(shown.pressed == ["z"])
         }
     }
@@ -125,7 +130,7 @@ struct WindowKeyRootTests {
         var said: [String] = []
         let report = KeyRootClash.report, after = KeyRootClash.after
         KeyRootClash.report = { said.append($0) }
-        KeyRootClash.after = 0.2
+        KeyRootClash.after = 0
         defer { KeyRootClash.report = report; KeyRootClash.after = after }
         let flags = FeatureFlags(defaults: nil, allOn: true)
         let nav = BoardNavigator(), router = KeyRouter()
@@ -134,10 +139,11 @@ struct WindowKeyRootTests {
         func roots(_ view: NSView) -> [KeyCatcherView] { ((view as? KeyCatcherView).map { [$0] } ?? []) + view.subviews.flatMap { roots($0) } }
         var seen: [AgentsView.Mode] = []
         func look(_ mode: AgentsView.Mode) async {
-            // Past the moment both modes are there, one giving way to the other.
-            await w.rest(700)
+            // One mode gives way to the other: wait until only the new one's root is there.
+            await w.settle("(\(mode) has one root)") { shown == mode && roots(w.host).count == 1 }
+            await w.rest(200)
             let found = roots(w.host)
-            #expect(shown == mode)
+            #expect(shown == mode, "\(String(describing: shown))")
             #expect(found.count == 1 && found.first?.router === router, "\(mode): \(found.count) roots")
             seen.append(mode)
         }
@@ -155,12 +161,15 @@ struct WindowKeyRootTests {
         #expect(router.front != nil, "Machine mode's surface hears")
         nav.show(task: UUID())
         await look(.board)
+        await w.settle("(the machine's surface has left)") { router.front == nil }
         #expect(router.front == nil, "the local board's letters are its own")
         #expect(said.isEmpty && Set(seen).count == 5, "\(said)")
         w.close()
     }
 
     /// The window has the one root, and no screen makes another: a surface is its own only where there is none.
+    /// Kept beside the run-time check above: that one reaches five of the window's six modes (the Inbox cannot be
+    /// brought up here), and this one reads every screen.
     @Test func theWindowHoldsTheOnlyRoot() throws {
         let roots = try LunaSources.all().flatMap { file in
             file.code.filter { $0.contains(".keyRoot(") && !$0.contains("func keyRoot") && !$0.contains("report(") }.map { _ in file.name }

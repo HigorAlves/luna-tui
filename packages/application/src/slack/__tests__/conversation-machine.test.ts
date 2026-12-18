@@ -34,9 +34,11 @@ describe("ConversationMachine.assess", () => {
     expect(out.triage.why).toContain("production_down");
     expect(out.classification).toMatchObject({ kind: "incident", by: "model", records: { assess: "rec-1" }, verdict: "ok" });
   });
-  it.each([["bug", "request"], ["request", "request"], ["question", "question"], ["fyi", "fyi"], ["chatter", "social"], ["compliance_request", "compliance_request"]])("maps the kind %s to the category %s", async (kind, category) => {
-    const out = await machine(async () => ({ answer: answer({ kind: { choice: kind, confidence: 0.95 }, production_down: { value: false, p: 0.05 } }) })).assess(row());
-    expect(out.triage.category).toBe(category);
+  it("maps each kind to its board category", async () => {
+    for (const [kind, category] of [["bug", "request"], ["request", "request"], ["question", "question"], ["fyi", "fyi"], ["chatter", "social"], ["compliance_request", "compliance_request"]] as const) {
+      const out = await machine(async () => ({ answer: answer({ kind: { choice: kind, confidence: 0.95 }, production_down: { value: false, p: 0.05 } }) })).assess(row());
+      expect(out.triage.category, `kind ${kind}`).toBe(category);
+    }
   });
   it("lists the guess and stops when the kind is unsure: verdict ask", async () => {
     const out = await machine(async () => ({ answer: answer({ kind: { choice: "bug", confidence: 0.4 } }) })).assess(row());

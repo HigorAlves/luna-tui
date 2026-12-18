@@ -11,7 +11,7 @@ import LunaDesign
 /// socket pair: one end is the mod's connection, the other is what HookServer
 /// writes its HTTP response to.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.process))
 struct HeldReplyTests {
 
     /// A connected pair: HookServer writes to `server`, the test reads `client`.
@@ -421,7 +421,7 @@ struct HeldReplyTests {
 
 /// Pieces of the routing that are not about held replies.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .tags(.ui))
 struct HookEventDetailTests {
 
     /// `Stop` carries the reply as `last_assistant_message`; there is no `message`.

@@ -9,22 +9,7 @@ import LunaDesign
 @MainActor
 @Suite
 struct IslandDraftsTests {
-
     // MARK: - A round trip between tabs
-
-    @Test func aChatDraftSurvivesLeavingTheTabAndComingBack() {
-        let drafts = IslandDrafts()
-        var mount = IslandMount(showing: .prompt)
-        drafts.chat = "what does this function ret"
-
-        mount.show(.inbox)
-        mount.settle()
-        #expect(!mount.views.contains(.prompt), "the chat is unmounted: nothing of its own state is left")
-
-        mount.show(.prompt)
-        #expect(mount.views.contains(.prompt))
-        #expect(drafts.chat == "what does this function ret")
-    }
 
     /// What `@` picked into a session's message stays with that session's draft.
     @Test func aSessionsMentionsSurviveLeavingTheTab() {
@@ -36,20 +21,6 @@ struct IslandDraftsTests {
         #expect(drafts.mentions(for: "s2").isEmpty, "another session's draft has its own")
         drafts.setMentions([], for: "s1")
         #expect(drafts.mentions(for: "s1").isEmpty)
-    }
-
-    /// Typed text bound to a view's own `$state` is lost with the view. Every
-    /// field under the island binds a draft instead.
-    @Test func noIslandFieldKeepsItsTextInTheViewsOwnState() throws {
-        let files = LunaSources.islandViews
-        #expect(files.count > 15)
-        for file in files {
-            let source = try String(contentsOf: file, encoding: .utf8)
-            for line in source.split(separator: "\n") where line.contains("text: $") {
-                #expect(line.contains("text: $drafts."), "\(file.lastPathComponent): \(line.trimmingCharacters(in: .whitespaces))")
-            }
-            #expect(!source.contains("@State private var typed"), "\(file.lastPathComponent)")
-        }
     }
 
     // MARK: - Mail
@@ -148,11 +119,5 @@ struct IslandDraftsTests {
         #expect(drafts.picks(for: "q#1").isEmpty, "the next question starts with nothing ticked")
         drafts.togglePick("Now", for: "q#1")
         #expect(drafts.picks(for: "q#0").isEmpty, "only one question waits at a time")
-    }
-
-    private var repoRoot: String {
-        // LunaTests/Models/IslandDraftsTests.swift -> apple/, the Xcode project root
-        LunaSources.appRoot
-            .path
     }
 }

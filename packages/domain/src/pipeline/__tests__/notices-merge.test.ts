@@ -28,6 +28,13 @@ describe("what a merged duplicate's reporter may be told: it fails closed", () =
     expect(canSeeKept(card("/r/a", jira("OPS-1")), card("/r/a", jira("PAY-9")))).toBe(false);
     expect(canSeeKept(card("/r/a", gh("o/a")), card("/r/a", jira("PAY-9")))).toBe(false);
   });
+  it("is the same channel of the same workspace", () => {
+    const slackIn = (channel: string, workspace?: string) => ({ kind: "slack", channel, ts: "1", permalink: "", ...(workspace ? { workspace } : {}) });
+    const cardOf = (source: unknown) => ({ repoPath: "/r", sources: [source as never] });
+    expect(canSeeKept(cardOf(slackIn("C1", "T1")), cardOf(slackIn("C1", "T1")))).toBe(true);
+    expect(canSeeKept(cardOf(slackIn("C1", "T2")), cardOf(slackIn("C1", "T1")))).toBe(false);
+    expect(canSeeKept(cardOf(slackIn("C1", "T1")), cardOf(slackIn("C1")))).toBe(false);
+  });
   it("names the card by its short id only, and links it only when a link is given", () => {
     const id = "11111111-2222-3333-4444-555555555555";
     expect(mergedNotice(id, null)).toContain("11111111");
@@ -57,6 +64,7 @@ describe("the notice a cancelled draft's source hears", () => {
     expect(archivedNotice("no_setup")).toBe("Archived: nobody set the repository up in time.");
     expect(archivedNotice("no_answer")).toBe("Archived: nobody answered the questions in time.");
     expect(archivedNotice("rejected")).toBe("Archived: rejected.");
+    expect(archivedNotice("duplicate")).toBe("Archived: duplicate.");
     expect(archivedNotice(undefined)).toBe("Archived: no reason given.");
   });
 });

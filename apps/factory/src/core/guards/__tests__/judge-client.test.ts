@@ -90,7 +90,7 @@ describe("guardJudgeClient", () => {
 
   it.each([["not json"], [JSON.stringify({ verdict: "maybe", reason: "x" })], [JSON.stringify({ verdict: "allow" })], [JSON.stringify([1])], [JSON.stringify({ verdict: "allow", reason: "x".repeat(400) })]])("counts garbage as silence: %s", async (body) => {
     const stop = machine(body);
-    const client = guardJudgeClient({ checksDir: checks, answersDir: answers, pollMs: 5, waitMs: 200 })!;
+    const client = guardJudgeClient({ checksDir: checks, answersDir: answers, pollMs: 5, waitMs: 60 })!;
     expect(await client.ask(REQUEST)).toBe("timeout");
     stop();
   });

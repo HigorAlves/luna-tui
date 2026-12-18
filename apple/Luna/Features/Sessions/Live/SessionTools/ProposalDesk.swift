@@ -45,8 +45,9 @@ final class ProposalDesk {
          working: @escaping @MainActor (UUID) -> Bool = ProposalDesk.isWorking,
          current: @escaping @MainActor (ProposalContent, UUID) -> ProposalContent? = { SessionToolDesk.shared.current($0, session: $1) },
          say: @escaping @MainActor (String) -> Void = ProposalDesk.say,
-         turn: @escaping @MainActor (UUID) -> Int? = ProposalDesk.turn, now: @escaping () -> Date = Date.init, name: @escaping @MainActor (String?, Int?, String) -> String = ProposalDesk.ticketName) {
-        held = HeldAsk(holdFor: holdFor)
+         turn: @escaping @MainActor (UUID) -> Int? = ProposalDesk.turn, now: @escaping () -> Date = Date.init, name: @escaping @MainActor (String?, Int?, String) -> String = ProposalDesk.ticketName,
+         sleep: (@MainActor (Duration) async -> Void)? = nil) {
+        held = HeldAsk(holdFor: holdFor, sleep: sleep)
         self.isOn = isOn
         self.port = port
         self.tell = tell
