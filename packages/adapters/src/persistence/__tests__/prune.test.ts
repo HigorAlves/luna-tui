@@ -155,7 +155,7 @@ describe("prunePackRuns", () => {
     await db.query("delete from pack_runs");
     const insert = (daysAgo: number) =>
       db.query(
-        "insert into pack_runs (pack, engine, model, ok, turns, duration_ms, started_at, ended_at) values ('chat_triage', 'claude:haiku', 'm', true, 1, 10, now() - make_interval(days => $1), now() - make_interval(days => $1))",
+        "insert into pack_runs (pack, engine, model, ok, turns, duration_ms, started_at, ended_at) values ('worth_learning', 'claude:haiku', 'm', true, 1, 10, now() - make_interval(days => $1), now() - make_interval(days => $1))",
         [daysAgo],
       );
     await insert(91);

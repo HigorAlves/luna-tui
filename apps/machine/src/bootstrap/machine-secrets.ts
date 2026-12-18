@@ -1,6 +1,6 @@
 // The machine's own credential values, by the variable that carries each: what a stored decision context, a truth file and a trace redact besides the token
-// shapes they always match. A pack call has no run secrets of its own; these are the ones the machine itself holds: its tokens (GitHub, API, Slack bot, user and
-// app, Jira, the trace key), the provider keys, the Claude subscription token, the Codex login, and the database password inside DATABASE_URL. A repository's
+// shapes they always match. A pack call has no run secrets of its own; these are the ones the machine itself holds: its tokens (GitHub, API, Jira,
+// the trace key), the provider keys, the Claude subscription token, the Codex login, and the database password inside DATABASE_URL. A repository's
 // own deploy and check secrets pass through the run's own redactor, not this one. A value is never printed here. Reads two small files at most. Pure otherwise.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -15,7 +15,7 @@ const CLAUDE_FILES = [["CLAUDE_OAUTH_TOKEN_FILE", "claude-oauth-token"], ["ANTHR
 /** A value shorter than this is not a secret worth hunting for: redacting it would mangle ordinary text. */
 const MIN_LENGTH = 8;
 
-type Source = Pick<Config, "githubToken" | "apiToken" | "slack" | "jira" | "traces"> & Partial<Pick<Config, "slackInbox" | "databaseUrl" | "stateDir">>;
+type Source = Pick<Config, "githubToken" | "apiToken" | "jira" | "traces"> & Partial<Pick<Config, "databaseUrl" | "stateDir">>;
 
 const readText = (path: string): string | null => {
   try {
@@ -57,9 +57,6 @@ export function machineSecrets(config: Source, env: NodeJS.ProcessEnv, home: str
   const found: Record<string, string | null | undefined> = {
     GITHUB_TOKEN: config.githubToken,
     MACHINE_API_TOKEN: config.apiToken,
-    MACHINE_SLACK_TOKEN: config.slack?.token,
-    MACHINE_SLACK_USER_TOKEN: config.slackInbox?.userToken,
-    MACHINE_SLACK_APP_TOKEN: config.slackInbox?.appToken,
     MACHINE_JIRA_TOKEN: config.jira?.token,
     LMNR_PROJECT_API_KEY: config.traces.mode === "off" ? null : config.traces.laminar.projectApiKey,
     DATABASE_PASSWORD: passwordOf(config.databaseUrl ?? env.DATABASE_URL),

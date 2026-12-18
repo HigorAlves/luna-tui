@@ -5,7 +5,6 @@ import { EntitySchema } from "typeorm";
 
 import type { ApprovalRow, ArtifactRow, EventRow, StageRunRow, TaskRow } from "@hardness/domain/tasks";
 import type { PackRunEntityRow } from "./agents/pack-run-store.ts";
-import type { SlackItemEntityRow, SlackTriageRunEntityRow, SlackWatchEntityRow } from "./slack/slack-store.ts";
 
 const taskRelation = {
   type: "many-to-one",
@@ -153,82 +152,6 @@ export const ArtifactEntity = new EntitySchema<ArtifactRow & { task?: TaskRow; s
   indices: [{ columns: ["taskId"] }],
 });
 
-export const SlackItemEntity = new EntitySchema<SlackItemEntityRow>({
-  name: "SlackItem",
-  tableName: "slack_items",
-  columns: {
-    id: { type: "text", primary: true },
-    workspace: { type: "text", default: "" },
-    kind: { type: "text" },
-    channel: { type: "jsonb" },
-    author: { type: "jsonb" },
-    text: { type: "text", default: "" },
-    threadTs: { name: "thread_ts", type: "text", nullable: true },
-    context: { type: "jsonb", default: () => "'[]'::jsonb" },
-    permalink: { type: "text", default: "" },
-    ts: { type: "timestamptz" },
-    slackTs: { name: "slack_ts", type: "text" },
-    matched: { type: "jsonb", default: () => "'[]'::jsonb" },
-    count: { type: "integer", default: 1 },
-    replies: { type: "integer", default: 0 },
-    youReplied: { name: "you_replied", type: "boolean", default: false },
-    seenAt: { name: "seen_at", type: "timestamptz", nullable: true },
-    doneAt: { name: "done_at", type: "timestamptz", nullable: true },
-    snoozedUntil: { name: "snoozed_until", type: "timestamptz", nullable: true },
-    reopenedAt: { name: "reopened_at", type: "timestamptz", nullable: true },
-    repliedAt: { name: "replied_at", type: "timestamptz", nullable: true },
-    arrivedAt: { name: "arrived_at", type: "timestamptz" },
-    triage: { type: "jsonb", nullable: true },
-    linked: { type: "jsonb" },
-    conversation: { type: "jsonb", nullable: true },
-    undo: { type: "jsonb", nullable: true },
-    createdAt: { name: "created_at", type: "timestamptz", createDate: true },
-    updatedAt: { name: "updated_at", type: "timestamptz", updateDate: true },
-  },
-  indices: [{ columns: ["doneAt"] }, { columns: ["arrivedAt"] }, { columns: ["workspace"] }],
-});
-
-export const SlackWatchEntity = new EntitySchema<SlackWatchEntityRow>({
-  name: "SlackWatch",
-  tableName: "slack_watches",
-  columns: {
-    id: { type: "uuid", primary: true, generated: "uuid" },
-    workspace: { type: "text", default: "" },
-    kind: { type: "text" },
-    value: { type: "text" },
-    label: { type: "text" },
-    channels: { type: "jsonb", default: () => "'[]'::jsonb" },
-    enabled: { type: "boolean", default: true },
-    builtin: { type: "boolean", default: false },
-    priority: { type: "text", nullable: true },
-    createdAt: { name: "created_at", type: "timestamptz", createDate: true },
-  },
-  uniques: [{ columns: ["workspace", "kind", "value"] }],
-});
-
-/** One run of the slack_triage pack: what a batch cost, for the Floor. */
-export const SlackTriageRunEntity = new EntitySchema<SlackTriageRunEntityRow>({
-  name: "SlackTriageRun",
-  tableName: "slack_triage_runs",
-  columns: {
-    id: { type: "uuid", primary: true, generated: "uuid" },
-    startedAt: { name: "started_at", type: "timestamptz" },
-    endedAt: { name: "ended_at", type: "timestamptz" },
-    items: { type: "integer", default: 0 },
-    model: { type: "text", default: "" },
-    engine: { type: "text", nullable: true },
-    runtime: { type: "text", nullable: true },
-    modelId: { name: "model_id", type: "text", nullable: true },
-    sdkVersion: { name: "sdk_version", type: "text", nullable: true },
-    fingerprint: { type: "text", nullable: true },
-    turns: { type: "integer", default: 0 },
-    costUsd: { name: "cost_usd", type: "numeric", precision: 10, scale: 4, nullable: true },
-    ok: { type: "boolean", default: false },
-    error: { type: "text", nullable: true },
-  },
-  indices: [{ columns: ["startedAt"] }],
-});
-
 /** One `POST /runs` call that ran: never its context nor its answer. */
 export const PackRunEntity = new EntitySchema<PackRunEntityRow & { task?: TaskRow }>({
   name: "PackRun",
@@ -256,4 +179,4 @@ export const PackRunEntity = new EntitySchema<PackRunEntityRow & { task?: TaskRo
   indices: [{ columns: ["startedAt"] }, { columns: ["taskId"] }],
 });
 
-export const ENTITIES = [TaskEntity, StageRunEntity, EventEntity, ApprovalEntity, ArtifactEntity, SlackItemEntity, SlackWatchEntity, SlackTriageRunEntity, PackRunEntity];
+export const ENTITIES = [TaskEntity, StageRunEntity, EventEntity, ApprovalEntity, ArtifactEntity, PackRunEntity];

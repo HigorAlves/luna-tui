@@ -25,7 +25,6 @@ export interface OpsAreaDeps extends Pick<RouteDeps, "credentials" | "engineBudg
   db: DataSource;
   bus: Pick<Bus, "subscribe">;
   pipeline: Pick<Pipeline, "list" | "glances" | "slots" | "budget" | "spentTodayUsd">;
-  slack?: Pick<NonNullable<RouteDeps["slack"]>, "metrics">;
   design: DesignRoutes;
   refs: RepoRefs;
   /** The stream's `invalidations(bus)`. */
@@ -43,7 +42,7 @@ export interface OpsAreaDeps extends Pick<RouteDeps, "credentials" | "engineBudg
 const CLEANUP_HISTORY_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** What moves a number of the floor. */
-const FLOOR: ReadonlySet<string> = new Set(["task.updated", "task.deleted", "run.started", "run.ended", "budget.alert", "repos.changed", "economy.changed", "slack.items", "slack.changed"]);
+const FLOOR: ReadonlySet<string> = new Set(["task.updated", "task.deleted", "run.started", "run.ended", "budget.alert", "repos.changed", "economy.changed"]);
 
 export function floorDeps(deps: OpsAreaDeps): FloorDeps {
   const { db, pipeline, economy } = deps;
@@ -73,11 +72,6 @@ export function floorDeps(deps: OpsAreaDeps): FloorDeps {
       // A repository the machine does not know has no files of it: its policy is never read.
       const repos = repo === null ? known : known.filter((path) => path === repo);
       return economyMetrics(await Promise.all(repos.map(async (path) => economy.port.status(path, (await economy.configOf(path)).guard.envelope_min_samples))));
-    },
-    async slack() {
-      if (!deps.slack) return null;
-      const [d7, d30] = await Promise.all([deps.slack.metrics(parseSince("7d", now())), deps.slack.metrics(parseSince("30d", now()))]);
-      return { d7, d30 };
     },
     pathOf: (given) => deps.refs.pathOf(given),
     nameOf: (path) => deps.refs.nameOf(path),

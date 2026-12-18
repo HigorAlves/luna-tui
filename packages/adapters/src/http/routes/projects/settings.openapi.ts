@@ -8,13 +8,13 @@ const TAGS = ["Settings"];
 
 export const AreaSettingsSchema = z.object(AreaSettings.shape).openapi("AreaSettings");
 export const CredentialSchema = z.object(CredentialView.shape).extend({
-  identity: z.union(CredentialIdentity.options).nullable().openapi({ description: "GitHub `{ id, login }`, Jira `{ site, accountId, displayName, timeZone }`, Slack `{ teamId, teamName, userId, userName }`; null until a test or a first call fills it" }),
+  identity: z.union(CredentialIdentity.options).nullable().openapi({ description: "GitHub `{ id, login }`, Jira `{ site, accountId, displayName, timeZone }`; null until a test or a first call fills it" }),
   last4: z.string().nullable().openapi({ description: "The secret's last four characters; null for one under 16 characters, and for none", example: "x9Qa" }),
 }).openapi("Credential");
 export const CredentialTestSchema = z.discriminatedUnion("ok", [CredentialTest.options[0], CredentialTest.options[1]]).openapi("CredentialTest");
 export const CapabilitiesSchema = z.object(Capabilities.shape).openapi("Capabilities");
 
-const AreaParams = z.object({ area: z.string().openapi({ param: { name: "area", in: "path" }, example: "github", description: "`github`, `jira`, `slack`, `tickets`, `planner`, `budgets` or `inbox`" }) });
+const AreaParams = z.object({ area: z.string().openapi({ param: { name: "area", in: "path" }, example: "github", description: "`github`, `jira`, `tickets`, `planner`, `budgets` or `inbox`" }) });
 const IdParams = z.object({ id: z.string().openapi({ param: { name: "id", in: "path" }, example: "b933eac0-7593-4564-ac9b-906df1577792", description: "The credential's id: minted by the server, or a fixed one of the environment (`env-github`)" }) });
 export const SettingsPatch = z.object({ enabled: z.boolean().optional(), values: z.record(z.string(), z.unknown()).optional() }).strict().openapi("SettingsPatch");
 
@@ -45,7 +45,7 @@ export const listCredentialsRoute = createRoute({
   method: "get",
   path: "/settings/credentials",
   tags: TAGS,
-  summary: "The GitHub, Jira and Slack credentials",
+  summary: "The GitHub and Jira credentials",
   description: "Never a secret. The stored ones first (the one used first is the first of its kind), then the environment's, then a legacy file's. 401 `token_required` on a machine with no API token.",
   responses: { 200: jsonContent(z.object({ credentials: z.array(CredentialSchema) }), "Every credential"), ...errorResponses() },
 });
@@ -100,6 +100,6 @@ export const capabilitiesRoute = createRoute({
   path: "/capabilities",
   tags: TAGS,
   summary: "What this backend has and which areas are on",
-  description: "Jira sites are named by their address, Slack workspaces by their team id and GitHub accounts by their credential's id.",
+  description: "Jira sites are named by their address and GitHub accounts by their credential's id.",
   responses: { 200: jsonContent(CapabilitiesSchema, "The version and the areas"), ...errorResponses() },
 });

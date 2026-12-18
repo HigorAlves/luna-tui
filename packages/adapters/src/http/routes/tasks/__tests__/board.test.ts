@@ -36,19 +36,19 @@ const held = async (body: object = {}) => {
 const count = async () => Number(((await db.query("select count(*) as n from tasks")) as Array<{ n: string }>)[0]!.n);
 
 describe("POST /tasks", () => {
-  it("screens a Notch ticket, a session's ticket and a tracker source: a hold is 409 held_safety with no task, and an operator's own ticket is not screened", async () => {
+  it("screens a session's ticket and a tracker source: a hold is 409 held_safety with no task, and an operator's own ticket is not screened", async () => {
     const screened: string[] = [];
     const screenText = async (t: { title: string }) => (screened.push(t.title), { verdict: "suspicious" as const });
     const world = ticketsWorld(db, { pipeline: { screenText } });
     const before = await count();
-    for (const source of [{ kind: "notch", ref: "LUNA-1", id: "n1" }, { kind: "luna", by: "session" }, { kind: "github", repo: "o/r", number: 7, url: "https://github.com/o/r/issues/7", authorAssociation: "OWNER" }]) {
+    for (const source of [{ kind: "luna", by: "session" }, { kind: "github", repo: "o/r", number: 7, url: "https://github.com/o/r/issues/7", authorAssociation: "OWNER" }]) {
       expect(await world.call("POST", "/tasks", { title: "Ticket", source })).toMatchObject({ status: 409, body: { error: "held_safety" } });
       expect(await world.call("POST", "/tasks", { title: "Ticket", source }, world.key())).toMatchObject({ status: 409, body: { error: "held_safety" } });
     }
-    expect(screened).toHaveLength(6);
+    expect(screened).toHaveLength(4);
     expect(await count()).toBe(before);
     expect((await world.call("POST", "/tasks", { title: "Mine", source: { kind: "luna", by: "person" } })).status).toBe(201);
-    expect(screened).toHaveLength(6);
+    expect(screened).toHaveLength(4);
   });
 });
 

@@ -62,7 +62,6 @@ export function buildApp(m: Machine): ReturnType<typeof createApp> {
     stubs,
     pulls,
     prTasks,
-    slack: m.slack.hub,
     jira: jiraTasks,
     ...(packRuns ? { runs: packRuns } : {}),
     screen: m.ticketScreen,

@@ -45,8 +45,8 @@ afterEach(async () => {
 });
 
 const app = () => createApp({ db, pipeline, bus });
-const notch = { kind: "notch" as const, ref: "LUNA-14", id: "8f1c0d7e-0000-0000-0000-000000000000" };
-const newTask = (title: string, source: typeof notch | null = null) => pipeline.createTask({ title, source });
+const luna = { kind: "luna" as const, by: "person" as const };
+const newTask = (title: string, source: typeof luna | null = null) => pipeline.createTask({ title, source });
 const rename = async (id: string, title: string) =>
   app().request(`/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ title }), headers: { "content-type": "application/json" } });
 const seqOf = async (id: string) => Number((await pipeline.get(id)).seq);
@@ -193,24 +193,24 @@ describe("GET /events?since=", () => {
     expect(changes(messages)).toEqual(["b2", "a2"]);
   });
 
-  it("with source=notch replays and streams only the notch tasks", async () => {
-    const n = await newTask("n", notch);
+  it("with source=luna replays and streams only the luna tasks", async () => {
+    const n = await newTask("n", luna);
     const p = await newTask("p");
-    const messages = listen("/events?since=0&source=notch");
+    const messages = listen("/events?since=0&source=luna");
     await until(() => ready(messages), "ready");
     expect(changes(messages)).toEqual(["n"]);
     await rename(p.id, "p2");
     await app().request(`/tasks/${p.id}`, { method: "DELETE" });
     await rename(n.id, "n2");
-    await until(() => changes(messages).includes("n2"), "the notch change");
+    await until(() => changes(messages).includes("n2"), "the luna change");
     expect(changes(messages)).toEqual(["n", "n2"]);
   });
 
-  it("with only source=notch streams from now on", async () => {
-    await newTask("old", notch);
-    const messages = listen("/events?source=notch");
+  it("with only source=luna streams from now on", async () => {
+    await newTask("old", luna);
+    const messages = listen("/events?source=luna");
     await until(() => ready(messages), "ready");
-    await newTask("new", notch);
+    await newTask("new", luna);
     await until(() => changes(messages).includes("new"), "the new task");
     expect(changes(messages)).toEqual(["new"]);
   });
@@ -221,48 +221,48 @@ describe("GET /events?since=", () => {
     bus.publish({ type: "task.event", event: toEvent(created) });
     bus.publish({ type: "run.started", taskId: id, runId: `r-${id}`, stage: "triage", attempt: 1, engine: null, startedAt: "t" });
   };
-  it("with source=notch passes a new notch task's first events, before the stream has sent its snapshot", async () => {
-    const messages = listen(`/events?since=${await pipeline.lastSeq()}&source=notch`);
+  it("with source=luna passes a new luna task's first events, before the stream has sent its snapshot", async () => {
+    const messages = listen(`/events?since=${await pipeline.lastSeq()}&source=luna`);
     await until(() => ready(messages), "ready");
-    const n = await newTask("n", notch);
+    const n = await newTask("n", luna);
     // main.ts publishes task.created's activity entry at once, the task snapshot only after a read.
     await stageStarts(n.id);
     await until(() => messages.some((m) => m.event === "run.started" && m.taskId === n.id), "the stage start");
     expect(messages.filter((m) => m.event === "task.event")).toHaveLength(1);
   });
 
-  it("with source=notch passes the live stage events of a notch task unchanged since the client's cursor", async () => {
-    const n = await newTask("n", notch);
-    const messages = listen(`/events?since=${await seqOf(n.id)}&source=notch`);
+  it("with source=luna passes the live stage events of a luna task unchanged since the client's cursor", async () => {
+    const n = await newTask("n", luna);
+    const messages = listen(`/events?since=${await seqOf(n.id)}&source=luna`);
     await until(() => ready(messages), "ready");
     await stageStarts(n.id);
     await until(() => messages.some((m) => m.event === "run.started" && m.taskId === n.id), "the stage start");
     expect(changes(messages)).toEqual([]);
   });
 
-  it("with source=notch never passes a board task's events", async () => {
+  it("with source=luna never passes a board task's events", async () => {
     const p = await newTask("p");
-    const n = await newTask("n", notch);
-    const messages = listen("/events?since=0&source=notch");
+    const n = await newTask("n", luna);
+    const messages = listen("/events?since=0&source=luna");
     await until(() => ready(messages), "ready");
     await stageStarts(p.id);
     bus.publish({ type: "run.ended", taskId: p.id, runId: `r-${p.id}`, stage: "triage", status: "passed", outcome: "pass", endedAt: "t" });
     await stageStarts(n.id);
-    await until(() => messages.some((m) => m.event === "run.started" && m.taskId === n.id), "the notch stage start");
+    await until(() => messages.some((m) => m.event === "run.started" && m.taskId === n.id), "the luna stage start");
     expect(messages.filter((m) => m.event === "run.started").map((m) => m.taskId)).toEqual([n.id]);
     expect(messages.some((m) => m.event === "run.ended")).toBe(false);
     expect(messages.filter((m) => m.event === "task.event")).toHaveLength(1);
   });
 
-  it("with source=notch passes task.shipped for a notch task and never for a board task's", async () => {
+  it("with source=luna passes task.shipped for a luna task and never for a board task's", async () => {
     const p = await newTask("p");
-    const n = await newTask("n", notch);
-    const messages = listen("/events?since=0&source=notch");
+    const n = await newTask("n", luna);
+    const messages = listen("/events?since=0&source=luna");
     await until(() => ready(messages), "ready");
     const shipped = (id: string) => ({ type: "task.shipped" as const, shipped: { id, title: "t", prUrl: "u", number: 1, mergedSha: null, format: null, howToVerify: null, media: [], at: "t" } });
     bus.publish(shipped(p.id));
     bus.publish(shipped(n.id));
-    await until(() => messages.some((m) => m.event === "task.shipped"), "the notch task's shipped");
+    await until(() => messages.some((m) => m.event === "task.shipped"), "the luna task's shipped");
     expect(messages.filter((m) => m.event === "task.shipped").map((m) => (m as unknown as { shipped: { id: string } }).shipped.id)).toEqual([n.id]);
   });
 

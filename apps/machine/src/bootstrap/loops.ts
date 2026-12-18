@@ -1,4 +1,4 @@
-// The machine's own timers, and how they stop. The GitHub, Jira and Slack loops are in `domains.ts`.
+// The machine's own timers, and how they stop. The GitHub and Jira loops are in `domains.ts`.
 import { GIT } from "@hardness/application/shared";
 import { Container } from "../container.ts";
 import { GraphWatch } from "@hardness/application/graph";
@@ -43,18 +43,18 @@ export function startLoops(m: Machine): { stop: () => void } {
   /** The weekly status report: an hourly tick, since the cursor says whether the week is done and the job itself waits for its day and hour. */
   const statusTicker = config.statusReport.enabled && statusReport ? new Ticker(() => void statusReport.tick().catch((error: unknown) => console.warn("status report failed", error)), 60 * MINUTE_MS) : null;
   statusTicker?.start();
-  console.log(statusTicker ? `status report: the previous week's report drafted on ${config.statusReport.day} from 08:00, checked hourly${config.statusReport.slackChannel && m.live.has("slack") ? ", summary to its Slack channel on approve" : config.statusReport.slackChannel ? ", wiki only (MACHINE_STATUS_SLACK_CHANNEL needs the Slack user token)" : ", wiki only (no MACHINE_STATUS_SLACK_CHANNEL)"}` : "status report: weekly job off (needs MACHINE_MANAGER_WIKI_REPO, and MACHINE_STATUS_REPORT is not off)");
+  console.log(statusTicker ? `status report: the previous week's report drafted on ${config.statusReport.day} from 08:00, checked hourly` : "status report: weekly job off (needs MACHINE_MANAGER_WIKI_REPO, and MACHINE_STATUS_REPORT is not off)");
   /** The quarterly access review: its own daily tick, since the cursor says which orgs are done with the quarter; it needs MACHINE_MANAGER_WIKI_REPO and says so once without it. */
   const accessTicker = config.accessReview ? new Ticker(() => void accessReview.tick().catch((error: unknown) => console.warn("compliance access review failed", error)), 24 * 60 * MINUTE_MS) : null;
   const accessFirst = accessTicker ? setTimeout(() => void accessReview.tick().catch((error: unknown) => console.warn("compliance access review failed", error)), 3 * MINUTE_MS) : null;
   accessFirst?.unref();
   accessTicker?.start();
 
-  /** Read at each tick: a Jira or Slack credential may be stored while the machine runs. */
+  /** Read at each tick: a Jira credential may be stored while the machine runs. */
   const incidentSourceNames = () => Object.entries(incidentSources).filter(([, source]) => source).map(([name]) => name);
   const incidentTicker = config.incidents.enabled ? new Ticker(() => void (incidentSourceNames().length > 0 && incidentJob.tick().catch((error: unknown) => console.warn("incidents failed", error))), 5 * MINUTE_MS) : null;
   incidentTicker?.start();
-  console.log(incidentTicker && incidentSourceNames().length > 0 ? `incidents: reading ${incidentSourceNames().join(", ")} every 5 minutes` : "incidents: nothing to read now (MACHINE_INCIDENTS=off, or no Sentry, Datadog, Jira or Slack channel configured)");
+  console.log(incidentTicker && incidentSourceNames().length > 0 ? `incidents: reading ${incidentSourceNames().join(", ")} every 5 minutes` : "incidents: nothing to read now (MACHINE_INCIDENTS=off, or no Sentry, Datadog or Jira configured)");
 
   const vulnsTicker = config.vulnTriage ? new Ticker(() => void vulns.tick().catch((error: unknown) => console.warn("compliance vulns failed", error)), 6 * 60 * MINUTE_MS) : null;
   const vulnsFirst = vulnsTicker ? setTimeout(() => void vulns.tick().catch((error: unknown) => console.warn("compliance vulns failed", error)), 3 * MINUTE_MS) : null;

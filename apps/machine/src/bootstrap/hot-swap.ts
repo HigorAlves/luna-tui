@@ -41,4 +41,4 @@ export function hotSwap({ settings, credentials, live, loops, publish, fill }: H
   };
 }
 
-const isDomain = (area: SettingsArea): area is CredentialKind => area === "github" || area === "jira" || area === "slack";
+const isDomain = (area: SettingsArea): area is CredentialKind => area === "github" || area === "jira";

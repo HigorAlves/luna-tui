@@ -9,7 +9,6 @@ import { boundFetch } from "./bound-fetch.ts";
 /** The hosts a credential's secret may be sent to: its own, and the short list of its kind. */
 export function hostsOf(credential: Pick<ServiceCredential, "kind" | "host" | "cloudId">): string[] {
   if (credential.kind === "github") return ["api.github.com", "uploads.github.com"];
-  if (credential.kind === "slack") return ["slack.com", ".slack.com"];
   return credential.cloudId ? [ATLASSIAN_API_HOST] : [credential.host];
 }
 
@@ -26,8 +25,6 @@ const hostIn = (address: string): string | null => {
     return null;
   }
 };
-const SlackAuth = z.object({ ok: z.literal(true), team_id: z.string(), team: z.string().default(""), user_id: z.string(), user: z.string().default("") });
-const SlackRefusal = z.object({ ok: z.literal(false), error: z.string().default("unknown_error") });
 
 const TIMEOUT_MS = 15_000;
 const scopesOf = (response: Response): string[] => (response.headers.get("x-oauth-scopes") ?? "").split(",").map((scope) => scope.trim()).filter(Boolean);
@@ -63,34 +60,18 @@ export function identify(options: { fetch?: typeof fetch; now?: () => Date } = {
       const { id, login } = read(GitHubUser, json);
       return { identity: { id, login }, scopes: scopesOf(response), expiresAt: iso(response.headers.get("github-authentication-token-expiration")) };
     }
-    if (credential.kind === "jira") {
-      const base = credential.cloudId ? `https://${ATLASSIAN_API_HOST}/ex/jira/${credential.cloudId}` : credential.site;
-      const headers = { Authorization: `Basic ${Buffer.from(`${credential.email}:${secret}`).toString("base64")}`, Accept: "application/json" };
-      if (credential.cloudId) {
-        // The site was typed and the secret goes to another host: only Atlassian says whose the cloud id is.
-        const info = read(JiraServer, (await ask(`${base}/rest/api/3/serverInfo`, { headers })).json);
-        const site = hostIn(info.baseUrl);
-        if (site !== credential.host) throw new CredentialRefused("unauthorized", `the cloud id is of ${site ?? "another site"}, not of ${credential.host}`);
-      }
-      const { json } = await ask(`${base}/rest/api/3/myself`, { headers });
-      const me = read(JiraMyself, json);
-      return { identity: { site: credential.site ?? "", accountId: me.accountId, displayName: me.displayName, timeZone: me.timeZone ?? null } satisfies CredentialIdentity, scopes: null, expiresAt: credential.expiresAt };
+    const base = credential.cloudId ? `https://${ATLASSIAN_API_HOST}/ex/jira/${credential.cloudId}` : credential.site;
+    const headers = { Authorization: `Basic ${Buffer.from(`${credential.email}:${secret}`).toString("base64")}`, Accept: "application/json" };
+    if (credential.cloudId) {
+      // The site was typed and the secret goes to another host: only Atlassian says whose the cloud id is.
+      const info = read(JiraServer, (await ask(`${base}/rest/api/3/serverInfo`, { headers })).json);
+      const site = hostIn(info.baseUrl);
+      if (site !== credential.host) throw new CredentialRefused("unauthorized", `the cloud id is of ${site ?? "another site"}, not of ${credential.host}`);
     }
-    const { response, json } = await ask("https://slack.com/api/auth.test", { method: "POST", headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/x-www-form-urlencoded" } });
-    const refused = SlackRefusal.safeParse(json);
-    if (refused.success) throw slackRefusal(refused.data.error);
-    const me = read(SlackAuth, json);
-    return { identity: { teamId: me.team_id, teamName: me.team, userId: me.user_id, userName: me.user }, scopes: scopesOf(response), expiresAt: null };
+    const { json } = await ask(`${base}/rest/api/3/myself`, { headers });
+    const me = read(JiraMyself, json);
+    return { identity: { site: credential.site ?? "", accountId: me.accountId, displayName: me.displayName, timeZone: me.timeZone ?? null } satisfies CredentialIdentity, scopes: null, expiresAt: credential.expiresAt };
   };
 }
 
 const expired = (credential: ServiceCredential, now: Date): boolean => credential.expiresAt !== null && Date.parse(credential.expiresAt) <= now.getTime();
-
-function slackRefusal(word: string): CredentialRefused {
-  const known = /^[a-z_]{1,40}$/.test(word) ? word : "unknown_error";
-  if (known === "token_expired") return new CredentialRefused("expired", "Slack says the token expired");
-  if (known === "missing_scope" || known === "not_allowed_token_type") return new CredentialRefused("missing_scope", `Slack says ${known}`);
-  if (known === "ratelimited") return new CredentialRefused("rate_limited", "Slack has a rate limit on this token now");
-  if (["invalid_auth", "not_authed", "account_inactive", "token_revoked", "no_permission"].includes(known)) return new CredentialRefused("unauthorized", `Slack refused the token: ${known}`);
-  return new CredentialRefused("unreachable", `Slack answered ${known}`);
-}

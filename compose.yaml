@@ -76,15 +76,6 @@ services:
       MACHINE_DAILY_BUDGET_USD: ${MACHINE_DAILY_BUDGET_USD:-}
       MACHINE_GITHUB_POLL: ${MACHINE_GITHUB_POLL:-}
       MACHINE_GITHUB_LABEL: ${MACHINE_GITHUB_LABEL:-ready-for-agent}
-      # The Slack inbox (board `S`): your own app's user token, and its app-level token for the
-      # live socket. Both come from a root .env or the shell; see docs/install.md "Slack inbox".
-      MACHINE_SLACK_USER_TOKEN: ${MACHINE_SLACK_USER_TOKEN:-}
-      MACHINE_SLACK_APP_TOKEN: ${MACHINE_SLACK_APP_TOKEN:-}
-      MACHINE_SLACK_INBOX: ${MACHINE_SLACK_INBOX:-on}
-      MACHINE_SLACK_MARK_READ: ${MACHINE_SLACK_MARK_READ:-off}
-      MACHINE_SLACK_DIGEST_AT: ${MACHINE_SLACK_DIGEST_AT:-}
-      # The triage rules you edit; the machine's own default, spelled out so a host MACHINE_STATE_DIR carries over.
-      MACHINE_SLACK_RULES: ${MACHINE_SLACK_RULES:-${MACHINE_STATE_DIR:-${HOME}/.local/state/hardness}/slack-triage.md}
       # Jira (docs/install.md "Jira"): the site, your email and API token, from a root .env or the shell.
       MACHINE_JIRA_SITE: ${MACHINE_JIRA_SITE:-}
       MACHINE_JIRA_EMAIL: ${MACHINE_JIRA_EMAIL:-}
@@ -104,7 +95,6 @@ services:
       LMNR_HTTP_PORT: ${LMNR_HTTP_PORT:-8000}
       LMNR_GRPC_PORT: ${LMNR_GRPC_PORT:-8001}
       MACHINE_TRACES: ${MACHINE_TRACES:-}
-      MACHINE_TRACES_SLACK_TEXT: ${MACHINE_TRACES_SLACK_TEXT:-}
       # The rest of what the machine reads (docs/configuration.md "Environment"): empty is unset, so each keeps its own default.
       # Left out on purpose: the engines' keys (`~/.config/hardness` is mounted below, so a key exported in your shell for something else never
       # becomes what Luna spends), GITHUB_TOKEN (GH_TOKEN above is the one git uses too), and MACHINE_SANDBOX_POLICY and MACHINE_MCP_SERVERS
@@ -131,7 +121,6 @@ services:
       MACHINE_INCIDENTS: ${MACHINE_INCIDENTS:-}
       MACHINE_INCIDENT_JIRA_JQL: ${MACHINE_INCIDENT_JIRA_JQL:-}
       MACHINE_INCIDENT_JIRA_PROJECT: ${MACHINE_INCIDENT_JIRA_PROJECT:-}
-      MACHINE_INCIDENT_SLACK_CHANNEL: ${MACHINE_INCIDENT_SLACK_CHANNEL:-}
       MACHINE_MANAGER_WIKI_REPO: ${MACHINE_MANAGER_WIKI_REPO:-}
       MACHINE_MAX_PER_STAGE: ${MACHINE_MAX_PER_STAGE:-}
       MACHINE_PUBLIC_URL: ${MACHINE_PUBLIC_URL:-}
@@ -141,15 +130,10 @@ services:
       MACHINE_SENTRY_TOKEN: ${MACHINE_SENTRY_TOKEN:-}
       MACHINE_SENTRY_URL: ${MACHINE_SENTRY_URL:-}
       MACHINE_SHIP_POLL_INTERVAL: ${MACHINE_SHIP_POLL_INTERVAL:-}
-      MACHINE_SLACK_CHANNEL: ${MACHINE_SLACK_CHANNEL:-}
-      MACHINE_SLACK_INBOX_INTERVAL: ${MACHINE_SLACK_INBOX_INTERVAL:-}
-      MACHINE_SLACK_SCOPE: ${MACHINE_SLACK_SCOPE:-}
-      MACHINE_SLACK_TOKEN: ${MACHINE_SLACK_TOKEN:-}
       MACHINE_SLA_CYCLE: ${MACHINE_SLA_CYCLE:-}
       MACHINE_SLA_GATE: ${MACHINE_SLA_GATE:-}
       MACHINE_STATUS_REPORT: ${MACHINE_STATUS_REPORT:-}
       MACHINE_STATUS_REPORT_DAY: ${MACHINE_STATUS_REPORT_DAY:-}
-      MACHINE_STATUS_SLACK_CHANNEL: ${MACHINE_STATUS_SLACK_CHANNEL:-}
       MACHINE_THREAD_REPLIES: ${MACHINE_THREAD_REPLIES:-}
       MACHINE_VULN_TRIAGE: ${MACHINE_VULN_TRIAGE:-}
       # What this build calls itself on /health (`pnpm start` passes `git describe`).

@@ -31,11 +31,12 @@ beforeEach(async () => {
   await db.query("delete from pack_runs");
 });
 
-const chat = { source: "teams", me: { id: "8f2c", name: "Higor" }, items: [{ id: "chat:19:a", place: "Rafa Souza", kind: "dm", author: "Rafa Souza", isBot: false, text: "approve the rollout today?" }] };
-const verdict = { id: "chat:19:a", priority: "P0", category: "request", expectsReply: true, summary: "approve the rollout today", why: "Rafa waits on it", draft: "Approved.", refs: [], deadline: null };
+const retro = { kind: "retro", retro: { predicted: { size: "small", risk: "low", estLoc: 120 }, actual: { added: 640, removed: 90, retries: { verify: 2, e2e: 1, ci: 1, total: 5 }, escalations: 1, format: "captures", durationMin: 310 }, runs: 14 } };
+const context = { ship: retro };
+const answer = { worth: { value: true, p: 0.93 } };
 
 const output = (over: Partial<StageOutput> = {}): StageOutput => ({
-  schema: 3, ok: true, outcome: "pass", summary: "", answer: { items: [verdict] }, needsInput: null, requested: [], findings: [], artifacts: [], slices: { done: 0, total: 0 }, commit: null,
+  schema: 3, ok: true, outcome: "pass", summary: "", answer, needsInput: null, requested: [], findings: [], artifacts: [], slices: { done: 0, total: 0 }, commit: null,
   usage: { turns: 1, costUsd: 0.0031, durationMs: 4200, model: "gpt-6-luna" }, error: null, rateLimited: false, resetsAt: null, ...over,
 });
 
@@ -65,20 +66,19 @@ const post = (app: ReturnType<typeof createApp>, body: unknown, client?: string,
 
 describe("POST /runs", () => {
   it("runs one context-only pack and answers its validated answer and usage; the record names the client and keeps no text", async () => {
-    const response = await post(appWith(output()), { pack: "chat_triage", engine: "codex:luna", context: { chat } }, "notch");
+    const response = await post(appWith(output()), { pack: "worth_learning", engine: "codex:luna", context }, "notch");
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ answer: { items: [verdict] }, usage: { model: "gpt-6-luna", engine: "codex:luna", turns: 1, durationMs: 4200, costUsd: 0.0031 } });
+    expect(await response.json()).toEqual({ answer, usage: { model: "gpt-6-luna", engine: "codex:luna", turns: 1, durationMs: 4200, costUsd: 0.0031 } });
     const rows = await db.query("select * from pack_runs");
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ pack: "chat_triage", engine: "codex:luna", model: "gpt-6-luna", client: "notch", ok: true, error: null, turns: 1, duration_ms: 4200, cost_usd: "0.00310000" });
-    expect(JSON.stringify(rows)).not.toMatch(/rollout|Approved/);
+    expect(rows[0]).toMatchObject({ pack: "worth_learning", engine: "codex:luna", model: "gpt-6-luna", client: "notch", ok: true, error: null, turns: 1, duration_ms: 4200, cost_usd: "0.00310000" });
+    expect(JSON.stringify(rows)).not.toMatch(/0\.93|retro/);
   });
 
   it("keeps a decision record as a client's, whatever client name the request sends: the header never makes a call the machine's own", async () => {
     const appended: DecisionRecord[] = [];
-    const retro = { kind: "retro", retro: { predicted: { size: "small", risk: "low", estLoc: 120 }, actual: { added: 640, removed: 90, retries: { verify: 2, e2e: 1, ci: 1, total: 5 }, escalations: 1, format: "captures", durationMin: 310 }, runs: 14 } };
-    const app = appWith(output({ answer: { worth: { value: true, p: 0.93 } } }), { deps: { decisions: { append: async (record) => void appended.push(record) } } });
-    for (const client of ["intake", "plan", "ship"]) expect((await post(app, { pack: "worth_learning", engine: "claude:haiku", context: { ship: retro } }, client)).status).toBe(200);
+    const app = appWith(output(), { deps: { decisions: { append: async (record) => void appended.push(record) } } });
+    for (const client of ["intake", "plan", "ship"]) expect((await post(app, { pack: "worth_learning", engine: "claude:haiku", context }, client)).status).toBe(200);
     expect(appended.map((r) => [r.client, r.origin])).toEqual([["intake", "client"], ["plan", "client"], ["ship", "client"]]);
   });
 
@@ -87,8 +87,8 @@ describe("POST /runs", () => {
     const cases: Array<[unknown, string]> = [
       [{ pack: "implementing", context: {} }, "not_on_demand"],
       [{ pack: "eval_judge", context: {} }, "not_on_demand"],
-      [{ pack: "chat_triage", engine: "claude:opus", context: { chat } }, "engine_not_allowed"],
-      [{ pack: "chat_triage", context: { issue: { title: "t", description: "d" } } }, "invalid_request"],
+      [{ pack: "worth_learning", engine: "claude:opus", context }, "engine_not_allowed"],
+      [{ pack: "worth_learning", context: { issue: { title: "t", description: "d" } } }, "invalid_request"],
       [{ pack: "triage_signals", context: { issue: { title: "t" } } }, "invalid_request"],
       [{ pack: "nope", context: {} }, "invalid_request"],
     ];
@@ -97,7 +97,7 @@ describe("POST /runs", () => {
       expect(response.status, JSON.stringify(body)).toBe(400);
       expect(((await response.json()) as { error: string }).error).toBe(error);
     }
-    expect((await post(app, { pack: "chat_triage", context: { chat } }, "no spaces please")).status).toBe(400);
+    expect((await post(app, { pack: "worth_learning", context }, "no spaces please")).status).toBe(400);
     expect(await db.query("select * from pack_runs")).toEqual([]);
   });
 
@@ -125,7 +125,7 @@ describe("POST /runs", () => {
   it("is 409 budget for an engine at its monthly cap, without running", async () => {
     const spend = { engineSpendSinceUsd: async () => new Map([["codex:luna", 0], ["openai:luna", 3]]) };
     const credentials = gatedCredentials(fixedCredentials({}), [engineBudgetGate({ budgets: { openai: 3 }, spend })]);
-    const response = await post(appWith(output(), { deps: { credentials } }), { pack: "chat_triage", engine: "codex:luna", context: { chat } });
+    const response = await post(appWith(output(), { deps: { credentials } }), { pack: "worth_learning", engine: "codex:luna", context });
     expect(response.status).toBe(200);
     const over = gatedCredentials(fixedCredentials({}), [engineBudgetGate({ budgets: { "codex:luna": 0, jev: 2 }, spend: { engineSpendSinceUsd: async () => new Map([["jev", 2.5]]) } })]);
     const refused = await post(appWith(output(), { deps: { credentials: over } }), { pack: "triage_signals", engine: "jev", context: { issue: { title: "t", description: "d" } } });
@@ -134,37 +134,39 @@ describe("POST /runs", () => {
   });
 
   it("is 409 no_credential when this machine lacks the engine's credential", async () => {
-    const response = await post(appWith(output(), { missing: ["codex:luna"] }), { pack: "chat_triage", engine: "codex:luna", context: { chat } });
+    const response = await post(appWith(output(), { missing: ["codex:luna"] }), { pack: "worth_learning", engine: "codex:luna", context });
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: "no_credential", message: "codex:luna: no Codex login" });
   });
 
   it("is 422 with the run's error when the pack ran and failed, and 429 with resetsAt on a usage limit", async () => {
-    const failed = await post(appWith(output({ ok: false, outcome: "fail", answer: null, error: "no structured output" })), { pack: "chat_triage", context: { chat } });
+    const failed = await post(appWith(output({ ok: false, outcome: "fail", answer: null, error: "no structured output" })), { pack: "worth_learning", context });
     expect(failed.status).toBe(422);
     expect(await failed.json()).toEqual({ error: "run_failed", message: "no structured output" });
-    const limited = await post(appWith(output({ ok: false, outcome: "fail", answer: null, error: "usage limit", rateLimited: true, resetsAt: 1_793_620_800 })), { pack: "chat_triage", context: { chat } });
+    const limited = await post(appWith(output({ ok: false, outcome: "fail", answer: null, error: "usage limit", rateLimited: true, resetsAt: 1_793_620_800 })), { pack: "worth_learning", context });
     expect(limited.status).toBe(429);
     expect(await limited.json()).toEqual({ error: "rate_limited", message: "usage limit", resetsAt: new Date(1_793_620_800_000).toISOString() });
-    // The limit on claude:haiku moved the call to codex:luna, its fallback, which hit one too: both recorded.
+    // The limit on the default engine moved the call to its fallback and then to codex:luna, which hit one too: each recorded.
+    const { default: first, fallback } = PACKS.worth_learning.engines;
     expect((await db.query("select ok, engine from pack_runs order by started_at, engine")).map((r: { ok: boolean; engine: string }) => [r.ok, r.engine])).toEqual([
-      [false, "claude:haiku"],
-      [false, "claude:haiku"],
+      [false, first],
+      [false, first],
+      [false, fallback![0]],
       [false, "codex:luna"],
     ]);
   });
 
   it("is 503 agents_off on a machine that runs no packs", async () => {
-    const response = await post(appWith(output(), { runs: false }), { pack: "chat_triage", context: { chat } });
+    const response = await post(appWith(output(), { runs: false }), { pack: "worth_learning", context });
     expect(response.status).toBe(503);
     expect(((await response.json()) as { error: string }).error).toBe("agents_off");
   });
 
   it("is 429 budget while the day's spend, pack runs included, is at its ceiling, without running", async () => {
-    await db.query("insert into pack_runs (pack, engine, model, ok, turns, duration_ms, cost_usd, started_at, ended_at) values ('chat_triage', 'claude:haiku', 'm', true, 1, 10, 1.0, now(), now())");
+    await db.query("insert into pack_runs (pack, engine, model, ok, turns, duration_ms, cost_usd, started_at, ended_at) values ('foreman', 'claude:haiku', 'm', true, 1, 10, 1.0, now(), now())");
     let ran = 0;
     const sandbox = sandboxOf(output());
-    const response = await post(appWith(output(), { dailyUsd: 1, deps: { sandbox: (run) => ((ran += 1), sandbox(run)) } }), { pack: "chat_triage", context: { chat } });
+    const response = await post(appWith(output(), { dailyUsd: 1, deps: { sandbox: (run) => ((ran += 1), sandbox(run)) } }), { pack: "worth_learning", context });
     expect(response.status).toBe(429);
     expect(await response.json()).toEqual({ error: "budget", message: "budget: $1.00 spent today of $1.00" });
     expect(ran).toBe(0);
@@ -175,9 +177,9 @@ describe("POST /runs", () => {
     const gates: Array<() => void> = [];
     const sandbox = sandboxOf(output());
     const app = appWith(output(), { deps: { max: 1, queue: 0, sandbox: async (run) => (await new Promise<void>((resolve) => gates.push(resolve)), sandbox(run)) } });
-    const first = post(app, { pack: "chat_triage", context: { chat } });
+    const first = post(app, { pack: "worth_learning", context });
     await expect.poll(() => gates.length).toBe(1);
-    const refused = await post(app, { pack: "chat_triage", context: { chat } });
+    const refused = await post(app, { pack: "worth_learning", context });
     expect(refused.status).toBe(429);
     expect(((await refused.json()) as { error: string }).error).toBe("queue_full");
     gates.shift()!();
@@ -198,7 +200,7 @@ describe("POST /runs", () => {
       },
     });
     const left = new AbortController();
-    const response = post(app, { pack: "chat_triage", context: { chat } }, "notch", left.signal);
+    const response = post(app, { pack: "worth_learning", context }, "notch", left.signal);
     await expect.poll(() => started).toBe(true);
     left.abort();
     expect((await response).status).toBe(499);

@@ -10,14 +10,14 @@ import { CredentialIdentity, CredentialKind, CredentialProblem } from "@hardness
 import { z } from "zod";
 
 import type { CredentialStore, ServiceCredential } from "@hardness/application/projects";
-import { GITHUB_HOST, SLACK_HOST } from "@hardness/domain/projects";
+import { GITHUB_HOST } from "@hardness/domain/projects";
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const File = z.object({
   id: z.string().regex(ID),
   kind: CredentialKind,
   host: z.string(),
-  secrets: z.object({ token: z.string().optional(), userToken: z.string().optional(), appToken: z.string().optional(), botToken: z.string().optional() }),
+  secrets: z.object({ token: z.string().optional() }),
   site: z.string().nullable(),
   email: z.string().nullable(),
   cloudId: z.string().nullable(),
@@ -30,15 +30,15 @@ const File = z.object({
   updatedAt: z.string().nullable(),
 });
 
-const NAME = /^([a-z0-9][a-z0-9-]{0,63})\.(github|jira|slack)\.json$/;
+const NAME = /^([a-z0-9][a-z0-9-]{0,63})\.(github|jira)\.json$/;
 const TOMBSTONE = /^([a-z0-9][a-z0-9-]{0,63})\.deleted$/;
 /** A write of this store that a stop cut short; nothing else that ends alike. */
-const HALF_WRITTEN = /^[a-z0-9][a-z0-9-]{0,63}\.(?:(?:github|jira|slack)\.json|deleted)\.[0-9a-f]{12}\.tmp$/;
+const HALF_WRITTEN = /^[a-z0-9][a-z0-9-]{0,63}\.(?:(?:github|jira)\.json|deleted)\.[0-9a-f]{12}\.tmp$/;
 
 const codeOf = (error: unknown): string => (error as NodeJS.ErrnoException).code ?? "error";
 
 /** What is left of a credential whose file cannot be read: that it is there. */
-const unreadable = (id: string, kind: CredentialKind): ServiceCredential => ({ id, kind, source: "store", host: kind === "github" ? GITHUB_HOST : kind === "slack" ? SLACK_HOST : "", secrets: {}, site: null, email: null, cloudId: null, expiresAt: null, identity: null, scopes: null, problem: null, createdAt: null, updatedAt: null });
+const unreadable = (id: string, kind: CredentialKind): ServiceCredential => ({ id, kind, source: "store", host: kind === "github" ? GITHUB_HOST : "", secrets: {}, site: null, email: null, cloudId: null, expiresAt: null, identity: null, scopes: null, problem: null, createdAt: null, updatedAt: null });
 
 export function credentialFiles(dir: string, warn: (line: string) => void = (line) => console.warn(line)): CredentialStore {
   const checked = (id: string): string => {

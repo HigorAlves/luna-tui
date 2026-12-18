@@ -33,7 +33,7 @@ const regime = z.enum(["gdpr", "lgpd", "hipaa", "us_privacy"]);
 
 const IncidentSignalSchema = z
   .object({
-    source: z.enum(["datadog", "sentry", "slack", "jira"]),
+    source: z.enum(["datadog", "sentry", "jira"]),
     id: z.string(),
     title: z.string(),
     severity,
@@ -112,7 +112,7 @@ export const incidentsRoute = createRoute({
   path: "/compliance/incidents",
   tags: TAGS,
   summary: "The incidents",
-  description: "Every incident the sources' signals folded into (Sentry, Datadog, Jira, Slack), with its breach assessment and clocks. 503 `compliance_off` on a machine with no compliance drafts.",
+  description: "Every incident the sources' signals folded into (Sentry, Datadog, Jira), with its breach assessment and clocks. 503 `compliance_off` on a machine with no compliance drafts.",
   responses: { 200: jsonContent(z.object({ incidents: z.array(IncidentSchema) }), "The incidents"), ...errorResponses(503) },
 });
 

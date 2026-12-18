@@ -33,7 +33,7 @@ beforeEach(async () => {
 const order = {
   title: "Login page",
   criteria: ["Bad password shows an error"],
-  source: { kind: "notch", ref: "LUNA-14", id: "8f1c0d7e-0000-0000-0000-000000000000", jiraKey: "PLAT-123" },
+  source: { kind: "luna", by: "person" },
 };
 const post = async (body: unknown, key?: string) => {
   const headers: Record<string, string> = { "content-type": "application/json" };
@@ -66,11 +66,11 @@ describe("POST /tasks with an Idempotency-Key", () => {
     expect((await pipeline.list()).map((t) => [t.id, t.title])).toEqual([[first.body.id, "Login page"]]);
   });
 
-  it("takes an equivalent retry as the same body: defaults spelled out, an absent jiraKey as null, start left out", async () => {
-    const lean = { title: "Login page", source: { kind: "notch", ref: "LUNA-14", id: "8f1c0d7e-0000-0000-0000-000000000000" } };
+  it("takes an equivalent retry as the same body: defaults spelled out, start left out", async () => {
+    const lean = { title: "Login page", source: { kind: "luna", by: "person" } };
     const first = await post({ ...lean, start: true }, "ticket-6:1");
     expect(first.status).toBe(201);
-    const spelled = { ...lean, description: "", criteria: [], repoPath: null, stages: {}, source: { ...lean.source, jiraKey: null } };
+    const spelled = { ...lean, description: "", criteria: [], repoPath: null, stages: {} };
     expect(await post(spelled, "ticket-6:1")).toMatchObject({ status: 200, body: { id: first.body.id } });
     expect(await post({ ...spelled, start: false }, "ticket-6:1")).toMatchObject({ status: 200, body: { id: first.body.id } });
     expect(await post({ ...lean, description: "more" }, "ticket-6:1")).toMatchObject({ status: 409, body: { error: "idempotency_conflict", taskId: first.body.id } });

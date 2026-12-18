@@ -27,11 +27,11 @@ beforeEach(async () => {
   await db.query("delete from pack_runs");
 });
 
-const chat = { source: "teams", me: { id: "8f2c", name: "Higor" }, items: [{ id: "chat:19:a", place: "Rafa Souza", kind: "dm", author: "Rafa Souza", isBot: false, text: "approve the rollout today?" }] };
-const verdict = { id: "chat:19:a", priority: "P0", category: "request", expectsReply: true, summary: "approve the rollout today", why: "Rafa waits on it", draft: "Approved.", refs: [], deadline: null };
+const retro = { kind: "retro", retro: { predicted: { size: "small", risk: "low", estLoc: 120 }, actual: { added: 640, removed: 90, retries: { verify: 2, e2e: 1, ci: 1, total: 5 }, escalations: 1, format: "captures", durationMin: 310 }, runs: 14 } };
+const context = { ship: retro };
 
 const output = (over: Partial<StageOutput> = {}): StageOutput => ({
-  schema: 3, ok: true, outcome: "pass", summary: "", answer: { items: [verdict] }, needsInput: null, requested: [], findings: [], artifacts: [], slices: { done: 0, total: 0 }, commit: null,
+  schema: 3, ok: true, outcome: "pass", summary: "", answer: { worth: { value: true, p: 0.93 } }, needsInput: null, requested: [], findings: [], artifacts: [], slices: { done: 0, total: 0 }, commit: null,
   usage: { turns: 1, costUsd: 0.0031, durationMs: 4200, model: "gpt-6-luna" }, error: null, rateLimited: false, resetsAt: null, ...over,
 });
 
@@ -55,8 +55,8 @@ describe("POST /runs", () => {
     const config = { agents: true, runnerImage: "img", stateDir: mkdtempSync(join(tmpdir(), "runs-http-")) };
     const deps = { credentials: credentials(["claude:haiku", "claude:sonnet", "claude:opus"]), store: new PgPackRunStore(db), sandbox: sandboxOf(output()), log: () => {} };
     const app = createApp({ db, pipeline, bus: new Bus(), runs: buildPackRuns(config, deps) });
-    expect((await post(app, { pack: "chat_triage", engine: "codex:luna", context: { chat } })).status).toBe(200);
-    const claude = await post(app, { pack: "chat_triage", context: { chat } });
+    expect((await post(app, { pack: "worth_learning", engine: "codex:luna", context })).status).toBe(200);
+    const claude = await post(app, { pack: "worth_learning", engine: "claude:haiku", context });
     expect(claude.status).toBe(409);
     expect(((await claude.json()) as { error: string }).error).toBe("no_credential");
     expect(buildPackRuns({ ...config, agents: false }, deps)).toBeUndefined();

@@ -2,7 +2,7 @@
 import { TestPipeline } from "@hardness/testing/pipeline";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import type { PrSnapshot, RepoHealth, SlackSnapshot } from "@hardness/contracts";
+import type { PrSnapshot, RepoHealth } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,7 +13,7 @@ import { SlaClocks } from "@hardness/application/inbox";
 import { StubStages } from "@hardness/application/pipeline";
 import { areaApp } from "@hardness/testing/area-app";
 import { freshTestDatabase } from "@hardness/testing/database";
-import { pr, slackItem } from "@hardness/testing/inbox-facts";
+import { pr } from "@hardness/testing/inbox-facts";
 import { type InboxAreaDeps, inboxArea } from "../inbox.ts";
 
 let db: DataSource;
@@ -61,7 +61,6 @@ describe("GET /inbox", () => {
     const mcp = { name: "figma", transport: "http" as const, url: "https://x.example.com", credential: { kind: "oauth" as const }, tools: [] };
     const a = area({
       pulls: { snapshot: { prs: [pr("ci_failed")], polledAt: "t", error: null } satisfies PrSnapshot },
-      slack: { snapshot: { items: [slackItem("C1:1.2", "decide", "P0", "2020-01-01T00:00:00Z")], polledAt: "t", quiet: false } as unknown as SlackSnapshot },
       tickets: { list: async () => [{ key: "PLAT-1", canonical: { title: "Export" }, drafts: [{ id: "PLAT-1:decline", kind: "decline", status: "waiting", history: [], hash: "h" }] }] as never },
       compliance: { list: async () => [{ id: "change_evidence:acme/app:2026-10", kind: "change_evidence", status: "waiting", title: "October", summary: "s", createdAt: "2026-11-01T00:00:00Z", hash: "h" }] as never },
       repoHealth: async () => [health("/r/shop", { pendingBase: "node:24" }), health("/r/other", { pendingDockerfile: { path: "Dockerfile", key: "dockerfile=sha256:ab", changed: false } }), health("/r/fine", {})],
@@ -70,14 +69,14 @@ describe("GET /inbox", () => {
     const { status, body } = await a.get("/inbox");
     expect(status).toBe(200);
     expect(body.items.map((i: { key: string }) => i.key).sort()).toEqual([
-      "base:acme/shop:base", "base:other:dockerfile", "compliance_draft:change_evidence:acme/app:2026-10", "mcp:figma", "pr:acme/app#12", "slack:C1:1.2", `task:${id}`, "ticket_draft:PLAT-1:decline",
+      "base:acme/shop:base", "base:other:dockerfile", "compliance_draft:change_evidence:acme/app:2026-10", "mcp:figma", "pr:acme/app#12", `task:${id}`, "ticket_draft:PLAT-1:decline",
     ]);
-    expect(body.items[0].key, "oldest first").toBe("slack:C1:1.2");
+    expect(body.items[0].key, "oldest first").toBe("pr:acme/app#12");
     expect(body.seq).toBe(await pipeline.lastSeq());
     expect(body.items.find((i: { taskId: string }) => i.taskId === id)).toMatchObject({ split: "approve", title: "Login page", why: "approve plan", gate: { id: gate, together: true }, actions: [{ id: "approve", allowed: true }] });
     expect(JSON.stringify(body), "no host path").not.toContain("/r/");
     expect((await a.get("/inbox?split=machine")).body.items).toHaveLength(3);
-    expect((await a.get("/inbox?split=all")).body.items).toHaveLength(8);
+    expect((await a.get("/inbox?split=all")).body.items).toHaveLength(7);
     expect((await a.get("/inbox?split=nope")).status).toBe(400);
   });
 

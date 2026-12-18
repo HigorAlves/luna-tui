@@ -32,12 +32,8 @@ import { ForkError, NoCheckoutError, OwnPrError, PrBusyError } from "@hardness/a
 import { CloneError, NoPullError, NotReadyError, type PullsPort, NotYoursError } from "@hardness/application/github";
 import { type McpApi, mcpCallbackRouter, mcpRoutes } from "./mcp.ts";
 import type { PolicyStore } from "@hardness/application/projects";
-import { AlreadyTaskError, BadRelationError, BuiltinWatchError, NoItemError, NoWatchError, BadTaskRepoError, NothingToUndoError, SentNotRecordedError, SlackRefusedError, type SlackInboxPort } from "@hardness/application/slack";
-import { UnknownWorkspaceError, WorkspaceUnknownError, WorkspaceMismatchError, WorkspaceRequiredError } from "@hardness/application/slack";
-import { FencedError } from "@hardness/application/ops";
-import { NoSlackTokenError, SlackError, SlackUnknownError } from "@hardness/application/slack";
 import { NoJiraTokenError } from "@hardness/application/jira";
-import { AlreadyLinkedElsewhereError, AlreadyLinkedError, HasWorktreeError, type JiraTasksPort, NoIssueError, NoProjectError, NotchTaskError } from "@hardness/application/jira";
+import { AlreadyLinkedElsewhereError, AlreadyLinkedError, HasWorktreeError, type JiraTasksPort, NoIssueError, NoProjectError } from "@hardness/application/jira";
 import type { StubStages } from "@hardness/application/pipeline";
 import { type ApiAccess, DEFAULT_PORT, guard } from "./access.ts";
 import type { IdempotencyStore } from "@hardness/application/ops";
@@ -94,8 +90,6 @@ export interface AppDeps {
   prTasks?: { dispatch(pr: PullRequest, action: PrAction, options?: { release?: boolean }): Promise<TaskRow> };
   /** The task branch's diff from its worktree; without it `GET /tasks/:id/diff` is absent. */
   taskDiff?: (worktreePath: string, repoPath: string | null, file?: string) => Promise<TaskDiff>;
-  /** The Slack inbox; without it the `/slack/*` routes are absent. */
-  slack?: SlackInboxPort;
   /** The MCP servers' status and login (RFC 0013); without it the `/mcp` routes are absent. */
   mcp?: McpApi;
   /** The design routes (RFC 0013): each repo's policy (its `design` section and QA targets), and whether the QA image is built. Without `policies` no repo has a design section or QA target. */
@@ -149,7 +143,7 @@ export interface AppDeps {
   areas?: readonly Area[];
 }
 
-export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, screen, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, engineRelay = true, tracing, mcp, policies, qaImage = false, areas = [], about, notes, idempotency, resolveRepo }: AppDeps): Hono {
+export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, screen, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, engineRelay = true, tracing, mcp, policies, qaImage = false, areas = [], about, notes, idempotency, resolveRepo }: AppDeps): Hono {
   const app = createOpenApiRouter();
   // In the machine's tests every answer is held to the document (openapi/conformance.ts); first, so it sees the door's answers too.
   if (conformanceOn()) app.use(responseConformance(app, (violation) => violations.push(violation)));
@@ -232,31 +226,12 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     if (error instanceof OutsideReposError) return fail(c, 400, "outside_repos", error.message);
     if (error instanceof PushFailedError) return fail(c, 422, "push_failed", error.message);
     if (error instanceof GitHubError && (error.status !== undefined || error.graphqlType !== undefined)) return githubRefusal(c, error);
-    if (error instanceof SlackRefusedError) return fail(c, 409, "slack_refused", error.message);
-    if (error instanceof BadRelationError) return fail(c, 400, "invalid_request", error.message);
-    if (error instanceof NoItemError) return fail(c, 404, "no_item", error.message);
-    if (error instanceof NoWatchError) return fail(c, 404, "no_watch", error.message);
-    if (error instanceof WorkspaceUnknownError) return fail(c, 409, "workspace_unknown", error.message);
-    if (error instanceof WorkspaceRequiredError) return fail(c, 409, "workspace_required", error.message);
-    if (error instanceof UnknownWorkspaceError) return fail(c, 404, "no_workspace", error.message);
-    if (error instanceof WorkspaceMismatchError) return fail(c, 400, "workspace_mismatch", error.message);
-    if (error instanceof NothingToUndoError) return fail(c, 409, "nothing_to_undo", error.message);
-    if (error instanceof NoSlackTokenError) return fail(c, 409, "no_token", error.message);
-    // The status says what may have happened, and with it what an `Idempotency-Key` keeps: a 4xx did nothing, a 502 may have.
-    if (error instanceof SentNotRecordedError) return fail(c, 502, "sent_not_recorded", error.message);
-    if (error instanceof SlackUnknownError) return fail(c, 502, "slack_unknown", error.message);
-    if (error instanceof FencedError && c.req.path.startsWith("/slack/")) return fail(c, 409, "credential_changed", "the workspace's credential changed meanwhile, so nothing was sent; try again");
-    if (error instanceof BadTaskRepoError) return fail(c, 400, "invalid_request", error.message);
-    if (error instanceof SlackError && c.req.path.startsWith("/slack/")) return /rate ?limit/i.test(error.message) ? fail(c, 429, "slack_rate_limited", error.message) : fail(c, 409, "slack_failed", error.message);
-    if (error instanceof AlreadyTaskError) return fail(c, 409, "already_task", error.message);
-    if (error instanceof BuiltinWatchError) return fail(c, 409, "builtin", error.message);
     if (error instanceof NoJiraTokenError) return fail(c, 409, "no_token", error.message);
     if (error instanceof NoIssueError) return fail(c, 404, "no_issue", error.message);
     if (error instanceof AlreadyLinkedElsewhereError) return fail(c, 409, "already_linked_elsewhere", error.message);
     if (error instanceof HasWorktreeError) return fail(c, 409, "has_worktree", error.message);
     if (error instanceof AlreadyLinkedError) return fail(c, 409, "already_linked", error.message);
     if (error instanceof NoProjectError) return fail(c, 409, "no_project", error.message);
-    if (error instanceof NotchTaskError) return fail(c, 409, "notch_task", error.message);
     if (error instanceof NotOnDemandError) return fail(c, 400, "not_on_demand", error.message);
     if (error instanceof EngineNotAllowedError) return fail(c, 400, "engine_not_allowed", error.message);
     if (error instanceof RunNoCredentialError) return fail(c, 409, "no_credential", error.message);
@@ -277,7 +252,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
   });
 
   const livePr = new LivePr(prDesk ? { facts: (repo, number) => prDesk.light(repo, number), lookup: (repo, branch) => prDesk.lookup(repo, branch) } : undefined);
-  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, screen, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, engineRelay, tracing, mcp, policies, qaImage, about, notes, idempotency, resolveRepo, serialize, livePr };
+  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, screen, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, engineRelay, tracing, mcp, policies, qaImage, about, notes, idempotency, resolveRepo, serialize, livePr };
   for (const routes of CORE_ROUTES) app.route("/", routes(deps));
   for (const area of areas) if (area.routes) app.route("/", area.routes);
 

@@ -1,7 +1,6 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isAbsolute, join } from "node:path";
 
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
@@ -54,7 +53,7 @@ export interface Config {
   guardJudgePort: number;
   /** Task worktrees go in `<worktreesDir>/<repo>/<branch>`. */
   worktreesDir: string;
-  /** Where the GitHub, Jira and Slack credentials stored through the API are kept (`MACHINE_CREDENTIALS_DIR`, a named volume under compose; else `<stateDir>/credentials`). */
+  /** Where the GitHub and Jira credentials stored through the API are kept (`MACHINE_CREDENTIALS_DIR`, a named volume under compose; else `<stateDir>/credentials`). */
   credentialsDir: string;
   /** What this build calls itself (`LUNA_VERSION`); `dev` when it was not said. */
   version: string;
@@ -76,7 +75,7 @@ export interface Config {
   repoMap: Record<string, string>;
   /** Checkouts up to three levels under here are matched to `owner/name` by their origin remote. */
   reposDir: string;
-  /** Reply in the thread a task came from (its GitHub issue; Slack when set). `MACHINE_THREAD_REPLIES=off` stops it. */
+  /** Reply in the thread a task came from (its GitHub issue). `MACHINE_THREAD_REPLIES=off` stops it. */
   threadReplies: boolean;
   /** The board's public address (`MACHINE_PUBLIC_URL`), the only address the machine ever puts in a line it posts outward; null when unset or not an http(s) URL. */
   publicUrl: string | null;
@@ -92,16 +91,12 @@ export interface Config {
   vulnTriage: boolean;
   /** `owner/name` whose wiki holds the org-wide pages (RFC 0008). */
   managerWikiRepo: string | null;
-  /** The weekly status report (RFC 0008, wave 7): on by default with a home wiki, `MACHINE_STATUS_REPORT=off` stops it; the channel id its summary goes to and the weekday it is built on. */
-  statusReport: { enabled: boolean; slackChannel: string | null; day: StatusDay };
-  /** Incidents from Slack, Jira, Sentry and Datadog (RFC 0008, wave 5): `MACHINE_INCIDENTS=off` stops them; the Slack channel id, the Jira JQL and the Jira project for postmortem action items. */
-  incidents: { enabled: boolean; slackChannel: string | null; jiraJql: string; jiraProject: string | null };
+  /** The weekly status report (RFC 0008, wave 7): on by default with a home wiki, `MACHINE_STATUS_REPORT=off` stops it; the weekday it is built on. */
+  statusReport: { enabled: boolean; day: StatusDay };
+  /** Incidents from Jira, Sentry and Datadog (RFC 0008, wave 5): `MACHINE_INCIDENTS=off` stops them; the Jira JQL and the Jira project for postmortem action items. */
+  incidents: { enabled: boolean; jiraJql: string; jiraProject: string | null };
   /** Keep each decision pack call's context, answer and verdicts under the state dir, for evals (`MACHINE_DECISIONS=off` stops it) and for how many days (`MACHINE_DECISIONS_RETENTION_DAYS`, 365; 0 keeps them) and up to how many megabytes (`MACHINE_DECISIONS_MAX_MB`, 4096; 0 for no cap). */
   decisions: { enabled: boolean; retentionDays: number; maxMb: number };
-  /** A Slack bot token and channel: one thread per task is opened there. Both or neither. */
-  slack: { token: string; channel: string } | null;
-  /** The Slack inbox: your user token, the optional app-level token for Socket Mode, and its knobs. */
-  slackInbox: SlackInboxConfig;
   /** Jira Cloud: the site, your Atlassian email and API token. Null means Jira is off (unset, or `MACHINE_JIRA=off`). */
   jira: JiraConfig | null;
   /** False with `MACHINE_JIRA=off`: no Jira loop runs, whatever credential is stored. */
@@ -135,24 +130,6 @@ export interface Config {
   sandboxPolicy: MachinePolicy;
   /** The MCP servers the machine bridges into stages (`MACHINE_MCP_SERVERS`, default `~/.config/hardness/mcp.yaml`, RFC 0013); none when the file is absent. */
   mcp: McpFile;
-}
-
-export interface SlackInboxConfig {
-  /** `MACHINE_SLACK_INBOX=off` stops polling; the routes still answer the empty snapshot. */
-  enabled: boolean;
-  /** The user token (`xoxp-…`) the inbox reads and posts with; null means every call says so. */
-  userToken: string | null;
-  /** The app-level token (`xapp-…`) for Socket Mode; null leaves the socket off. */
-  appToken: string | null;
-  intervalMs: number;
-  /** `MACHINE_SLACK_MARK_READ=on`: done also moves your read cursor in Slack. */
-  markRead: boolean;
-  /** The rules file (`<stateDir>/slack-triage.md` unless `MACHINE_SLACK_RULES` says otherwise); created from the template when missing. */
-  rulesPath: string;
-  /** `MACHINE_SLACK_SCOPE`: `opted_in` (default) reads only the channels and DMs a person opted in; `all` reads what the poll read before wave 17. A machine variable on purpose: a repository's file cannot widen it. */
-  scope: "opted_in" | "all";
-  /** `HH:MM` local time for the morning digest DM; null means none. */
-  digestAt: { hour: number; minute: number } | null;
 }
 
 export interface DatadogConfig {
@@ -204,8 +181,6 @@ export type TracesConfig =
         httpPort: number;
         grpcPort: number;
       };
-      /** `MACHINE_TRACES_SLACK_TEXT=on`: a run that reads Slack text is traced like any other. Absent: its trace holds ids and lengths only. */
-      slackText?: true;
       /** Said at boot: why the mode is not the default `host` (the collector is not on this computer). Absent otherwise. */
       note?: string;
     };
@@ -266,18 +241,6 @@ function optionalUsd(env: NodeJS.ProcessEnv, key: string): number | null {
   return value;
 }
 
-/** The nearest folder at or above `from` that holds pnpm-workspace.yaml: the repository root, found rather than
- *  counted in `..` levels so moving a package (into apps/, packages/) cannot point it at the wrong folder. */
-export function findRepoRoot(from: string): string {
-  for (let dir = from; ; dir = dirname(dir)) {
-    if (existsSync(join(dir, "pnpm-workspace.yaml"))) return dir;
-    if (dirname(dir) === dir) throw new Error(`no pnpm-workspace.yaml at or above ${from}`);
-  }
-}
-
-/** The repository root, looked up only when a relative `MACHINE_SLACK_RULES` needs it, so loading this module never throws. */
-const repoRoot = (): string => findRepoRoot(dirname(fileURLToPath(import.meta.url)));
-
 /** Where the stage guards' judge listens (`MACHINE_GUARD_JUDGE_PORT`). The port is free in the repo's port table: 4317 is the API, 4318 compose's, 5433 Postgres, 5667 and 8000 to 8001 Laminar. */
 export const DEFAULT_GUARD_JUDGE_PORT = 4319;
 export const DEFAULT_MAX_CONCURRENT_TASKS = 4;
@@ -316,8 +279,6 @@ export function tracesConfig(env: NodeJS.ProcessEnv, home: string): TracesConfig
   const key = env.LMNR_PROJECT_API_KEY?.trim() || secretFileSync(join(home, ".config", "hardness", LMNR_KEY_FILE));
   const raw = env.MACHINE_TRACES?.trim();
   if (raw !== undefined && raw !== "" && !TRACES_MODES.includes(raw as TracesMode)) throw new Error(`MACHINE_TRACES must be off, metadata, host or full, got "${raw}"`);
-  const slackText = env.MACHINE_TRACES_SLACK_TEXT?.trim() || "off";
-  if (slackText !== "off" && slackText !== "on") throw new Error(`MACHINE_TRACES_SLACK_TEXT must be off or on, got "${slackText}"`);
   if (raw === "off") return { mode: "off" };
   // `host` keeps contexts, answers and transcripts: it is the default only where the collector is on this computer. A hosted one
   // gets `metadata` until the owner asks for more with MACHINE_TRACES.
@@ -336,7 +297,6 @@ export function tracesConfig(env: NodeJS.ProcessEnv, home: string): TracesConfig
       httpPort: portFrom(env, "LMNR_HTTP_PORT", 8000),
       grpcPort: portFrom(env, "LMNR_GRPC_PORT", 8001),
     },
-    ...(slackText === "on" ? { slackText: true as const } : {}),
     ...(note ? { note } : {}),
   };
 }
@@ -478,8 +438,6 @@ export function loadConfig(given: NodeJS.ProcessEnv = process.env): Config {
   if (managerWikiRepo !== null && !/^[\w.-]+\/[\w.-]+$/.test(managerWikiRepo)) {
     throw new Error(`MACHINE_MANAGER_WIKI_REPO must be an owner/name repo, got "${managerWikiRepo}"`);
   }
-  const statusChannel = env.MACHINE_STATUS_SLACK_CHANNEL?.trim() || null;
-  if (statusChannel !== null && !/^[CGD][A-Z0-9]+$/.test(statusChannel)) throw new Error(`MACHINE_STATUS_SLACK_CHANNEL must be a channel id like C0123ABC, got "${statusChannel}"`);
   const statusDay = (env.MACHINE_STATUS_REPORT_DAY?.trim().toLowerCase() || "monday") as StatusDay;
   if (!STATUS_DAYS.includes(statusDay)) throw new Error(`MACHINE_STATUS_REPORT_DAY must be a weekday like monday, got "${env.MACHINE_STATUS_REPORT_DAY}"`);
   const pollSeconds = env.MACHINE_GITHUB_POLL_INTERVAL === undefined ? 300 : Number(env.MACHINE_GITHUB_POLL_INTERVAL);
@@ -542,25 +500,6 @@ export function loadConfig(given: NodeJS.ProcessEnv = process.env): Config {
     if (!match) throw new Error(`MACHINE_REPO_MAP must list owner/name=/absolute/path pairs, got "${pair}"`);
     repoMap[match[1]!] = match[2]!;
   }
-  const slackScope = env.MACHINE_SLACK_SCOPE === undefined || env.MACHINE_SLACK_SCOPE === "" ? "opted_in" : env.MACHINE_SLACK_SCOPE;
-  if (slackScope !== "opted_in" && slackScope !== "all") throw new Error(`MACHINE_SLACK_SCOPE must be opted_in or all, got "${slackScope}"`);
-  const slackToken = env.MACHINE_SLACK_TOKEN ?? "";
-  const slackChannel = env.MACHINE_SLACK_CHANNEL ?? "";
-  if ((slackToken === "") !== (slackChannel === "")) {
-    throw new Error("MACHINE_SLACK_TOKEN and MACHINE_SLACK_CHANNEL go together; set both or neither");
-  }
-  const inboxSeconds = env.MACHINE_SLACK_INBOX_INTERVAL === undefined ? 60 : Number(env.MACHINE_SLACK_INBOX_INTERVAL);
-  if (!Number.isInteger(inboxSeconds) || inboxSeconds < 1) {
-    throw new Error(`MACHINE_SLACK_INBOX_INTERVAL must be a positive integer (seconds), got "${env.MACHINE_SLACK_INBOX_INTERVAL}"`);
-  }
-  let digestAt: SlackInboxConfig["digestAt"] = null;
-  if (env.MACHINE_SLACK_DIGEST_AT !== undefined && env.MACHINE_SLACK_DIGEST_AT !== "") {
-    const match = /^(\d{1,2}):(\d{2})$/.exec(env.MACHINE_SLACK_DIGEST_AT);
-    const hour = Number(match?.[1]);
-    const minute = Number(match?.[2]);
-    if (!match || hour > 23 || minute > 59) throw new Error(`MACHINE_SLACK_DIGEST_AT must be HH:MM, got "${env.MACHINE_SLACK_DIGEST_AT}"`);
-    digestAt = { hour, minute };
-  }
   let jira: JiraConfig | null = null;
   if (env.MACHINE_JIRA !== "off") {
     const site = env.MACHINE_JIRA_SITE?.trim().replace(/\/+$/, "") ?? "";
@@ -578,8 +517,6 @@ export function loadConfig(given: NodeJS.ProcessEnv = process.env): Config {
   const ddApiKey = env.MACHINE_DATADOG_API_KEY?.trim() ?? "";
   const ddAppKey = env.MACHINE_DATADOG_APP_KEY?.trim() ?? "";
   if ((ddApiKey === "") !== (ddAppKey === "")) throw new Error("MACHINE_DATADOG_API_KEY and MACHINE_DATADOG_APP_KEY go together; set both or neither");
-  const incidentSlackChannel = env.MACHINE_INCIDENT_SLACK_CHANNEL?.trim() || null;
-  if (incidentSlackChannel !== null && !/^[CGD][A-Z0-9]+$/.test(incidentSlackChannel)) throw new Error(`MACHINE_INCIDENT_SLACK_CHANNEL must be a channel id like C0123ABC, got "${incidentSlackChannel}"`);
   const incidentJiraProject = env.MACHINE_INCIDENT_JIRA_PROJECT?.trim() || null;
   if (incidentJiraProject !== null && !/^[A-Z][A-Z0-9_]+$/.test(incidentJiraProject)) throw new Error(`MACHINE_INCIDENT_JIRA_PROJECT must be a project key like OPS, got "${incidentJiraProject}"`);
   let sentry: SentryConfig | null = null;
@@ -600,7 +537,6 @@ export function loadConfig(given: NodeJS.ProcessEnv = process.env): Config {
   };
   const home = env.HOME ?? homedir();
   const stateDir = stateDirFrom(env, home);
-  const rules = env.MACHINE_SLACK_RULES?.trim();
   const host = env.MACHINE_HOST ?? "127.0.0.1";
   const apiToken = env.MACHINE_API_TOKEN?.replace(/\s+/g, "") || secretFileSync(join(home, ".config", "hardness", API_TOKEN_FILE));
   if (!isLoopback(host) && apiToken === null) {
@@ -642,20 +578,9 @@ export function loadConfig(given: NodeJS.ProcessEnv = process.env): Config {
     accessReview: env.MACHINE_ACCESS_REVIEW !== "off" && env.MACHINE_ACCESS_REVIEW !== "0",
     vulnTriage: env.MACHINE_VULN_TRIAGE !== "off" && env.MACHINE_VULN_TRIAGE !== "0",
     managerWikiRepo,
-    statusReport: { enabled: managerWikiRepo !== null && env.MACHINE_STATUS_REPORT !== "off" && env.MACHINE_STATUS_REPORT !== "0", slackChannel: statusChannel, day: statusDay },
-    incidents: { enabled: env.MACHINE_INCIDENTS !== "off" && env.MACHINE_INCIDENTS !== "0", slackChannel: incidentSlackChannel, jiraJql: env.MACHINE_INCIDENT_JIRA_JQL?.trim() || "issuetype = Incident AND updated >= -1d", jiraProject: incidentJiraProject },
+    statusReport: { enabled: managerWikiRepo !== null && env.MACHINE_STATUS_REPORT !== "off" && env.MACHINE_STATUS_REPORT !== "0", day: statusDay },
+    incidents: { enabled: env.MACHINE_INCIDENTS !== "off" && env.MACHINE_INCIDENTS !== "0", jiraJql: env.MACHINE_INCIDENT_JIRA_JQL?.trim() || "issuetype = Incident AND updated >= -1d", jiraProject: incidentJiraProject },
     decisions: { enabled: env.MACHINE_DECISIONS !== "off", retentionDays: decisionRetentionDays, maxMb: decisionMaxMb },
-    slack: slackToken === "" ? null : { token: slackToken, channel: slackChannel },
-    slackInbox: {
-      enabled: env.MACHINE_SLACK_INBOX !== "off",
-      userToken: env.MACHINE_SLACK_USER_TOKEN?.trim() || null,
-      appToken: env.MACHINE_SLACK_APP_TOKEN?.trim() || null,
-      intervalMs: inboxSeconds * 1000,
-      markRead: env.MACHINE_SLACK_MARK_READ === "on",
-      rulesPath: rules ? (isAbsolute(rules) ? rules : resolve(repoRoot(), rules)) : join(stateDir, "slack-triage.md"),
-      digestAt,
-      scope: slackScope,
-    },
     jira,
     jiraEnabled: env.MACHINE_JIRA !== "off",
     sentry,

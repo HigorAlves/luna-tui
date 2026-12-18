@@ -5,7 +5,6 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { errorResponses, expectSame, jsonBody, jsonContent, type Same } from "../../openapi/schemas.ts";
 import { EngineInfoSchema, MetricsSchema, SlotsSchema } from "./machine.openapi.ts";
 import { RepoHealthSchema } from "../projects/repos.openapi.ts";
-import { SlackMetricsSchema } from "../slack/slack.openapi.ts";
 
 const FloorTicketSchema = z
   .object({ taskId: z.string(), title: z.string(), state: TaskState, column: z.string(), repo: z.string().nullable().openapi({ example: "github.com/acme/app" }), since: z.string().nullable() })
@@ -28,8 +27,7 @@ export const FloorSchema = z
     engines: z.array(EngineInfoSchema),
     repos: z.array(RepoHealthSchema.omit({ repo: true }).extend(named).openapi("FloorRepo")),
     economy: economy.unwrap().nullable(),
-    slack: z.object({ d7: SlackMetricsSchema, d30: SlackMetricsSchema }).nullable(),
-    errors: z.array(z.object({ part: z.enum(["tickets", "metrics", "engines", "repos", "economy", "slack"]), message: z.string() })),
+    errors: z.array(z.object({ part: z.enum(["tickets", "metrics", "engines", "repos", "economy"]), message: z.string() })),
   })
   .openapi("Floor");
 expectSame<Same<z.infer<typeof FloorSchema>, Floor>>();
@@ -41,7 +39,7 @@ export const floorRoute = createRoute({
   tags: ["Floor"],
   summary: "The machine at work, in one answer",
   description:
-    "The slots, the tickets that run, wait for a slot or are worked by a session, the metrics of 7 and 30 days, the engines, the repositories, the economy and how fast you answer on Slack, each as its own route gives it. It carries no host path. " +
+    "The slots, the tickets that run, wait for a slot or are worked by a session, the metrics of 7 and 30 days, the engines, the repositories, and the economy, each as its own route gives it. It carries no host path. " +
     "A part that could not be read is null or empty and named in `errors`. `repo` (`host/owner/name`) limits the tickets and the numbers to one repository; `byRepo` and `repos` stay whole. `floor.changed` on the stream says when to read it again.",
   request: { query: z.object({ repo: z.string().optional().openapi({ description: "`host/owner/name` or `owner/name`", example: "github.com/acme/app" }) }) },
   responses: { 200: jsonContent(FloorSchema, "The floor"), ...errorResponses(404) },

@@ -140,7 +140,7 @@ export interface RealStagesResult {
   checksExec: ReturnType<typeof sandboxExecutor> | null;
   /** Where a luna.yaml is proven: a throwaway clone and the browser run's app start; null when stages are stubs. */
   proofRig: ProofRig | null;
-  /** What any pack run outside the pipeline needs (the Slack inbox's triage, Jira intake): the image,
+  /** What any pack run outside the pipeline needs (Jira intake): the image,
    *  the credentials, the state dir, the worktrees dir and each repo's luna.yaml; null when agents are off or something is missing. */
   agentDeps: { egress?: EgressPolicy; image: string; approvals: ApprovedBases; repoImages: ReturnType<typeof makeRepoImages>; imageSource: RepoImageSource; imageEvents: ImageEventSink; repoImageOf: (repoPath: string, signal?: AbortSignal) => Promise<string>; credentials: Credentials; sandbox: (run: SandboxRun) => Promise<SandboxResult>; stateDir: string; worktreesDir: string; policies: PolicyStore } | null;
   /** What `Pipeline.tick` asks of an open release question (merged, withdrawn, kept); null when stages are stubs. */

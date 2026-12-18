@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# integrations.sh - Jira, the Slack inbox, Laminar and the machine's own settings, written to the root .env
+# integrations.sh - Jira, Laminar and the machine's own settings, written to the root .env
 # (0600), which compose reads for `pnpm start`; apps/machine/.env links to it for `pnpm dev`. Each
 # answer left empty keeps what is there, and each set of keys is tried against its service.
 set -euo pipefail
@@ -43,23 +43,6 @@ jira() {
   info "Each repository then says what Jira does for it in its settings, set in Luna (Machine → Projects → Jira)"
 }
 
-slack() {
-  ui_section "Slack inbox"
-  info "One-time Slack app, only in your workspace:"
-  echo "  1. https://api.slack.com/apps → Create New App → From a manifest → paste infra/slack/manifest.json"
-  echo "  2. Install to Workspace; copy the User OAuth Token (xoxp-…) from OAuth & Permissions"
-  echo "  3. Basic Information → App-Level Tokens → one with connections:write (xapp-…)"
-  if ui_confirm "Open api.slack.com/apps now?"; then open "https://api.slack.com/apps" 2>/dev/null || true; fi
-  keep_or_paste MACHINE_SLACK_USER_TOKEN "User OAuth Token (xoxp-…)"
-  keep_or_paste MACHINE_SLACK_APP_TOKEN "App-level token (xapp-…, optional: live reactions and replies)"
-
-  local who
-  who=$(curl -fsS -m 10 -H @<(printf 'authorization: Bearer %s\n' "$(env_get MACHINE_SLACK_USER_TOKEN)") https://slack.com/api/auth.test 2>/dev/null |
-    json_get 'j.ok && j.user + " on " + j.team') || true
-  if [ -n "$who" ]; then success "Slack answers: $who"; else warn "Slack did not accept the user token; check it (make integrations again)."; fi
-  info "Then, in Luna, add the handles and channels addressed to you: Settings → Chat → Slack."
-}
-
 laminar() {
   ui_section "Laminar (local traces and evals)"
   info "Laminar starts with the machine (pnpm start; LUNA_OBSERVE=off skips it): http://localhost:5667."
@@ -91,9 +74,8 @@ machine_settings() {
 }
 
 ui_header "Integrations" "Written to $ENV_FILE (0600). Empty answers keep what is there."
-picked=$(ui_choose_many "What should the machine connect to?" "" "Jira" "Slack inbox" "Laminar" "Machine settings")
+picked=$(ui_choose_many "What should the machine connect to?" "" "Jira" "Laminar" "Machine settings")
 grep -qx "Jira" <<<"$picked" && jira
-grep -qx "Slack inbox" <<<"$picked" && slack
 grep -qx "Laminar" <<<"$picked" && laminar
 grep -qx "Machine settings" <<<"$picked" && machine_settings
 [ -z "$picked" ] && info "Nothing picked; run make integrations any time."

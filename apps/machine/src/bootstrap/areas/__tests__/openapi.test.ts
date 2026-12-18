@@ -30,7 +30,7 @@ const everything = (access: ApiAccess = locked) =>
   createApp({
     db, pipeline, bus: new Bus(), access,
     repoHealth: async () => [], approveBase: async () => ({ ok: true }), economy: unused, backlog: unused, tickets: unused, compliance: unused,
-    stubs: new StubStages(), pulls: unused, prDesk: unused, prTasks: unused, taskDiff: unused, slack: unused, jira: unused, mcp: unused, runs: unused, configProofs: unused, areas: buildAreas(unusedMachine()),
+    stubs: new StubStages(), pulls: unused, prDesk: unused, prTasks: unused, taskDiff: unused, jira: unused, mcp: unused, runs: unused, configProofs: unused, areas: buildAreas(unusedMachine()),
   });
 
 interface OpenApiDocument {

@@ -43,7 +43,7 @@ describe("stages on the work order", () => {
 
   it("is 400 for an engine the pack does not allow, or a pack that never runs in a task, and makes no task", async () => {
     expect(await call("POST", "/tasks", { title: "x", stages: { implementing: "codex:sol" } })).toMatchObject({ status: 400, body: { error: "invalid_request", message: expect.stringMatching(/stages\.implementing: codex:sol is not allowed for implementing/) } });
-    expect(await call("POST", "/tasks", { title: "x", stages: { slack_triage: "claude:haiku" } })).toMatchObject({ status: 400, body: { message: expect.stringMatching(/stages\.slack_triage: .*not in a task/) } });
+    expect(await call("POST", "/tasks", { title: "x", stages: { eval_judge: "claude:haiku" } })).toMatchObject({ status: 400, body: { message: expect.stringMatching(/stages\.eval_judge: .*not in a task/) } });
     expect(await call("POST", "/tasks", { title: "x", stages: { triage: "gpt-6" } })).toMatchObject({ status: 400 });
     expect(await pipeline.list()).toHaveLength(0);
   });

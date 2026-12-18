@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -62,11 +62,9 @@ describe("loadConfig", () => {
       accessReview: true,
       vulnTriage: true,
       managerWikiRepo: null,
-      statusReport: { enabled: false, slackChannel: null, day: "monday" },
-      incidents: { enabled: true, slackChannel: null, jiraJql: "issuetype = Incident AND updated >= -1d", jiraProject: null },
+      statusReport: { enabled: false, day: "monday" },
+      incidents: { enabled: true, jiraJql: "issuetype = Incident AND updated >= -1d", jiraProject: null },
       decisions: { enabled: true, retentionDays: 365, maxMb: 4096 },
-      slack: null,
-      slackInbox: { enabled: true, userToken: null, appToken: null, intervalMs: 60_000, markRead: false, rulesPath: expect.stringMatching(/\/\.local\/state\/hardness\/slack-triage\.md$/) as string, digestAt: null, scope: "opted_in" },
       jira: null,
       jiraEnabled: true,
       sentry: null,
@@ -105,33 +103,6 @@ describe("loadConfig", () => {
     expect(loadConfig({ HOME: "/home/me", RUNNER_GUARD_IMAGE: "g:1" }).runnerGuardImage).toBe("g:1");
   });
 
-  it("reads the Slack inbox's tokens and knobs", () => {
-    const inbox = loadConfig({
-      HOME: "/h",
-      MACHINE_SLACK_USER_TOKEN: " xoxp-1 ",
-      MACHINE_SLACK_APP_TOKEN: "xapp-1",
-      MACHINE_SLACK_INBOX: "off",
-      MACHINE_SLACK_INBOX_INTERVAL: "30",
-      MACHINE_SLACK_MARK_READ: "on",
-      MACHINE_SLACK_RULES: "/state/slack-triage.md",
-      MACHINE_SLACK_DIGEST_AT: "08:30",
-    }).slackInbox;
-    expect(inbox).toEqual({ enabled: false, userToken: "xoxp-1", appToken: "xapp-1", intervalMs: 30_000, markRead: true, rulesPath: "/state/slack-triage.md", digestAt: { hour: 8, minute: 30 }, scope: "opted_in" });
-    expect(loadConfig({ HOME: "/h", MACHINE_SLACK_SCOPE: "all" }).slackInbox.scope).toBe("all");
-    expect(loadConfig({ HOME: "/h", MACHINE_SLACK_SCOPE: "opted_in" }).slackInbox.scope).toBe("opted_in");
-    expect(() => loadConfig({ HOME: "/h", MACHINE_SLACK_SCOPE: "everything" })).toThrow(/MACHINE_SLACK_SCOPE/);
-    expect(loadConfig({ HOME: "/h", MACHINE_SLACK_USER_TOKEN: "" }).slackInbox.userToken).toBeNull();
-    // The default follows the state dir; a relative path is taken from the repo root.
-    expect(loadConfig({ HOME: "/h", MACHINE_STATE_DIR: "/var/hardness" }).slackInbox.rulesPath).toBe("/var/hardness/slack-triage.md");
-    expect(loadConfig({ HOME: "/h", MACHINE_SLACK_RULES: "docs/agents/slack-triage.md" }).slackInbox.rulesPath).toMatch(/^\/.*\/docs\/agents\/slack-triage\.md$/);
-    // The repo root is found, not counted: the rules file a relative path names is the real one.
-    expect(existsSync(loadConfig({ HOME: "/h", MACHINE_SLACK_RULES: "docs/agents/slack-triage.md" }).slackInbox.rulesPath)).toBe(true);
-    expect(loadConfig({ HOME: "/h", MACHINE_SLACK_DIGEST_AT: "" }).slackInbox.digestAt).toBeNull();
-    expect(() => loadConfig({ HOME: "/h", MACHINE_SLACK_INBOX_INTERVAL: "0" })).toThrow(/MACHINE_SLACK_INBOX_INTERVAL/);
-    expect(() => loadConfig({ HOME: "/h", MACHINE_SLACK_DIGEST_AT: "8am" })).toThrow(/MACHINE_SLACK_DIGEST_AT/);
-    expect(() => loadConfig({ HOME: "/h", MACHINE_SLACK_DIGEST_AT: "25:00" })).toThrow(/MACHINE_SLACK_DIGEST_AT/);
-  });
-
   it("reads the Datadog keys, which go together, the site and the scope", () => {
     expect(() => loadConfig({ HOME: "/h", MACHINE_DATADOG_API_KEY: "a" })).toThrow(/MACHINE_DATADOG_API_KEY and MACHINE_DATADOG_APP_KEY go together/);
     expect(() => loadConfig({ HOME: "/h", MACHINE_DATADOG_APP_KEY: "b" })).toThrow(/go together/);
@@ -165,7 +136,7 @@ describe("loadConfig", () => {
     expect(loadConfig({ HOME: "/h", MACHINE_STATE_DIR: "/s" }).stateDir).toBe("/s");
   });
 
-  it("reads the thread-reply switch and the Slack pair, which go together", () => {
+  it("reads the thread-reply switch", () => {
     expect(loadConfig({ HOME: "/h", MACHINE_THREAD_REPLIES: "off" }).threadReplies).toBe(false);
     expect(loadConfig({ HOME: "/h", MACHINE_PUBLIC_URL: "https://board.example/" }).publicUrl).toBe("https://board.example");
     for (const bad of ["ftp://x", "javascript:alert(1)", "https://x y", "http://127.0.0.1:4317 ", "not a url", ""]) expect(loadConfig({ HOME: "/h", MACHINE_PUBLIC_URL: bad }).publicUrl, bad).toBeNull();
@@ -183,8 +154,6 @@ describe("loadConfig", () => {
     expect(loadConfig({ HOME: "/h", MACHINE_DECISIONS_MAX_MB: "512" }).decisions.maxMb).toBe(512);
     expect(() => loadConfig({ HOME: "/h", MACHINE_DECISIONS_MAX_MB: "-1" })).toThrow(/MACHINE_DECISIONS_MAX_MB must be a non-negative integer/);
     expect(() => loadConfig({ HOME: "/h", MACHINE_DECISIONS_MAX_MB: "big" })).toThrow(/MACHINE_DECISIONS_MAX_MB/);
-    expect(loadConfig({ HOME: "/h", MACHINE_SLACK_TOKEN: "xoxb", MACHINE_SLACK_CHANNEL: "C1" }).slack).toEqual({ token: "xoxb", channel: "C1" });
-    expect(() => loadConfig({ HOME: "/h", MACHINE_SLACK_TOKEN: "xoxb" })).toThrow(/MACHINE_SLACK_CHANNEL/);
   });
 
   it("caps the running tasks per repo only when told to", () => {
@@ -225,25 +194,23 @@ describe("loadConfig", () => {
   });
 
   it("runs the weekly status report only with a home wiki, on Monday by default, off with MACHINE_STATUS_REPORT=off", () => {
-    expect(loadConfig({ HOME: "/h" }).statusReport).toEqual({ enabled: false, slackChannel: null, day: "monday" });
-    expect(loadConfig({ HOME: "/h", MACHINE_MANAGER_WIKI_REPO: "acme/home" }).statusReport).toEqual({ enabled: true, slackChannel: null, day: "monday" });
+    expect(loadConfig({ HOME: "/h" }).statusReport).toEqual({ enabled: false, day: "monday" });
+    expect(loadConfig({ HOME: "/h", MACHINE_MANAGER_WIKI_REPO: "acme/home" }).statusReport).toEqual({ enabled: true, day: "monday" });
     expect(loadConfig({ HOME: "/h", MACHINE_MANAGER_WIKI_REPO: "acme/home", MACHINE_STATUS_REPORT: "off" }).statusReport.enabled).toBe(false);
     expect(loadConfig({ HOME: "/h", MACHINE_MANAGER_WIKI_REPO: "acme/home", MACHINE_STATUS_REPORT: "0" }).statusReport.enabled).toBe(false);
     expect(loadConfig({ HOME: "/h", MACHINE_STATUS_REPORT: "on" }).statusReport.enabled).toBe(false);
-    const set = loadConfig({ HOME: "/h", MACHINE_MANAGER_WIKI_REPO: "acme/home", MACHINE_STATUS_SLACK_CHANNEL: " C0123ABC ", MACHINE_STATUS_REPORT_DAY: "Friday" }).statusReport;
-    expect(set).toEqual({ enabled: true, slackChannel: "C0123ABC", day: "friday" });
-    expect(() => loadConfig({ HOME: "/h", MACHINE_STATUS_SLACK_CHANNEL: "general" })).toThrow(/MACHINE_STATUS_SLACK_CHANNEL/);
+    const set = loadConfig({ HOME: "/h", MACHINE_MANAGER_WIKI_REPO: "acme/home", MACHINE_STATUS_REPORT_DAY: "Friday" }).statusReport;
+    expect(set).toEqual({ enabled: true, day: "friday" });
     expect(() => loadConfig({ HOME: "/h", MACHINE_STATUS_REPORT_DAY: "someday" })).toThrow(/MACHINE_STATUS_REPORT_DAY/);
   });
 
-  it("reads the incident settings: on unless off, a Slack channel id, a JQL with a default, a Jira project for action items", () => {
+  it("reads the incident settings: on unless off, a JQL with a default, a Jira project for action items", () => {
     const defaults = loadConfig({ HOME: "/h" }).incidents;
-    expect(defaults).toEqual({ enabled: true, slackChannel: null, jiraJql: "issuetype = Incident AND updated >= -1d", jiraProject: null });
+    expect(defaults).toEqual({ enabled: true, jiraJql: "issuetype = Incident AND updated >= -1d", jiraProject: null });
     expect(loadConfig({ HOME: "/h", MACHINE_INCIDENTS: "off" }).incidents.enabled).toBe(false);
     expect(loadConfig({ HOME: "/h", MACHINE_INCIDENTS: "0" }).incidents.enabled).toBe(false);
-    const set = loadConfig({ HOME: "/h", MACHINE_INCIDENT_SLACK_CHANNEL: " C0123ABC ", MACHINE_INCIDENT_JIRA_JQL: " project = OPS AND issuetype = Incident ", MACHINE_INCIDENT_JIRA_PROJECT: " OPS " }).incidents;
-    expect(set).toMatchObject({ slackChannel: "C0123ABC", jiraJql: "project = OPS AND issuetype = Incident", jiraProject: "OPS" });
-    expect(() => loadConfig({ HOME: "/h", MACHINE_INCIDENT_SLACK_CHANNEL: "#incidents" })).toThrow(/MACHINE_INCIDENT_SLACK_CHANNEL/);
+    const set = loadConfig({ HOME: "/h", MACHINE_INCIDENT_JIRA_JQL: " project = OPS AND issuetype = Incident ", MACHINE_INCIDENT_JIRA_PROJECT: " OPS " }).incidents;
+    expect(set).toMatchObject({ jiraJql: "project = OPS AND issuetype = Incident", jiraProject: "OPS" });
     expect(() => loadConfig({ HOME: "/h", MACHINE_INCIDENT_JIRA_PROJECT: "ops team" })).toThrow(/MACHINE_INCIDENT_JIRA_PROJECT/);
   });
 
@@ -370,12 +337,6 @@ describe("loadConfig", () => {
     expect(tracesConfig({ LMNR_PROJECT_API_KEY: "k", MACHINE_TRACES: "metadata" }, "/home/nobody")).toMatchObject({ mode: "metadata" });
     expect(tracesConfig({}, "/home/nobody")).toEqual({ mode: "off" });
     expect(() => tracesConfig({ MACHINE_TRACES: "all" }, "/home/nobody")).toThrow("MACHINE_TRACES must be off, metadata, host or full");
-  });
-
-  it("sends Slack text to a trace only for a person who says so in as many words", () => {
-    for (const env of [{}, { MACHINE_TRACES: "full" }, { MACHINE_TRACES_SLACK_TEXT: "" }, { MACHINE_TRACES_SLACK_TEXT: "off" }]) expect(tracesConfig({ LMNR_PROJECT_API_KEY: "k", ...env }, "/home/nobody")).not.toHaveProperty("slackText");
-    expect(tracesConfig({ LMNR_PROJECT_API_KEY: "k", MACHINE_TRACES_SLACK_TEXT: "on" }, "/home/nobody")).toMatchObject({ mode: "host", slackText: true });
-    expect(() => tracesConfig({ MACHINE_TRACES_SLACK_TEXT: "yes" }, "/home/nobody")).toThrow("MACHINE_TRACES_SLACK_TEXT must be off or on");
   });
 
   it("turns traces off without a Laminar key, and on (host) with one", () => {

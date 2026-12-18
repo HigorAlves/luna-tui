@@ -44,7 +44,7 @@ The app needs macOS 26 and Xcode 27. In Luna, connect it to the machine: Setting
 | `make doctor` | Check tools, credentials, integrations and the running machine |
 | `make tools` | Install the tools Luna needs (Homebrew) |
 | `make credentials` | Engine credentials (Claude, Codex, OpenAI, Jev), the API token, GitHub |
-| `make integrations` | Jira, the Slack inbox and machine settings, into `.env` |
+| `make integrations` | Jira and machine settings, into `.env` |
 | `make up` | Build the stage images and start Postgres + the machine (pnpm start); `make update` takes the newest commit first |
 | `make down` | Stop the machine and Postgres, keeping their data |
 | `make check` | Every check a pull request runs: types, tests, build, layers, scripts, release tools |

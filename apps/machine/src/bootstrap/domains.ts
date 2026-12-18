@@ -1,4 +1,4 @@
-// The GitHub, Jira and Slack loops: which there are, when each can run, and what a changed credential or setting does to them.
+// The GitHub and Jira loops: which there are, when each can run, and what a changed credential or setting does to them.
 import type { CredentialKind } from "@hardness/contracts";
 
 import { type DomainLoop, DomainLoops } from "@hardness/application/projects";
@@ -61,7 +61,7 @@ function jiraLoops(m: Machine): DomainLoop[] {
 export function buildDomains(m: Machine): { start: () => Promise<void>; stop: () => Promise<void>; running: () => Record<CredentialKind, string[]> } {
   const of = (kind: CredentialKind, loops: DomainLoop[]) => new DomainLoops({ name: kind, enabled: () => m.settings.enabled(kind), loops });
   const { loops: github, intake } = githubLoops(m);
-  const loops = { github: of("github", github), jira: of("jira", jiraLoops(m)), slack: of("slack", []) };
+  const loops = { github: of("github", github), jira: of("jira", jiraLoops(m)) };
   const apply = (kind: CredentialKind) => {
     m.live.apply(kind);
     if (kind === "github") {
@@ -77,8 +77,7 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
   /** Who the credential is: asked again after a while when the service could not be reached, as long as the area is on. */
   const fill = (kind: CredentialKind): void => {
     clearTimeout(again.get(kind));
-    // Slack's hub asks each workspace by itself.
-    if (stopped || kind === "slack" || !m.settings.enabled(kind)) return;
+    if (stopped || !m.settings.enabled(kind)) return;
     void m.serviceCredentials.fill(kind).then(
       (asked) => {
         if (asked !== "again" || stopped) return;
@@ -118,7 +117,6 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
   return {
     start: async () => {
       for (const [kind, domain] of all) {
-        if (kind === "slack") continue;
         await domain.reconcile();
         fill(kind as CredentialKind);
         const why = m.settings.enabled(kind as CredentialKind) ? "no credential, or turned off in the environment" : m.settings.undecided().includes(kind as CredentialKind) ? `undecided until a credential is there, or PATCH /settings/${kind}` : `off in its settings (PATCH /settings/${kind})`;
@@ -126,7 +124,7 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
       }
       if (m.settings.enabled("github") && m.config.githubPrs.enabled) console.log(`github prs: polling every open PR involving you every ${m.config.githubPrs.intervalMs / 1000}s, every open PR in your repos every ${m.config.githubPrs.allIntervalMs / 1000}s`);
     },
-    running: () => ({ github: loops.github.names, jira: loops.jira.names, slack: m.slack.hub.running }),
+    running: () => ({ github: loops.github.names, jira: loops.jira.names }),
     stop: async () => {
       stopped = true;
       for (const timer of again.values()) clearTimeout(timer);

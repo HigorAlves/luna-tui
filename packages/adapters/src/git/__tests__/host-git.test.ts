@@ -7,7 +7,7 @@ import { HOST_GIT } from "@hardness/domain/shared";
 
 const REPO = join(import.meta.dirname, "..", "..", "..", "..", "..");
 // RFC 0016: the machine's code is three layer packages and the app, so a scan walks every tree. A file's key is its layer and its path inside the
-// package ("application/slack/slack-send.ts", "bootstrap/stages.ts"); tests (and `__tests__` folders) are left out.
+// package ("application/github/pulls.ts", "bootstrap/stages.ts"); tests (and `__tests__` folders) are left out.
 const SRC_TREES: Array<[layer: string, dir: string]> = [["domain", "packages/domain/src"], ["application", "packages/application/src"], ["adapters", "packages/adapters/src"], ["testing", "packages/testing/src"], ["", "apps/machine/src"]];
 function machineSources(): Array<{ file: string; key: string }> {
   const walk = (dir: string): string[] =>

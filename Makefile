@@ -26,7 +26,7 @@ tools: ## Install the tools Luna needs (Homebrew)
 credentials: ## Engine credentials (Claude, Codex, OpenAI, Jev), the API token, GitHub
 	@bash $(SETUP)/credentials.sh
 
-integrations: ## Jira, the Slack inbox and machine settings, into .env
+integrations: ## Jira and machine settings, into .env
 	@bash $(SETUP)/integrations.sh
 
 ##@ The machine

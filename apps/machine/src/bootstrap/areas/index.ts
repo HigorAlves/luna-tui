@@ -47,22 +47,6 @@ export const AREAS: readonly AreaFactory[] = [
     // Its own routers answer a cursor that does not fit; here it is nobody's.
     onError: (error, c) => (error instanceof BadCursorError ? null : jiraFailure(c, error)),
   }),
-  (m) => {
-    let starting: Promise<unknown> = Promise.resolve();
-    return {
-      id: "slack",
-      // Not gated here: the hub goes by the area's switch itself, and the retention of Slack's text runs whatever the switch says. Its first call to each
-      // workspace is not waited for: one that hangs keeps no other loop from starting.
-      loops: [
-        {
-          name: "slack",
-          start: () => void (starting = m.slack.loops.start().catch((error: unknown) => console.warn("slack: the workspaces did not start", error))),
-          stop: () => m.slack.loops.stop(),
-          settled: () => starting.then(() => m.slack.loops.settled()),
-        },
-      ],
-    };
-  },
   inboxOf,
   opsOf,
   // The planner's entities reach the stream through its change feed; a budget has no row there, and is said at once.

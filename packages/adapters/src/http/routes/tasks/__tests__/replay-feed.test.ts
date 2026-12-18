@@ -114,7 +114,7 @@ describe("areas", () => {
   });
 
   it("with a source, run messages of another source's task are left out", async () => {
-    const { feed, said } = wire([], { last: 0, pruned: 0 }, { since: 0, source: "notch" });
+    const { feed, said } = wire([], { last: 0, pruned: 0 }, { since: 0, source: "luna" });
     feed.offer({ type: "run.ended", taskId: "t", runId: "r", stage: "triage", status: "passed", outcome: "pass", endedAt: "t" });
     feed.offer({ type: "floor.changed" });
     await new Promise((resolve) => setTimeout(resolve, 5));

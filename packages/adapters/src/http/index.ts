@@ -50,8 +50,6 @@ export * from "./routes/projects/repos.openapi.ts";
 export * from "./routes/projects/repos.routes.ts";
 export * from "./routes/projects/settings.openapi.ts";
 export * from "./routes/projects/settings.routes.ts";
-export { SlackItemSchema, SlackMetricsSchema, SlackSnapshotSchema, SlackThreadSchema, SlackTriageRunsSchema, SlackWatchSchema, SlackWorkspaceSchema, addWatchRoute, channelsRoute, deleteWatchRoute, itemTaskRoute, itemsRoute, patchItemRoute, patchWatchRoute, refreshRoute, relateItemRoute, replyItemRoute, threadRoute, triageRunsRoute, undoRoute, usergroupsRoute, watchesRoute, workspacesRoute, metricsRoute as metricsRoute_from_slack_openapi } from "./routes/slack/slack.openapi.ts";
-export * from "./routes/slack/slack.routes.ts";
 export * from "./routes/tasks/board.openapi.ts";
 export * from "./routes/tasks/board.routes.ts";
 export * from "./routes/tasks/events.openapi.ts";

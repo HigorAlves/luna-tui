@@ -77,7 +77,7 @@ describe("entities on the tasks' sequence", () => {
   it("passes entities whatever source the tasks are filtered to", async () => {
     await newTask("a");
     await putLabel(db, "l1", "bug");
-    expect(said(await store.changesSince(0, "notch"))).toEqual(["label l1 bug"]);
+    expect(said(await store.changesSince(0, "luna"))).toEqual(["label l1 bug"]);
   });
 
   it("leaves out an entity with no reader rather than send a row it cannot say", async () => {

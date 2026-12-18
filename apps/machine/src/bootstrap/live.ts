@@ -1,4 +1,4 @@
-// The settings and credentials, and the GitHub, Jira and Slack clients behind one stable port each. A credential stored, replaced or deleted over the API
+// The settings and credentials, and the GitHub and Jira clients behind one stable port each. A credential stored, replaced or deleted over the API
 // swaps the client behind its port with no restart; what the rest of the machine holds stays the same object. `hot-swap.ts` stops and starts the loops
 // around a swap.
 import { fixedSettings, machineValues, seedMachineValues, settleMachineValues } from "@hardness/application/projects";
@@ -18,13 +18,13 @@ import { Fence } from "@hardness/application/ops";
 import { type ServiceCredential, ServiceCredentials, mainSecret } from "@hardness/application/projects";
 import { Settings } from "@hardness/application/projects";
 import type { Config } from "../config.ts";
-import { GITHUB_HOST, SLACK_HOST, hostOfSite } from "@hardness/domain/projects";
+import { GITHUB_HOST, hostOfSite } from "@hardness/domain/projects";
 import type { CredentialKind, SettingsArea } from "@hardness/contracts";
 import type { Machine } from "./machine.ts";
 
-type Given = Pick<Config, "githubToken" | "jira" | "slack" | "slackInbox">;
+type Given = Pick<Config, "githubToken" | "jira">;
 
-/** The credentials the environment gives, under their fixed ids. Nothing is read from a legacy file for these three kinds. */
+/** The credentials the environment gives, under their fixed ids. Nothing is read from a legacy file for these two kinds. */
 export function environmentCredentials(config: Given): ServiceCredential[] {
   const base = { source: "env" as const, site: null, email: null, cloudId: null, expiresAt: null, identity: null, scopes: null, problem: null, createdAt: null, updatedAt: null };
   const found: ServiceCredential[] = [];
@@ -33,8 +33,6 @@ export function environmentCredentials(config: Given): ServiceCredential[] {
     const { site, email, token, cloudId, tokenExpiresAt } = config.jira;
     found.push({ ...base, id: "env-jira", kind: "jira", host: hostOfSite(site), site, email, cloudId, expiresAt: tokenExpiresAt, secrets: { token } });
   }
-  const { userToken, appToken } = config.slackInbox;
-  if (userToken || config.slack) found.push({ ...base, id: "env-slack", kind: "slack", host: SLACK_HOST, secrets: { ...(userToken ? { userToken } : {}), ...(appToken ? { appToken } : {}), ...(config.slack ? { botToken: config.slack.token } : {}) } });
   return found;
 }
 
@@ -42,7 +40,7 @@ export function environmentCredentials(config: Given): ServiceCredential[] {
  *  undecided (null) while its credential is not there. A kind a person stored or deleted a credential of is that person's to turn on. */
 export function decided(credentials: Pick<ServiceCredentials, "all">, area: SettingsArea): boolean | null {
   const ran = (kind: CredentialKind): boolean => !credentials.all().some((c) => c.kind === kind && c.source === "store") && credentials.all().some((credential) => credential.kind === kind && credential.source !== "store" && Object.keys(credential.secrets).length > 0);
-  if (area === "github" || area === "jira" || area === "slack") return ran(area) || null;
+  if (area === "github" || area === "jira") return ran(area) || null;
   if (area === "tickets") return ran("github") || ran("jira") || null;
   // The machine-wide values have no loop of their own to hold back: decided, and on, at the first boot.
   if (area === "machine") return true;
@@ -90,7 +88,7 @@ export function livePorts(credentials: ServiceCredentials, options: LiveOptions 
   });
   /** Any account, site or workspace, its secret or its place in the order. */
   const all = (kind: CredentialKind): string => JSON.stringify(credentials.active(kind).map(clientOf));
-  const built: Record<CredentialKind, string> = { github: all("github"), jira: all("jira"), slack: all("slack") };
+  const built: Record<CredentialKind, string> = { github: all("github"), jira: all("jira") };
   return {
     github: routed.github,
     routed,

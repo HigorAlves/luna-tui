@@ -16,9 +16,8 @@ import { capabilitiesRoutes, settingsErrors, settingsRoutes } from "../settings.
 const API = "s3cret";
 const GITHUB = "ghp_0123456789abcdefWXYZ";
 const JIRA = "ATATT-0123456789abcdefJIRA";
-const SLACK = ["xoxp-0123456789abcdefUSER", "xapp-0123456789abcdefAPPP", "xoxb-0123456789abcdefBOTT"] as const;
 const ENV = "ghp_env0123456789abcdENVV";
-const SECRETS = [GITHUB, JIRA, ...SLACK, ENV];
+const SECRETS = [GITHUB, JIRA, ENV];
 
 async function setup(options: { token?: string | null; identify?: Identify; given?: ServiceCredential[]; areas?: Area[] } = {}) {
   const token = options.token === undefined ? API : options.token;
@@ -63,17 +62,15 @@ describe("no secret leaves", () => {
     await say("POST", "/settings/credentials/env-github/test");
     const github = await say("POST", "/settings/credentials", { kind: "github", host: "github.com", token: GITHUB });
     await say("POST", "/settings/credentials", { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: JIRA });
-    await say("POST", "/settings/credentials", { kind: "slack", userToken: SLACK[0], appToken: SLACK[1], botToken: SLACK[2] });
     for (const bad of [
       { kind: "github", host: "evil.com", token: GITHUB },
       { kind: "github", token: GITHUB },
       { kind: "github", host: "github.com", token: `${GITHUB} with space` },
       { kind: "github", host: "github.com", token: GITHUB, [JIRA]: 1 },
-      { kind: "github", host: "github.com", token: GITHUB, nested: { [SLACK[0]]: GITHUB } },
+      { kind: "github", host: "github.com", token: GITHUB, nested: { [ENV]: GITHUB } },
       { kind: GITHUB, host: "github.com", token: GITHUB },
       { kind: "jira", site: `https://${JIRA}@evil.com`, email: "me@acme.com", token: JIRA },
       { kind: "jira", site: "acme.atlassian.net", email: JIRA, token: JIRA },
-      { kind: "slack", userToken: [SLACK[0]] },
     ])
       expect((await say("POST", "/settings/credentials", bad)).status).toBe(400);
     expect((await say("POST", "/settings/credentials", `{"kind":"github","token":"${GITHUB}"`)).status).toBe(400);
@@ -131,7 +128,7 @@ describe("the credentials routes", () => {
     expect(credentials.primary("github")?.secrets.token).toBe(GITHUB);
     expect((await call("GET", "/settings/credentials")).body.credentials).toMatchObject([{ id: "c1" }, { id: "env-github" }]);
     expect(await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: GITHUB })).toMatchObject({ status: 200, body: { id: "env-github", source: "store" } });
-    expect(await call("PUT", "/settings/credentials/c1", { kind: "slack", userToken: SLACK[0] })).toMatchObject({ status: 400, body: { error: "kind_mismatch" } });
+    expect(await call("PUT", "/settings/credentials/c1", { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: JIRA })).toMatchObject({ status: 400, body: { error: "kind_mismatch" } });
     expect((await call("DELETE", "/settings/credentials/c1")).status).toBe(204);
     expect(await call("DELETE", "/settings/credentials/c1")).toMatchObject({ status: 404, body: { error: "not_found" } });
     for (const [method, path] of [["PUT", "/settings/credentials/nope"], ["POST", "/settings/credentials/nope/test"]] as const) expect((await call(method, path, method === "PUT" ? { kind: "github", host: "github.com", token: GITHUB } : undefined)).status).toBe(404);
@@ -148,7 +145,7 @@ describe("the credentials routes", () => {
   it("refuse a host that is not the kind's own", async () => {
     const { call } = await setup();
     for (const body of [{ kind: "github", host: "ghe.acme.com", token: GITHUB }, { kind: "github", host: "", token: GITHUB }, { kind: "jira", site: "http://acme.atlassian.net", email: "a@b.co", token: JIRA }]) expect(await call("POST", "/settings/credentials", body)).toMatchObject({ status: 400, body: { error: "unsupported_host" } });
-    expect(await call("POST", "/settings/credentials", { kind: "slack", userToken: SLACK[0], host: "evil.com" })).toMatchObject({ status: 400, body: { error: "invalid_request" } });
+    expect(await call("POST", "/settings/credentials", { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: JIRA, host: "evil.com" })).toMatchObject({ status: 400, body: { error: "invalid_request" } });
   });
 
   it("answer a test as the contract's table says", async () => {
@@ -179,7 +176,7 @@ describe("the settings routes", () => {
 
   it("know the contract's areas and no other", async () => {
     const { call } = await setup();
-    for (const area of ["github", "jira", "slack", "tickets", "planner", "budgets", "inbox", "machine"]) expect((await call("GET", `/settings/${area}`)).status, area).toBe(200);
+    for (const area of ["github", "jira", "tickets", "planner", "budgets", "inbox", "machine"]) expect((await call("GET", `/settings/${area}`)).status, area).toBe(200);
     expect((await call("GET", "/settings/nope")).status).toBe(404);
     expect((await call("PATCH", "/settings/nope", { enabled: true }, { "if-match": "1" })).status).toBe(404);
   });
@@ -187,7 +184,7 @@ describe("the settings routes", () => {
 
 describe("GET /capabilities", () => {
   it("has the version, each area's switch and what is configured, with an area's own entry over it", async () => {
-    const { call, credentials } = await setup({ areas: [{ id: "jobs", capabilities: () => ({ id: "jobs", enabled: true }) }, { id: "quiet" }, { id: "slack", capabilities: async () => ({ id: "slack", enabled: true, workspaces: ["T9"] }) }] });
+    const { call, credentials } = await setup({ areas: [{ id: "jobs", capabilities: () => ({ id: "jobs", enabled: true }) }, { id: "quiet" }, { id: "tickets", capabilities: async () => ({ id: "tickets", enabled: true }) }] });
     await call("POST", "/settings/credentials", { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: JIRA });
     expect(credentials.active("jira")).toHaveLength(1);
     const { status, body } = await call("GET", "/capabilities");
@@ -197,8 +194,8 @@ describe("GET /capabilities", () => {
       areas: [
         { id: "github", enabled: true, accounts: ["env-github"] },
         { id: "jira", enabled: false, sites: ["https://acme.atlassian.net"] },
-        { id: "slack", enabled: true, workspaces: ["T9"] },
-        { id: "tickets", enabled: false }, { id: "planner", enabled: false }, { id: "budgets", enabled: false }, { id: "inbox", enabled: false }, { id: "machine", enabled: false },
+        { id: "tickets", enabled: true },
+        { id: "planner", enabled: false }, { id: "budgets", enabled: false }, { id: "inbox", enabled: false }, { id: "machine", enabled: false },
         { id: "docker", enabled: false },
         { id: "jobs", enabled: true },
       ],

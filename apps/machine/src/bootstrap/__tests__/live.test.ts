@@ -15,12 +15,10 @@ import { machineSecrets } from "../machine-secrets.ts";
 const A = "ghp_aaaaaaaaaaaaaaaaAAAA";
 const B = "ghp_bbbbbbbbbbbbbbbbBBBB";
 type Given = Parameters<typeof environmentCredentials>[0];
-const NONE = { githubToken: null, jira: null, slack: null, slackInbox: { userToken: null, appToken: null } } as Given;
+const NONE = { githubToken: null, jira: null } as Given;
 const ALL = {
   githubToken: A,
   jira: { site: "https://acme.atlassian.net", email: "me@acme.com", token: "jira-token-0123456789", cloudId: null, tokenExpiresAt: "2027-01-31" },
-  slack: { token: "xoxb-bot-0123456789", channel: "C1" },
-  slackInbox: { userToken: "xoxp-user-0123456789", appToken: "xapp-app-0123456789" },
 } as Given;
 
 interface Call {
@@ -47,16 +45,15 @@ describe("what the environment gives", () => {
     expect(environmentCredentials(ALL).map((c) => [c.id, c.source, c.host, c.secrets])).toEqual([
       ["env-github", "env", "github.com", { token: A }],
       ["env-jira", "env", "acme.atlassian.net", { token: "jira-token-0123456789" }],
-      ["env-slack", "env", "slack.com", { userToken: "xoxp-user-0123456789", appToken: "xapp-app-0123456789", botToken: "xoxb-bot-0123456789" }],
     ]);
   });
 
   it("decides, at a first boot, only the areas whose credential is there: the others wait, and the ones that never ran are off", () => {
-    const decide = (given: Given, credentials = credentialsOf(given)) => Object.fromEntries((["github", "jira", "slack", "tickets", "planner"] as const).map((area) => [area, decided(credentials, area)]));
-    expect(decide(NONE)).toEqual({ github: null, jira: null, slack: null, tickets: null, planner: false });
-    expect(decide(ALL)).toEqual({ github: true, jira: true, slack: true, tickets: true, planner: false });
-    expect(decide({ ...NONE, githubToken: A })).toEqual({ github: true, jira: null, slack: null, tickets: true, planner: false });
-    expect(decide({ ...NONE, slack: ALL.slack })).toMatchObject({ slack: true, tickets: null });
+    const decide = (given: Given, credentials = credentialsOf(given)) => Object.fromEntries((["github", "jira", "tickets", "planner"] as const).map((area) => [area, decided(credentials, area)]));
+    expect(decide(NONE)).toEqual({ github: null, jira: null, tickets: null, planner: false });
+    expect(decide(ALL)).toEqual({ github: true, jira: true, tickets: true, planner: false });
+    expect(decide({ ...NONE, githubToken: A })).toEqual({ github: true, jira: null, tickets: true, planner: false });
+    expect(decide({ ...NONE, jira: ALL.jira })).toMatchObject({ jira: true, tickets: true });
   });
 
   it("decides nothing by itself for a kind a person stored or deleted a credential of", async () => {
@@ -71,7 +68,7 @@ describe("what the environment gives", () => {
 
 describe("livePorts", () => {
   it("sends each credential to its own host alone", async () => {
-    const { calls, doFetch } = fake((call) => json(call.host === "slack.com" ? { ok: true, user_id: "U1", user: "ada" } : call.host === "acme.atlassian.net" ? { accountId: "a" } : { login: "ada" }));
+    const { calls, doFetch } = fake((call) => json(call.host === "acme.atlassian.net" ? { accountId: "a" } : { login: "ada" }));
     const live = livePorts(credentialsOf(ALL), { fetch: doFetch });
     await live.github.viewer("o/a").catch(() => {});
     expect(new Set(calls.map((c) => `${c.host} ${c.authorization.split(" ")[0]?.toLowerCase()}`))).toEqual(new Set(["api.github.com token"]));
@@ -192,7 +189,7 @@ describe("a credential replaced under polling", () => {
     const domain = new DomainLoops({ name: "github", enabled: () => settings.enabled("github"), settleMs, loops: [{ name: "pulls", ready: () => live.has("github"), start: () => (log.push("start"), pulls.start()), stop: () => (log.push("stop"), pulls.stop()), settled: () => pulls.settled() }] });
     const none = { swap: async () => {}, reconcile: async () => {} };
     const published: StreamMessage[] = [];
-    hotSwap({ settings, credentials, live: { stale: live.stale, apply: (kind) => (log.push(`swap ${kind}`), live.apply(kind)) }, loops: { github: domain, jira: none, slack: none }, publish: (message) => published.push(message) });
+    hotSwap({ settings, credentials, live: { stale: live.stale, apply: (kind) => (log.push(`swap ${kind}`), live.apply(kind)) }, loops: { github: domain, jira: none }, publish: (message) => published.push(message) });
     await domain.reconcile();
     return { ...github, credentials, settings, live, pulls, domain, log, published };
   }
@@ -266,12 +263,12 @@ describe("a credential replaced under polling", () => {
 describe("the redactor", () => {
   it("knows a stored secret at once, and one that was deleted", async () => {
     const credentials = credentialsOf(NONE);
-    const source = { githubToken: null, apiToken: null, slack: null, jira: null, traces: { mode: "off" } } as unknown as Config;
+    const source = { githubToken: null, apiToken: null, jira: null, traces: { mode: "off" } } as unknown as Config;
     const values = () => Object.values(machineSecrets(source, {}, "/nonexistent", credentials.secrets()));
     expect(values()).toEqual([]);
-    const { id } = await credentials.create({ kind: "slack", userToken: "xoxp-0123456789abcdef", botToken: "xoxb-0123456789abcdef" });
-    expect(values().sort()).toEqual(["xoxb-0123456789abcdef", "xoxp-0123456789abcdef"]);
+    const { id } = await credentials.create({ kind: "github", host: "github.com", token: "ghp_0123456789abcdefghij" });
+    expect(values()).toEqual(["ghp_0123456789abcdefghij"]);
     await credentials.remove(id);
-    expect(values()).toContain("xoxp-0123456789abcdef");
+    expect(values()).toContain("ghp_0123456789abcdefghij");
   });
 });

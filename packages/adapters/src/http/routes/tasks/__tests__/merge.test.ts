@@ -25,11 +25,11 @@ beforeEach(async () => {
 });
 
 const gh = { kind: "github", repo: "o/a", number: 1, url: "https://github.com/o/a/issues/1" } as const;
-const slack = { kind: "slack", channel: "C1", ts: "1.2", permalink: "https://example.slack.com/archives/C1/p12" } as const;
+const jira = { kind: "jira", key: "EX-2", url: "https://example.atlassian.net/browse/EX-2", issueType: null } as const;
 const ghDup = { kind: "github", repo: "o/a", number: 2, url: "https://github.com/o/a/issues/2" } as const;
 const pair = async () => {
   const kept = await pipeline.createTask({ title: "Secret roadmap item", source: gh, repoPath: "/r/a", reporter: { id: "alice", channel: "github" } });
-  const dup = await pipeline.createTask({ title: "Checkout broken", description: "it fails", source: slack, sources: [ghDup], repoPath: "/r/a", reporter: { id: "U2", channel: "slack" } });
+  const dup = await pipeline.createTask({ title: "Checkout broken", description: "it fails", source: jira, sources: [ghDup], repoPath: "/r/a", reporter: { id: "U2", channel: "jira" } });
   return { kept, dup };
 };
 
