@@ -6,6 +6,7 @@ export * from "./diff-summary.ts";
 export * from "./egress-kind.ts";
 export * from "./helper-events.ts";
 export * from "./ledger-resume.ts";
+export * from "./machine-red.ts";
 export * from "./red-review.ts";
 export * from "./red-site.ts";
 export * from "./rendered.ts";

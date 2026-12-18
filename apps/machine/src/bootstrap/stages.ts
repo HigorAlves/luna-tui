@@ -107,7 +107,7 @@ import { readRegularFile } from "@hardness/adapters/fs";
 import { testExcerpt } from "@hardness/domain/planning";
 import { readRepoCommands } from "@hardness/application/verify";
 import { reproduceChecksOf, withReproduce } from "@hardness/application/verify";
-import { buildTestsStep } from "@hardness/application/build";
+import { buildTestsStep, runTaggedChecks } from "@hardness/application/build";
 import { exec } from "@hardness/adapters/process";
 import { type GitHub, noTokenGitHub } from "@hardness/application/shared";
 import { type ComplianceDeps } from "@hardness/application/review";
@@ -562,6 +562,22 @@ export async function buildRealStages(
         if (path !== worktree && !path.startsWith(`${worktree}${sep}`)) return null;
         return testExcerpt(await readRegularFile(path, 512 * 1024), scenario);
       },
+      readSource: async (worktree, file) => {
+        const path = resolve(worktree, file);
+        if (path !== worktree && !path.startsWith(`${worktree}${sep}`)) return null;
+        return readRegularFile(path, 512 * 1024);
+      },
+      // The tagged files run once through the repo's own test checks, narrowed to them, in the card's sandbox (a run slot each, as the sweep's commands).
+      runTagged: async (context, worktree, files) => {
+        const { task } = context;
+        if (!task.repoPath) return null;
+        const onBlocked = (_check: string, rows: Parameters<typeof blockedPayloads>[0]) => void Promise.all(blockedPayloads(rows, "check").map((payload) => context.emit?.("sandbox.egress_blocked", payload))).catch(() => {});
+        return runTaggedChecks(
+          { exec: checksExec, policy: async (repoPath) => { const policy = await policies.for(repoPath); return { checks: policy.checks, services: policy.services }; } },
+          { worktree, repoPath: task.repoPath, files, env: checkEnv(process.env), trust: trustOf(task), signal: context.signal, onBlocked },
+        );
+      },
+      truth: truth ?? null,
       budget: async (context) => (buildDecisions?.budget ? buildDecisions.budget(context.task.id) : undefined),
       sweep: async function sweepCard(context: StageContext, rebaseAllowed = true): Promise<SweepOutcome> {
         const { task } = context;
@@ -675,6 +691,7 @@ export async function buildRealStages(
         readCommit: readCommitDiff,
         rebasedCopy,
         branch: currentBranch,
+        changedSince: async (worktree, base, files) => (await commitFiles(worktree, base, "HEAD")).flatMap((c) => c.files).filter((f) => files.includes(f)),
       },
     }),
     // The shared object is bound late (main.ts sets its classifier once PackRuns exists), so the council is added to it, not to a copy.

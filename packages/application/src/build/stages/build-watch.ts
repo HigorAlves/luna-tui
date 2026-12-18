@@ -926,15 +926,21 @@ const VERDICT_ORDER = ["proceed", "flag", "ask"] as const;
 
 /** red_check over one check context (a slice's red, or a scenario's in Build's tests step): the verdict, and what a no says is wrong whatever the confidence.
  *  A waived question (`right_reason` when the red is a module the plan creates and is not there yet) counts toward neither; the others are judged as ever. */
-export async function judgeRedCheck(decide: Decide | null, check: CheckContext, repoPath: string | null, overrides: Record<string, DecisionOverrides>, log: (line: string) => void = () => {}, waive: readonly string[] = []): Promise<CheckAnswer & { recordId?: string }> {
+export async function judgeRedCheck(decide: Decide | null, check: CheckContext, repoPath: string | null, overrides: Record<string, DecisionOverrides>, log: (line: string) => void = () => {}, waive: readonly string[] = []): Promise<CheckAnswer & { recordId?: string; confidence?: number; failsAt?: string }> {
   const { verdict, answer, recordId, verdicts } = await judgeCheck(decide, "red_check", check, repoPath, overrides, log);
   if (!answer) return { verdict: "skipped", problems: [] };
   const kept = Object.fromEntries(Object.entries(answer).filter(([question]) => !waive.includes(question)));
+  // `fails_at` has the lowest bar the registry allows: it only adds a problem here, through the map below, never a verdict of its own.
+  const failsAt = (answer.fails_at as { choice?: unknown } | undefined)?.choice;
+  const at = typeof failsAt === "string" ? failsAt : undefined;
   const problems = redProblemsOf(kept);
+  if ((at === "setup_broken" || at === "before_body" || at === "setup_needs_change") && !waive.includes("right_reason") && !problems.includes(RIGHT_REASON_PROBLEM)) problems.push(RIGHT_REASON_PROBLEM);
+  const asked = ["right_reason", "not_tautological"].filter((q) => q in kept && PACKS.red_check.questions[q]);
+  const confidence = asked.length > 0 ? Math.min(...asked.map((q) => confidenceOf(PACKS.red_check.questions[q]!, kept[q]))) : undefined;
   const overall = waive.length > 0 && verdicts
     ? Object.entries(verdicts).filter(([question]) => !waive.includes(question)).reduce<(typeof VERDICT_ORDER)[number]>((worst, [, v]) => (VERDICT_ORDER.indexOf(v) > VERDICT_ORDER.indexOf(worst) ? v : worst), "proceed")
     : verdict;
-  return { verdict: overall === "proceed" && problems.length > 0 ? "flag" : overall, problems, ...(recordId ? { recordId } : {}) };
+  return { verdict: overall === "proceed" && problems.length > 0 ? "flag" : overall, problems, ...(recordId ? { recordId } : {}), ...(confidence !== undefined && Number.isFinite(confidence) ? { confidence } : {}), ...(at ? { failsAt: at } : {}) };
 }
 
 /** The machine's side of the mailbox: judges a red slice and a scope request, answers in files the
