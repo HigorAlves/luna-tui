@@ -163,6 +163,8 @@ struct JiraInspector: View {
                 }
             }
             .inspectorCard()
+        } else if let failure = window.detailFailure, failure.id == row.id {
+            Text("Couldn't read the issue: \(failure.words)").font(.system(size: 11.5)).foregroundStyle(.secondary).padding(.horizontal, 2)
         } else if row.ticket != nil, window.detail?.id != row.id {
             Text("Reading the issue from Jira…").font(.system(size: 11.5)).foregroundStyle(.secondary).padding(.horizontal, 2)
         }
