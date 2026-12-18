@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
 
-import { ConfigProofs } from "@hardness/application/projects";
+import { ConfigProofs, ProjectSettings } from "@hardness/application/projects";
+import { diskGit } from "@hardness/testing/disk-git";
 import { Pipeline } from "@hardness/application/pipeline";
 import { StubStages } from "@hardness/application/pipeline";
 import { createApp } from "../../../app.ts";
@@ -33,7 +34,7 @@ describe("the setup skill's luna.yaml routes", () => {
     const repo = mkdtempSync(join(tmpdir(), "repo-"));
     writeFileSync(join(repo, "luna.yaml"), "checks:\n  - { name: unit, run: pnpm test }\n");
     const rig = { workspace: async (path: string) => ({ path, close: async () => {} }), app: async () => ({ ok: true, seconds: 1, refused: [] }) };
-    const configProofs = new ConfigProofs({ exec: async () => ({ code: 0, stdout: "ok", stderr: "" }), rig, gitIdentity: async () => null });
+    const configProofs = new ConfigProofs({ exec: async () => ({ code: 0, stdout: "ok", stderr: "" }), rig, gitIdentity: async () => null, settings: new ProjectSettings({ git: diskGit }) });
     const app = createApp({ db, pipeline: pipeline(), bus: new Bus(), configProofs });
     const started = await app.request("/repos/config/prove", post({ repoPath: repo }));
     expect(started.status).toBe(202);

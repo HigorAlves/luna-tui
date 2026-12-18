@@ -13,6 +13,7 @@ import { Projects } from "@hardness/application/projects";
 import { areaApp } from "@hardness/testing/area-app";
 import { FakePlannerStore } from "@hardness/testing/planner-fakes";
 import { projectsErrors, projectsRoutes } from "../projects.routes.ts";
+import { diskGit } from "@hardness/testing/disk-git";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -24,7 +25,7 @@ function app(clone?: (repo: string) => Promise<void>) {
   dirs.push(dir);
   writeFileSync(join(dir, "luna.yaml"), "policy: { qa: none }\n");
   const paths: Record<string, string> = { "github.com/acme/app": dir };
-  const settings = new ProjectSettings({ store: memoryProjectSettings(), addressOf: async (path) => (path === dir ? "github.com/acme/app" : null), warn: () => {} });
+  const settings = new ProjectSettings({ git: diskGit, store: memoryProjectSettings(), addressOf: async (path) => (path === dir ? "github.com/acme/app" : null), warn: () => {} });
   const secrets = new Map<string, string>();
   const sent: unknown[] = [];
   const planner = new Planner(new FakePlannerStore());

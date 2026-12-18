@@ -10,6 +10,7 @@ import { testSettings } from "@hardness/testing/settings";
 import { jiraValues } from "../jira-values.ts";
 import { moveJiraRepo, moveJiraRepos } from "../jira-repos-move.ts";
 import { ProjectSettings, memoryProjectSettings } from "@application/projects/project-settings.ts";
+import { diskGit } from "@hardness/testing/disk-git";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -29,7 +30,7 @@ async function world(stored: Record<string, unknown>, paths: Record<string, stri
   expect(await port.write(stored, (await port.read()).rev)).toBe(true);
   const rows = memoryProjectSettings();
   const addressOf: Record<string, string> = Object.fromEntries(Object.entries(paths).map(([repo, path]) => [path, repo]));
-  const settings = new ProjectSettings({ store: rows, addressOf: async (path) => addressOf[path] ?? null, checkoutOf: async (repo) => paths[repo] ?? null, warn: () => {} });
+  const settings = new ProjectSettings({ git: diskGit, store: rows, addressOf: async (path) => addressOf[path] ?? null, checkoutOf: async (repo) => paths[repo] ?? null, warn: () => {} });
   const deps = { port, settings, checkoutOf: async (repo: string) => paths[repo] ?? null };
   settings.onImported((key) => moveJiraRepo(deps, key).then(() => undefined));
   return { area, port, rows, settings, deps };

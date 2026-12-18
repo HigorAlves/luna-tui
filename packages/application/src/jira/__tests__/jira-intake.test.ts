@@ -17,6 +17,7 @@ import { ProjectSettings, memoryProjectSettings } from "@application/projects/pr
 import { JiraIntake, briefComment, intakeCandidates, intakeCheckouts } from "../jira-intake.ts";
 import { Pipeline } from "@application/pipeline/pipeline.ts";
 import { StubStages } from "@application/pipeline/stages/stubs.ts";
+import { diskGit } from "@hardness/testing/disk-git";
 
 let db: DataSource;
 beforeAll(async () => {
@@ -286,7 +287,7 @@ describe("the checkouts intake looks at", () => {
     // Two levels down: the old code never looked there, and neither does this.
     const deep = make(join(root, "group", "deep"), intake);
     const mapped = make(join(tmpdir(), `intake-mapped-${Date.now()}`), intake);
-    const settings = new ProjectSettings({ store: memoryProjectSettings(), warn: () => {} });
+    const settings = new ProjectSettings({ git: diskGit, store: memoryProjectSettings(), warn: () => {} });
     const policies = new PolicyStore({ settings });
     const paths = await intakeCheckouts({ repoMap: [mapped], reposDir: root, taskPaths: [noIntake, child], readdir: async (dir) => (await import("node:fs/promises")).readdir(dir) });
     expect(paths.sort()).toEqual([mapped, child, noIntake, noFile, join(root, "group")].sort());

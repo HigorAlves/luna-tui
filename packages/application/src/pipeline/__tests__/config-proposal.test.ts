@@ -13,6 +13,7 @@ import { previewOn } from "@hardness/testing/policies";
 import { ConfigRebuildError, Pipeline } from "@application/pipeline/pipeline.ts";
 import { ProjectSettings, valuesOfText } from "@application/projects/project-settings.ts";
 import { StubStages } from "@application/pipeline/stages/stubs.ts";
+import { diskGit } from "@hardness/testing/disk-git";
 
 let db: DataSource;
 const stubs = new StubStages();
@@ -26,9 +27,9 @@ beforeEach(async () => {
   await db.query("truncate tasks cascade");
 });
 
-let settings = new ProjectSettings();
+let settings = new ProjectSettings({ git: diskGit });
 const make = () => {
-  settings = new ProjectSettings();
+  settings = new ProjectSettings({ git: diskGit });
   return new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, settings });
 };
 const saved = async (dir: string) => (await settings.forCheckout(dir)).row;

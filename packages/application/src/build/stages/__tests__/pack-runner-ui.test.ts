@@ -20,6 +20,8 @@ import type { StageContext } from "@application/shared/ports.ts";
 import { noTokenMcp, type Mcp } from "@application/agents/mcp.ts";
 import { createMcp } from "@hardness/testing/adapters/mcp";
 import { agent, git, output, seen, setSeen, root, repo, stateDir, fakeSandbox, deps, extraMounts, context, setup } from "./pack-runner-fixture.ts";
+import { ProjectSettings } from "@application/projects/project-settings.ts";
+import { diskGit } from "@hardness/testing/disk-git";
 
 beforeEach(setup);
 
@@ -518,7 +520,7 @@ describe("the ui-designer's own run (RFC 0013, phase 5)", () => {
       const ws = { path: `${cardPath}-pass-${n}.review`, branch: `luna-review/pass-${n}` };
       await ensureClone(repo, ws);
       // A store of its own each pass: the repo's settings are imported from its file the first time a store sees it.
-      await runAgent({ ...deps(box()), policies: new PolicyStore() }, { ...context("reviewing"), suggested }, "review_security", { workspace: ws, review });
+      await runAgent({ ...deps(box()), policies: new PolicyStore({ settings: new ProjectSettings({ git: diskGit }) }) }, { ...context("reviewing"), suggested }, "review_security", { workspace: ws, review });
       return seen!.input as unknown as StageInput;
     };
     const suggestedRun = await pass(1);

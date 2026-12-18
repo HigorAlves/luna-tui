@@ -1,11 +1,11 @@
 // A repository's settings (RFC 0015, B9): what its luna.yaml held, kept in the machine's database by the repository's address and set from Luna.
 // This module is the port, an in-memory store and the service that imports a repository's file once; `PolicyStore` (policy.ts) reads the policy through it.
-import { realpath, stat } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import { parse as parseYaml } from "yaml";
 
-import { readRegularFile } from "@application/shared/bounded-read.ts";
+import type { BlobAt, GitPort } from "@application/shared/ports/git.ts";
 
 import { CONFIG_FILE, policyOf, validateLunaConfig } from "@hardness/domain/projects";
 import { PolicyParseError, settingsOfPolicyFile } from "@hardness/domain/projects";
@@ -92,6 +92,9 @@ export interface ProjectSettingsOptions {
   addressOf?: (repoPath: string) => Promise<string | null>;
   /** The machine's own checkout of an address: the only folder a first import reads, so a card's work folder is never imported. */
   checkoutOf?: (repo: string) => Promise<string | null>;
+  /** The git reads a luna.yaml is imported with: always at the default branch's commit (`origin/HEAD`, else main, else master) of the checkout,
+   *  never its working tree, so a `git checkout` of an unmerged branch imports nothing. Without it, nothing is imported. */
+  git?: Pick<GitPort, "defaultBranchCommit" | "blobAt">;
   /** Whether a path is under the machine's work folders (card workspaces): never imported from, whatever asks. */
   workFolder?: (path: string) => boolean;
   warn?: (message: string) => void;
@@ -110,6 +113,7 @@ export class ProjectSettings {
   private readonly store: ProjectSettingsStore;
   private readonly addressOf: (repoPath: string) => Promise<string | null>;
   private readonly checkoutOf: (repo: string) => Promise<string | null>;
+  private readonly git: Pick<GitPort, "defaultBranchCommit" | "blobAt">;
   private readonly workFolder: (path: string) => boolean;
   private readonly warn: (message: string) => void;
   private readonly now: () => Date;
@@ -117,7 +121,7 @@ export class ProjectSettings {
   private imported: ((key: string) => Promise<void>) | null = null;
   /** The address each checkout had when git last said it: git failing for a moment never moves a checkout to a `local:` key. */
   private readonly lastAddress = new Map<string, string>();
-  /** A repository found to have no config, or a bad one, a moment ago: the folder looked in and the version of its files then. Looked at again when they change, or after a few seconds. */
+  /** A repository found to have no config, or a bad one, a moment ago: the folder looked in and the default branch's commit then. Looked at again when they change, or after a few seconds. */
   private readonly looked = new Map<string, { at: number; checkout: string; stamp: string }>();
   /** The version of a config file that did not load, per repository, so a warning is said once per version and the file is not read again until it changes. */
   private readonly badVersion = new Map<string, string>();
@@ -133,6 +137,7 @@ export class ProjectSettings {
     this.store = options.store ?? memoryProjectSettings();
     this.addressOf = options.addressOf ?? (async () => null);
     this.checkoutOf = options.checkoutOf ?? (async () => null);
+    this.git = options.git ?? { defaultBranchCommit: async () => null, blobAt: async () => ({ kind: "absent" }) };
     this.workFolder = options.workFolder ?? (() => false);
     this.warn = options.warn ?? ((message) => console.warn(message));
     this.now = options.now ?? (() => new Date());
@@ -225,11 +230,11 @@ export class ProjectSettings {
     throw new StaleSettingsError(await this.store.get(k));
   }
 
-  /** Reads the repository's luna.yaml again, on a person's request, and saves it (`source: imported`). */
+  /** Reads the repository's luna.yaml again at its default branch, on a person's request, and saves it (`source: imported`). */
   async importFile(key: string, repoPath: string | null): Promise<ProjectSettingsRow> {
-    const file = repoPath ? join(repoPath, CONFIG_FILE) : null;
-    if (!file || (await versionOf(file)) === null) throw new NoConfigFileError(key);
-    const read = await configText(file);
+    const commit = repoPath ? await this.git.defaultBranchCommit(repoPath).catch(() => null) : null;
+    const read = repoPath && commit ? configOf(await this.git.blobAt(repoPath, commit.commit, CONFIG_FILE, CONFIG_CAP)) : null;
+    if (!read) throw new NoConfigFileError(key);
     if ("problem" in read) throw new PolicyParseError(read.problem);
     return this.save(key, valuesOfText(read.text), "imported", this.now().toISOString());
   }
@@ -258,7 +263,7 @@ export class ProjectSettings {
     if (there) return there;
     // Nothing changed in the folder looked in a moment ago: no checkout is resolved and no file read again, at every stage and poll.
     const memo = this.looked.get(key);
-    if (memo && this.now().getTime() - memo.at < LOOKED_MS && (await stampOf(memo.checkout)) === memo.stamp) return null;
+    if (memo && this.now().getTime() - memo.at < LOOKED_MS && (await this.stampOf(memo.checkout)) === memo.stamp) return null;
     // The machine's own checkout of the address, never the folder that asked (a card's work folder carries a file its agent may have written).
     let checkout = repoPath;
     if (!key.startsWith("local:")) {
@@ -267,25 +272,33 @@ export class ProjectSettings {
       else if (this.workFolder(repoPath)) return null;
     }
     const remember = async (): Promise<null> => {
-      this.looked.set(key, { at: this.now().getTime(), checkout, stamp: await stampOf(checkout) });
+      this.looked.set(key, { at: this.now().getTime(), checkout, stamp: await this.stampOf(checkout) });
       return null;
     };
+    // Both files are read at the default branch's commit, never from the working tree: a branch that is not merged is not the repository's.
+    const def = await this.git.defaultBranchCommit(checkout).catch(() => null);
+    if (!def) return remember();
+    const version = def.commit;
     // luna.yaml, else the deprecated PIPELINE.md, as the machine read them before.
     let file = join(checkout, CONFIG_FILE);
-    let version = await versionOf(file);
     let legacy = false;
-    if (version === null) {
-      legacy = true;
-      file = join(checkout, LEGACY_POLICY_FILE);
-      version = await versionOf(file);
-      if (version === null) {
-        this.badVersion.delete(key);
-        return remember();
+    let read: { text: string } | { problem: string } | null;
+    try {
+      read = configOf(await this.git.blobAt(checkout, def.commit, CONFIG_FILE, CONFIG_CAP));
+      if (read === null) {
+        legacy = true;
+        file = join(checkout, LEGACY_POLICY_FILE);
+        read = configOf(await this.git.blobAt(checkout, def.commit, LEGACY_POLICY_FILE, CONFIG_CAP));
       }
+    } catch {
+      return null;
+    }
+    if (read === null) {
+      this.badVersion.delete(key);
+      return remember();
     }
     // A version that did not load is not read again until it changes.
     if (this.badVersion.get(key) === `${file}\n${version}`) return remember();
-    const read = await configText(file);
     let values: Record<string, unknown> | null = null;
     let why: string | null = "problem" in read ? read.problem : null;
     if ("text" in read) {
@@ -312,6 +325,11 @@ export class ProjectSettings {
     if (made && !legacy && this.imported) await this.imported(key).catch((error: unknown) => console.warn(`project settings: what waited for ${key}'s import did not move`, error));
     return (await this.store.get(key)) ?? row;
   }
+
+  /** What a folder looked in is known by: the default branch's commit (a different one is read again). */
+  private async stampOf(checkout: string): Promise<string> {
+    return (await this.git.defaultBranchCommit(checkout).catch(() => null))?.commit ?? "none";
+  }
 }
 
 /** How long a repository found to have no config, or a bad one, is not looked at again while its files stay as they were. */
@@ -320,25 +338,11 @@ const LOOKED_MS = 5_000;
 /** The most a config file may hold, as a proof always read it. */
 const CONFIG_CAP = 256 * 1024;
 
-/** A file's version (mtime and size), null when it is not there. */
-async function versionOf(file: string): Promise<string | null> {
-  const info = await stat(file).catch(() => null);
-  return info ? `${info.mtimeMs}:${info.size}` : null;
-}
-
-/** The versions of both config files of a folder, for what was found there to be known again. */
-async function stampOf(checkout: string): Promise<string> {
-  return `${await versionOf(join(checkout, CONFIG_FILE))}|${await versionOf(join(checkout, LEGACY_POLICY_FILE))}`;
-}
-
-/** A config file as text, or the problem with one that is there and cannot be read (a link, too big, not a file). */
-async function configText(file: string): Promise<{ text: string } | { problem: string }> {
-  try {
-    return { text: await readRegularFile(file, CONFIG_CAP) };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { problem: /too big|larger|exceeds|cap/i.test(message) ? "the file is too big (over 256 KB)" : "the file is not a regular file the machine can read" };
-  }
+/** A config file read at a commit as text, or the problem with one that is there and cannot be read (a link, too big, a folder); null when it is absent. */
+function configOf(blob: BlobAt): { text: string } | { problem: string } | null {
+  if (blob.kind === "absent") return null;
+  if (blob.kind === "file") return { text: blob.text };
+  return { problem: "the file is too big (over 256 KB) or not a regular file the machine can read" };
 }
 
 /** The deprecated per-repo file: imported once when a repository has no luna.yaml. */
