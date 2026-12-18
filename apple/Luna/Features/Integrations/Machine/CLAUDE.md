@@ -21,7 +21,6 @@ The Luna machine (Labs): the connection, its GitHub reads, and the Harness windo
 - `MachineProcessRunner.swift`
 - `MachineRepoPick.swift` — which account a repository goes to on the machine
 - `MachineSettings.swift` — what its pane keeps and asks
-- `MachineSlackDomain.swift`
 - `MachineTicketsDomain.swift`
 - `MachineTokens.swift` — the address kept, the token each request sends
 - `MachineWindow.swift` — what the mode has open and what its keys do
@@ -51,7 +50,6 @@ The Luna machine (Labs): the connection, its GitHub reads, and the Harness windo
 - `MachineLifecycleCard.swift` — its commands and their output, direct build
 - `MachineOpsSettings.swift`
 - `MachinePane.swift` — Settings → Integrations → Luna machine: whether it answers, its address, token and Test
-- `MachineSlackSettings.swift`
 - `MachineTicketsPane.swift`
 - `MachineWideForm.swift`
 - `ProjectSettingsSheet.swift`
@@ -70,7 +68,7 @@ The Luna machine (Labs): the connection, its GitHub reads, and the Harness windo
 - `FloorChartParts.swift` — its newer parts: `OpsRangeBars` (median → p90 rows), `OpsRateBars`, `OpsQualityChart`, `OpsRunScatter`, `OpsPill`, `OpsPillRow`, `OpsSpreadTileView`, `OpsReasonCard`, `OpsRepoCardView`
 - `RunningView.swift` — Running: the pool in pills, the timeline (`RunningTimeline`), one `RunningCard` a ticket (stage pill, the pipeline's steps, what it does, Build's slices, the Ship watch, spend), `RunningInspector`
 - `HarnessUnavailablePage.swift` — that page (the buddy, a code line, the headline, one action, Settings, the details); `HarnessGate`, the one place a screen of the Harness's decides between itself and the page; `HarnessReach`, what it reads of the connection
-- `MachineConnectCard.swift` — Views/Machine: the one "Connect a Harness" state, for the board, Today, the Inbox, Git, Jira, Slack, Harness mode (the page, worded for no Harness yet) and the Machine group's panes (its row)
+- `MachineConnectCard.swift` — Views/Machine: the one "Connect a Harness" state, for the board, Today, the Inbox, Git, Jira, Harness mode (the page, worded for no Harness yet) and the Machine group's panes (its row)
 - `OpsChartParts.swift` — the mode's chart parts: `OpsRangeControl` (one range for the Floor and Economy), `OpsTileView`, `OpsSparkline`, `OpsStackedDays` (hover card, legend), `OpsHeatmap`, `OpsRunStrip`, `OpsFilterChips`, `OpsChartEmpty`; colors are `ChartPalette`'s, `docs/design/machine/machine-page.html` is the study
 - `MachineModeView.swift` — the window's Harness mode: sidebar, band, inspector
 - `MachineParts.swift`
@@ -89,7 +87,7 @@ Each block is the old Map entry that described this area; a name in it may now s
                                 MachineTokens (the address kept, the token each request sends) + MachineSettings (what its pane keeps and asks) +
                                 MachineLifecycle (Start, Stop, Update by luna's Makefile, direct build) + MachineGitHubDomain (GitHub: its lists, PR tasks and their gates) + MachineGitHub (its PRs as GitHubSnapshot, `MachinePullFacts`, its
                                 activity as the buddy's events) — docs/notch/MACHINE.md; MachineRepoPick (which account a repository goes to on the machine); MachineDomains (every domain on the one connection) +
-                                MachineDomainStore (what one is made of) + Machine{Tickets,Inbox,Jira,Slack,Ops}Domain (each read while a machine is set up) +
+                                MachineDomainStore (what one is made of) + Machine{Tickets,Inbox,Jira,Ops}Domain (each read while a machine is set up) +
                                 MachineOpsDomain (Harness mode's reads, writes and jobs: only while the mode shows) + MachineWindow (what the
                                 mode has open and what its keys do) + RunLogModel (a run's live log)
 ```
@@ -106,10 +104,10 @@ Each block is the old Map entry that described this area; a name in it may now s
 
 ## More from the old map
 
-- `MachineGroup` — Settings' panes that need the Harness (its group, GitHub, Jira, Slack): shown while it is connected or first connecting (off meanwhile); none set up or unreachable, only Settings → Harness (pure)
+- `MachineGroup` — Settings' panes that need the Harness (its group, GitHub, Jira): shown while it is connected or first connecting (off meanwhile); none set up or unreachable, only Settings → Harness (pure)
 - `MachinePanes` — the Machine group's desks on the connection's client, and MachineSettingsDomain: the stream's project, settings and budget changes for them
 - `MachineGroupPane` — a Harness pane: away strip and off while first connecting; On this Mac sections stay on
-- `MachineGroupPanes` — Integrations → GitHub (+ its review bots, `settings/github`, saved from Save; + On this Mac alerts), Jira, Slack (+ Watches), Inbox
+- `MachineGroupPanes` — Integrations → GitHub (+ its review bots, `settings/github`, saved from Save; + On this Mac alerts), Jira, Inbox
 - `MachineFormParts` — the group's form parts: a field kept on Return, a number with its unit and default, tokens, issues by path, the Save bar
 - `MachineWideForm` — Integrations → Machine's settings/machine form and the read-only list that needs a restart
 - `MachineClocks` — the machine's SLA durations in the Clocks look

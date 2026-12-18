@@ -23,7 +23,6 @@ The window's key registry and routing (KeyRouter, key surfaces) and the key view
 - `PaletteCommands.swift` — the `:` commands and what each asks first
 - `ProjectKeys.swift`
 - `PullKeys.swift`
-- `SlackKeys.swift`
 - `TicketKeys.swift`
 
 ### Views/
@@ -53,10 +52,6 @@ Each block is the old Map entry that described this area; a name in it may now s
 ```
     Models/Keys/InboxMachineKeys the machine's Inbox's keys (InboxKeySurface over TicketGateKeys: A approve all, 1–7 and h/l splits, s, m) and its
                                 digest's (DigestKeySurface); the local Inbox keeps InboxKeys
-```
-
-```
-    Models/Keys/SlackKeys       the machine's Slack tab's keys and its watches' (SlackKeys, WatchKeys); Teams keeps InboxChat's keys
 ```
 
 ```

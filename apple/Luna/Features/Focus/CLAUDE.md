@@ -39,7 +39,7 @@ The Pomodoro focus: engine, history, session, gate, recap, the Focus tab, the ti
 Each block is the old Map entry that described this area; a name in it may now sit in a neighbouring folder of the same feature.
 
 ```
-    Models/FocusRules           Settings → Focus's one list: quiet focus, and what gets through it (P0 messages, VIPs, an agent blocked, meetings)
+    Models/FocusRules           Settings → Focus's one list: quiet focus, and what gets through it (an agent blocked, meetings)
 ```
 
 ```
