@@ -29,11 +29,10 @@ describe("matchByFact", () => {
     const cards = [
       card({ id: "linked", jira: jiraLink("DISC-1") }),
       card({ id: "sourced", source: { kind: "jira", key: "DISC-1", url: "u", issueType: null } }),
-      card({ id: "notch", source: { kind: "notch", ref: "LUNA-1", id: "n", jiraKey: "DISC-1" } }),
       card({ id: "other", jira: jiraLink("DISC-9") }),
     ];
     const found = await matchByFact(cards, pr(), ["DISC-1"], "me", none);
-    expect(found.map((f) => [f.card.id, f.fact])).toEqual([["linked", "jira"], ["sourced", "jira"], ["notch", "jira"]]);
+    expect(found.map((f) => [f.card.id, f.fact])).toEqual([["linked", "jira"], ["sourced", "jira"]]);
   });
 
   it("matches a card whose branch is the PR's head branch", async () => {

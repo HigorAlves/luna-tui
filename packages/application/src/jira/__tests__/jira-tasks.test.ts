@@ -9,7 +9,7 @@ import type { TaskRow } from "@hardness/domain/tasks";
 import { ACME, BETA, type FakeJiraOptions, siteSet } from "@hardness/testing/jira";
 import { JiraAuthError, NoJiraTokenError, SiteRequiredError, UnknownSiteError } from "../jira.ts";
 import { JiraMapping } from "../jira-mapping.ts";
-import { AlreadyLinkedElsewhereError, HasWorktreeError, JiraTasks, NoProjectError, NotchTaskError } from "../jira-tasks.ts";
+import { AlreadyLinkedElsewhereError, HasWorktreeError, JiraTasks, NoProjectError } from "../jira-tasks.ts";
 
 function wire(options: Record<string, FakeJiraOptions>, repos: Record<string, unknown> = {}) {
   const set = siteSet(options);
@@ -119,11 +119,8 @@ describe("JiraTasks over several sites", () => {
     expect(await wire({}).tasks.status()).toEqual({ configured: false, site: null, tokenExpiresAt: null, error: null, sites: [] });
   });
 
-  it("keeps the exclusion of an old notch ticket, and takes a ticket of any other kind", async () => {
+  it("takes a ticket of the operator's own kind", async () => {
     const { tasks, add } = wire({ [ACME]: both[ACME]! });
-    add({ id: "n", source: { kind: "notch", ref: "LUNA-1", id: "x" } });
-    await expect(tasks.link("n", "PLAT-1")).rejects.toBeInstanceOf(NotchTaskError);
-    await expect(tasks.create("n", {})).rejects.toBeInstanceOf(NotchTaskError);
     add({ id: "l", source: { kind: "luna", by: "person" } as never });
     expect((await tasks.link("l", "PLAT-1")).jira?.key).toBe("PLAT-1");
   });

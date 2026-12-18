@@ -1,6 +1,6 @@
-// The inbox as it runs: it reads what others keep (the board, the PR and Slack pollers, the drafts, the images, the MCP logins), on what the bus says and
+// The inbox as it runs: it reads what others keep (the board, the PR poller, the drafts, the images, the MCP logins), on what the bus says and
 // by the minute, lays a person's marks over it, and makes the notices. It starts no model and writes to no service. Nothing depends on it.
-import type { ApproveAllResult, Digest, InboxItem, InboxSettings, InboxSplit, InboxView, Notice, PullRequest, SlackItem, Task } from "@hardness/contracts";
+import type { ApproveAllResult, Digest, InboxItem, InboxSettings, InboxSplit, InboxView, Notice, PullRequest, Task } from "@hardness/contracts";
 
 import { type ComplianceDraftFacts, type BaseFacts, type InboxEntry, type InboxFacts, type InboxMark, type TicketDraftFacts, type TicketFacts, digestOf, hiddenBy, inboxCounts, inboxItems, noFacts, undated } from "@hardness/domain/inbox";
 import { type InboxSource, type JiraMove, conditionsOf, settle } from "@hardness/domain/inbox";
@@ -16,7 +16,6 @@ export interface InboxReader {
   /** Changes whenever `tickets()` would answer with other rows, and costs much less. What is no row (an event, a clock) is not in it. */
   ticketsSignature(): Promise<string>;
   prs(): Promise<PullRequest[] | null>;
-  slack(): Promise<{ items: SlackItem[]; quiet: boolean } | null>;
   drafts(): Promise<{ ticketDrafts: TicketDraftFacts[]; complianceDrafts: ComplianceDraftFacts[] }>;
   bases(): Promise<BaseFacts[]>;
   mcp(): Promise<Array<{ server: string; loggedIn: boolean }>>;
@@ -59,7 +58,7 @@ export class StaleInboxRevError extends Error {
   }
 }
 
-const SOURCES: readonly InboxSource[] = ["tickets", "prs", "slack", "drafts", "bases", "mcp"];
+const SOURCES: readonly InboxSource[] = ["tickets", "prs", "drafts", "bases", "mcp"];
 
 /** What to read: a source; the tickets only if their rows changed; or nothing, when what is kept changed in place. */
 type Read = InboxSource | "tickets if changed" | "nothing";
@@ -67,7 +66,7 @@ type Read = InboxSource | "tickets if changed" | "nothing";
 /** What a message of the stream may have changed here. A message that is not listed changes nothing; the inbox's own are not. */
 const POKED: Readonly<Record<string, readonly Read[]>> = {
   "task.updated": ["tickets if changed"], "task.deleted": ["tickets if changed"], "task.event": ["tickets if changed"], "budget.alert": ["tickets"], "budgets.changed": ["tickets"], "jira.changed": ["tickets if changed"],
-  "github.prs": ["prs"], "slack.items": ["slack"], "slack.changed": ["slack"],
+  "github.prs": ["prs"],
   "tickets.changed": ["drafts"], "compliance.changed": ["drafts"], "repos.changed": ["bases"], "credentials.changed": ["mcp"],
   "settings.changed": SOURCES,
 };
@@ -91,10 +90,9 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 
 export class Inbox {
   private facts: InboxFacts = noFacts();
-  private quiet = false;
   private moves: JiraMove[] = [];
   private signature: string | null = null;
-  private readonly ready: Record<InboxSource, boolean> = { tickets: false, prs: false, slack: false, drafts: false, bases: false, mcp: false };
+  private readonly ready: Record<InboxSource, boolean> = { tickets: false, prs: false, drafts: false, bases: false, mcp: false };
   private readonly failing = new Set<InboxSource>();
   private entries: InboxEntry[] = [];
   private shown: string | null = null;
@@ -254,7 +252,6 @@ export class Inbox {
     await Promise.all([
       take("tickets", () => reader.tickets(), ({ tickets, moves }) => ((this.facts.tickets = tickets), (this.moves = moves), (this.signature = signature))),
       take("prs", () => reader.prs(), (prs) => (this.facts.prs = prs)),
-      take("slack", () => reader.slack(), ({ items, quiet }) => ((this.facts.slack = items), (this.quiet = quiet))),
       take("drafts", () => reader.drafts(), ({ ticketDrafts, complianceDrafts }) => Object.assign(this.facts, { ticketDrafts, complianceDrafts })),
       take("bases", () => reader.bases(), (bases) => (this.facts.bases = bases)),
       take("mcp", () => reader.mcp(), (mcp) => (this.facts.mcp = mcp)),
@@ -279,7 +276,7 @@ export class Inbox {
     // A source that was never read before, on this database, starts from what it holds.
     const known = await this.deps.store.baseline();
     const first = SOURCES.filter((source) => this.ready[source] && !known.has(source));
-    const settled = settle(open, conditionsOf(this.facts, { quiet: this.quiet, now, moves: this.moves }), { ready: this.ready, now, muted, silent: new Set(first) });
+    const settled = settle(open, conditionsOf(this.facts, { now, moves: this.moves }), { ready: this.ready, now, muted, silent: new Set(first) });
     if (!this.running) return this.deps.store.settle({ entered: settled.entered.filter((e) => seen(e.id)), left: settled.left.filter(seen), notices: [], at: now });
     return this.deps.store.settle({ ...settled, at: now, baseline: first });
   }

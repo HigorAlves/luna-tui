@@ -7,8 +7,7 @@ import { Pipeline } from "@application/pipeline/pipeline.ts";
 import { StubStages } from "@application/pipeline/stages/stubs.ts";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { fakeGitHub } from "@hardness/testing/github";
-import { fakeSlack } from "@hardness/testing/slack";
-import { ThreadReplies } from "../threads.ts";
+import { ThreadReplies } from "../thread-replies.ts";
 
 let db: DataSource;
 const stubs = new StubStages();
@@ -27,43 +26,21 @@ beforeEach(async () => {
 const source = { kind: "github" as const, repo: "o/a", number: 42, url: "https://github.com/o/a/issues/42" };
 
 /** A pipeline whose events feed the replies, and what the replies sent out. */
-function wire(options: { slack?: boolean; enabled?: boolean; slackPort?: ReturnType<typeof fakeSlack> | null; allowed?: (where: "issue" | "slack") => boolean } = {}) {
+function wire(options: { enabled?: boolean; allowed?: (where: "issue") => boolean } = {}) {
   const comments: string[][] = [];
-  const posts: Array<Record<string, unknown>> = [];
   let replies: ThreadReplies;
   const pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, onEvent: (event) => void replies.handle(event) });
   replies = new ThreadReplies({
     pipeline,
     enabled: options.enabled ?? true,
-    autoOf: () => true,
     ...(options.allowed ? { allowed: options.allowed } : {}),
-    // A Slack-sourced card posts unattended only from a public conversation its own repository claims.
-    claimedBy: () => "/r/a",
-    store: {
-      itemByTask: async (taskId: string) => {
-        const from = (await pipeline.get(taskId)).source as { channel: string; ts: string };
-        return { id: `${from.channel}:${from.ts}`, slackTs: from.ts, doneAt: null, channel: { id: from.channel, name: "eng", kind: "channel" } } as never;
-      },
-      item: async () => null, save: async () => {} },
-    ...(options.slackPort !== undefined ? { slackPort: () => options.slackPort! } : {}),
     github: fakeGitHub({
       commentOnIssue: async (repo, number, body) => {
         comments.push([repo, String(number), body]);
       },
     }),
-    slack: options.slack
-      ? {
-          token: "xoxb-test",
-          channel: "C123",
-          fetch: (async (_url: string, init: { body: string }) => {
-            const body = JSON.parse(init.body) as Record<string, unknown>;
-            posts.push(body);
-            return { json: async () => ({ ok: true, ts: body.thread_ts ? "9.9" : "1.1" }) };
-          }) as unknown as typeof fetch,
-        }
-      : undefined,
   });
-  return { pipeline, replies, comments, posts };
+  return { pipeline, replies, comments };
 }
 
 describe("ThreadReplies", () => {
@@ -144,36 +121,18 @@ describe("ThreadReplies", () => {
     expect(comments.at(-1)?.at(-1)).toMatch(/^Escalated: /);
   });
 
-  it("opens a Slack thread per task and replies in it, remembering the thread across a restart", async () => {
-    const { pipeline, replies, posts } = wire({ slack: true });
-    const task = await pipeline.createTask({ title: "Export CSV", repoPath: "/r/a" });
-    await pipeline.start(task.id);
-    await replies.idle();
-    expect(posts[0]).toEqual({ channel: "C123", text: `#${task.id.slice(0, 8)} Export CSV · a: triage is planning it.` });
-    expect(posts[1]).toEqual({ channel: "C123", thread_ts: "1.1", text: "Needs you: approve the plan." });
-    expect((await pipeline.events(task.id)).find((e) => e.kind === "thread.opened")?.payload).toEqual({ kind: "slack", channel: "C123", ts: "1.1" });
-
-    // A new machine over the same database finds the thread in the task's events.
-    const again = wire({ slack: true });
-    const fresh = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, onEvent: (event) => void again.replies.handle(event) });
-    await fresh.decide(task.id, "sent_back", "redo");
-    await again.replies.idle();
-    expect(again.posts).toEqual([{ channel: "C123", thread_ts: "1.1", text: "Needs you: approve the plan." }]);
-  });
-
-  it("stays quiet when turned off, and for a task with no thread to reply in", async () => {
+  it("stays quiet when turned off, and for a task with no issue to reply in", async () => {
     const off = wire({ enabled: false });
     const task = await off.pipeline.createTask({ title: "t", source });
     await off.pipeline.start(task.id);
     await off.replies.idle();
     expect(off.comments).toEqual([]);
 
-    const { pipeline, replies, comments, posts } = wire();
+    const { pipeline, replies, comments } = wire();
     const local = await pipeline.createTask({ title: "t" });
     await pipeline.start(local.id);
     await replies.idle();
     expect(comments).toEqual([]);
-    expect(posts).toEqual([]);
   });
 });
 
@@ -197,28 +156,6 @@ describe("a merged task", () => {
     expect(comments).toEqual([["o/a", "42", summary]]);
   });
 
-  it("is posted into the Slack thread it came from, through the user-token port", async () => {
-    const slack = fakeSlack({ postMessage: async () => "2.2" });
-    const { pipeline, replies } = wire({ slackPort: slack });
-    const task = await pipeline.createTask({ title: "Export CSV", repoPath: "/r/a", source: { kind: "slack", channel: "C9", ts: "1.5", permalink: "https://x/p" } });
-    await pipeline.record(task.id, "task.shipped", shipped);
-    await replies.idle();
-    expect(slack.calls).toEqual([["postMessage", "C9", summary, "1.5"]]);
-  });
-
-  it("posts nothing to Slack for a task from elsewhere, nor without a token", async () => {
-    const slack = fakeSlack({ postMessage: async () => "2.2" });
-    const a = wire({ slackPort: slack });
-    const task = await a.pipeline.createTask({ title: "t", repoPath: "/r/a", source });
-    await a.pipeline.record(task.id, "task.shipped", shipped);
-    await a.replies.idle();
-    expect(slack.calls).toEqual([]);
-    const b = wire({ slackPort: null });
-    const slackTask = await b.pipeline.createTask({ title: "t", repoPath: "/r/a", source: { kind: "slack", channel: "C9", ts: "1.5", permalink: "https://x/p" } });
-    await b.pipeline.record(slackTask.id, "task.shipped", shipped);
-    await b.replies.idle();
-    expect(slack.calls).toEqual([]);
-  });
 });
 
 describe("an escalation's reason reaches a channel flattened", () => {
@@ -236,17 +173,15 @@ describe("an escalation's reason reaches a channel flattened", () => {
 });
 
 describe("ThreadReplies: a reply and triage's questions go to the card's own source only", () => {
-  const slackSource = { kind: "slack" as const, channel: "C0SRC", ts: "1700.01", permalink: "https://x.slack.com/archives/C0SRC/p1" };
   const event = (taskId: string, kind: string, body: string) => ({ id: "e", taskId, kind, payload: { body }, at: new Date(), stageRunId: null }) as never;
 
-  it("posts a conversation's reply on the GitHub issue, flattened, and not in the machine's own Slack thread", async () => {
-    const { pipeline, replies, comments, posts } = wire({ slack: true });
+  it("posts a conversation's reply on the GitHub issue, flattened", async () => {
+    const { pipeline, replies, comments } = wire();
     const task = await pipeline.createTask({ title: "Q", repoPath: "/r/a", source });
     await replies.handle(event(task.id, "task.reply", "Use\n`pnpm dev` <b>and</b> ask @bob about #12"));
     expect(comments).toHaveLength(1);
     expect(comments[0]![2]).not.toMatch(/\n|<b>|@bob|#12/);
     expect(comments[0]![2]).toContain("pnpm dev");
-    expect(posts).toEqual([]);
   });
 
   it("posts the merged-card notice with the machine's own board link whole, and still breaks an address in any other reply", async () => {
@@ -259,33 +194,20 @@ describe("ThreadReplies: a reply and triage's questions go to the card's own sou
     expect(comments.at(-1)![2]).not.toContain("https://evil");
   });
 
-  it("posts the questions into the Slack thread the card came from, through your user token", async () => {
-    const slackPort = fakeSlack();
-    const { pipeline, replies, comments } = wire({ slackPort });
-    const task = await pipeline.createTask({ title: "Q", repoPath: "/r/a", source: slackSource as never });
-    await replies.handle(event(task.id, "task.questions", "Luna needs your answers to go on: 1) Is this a bug?"));
-    expect(slackPort.postMessage).toHaveBeenCalledWith("C0SRC", expect.stringContaining("Is this a bug?"), "1700.01");
-    expect(comments).toEqual([]);
-  });
-
-  it("posts nothing for a card with no source, for a notch card, or for text carrying a token", async () => {
-    const slackPort = fakeSlack();
-    const { pipeline, replies, comments } = wire({ slackPort });
+  it("posts nothing for a card with no source, or for text carrying a token", async () => {
+    const { pipeline, replies, comments } = wire();
     const manual = await pipeline.createTask({ title: "M", repoPath: "/r/a" });
     await replies.handle(event(manual.id, "task.reply", "an answer"));
     const gh = await pipeline.createTask({ title: "G", repoPath: "/r/a", source });
     await replies.handle(event(gh.id, "task.reply", `here is a key ${["ghp", "a".repeat(36)].join("_")}`));
     expect(comments).toEqual([]);
-    expect(slackPort.postMessage).not.toHaveBeenCalled();
   });
 
-  it("never posts to a thread the card did not come from: a GitHub card's questions stay off Slack", async () => {
-    const slackPort = fakeSlack();
-    const { pipeline, replies, comments } = wire({ slackPort });
+  it("posts the questions of a GitHub card on its issue", async () => {
+    const { pipeline, replies, comments } = wire();
     const gh = await pipeline.createTask({ title: "G", repoPath: "/r/a", source });
     await replies.handle(event(gh.id, "task.questions", "Luna needs your answers to go on: 1) Which one?"));
     expect(comments).toHaveLength(1);
-    expect(slackPort.postMessage).not.toHaveBeenCalled();
   });
 });
 
@@ -314,7 +236,7 @@ describe("ThreadReplies: a question flagged secret is refused", () => {
 describe("ThreadReplies: a domain that is off", () => {
   it("posts no comment by itself while the tickets area is off, and again once it is on", async () => {
     let on = false;
-    const { pipeline, replies, comments } = wire({ allowed: (where) => where === "slack" || on });
+    const { pipeline, replies, comments } = wire({ allowed: () => on });
     const task = await pipeline.createTask({ title: "Export CSV", repoPath: "/r/a", source });
     await pipeline.start(task.id);
     await replies.idle();
@@ -338,26 +260,17 @@ describe("ThreadReplies: a domain that is off", () => {
 
   it("posts nothing once it is turned off, though a reaction was reading when it was", async () => {
     let on = true;
-    const slack = fakeSlack({ postMessage: async () => "2.2" });
-    const { pipeline, replies } = wire({ slackPort: slack, allowed: () => on });
-    const task = await pipeline.createTask({ title: "Export CSV", repoPath: "/r/a", source: { kind: "slack", channel: "C9", ts: "1.5", permalink: "https://x/p" } });
-    const { store } = (replies as unknown as { options: { store: { itemByTask: (id: string) => Promise<unknown> } } }).options;
-    const itemByTask = store.itemByTask;
-    let reads = 0;
-    // The first read decides that it may post; the area is turned off during the second, right before the post.
-    store.itemByTask = async (id) => (++reads > 1 && (on = false), itemByTask(id));
+    const { pipeline, replies, comments } = wire({ allowed: () => on });
+    const task = await pipeline.createTask({ title: "Export CSV", repoPath: "/r/a", source });
+    const get = pipeline.get.bind(pipeline);
+    // The area is turned off while the reaction reads the card, right before the write.
+    pipeline.get = async (id) => {
+      const row = await get(id);
+      on = false;
+      return row;
+    };
     await pipeline.record(task.id, "task.shipped", { title: "Export CSV", prUrl: "https://github.com/o/a/pull/7", number: 7, mergedSha: "9c1f0e2a7b3d4e5f", by: "machine", format: "text", howToVerify: "Press Export.", media: [] });
     await replies.idle();
-    expect(reads).toBeGreaterThan(1);
-    expect(slack.calls).toEqual([]);
-  });
-
-  it("opens no Slack thread by itself while the slack area is off, though the repository allows it", async () => {
-    const { pipeline, replies, posts, comments } = wire({ slack: true, allowed: (where) => where === "issue" });
-    const task = await pipeline.createTask({ title: "Export CSV", repoPath: "/r/a", source });
-    await pipeline.start(task.id);
-    await replies.idle();
-    expect(posts).toEqual([]);
-    expect(comments.length).toBeGreaterThan(0);
+    expect(comments).toEqual([]);
   });
 });

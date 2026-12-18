@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StaleGateError } from "@application/pipeline/pipeline.ts";
 import { memoryInboxStore } from "@hardness/testing/memory-inbox-store";
-import { pr, slackItem, ticket } from "@hardness/testing/inbox-facts";
+import { pr, ticket } from "@hardness/testing/inbox-facts";
 import type { InboxFacts } from "@hardness/domain/inbox";
 import { Inbox, type InboxReader, NoInboxItemError, StaleInboxRevError } from "../inbox.ts";
 
@@ -14,7 +14,7 @@ const OTHER = "0d3b8a4e-6f61-4f0e-9d8d-0c9d1b3f0002";
 const gateTicket = (id = TASK, gate = "g1") => ticket(id, "awaiting_approval", { waiting: true, gate: { id: gate, state: "awaiting_approval", requested: {} } });
 
 function world(options: { store?: ReturnType<typeof memoryInboxStore>; settings?: InboxSettings; decide?: (id: string, gate: string) => Promise<void> } = {}) {
-  const facts: Partial<InboxFacts> & { quiet?: boolean; prsReady?: boolean; moves?: Array<{ taskId: string; eventId: string }>; signature?: string } = {};
+  const facts: Partial<InboxFacts> & { prsReady?: boolean; moves?: Array<{ taskId: string; eventId: string }>; signature?: string } = {};
   const reads: string[] = [];
   const broken = new Set<string>();
   const clock = { at: T0.getTime() };
@@ -28,7 +28,6 @@ function world(options: { store?: ReturnType<typeof memoryInboxStore>; settings?
     ticketsSignature: async () => broken.has("signature") ? Promise.reject(new Error("down")) : facts.signature ?? String(reads.length + Math.random()),
     tickets: () => read("tickets", { tickets: facts.tickets ?? [], moves: facts.moves ?? [] }),
     prs: () => read("prs", facts.prsReady === false ? null : (facts.prs ?? [])),
-    slack: () => read("slack", { items: facts.slack ?? [], quiet: facts.quiet ?? false }),
     drafts: () => read("drafts", { ticketDrafts: facts.ticketDrafts ?? [], complianceDrafts: facts.complianceDrafts ?? [] }),
     bases: () => read("bases", facts.bases ?? []),
     mcp: () => read("mcp", facts.mcp ?? []),
@@ -68,11 +67,11 @@ describe("GET /inbox", () => {
   it("answers the items with their counts and the cursor, a split or all of them", async () => {
     const w = world();
     w.facts.tickets = [gateTicket(), ticket(OTHER, "escalated")];
-    w.facts.slack = [slackItem("a", "needs_reply", "P1", "2026-10-28T09:00:00Z")];
+    w.facts.prs = [pr("review_requested")];
     const all = await w.inbox.view();
-    expect(all.items.map((i) => i.key)).toEqual([`task:${TASK}`, `task:${OTHER}`, "slack:a"]);
+    expect(all.items.map((i) => i.key)).toEqual([`task:${TASK}`, `task:${OTHER}`, "pr:acme/app#12"]);
     expect(all.seq).toBe(42);
-    expect(all.counts).toMatchObject({ all: 3, approve: 1, failed: 1, reply: 1 });
+    expect(all.counts).toMatchObject({ all: 3, approve: 1, failed: 1 });
     expect(all.items[0]).toMatchObject({ rev: 0, seenAt: null, snoozedUntil: null, doneAt: null });
     expect(all.items[0]).not.toHaveProperty("episode");
     expect((await w.inbox.view("failed")).items.map((i) => i.taskId)).toEqual([OTHER]);
@@ -150,7 +149,7 @@ describe("pokes and the minute", () => {
     w.said.length = 0;
     w.clock.at += 21 * 60_000;
     await vi.advanceTimersByTimeAsync(60_060);
-    expect(w.reads.sort()).toEqual(["bases", "drafts", "mcp", "prs", "slack", "tickets"]);
+    expect(w.reads.sort()).toEqual(["bases", "drafts", "mcp", "prs", "tickets"]);
     expect(w.said).toEqual(["inbox"]);
     expect((await w.inbox.view()).items[0]).toMatchObject({ split: "stale" });
     await w.inbox.stop();
@@ -212,12 +211,12 @@ describe("PATCH /inbox/{key}", () => {
 describe("notices", () => {
   it("are made once, and not again by a restart that finds things as they were", async () => {
     const w = world();
-    const things = { tickets: [gateTicket()], prs: [pr("ci_failed")], slack: [slackItem("a", "needs_reply", "P0", "t")] };
+    const things = { tickets: [gateTicket()], prs: [pr("ci_failed"), pr("review_requested", { number: 14 })] };
     await w.started();
     Object.assign(w.facts, things);
     w.inbox.poke({ type: "settings.changed" });
     await vi.advanceTimersByTimeAsync(60);
-    expect(await w.kinds()).toEqual([`needs_you ${TASK}`, "pr acme/app#12", "slack a"]);
+    expect(await w.kinds()).toEqual([`needs_you ${TASK}`, "pr acme/app#12", "pr acme/app#14"]);
     w.inbox.poke({ type: "task.updated" });
     await vi.advanceTimersByTimeAsync(60);
     await w.inbox.stop();
@@ -230,7 +229,7 @@ describe("notices", () => {
     next.facts.tickets = [gateTicket(TASK, "g2")];
     next.inbox.poke({ type: "task.updated" });
     await vi.advanceTimersByTimeAsync(60);
-    expect(await next.kinds()).toEqual([`needs_you ${TASK}`, `needs_you ${TASK}`, "pr acme/app#12", "slack a"]);
+    expect(await next.kinds()).toEqual([`needs_you ${TASK}`, `needs_you ${TASK}`, "pr acme/app#12", "pr acme/app#14"]);
     await next.inbox.stop();
   });
 
@@ -304,8 +303,8 @@ describe("notices", () => {
   it("hold ids and a kind, never a title or a text", async () => {
     const w = world();
     await w.started();
-    w.facts.slack = [slackItem("a", "needs_reply", "P0", "t")];
-    w.inbox.poke({ type: "slack.items" });
+    w.facts.prs = [pr("ci_failed")];
+    w.inbox.poke({ type: "github.prs" });
     await vi.advanceTimersByTimeAsync(60);
     expect(await w.kinds()).toHaveLength(1);
     expect(JSON.stringify(w.store.rows)).not.toMatch(/rollback|checkout|marta|payments/);
@@ -314,7 +313,7 @@ describe("notices", () => {
 });
 
 describe("the very first start", () => {
-  const waiting = { tickets: [gateTicket(), ticket(OTHER, "escalated")], prs: [pr("ci_failed")], slack: [slackItem("a", "needs_reply", "P0", "t", { overdue: true })], moves: [{ taskId: TASK, eventId: "7" }] };
+  const waiting = { tickets: [gateTicket(), ticket(OTHER, "escalated")], prs: [pr("ci_failed")], moves: [{ taskId: TASK, eventId: "7" }] };
   const poke = async (w: ReturnType<typeof world>, type: string) => {
     w.inbox.poke({ type });
     await vi.advanceTimersByTimeAsync(60);
@@ -325,17 +324,16 @@ describe("the very first start", () => {
     Object.assign(w.facts, waiting);
     await w.inbox.start();
     expect(await w.kinds()).toEqual([]);
-    expect((await w.inbox.view()).items, "it waits in the list all the same").toHaveLength(4);
+    expect((await w.inbox.view()).items, "it waits in the list all the same").toHaveLength(3);
     w.facts.tickets = [gateTicket(TASK, "g2"), ticket(OTHER, "escalated")];
     w.facts.prs = [pr("ci_failed"), pr("review_requested", { number: 13 })];
-    w.facts.slack = [...waiting.slack, slackItem("b", "decide", "P1", "t")];
     w.facts.moves = [...waiting.moves, { taskId: TASK, eventId: "8" }];
     await poke(w, "settings.changed");
-    expect(await w.kinds()).toEqual([`jira_moved ${TASK}`, `needs_you ${TASK}`, "pr acme/app#13", "slack b"].sort());
+    expect(await w.kinds()).toEqual([`jira_moved ${TASK}`, `needs_you ${TASK}`, "pr acme/app#13"].sort());
     await w.inbox.stop();
   });
 
-  it("is each part's own: the PRs and Slack are first read after their first poll", async () => {
+  it("is each part's own: the PRs are first read after their first poll", async () => {
     const w = world();
     Object.assign(w.facts, waiting, { prsReady: false });
     await w.inbox.start();
@@ -355,7 +353,7 @@ describe("the very first start", () => {
     const next = world({ store: w.store });
     Object.assign(next.facts, waiting);
     await next.inbox.start();
-    expect(await next.kinds(), "they came while it was down").toHaveLength(5);
+    expect(await next.kinds(), "they came while it was down").toHaveLength(4);
     await next.inbox.stop();
   });
 

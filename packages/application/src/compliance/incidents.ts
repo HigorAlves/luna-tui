@@ -1,4 +1,4 @@
-// Incidents (RFC 0008, wave 5). Every few minutes the sources the person configured (Sentry, Datadog, a Jira JQL, a Slack channel)
+// Incidents (RFC 0008, wave 5). Every few minutes the sources the person configured (Sentry, Datadog or a Jira JQL)
 // give signals, which fold into incidents kept one JSON file each under `<stateDir>/compliance/incidents/`: owner-only, written
 // atomically. A source with no credential or setting is not passed in and is never asked. A source that fails is logged and asked
 // again on the next pass, with its cursor where it was. The hooks run after the incident is stored; one that throws is logged and
@@ -16,15 +16,13 @@ import type { Datadog } from "./datadog.ts";
 import { issueId, siteName } from "@hardness/domain/shared";
 import { type Jira, JiraError, type JiraIssue, jiraWhy } from "@application/jira/jira.ts";
 import type { Sentry } from "./sentry.ts";
-import { CLEARED } from "@hardness/domain/slack";
-import type { RawMessage, Slack } from "@application/slack/slack.ts";
 
 const INCIDENTS_DIR = "incidents";
 const FIRST_LOOK_MS = 24 * 3_600_000;
 const POSTMORTEM_SPACING_MS = 3_600_000;
 const POSTMORTEM_ATTEMPTS = 3;
 
-const CursorSchema = z.object({ schema: z.literal(1), sentry: z.string().optional(), slack: z.string().optional() });
+const CursorSchema = z.object({ schema: z.literal(1), sentry: z.string().optional() });
 type Cursor = z.infer<typeof CursorSchema>;
 
 export interface IncidentJobDeps {
@@ -32,7 +30,6 @@ export interface IncidentJobDeps {
   sentry?: Sentry;
   datadog?: { port: Datadog; scope: string };
   jira?: { port: Pick<Jira, "search">; jql: string };
-  slack?: { port: Pick<Slack, "history">; channel: string };
   /** After an incident is first stored (a resolved one found already resolved is started, then resolved). */
   onStarted?(incident: Incident): Promise<void>;
   /** After an incident goes from open to resolved. */
@@ -66,22 +63,6 @@ export function fromJiraIssue(issue: JiraIssue, observedAt: string): IncidentSig
     url: issue.url,
     service: issue.components?.[0] ?? null,
     summary: oneLine(`Jira ${issue.key} ${issue.issueType ?? "issue"}, ${issue.status ?? "no status"}.`, SUMMARY_MAX),
-  };
-}
-
-export function fromSlackMessage(channel: string, message: RawMessage): IncidentSignal {
-  const at = new Date(Number(message.ts) * 1000).toISOString();
-  return {
-    source: "slack",
-    id: `slack:${channel}:${message.ts}`,
-    title: oneLine(message.text, TITLE_MAX),
-    severity: "unknown",
-    status: "open",
-    startedAt: at,
-    updatedAt: at,
-    url: null,
-    service: null,
-    summary: oneLine(message.text, SUMMARY_MAX),
   };
 }
 
@@ -121,27 +102,6 @@ export class IncidentJob {
     return next;
   }
 
-  /** Takes the words Slack gave out of the incidents resolved before `before`: the Slack signals' title and summary, their timeline lines, and the title
-   *  when a Slack message started it. The times, the severity, the breach assessment and its clocks, and what other tools said stay: they are the
-   *  record of the incident. Answers how many changed. */
-  async clearSlack(before: Date): Promise<number> {
-    const clear = (text: string) => (text === "" ? text : CLEARED);
-    let changed = 0;
-    for (const incident of await this.list()) {
-      if (incident.status !== "resolved" || incident.resolvedAt === null || !(Date.parse(incident.resolvedAt) < before.getTime())) continue;
-      const next: Incident = {
-        ...incident,
-        title: incident.signals[0]?.source === "slack" ? clear(incident.title) : incident.title,
-        signals: incident.signals.map((s) => (s.source === "slack" ? { ...s, title: clear(s.title), summary: clear(s.summary) } : s)),
-        timeline: incident.timeline.map((t) => (t.source === "slack" ? { ...t, text: clear(t.text) } : t)),
-      };
-      if (JSON.stringify(next) === JSON.stringify(incident)) continue;
-      await this.save(next);
-      changed++;
-    }
-    return changed;
-  }
-
   /** One pass; one already running is joined, not doubled. */
   tick(): Promise<void> {
     this.ticking ??= this.pass().finally(() => {
@@ -157,7 +117,7 @@ export class IncidentJob {
     const signals: IncidentSignal[] = [];
     const fail = (source: string, error: unknown) => this.log(`incidents: ${source}: ${error instanceof JiraError ? jiraWhy(error) : error instanceof Error ? error.message : String(error)}`);
     const next: Cursor = { ...cursor };
-    const { sentry, datadog, jira, slack } = this.deps;
+    const { sentry, datadog, jira } = this.deps;
 
     if (sentry) {
       try {
@@ -201,18 +161,6 @@ export class IncidentJob {
         );
       } catch (error) {
         fail("jira", error);
-      }
-    }
-    if (slack) {
-      try {
-        const messages = await slack.port.history(slack.channel, cursor.slack ?? String(Math.floor((now.getTime() - FIRST_LOOK_MS) / 1000)), 100);
-        for (const message of messages) {
-          if (message.subtype === null && message.text.trim() !== "" && (message.threadTs === null || message.threadTs === message.ts)) signals.push(fromSlackMessage(slack.channel, message));
-        }
-        const newest = messages.map((m) => m.ts).sort((a, b) => Number(a) - Number(b)).at(-1);
-        if (newest) next.slack = newest;
-      } catch (error) {
-        fail("slack", error);
       }
     }
 

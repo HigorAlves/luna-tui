@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { ApprovalRow, TaskRow } from "@hardness/domain/tasks";
-import { ConversationTruth } from "../conversation-truth.ts";
 import { priorityTruth, escalationTruthWriter, evidenceFeedbackWriter, groundTruthWriter, ticketTruthWriter, writeTruthFile } from "../ground-truth.ts";
 import { appendAddedFinding, retroTruthOf, writeRetroTruth } from "@application/pipeline/retro-outputs.ts";
 
@@ -14,7 +13,6 @@ const task = { id: "t1", title: "Login", description: "d", criteria: ["c"], bran
 const gate = { id: "a1", taskId: "t1", kind: "awaiting_approval", requested: { brief: "b" }, decision: "approved", reason: null, response: {}, createdAt: new Date(0), decidedAt: new Date(0) } as unknown as ApprovalRow;
 const pack = { summary: "s", format: "video", scenarios: [], findings: [], outOfMap: [], risk: "low", rollback: "r", howToVerify: "h", commitSha: "abc1234def5678", media: [], at: "t", revision: 1 } as never;
 const facts = { predicted: { size: "small", risk: "low", estLoc: 100, urgency: "high" }, actual: { added: 50, removed: 5, retries: { verify: 1, e2e: 0, ci: 0, total: 1 }, escalations: 1, format: "text", durationMin: 30, overrides: 2 }, runs: 6 };
-const classification = { kind: "bug", confidence: 0.9, by: "model" as const, at: "2026-10-28T00:00:00.000Z", records: { assess: "rec-1" }, verdict: "ok" as const, priority: "P0", knockOut: "production_down", total: 22, scores: { who: { score: 3, confidence: 0.9 } } };
 
 let umask = 0;
 beforeAll(() => {
@@ -82,16 +80,6 @@ describe("every writer leaves owner-only files", () => {
     await appendAddedFinding(stateDir, "t9", { title: "another", severity: "minor" });
     check(stateDir, "verify", join(stateDir, "ground-truth", "verify", "t9.json"));
   });
-  it("the conversation outcome and override", async () => {
-    const stateDir = dir();
-    const truth = new ConversationTruth(stateDir, null);
-    await truth.outcome({ private: false, thread: "C1:1.0", draft: "d1", outcome: "ignored", machine: "m", records: {} });
-    await truth.override({ thread: "C1:2.0", classification, kind: "question" });
-    const folder = join(stateDir, "ground-truth", "conversation");
-    const files = readdirSync(folder);
-    expect(files).toHaveLength(2);
-    for (const file of files) check(stateDir, "conversation", join(folder, file));
-  });
 });
 
 describe("learning.truth: false for the ticket file", () => {
@@ -111,7 +99,7 @@ describe("learning.truth: false for the ticket file", () => {
 describe("priorityTruth", () => {
   it("keeps the .json extension when it cuts a long name", async () => {
     const stateDir = mkdtempSync(join(tmpdir(), "priority-long-"));
-    const path = await priorityTruth(stateDir, { machine: "conversation", id: "C0123ABCDE:" + "1".repeat(300), recordId: null, subScores: null, machineLevel: null, personLevel: "P1", at: "2026-11-06T10:00:00.000Z" });
+    const path = await priorityTruth(stateDir, { machine: "triage", id: "PLAT-1:" + "1".repeat(300), recordId: null, subScores: null, machineLevel: null, personLevel: "P1", at: "2026-11-06T10:00:00.000Z" });
     expect(path.endsWith(".json")).toBe(true);
     expect(readdirSync(join(stateDir, "ground-truth", "priority"))[0]!.length).toBeLessThanOrEqual(180);
   });

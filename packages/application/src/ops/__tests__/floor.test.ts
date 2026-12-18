@@ -19,7 +19,6 @@ function deps(over: Partial<FloorDeps> = {}): FloorDeps {
     engines: async () => [],
     repos: async () => [health("/r/shop"), health("/r/else")],
     economy: async () => null,
-    slack: async () => null,
     pathOf: async (given) => (given === "acme/shop" || given === "github.com/acme/shop" ? "/r/shop" : null),
     nameOf: async (path) => (path === "/r/shop" ? "github.com/acme/shop" : null),
     now: () => new Date("2026-12-01T12:00:00Z"),
@@ -56,9 +55,9 @@ describe("the floor", () => {
   });
 
   it("a part that fails is named, and the others stand", async () => {
-    const floor = (await floorOf(deps({ engines: () => Promise.reject(new Error("no keychain")), metrics: () => Promise.reject(new Error("db")), slack: () => Promise.reject(new Error("off")) }), null))!;
-    expect(floor.errors).toEqual([{ part: "metrics", message: "db" }, { part: "engines", message: "no keychain" }, { part: "slack", message: "off" }]);
-    expect(floor).toMatchObject({ metrics: null, byRepo: [], engines: [], slack: null });
+    const floor = (await floorOf(deps({ engines: () => Promise.reject(new Error("no keychain")), metrics: () => Promise.reject(new Error("db")), economy: () => Promise.reject(new Error("off")) }), null))!;
+    expect(floor.errors).toEqual([{ part: "metrics", message: "db" }, { part: "engines", message: "no keychain" }, { part: "economy", message: "off" }]);
+    expect(floor).toMatchObject({ metrics: null, byRepo: [], engines: [], economy: null });
     expect(floor.repos).toHaveLength(2);
   });
 

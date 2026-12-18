@@ -8,7 +8,6 @@ import type { Incident } from "@hardness/domain/compliance";
 import type { DdIncident, DdMonitorGroup, Datadog } from "../datadog.ts";
 import { IncidentJob, type IncidentJobDeps } from "../incidents.ts";
 import type { JiraIssue } from "@application/jira/jira.ts";
-import type { RawMessage } from "@application/slack/slack.ts";
 import type { Sentry, SentryIssue } from "../sentry.ts";
 
 const NOW = new Date("2026-11-16T12:00:00.000Z");
@@ -18,7 +17,6 @@ const ddIncident = (over: Partial<DdIncident> = {}): DdIncident => ({ id: "x", p
 const ddMonitor = (over: Partial<DdMonitorGroup> = {}): DdMonitorGroup => ({ monitorId: 44, monitorName: "5xx high", group: "service:api", status: "Alert", priority: null, lastTriggered: iso(-1), ...over });
 const sentryIssue = (over: Partial<SentryIssue> = {}): SentryIssue => ({ id: "9", shortId: "API-9", title: "TypeError", culprit: "checkout", level: "error", status: "unresolved", count: 3, userCount: 2, firstSeen: iso(-1), lastSeen: iso(-0.2), permalink: "https://sentry.io/9", project: "api", ...over });
 const jiraIssue = (over: Partial<JiraIssue> = {}): JiraIssue => ({ key: "OPS-9", url: "https://j/OPS-9", summary: "Data export outage", description: "", status: "Open", statusCategory: "indeterminate", issueType: "Incident", priority: "Highest", dueAt: null, labels: [], updated: iso(-1), comments: [], ...over });
-const slackMessage = (over: Partial<RawMessage> = {}): RawMessage => ({ ts: "1794830000.000100", user: "U1", botId: null, text: "Declaring an incident: login is down", subtype: null, threadTs: null, replyCount: 0, latestReply: null, ...over });
 
 let dir: string;
 beforeEach(async () => {
@@ -94,20 +92,6 @@ describe("IncidentJob", () => {
     expect(jqls).toEqual(["issuetype = Incident"]);
     expect(incidents.find((i) => i.id === "jira:OPS-9")).toMatchObject({ severity: "critical", status: "open", title: "Data export outage" });
     expect(incidents.find((i) => i.id === "jira:OPS-10")).toMatchObject({ status: "resolved" });
-  });
-
-  it("reads only the top-level, plain messages of the Slack channel, from the cursor on", async () => {
-    const calls: Array<[string, string]> = [];
-    const slack = {
-      history: async (channel: string, oldest: string) => (calls.push([channel, oldest]), [slackMessage(), slackMessage({ ts: "1794830001.000200", threadTs: "1794830000.000100" }), slackMessage({ ts: "1794830002.000300", subtype: "channel_join" })]),
-    };
-    const j = job({ slack: { port: slack, channel: "C0123" } });
-    await j.tick();
-    const incidents = await stored();
-    expect(incidents.map((i) => i.id)).toEqual(["slack:C0123:1794830000.000100"]);
-    expect(incidents[0]!.title).toBe("Declaring an incident: login is down");
-    await j.tick();
-    expect(calls[1]![1]).toBe("1794830002.000300");
   });
 
   it("logs a source that fails, keeps its cursor and still folds the others", async () => {

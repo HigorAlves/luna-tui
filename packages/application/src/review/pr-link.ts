@@ -90,7 +90,6 @@ export function jiraKeysOf(card: LinkableCard, site: string | null = null): stri
   const sources = [...(card.source ? [card.source] : []), ...(card.card?.sources ?? [])] as Array<TaskSource | { type?: string }>;
   for (const s of sources) {
     if ("kind" in s && s.kind === "jira" && on(siteOfSource(s))) add(s.key);
-    if ("kind" in s && s.kind === "notch") add(s.jiraKey);
   }
   return keys;
 }

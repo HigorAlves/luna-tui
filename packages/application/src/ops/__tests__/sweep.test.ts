@@ -13,7 +13,7 @@ import type { ExecResult } from "@application/shared/ports/process.ts";
 import { NO_RETRIES } from "@hardness/domain/tasks";
 import { PACK_RUNS_DIR } from "@application/agents/pack-runs.ts";
 import { freshTestDatabase } from "@hardness/testing/database";
-import { sweepImages, sweepJiraIntakeRuns, sweepRunFolders, sweepSlackTriageRuns, sweepTaskState, sweepWorktrees } from "../sweep.ts";
+import { sweepImages, sweepJiraIntakeRuns, sweepRunFolders, sweepTaskState, sweepWorktrees } from "../sweep.ts";
 
 let db: DataSource;
 beforeAll(async () => {
@@ -221,7 +221,7 @@ describe("sweepTaskState", () => {
 describe("sweepRunFolders and pack runs", () => {
   it("never touches a POST /runs call's folder, in flight or not: those live under pack-runs/, apart from the stage runs", async () => {
     const stateDir = mkdtempSync(join(tmpdir(), "sweep-pack-runs-"));
-    const inFlight = join(stateDir, PACK_RUNS_DIR, "chat_triage-0b9e", "in");
+    const inFlight = join(stateDir, PACK_RUNS_DIR, "foreman-0b9e", "in");
     mkdirSync(inFlight, { recursive: true });
     mkdirSync(join(stateDir, "runs", "orphan"), { recursive: true });
     expect(await sweepRunFolders(db, stateDir)).toBe(1);
@@ -244,25 +244,5 @@ describe("sweepJiraIntakeRuns", () => {
     expect(existsSync(join(dir, "OPS-7-2026-10-27T09-30-00-000Z"))).toBe(true);
     expect(existsSync(join(dir, "notes"))).toBe(true);
     expect(await sweepJiraIntakeRuns(join(stateDir, "nowhere"), 90, now)).toBe(0);
-  });
-});
-
-describe("sweepSlackTriageRuns", () => {
-  it("removes failed slack_triage run folders older than the window by their stamp, keeps the rest, and is off at 0", async () => {
-    const stateDir = mkdtempSync(join(tmpdir(), "sweep-slack-"));
-    const dir = join(stateDir, "slack-triage");
-    for (const name of ["2026-07-01T12-00-00-000Z", "2026-07-01T12-00-00-000Z-2", "2026-10-27T09-30-00-000Z", "notes"]) {
-      mkdirSync(join(dir, name), { recursive: true });
-      writeFileSync(join(dir, name, "t.log"), "x");
-    }
-    const now = new Date("2026-10-28T12:00:00Z");
-    expect(await sweepSlackTriageRuns(stateDir, 0, now)).toBe(0);
-    expect(await sweepSlackTriageRuns(stateDir, 90, now)).toBe(2);
-    expect(existsSync(join(dir, "2026-07-01T12-00-00-000Z"))).toBe(false);
-    expect(existsSync(join(dir, "2026-07-01T12-00-00-000Z-2"))).toBe(false);
-    expect(existsSync(join(dir, "2026-10-27T09-30-00-000Z"))).toBe(true);
-    // A folder with no stamp goes by its mtime: just written, so it stays.
-    expect(existsSync(join(dir, "notes"))).toBe(true);
-    expect(await sweepSlackTriageRuns(join(stateDir, "nowhere"), 90, now)).toBe(0);
   });
 });

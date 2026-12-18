@@ -1,6 +1,6 @@
 // Closing the loop: what a merged PR tells the places the task came from. The pipeline records a
 // `ship.merged` event when `shipping` passes with a merge (older rows are `task.shipped`); the board gets it as a stream message,
-// and the issue, the Slack thread and the Jira ticket get one plain summary of it. Text that comes
+// and the issue and the Jira ticket get one plain summary of it. Text that comes
 // from a model (the pack's how-to-verify) is flattened like everything else the machine posts, and
 // only web urls go out: a local path of the machine's is nobody else's business.
 import type { StreamMessage } from "@hardness/contracts";

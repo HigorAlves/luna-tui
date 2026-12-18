@@ -792,7 +792,7 @@ describe("a ticket's split (wave 15)", () => {
     await x.machine.splitChildren("PAY-12", SPLIT_KIDS as never, { id: "gate-1", floor: "high" });
     expect(await x.machine.stackOfSources([{ kind: "jira", key: "PAY-102", url: "u" }])).toEqual({ riskFloor: "high" });
     expect(await x.machine.stackOfSources([{ kind: "jira", key: "PAY-12", url: "u" }])).toEqual({});
-    expect(await x.machine.stackOfSources([{ kind: "slack", channel: "C1", ts: "1" }])).toEqual({});
+    expect(await x.machine.stackOfSources([{ kind: "github", repo: "o/a", number: 1, url: "u" }])).toEqual({});
   });
 
   it("a child ticket's card is counted as deep as its lineage, though its card has no splitFrom", async () => {

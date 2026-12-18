@@ -29,12 +29,12 @@ beforeEach(async () => {
 });
 
 const gh = { kind: "github", repo: "o/a", number: 1, url: "https://github.com/o/a/issues/1" } as const;
-const slack = { kind: "slack", channel: "C1", ts: "1.2", permalink: "https://example.slack.com/archives/C1/p12" } as const;
+const jira = { kind: "jira", key: "PAY-1", url: "https://example.atlassian.net/browse/PAY-1", issueType: null } as const;
 const ghDup = { kind: "github", repo: "o/a", number: 2, url: "https://github.com/o/a/issues/2" } as const;
 /** `visible`: the duplicate also has a report from the kept card's GitHub repository, so its reporter could see the kept card. */
 const pair = async (visible = true, reporter = "U2") => {
   const kept = await pipeline.createTask({ title: "Secret roadmap item", source: gh, repoPath: "/r/a", reporter: { id: "alice", channel: "github" } });
-  const dup = await pipeline.createTask({ title: "Checkout broken", description: "it fails", source: slack, ...(visible ? { sources: [ghDup] } : {}), repoPath: "/r/a", reporter: { id: reporter, channel: "slack" } });
+  const dup = await pipeline.createTask({ title: "Checkout broken", description: "it fails", source: jira, ...(visible ? { sources: [ghDup] } : {}), repoPath: "/r/a", reporter: { id: reporter, channel: "email" } });
   return { kept, dup };
 };
 
@@ -43,7 +43,7 @@ describe("two duplicates merging into one card at once", () => {
     const kept = await pipeline.createTask({ title: "Checkout broken", source: gh, repoPath: "/r/a", reporter: { id: "alice", channel: "github" } });
     const dups = await Promise.all(
       ["U2", "U3", "U4", "U5"].map((id, i) =>
-        pipeline.createTask({ title: `Checkout broken ${i}`, source: { kind: "slack", channel: "C1", ts: `1.${i}`, permalink: `https://example.slack.com/archives/C1/p1${i}` }, repoPath: "/r/a", reporter: { id, channel: "slack" } }),
+        pipeline.createTask({ title: `Checkout broken ${i}`, source: { kind: "jira", key: `PAY-${i + 10}`, url: `https://example.atlassian.net/browse/PAY-${i + 10}`, issueType: null }, repoPath: "/r/a", reporter: { id, channel: "email" } }),
       ),
     );
     await Promise.all(dups.map((d) => pipeline.merge(d.id, kept.id)));
@@ -61,10 +61,10 @@ describe("merging a duplicate", () => {
     const { kept, dup } = await pair();
     await pipeline.merge(dup.id, kept.id);
     const card = cardOf(await pipeline.get(kept.id));
-    expect(card.sources).toEqual([gh, slack, ghDup]);
+    expect(card.sources).toEqual([gh, jira, ghDup]);
     expect(card.followers).toEqual(["U2"]);
     expect(card.demand).toBe(2);
-    expect(card.merged).toEqual([{ id: dup.id, sources: [slack, ghDup], followers: ["U2"] }]);
+    expect(card.merged).toEqual([{ id: dup.id, sources: [jira, ghDup], followers: ["U2"] }]);
     const after = await pipeline.get(dup.id);
     expect(after).toMatchObject({ state: "closed", archiveReason: null });
     expect(cardOf(after).mergedInto).toBe(kept.id);
@@ -162,7 +162,7 @@ describe("undoing a merge", () => {
     expect(card).toMatchObject({ sources: [gh], followers: [], demand: 1, merged: [] });
     expect(card.related).toEqual([restored.id]);
     expect(restored).toMatchObject({ id: expect.not.stringMatching(dup.id), title: "Checkout broken", state: "draft" });
-    expect(cardOf(restored).sources).toEqual([slack, ghDup]);
+    expect(cardOf(restored).sources).toEqual([jira, ghDup]);
     expect(cardOf(restored).dedup).toMatchObject({ chosen: "neither" });
     expect(cardOf(restored).related).toEqual([kept.id]);
     expect((await pipeline.events(kept.id)).some((e) => e.kind === "card.unmerged")).toBe(true);

@@ -1,5 +1,5 @@
-// The questionnaire job (RFC 0008, wave 3). When triage calls a Slack thread or a Jira issue a `compliance_request` and it carries
-// a text file (or, in Slack, two or more questions inline), the file is downloaded, the repository's policy, control and answer-bank
+// The questionnaire job (RFC 0008, wave 3). When triage calls a Jira issue a `compliance_request` and it carries
+// a text file, the file is downloaded, the repository's policy, control and answer-bank
 // pages are read from its wiki, the `questionnaire` pack answers from them, and one draft waits for the person. One draft per source
 // item: the id is the dedupe. Nothing here throws into triage: a failure is a log line and the item is left as it was.
 import { createHash } from "node:crypto";
@@ -10,13 +10,10 @@ import { type ComplianceDraft, type ComplianceTarget, QuestionnaireAnswer, type 
 import { z } from "zod";
 
 import { filledMarkdown } from "@hardness/domain/compliance";
-import type { SlackItemRow } from "@hardness/domain/slack";
-import { rootTsOf } from "@hardness/domain/slack";
 import { textFileRefusal } from "@hardness/domain/shared";
 import { COMPLIANCE_DIR, type ComplianceDrafts, DraftNotFoundError, DraftStatusError } from "./compliance-drafts.ts";
 import { issueId, siteName } from "@hardness/domain/shared";
 import { type Jira, JiraError, type JiraIssue, jiraWhy } from "@application/jira/jira.ts";
-import type { Slack } from "@application/slack/slack.ts";
 import type { Wiki } from "./wiki.ts";
 
 const POLICY_DIRS = ["Compliance/Policies/", "Compliance/Controls/"];
@@ -31,18 +28,16 @@ const MARKDOWN_CAP = 100_000;
 const Source = z.object({
   name: z.string(),
   markdown: z.string(),
-  source: z.enum(["slack", "jira"]),
+  source: z.literal("jira"),
   requester: z.string().nullable(),
   /** The target that takes the filled text back to where the questionnaire came from. */
-  reply: z.union([z.object({ kind: z.literal("slack_thread"), channel: z.string(), ts: z.string(), workspace: z.string().optional() }), z.object({ kind: z.literal("jira_comment"), key: z.string(), site: z.string().optional() })]),
+  reply: z.object({ kind: z.literal("jira_comment"), key: z.string(), site: z.string().optional() }),
   /** What names the repository: the item's own text and the file's name, never the file's body. */
   hint: z.string(),
 });
 type Source = z.infer<typeof Source>;
 
 export interface QuestionnairesDeps {
-  /** Where a thread's files are read; a function answers the port of the row's own workspace. */
-  slack: Pick<Slack, "downloadFile"> | ((workspace: string | null) => Pick<Slack, "downloadFile">);
   /** The client of an issue's site. */
   jira: (site: string | null) => Pick<Jira, "attachments" | "downloadAttachment">;
   wiki: Pick<Wiki, "readPages">;
@@ -58,9 +53,6 @@ export interface QuestionnairesDeps {
   stateDir: string;
   log?: (line: string) => void;
 }
-
-/** True when the text holds at least two sentences that end in a question mark. */
-export const hasInlineQuestions = (text: string): boolean => (text.match(/\?(?=\s|$)/g) ?? []).length >= 2;
 
 /** The known repository the text names, by `owner/name` or by name, whole words only; the longest match wins. Else null. Two repositories of one name and no owner given is no match. */
 export function pickRepo(text: string, known: string[]): string | null {
@@ -101,40 +93,6 @@ export class Questionnaires {
 
   constructor(private readonly deps: QuestionnairesDeps) {
     this.log = deps.log ?? ((line) => console.warn(line));
-  }
-
-  /** A thread triage marked `compliance_request`: a draft, or null when there is nothing to answer, it has a draft already, or it failed (logged). */
-  async fromSlack(row: SlackItemRow): Promise<ComplianceDraft | null> {
-    if (row.triage?.category !== "compliance_request") return null;
-    const id = `questionnaire:slack:${row.id}`;
-    try {
-      if (await this.deps.drafts.get(id)) return null;
-      const files = (row.conversation?.history ?? []).flatMap((m) => m.attachments);
-      let file: { name: string; text: string } | null = null;
-      const slack = typeof this.deps.slack === "function" ? this.deps.slack(row.workspace ?? null) : this.deps.slack;
-      for (const f of files) {
-        if (textFileRefusal(f.name, "", null)) continue;
-        try {
-          file = await slack.downloadFile(f.id);
-          break;
-        } catch (error) {
-          this.log(`questionnaires: ${id}: ${f.name}: ${error instanceof Error ? error.message : String(error)}`);
-        }
-      }
-      if (!file && !hasInlineQuestions(row.text)) return null;
-      const source: Source = {
-        name: file?.name ?? "Slack thread",
-        markdown: (file?.text ?? row.text).slice(0, MARKDOWN_CAP),
-        source: "slack",
-        requester: row.author.name,
-        reply: { kind: "slack_thread", channel: row.channel.id, ts: rootTsOf(row.id, row.slackTs), ...(row.workspace ? { workspace: row.workspace } : {}) },
-        hint: `${row.text}\n${file?.name ?? ""}`,
-      };
-      return await this.build(id, source, null);
-    } catch (error) {
-      this.log(`questionnaires: ${id}: ${error instanceof Error ? error.message : String(error)}`);
-      return null;
-    }
   }
 
   /** An issue triage_signals called `compliance_request`: its first text attachment is the questionnaire. */

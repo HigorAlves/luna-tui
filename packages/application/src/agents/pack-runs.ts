@@ -1,5 +1,5 @@
 // Packs on demand (`POST /runs`, RFC 0004): one context-only pack run on data a client sends,
-// with no task and no worktree. It runs like the Slack inbox's triage: runPackOnce in the stage
+// with no task and no worktree. It runs runPackOnce in the stage
 // container over an empty /work, only the engine's credential, the answer validated against the
 // pack's schema.
 //
@@ -46,7 +46,6 @@ import { recordContext } from "@hardness/domain/agents";
 import { redact } from "@hardness/domain/shared";
 import { redactDeep, secretRedactor } from "@hardness/domain/shared";
 import { maskPii } from "@hardness/domain/shared";
-import { contextHoldsSlack } from "@hardness/domain/slack";
 import { buildContextPackInput } from "@hardness/domain/pipeline";
 import { type RunFacts, runFacts } from "@hardness/domain/tasks";
 import { applyPolicy } from "@hardness/contracts";
@@ -55,8 +54,8 @@ import type { Mcp } from "./mcp.ts";
 import type { SecretStore } from "@application/projects/secrets.ts";
 import { type McpCallRow, bridgeFor } from "@application/e2e/stages/design-bridge.ts";
 import { targetHosts } from "@application/build/stages/pack-runner.ts";
-import { messageRunError, outputError, runPackOnce, type OneRun, type OneRunDeps } from "./stages/run-once.ts";
-import { currentTask, readsSlackText } from "@application/pipeline/task-scope.ts";
+import { outputError, runPackOnce, type OneRun, type OneRunDeps } from "./stages/run-once.ts";
+import { currentTask } from "@application/pipeline/task-scope.ts";
 import { type Telemetry, noTelemetry } from "./telemetry.ts";
 
 /** How many `POST /runs` calls run at once; the rest wait. */
@@ -81,7 +80,7 @@ export interface PackRunRecord extends RunFacts {
   model: string;
   /** Who asked, from the `X-Luna-Client` header (`notch`); null when unnamed. */
   client: string | null;
-  /** The card the call was made for; absent for a call with none (Slack triage, intake before a card exists). */
+  /** The card the call was made for; absent for a call with none (intake before a card exists). */
   taskId?: string | undefined;
   ok: boolean;
   error: string | null;
@@ -216,7 +215,6 @@ function resetsIso(resetsAt: number | string | null): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-const isPrivate = (context: PackContext): boolean => (context as { conversation?: { private?: unknown } }).conversation?.private === true;
 /** A guard judge call holds the arguments of a tool call and a ticket's text, so no transcript of it leaves the machine. */
 const isGuard = (context: PackContext): boolean => (context as { check?: { kind?: unknown } }).check?.kind === "guard";
 
@@ -380,8 +378,6 @@ export class PackRuns implements PackRunsPort {
     // a repository that says nothing leaves the machine's own mode (`full` included) alone.
     const mode = policy.learning.traces === "host" ? this.telemetry.mode : (["off", "metadata", "host", "full"] as const)[Math.min(MODE_RANK[this.telemetry.mode], MODE_RANK[policy.learning.traces])]!;
     const span = mode === "off" ? noTelemetry().run({ kind: "pack", pack, engine, client }) : this.telemetry.run({ kind: "pack", pack, engine, client });
-    // Slack text never reaches a trace by default, public or private: the span is told before a container starts.
-    if (contextHoldsSlack(context) || readsSlackText()) span.holdsSlackText();
     const keepsMore = mode === "host" || mode === "full";
     if (movedFrom) span.event("engine", { engine, reason: `fallback after ${movedFrom} rate limit` });
     const runDir = join(this.deps.stateDir, PACK_RUNS_DIR, `${pack}-${randomUUID()}`);
@@ -410,11 +406,10 @@ export class PackRuns implements PackRunsPort {
       if (run.error !== null) failure = signal?.aborted ? new RunAbortedError("the client left: the run was stopped") : run.credentialBusy ? new RunCredentialBusyError(run.error) : new RunFailedError(run.error);
       else {
         const out = run.output;
-        const errorOf = "conversation" in context || "slack" in context || "chat" in context ? messageRunError : outputError;
         usage = { model: out.usage.model, engine, turns: out.usage.turns, durationMs: out.usage.durationMs, costUsd: out.usage.costUsd, ...(out.usage.tokens ? { tokens: { ...out.usage.tokens, cached: out.usage.tokens.cached ?? 0 } } : {}) };
         facts = runFacts(out.run);
         info = out.run ?? null;
-        if (!out.ok) failure = out.rateLimited ? new RunRateLimitedError(errorOf(out), resetsIso(out.resetsAt)) : new RunFailedError(errorOf(out));
+        if (!out.ok) failure = out.rateLimited ? new RunRateLimitedError(outputError(out), resetsIso(out.resetsAt)) : new RunFailedError(outputError(out));
         else {
           const parsed = PACKS[pack].answer.safeParse(out.answer);
           if (parsed.success) {
@@ -455,7 +450,7 @@ export class PackRuns implements PackRunsPort {
         info,
         // A transcript holds the model's own text (the draft reply to a DM) and a client's context: only the machine's own call, and
         // never a private conversation's, may send it, and what leaves passes the stored copy's redaction and the personal-data masking.
-        ...(keepsMore && origin.own === true && !isPrivate(context) && !isGuard(context) ? { transcriptPath: join(runDir, "transcript.log"), scrub: this.scrubber() } : {}),
+        ...(keepsMore && origin.own === true && !isGuard(context) ? { transcriptPath: join(runDir, "transcript.log"), scrub: this.scrubber() } : {}),
         ...(carried ?? {}),
       });
       await rm(runDir, { recursive: true, force: true }).catch(() => {});
@@ -506,17 +501,15 @@ export class PackRuns implements PackRunsPort {
     return extras;
   }
 
-  /** What a span of the machine's own decision call carries as input: the stored copy of the context (secrets redacted, a private
-   *  conversation's text gone) with email addresses and phone numbers masked. A private conversation's span says only that it was one. */
+  /** What a span of the machine's own decision call carries as input: the stored copy of the context (secrets redacted) with email addresses and phone numbers masked. */
   /** The machine's secret values, then the token shapes, then email addresses and phone numbers: what any text bound for the trace tool passes. */
   private scrubber(): (text: string) => string {
     const secret = secretRedactor(this.deps.secrets?.() ?? {});
     return (text) => maskPii(redact(secret(text)));
   }
 
-  private spanInput(context: PackContext): { context: Record<string, unknown> } | { private: true } {
+  private spanInput(context: PackContext): { context: Record<string, unknown> } {
     const stored = recordContext(context as Record<string, unknown>, { secrets: this.deps.secrets?.() ?? {} });
-    if (isPrivate(context)) return { private: true };
     return { context: redactDeep(stored.context, this.scrubber()) as Record<string, unknown> };
   }
 
@@ -554,7 +547,6 @@ export class PackRuns implements PackRunsPort {
       overall: call.decided.overall,
       traceId: call.traceId,
       origin: call.own ? "machine" : "client",
-      ...((call.context as { conversation?: { private?: unknown } }).conversation?.private === true ? { private: true } : {}),
       // No repository is known to a pack call yet: what the machine did is the verdict under the pack's own bars.
       acted: { overall: call.decided.overall, below: call.decided.below, overrides: false },
       usage: { costUsd: call.usage.costUsd, durationMs: call.usage.durationMs, ...(call.movedFrom ? { movedFrom: call.movedFrom } : {}) },

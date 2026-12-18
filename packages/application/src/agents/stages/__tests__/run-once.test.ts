@@ -7,11 +7,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CredentialWaitError, NoCredentialError, type PrepareWait } from "@application/shared/ports/credentials.ts";
 import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
-import { buildSlackTriageInput } from "@hardness/domain/pipeline";
+import { buildJiraIntakeInput } from "@hardness/domain/pipeline";
 import { PolicyStore } from "@application/projects/policy.ts";
 import { outputError, runPackOnce } from "../run-once.ts";
 
-const input: StageInput = buildSlackTriageInput({ me: { id: "U1", name: "a" }, watches: [], rules: "", items: [] }, "claude:haiku");
+const input: StageInput = buildJiraIntakeInput({ key: "PLAT-1", url: "https://a.atlassian.net/browse/PLAT-1", summary: "Login page", description: "", issueType: null, priority: null, labels: [], dueAt: null, comments: [], repoPath: null }, "claude:sonnet");
 const result = { schema: 3, ok: true, outcome: "pass", summary: "", answer: { items: [] }, needsInput: null, requested: [], findings: [], artifacts: [], slices: { done: 0, total: 0 }, commit: null, usage: { turns: 1, costUsd: null, durationMs: 5, model: "m" }, error: null, rateLimited: false, resetsAt: null };
 
 function setup(leave: string | null, over: Partial<SandboxResult> = {}, extraEnv?: Record<string, string>) {
@@ -83,7 +83,7 @@ describe("runPackOnce", () => {
     expect((await setup("{").go()).error).toBe("unreadable result: not JSON");
     expect((await setup("{}").go()).error).toMatch(/^unreadable result: /);
     expect((await setup(null, { aborted: true }).go()).error).toBe("aborted");
-    expect((await setup(null, { timedOut: true }).go()).error).toBe("timed out after 3 minutes");
+    expect((await setup(null, { timedOut: true }).go()).error).toBe("timed out after 5 minutes");
   });
 
   it("waits for a held credential within the pack's timeout; one held past it is the run's error, a missing one still rejects", async () => {
@@ -378,7 +378,7 @@ describe("runPackOnce's tool-call guard (RFC 0012, Track C)", () => {
     expect(seen[0]!.guardAnswers).toBe(join(runDir, "guard-answers"));
     expect(folder).toBe(true);
     expect(answer).toEqual({ verdict: "allow", reason: "Allowed by the judge.", requestHash: expect.stringMatching(/^[0-9a-f]{64}$/) });
-    expect(j.reviews[0]).toContain("Slack triage");
+    expect(j.reviews[0]).toContain("Login page");
     expect(j.reviews[0]).not.toContain("FORGED");
     expect(j.closed()).toBe(1);
     expect(existsSync(seen[0]!.guardAnswers!)).toBe(false);

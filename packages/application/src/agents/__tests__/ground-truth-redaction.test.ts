@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ApprovalRow, TaskRow } from "@hardness/domain/tasks";
-import { ConversationTruth } from "../conversation-truth.ts";
 import { escalationTruthWriter, evidenceFeedbackWriter, groundTruthWriter, ticketTruthWriter, useTruthSecrets, writeTruthFile } from "../ground-truth.ts";
 import { appendAddedFinding, retroTruthOf, writeRetroTruth } from "@application/pipeline/retro-outputs.ts";
 
@@ -45,8 +44,6 @@ describe("a planted secret never reaches a truth file", () => {
     await writeRetroTruth(stateDir, { ...retroTruthOf({ taskId: "t9", facts, retro: null, adopted: false }), recalibration: [{ dimension: "d", predicted: `p ${SECRET}`, actual: "a", note: `n ${TOKEN}` }] } as never);
     await appendAddedFinding(stateDir, "t9", { title: `finding ${SECRET} ${TOKEN}`, severity: "major" });
     await writeTruthFile(stateDir, "evidence", "t1-abc-edit.json", { section: `the section ${SECRET} ${TOKEN}` });
-    const truth = new ConversationTruth(stateDir, null);
-    await truth.outcome({ private: false, thread: "C1:1.0", draft: "d1", outcome: "edited", machine: `draft ${SECRET}`, person: `sent ${TOKEN}`, records: {} });
     const text = clean(stateDir);
     expect(text).toContain("[secret:SOME_KEY]");
     expect(text).toContain("[redacted]");
@@ -57,21 +54,5 @@ describe("a planted secret never reaches a truth file", () => {
     const stateDir = dir();
     await writeTruthFile(stateDir, "plan", "k.json", { [SECRET]: 1 });
     clean(stateDir);
-  });
-});
-
-describe("a private thread's outcome", () => {
-  it("keeps the outcome, the size of the difference and the record ids, and no text", async () => {
-    const stateDir = dir();
-    const truth = new ConversationTruth(stateDir, null);
-    await truth.outcome({ private: true, thread: "D1:1.0", draft: "d1", outcome: "edited", machine: "fire Bob\non friday", person: "hold off on Bob", records: { assess: "rec-1" } });
-    await truth.outcome({ private: true, thread: "D1:2.0", draft: "d2", outcome: "expired", machine: "fire Bob on friday", records: { assess: "rec-2" } });
-    const all = files(stateDir).map((text) => JSON.parse(text) as Record<string, unknown>);
-    expect(all).toHaveLength(2);
-    expect(JSON.stringify(all)).not.toContain("Bob");
-    const edited = all.find((entry) => entry.outcome === "edited")!;
-    expect(edited).toMatchObject({ outcome: "edited", lineDifference: -1, records: { assess: "rec-1" }, private: true });
-    expect(edited).not.toHaveProperty("machine");
-    expect(edited).not.toHaveProperty("person");
   });
 });

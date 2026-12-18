@@ -27,7 +27,7 @@ afterAll(async () => {
   await db.destroy();
 });
 
-const context: ContextDeps = { resolveRepo: async () => null, channelRepo: () => null, projectRepo: async () => null, configProject: async () => null, owners: async () => [], history: async () => [] };
+const context: ContextDeps = { resolveRepo: async () => null, projectRepo: async () => null, configProject: async () => null, owners: async () => [], history: async () => [] };
 /** 25 words that depend on the title's first word: cards about one thing share them, unrelated ones do not. */
 const fill = (title: string) => Array.from({ length: 25 }, (_, i) => `${title.split(" ")[0]!.toLowerCase()}${i}`).join(" ");
 const REPO = "/repos/a";
@@ -64,9 +64,9 @@ const fresh = () => make("Checkout fails when paying");
 
 describe("the duplicate check at start", () => {
   it("a confident same on an open card merges the new card into it, with no person, before triage", async () => {
-    const k = await make("Checkout fails when paying with card", { reporter: { id: "alice", channel: "slack" } });
+    const k = await make("Checkout fails when paying with card", { reporter: { id: "alice", channel: "email" } });
     answer = { slot1: { choice: "same", confidence: 0.95 } } as DedupAnswer;
-    const n = await make("Checkout fails when paying", { reporter: { id: "bob", channel: "slack" } });
+    const n = await make("Checkout fails when paying", { reporter: { id: "bob", channel: "email" } });
     const after = await pipeline.start(n.id);
     expect(after.state).toBe("closed");
     expect(cardOf(after).mergedInto).toBe(k.id);
@@ -125,10 +125,10 @@ describe("the duplicate check at start", () => {
 describe("only a card the new card's reporter could see is a candidate", () => {
   const ghNew = { kind: "github", repo: "o/a", number: 5, url: "https://github.com/o/a/issues/5" } as const;
   const jiraPrivate = { kind: "jira", key: "PAY-1", url: "https://x.atlassian.net/browse/PAY-1", issueType: null } as const;
-  const slackPrivate = { kind: "slack", channel: "C9", ts: "1", permalink: "https://x.slack.com/p1" } as const;
+  const jiraOther = { kind: "jira", key: "OPS-1", url: "https://x.atlassian.net/browse/OPS-1", issueType: null } as const;
 
   it("never shortlists, shows, merges into or says anything about a private card for a public report", async () => {
-    const privateCards = [await make("Checkout fails when paying with card", { source: jiraPrivate }), await make("Checkout fails when paying with card", { source: slackPrivate }), await make("Checkout fails when paying with card")];
+    const privateCards = [await make("Checkout fails when paying with card", { source: jiraPrivate }), await make("Checkout fails when paying with card", { source: jiraOther }), await make("Checkout fails when paying with card")];
     answer = { slot1: { choice: "same", confidence: 0.99 } } as DedupAnswer;
     const n = await make("Checkout fails when paying", { source: ghNew });
     const after = await pipeline.start(n.id);
@@ -141,7 +141,7 @@ describe("only a card the new card's reporter could see is a candidate", () => {
     for (const k of privateCards) expect(cardOf(await pipeline.get(k.id)).merged ?? []).toEqual([]);
   });
 
-  it("does offer a card of the same GitHub repository, and a Jira or Slack card of the same project or channel", async () => {
+  it("does offer a card of the same GitHub repository, and a Jira card of the same project", async () => {
     await make("Checkout fails when paying with card", { source: { ...ghNew, number: 1 } });
     await make("Checkout fails when paying with card", { source: jiraPrivate });
     answer = { slot1: { choice: "different", confidence: 0.9 } } as DedupAnswer;
@@ -153,7 +153,7 @@ describe("only a card the new card's reporter could see is a candidate", () => {
 
   it("a card typed in the TUI, with no source, sees every card of its repository", async () => {
     await make("Checkout fails when paying with card", { source: jiraPrivate });
-    await make("Checkout fails when paying with card", { source: slackPrivate });
+    await make("Checkout fails when paying with card", { source: jiraOther });
     answer = { slot1: { choice: "different", confidence: 0.9 } } as DedupAnswer;
     await pipeline.start((await fresh()).id);
     expect(calls[0].candidates).toHaveLength(2);

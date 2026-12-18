@@ -34,7 +34,7 @@ describe("closed cards with their counted diff, for the size prompt", () => {
   it("shows a card whose source its origin's audience could already see, and not any other", async () => {
     const mine = await closed("Mine, same repository", gh("o/a", 5), [120, 30]);
     await closed("Elsewhere, another repository", gh("o/b", 6), [900, 100]);
-    await closed("Slack thread of strangers", { kind: "slack", channel: "C1", ts: "1.1", url: "https://x/y" } as never, [700, 50]);
+    await closed("Jira ticket of strangers", { kind: "jira", key: "PAY-9", url: "https://x/PAY-9", issueType: null } as never, [700, 50]);
     await closed("No source at all", undefined, [400, 40]);
     const origin = await pipeline.createTask({ title: "Origin", description: "t", repoPath: REPO, source: gh("o/a", 9) });
     const found = await pipeline.closedSized(origin);
@@ -65,20 +65,5 @@ describe("closed cards with their counted diff, for the size prompt", () => {
     expect(ids).not.toContain(open.id);
     expect(ids).not.toContain(other.id);
     expect(ids).toHaveLength(0);
-  });
-});
-
-describe("Pipeline.claimedRepoCandidates", () => {
-  it("holds the repository's cards whose first source is a Jira or GitHub ticket, never another Slack thread, a DM or no source", async () => {
-    const make = (title: string, extra: Record<string, unknown>) => pipeline.createTask({ title, repoPath: "/r/a", ...extra } as never);
-    const jira = await make("from jira", { source: { kind: "jira", key: "PAY-9", url: "https://j/PAY-9", issueType: "Bug" } });
-    const issue = await make("from issue", { source: { kind: "github", repo: "o/a", number: 4, url: "https://github.com/o/a/issues/4" } });
-    await make("from slack", { source: { kind: "slack", channel: "C2", ts: "1.0", permalink: "p" } });
-    await make("no source", {});
-    await pipeline.createTask({ title: "other repo", repoPath: "/r/b", source: { kind: "jira", key: "OTH-1", url: "u", issueType: null } });
-    const found = await pipeline.claimedRepoCandidates("/r/a");
-    expect(found.map((c) => c.id).sort()).toEqual([jira.id, issue.id].sort());
-    expect(found.find((c) => c.id === jira.id)?.otherSource).toEqual({ kind: "jira", key: "PAY-9" });
-    expect(found.find((c) => c.id === issue.id)?.otherSource).toEqual({ kind: "github", key: "o/a#4" });
   });
 });

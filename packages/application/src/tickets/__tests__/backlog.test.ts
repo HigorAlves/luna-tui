@@ -43,7 +43,7 @@ const add = (title: string, over: Record<string, unknown> = {}) => call("POST", 
 
 describe("the backlog routes", () => {
   it("adds items from any source and lists them ranked, with the score and the stale mark", async () => {
-    const slow = await add("Slow and big", { size: "XL", sources: [{ type: "slack", permalink: "https://example.slack.com/archives/C1/p1" }] });
+    const slow = await add("Slow and big", { size: "XL", sources: [{ type: "diagram", permalink: "https://example.com/diagram/1" }] });
     const quick = await add("Quick win", { size: "XS", sources: [{ kind: "github", repo: "o/a", number: 3, url: "https://github.com/o/a/issues/3" }] });
     expect(slow.status).toBe(201);
     const listed = await call("GET", "/backlog");
@@ -124,16 +124,6 @@ describe("a candidate that comes from a ticket", () => {
     const list = await backlog.list();
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ size: "L", scores: { who: 1 }, demand: 1 });
-  });
-
-  it("knows a Slack thread by its channel and root ts: the same thread updates its item, another thread adds one", async () => {
-    const slack = (ts: string) => ({ kind: "slack" as const, channel: "C1", ts, permalink: `https://x.slack.com/p${ts}` });
-    const first = await backlog.upsertFromSource(input({ sources: [slack("1.1")] }), { createIfMissing: true });
-    const again = await backlog.upsertFromSource(input({ sources: [slack("1.1")], size: "L" }), { createIfMissing: true });
-    expect(again).toMatchObject({ created: false, id: first!.id });
-    const other = await backlog.upsertFromSource(input({ sources: [slack("2.2")] }), { createIfMissing: true });
-    expect(other).toMatchObject({ created: true });
-    expect(await backlog.list()).toHaveLength(2);
   });
 
   it("is not created by a re-assessment that finds no item", async () => {

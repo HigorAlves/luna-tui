@@ -207,7 +207,7 @@ export function evidenceFeedbackWriter(stateDir: string): (task: TaskRow, pack: 
 }
 
 export interface PriorityTruthEntry {
-  machine: "triage" | "ticket" | "conversation";
+  machine: "triage" | "ticket";
   id: string;
   recordId: string | null;
   subScores: Record<string, unknown> | null;

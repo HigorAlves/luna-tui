@@ -16,7 +16,6 @@ export function recordingTelemetry() {
       return {
         event: (name, payload) => void span.events.push({ name, payload }),
         traceId: () => `trace-${spans.length}`,
-        holdsSlackText: () => {},
         childEnv: () => ({ LMNR_SPAN_CONTEXT: `ctx-${spans.length}` }),
         end: async (end) => void (span.end = end),
       };

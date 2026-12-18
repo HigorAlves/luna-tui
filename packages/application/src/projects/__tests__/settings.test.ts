@@ -44,15 +44,15 @@ describe("Settings", () => {
   });
 
   it("values written to an undecided area decide nothing: it stays undecided, and a later boot still decides it", async () => {
-    const settings = await open([], ["slack", "jira"]);
-    settings.define("slack", { patch: (current, part) => ({ ...current, ...(part as object) }) });
-    expect(await settings.port("slack").write({ imported: true }, 0)).toBe(true);
-    expect(settings.get("slack")).toEqual({ area: "slack", rev: 1, enabled: false, decided: false, values: { imported: true } });
-    expect(await settings.patch("slack", 1, { values: { notes: "x" } })).toMatchObject({ rev: 2, enabled: false, decided: false });
-    expect(settings.undecided()).toContain("slack");
-    const later = await open(["slack"], ["jira"]);
-    expect(later.get("slack")).toEqual({ area: "slack", rev: 3, enabled: true, decided: true, values: { imported: true, notes: "x" } });
-    expect(later.undecided()).not.toContain("slack");
+    const settings = await open([], ["docker", "jira"]);
+    settings.define("docker", { patch: (current, part) => ({ ...current, ...(part as object) }) });
+    expect(await settings.port("docker").write({ imported: true }, 0)).toBe(true);
+    expect(settings.get("docker")).toEqual({ area: "docker", rev: 1, enabled: false, decided: false, values: { imported: true } });
+    expect(await settings.patch("docker", 1, { values: { notes: "x" } })).toMatchObject({ rev: 2, enabled: false, decided: false });
+    expect(settings.undecided()).toContain("docker");
+    const later = await open(["docker"], ["jira"]);
+    expect(later.get("docker")).toEqual({ area: "docker", rev: 3, enabled: true, decided: true, values: { imported: true, notes: "x" } });
+    expect(later.undecided()).not.toContain("docker");
     const off = await open([], ["jira"]);
     await off.patch("jira", 0, { values: {} });
     await off.patch("jira", 1, { enabled: false });
@@ -77,9 +77,9 @@ describe("Settings", () => {
 
   it("lets one of two writers through, whoever read last", async () => {
     const [one, two] = [await open(), await open()];
-    await one.patch("slack", 1, { enabled: true });
-    await expect(two.patch("slack", 1, { enabled: false })).rejects.toBeInstanceOf(StaleRevError);
-    expect(two.get("slack")).toMatchObject({ rev: 2, enabled: true });
+    await one.patch("docker", 1, { enabled: true });
+    await expect(two.patch("docker", 1, { enabled: false })).rejects.toBeInstanceOf(StaleRevError);
+    expect(two.get("docker")).toMatchObject({ rev: 2, enabled: true });
   });
 
   it("takes no values for an area that has none, and the area's own shape for one that has", async () => {
@@ -87,10 +87,10 @@ describe("Settings", () => {
     await expect(settings.patch("jira", 1, { values: { host: "evil.com" } })).rejects.toBeInstanceOf(z.ZodError);
     expect(await settings.patch("jira", 1, { values: {} })).toMatchObject({ rev: 2, values: {} });
     const Values = z.object({ every: z.number().default(5) }).strict();
-    settings.define("slack", { patch: (current, part) => Values.parse({ ...current, ...Values.partial().parse(part) }), read: (stored) => Values.parse(stored) });
-    expect(settings.get("slack").values).toEqual({ every: 5 });
-    expect(await settings.patch("slack", 1, { values: { every: 9 } })).toMatchObject({ rev: 2, values: { every: 9 } });
-    await expect(settings.patch("slack", 2, { values: { other: 1 } })).rejects.toBeInstanceOf(z.ZodError);
+    settings.define("docker", { patch: (current, part) => Values.parse({ ...current, ...Values.partial().parse(part) }), read: (stored) => Values.parse(stored) });
+    expect(settings.get("docker").values).toEqual({ every: 5 });
+    expect(await settings.patch("docker", 1, { values: { every: 9 } })).toMatchObject({ rev: 2, values: { every: 9 } });
+    await expect(settings.patch("docker", 2, { values: { other: 1 } })).rejects.toBeInstanceOf(z.ZodError);
   });
 
   it("tells of each change once it is in place, and says whether the switch moved", async () => {
@@ -104,7 +104,7 @@ describe("Settings", () => {
 
   it("gives a domain its own area to read and write by rev", async () => {
     const settings = await open();
-    const port = settings.port("slack");
+    const port = settings.port("docker");
     let told = 0;
     port.onChange(() => told++);
     expect(await port.write({ notes: "a" }, 1)).toBe(true);

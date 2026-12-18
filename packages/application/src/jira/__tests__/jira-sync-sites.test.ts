@@ -91,11 +91,8 @@ describe("JiraSync over several sites", () => {
     expect(fakes[ACME]!.writes).toHaveLength(1);
   });
 
-  it("applies to a ticket of the notch's new kind, and never to an old notch row", async () => {
+  it("applies to a ticket of the operator's own kind", async () => {
     const { add, moved, fakes } = wire();
-    add("n", link(ACME), { kind: "notch", ref: "LUNA-1", id: "x" });
-    await moved("n", "implementing");
-    expect(fakes[ACME]!.writes).toEqual([]);
     add("l", link(ACME), { kind: "luna", by: "session" } as never);
     await moved("l", "implementing");
     expect(fakes[ACME]!.writes).toHaveLength(1);

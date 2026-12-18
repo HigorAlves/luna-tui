@@ -27,9 +27,8 @@ import { type ContextDeps, contextSetup, correctionsOf } from "./context-setup.t
 import { type DedupAnswer, checkDuplicates } from "@application/github/intake-dedup.ts";
 import type { Candidate } from "@hardness/domain/shared";
 import { type DepFact, holdText, restackMove, schedulable } from "@hardness/domain/pipeline";
-import { type CardFieldsInput, MAX_FOLLOWERS, MAX_LINKS, appendSource, cardFieldsOf, cardOf, channelOf, mergeFields, stackFieldsOf, unmergeFields, withDemand } from "@hardness/domain/shared";
+import { type CardFieldsInput, appendSource, cardFieldsOf, cardOf, channelOf, mergeFields, stackFieldsOf, unmergeFields, withDemand } from "@hardness/domain/shared";
 import { approvedPlan, childRepoOf, inferChildRepos, splitFacts, splitOutline, validateChildRepos } from "@hardness/domain/pipeline";
-import { namesSlack } from "@hardness/domain/slack";
 import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "@hardness/domain/pipeline";
 import { type RerouteCandidate, answerNamesRepository, homeFromTriage, rerouteChoice, triageVerdicts } from "@hardness/domain/planning";
 import { RerouteChoiceError } from "@hardness/domain/tasks";
@@ -75,7 +74,7 @@ import { applyCeilingInput, grantOf, limitOf, viewOf } from "@hardness/domain/pi
 import { type LoopStop, loopStop } from "@hardness/domain/economy";
 import { type Decide, judgeCheck } from "@application/verify/stages/check-decide.ts";
 import { unmetCaseFindings, verifyItemsOf } from "@application/verify/stages/verify-items.ts";
-import { holdSlackText, withSlackText, withTask } from "./task-scope.ts";
+import { withTask } from "./task-scope.ts";
 import { buildEntryOf } from "@hardness/domain/pipeline";
 import { replanOf } from "@hardness/domain/pipeline";
 import { type LockedTest, onlyTestsOf } from "@hardness/domain/planning";
@@ -281,7 +280,7 @@ export interface PipelineOptions {
   sourceReleased?: (source: TaskSource | null) => Promise<boolean>;
   /**
    * The safety screen on the text of a work order. The pipeline imports nothing of the tickets feature, so the wiring hands it this function.
-   * The pipeline asks it for a Luna Notch ticket, for a session's ticket, and for a tracker source that a client sent. It does not ask for an operator's own ticket.
+   * The pipeline asks it for a session's ticket and for a tracker source that a client sent. It does not ask for an operator's own ticket.
    * Without it, the pipeline screens nothing.
    */
   screenText?: (text: { key: string; title: string; description: string }) => Promise<{ verdict: "safe" | "suspicious" | "unsafe" }>;
@@ -857,14 +856,14 @@ export class Pipeline {
   }
 
   /**
-   * The safety screen on the text of a work order. It reads a Luna Notch ticket and a session's ticket whoever sends them, and a tracker source only when a client sent it.
+   * The safety screen on the text of a work order. It reads a session's ticket whoever sends them, and a tracker source only when a client sent it.
    * An intake screens its own tickets in the ticket machine. An operator's own ticket (`luna`, `by: "person"`) is not screened.
    * A hold gives fixed words and makes no task.
    */
   private async screenOrder(order: NewTask, from?: FromClient): Promise<void> {
     if (!this.screenText) return;
     const source = order.source;
-    const screened = source?.kind === "notch" || (source?.kind === "luna" && source.by === "session") || (from?.client === true && (source?.kind === "github" || source?.kind === "jira" || source?.kind === "slack"));
+    const screened = (source?.kind === "luna" && source.by === "session") || (from?.client === true && (source?.kind === "github" || source?.kind === "jira"));
     if (!screened) return;
     const description = [order.description ?? "", ...(order.criteria ?? [])].filter((t) => t !== "").join("\n");
     const out = await this.screenText({ key: `task:${source!.kind}`, title: order.title, description });
@@ -901,10 +900,10 @@ export class Pipeline {
     };
   }
 
-  /** The link a new ticket starts with: its intake source's issue, else what its text names (`detectLink`). A notch ticket gets none. */
+  /** The link a new ticket starts with: its intake source's issue, else what its text names (`detectLink`). */
   private detectJira(title: string, description: string, source: TaskSource | null, detect = true): JiraLink | null {
     if (source?.kind === "jira") return jiraOf({ jira: null, source });
-    if (!detect || source?.kind === "notch") return null;
+    if (!detect) return null;
     return detectLink([title, description], this.jiraSites());
   }
 
@@ -996,23 +995,6 @@ export class Pipeline {
     const card = cardOf(task);
     await this.store.updateTask(id, { card: { ...card, sources: appendSource(card.sources, source) } });
     return this.get(id);
-  }
-
-  /**
-   * A Slack thread about this card: its permalink goes into `links` (key `slack:<team>:<channel>:<root ts>`; with no team on a row from before several workspaces) and its author into `followers`. It is never added to
-   * `sources`: that would change who can see the card and where it posts. Answers the card's priority when its record has one. Logs ids only.
-   */
-  async attachThread(id: string, thread: { workspace?: string; channel: string; ts: string; permalink: string; authorId: string }): Promise<{ priority: "P0" | "P1" | "P2" | "P3" | null }> {
-    const task = await this.get(id);
-    const card = cardOf(task);
-    const key = `slack:${thread.workspace ? `${thread.workspace}:` : ""}${thread.channel}:${thread.ts}`;
-    const links = key in card.links || Object.keys(card.links).length >= MAX_LINKS ? card.links : { ...card.links, [key]: thread.permalink.slice(0, 2000) };
-    const author = thread.authorId.replace(/[^\p{L}\p{N}@/._-]/gu, "").slice(0, 120);
-    const followers = !author || card.followers.includes(author) || card.followers.length >= MAX_FOLLOWERS ? card.followers : [...card.followers, author];
-    await this.store.updateTask(id, { card: { ...card, links, followers } });
-    await this.log(id, "conversation.attached", { ...(thread.workspace ? { workspace: thread.workspace } : {}), channel: thread.channel, ts: thread.ts });
-    const priority = (task.record as { urgencyDetail?: { priority?: string } } | null)?.urgencyDetail?.priority;
-    return { priority: priority === "P0" || priority === "P1" || priority === "P2" || priority === "P3" ? priority : null };
   }
 
   /** The address of the card's PR, as soon as a stage that opened or watched it finished (where the board and Jira sync read it): the latest finish that names one. Only a web address; null otherwise. */
@@ -2189,7 +2171,7 @@ export class Pipeline {
   /** The cards a new card could be a report of: those of the same repository only, open ones, closed ones (not merged duplicates) and the backlog's items. */
   private async dedupCandidates(task: TaskRow): Promise<Candidate[]> {
     if (!task.repoPath) return [];
-    // A card typed in the TUI has no source, and one made in Luna Notch says so: both are the operator's own: it sees everything of its repository. Any other card sees only what its reporter could already see.
+    // A card typed in the TUI has no source: it is the operator's own, and it sees everything of its repository. Any other card sees only what its reporter could already see.
     const sources = cardOf(task).audience ?? cardOf(task).sources;
     return this.candidatesFor({ repoPath: task.repoPath, sources, operator: operatorsOwn(sources) && !task.jira && (!cardOf(task).splitFrom || cardOf(task).audience !== undefined), excludeId: task.id });
   }
@@ -2210,8 +2192,6 @@ export class Pipeline {
         .filter((r) => operator || canSeeKept(self, { repoPath: r.repoPath, sources: cardOf(r).sources }))
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
         .slice(0, 500);
-      // The size prompt may show one of them: what is asked from here on reads Slack text.
-      if (rows.some(namesSlack)) holdSlackText();
       return rows.map((r) => ({ id: r.id, kind: "closed" as const, title: r.title, text: r.description, repo: r.repoPath, closedAt: r.stateSince ?? r.updatedAt, diffAdded: r.diffAdded, diffRemoved: r.diffRemoved }));
     } catch {
       return [];
@@ -2247,25 +2227,6 @@ export class Pipeline {
     return this.candidatesFor({ repoPath, sources: [source], operator: false, excludeId: null });
   }
 
-  /**
-   * In a channel a repository claims in `conversation.channels`: that repository's cards whose first source is a ticket (a Jira issue or a
-   * GitHub issue), each marked with where it came from. Never a card whose first source is another Slack conversation, a DM or nothing.
-   * The caller shows the mark before anything is posted.
-   */
-  async claimedRepoCandidates(repoPath: string): Promise<Array<Candidate & { otherSource: { kind: "jira" | "github"; key: string } }>> {
-    const out: Array<Candidate & { otherSource: { kind: "jira" | "github"; key: string } }> = [];
-    const rows = (await this.store.listTasks()).filter((r) => r.repoPath === repoPath && r.state !== "archived").sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 500);
-    for (const r of rows) {
-      const card = cardOf(r);
-      if (card.mergedInto) continue;
-      const first = card.sources[0];
-      const otherSource = first && "kind" in first && first.kind === "jira" ? ({ kind: "jira", key: first.key } as const) : first && "kind" in first && first.kind === "github" ? ({ kind: "github", key: `${first.repo}#${first.number}` } as const) : null;
-      if (!otherSource) continue;
-      out.push({ id: r.id, kind: r.state === "closed" ? "closed" : "open", title: r.title, text: r.description, repo: r.repoPath, closedAt: r.state === "closed" ? (r.stateSince ?? r.updatedAt) : null, otherSource });
-    }
-    return out;
-  }
-
   private async candidatesFor(o: { repoPath: string; sources: ReturnType<typeof cardOf>["sources"]; operator: boolean; excludeId: string | null }): Promise<Candidate[]> {
     const task = { id: o.excludeId, repoPath: o.repoPath };
     const operator = o.operator;
@@ -2276,11 +2237,11 @@ export class Pipeline {
       .filter((r) => operator || canSeeKept(self, { repoPath: r.repoPath, sources: cardOf(r).sources }))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, 500)
-      .map((r): Candidate => ({ id: r.id, kind: r.state === "closed" ? "closed" : "open", title: r.title, text: r.description, repo: r.repoPath, closedAt: r.state === "closed" ? (r.stateSince ?? r.updatedAt) : null, ...(namesSlack(r) ? { slack: true } : {}) }));
+      .map((r): Candidate => ({ id: r.id, kind: r.state === "closed" ? "closed" : "open", title: r.title, text: r.description, repo: r.repoPath, closedAt: r.state === "closed" ? (r.stateSince ?? r.updatedAt) : null }));
     const slugs = cardOfSources.flatMap((s) => ("kind" in s && (s.kind === "github" || s.kind === "github_pr") ? [s.repo] : []));
     const items = ((await this.dedupDeps?.backlog?.list().catch(() => [])) ?? []).filter((i) => i.repo !== null && (i.repo === task.repoPath || slugs.includes(i.repo)))
       .filter((i) => operator || canSeeKept(self, { repoPath: task.repoPath, sources: i.sources }));
-    return [...cards, ...items.map((i): Candidate => ({ id: i.id, kind: "backlog", title: i.title, text: i.text, repo: task.repoPath, closedAt: null, ...(i.sources.some((s) => (s as { kind?: unknown }).kind === "slack") ? { slack: true } : {}) }))];
+    return [...cards, ...items.map((i): Candidate => ({ id: i.id, kind: "backlog", title: i.title, text: i.text, repo: task.repoPath, closedAt: null }))];
   }
 
   /** Intake's duplicate check. A merged card, or one held at the dedup gate, is returned; null means the card goes on. */
@@ -2290,10 +2251,8 @@ export class Pipeline {
     const policy = (await this.policyFor(task.repoPath)).factory;
     let recordId: string | null = null;
     const candidates = await this.dedupCandidates(task);
-    // The check reads Slack text when the card, or any card it may be compared with, came from Slack.
-    const slack = namesSlack(task) || candidates.some((c) => c.slack);
     const found = await checkDuplicates(
-      { decide: async (ctx) => { const r = await (slack ? withSlackText(() => deps.decide(ctx)) : deps.decide(ctx)); recordId = r.recordId ?? null; return r.answer; } },
+      { decide: async (ctx) => { const r = await deps.decide(ctx); recordId = r.recordId ?? null; return r.answer; } },
       { title: task.title, text: task.description, repo: task.repoPath },
       candidates,
       { now: new Date(), dedup: policy.dedup },
@@ -2913,11 +2872,7 @@ export class Pipeline {
 
   /** Stops the running (or merely queued) stage and waits for you. */
   async abort(id: string): Promise<TaskRow> {
-    // The notch's Stop at a gate ends the run there (RFC 0004); a board task at a gate is a 409, as always.
     const before = await this.get(id);
-    if (before.source?.kind === "notch" && before.state.startsWith("awaiting_")) {
-      return this.dispatch(id, { type: "stop" }, { decision: { decision: "sent_back", reason: "stopped" } });
-    }
     // A state that holds a stage or a gate is aborted only while it runs a stage: with an open approval it is a gate, a 409 like any other.
     if (RUN_OR_GATE.has(before.state) && !(await this.runsAStage(before))) throw new TransitionError(before, { type: "abort" });
     const task = await this.dispatch(id, { type: "abort" });
@@ -3254,12 +3209,9 @@ export class Pipeline {
   /** A plan that has waited the repo's `auto_approve_plan_minutes` is approved by itself when it is low risk, every check
    *  proceeded, nothing was asked, it carries no flag (council-settled answers are one) and needs one approver at most; a medium
    *  or high risk plan whose council passed counts as well, when the repo lets a passed council count (`plan.council.counts_as_pass`).
-   *  Anything less waits for you. An untrusted card always does, and a notch task always does: the machine never moves a notch
-   *  card into Approved (RFC 0004). */
+   *  Anything less waits for you. An untrusted card always does. */
   private async autoApprovePlans(): Promise<void> {
     for (const task of await this.store.findStuckTasks(new Set<TaskState>(["awaiting_approval"]))) {
-      // A Luna Notch task's plan is the notch's to approve (its AutoApproval calls /decision).
-      if (task.source?.kind === "notch") continue;
       // A ticket a session wrote is answered by a person, whatever its risk.
       if (bySession(task)) continue;
       // An untrusted card's plan waits for a person: text from a stranger is never approved by a clock, whatever its risk or council.
@@ -4653,7 +4605,7 @@ export class Pipeline {
     const lastDetail = objectOf(last?.payload.detail);
     const agentReason = EscalationReason.safeParse(detail.escalation);
     const limits = await this.buildLimitsOf(id, task.repoPath);
-    const decision = await withTask(id, async () => (namesSlack(task) && holdSlackText(), decideEscalation({
+    const decision = await withTask(id, async () => decideEscalation({
       stage: "implementing",
       summary: text(detail.summary) || reasonText,
       // A spent budget is the machine's own result, with no run behind it: no agent said it, so it is not "the agent's own words" (the numbers reach the judge as a fact).
@@ -4678,7 +4630,7 @@ export class Pipeline {
       decide: this.escalationDecide.decide,
       repoPath: task.repoPath,
       overrides: (await this.policyFor(task.repoPath)).decisions,
-    })));
+    }));
     // Build's own budget flag (the pipeline's `budget`, or the tests step's `budgetSpent`): the gate this ends at is labelled `budget`, not by the decision.
     return { decision, reasonText, budgetSpent: machineBudget };
   }
@@ -4986,11 +4938,6 @@ export class Pipeline {
         stage === "test_design" ? this.replanEvidence(id) : Promise.resolve(null),
       ]);
       repo = task.repoPath;
-      // A card that came from Slack: no trace of this stage, or of a pack it asks, carries its text by default.
-      if (namesSlack(task)) {
-        span.holdsSlackText();
-        holdSlackText();
-      }
       const budgetMinutes = stage === "implementing" && task.route === "feature" ? await this.buildMinutesLeft(id, task.repoPath) : undefined;
       // The branch decides the card's tests commit and start; a record can be stale after the machine replays the card (DISCOVER-300).
       const anchor = (stage === "implementing" || stage === "verifying" || stage === "e2e") && task.route === "feature" ? await this.anchorOf(task) : null;
@@ -5182,9 +5129,9 @@ export class Pipeline {
   }
 }
 
-/** A card whose text came from a stranger or from the notch: the machine never answers its stops. */
+/** A card whose text came from a stranger: the machine never answers its stops. */
 function gateUntrusted(task: TaskRow): boolean {
-  return trustOf(task) === "untrusted" || task.source?.kind === "notch" || bySession(task);
+  return trustOf(task) === "untrusted" || bySession(task);
 }
 
 /** No source, or only Luna's own: nobody outside reported the card. */

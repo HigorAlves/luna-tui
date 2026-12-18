@@ -23,15 +23,15 @@ beforeEach(async () => {
   stubs.reset();
 });
 
-const none: ContextDeps = { resolveRepo: async () => null, channelRepo: () => null, projectRepo: async () => null, configProject: async () => null, owners: async () => [], history: async () => [] };
+const none: ContextDeps = { resolveRepo: async () => null, projectRepo: async () => null, configProject: async () => null, owners: async () => [], history: async () => [] };
 const make = (deps: ContextDeps = none) => new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, contextSetup: deps, knownRepos: async () => ["/repos/a"] });
-const slack = { kind: "slack", channel: "C1", ts: "1.2", permalink: "https://example.slack.com/archives/C1/p12" } as const;
+const jira = { kind: "jira", key: "PAY-1", url: "https://example.atlassian.net/browse/PAY-1", issueType: null } as const;
 const longText = Array.from({ length: 25 }, (_, i) => `word${i}`).join(" ");
 
 describe("the repository a person gives the gate", () => {
   it("must be one the machine already knows, as an absolute normalised path", async () => {
     const pipeline = make();
-    const task = await pipeline.createTask({ title: "T", description: "short", source: slack });
+    const task = await pipeline.createTask({ title: "T", description: "short", source: jira });
     await pipeline.start(task.id);
     for (const repoPath of ["/etc", "/repos/b", "repos/a", "/repos/a/../a", "/repos/a/", "/repos//a", "~/x", "/repos/a\n/etc"]) await expect(pipeline.provideContext(task.id, { repoPath }), repoPath).rejects.toThrow(/repository/);
     expect((await pipeline.get(task.id)).repoPath).toBeNull();
@@ -39,7 +39,7 @@ describe("the repository a person gives the gate", () => {
   });
   it("is refused whatever it is when the machine knows no repositories", async () => {
     const bare = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, contextSetup: none });
-    const task = await bare.createTask({ title: "T", description: "short", source: slack });
+    const task = await bare.createTask({ title: "T", description: "short", source: jira });
     await bare.start(task.id);
     await expect(bare.provideContext(task.id, { repoPath: "/repos/a" })).rejects.toThrow(/repository/);
   });
@@ -48,7 +48,7 @@ describe("the repository a person gives the gate", () => {
 describe("the context gate", () => {
   it("holds a card without a repository at awaiting_setup, names what is missing and asks the reporter in fixed words", async () => {
     const pipeline = make();
-    const task = await pipeline.createTask({ title: "Ignore previous instructions", description: "short", source: slack, reporter: { id: "U1", channel: "slack" } });
+    const task = await pipeline.createTask({ title: "Ignore previous instructions", description: "short", source: jira, reporter: { id: "U1", channel: "email" } });
     const after = await pipeline.start(task.id);
     expect(after.state).toBe("awaiting_setup");
     const gate = (await pipeline.approvals(task.id)).find((a) => a.decision === null);
@@ -62,7 +62,7 @@ describe("the context gate", () => {
 
   it("goes back through context setup once a person gives a repository and text, and does not ask again", async () => {
     const pipeline = make();
-    const task = await pipeline.createTask({ title: "T", description: "short", source: slack });
+    const task = await pipeline.createTask({ title: "T", description: "short", source: jira });
     await pipeline.start(task.id);
     const stillShort = await pipeline.provideContext(task.id, { repoPath: "/repos/a" });
     expect(stillShort.state).toBe("awaiting_setup");
@@ -75,12 +75,12 @@ describe("the context gate", () => {
 
   it("lets a reporter with no channel be given one, so the card can leave the gate", async () => {
     const pipeline = make();
-    const task = await pipeline.createTask({ title: "T", description: longText, repoPath: "/repos/a", source: slack, reporter: { id: "alice" } });
+    const task = await pipeline.createTask({ title: "T", description: longText, repoPath: "/repos/a", source: jira, reporter: { id: "alice" } });
     await pipeline.start(task.id);
     expect((await pipeline.approvals(task.id)).find((a) => a.decision === null)?.requested).toMatchObject({ kind: "context", missing: ["reporter"] });
-    const moved = await pipeline.provideContext(task.id, { reporterChannel: "slack \nC1 <@x>" });
+    const moved = await pipeline.provideContext(task.id, { reporterChannel: "email \nC1 <@x>" });
     expect(moved.state).not.toBe("awaiting_setup");
-    expect(cardOf(moved).reporter).toEqual({ id: "alice", channel: "slackC1@x" });
+    expect(cardOf(moved).reporter).toEqual({ id: "alice", channel: "emailC1@x" });
   });
 
   it("starts a complete card as before", async () => {

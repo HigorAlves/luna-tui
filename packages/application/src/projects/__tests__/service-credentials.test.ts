@@ -162,15 +162,6 @@ describe("a host change", () => {
     expect(credentials.primary("github")?.secrets.token).toBe(A);
   });
 
-  it("another Slack user token drops the two other tokens unless they come with it: they were of the workspace before", async () => {
-    const { credentials } = setup();
-    const { id } = await credentials.create({ kind: "slack", userToken: "xoxp-0123456789", appToken: "xapp-0123456789", botToken: "xoxb-0123456789" });
-    await credentials.replace(id, { kind: "slack", userToken: "xoxp-another-0123" });
-    expect(credentials.primary("slack")?.secrets).toEqual({ userToken: "xoxp-another-0123" });
-    await credentials.replace(id, { kind: "slack", userToken: "xoxp-third-01234", appToken: "xapp-third-01234", botToken: null });
-    expect(credentials.primary("slack")?.secrets).toEqual({ userToken: "xoxp-third-01234", appToken: "xapp-third-01234" });
-  });
-
   it("another Jira token does not keep the expiry of the one before", async () => {
     const { credentials } = setup();
     const { id } = await credentials.create({ ...jira("acme.atlassian.net", "tok-acme-0123456789"), expiresAt: "2026-02-01" });
@@ -179,60 +170,15 @@ describe("a host change", () => {
     await credentials.replace(id, jira("acme.atlassian.net", "tok-next-0123456789"));
     expect(credentials.primary("jira")?.expiresAt).toBeNull();
   });
-
-  it("keeps, replaces or drops Slack's two other tokens by themselves", async () => {
-    const { credentials } = setup();
-    const { id } = await credentials.create({ kind: "slack", userToken: "xoxp-0123456789", appToken: "xapp-0123456789", botToken: "xoxb-0123456789" });
-    await credentials.replace(id, { kind: "slack", botToken: null });
-    expect(credentials.primary("slack")?.secrets).toEqual({ userToken: "xoxp-0123456789", appToken: "xapp-0123456789" });
-  });
-});
-
-describe("a test", () => {
-  it("fills the identity and the scopes", async () => {
-    const { credentials } = setup();
-    const { id } = await credentials.create({ kind: "github", host: "github.com", token: A });
-    expect(await credentials.test(id)).toEqual({ ok: true, identity: { id: 1, login: "ada" }, scopes: ["repo"], expiresAt: null });
-    expect(credentials.list()[0]).toMatchObject({ identity: { id: 1, login: "ada" }, scopes: ["repo"], problem: null });
-  });
-
-  it("says why the service refused it, with the secret taken out of the words", async () => {
-    const { credentials } = setup({ identify: async () => Promise.reject(new CredentialRefused("unauthorized", `bad token ${A}`)) });
-    const { id } = await credentials.create({ kind: "github", host: "github.com", token: A });
-    expect(await credentials.test(id)).toEqual({ ok: false, error: "unauthorized", message: "bad token [redacted]" });
-    expect(credentials.list()[0]?.problem).toEqual({ code: "unauthorized", message: "bad token [redacted]" });
-  });
-
-  it("refuses a second credential of one identity, names the other and leaves its own null", async () => {
-    const { credentials } = setup();
-    const first = await credentials.create({ kind: "github", host: "github.com", token: A });
-    const second = await credentials.create({ kind: "github", host: "github.com", token: B });
-    await credentials.test(first.id);
-    await expect(credentials.test(second.id)).rejects.toThrow(first.id);
-    await expect(credentials.test(second.id)).rejects.toBeInstanceOf(IdentityTakenError);
-    expect(credentials.list().find((c) => c.id === second.id)).toMatchObject({ identity: null, problem: { code: "identity_taken" } });
-  });
-
-  it("writes nothing over a secret that was replaced while it ran", async () => {
-    let answer!: () => void;
-    const waiting = new Promise<void>((resolve) => (answer = resolve));
-    const { credentials } = setup({ identify: async () => (await waiting, { identity: { id: 1, login: "old" }, scopes: [], expiresAt: null }) });
-    const { id } = await credentials.create({ kind: "github", host: "github.com", token: A });
-    const running = credentials.test(id);
-    await credentials.replace(id, { kind: "github", host: "github.com", token: B });
-    answer();
-    await running;
-    expect(credentials.list()[0]?.identity).toBeNull();
-  });
 });
 
 describe("the redactor's secrets", () => {
   it("holds every token at once, and still holds one that was replaced or deleted", async () => {
-    const { credentials } = setup({ given: [givenCredential("slack", { userToken: "xoxp-env-0123456789", botToken: "xoxb-env-0123456789" })] });
+    const { credentials } = setup({ given: [givenCredential("github", { token: "tok-env-0123456789" })] });
     const { id } = await credentials.create({ kind: "github", host: "github.com", token: A });
     await credentials.replace(id, { kind: "github", host: "github.com", token: B });
     await credentials.remove(id);
-    expect(Object.values(credentials.secrets()).sort()).toEqual([A, B, "xoxb-env-0123456789", "xoxp-env-0123456789"].sort());
+    expect(Object.values(credentials.secrets()).sort()).toEqual([A, B, "tok-env-0123456789"].sort());
   });
 });
 

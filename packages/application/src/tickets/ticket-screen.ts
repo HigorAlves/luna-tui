@@ -25,7 +25,7 @@ export interface TicketScreen {
 export const rawOf = (ticket: CanonicalTicket): RawTicket => ({ title: ticket.title, description: ticket.description, comments: ticket.comments.map((c) => c.text), ...(ticket.textHash ? { full: ticket.textHash } : {}) });
 
 /**
- * Text that is not a tracker ticket, in the shape that the screen reads. Examples are a Slack message and the ticket of a `POST /runs`.
+ * Text that is not a tracker ticket, in the shape that the screen reads. An example is the ticket of a `POST /runs`.
  * The screen reads only the words. The `tool` is a placeholder and has no meaning.
  */
 export function ticketOfText(text: { key: string; title: string; description: string; comments?: Array<{ author: string; text: string }> }): CanonicalTicket {

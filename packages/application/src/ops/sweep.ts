@@ -11,7 +11,6 @@ import { HOST_GIT } from "@hardness/domain/shared";
 import type { ExecResult, ProcessPort } from "@application/shared/ports/process.ts";
 import { worktreeKeepReason } from "@application/pipeline/worktree-release.ts";
 import { JIRA_INTAKE_DIR } from "@application/jira/stages/jira-intake-runner.ts";
-import { SLACK_TRIAGE_DIR } from "@application/slack/stages/slack-triage-runner.ts";
 
 export interface WorktreeSweep {
   worktrees: number;
@@ -86,19 +85,11 @@ export async function sweepRunFolders(db: DataSource, stateDir: string): Promise
 }
 
 /** A pack run folder outside a task is named by its start time (`2026-10-28T12-00-00-000Z`):
- *  slack_triage's alone (`-2` for a second batch), jira_intake's after the issue key
- *  (`PLAT-123-2026-10-28T12-00-00-000Z`). */
+ *  jira_intake's after the issue key (`PLAT-123-2026-10-28T12-00-00-000Z`). */
 const RUN_STAMP = /(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/;
 
-/** Removes `<stateDir>/slack-triage/<stamp>` folders older than `days`: a run that answered
- *  removes its own folder, so these are the failed runs' transcripts, kept as long as the
- *  stage runs' history. 0 disables it. Returns how many went. */
-export function sweepSlackTriageRuns(stateDir: string, days: number, now: Date = new Date()): Promise<number> {
-  return sweepStampedRuns(join(stateDir, SLACK_TRIAGE_DIR), days, now);
-}
-
-/** Removes `<stateDir>/jira-intake/<key>-<stamp>` folders older than `days`: like Slack
- *  triage's, a run that answered removes its own, so these are the failed runs'. 0 disables it. */
+/** Removes `<stateDir>/jira-intake/<key>-<stamp>` folders older than `days`: a run
+ *  that answered removes its own, so these are the failed runs'. 0 disables it. */
 export function sweepJiraIntakeRuns(stateDir: string, days: number, now: Date = new Date()): Promise<number> {
   return sweepStampedRuns(join(stateDir, JIRA_INTAKE_DIR), days, now);
 }

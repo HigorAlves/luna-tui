@@ -11,7 +11,7 @@ export class TicketRefusal extends Error {
 /** The machine does not do this for a ticket that the safety screen holds. A person releases or archives the ticket first. */
 export class HeldSafetyError extends TicketRefusal {
   /**
-   * `message` is for a source that has no ticket row to release, such as a Slack message. It is fixed words and never model text.
+   * `message` is for a source that has no ticket row to release, such as a `POST /runs` call. It is fixed words and never model text.
    * `reason` is a code for a hold that is not the screen's verdict: `site_required` for a Jira key that two sites hold.
    */
   constructor(key: string, message?: string, readonly reason?: "site_required") {
