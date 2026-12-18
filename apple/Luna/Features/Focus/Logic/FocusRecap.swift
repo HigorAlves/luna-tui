@@ -8,17 +8,17 @@ struct FocusHeld: Equatable, Sendable, Identifiable {
         case approval, question, message
         static func < (a: Kind, b: Kind) -> Bool { a.rawValue < b.rawValue }
     }
-    /// The request's id, or the item's ("slack:…"): one entry each.
+    /// The request's id, or the line's: one entry each.
     let id: String
     let kind: Kind
-    /// Who asked: "Claude Code", "Codex", "Slack", "Teams", "GitHub".
+    /// Who asked: "Claude Code", "Codex", "GitHub".
     let source: String
     /// A message's priority, "P2"; nil for the rest.
     var priority: String? = nil
     let since: Date
 
     /// The running card's rows: one per kind, "1 approval" · "Codex · 6 m",
-    /// "2 messages" · "P2 · Slack" (the most pressing priority, the sources).
+    /// "2 messages" · "P2 · GitHub" (the most pressing priority, the sources).
     struct Row: Equatable, Sendable {
         let kind: Kind
         let title: String

@@ -41,9 +41,9 @@ extension MachineClient {
 
 public struct MachineInbox: Decodable, Equatable, Sendable {
     /// What a person does about an item, in the order a client shows it.
-    public enum Split: String, LenientEnum, CaseIterable { case approve, review, failed, stale, reply, decide, pr, machine, unknown }
+    public enum Split: String, LenientEnum, CaseIterable { case approve, review, failed, stale, pr, machine, unknown }
     public enum Kind: String, LenientEnum, CaseIterable {
-        case ticket, pr, slack, ticketDraft = "ticket_draft", complianceDraft = "compliance_draft", base, budget, jira, mcp, unknown
+        case ticket, pr, ticketDraft = "ticket_draft", complianceDraft = "compliance_draft", base, budget, jira, mcp, unknown
     }
 
     public struct Gate: Decodable, Equatable, Sendable {
@@ -68,7 +68,7 @@ public struct MachineInbox: Decodable, Equatable, Sendable {
     }
 
     public struct Item: Decodable, Equatable, Sendable, Identifiable {
-        /// Stable while it is the same thing: `task:<id>`, `pr:<owner>/<name>#<n>`, `slack:<id>`.
+        /// Stable while it is the same thing: `task:<id>`, `pr:<owner>/<name>#<n>`.
         public let key: String
         public let kind: Kind
         /// The ticket it is about; nil when it is about none.
@@ -79,7 +79,7 @@ public struct MachineInbox: Decodable, Equatable, Sendable {
         public var why: String
         public let since: Date?
         public let overdue: Bool
-        public let priority: MachineSlackPriority?
+        public let priority: MachinePriority?
         public let gate: Gate?
         public let actions: [MachineAction]
         /// What a mark is made on; 0 before any.
@@ -210,7 +210,7 @@ public struct NoticesSeen: Encodable, Equatable, Sendable {
 /// Something to say once. It holds ids and a kind, never a title or a text: the sentence is the client's.
 public struct MachineNotice: Decodable, Equatable, Sendable, Identifiable {
     public enum Kind: String, LenientEnum, CaseIterable {
-        case needsYou = "needs_you", escalated, paused, gateOverdue = "gate_overdue", stageOverdue = "stage_overdue", jiraMoved = "jira_moved", pr, slack, unknown
+        case needsYou = "needs_you", escalated, paused, gateOverdue = "gate_overdue", stageOverdue = "stage_overdue", jiraMoved = "jira_moved", pr, unknown
     }
     public struct Ref: Decodable, Equatable, Sendable {
         public let entity: String
@@ -231,4 +231,9 @@ public struct MachineNotice: Decodable, Equatable, Sendable, Identifiable {
         at = c.lenient(.at)
         seenAt = c.lenient(.seenAt)
     }
+}
+
+public enum MachinePriority: String, LenientEnum, CaseIterable, CodingKeyRepresentable {
+    case p0 = "P0", p1 = "P1", p2 = "P2", p3 = "P3", unknown
+    public static let allCases: [MachinePriority] = [.p0, .p1, .p2, .p3]
 }

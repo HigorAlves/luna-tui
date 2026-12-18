@@ -10,7 +10,7 @@ import BuddyEngine
 /// agree.
 ///
 /// The order: what blocks an agent first (approvals and questions, as they
-/// arrived), then the board's items, the pull requests, the P0 messages, each
+/// arrived), then the board's items, the pull requests, each
 /// group oldest first. The notch answers a held request only through
 /// `HookServer.decide` / `answerQuestion`, a plan only through the board's
 /// gate, and opens the window for anything that needs more than a word.
@@ -30,8 +30,6 @@ enum InboxQueue {
         case review
         /// Your pull request with a red check.
         case checks
-        /// A P0 message in Slack or Teams.
-        case message
         /// A step only you can do, an agent's `needs_you` (Labs: Session tools).
         case step
         /// A working session gone quiet (`StallWatch`, Labs: Session tools).
@@ -45,18 +43,17 @@ enum InboxQueue {
         /// The only kinds the notch opens for unasked.
         var blocksAnAgent: Bool { self == .approval || self == .question }
 
-        /// Which group it sorts in: held requests, the board's, pull requests, messages.
+        /// Which group it sorts in: held requests, the board's, pull requests.
         var group: Int {
             switch self {
             case .approval, .question: 0
             case .plan, .ship, .waiting, .failed, .stale, .step, .quiet, .proposal, .machine: 1
             case .review, .checks, .pull: 2
-            case .message: 3
             }
         }
 
         /// Its segment's colour on the stories bar: amber an approval, cyan a
-        /// question, violet a plan, white a pull request or a message; red
+        /// question, violet a plan, white a pull request; red
         /// keeps its meaning for a failed run or a red check.
         var hex: String {
             switch self {
@@ -64,7 +61,7 @@ enum InboxQueue {
             case .question: BotState.question.hex
             case .plan: BotState.thinking.hex
             case .failed, .checks: BotState.error.hex
-            case .ship, .waiting, .stale, .review, .message, .pull, .machine: "#FFFFFF"
+            case .ship, .waiting, .stale, .review, .pull, .machine: "#FFFFFF"
             case .step, .quiet, .proposal: BotState.approval.hex
             }
         }
@@ -81,7 +78,6 @@ enum InboxQueue {
             case .stale: "STALE"
             case .review: "REVIEW"
             case .checks: "CHECKS"
-            case .message: "P0"
             case .step: "YOUR STEP"
             case .quiet: "QUIET"
             case .proposal: "PROPOSAL"
@@ -102,7 +98,6 @@ enum InboxQueue {
             case .stale: "hourglass"
             case .review: "eye.fill"
             case .checks: "xmark.circle.fill"
-            case .message: "exclamationmark.bubble.fill"
             case .step: "person.crop.circle.badge.checkmark"
             case .quiet: "zzz"
             case .proposal: "tray.and.arrow.up.fill"
@@ -138,19 +133,6 @@ enum InboxQueue {
         var canStart = false
     }
 
-    /// A P0 message, as the queue shows it.
-    struct Message: Equatable, Sendable {
-        enum Source: String, Sendable { case slack, teams }
-        var source: Source
-        var itemId: String
-        /// "Mika".
-        var author: String
-        /// "#incidents".
-        var place: String
-        var text: String
-        var since: Date
-    }
-
     /// Who asks, for a held request: "Codex in the assistant", and the project.
     struct Asker: Equatable, Sendable {
         var who: String
@@ -183,7 +165,6 @@ enum InboxQueue {
         var agentReady = false
         /// A machine is connected: the pull request opens in Git, else on GitHub.
         var git = true
-        var message: Message? = nil
         var asker: Asker? = nil
         /// A step only you can do, and the session that asked.
         var step: SessionAsks.Step? = nil
@@ -213,7 +194,6 @@ enum InboxQueue {
         var agentReady: Set<String> = []
         /// A machine is connected: agents and Git's window may take a pull request.
         var git = true
-        var messages: [Message] = []
         /// Steps only you can do, agents' `needs_you` (Labs: Session tools).
         var steps: [SessionAsks.Step] = []
         /// Working sessions gone quiet (Labs: Session tools).
@@ -222,7 +202,7 @@ enum InboxQueue {
         var proposals: [Proposal] = []
         /// Who asks, by the agent's session id.
         var askers: [String: Asker] = [:]
-        /// What the Luna machine says waits, its Slack's P0s among `messages`.
+        /// What the Luna machine says waits.
         var machine: [MachineCard] = []
         /// Entries snoozed from the notch, until when.
         var snoozed: [String: Date] = [:]
@@ -256,11 +236,8 @@ enum InboxQueue {
             let e = machineEntry(card, git: s.git, ready: s.agentReady)
             if e.kind.group == 2 { pulls.append(e) } else { board.append(e) }
         }
-        let messages = s.messages.map {
-            Entry(id: "\($0.source.rawValue)-\($0.itemId)", kind: .message, since: $0.since, message: $0)
-        }
         // Each group oldest first; a tie keeps the source's own order.
-        let all = [blocking, board, pulls, messages].flatMap(oldestFirst)
+        let all = [blocking, board, pulls].flatMap(oldestFirst)
         return all.filter { (s.snoozed[$0.id].map { $0 > s.now }) != true }
     }
 
@@ -314,8 +291,6 @@ enum InboxQueue {
             parts = e.pr.map { ["\(GitInbox.shortName($0.repository)) #\($0.number)", GitHubLogin.author($0.author), age(e.since, now: now)] } ?? []
         case .checks:
             parts = e.pr.map { ["\(GitInbox.shortName($0.repository)) #\($0.number)", "checks failing", age(e.since, now: now)] } ?? []
-        case .message:
-            parts = e.message.map { [$0.author, $0.place, age(e.since, now: now)] } ?? []
         case .step:
             parts = [e.step?.who, e.step?.project, "\(age(e.since, now: now)) ago"]
         case .quiet:
@@ -336,7 +311,6 @@ enum InboxQueue {
         case .question: e.question?.question ?? ""
         case .plan, .ship, .waiting, .failed, .stale: e.ticket?.title ?? e.item?.text ?? ""
         case .review, .checks: e.pr?.title ?? ""
-        case .message: e.message?.text ?? ""
         case .step: e.step?.title ?? ""
         case .quiet: StallWatch.title(since: e.since, now: Date())
         case .proposal: e.proposal?.title ?? ""
@@ -356,7 +330,6 @@ enum InboxQueue {
         case .waiting, .failed, .stale: e.item?.text ?? title(e)
         case .review: "review · \(title(e))"
         case .checks: "checks failing · \(title(e))"
-        case .message: title(e)
         case .step: "asks you: \(title(e))"
         case .quiet: "has gone quiet"
         case .proposal: "proposes: \(title(e))"
@@ -371,7 +344,6 @@ enum InboxQueue {
         case .approval, .question: e.asker?.who ?? "Claude Code"
         case .plan, .ship, .waiting, .failed, .stale: e.ticket?.display ?? e.item?.ticket ?? ""
         case .review, .checks: e.pr.map { "\(GitInbox.shortName($0.repository)) #\($0.number)" } ?? ""
-        case .message: e.message?.author ?? ""
         case .step: e.step?.who ?? ""
         case .quiet: e.quiet?.who ?? ""
         case .proposal: e.proposal?.who ?? ""
@@ -417,7 +389,6 @@ enum InboxQueue {
         case answer, skip
         case reply
         case reviewWithAgent, fixWithAgent, openInGit, snooze
-        case replyMessage, done
         /// A step only you can do: Done and Not now, told to its agent.
         case stepDone, notNow
         /// A session gone quiet: the nudge steered in, the turn stopped, or another wait.
@@ -475,10 +446,6 @@ enum InboxQueue {
                               key: out.isEmpty ? "↩" : nil, opensWindow: e.git))
             out.append(Button(action: .snooze, title: "Snooze 1 h", key: "S"))
             return out
-        case .message:
-            return [Button(action: .replyMessage, title: "Reply to \(e.message?.author ?? "them")", style: .primary, key: "↩", opensWindow: true),
-                    Button(action: .done, title: "Done"),
-                    Button(action: .snooze, title: "Snooze 1 h", key: "S")]
         case .step:
             return [Button(action: .stepDone, title: "Done", style: .primary, key: "↩"),
                     Button(action: .notNow, title: "Not now", key: "⌫"),
@@ -512,9 +479,9 @@ enum InboxQueue {
         }
     }
 
-    /// S snoozes an hour: messages and pull requests only.
+    /// S snoozes an hour: pull requests and the machine's items only.
     nonisolated static func snoozes(_ e: Entry) -> Bool {
-        e.machine != nil || e.kind == .review || e.kind == .checks || e.kind == .message
+        e.machine != nil || e.kind == .review || e.kind == .checks
     }
 
     /// How long Snooze holds an entry back.

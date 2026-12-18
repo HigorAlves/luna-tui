@@ -522,7 +522,7 @@ struct IslandTabsSnapshot {
         session.startFocus(board: store.board, today: today)
         session.engineChanged(board: store.board)
         session.pairedTicket = store.board.tasks.first { $0.number == 45 }?.id
-        // The board's three: an approval held six minutes and two Slack lines.
+        // The board's three: an approval held six minutes and two GitHub lines.
         let queue = HookServer.HeldRequests()
         queue.approvals = [ApprovalInfo(sessionId: "codex", tool: "Bash", command: "pnpm test")]
         session.queue = { queue }
@@ -530,8 +530,8 @@ struct IslandTabsSnapshot {
         IslandState.shared.focusRules.quiet = true
         session.queueChanged(now: Date().addingTimeInterval(-360))
         IslandState.shared.focusRules = rules
-        session.heldMessage(id: "slack:1", source: "Slack", priority: "P2")
-        session.heldMessage(id: "slack:2", source: "Slack", priority: "P3")
+        session.heldMessage(id: "github:1", source: "GitHub", priority: "P2")
+        session.heldMessage(id: "github:2", source: "GitHub", priority: "P3")
         try write(frame(PomodoroView(state: state, engine: engine, session: session, board: store)), "focus-running")
 
         let pair = FocusPairOutcome(ticket: "LUNA-45", agent: "Claude", state: .finished, stage: "Build", pullRequest: 29)

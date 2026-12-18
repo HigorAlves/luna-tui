@@ -29,16 +29,12 @@ struct SettingsPaneTests {
     /// A flag off in Labs hides its pane; a section left with none hides its heading too.
     @Test func aFlagOffHidesItsPane() {
         let noFlag: (FeatureFlag) -> Bool = { _ in false }
-        #expect(SettingsPane.teams.flag == .integrationsTeams)
         #expect(SettingsPane.vercel.flag == .integrationsVercel)
         #expect(SettingsPane.machine.flag == nil, "Integrations → Machine is always there")
         #expect(SettingsPane.Group.app.visiblePanes(labsUnlocked: true, isOn: noFlag) == [.general, .buddy, .writing, .focus, .snapping])
-        // With no Harness connected only Settings → Harness is listed of its panes; connected, GitHub, Jira and Slack join it.
+        // With no Harness connected only Settings → Harness is listed of its panes; connected, GitHub and Jira join it.
         #expect(SettingsPane.Group.integrations.visiblePanes(labsUnlocked: true, isOn: noFlag) == [.island, .machine])
         #expect(SettingsPane.Group.integrations.visiblePanes(labsUnlocked: true, isOn: noFlag, machine: .live) == [.island, .machine, .machineGitHub, .machineJira])
-        #expect(SettingsPane.Group.chat.visiblePanes(labsUnlocked: true, isOn: noFlag).isEmpty)
-        #expect(SettingsPane.Group.chat.visiblePanes(labsUnlocked: true, isOn: noFlag, machine: .live) == [.machineSlack])
-        #expect(SettingsPane.Group.chat.visiblePanes(labsUnlocked: true, isOn: { $0 == .integrationsTeams }, machine: .live) == [.teams, .machineSlack])
         #expect(SettingsPane.machine.isShown(labsUnlocked: true, isOn: noFlag), "the machine's address is where it is connected")
         #expect(SettingsPane.labs.isShown(labsUnlocked: false, isOn: { _ in true }) == false)
     }

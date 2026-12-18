@@ -31,13 +31,13 @@ struct TicketKeysTests {
         #expect(KeyAudit.problems(TicketGateKeys.self, facts: Self.states) == [])
         #expect(KeyAudit.problems(TicketPageKeys.self, facts: Self.pages) == [])
         #expect(KeyAudit.problems(BoardKeySurface.self, facts: Self.boards) == [])
-        #expect(KeyAudit.problems(BoardViewKeys.self, facts: [.init(), .init(machine: true, slack: true, digest: true)]) == [])
+        #expect(KeyAudit.problems(BoardViewKeys.self, facts: [.init(), .init(machine: true, digest: true)]) == [])
     }
 
     private static func board(_ f: TicketKeyFacts) -> KeyTable {
         var f = f
         f.onBoard = true
-        return KeyTable([BoardKeySurface.rows(.init(ticket: f, needsYou: 1), part: 0), TicketGateKeys.rows(f, part: 1), BoardViewKeys.rows(.init(machine: true, slack: true, digest: true), part: 2), KeyShell.rows(.init(), part: 3)])
+        return KeyTable([BoardKeySurface.rows(.init(ticket: f, needsYou: 1), part: 0), TicketGateKeys.rows(f, part: 1), BoardViewKeys.rows(.init(machine: true, digest: true), part: 2), KeyShell.rows(.init(), part: 3)])
     }
 
     private static func page(_ f: TicketKeyFacts, section: String = "overview") -> KeyTable {
@@ -71,7 +71,7 @@ struct TicketKeysTests {
     @Test func thePlansKeysAreAllThere() {
         let gate = TicketKeyFacts(ticket: Self.ticket("awaiting_approval", ["approve", "request_changes", "reject", "archive", "delete"]), gaps: 2, hasRecord: true, hasRepo: false)
         let board = Self.board(gate), page = Self.page(gate)
-        for key in "anerNuATXwZCdJRoOft12345678!@vVFIDPB$KMS/hjklG" { #expect(label(board, key) != nil, "board \(key)") }
+        for key in "anerNuATXwZCdJRoOft12345678!@vVFIDPB$KM/hjklG" { #expect(label(board, key) != nil, "board \(key)") }
         for pair in ["gg", "gs", "gr", "ga", "gt", "zc", "zo", "zz"] {
             #expect(board.resolve(KeyStroke(pair.first!), KeyInput(KeyStroke(pair.last!))) != .none, "\(pair)")
         }
@@ -82,10 +82,10 @@ struct TicketKeysTests {
         #expect(label(page, "y") == nil, "only in Evidence")
     }
 
-    /// Scope beats view: S is Slack on the board, ship on the ticket; J is Jira there, a line here.
+    /// Scope beats view: J is Jira on the board, a line on the ticket.
     @Test func aKeyIsItsSurfacesOwn() {
         let ship = TicketKeyFacts(ticket: Self.ticket("awaiting_ship", ["approve"]))
-        #expect(label(Self.board(ship), "S") == "Slack" && label(Self.page(ship), "S") == "ship: approve it")
+        #expect(label(Self.page(ship), "S") == "ship: approve it")
         #expect(label(Self.board(ship), "J") == "link a Jira issue" && label(Self.page(ship), "J") == "a line down")
         #expect(label(Self.board(ship), "a") == "open to approve" && label(Self.page(ship), "a") == "ship")
         #expect(label(Self.board(ship), "M") == "Compliance" && label(Self.page(ship), "M") == "off: close as a duplicate")

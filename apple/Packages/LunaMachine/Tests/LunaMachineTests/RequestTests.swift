@@ -29,7 +29,7 @@ final class Wire: MachineTransport, @unchecked Sendable {
     @Test func aPartOfAPathIsOnePartWhateverItHolds() {
         #expect(MachinePath("budgets", "repo", "github.com/acme/app").encoded == "/budgets/repo/github.com%2Facme%2Fapp")
         #expect(MachinePath("tasks", "a b?c#d%").encoded == "/tasks/a%20b%3Fc%23d%25")
-        #expect(MachinePath("slack", "items", "T1:C2:1700.5").encoded == "/slack/items/T1:C2:1700.5")
+        #expect(MachinePath("jira", "items", "T1:C2:1700.5").encoded == "/jira/items/T1:C2:1700.5")
     }
 
     /// "." and ".." are read as steps, encoded or not: none is sent.

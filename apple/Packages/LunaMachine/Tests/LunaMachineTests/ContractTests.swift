@@ -165,20 +165,19 @@ private func sent<T: Encodable>(_ value: T) throws -> WireValue { try WireValue(
     }
 }
 
-@Suite struct JiraSlackContractTests {
-    @Test func aRefNamesItsSiteOrItsWorkspace() throws {
+@Suite struct JiraContractTests {
+    @Test func aRefNamesItsSite() throws {
         #expect(try sent(JiraRef(site: "acme.atlassian.net", key: "PLAT-1")) == .object(["site": "acme.atlassian.net", "key": "PLAT-1"]))
         #expect(try read(#"{"site":"acme.atlassian.net","project":"PLAT"}"#, as: JiraRepoTarget.self).project == "PLAT")
     }
 
-    @Test func eachSiteAndWorkspaceFailsByItself() throws {
+    @Test func eachSiteFailsByItself() throws {
         let sites: MachineList<JiraSiteState> = try read(#"{"sites":[{"site":"a","error":null,"polledAt":"x"},{"site":"b","error":"refused","polledAt":null}]}"#)
         #expect(sites.items.map(\.error) == [nil, "refused"])
     }
 
     @Test func theirPathsKeepAnIdWhole() {
         #expect(MachineClient.JiraPaths.create("t").encoded == "/tasks/t/jira/create")
-        #expect(MachineClient.SlackPaths.reply("T1:C1:17.5").encoded == "/slack/items/T1:C1:17.5/reply")
     }
 }
 
@@ -244,7 +243,7 @@ private func sent<T: Encodable>(_ value: T) throws -> WireValue { try WireValue(
         #expect(area.isDecided && !undecided.isDecided && !older.isDecided, "one that doesn't say, at rev 0")
         #expect(try read(#"{"area":"jira","rev":0,"enabled":true,"decided":true}"#, as: MachineSettingsArea.self).isDecided)
         #expect(area.area == .jira && area.rev == 7 && area.enabled && area.values["repos"] != nil)
-        #expect(MachineSettingsArea.Name.allCases.filter { $0 != .unknown }.map(\.rawValue) == ["github", "jira", "slack", "tickets", "planner", "budgets", "inbox", "machine", "docker"])
+        #expect(MachineSettingsArea.Name.allCases.filter { $0 != .unknown }.map(\.rawValue) == ["github", "jira", "tickets", "planner", "budgets", "inbox", "machine", "docker"])
         // What says not whether it is on is never taken for off: two would write.
         #expect(throws: DecodingError.self) { try read(#"{"area":"jira","rev":7,"values":{}}"#, as: MachineSettingsArea.self) }
     }
@@ -269,24 +268,24 @@ private func sent<T: Encodable>(_ value: T) throws -> WireValue { try WireValue(
     }
 
     @Test func aSecretIsSentInItsOwnBodyAndNeverPrinted() async throws {
-        let secret = MachineCredentialSecret.slack(userToken: "xoxp-very-secret", appToken: "xapp-very-secret")
-        #expect(try sent(secret) == .object(["kind": "slack", "userToken": "xoxp-very-secret", "appToken": "xapp-very-secret"]))
+        let secret = MachineCredentialSecret.github(token: "ghp-very-secret")
+        #expect(try sent(secret) == .object(["kind": "github", "host": "github.com", "token": "ghp-very-secret"]))
         var dumped = ""
         dump(secret, to: &dumped)
         for text in ["\(secret)", String(reflecting: secret), String(describing: [secret]), dumped] { #expect(!text.contains("very-secret"), "\(text)") }
         #expect(try sent(MachineCredentialSecret.github(token: "t")) == .object(["kind": "github", "host": "github.com", "token": "t"]))
         #expect(try sent(MachineCredentialSecret.jira(site: "a", email: "e", token: "t", cloudId: "c")) == .object(["kind": "jira", "site": "a", "email": "e", "token": "t", "cloudId": "c"]))
-        let wire = Wire(201, #"{"id":"c9","kind":"slack","set":true,"source":"store"}"#)
+        let wire = Wire(201, #"{"id":"c9","kind":"github","set":true,"source":"store"}"#)
         #expect(try await wire.client.addCredential(secret).id == "c9")
         #expect(wire.last?.httpMethod == "POST" && wire.last?.url?.absoluteString == "http://127.0.0.1:4318/settings/credentials")
         #expect(wire.last?.value(forHTTPHeaderField: "Idempotency-Key") == nil)
-        _ = try? await wire.client.replaceCredential("env-slack", with: secret)
-        #expect(wire.last?.httpMethod == "PUT" && wire.last?.url?.path() == "/settings/credentials/env-slack")
+        _ = try? await wire.client.replaceCredential("env-github", with: secret)
+        #expect(wire.last?.httpMethod == "PUT" && wire.last?.url?.path() == "/settings/credentials/env-github")
     }
 
     @Test func aTestSaysYesOrWhyNotAndAConflictIsARefusal() async throws {
-        let yes = try await Wire(200, #"{"ok":true,"identity":{"teamId":"T1","teamName":"Acme","userId":"U1","userName":"me"},"scopes":["chat:write"],"expiresAt":null}"#).client.testCredential("c1")
-        #expect(yes.ok && yes.identity?.teamId == "T1")
+        let yes = try await Wire(200, #"{"ok":true,"identity":{"id":42,"login":"me"},"scopes":["repo"],"expiresAt":null}"#).client.testCredential("c1")
+        #expect(yes.ok && yes.identity?.login == "me")
         let no = try await Wire(200, #"{"ok":false,"error":"unauthorized","message":"it refused"}"#).client.testCredential("c1")
         #expect(!no.ok && no.error == .unauthorized && no.message == "it refused")
         await #expect { try await Wire(409, #"{"error":"identity_taken","message":"by c2"}"#).client.testCredential("c1") } throws: { ($0 as? MachineError)?.refusal == .identityTaken }

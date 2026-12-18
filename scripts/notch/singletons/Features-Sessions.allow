@@ -6,8 +6,8 @@ Features/Sessions/Live/ModelFavouritesLive.swift	1
 Features/Sessions/Live/SessionPullRequest.swift	4
 Features/Sessions/Live/SessionTools/OutsideTools.swift	2
 Features/Sessions/Live/SessionTools/ProposalDesk.swift	16
-Features/Sessions/Live/SessionTools/ProposalPort.swift	12
-Features/Sessions/Live/SessionTools/SessionSources.swift	21
+Features/Sessions/Live/SessionTools/ProposalPort.swift	9
+Features/Sessions/Live/SessionTools/SessionSources.swift	15
 Features/Sessions/Live/SessionTools/SessionToolDesk.swift	5
 Features/Sessions/Live/SessionTools/StartWork.swift	5
 Features/Sessions/Live/TerminalOpener.swift	2

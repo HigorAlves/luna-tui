@@ -8,7 +8,6 @@ import Observation
 enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case onboarding
     case sessionsPro = "sessionTools"
-    case integrationsTeams = "integrations.teams"
     case integrationsVercel = "integrations.vercel"
     case billingAPI = "billing.api"
 
@@ -32,7 +31,7 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     var group: Group {
         switch self {
         case .onboarding, .sessionsPro: .app
-        case .integrationsTeams, .integrationsVercel: .integrations
+        case .integrationsVercel: .integrations
         case .billingAPI: .billing
         }
     }
@@ -41,7 +40,6 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .onboarding:        "Onboarding"
         case .sessionsPro:       "Session tools"
-        case .integrationsTeams: "Microsoft Teams"
         case .integrationsVercel: "Vercel"
         case .billingAPI:        "API billing"
         }
@@ -60,8 +58,6 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
                 + "questions with the agent's pick, diffs in approvals, side questions, links, tables, diagrams and read aloud; "
                 + "steps and keys the agent asks for, quiet sessions, armed sends, schedules, autopilot and boosts; "
                 + "coordinators with their threads, and Live pages."
-        case .integrationsTeams:
-            "Settings → Microsoft Teams and the Inbox's Teams tab."
         case .integrationsVercel:
             "Settings → Vercel, its deploys in Up next and the island's quick settings, and the chat's answers about them."
         case .billingAPI:
@@ -72,7 +68,7 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     /// Whether the feature shows when the user never touched its switch.
     var defaultOn: Bool {
         switch self {
-        case .onboarding, .sessionsPro, .integrationsTeams, .integrationsVercel, .billingAPI:
+        case .onboarding, .sessionsPro, .integrationsVercel, .billingAPI:
             false
         }
     }

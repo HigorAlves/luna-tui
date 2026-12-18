@@ -23,7 +23,6 @@ public struct BacklogItem: Decodable, Equatable, Sendable, Identifiable {
             let said = switch kind {
             case "github", "github_pr": (c.lenient(String.self, .repo) ?? "GitHub") + number
             case "jira": c.lenient(String.self, .key) ?? "Jira"
-            case "slack": "Slack thread"
             case "": "Unknown source"
             default: kind.replacingOccurrences(of: "_", with: " ")
             }

@@ -41,8 +41,8 @@ struct TaskViewTests {
     }
 
     @Test func aTicketWithNoProjectHasNoName() throws {
-        let slack = try #require(try TaskViewFixture.tickets().first { $0.identifier == nil })
-        #expect(slack.projectRef == nil && slack.labelRefs.isEmpty && slack.number == nil)
+        let loose = try #require(try TaskViewFixture.tickets().first { $0.identifier == nil })
+        #expect(loose.projectRef == nil && loose.labelRefs.isEmpty && loose.number == nil)
     }
 
     @Test func aMachineThatSendsNoneOfItReadsAsZeroes() throws {

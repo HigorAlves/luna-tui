@@ -5,7 +5,7 @@ import LunaDesign
 
 /// The machine's credentials of one kind, as JiraSettings' site rows and
 /// HarnessSettings' "way" rows draw theirs: each with who it is, its last four,
-/// where it comes from, its pill, Test, Replace… and Remove…. Used by Slack's,
+/// where it comes from, its pill, Test, Replace… and Remove…. Used by
 /// GitHub's and Jira's panes. Everything is sent from a click, after the sheet
 /// that says what goes where; this Mac keeps no copy.
 struct MachineCredentialsCard: View {

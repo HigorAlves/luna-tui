@@ -215,9 +215,6 @@ final class ProposalDesk {
                 try await port.jiraComment(ref, body, key)
                 done = "commented on \(ref.key)"
             case .jiraIssue(let issue): done = "made \(try await port.jiraIssue(issue, key))"
-            case .slackReply(let item, let text):
-                try await port.slackReply(item, text, key)
-                done = "replied in Slack"
             case .githubComment(let repo, let number, let body):
                 try await port.githubComment(repo, number, body, key)
                 done = "commented on \(repo)#\(number)"
@@ -328,7 +325,6 @@ extension ProposalContent {
         case .reportPull(_, let repo, let number, _): "Report \(repo)#\(number) as the ticket's"
         case .jiraComment(let ref, _): "Comment on \(ref.key)"
         case .jiraIssue: "Create a Jira issue"
-        case .slackReply: "Reply in Slack"
         case .githubComment(let repo, let number, _): "Comment on \(repo)#\(number)"
         case .githubReply(let repo, let number, _, _): "Reply on \(repo)#\(number)"
         case .githubPull(let pr): "Open a pull request in \(pr.repo)"
@@ -346,7 +342,7 @@ extension ProposalContent {
         case .reportPull: "Report it"
         case .jiraComment, .githubComment: "Post the comment"
         case .jiraIssue: "Create the issue"
-        case .slackReply, .githubReply: "Send the reply"
+        case .githubReply: "Send the reply"
         case .githubPull: "Open the pull request"
         }
     }
@@ -357,7 +353,7 @@ extension ProposalContent {
         case .tickets where !starts(ticked).isEmpty: "Nothing is created or started until you press it"
         case .tickets, .jiraIssue: "Nothing is created until you press it"
         case .handOff, .startWork: "Nothing starts until you press it"
-        case .reportPull, .jiraComment, .slackReply, .githubComment, .githubReply, .githubPull: "Nothing is sent until you press it"
+        case .reportPull, .jiraComment, .githubComment, .githubReply, .githubPull: "Nothing is sent until you press it"
         }
     }
 
@@ -376,7 +372,6 @@ extension ProposalContent {
             [handOff.branch.map { "Branch: \($0)" }, handOff.note].compactMap { $0 }.joined(separator: "\n\n").nonEmpty
         case .jiraComment(_, let body), .githubComment(_, _, let body), .githubReply(_, _, _, let body): body
         case .jiraIssue(let issue): [issue.summary, issue.description].filter { !$0.isEmpty }.joined(separator: "\n\n")
-        case .slackReply(_, let text): text
         case .githubPull(let pr): [pr.title, pr.body].compactMap { $0 }.joined(separator: "\n\n")
         }
     }

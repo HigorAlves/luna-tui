@@ -118,7 +118,6 @@ struct MachineGroupSnapshot {
     @Test func movedPanesAndStates() throws {
         try draw(titled("GitHub") { MachineGroupPane(pane: .machineGitHub, state: .live) }, "machine-github")
         try draw(titled("Jira") { MachineJiraPane() }, "machine-jira")
-        try draw(titled("Slack") { MachineSlackPane() }, "machine-slack")
         try draw(titled("Inbox") { MachineInboxPane() }, "machine-inbox")
         try draw(titled("GitHub") { MachineGroupPane(pane: .machineGitHub, state: .away("Off: the machine can't be reached", detail: "The Luna machine isn't running at 127.0.0.1:4318.")) }, "machine-github-away")
         try draw(titled("Projects") { MachineGroupPane(pane: .projects, state: .hidden) }, "machine-not-set-up")

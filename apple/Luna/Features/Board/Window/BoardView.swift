@@ -19,11 +19,8 @@ struct BoardView: View {
     @Environment(BoardStore.self) var store
     @Environment(RunController.self) var runs
     @Environment(BoardNavigator.self) var nav
-    @Environment(SlackInbox.self) var slackInbox
-    @Environment(TeamsInbox.self) var teamsInbox
     @Environment(InboxNeeds.self) var inboxNeeds
     @Environment(InboxMachine.self) var inboxMachine
-    @Environment(InboxTeamsPane.self) var teamsPane
     @Environment(IslandState.self) var island
     @Environment(PomodoroEngine.self) var pomodoro
     @State var focused: UUID?
@@ -219,25 +216,15 @@ struct BoardView: View {
         let needs = inboxNeeds.snapshot
         let inInbox = inboxMode
         let filtered = filter != BoardLogic.Filter()
-        // Slack's tab: its open count is its tab's and All's; what asks you joins the badge and the header. With no machine it says to connect one.
-        let slack = slackInbox
-        let slackTab = inInbox ? InboxSlack.tab(sections: slack.sections) : nil
-        // Teams' tab beside it, once signed in (or while Teams refused the sign-in it had): the same.
-        let teams = teamsInbox
-        let teamsTab = inInbox ? InboxTeams.tab(shows: teams.showsTab,
-                                                sections: teams.sections) : nil
         // The machine's Inbox, the board's filter narrowing its tickets.
         let machineRows = inInbox ? InboxMachine.rows(asks: needs.items, items: needs.machine ?? []).filter { row in
             guard filtered else { return true }
             return row.task.flatMap { id in b.tasks.first { $0.id == id } }.map { !BoardLogic.filtered([$0], board: b, filter: filter, waiting: waiting, running: running).isEmpty } ?? false
         } : []
-        // The header's "N need you": the one rule, the badge's (`Inbox.needsYouCount`).
+        // The header's "N need you": the badge's.
         let needsYou = needs.count
         let shownNeedsYou = filtered && inInbox ? machineRows.count : needsYou
-        let chats = [slackTab, teamsTab].compactMap { $0 }
-        let inboxTab = InboxMachine.chip(nav.inboxTab, more: chats)
-        let onSlack = inInbox && inboxTab == InboxSlack.tabId
-        let onTeams = inInbox && inboxTab == InboxTeams.tabId
+        let inboxTab = InboxMachine.chip(nav.inboxTab)
         let groups = showsColumns ? Self.groups(board: b, filter: filter, waiting: waiting, running: running) : []
         let matching = nav.ritual == nil ? BoardLogic.filtered(b.tasks, board: b, filter: filter, waiting: waiting, running: running) : []
         let dayLine = !inboxMode && nav.ritual == nil && nav.today ? daySummary(b, matching: matching, today: today) : ""
@@ -245,8 +232,8 @@ struct BoardView: View {
         let narrows = BoardFilterBar.shows(filter)
         // The machine's board has the registry's keys; Today, the Inbox and the rituals keep theirs.
         let keyed = b.machine != nil && showsColumns
-        let machineKeyed = inInbox && !onSlack && !onTeams
-        let registryKeys = keyed || onSlack && slack.isSetUp || machineKeyed
+        let machineKeyed = inInbox
+        let registryKeys = keyed || machineKeyed
         let page = VStack(spacing: 0) {
           if !inboxMode, let r = nav.ritual {
             // A ritual is a mode of Today: its steps in place of the band and the columns.
@@ -254,13 +241,13 @@ struct BoardView: View {
           } else {
             header(b, today: today, running: running.count, waiting: waiting.count, groups: groups,
                    matching: matching.filter { !$0.isDone }.count, dayLine: dayLine, inbox: shownNeedsYou,
-                   needsYou: needsYou, onSlack: onSlack, onTeams: onTeams)
+                   needsYou: needsYou)
             if narrows {
                 BoardFilterBar(filter: $filter, board: b, waiting: waiting, running: running, headerOpen: showFilter)
                 Divider()
             }
             HStack(spacing: 0) {
-                if inInbox { machineInboxView(machineRows, b, needs.facts, tab: inboxTab, extras: (slackTab.map { [slackExtra($0, b)] } ?? []) + (teamsTab.map { [teamsExtra($0, b)] } ?? [])) }
+                if inInbox { machineInboxView(machineRows, b, needs.facts, tab: inboxTab) }
                 else if nav.today, !inboxMode { todayView(b, matching: matching, today: today, running: running) }
                 else if b.view.layout == .list { list(groups, b) }
                 else { columns(groups, b, today: today) }
@@ -292,7 +279,7 @@ struct BoardView: View {
         let (keyed, machineKeyed, registryKeys, showsColumns) = (m.keyed, m.machineKeyed, m.registryKeys, m.showsColumns)
         return page
         .modifier(BoardKeyed(onMachine: keyed, desk: keys, source: { machineKeys(groups, b) }))
-        // The machine's Slack tab and its board have the registry's keys, which take them only from no one.
+        // The machine's Inbox and its board have the registry's keys, which take them only from no one.
         .focusable(!registryKeys).focusEffectDisabled().focused($hasFocus)
         .onChange(of: registryKeys) { _, owns in hasFocus = !owns }
         .onKeyPress(phases: .down) { press in
@@ -363,7 +350,7 @@ struct BoardView: View {
 
     private func load() {
         openInboxIfAsked()
-        hasFocus = !(store.board.machine != nil && nav.ritual == nil && (!inboxMode && nav.band == .board || inboxMode && inboxMachine.isOn)) && !(inboxMode && nav.inboxTab == InboxSlack.tabId && slackInbox.isSetUp)
+        hasFocus = !(store.board.machine != nil && nav.ritual == nil && (!inboxMode && nav.band == .board || inboxMode && inboxMachine.isOn))
         if let id = nav.openTask { focused = id; selectedTask = id; nav.openTask = nil }
     }
 
@@ -376,43 +363,23 @@ struct BoardView: View {
 
     // MARK: - Pieces
 
-    /// Slack's tab in the Inbox: the list and the thread, and its keys while it shows.
-    private func slackExtra(_ tab: Inbox.Tab, _ b: Board) -> InboxExtraTab {
-        InboxExtraTab(tab: tab, content: {
-            AnyView(InboxSlackView(board: b, onOpen: { id in focused = id; selectedTask = id }))
-        }, ownsKeys: slackInbox.isSetUp)
-    }
-
-    /// Teams' tab in the Inbox: the list and the thread, its keys, and the segment on the tab row.
-    private func teamsExtra(_ tab: Inbox.Tab, _ b: Board) -> InboxExtraTab {
-        InboxExtraTab(tab: tab, content: {
-            AnyView(InboxTeamsView(board: b, onOpen: { id in focused = id; selectedTask = id }))
-        }, onKey: { key, mods in
-            guard let k = InboxTeams.key(for: key, command: mods.contains(.command), control: mods.contains(.control),
-                                         option: mods.contains(.option)) else { return false }
-            return teamsPane.perform(k, store: store)
-        }, accessory: { AnyView(InboxTeamsSegment()) })
-    }
-
     private func header(_ b: Board, today: String, running: Int, waiting: Int, groups: [Group], matching: Int, dayLine: String,
-                        inbox: Int, needsYou: Int, onSlack: Bool, onTeams: Bool) -> some View {
+                        inbox: Int, needsYou: Int) -> some View {
         let open = b.tasks.filter { !$0.isDone }.count
         let filtering = filter.activeCount > 0 || !filter.query.isEmpty
         let inInbox = inboxMode
         return WindowBand {
             VStack(alignment: .leading, spacing: 1) {
-                Text(onTeams ? InboxTeams.title : inInbox ? InboxSlack.title(slackShown: onSlack) : nav.today ? TodayPlan.title(day: shownDay(today), today: today) : Self.title(filter: filter, board: b))
+                Text(inInbox ? "Inbox" : nav.today ? TodayPlan.title(day: shownDay(today), today: today) : Self.title(filter: filter, board: b))
                     .font(.system(size: 13, weight: .semibold))
-                Text(onSlack ? slackInbox.headline
-                             : onTeams ? teamsInbox.headline
-                             : inInbox ? Inbox.summary(count: inbox, of: filtering ? needsYou : nil)
+                Text(inInbox ? Inbox.summary(count: inbox, of: filtering ? needsYou : nil)
                              : nav.today ? dayLine
                              : filtering ? Self.summary(matching: matching, open: open)
                              : Self.summary(open: open, waiting: waiting, running: running))
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            controls(b, groups: groups, onSlack: onSlack, onTeams: onTeams)
+            controls(b, groups: groups)
         } trailing: {
             // The Inbox acts in place, as the study draws it: no inspector toggle (Open still opens it).
             if !inInbox, let inspector { InspectorToggle(isOn: inspector) }
@@ -420,30 +387,13 @@ struct BoardView: View {
     }
 
     /// Board | Today, Filter, Display, the rituals, New task; the Inbox has Filter only.
-    @ViewBuilder private func controls(_ b: Board, groups: [Group], onSlack: Bool, onTeams: Bool) -> some View {
+    @ViewBuilder private func controls(_ b: Board, groups: [Group]) -> some View {
         if !inboxMode {
             ThemedSegments(segments: Self.bands, selection: Binding(get: { nav.band }, set: { nav.band = $0 }), raised: true)
                 .fixedSize()
                 .help("Board: every task by its stage (F toggles Today). Today: the days, every task on the day you put it.")
         }
-        if onSlack {
-            // Slack's band, as the study draws it: the switch and Refresh; the board's Filter doesn't reach Slack.
-            let slack = slackInbox
-            ComposerChip(open: slack.reading, help: "Read Slack now", chevron: false, action: { Task { await slack.refresh() } }) {
-                Label(slack.reading ? "Reading…" : "Refresh", systemImage: "arrow.triangle.2.circlepath")
-            }
-            .disabled(slack.reading || !slack.isSetUp)
-        } else if onTeams {
-            // Teams' band, as the study draws it: the switch and Read now (Teams has no live channel).
-            let teams = teamsInbox
-            ComposerChip(open: teams.reading, help: "Ask Teams now: channels waiting on your admin are tried again", chevron: false,
-                         action: { Task { await teams.refresh() } }) {
-                Label(teams.reading ? "Reading…" : "Read now", systemImage: "arrow.triangle.2.circlepath")
-            }
-            .disabled(teams.reading)
-        } else {
-            filterAndModes(b, groups: groups)
-        }
+        filterAndModes(b, groups: groups)
     }
 
     @ViewBuilder private func filterAndModes(_ b: Board, groups: [Group]) -> some View {

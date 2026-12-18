@@ -57,8 +57,8 @@ struct FocusSessionTests {
         #expect(session.focusing && session.holdsRequests)
         #expect(session.pairedTicket == nil, "Meanwhile is off until switched on")
 
-        session.heldMessage(id: "slack:1", source: "Slack", priority: "P2")
-        session.heldMessage(id: "slack:1", source: "Slack", priority: "P2")
+        session.heldMessage(id: "github:1", source: "GitHub", priority: "P2")
+        session.heldMessage(id: "github:1", source: "GitHub", priority: "P2")
         #expect(session.heldNow(queue: HookServer.HeldRequests()).count == 1, "each item once")
 
         clock.advance(25 * 60 + 1)
@@ -177,7 +177,7 @@ struct FocusSessionTests {
                                ApprovalInfo(sessionId: "t", tool: "Edit", command: "x")]
             session.queueChanged(queue)
             session.heldMessage(id: "github:1", source: "GitHub")
-            session.heldMessage(id: "slack:1", source: "Slack", priority: "P2")
+            session.heldMessage(id: "github:2", source: "GitHub", priority: "P2")
             clock.advance(25 * 60 + 1); e.tick()
             #expect(session.waitingHeld().count == 2, "as the focus ends, before the session hears it")
             #expect(FocusGate.recapOpens(requestPending: true, heldWaiting: 2))
@@ -186,11 +186,9 @@ struct FocusSessionTests {
             session.engineChanged(board: Board())
             #expect(shown.count == 0 && session.recap != nil && session.recapWaits)
             #expect(session.recap?.held.count == 4, "the recap's line tells all it held")
-            #expect(session.heldForInbox().count == 3)
             queue.approvals.removeFirst()                    // answered in the terminal
             #expect(session.waitingHeld().count == 1)
-            #expect(session.heldForInbox().map(\.id) == [session.waitingHeld()[0].id, "slack:1"],
-                    "the button counts what still waits for the Inbox, never one answered or a GitHub line")
+            #expect(session.waitingHeld().count == 1, "the button counts what still waits, never one answered or a line")
             session.startBreak()
             #expect(!session.recapWaits)
             e.stop()

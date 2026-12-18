@@ -40,10 +40,10 @@ struct SessionToolsScanTests {
 
     @Test func theWritesAreFound() throws {
         let writes = try writes()
-        for known in ["create", "take", "handOff", "decide", "merge", "close", "archive", "abort", "deleteTicket", "slackReply", "jiraComment", "openPR", "comment", "reply", "move", "start"] {
+        for known in ["create", "take", "handOff", "decide", "merge", "close", "archive", "abort", "deleteTicket", "jiraComment", "openPR", "comment", "reply", "move", "start"] {
             #expect(writes.contains(known), "\(known)")
         }
-        for read in ["tasks", "detail", "diff", "slackThread", "jiraIssue", "jiraSearch", "backlogItems", "prs"] { #expect(!writes.contains(read), "\(read)") }
+        for read in ["tasks", "detail", "diff", "jiraIssue", "jiraSearch", "backlogItems", "prs"] { #expect(!writes.contains(read), "\(read)") }
     }
 
     /// The reads and the dispatch hold no write; the port holds these and no other.
@@ -80,7 +80,7 @@ struct SessionToolsScanTests {
     }
 
     /// Values and the tools' own: nothing is reached through them.
-    static let pure: Set<String> = ["Self", "SessionToolText", "SessionToolList", "SessionSources", "SessionAsks", "OutgoingText", "OpsText", "SlackPlaceWords", "ToolRate", "ProposalReader", "ProposalContent",
+    static let pure: Set<String> = ["Self", "SessionToolText", "SessionToolList", "SessionSources", "SessionAsks", "OutgoingText", "OpsText", "ToolRate", "ProposalReader", "ProposalContent",
                                     "ProposalBook", "Date", "UUID", "String", "WireValue", "MachineDate", "JiraTyped", "RunState", "FeatureFlag", "BoardLogic", "InboxQueue", "SessionDocs", "SessionPlan",
                                     "MachineBoardMap", "GitHubRepoRef"]
 
@@ -104,16 +104,14 @@ struct SessionToolsScanTests {
                                    "BoardStore.shared.refuse", "BoardStore.shared.tickets?.planner.projects.visible", "FeatureFlags.shared.onChange", "HookServer.shared.send", "OutsideTools.shared.agentSession", "PlanSay.shared.say",
                                    "Self.shared", "SessionToolDesk.shared.current", "now().timeIntervalSince", "port().tickets"],
             "ProposalPort.swift": ["MachineConnection.shared.isSetUp", ".ask", "BoardStore.shared.tickets", "JiraStore.shared.machine", "MachinePulls.shared.client()", "MachinePulls.shared.writer", "RunController.shared.bind",
-                                   "RunController.shared.handOff", "RunController.shared.held", "RunController.shared.reportPull", "SlackInbox.shared.isSetUp",
-                                   "SlackInbox.shared.item", "SlackInbox.shared.reply", "jira().comment", "jira().create"],
+                                   "RunController.shared.handOff", "RunController.shared.held", "RunController.shared.reportPull", "jira().comment", "jira().create"],
             "SessionSources.swift": ["MachineConnection.shared.isSetUp", ".ask", "BoardStore.shared.board", "BoardStore.shared.tickets", "InboxDeck.shared.entries()", "JiraStore.shared.canRead", "JiraStore.shared.machine",
-                                     "MachineConnection.shared.domains.ops", "MachineConnection.shared.domains.slack.thread", "MachineConnection.shared.github", "MachinePulls.shared.client().detail",
-                                     "MachinePulls.shared.client().patch", "SlackInbox.shared.isSetUp", "SlackInbox.shared.items.values.filter",
-                                     "SlackInbox.shared.machineWorkspaces.compactMap", "jira().issue", "jira().search"],
+                                     "MachineConnection.shared.domains.ops", "MachineConnection.shared.github", "MachinePulls.shared.client().detail",
+                                     "MachinePulls.shared.client().patch", "jira().issue", "jira().search"],
             "SessionToolDesk.swift": ["ComposerGit.run", "HookServer.isTestHost", "MachineBacking.words", "MachineConnection.shared.isSetUp", "MainActor.run", "SessionToolDesk.checkout", "SessionToolDesk.writer", "StartWork.name", "isOn()", "now()", "sources()", ".act", ".ask", ".dismiss", ".keep", ".send", "AgentSessionStore.shared.sessions.first", "BoardStore.shared.tickets", "FeatureFlags.shared.isOn", "MachinePulls.shared.writer", "runs().bind", "runs().blockedBinding",
                                       "runs().held", "runs().report", "runs().reportPull", "sessions().named", "sessions().sessions.contains", "sessions().sessions.first", "sessions().setPlan",
                                       "sources().board", "sources().tickets", "store().edit", "store().projectId", "store().readOnly"],
-            "SessionToolList.swift": ["ProposalDesk.ticketsAtMost"], "SessionToolText.swift": [".place"],
+            "SessionToolList.swift": ["ProposalDesk.ticketsAtMost"], "SessionToolText.swift": [],
             "StartWork.swift": ["MachineBacking.words", "MentionSources.resolve", "ProposalDesk.say", "SessionToolDesk.holdsTickets", "AgentSessionStore.shared.onBinds", "BoardStore.shared.board", "BoardStore.shared.task"],
         ]
         for file in try tools() {
@@ -145,11 +143,6 @@ struct SessionToolsScanTests {
         #expect(port.code.filter { $0.contains(".ask(") }.allSatisfy { $0.contains("$0.create(batch)") })
         let sources = try #require(files["SessionSources.swift"])
         #expect(Set(sources.code.flatMap { $0.matches(of: /\$0\.(\w+)\(/).map { String($0.1) } }) == ["detail", "diff", "backlog"], "reads")
-    }
-
-    @Test func slackGoesByTheInboxsOwnWay() throws {
-        let port = try #require(try tools().first { $0.name == "ProposalPort.swift" })
-        #expect(!port.contains("domains.slack") && port.contains("SlackInbox.shared.reply"), "its key, and its rule for a reply that may be there")
     }
 
     /// The port is made for the desk alone, and the desk's send is under `accept`.

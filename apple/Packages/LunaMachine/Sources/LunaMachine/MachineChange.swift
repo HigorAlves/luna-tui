@@ -69,15 +69,14 @@ public struct RunEnded: Equatable, Sendable {
 /// replayed, and it says no more than what it names.
 public struct MachineChange: Equatable, Sendable {
     public enum Area: String, LenientEnum, CaseIterable {
-        case inbox, notices, floor, jira, slack, backlog, tickets, compliance, economy, repos, settings, credentials, budgets, job, project, unknown
+        case inbox, notices, floor, jira, backlog, tickets, compliance, economy, repos, settings, credentials, budgets, job, project, unknown
     }
 
     public let area: Area
     /// The area as the machine named it, one this build doesn't know included.
     public let name: String
-    /// `jira`: whose site. `slack`: whose workspace.
+    /// `jira`: whose site.
     public var site: String?
-    public var workspace: String?
     /// `settings`: which area, and its `rev`.
     public var settingsArea: String?
     public var rev: Int?
@@ -86,12 +85,11 @@ public struct MachineChange: Equatable, Sendable {
     public var scope: String?
     public var state: String?
 
-    public init(area: Area, name: String, site: String? = nil, workspace: String? = nil, settingsArea: String? = nil,
+    public init(area: Area, name: String, site: String? = nil, settingsArea: String? = nil,
                 rev: Int? = nil, id: String? = nil, scope: String? = nil, state: String? = nil) {
         self.area = area
         self.name = name
         self.site = site
-        self.workspace = workspace
         self.settingsArea = settingsArea
         self.rev = rev
         self.id = id
@@ -106,7 +104,6 @@ public struct MachineChange: Equatable, Sendable {
         var change = MachineChange(area: Area(rawValue: name) ?? .unknown, name: name)
         guard let details = try? decoder.decode(Details.self, from: data) else { return change }
         change.site = details.site
-        change.workspace = details.workspace
         change.settingsArea = details.area
         change.rev = details.rev
         change.id = details.id
@@ -116,13 +113,12 @@ public struct MachineChange: Equatable, Sendable {
     }
 
     private struct Details: Decodable {
-        let site, workspace, area, id, scope, state: String?
+        let site, area, id, scope, state: String?
         let rev: Int?
-        enum CodingKeys: String, CodingKey { case site, workspace, area, id, scope, state, rev }
+        enum CodingKeys: String, CodingKey { case site, area, id, scope, state, rev }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             site = c.lenient(.site)
-            workspace = c.lenient(.workspace)
             area = c.lenient(.area)
             id = c.lenient(.id)
             scope = c.lenient(.scope)

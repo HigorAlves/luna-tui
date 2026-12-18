@@ -2,7 +2,7 @@ import Foundation
 import BuddyEngine
 
 /// A mention's card under the message, pure: what the ticket, pull request,
-/// Jira issue or thread says now, in the words the board, Git, Jira and the
+/// Jira issue or session says now, in the words the board, Git, Jira and the
 /// Inbox already use. Tones are the island's state colours (`BotState`),
 /// the same for every buddy.
 struct MentionCardModel: Equatable, Sendable {
@@ -135,33 +135,6 @@ struct MentionCardModel: Equatable, Sendable {
         return MentionCardModel(symbol: MentionSource.session.symbol, kicker: "\(s.kind.displayName) · Session",
                                 badges: [Badge(text: s.statusLabel, tone: tone)], title: s.title, excerpt: excerpt(reply),
                                 facts: [Fact(symbol: "folder", text: s.cwd.lastPathComponent)])
-    }
-
-    nonisolated static func slack(_ i: SlackItem) -> MentionCardModel {
-        let place = i.channel.isDirect ? "DM" : "#\(i.channel.name)"
-        return thread(symbol: MentionSource.slack.symbol, kicker: "\(place) · Slack", author: i.author.name, text: i.text,
-                      priority: i.triage?.priority, waits: i.triage?.expectsReply == true && !i.youReplied && i.doneAt == nil,
-                      done: i.doneAt != nil, replies: i.replies, youReplied: i.youReplied)
-    }
-
-    nonisolated static func teams(_ i: TeamsItem) -> MentionCardModel {
-        thread(symbol: MentionSource.teams.symbol, kicker: "\(i.place.name) · Teams", author: i.author.name, text: i.text,
-               priority: i.priority, waits: i.triage?.expectsReply == true && !i.youReplied && i.doneAt == nil,
-               done: i.doneAt != nil, replies: i.replies, youReplied: i.youReplied)
-    }
-
-    private nonisolated static func thread(symbol: String, kicker: String, author: String, text: String, priority: ChatPriority?,
-                                           waits: Bool, done: Bool, replies: Int, youReplied: Bool) -> MentionCardModel {
-        var badges: [Badge] = []
-        if let priority {
-            badges.append(Badge(text: priority.rawValue, tone: priority == .p0 ? .alarm : priority == .p1 ? .waiting : .plain))
-        }
-        if waits { badges.append(Badge(text: "Needs a reply", tone: .waiting)) }
-        if done { badges.append(Badge(text: "Done", tone: .done)) }
-        var facts: [Fact] = []
-        if replies > 0 { facts.append(Fact(symbol: "arrowshape.turn.up.left", text: "\(replies) repl\(replies == 1 ? "y" : "ies")")) }
-        if youReplied { facts.append(Fact(symbol: "checkmark", text: "You replied", tone: .done)) }
-        return MentionCardModel(symbol: symbol, kicker: kicker, badges: badges, title: author, excerpt: excerpt(text), facts: facts)
     }
 
     // MARK: - Words

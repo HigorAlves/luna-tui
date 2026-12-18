@@ -47,9 +47,9 @@ struct FeatureFlagsStoreTests {
 
     @Test func aFlagTurnedOnIsKeptAcrossLaunches() {
         let d = defaults()
-        FeatureFlags(defaults: d).set(.integrationsTeams, on: true)
+        FeatureFlags(defaults: d).set(.integrationsVercel, on: true)
         let again = FeatureFlags(defaults: d)
-        #expect(again.isOn(.integrationsTeams))
+        #expect(again.isOn(.integrationsVercel))
         #expect(!again.isOn(.billingAPI))
         #expect(again.changedCount == 1)
     }
@@ -58,8 +58,8 @@ struct FeatureFlagsStoreTests {
     @Test func aFlagSetBackToItsDefaultForgetsTheOverride() {
         let d = defaults()
         let store = FeatureFlags(defaults: d)
-        store.set(.integrationsTeams, on: true)
-        store.set(.integrationsTeams, on: false)
+        store.set(.integrationsVercel, on: true)
+        store.set(.integrationsVercel, on: false)
         #expect(store.overrides.isEmpty)
         #expect(FeatureFlags(defaults: d).overrides.isEmpty)
     }
@@ -67,19 +67,19 @@ struct FeatureFlagsStoreTests {
     @Test func resetPutsEveryFlagBack() {
         let d = defaults()
         let store = FeatureFlags(defaults: d)
-        store.set(.integrationsTeams, on: true)
+        store.set(.integrationsVercel, on: true)
         store.set(.billingAPI, on: true)
         store.reset()
         #expect(store.changedCount == 0)
-        #expect(!FeatureFlags(defaults: d).isOn(.integrationsTeams))
+        #expect(!FeatureFlags(defaults: d).isOn(.integrationsVercel))
     }
 
     /// A flag a later build removed is dropped as read, never shown or kept.
     @Test func aRemovedFlagsKeyIsIgnored() throws {
         let d = defaults()
-        d.set(try JSONEncoder().encode(["integrations.gone": true, "board": true, "machine.tickets": true, "integrations.git": true, "integrations.teams": true]), forKey: FeatureFlags.overridesKey)
+        d.set(try JSONEncoder().encode(["integrations.gone": true, "board": true, "machine.tickets": true, "integrations.git": true, "integrations.vercel": true]), forKey: FeatureFlags.overridesKey)
         let store = FeatureFlags(defaults: d)
-        #expect(store.overrides == ["integrations.teams": true], "the board's, the machine's and the local clients' flags are gone")
+        #expect(store.overrides == ["integrations.vercel": true], "the board's, the machine's and the local clients' flags are gone")
     }
 
     @Test func labsStaysUnlockedUntilHidden() {
@@ -95,18 +95,18 @@ struct FeatureFlagsStoreTests {
     @Test func hidingLabsKeepsTheFlags() {
         let store = FeatureFlags(defaults: defaults())
         store.unlockLabs()
-        store.set(.integrationsTeams, on: true)
+        store.set(.integrationsVercel, on: true)
         store.hideLabs()
-        #expect(store.isOn(.integrationsTeams))
+        #expect(store.isOn(.integrationsVercel))
     }
 
     /// An engine hears its own flag change, once per change, and nothing for another's.
     @Test func aListenerHearsItsFlagChange() {
         let store = FeatureFlags(defaults: defaults())
         var heard: [Bool] = []
-        store.onChange(of: .integrationsTeams) { heard.append($0) }
-        store.set(.integrationsTeams, on: true)
-        store.set(.integrationsTeams, on: true)
+        store.onChange(of: .integrationsVercel) { heard.append($0) }
+        store.set(.integrationsVercel, on: true)
+        store.set(.integrationsVercel, on: true)
         store.set(.billingAPI, on: true)
         store.reset()
         #expect(heard == [true, false])
@@ -116,16 +116,16 @@ struct FeatureFlagsStoreTests {
     @Test func theTestHostSeesEveryFeature() {
         let store = FeatureFlags(defaults: nil, allOn: true)
         #expect(FeatureFlag.allCases.allSatisfy(store.isOn))
-        store.set(.integrationsTeams, on: false)
-        #expect(!store.isOn(.integrationsTeams))
+        store.set(.integrationsVercel, on: false)
+        #expect(!store.isOn(.integrationsVercel))
     }
 
     /// The test host's store has no defaults: it reads defaults and writes nothing.
     @Test func withoutDefaultsNothingIsKept() {
         let store = FeatureFlags(defaults: nil)
-        store.set(.integrationsTeams, on: true)
-        #expect(store.isOn(.integrationsTeams))
-        #expect(!FeatureFlags(defaults: nil).isOn(.integrationsTeams))
+        store.set(.integrationsVercel, on: true)
+        #expect(store.isOn(.integrationsVercel))
+        #expect(!FeatureFlags(defaults: nil).isOn(.integrationsVercel))
     }
 }
 

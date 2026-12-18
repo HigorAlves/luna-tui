@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 // MARK: - CredentialDesk
-// The machine's credentials of one kind (GitHub, Jira, Slack) as a person manages them: added, tested,
+// The machine's credentials of one kind (GitHub, Jira) as a person manages them: added, tested,
 // replaced, removed. Nothing runs by itself, and no secret outlives the request it goes in.
 
 @MainActor
@@ -204,11 +204,7 @@ extension MachineCredentialSecret {
             // The day it ends, as `yyyy-MM-dd`: Jira never says.
             let expires = field("expiresAt")
             guard expires.map({ $0.wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil }) ?? true, isSecret(field("cloudId")) else { return nil }
-            return .jira(site: site, email: email, token: token, expiresAt: expires, cloudId: field("cloudId"))
-        case .slack:
-            guard let user = field("userToken"), isSecret(user), isSecret(field("appToken")), isSecret(field("botToken")) else { return nil }
-            return .slack(userToken: user, appToken: field("appToken"), botToken: field("botToken"))
-        case .unknown:
+            return .jira(site: site, email: email, token: token, expiresAt: expires, cloudId: field("cloudId"))        case .unknown:
             return nil
         }
     }

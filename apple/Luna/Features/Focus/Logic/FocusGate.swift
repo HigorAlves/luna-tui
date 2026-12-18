@@ -2,9 +2,8 @@ import Foundation
 
 /// What gets through a focus, pure (`FocusRules`, Settings → Focus).
 ///
-/// Every focus holds the buddy's lines (GitHub's, Slack's, Teams', the
-/// plan's), as it always did; P0 messages and VIPs get through it when the
-/// rules say so. Quiet focus also holds approvals and questions: they stay
+/// Every focus holds the buddy's lines (GitHub's, the
+/// plan's, the machine's), as it always did. Quiet focus also holds approvals and questions: they stay
 /// in `HookServer`'s queue, the notch does not open or sound for them, and
 /// they are shown once: at the recap's "See the N held", when the focus is
 /// stopped or quiet switched off, or once one has waited `blockedMinutes`.
@@ -23,11 +22,6 @@ enum FocusGate {
     nonisolated static func releaseAt(heldSince: [Date], rules: FocusRules) -> Date? {
         guard rules.blockedAgents, let oldest = heldSince.min() else { return nil }
         return oldest.addingTimeInterval(TimeInterval(rules.blockedMinutes) * 60)
-    }
-
-    /// A message said during focus: a P0, or a VIP's.
-    nonisolated static func messageGetsThrough(priority: ChatPriority?, vip: Bool, rules: FocusRules) -> Bool {
-        (rules.p0Messages && priority == .p0) || (rules.vips && vip)
     }
 
     /// The next meeting quiet focus lets through: the soonest timed event still

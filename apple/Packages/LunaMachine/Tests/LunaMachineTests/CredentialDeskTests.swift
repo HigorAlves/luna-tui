@@ -6,10 +6,10 @@ import Testing
 private final class Vault: MachineTransport, @unchecked Sendable {
     struct Kept {
         var id: String
-        var kind = "slack"
+        var kind = "github"
         var last4: String? = "9f2a"
         var source = "store"
-        var team: String?
+        var login: String?
         var problem: String?
     }
 
@@ -19,7 +19,7 @@ private final class Vault: MachineTransport, @unchecked Sendable {
     private var answers: [String: (Int, String)] = [:]
     private var failures: [String: URLError.Code] = [:]
     private var before: [String: @Sendable (Vault) -> Void] = [:]
-    /// The workspace a test finds, by credential; "T1" for the rest.
+    /// The login a test finds, by credential; "me" for the rest.
     private var found: [String: String] = [:]
 
     init(_ kept: Kept...) { self.kept = kept }
@@ -34,12 +34,12 @@ private final class Vault: MachineTransport, @unchecked Sendable {
     func meanwhile(_ key: String, _ change: @escaping @Sendable (Vault) -> Void) { lock.withLock { before[key] = change } }
     func edit(_ id: String, _ change: (inout Kept) -> Void) { lock.withLock { if let i = kept.firstIndex(where: { $0.id == id }) { change(&kept[i]) } } }
     func drop(_ id: String) { lock.withLock { kept.removeAll { $0.id == id } } }
-    func finds(_ team: String, for id: String) { lock.withLock { found[id] = team } }
+    func finds(_ login: String, for id: String) { lock.withLock { found[id] = login } }
 
     private static func json(_ k: Kept) -> String {
-        let identity = k.team.map { #"{"teamId":"\#($0)","teamName":"Acme","userId":"U1","userName":"me"}"# } ?? "null"
+        let identity = k.login.map { #"{"id":42,"login":"\#($0)"}"# } ?? "null"
         let problem = k.problem.map { #"{"code":"\#($0)","message":"refused"}"# } ?? "null"
-        return #"{"id":"\#(k.id)","kind":"\#(k.kind)","set":true,"last4":\#(k.last4.map { "\"\($0)\"" } ?? "null"),"source":"\#(k.source)","host":"slack.com","identity":\#(identity),"scopes":null,"updatedAt":null,"problem":\#(problem)}"#
+        return #"{"id":"\#(k.id)","kind":"\#(k.kind)","set":true,"last4":\#(k.last4.map { "\"\($0)\"" } ?? "null"),"source":"\#(k.source)","host":"github.com","identity":\#(identity),"scopes":null,"updatedAt":null,"problem":\#(problem)}"#
     }
 
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -60,9 +60,9 @@ private final class Vault: MachineTransport, @unchecked Sendable {
                 return (201, Self.json(new))
             case ("POST", "test"):
                 guard let i = kept.firstIndex(where: { $0.id == id }) else { return (404, #"{"error":"not_found","message":"no such"}"#) }
-                let team = found[id] ?? "T1"
-                kept[i].team = team
-                return (200, #"{"ok":true,"identity":{"teamId":"\#(team)","teamName":"Acme","userId":"U1","userName":"me"},"scopes":["chat:write"],"expiresAt":null}"#)
+                let login = found[id] ?? "me"
+                kept[i].login = login
+                return (200, #"{"ok":true,"identity":{"id":42,"login":"\#(login)"},"scopes":["repo"],"expiresAt":null}"#)
             case ("PUT", _):
                 guard let i = kept.firstIndex(where: { $0.id == id }) else { return (404, #"{"error":"not_found","message":"no such"}"#) }
                 kept[i].last4 = Self.last4(body)
@@ -76,8 +76,8 @@ private final class Vault: MachineTransport, @unchecked Sendable {
     }
 
     private static func last4(_ body: String) -> String? {
-        struct Body: Decodable { let userToken: String? }
-        return (try? JSONDecoder().decode(Body.self, from: Data(body.utf8)))?.userToken.map { String($0.suffix(4)) }
+        struct Body: Decodable { let token: String? }
+        return (try? JSONDecoder().decode(Body.self, from: Data(body.utf8)))?.token.map { String($0.suffix(4)) }
     }
 
     func lines(for request: URLRequest) async throws -> (HTTPURLResponse, AsyncThrowingStream<String, Error>) {
@@ -88,13 +88,13 @@ private final class Vault: MachineTransport, @unchecked Sendable {
 @MainActor
 @Suite struct CredentialDeskTests {
     private func desk(_ vault: Vault, at endpoint: MachineEndpoint = .default) -> CredentialDesk {
-        CredentialDesk(.slack) { MachineClient(endpoint: endpoint, transport: vault, tokenPath: nil, tokens: { _ in "t" }) }
+        CredentialDesk(.github) { MachineClient(endpoint: endpoint, transport: vault, tokenPath: nil, tokens: { _ in "t" }) }
     }
 
     // MARK: The list
 
     @Test func itListsItsOwnKindAndSaysWhyItCouldNot() async {
-        let vault = Vault(.init(id: "a", team: "T1"), .init(id: "g", kind: "github"))
+        let vault = Vault(.init(id: "a", login: "me"), .init(id: "j", kind: "jira"))
         let d = desk(vault)
         await d.load()
         #expect(d.credentials.map(\.id) == ["a"] && d.problem == nil && d.isRead)
@@ -109,10 +109,10 @@ private final class Vault: MachineTransport, @unchecked Sendable {
         let d = desk(vault)
         await d.load()
         await d.test("a")
-        #expect(d.answers["a"] == .worked && d.credentials[0].identity?.teamId == "T1")
-        vault.answer("POST /settings/credentials/a/test", 200, #"{"ok":false,"error":"unauthorized","message":"Slack refused it"}"#)
+        #expect(d.answers["a"] == .worked && d.credentials[0].identity?.login == "me")
+        vault.answer("POST /settings/credentials/a/test", 200, #"{"ok":false,"error":"unauthorized","message":"GitHub refused it"}"#)
         await d.test("a")
-        #expect(d.answers["a"] == .failed("Slack refused it"))
+        #expect(d.answers["a"] == .failed("GitHub refused it"))
         vault.answer("POST /settings/credentials/a/test", 409, #"{"error":"identity_taken","message":"b has it"}"#)
         await d.test("a")
         #expect(d.answers["a"] == .failed("b has it"))
@@ -121,9 +121,9 @@ private final class Vault: MachineTransport, @unchecked Sendable {
     @Test func addingTestsItAndOneThatFailsIsStillThereToTryAgain() async {
         let vault = Vault()
         let d = desk(vault)
-        vault.answer("POST /settings/credentials/new/test", 200, #"{"ok":false,"error":"unauthorized","message":"Slack refused it"}"#)
-        #expect(await d.add(.slack(userToken: "xoxp-a-long-enough-token-5678")) == "new")
-        #expect(d.credentials.map(\.id) == ["new"] && d.answers["new"] == .failed("Slack refused it"))
+        vault.answer("POST /settings/credentials/new/test", 200, #"{"ok":false,"error":"unauthorized","message":"GitHub refused it"}"#)
+        #expect(await d.add(.github(token: "ghp-a-long-enough-token-5678")) == "new")
+        #expect(d.credentials.map(\.id) == ["new"] && d.answers["new"] == .failed("GitHub refused it"))
     }
 
     /// The request went out and no answer came: the machine may have it. The list is read, and nothing is sent twice.
@@ -131,7 +131,7 @@ private final class Vault: MachineTransport, @unchecked Sendable {
         let vault = Vault(.init(id: "a"))
         let d = desk(vault)
         vault.fail("POST /settings/credentials", .timedOut)
-        #expect(await d.add(.slack(userToken: "xoxp-a-long-enough-token-5678")) == nil)
+        #expect(await d.add(.github(token: "ghp-a-long-enough-token-5678")) == nil)
         #expect(d.problem == MachineError.noAnswer.message)
         #expect(vault.keys == ["POST /settings/credentials", "GET /settings/credentials"])
     }
@@ -154,24 +154,22 @@ private final class Vault: MachineTransport, @unchecked Sendable {
         let vault = Vault()
         let d = desk(vault)
         vault.meanwhile("POST /settings/credentials/new/test") { _ in DispatchQueue.main.sync { MainActor.assumeIsolated { d.forget() } } }
-        await d.add(.slack(userToken: "xoxp-a-long-enough-token-1234"))
+        await d.add(.github(token: "ghp-a-long-enough-token-1234"))
         #expect(d.credentials.isEmpty && !d.isRead && d.answers.isEmpty && d.work.isEmpty)
     }
 
     @Test func nothingItHoldsOrPrintsHasTheSecret() async {
         let d = desk(Vault())
-        await d.add(.slack(userToken: "xoxp-a-long-enough-token-1234"))
+        await d.add(.github(token: "ghp-a-long-enough-token-1234"))
         var dumped = ""
         dump(d, to: &dumped)
         #expect(!dumped.contains("long-enough"))
     }
 
     @Test func aTypedSecretIsTakenWithoutItsSpacesOrNotAtAll() {
-        #expect(MachineCredentialSecret.typed(.slack, ["userToken": "  xoxp-1 \n", "appToken": ""]) == .slack(userToken: "xoxp-1"))
-        #expect(MachineCredentialSecret.typed(.slack, ["userToken": "xoxp 1"]) == nil, "a space inside is no token")
-        #expect(MachineCredentialSecret.typed(.slack, ["userToken": ""]) == nil)
-        #expect(MachineCredentialSecret.typed(.slack, ["userToken": "x", "appToken": "a b"]) == nil)
-        #expect(MachineCredentialSecret.typed(.github, ["token": "ghp_1"]) == .github(token: "ghp_1"))
+        #expect(MachineCredentialSecret.typed(.github, ["token": "  ghp_1 \n"]) == .github(token: "ghp_1"))
+        #expect(MachineCredentialSecret.typed(.github, ["token": "ghp 1"]) == nil, "a space inside is no token")
+        #expect(MachineCredentialSecret.typed(.github, ["token": ""]) == nil)
         #expect(MachineCredentialSecret.typed(.jira, ["site": " acme.atlassian.net ", "email": "me@acme.com", "token": "t"])
                 == .jira(site: "acme.atlassian.net", email: "me@acme.com", token: "t"))
         #expect(MachineCredentialSecret.typed(.jira, ["site": "acme", "email": "", "token": "t"]) == nil)

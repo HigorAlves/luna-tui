@@ -239,7 +239,7 @@ struct DoneStep: View {
     @Environment(FeatureFlags.self) private var flags
 
     /// The panes the last step offers for later, each once.
-    static let setUpLater: [SettingsPane] = [.machine, .teams]
+    static let setUpLater: [SettingsPane] = [.machine]
 
     private static let keys: [(String, String)] = [("⌘⇧B", "Luna's window"), ("⌃⌥O", "Open Chat"), ("⌃⌥V", "Talk to Chat (hold)")]
 

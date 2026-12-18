@@ -187,7 +187,7 @@ struct MachineRegistryTests {
     @Test func everyAreaIsOneDomainAndGitHubIsFirst() {
         let domains = connection().domains
         // Settings' Machine group listens last, and keeps no connection of its own.
-        #expect(domains.all.count == 7 && domains.all.first === domains.github && domains.all.last === domains.settings)
+        #expect(domains.all.count == 6 && domains.all.first === domains.github && domains.all.last === domains.settings)
     }
 
     @Test func withNoMachineSetUpNothingRunsAndNothingIsSent() async throws {

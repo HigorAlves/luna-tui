@@ -120,7 +120,7 @@ struct MachineJiraDomainTests {
             let before = machine.count("GET /jira/status")
             machine.changed(.jira, #""site":"acme.atlassian.net""#)
             machine.changed(.settings, #""area":"jira","rev":2"#)
-            machine.changed(.settings, #""area":"slack","rev":2"#)
+            machine.changed(.settings, #""area":"inbox","rev":2"#)
             await eventually("again") { machine.count("GET /jira/status") > before }
             try? await Task.sleep(for: .milliseconds(80))
             #expect(machine.count("GET /jira/status") <= before + 2)

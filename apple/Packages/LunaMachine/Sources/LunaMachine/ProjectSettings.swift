@@ -325,13 +325,13 @@ public enum ProjectChoices {
     /// The packs a repository may set an engine, effort or limits for: the machine's `PackId`s that are not decision
     /// packs. The machine answers for which engines a pack allows, in its issues on Save.
     public static let packs = [
-                               "setup", "triage", "test_design", "plan", "code_map", "council_security", "council_second", "design_spec",
-                               "question_council", "plan_fast", "test_design_fast", "implementing", "ui_design", "build_tests", "verifying", "e2e",
-                               "a11y_audit", "design_parity", "evidence", "video_script", "recording", "video_qa", "video_fix", "ci_watch",
-                               "reviewing_memory", "pr_reply", "ticket_reply", "loop_redirect", "fact_propose", "conversation_reply", "decompose",
-                               "reviewing", "review_security", "review_migration", "review_iac", "review_second", "compliance_review", "docs_drift",
-                               "addressing", "jira_intake", "slack_triage", "eval_judge", "chat_triage", "foreman", "ticket_chat",
-                               "change_exceptions", "access_review", "postmortem", "questionnaire", "vuln_triage", "release_notes", "status_report"]
+                               "setup", "triage", "test_design", "plan", "code_map", "council_security", "council_second", "design_spec", "question_council",
+                               "plan_fast", "test_design_fast", "implementing", "ui_design", "build_tests", "verifying", "e2e", "a11y_audit", "design_parity",
+                               "evidence", "video_script", "recording", "video_qa", "video_fix", "ci_watch", "reviewing_memory", "pr_reply", "ticket_reply",
+                               "loop_redirect", "fact_propose", "decompose", "reviewing", "review_security", "review_migration", "review_iac",
+                               "review_second", "review_supply", "review_privacy", "review_patterns", "compliance_review", "docs_drift", "addressing",
+                               "jira_intake", "eval_judge", "foreman", "ticket_chat", "change_exceptions", "access_review", "postmortem", "questionnaire",
+                               "vuln_triage", "release_notes", "status_report"]
     public static let engines = ["claude:opus", "claude:sonnet", "claude:haiku", "codex:sol", "codex:luna", "openai:sol", "openai:luna", "jev"]
     public static let efforts = ["low", "medium", "high"]
     public static let regimes = ["soc2", "hipaa", "gdpr", "lgpd", "us_privacy"]

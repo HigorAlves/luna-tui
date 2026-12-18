@@ -4,7 +4,7 @@ import Testing
 import LunaCore
 import LunaDesign
 
-/// Settings' Harness panes (the group, GitHub, Jira, Slack): shown while the Harness is connected, or on its first
+/// Settings' Harness panes (the group, GitHub, Jira): shown while the Harness is connected, or on its first
 /// connect; with none set up or one that can't be reached only Settings → Harness is, so it says what to do.
 struct MachineGroupTests {
     @Test func itFollowsTheConnectionWithoutFlickering() {
@@ -28,7 +28,7 @@ struct MachineGroupTests {
 
     @Test func withoutAConnectedHarnessOnlyItsOwnPaneShows() {
         let noFlag: (FeatureFlag) -> Bool = { _ in false }
-        let needing = SettingsPane.Group.machine.panes + [.machineGitHub, .machineJira, .machineSlack]
+        let needing = SettingsPane.Group.machine.panes + [.machineGitHub, .machineJira]
         for pane in needing {
             #expect(!pane.isShown(labsUnlocked: true, isOn: noFlag, machine: .hidden), "\(pane)")
             #expect(!pane.isShown(labsUnlocked: true, isOn: noFlag, machine: .unreachable("x")), "\(pane)")
@@ -38,7 +38,6 @@ struct MachineGroupTests {
         for state in [MachineGroupState.hidden, .unreachable("x"), .live] {
             #expect(SettingsPane.machine.isShown(labsUnlocked: false, isOn: noFlag, machine: state), "Settings → Harness always shows")
         }
-        #expect(SettingsPane.Group.chat.visiblePanes(labsUnlocked: false, isOn: noFlag, machine: .hidden).isEmpty, "Chat has nothing to list")
     }
 
     @Test func theGroupSitsAfterIntegrations() {
@@ -65,7 +64,7 @@ struct MachineGroupTests {
             #expect(pane.routed(machine: .live) == pane, "\(pane)")
             #expect(pane.routed(machine: .hidden) == .machine, "\(pane)")
         }
-        #expect(SettingsPane.teams.routed(machine: .hidden) == .teams && SettingsPane.machine.routed(machine: .live) == .machine)
+        #expect(SettingsPane.vercel.routed(machine: .hidden) == .vercel && SettingsPane.machine.routed(machine: .live) == .machine)
     }
 
     /// Integrations → Machine's form is saved from its Save; the ticket budget in Tickets & Planner is kept on

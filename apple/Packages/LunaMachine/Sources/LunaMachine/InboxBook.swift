@@ -128,7 +128,6 @@ extension MachineNotice.Kind {
         case .escalated: 7
         case .needsYou: 6
         case .gateOverdue: 5
-        case .slack: 4
         case .pr: 3
         case .stageOverdue, .paused: 2
         case .jiraMoved: 1

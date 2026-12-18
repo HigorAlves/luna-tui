@@ -13,7 +13,7 @@ struct OutgoingTextTests {
         #expect(try ProposalReader.text(.string(s), "x")?.unicodeScalars.contains { $0.value == value } == false)
         let row = try ProposalReader.tickets(["tickets": [["title": .string(s), "description": .string(s), "criteria": [.string(s)]]]], names: ProposalNames()).get()[0]
         for text in [row.title, row.description ?? "", row.criteria[0]] { #expect(!text.unicodeScalars.contains { $0.value == value }) }
-        let content = ProposalContent(.slackReply(item: "i", text: "x"), destination: s, answers: .init(from: "Slack", text: s))
+        let content = ProposalContent(.githubComment(repo: "acme/app", number: 1, body: "x"), destination: s, answers: .init(from: "GitHub", text: s))
         #expect(![content.destination, content.answers!.text].contains { $0.unicodeScalars.contains { $0.value == value } })
     }
 

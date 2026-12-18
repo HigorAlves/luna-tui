@@ -96,16 +96,16 @@ struct SessionProposalTests {
         #expect(throws: ProposalRefusal.self) { try propose(&book, content(), replacing: UUID()) }
         let another = UUID()
         if case .success = book.propose(content(), session: another, who: "x", replacing: out.card.id, at: Date()) { Issue.record("another session's proposal is not its to replace") }
-        // One thing to say there: a newer reply on the same item is the one that shows.
-        let reply = ProposalContent(.slackReply(item: "s1", text: "Yes"), destination: "#a")
+        // One thing to say there: a newer comment on the same issue is the one that shows.
+        let reply = ProposalContent(.githubComment(repo: "acme/app", number: 1, body: "Yes"), destination: "#a")
         let r1 = try propose(&book, reply)
-        let r2 = try book.propose(ProposalContent(.slackReply(item: "s1", text: "No"), destination: "#a"), session: session, who: "x", at: Date()).get()
+        let r2 = try book.propose(ProposalContent(.githubComment(repo: "acme/app", number: 1, body: "No"), destination: "#a"), session: session, who: "x", at: Date()).get()
         #expect(r2.revised && r2.card.id == r1.id && r2.card.revision == 1 && book.cards.last?.id == r1.id, "in its place")
     }
 
     /// One the user accepted is theirs until they put it away: what may have gone is never asked again under a new key.
     @Test func oneThatWasAcceptedIsNeverReplaced() throws {
-        let reply = ProposalContent(.slackReply(item: "s1", text: "Yes"), destination: "#a")
+        let reply = ProposalContent(.githubComment(repo: "acme/app", number: 1, body: "Yes"), destination: "#a")
         func landed(_ state: ProposalBook.RowState?) throws -> (ProposalBook, ProposalBook.Card) {
             var book = ProposalBook()
             let card = try propose(&book, reply)

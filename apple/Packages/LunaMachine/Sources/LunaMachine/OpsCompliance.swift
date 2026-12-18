@@ -13,8 +13,6 @@ public struct ComplianceDraft: Decodable, Equatable, Sendable, Identifiable {
             let kind = said(.kind)
             let text = switch kind {
             case "wiki": "\(said(.repo)) wiki › \(said(.path))"
-            case "slack_thread": "a thread in Slack \(said(.channel))"
-            case "slack_channel": "Slack \(said(.channel))"
             case "jira_comment": "a comment on \(said(.key))"
             case "jira_actions": "issues in \(said(.project))"
             case "answer_bank": "\(said(.repo)) answer bank"

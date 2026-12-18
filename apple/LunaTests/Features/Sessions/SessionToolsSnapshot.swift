@@ -65,8 +65,6 @@ struct SessionToolsSnapshot {
             book.landed(card.id, [keys[0]: .done("LUNA-61"), keys[1]: .done("LUNA-62")])
         }), "proposal-tickets-done")
         try draw(column(desk([
-            ProposalContent(.slackReply(item: "s", text: "It is out: 4.2.1 went to production at 14:05.\n\nThe queue drained by 14:20, and nothing was lost. I'll post the cause here once the trace is read."),
-                            destination: "Slack · Acme (T02ACME) · #incidents (C0412), shared outside Acme · in Mika (U0231)'s thread, as you", answers: .init(from: "Slack", text: "Is the fix out? Support has eleven people waiting.")),
             ProposalContent(.githubReply(repo: "acme/app", number: 212, thread: "t", body: "Done in 4f1c2aa: the host is stopped with its run."), destination: "GitHub · acme/app#212 · Sources/Host.swift:41, as higor",
                             answers: .init(from: "GitHub", text: "mkato: Doesn't this leak the listener?")),
             ProposalContent(.handOff(.init(ticket: "t", branch: "luna/luna-14-resume", note: "The list keeps its row; the paging is left.",

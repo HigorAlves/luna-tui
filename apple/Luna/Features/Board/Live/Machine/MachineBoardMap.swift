@@ -193,8 +193,6 @@ enum MachineBoardMap {
         t.branch = ticket.card.branch
         t.pullRequest = pullRequest(ticket)
         t.source = self.source(ticket)
-        // Made from a chat message, here or on another Mac: what it stands for comes back from the machine.
-        t.externalRef = ticket.source?.kind == "notch" ? ticket.source?.ref : nil
         t.jira = ticket.card.jira.map { j in
             JiraLink(key: j.key, url: j.url ?? j.site.map { "https://\($0)/browse/\(j.key)" } ?? "", issueType: j.issueType, status: j.status, priority: j.priority, dueAt: j.dueAt)
         }
@@ -286,8 +284,6 @@ enum MachineBoardMap {
         switch ticket.source?.kind {
         case "github", "github_pr", "github_alert": .github
         case "jira": .jira
-        case "slack": .slack
-        case "notch" where ticket.source?.ref?.hasPrefix("teams:") == true: .teams
         case _ where ticket.plan.recurrenceId != nil: .recurrence
         default: .you
         }

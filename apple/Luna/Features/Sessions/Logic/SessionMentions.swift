@@ -8,10 +8,6 @@ enum MentionRef: Hashable, Codable, Sendable {
     case pull(String)
     /// A Jira issue, by its key.
     case jira(String)
-    /// A Slack inbox item, by `SlackItem.id`.
-    case slack(String)
-    /// A Teams inbox item, by `TeamsItem.id`.
-    case teams(String)
     /// Another session Luna runs, by its id (`+` in the composer; Labs: Session tools).
     case session(UUID)
 
@@ -20,15 +16,13 @@ enum MentionRef: Hashable, Codable, Sendable {
         case .task: .task
         case .pull: .pull
         case .jira: .jira
-        case .slack: .slack
-        case .teams: .teams
         case .session: .session
         }
     }
 }
 
 enum MentionSource: Int, CaseIterable, Sendable {
-    case task, pull, jira, slack, teams, session
+    case task, pull, jira, session
 
     /// Its SF Symbol: the list's rows and the thread's cards.
     var symbol: String {
@@ -36,8 +30,6 @@ enum MentionSource: Int, CaseIterable, Sendable {
         case .task: "rectangle.stack"
         case .pull: "arrow.triangle.pull"
         case .jira: "ticket"
-        case .slack: "number"
-        case .teams: "bubble.left.and.bubble.right"
         case .session: "bubble.left.and.text.bubble.right"
         }
     }
@@ -48,8 +40,6 @@ enum MentionSource: Int, CaseIterable, Sendable {
         case .task: "Ticket"
         case .pull: "Pull request"
         case .jira: "Jira issue"
-        case .slack: "Slack thread"
-        case .teams: "Teams thread"
         case .session: "Session"
         }
     }
@@ -60,8 +50,6 @@ enum MentionSource: Int, CaseIterable, Sendable {
         case .task: "board ticket"
         case .pull: "pull request"
         case .jira: "Jira issue"
-        case .slack: "Slack thread"
-        case .teams: "Teams thread"
         case .session: "session"
         }
     }
@@ -107,7 +95,7 @@ struct MentionEntry: Equatable, Sendable {
 enum MentionLead: Equatable, Sendable {
     /// Digits or `#12`: the repository's issues and pull requests.
     case refs
-    /// `LUNA-14`, `luna#10`, `slack:…`: tickets, pull requests and threads by token.
+    /// `LUNA-14`, `luna#10`: tickets and pull requests by token.
     case keys
     /// Words: the project's files.
     case files
@@ -135,9 +123,6 @@ enum SessionMentions {
     nonisolated static func token(task: BoardTask, board: Board) -> String {
         board.displayId(of: task) ?? FileMentions.inserted(task.title.trimmingCharacters(in: .whitespacesAndNewlines))
     }
-
-    nonisolated static func token(slack item: SlackItem) -> String { "slack:" + slug(item.channel.name) }
-    nonisolated static func token(teams item: TeamsItem) -> String { "teams:" + slug(item.place.name) }
 
     /// "platform-incidents" from "Platform › incidents": letters and digits, a dash between.
     nonisolated static func slug(_ name: String) -> String {
@@ -276,7 +261,7 @@ enum SessionMentions {
 
     nonisolated static func lead(_ query: String) -> MentionLead {
         if query.hasPrefix("#") || (!query.isEmpty && query.allSatisfy(\.isNumber)) { return .refs }
-        if query.contains("#") || query.hasPrefix("slack:") || query.hasPrefix("teams:")
+        if query.contains("#")
             || query.wholeMatch(of: #/[A-Za-z][A-Za-z0-9_]*-\d*/#) != nil { return .keys }
         return .files
     }
@@ -284,9 +269,9 @@ enum SessionMentions {
     /// Sources in the order the query puts them.
     nonisolated static func order(_ lead: MentionLead) -> [MentionSource] {
         switch lead {
-        case .refs: [.pull, .task, .jira, .slack, .teams]
-        case .keys: [.task, .jira, .pull, .slack, .teams]
-        case .files: [.task, .pull, .jira, .slack, .teams]
+        case .refs: [.pull, .task, .jira]
+        case .keys: [.task, .jira, .pull]
+        case .files: [.task, .pull, .jira]
         }
     }
 
@@ -353,22 +338,6 @@ enum SessionMentions {
         MentionCandidate(token: i.key, title: i.summary,
                          detail: (["Jira"] + [site, i.status].compactMap { $0 }).joined(separator: " · "),
                          symbol: MentionSource.jira.symbol, ref: .jira(i.id))
-    }
-
-    nonisolated static func candidate(slack i: SlackItem) -> MentionCandidate {
-        let place = i.channel.isDirect ? "DM with \(i.channel.name)" : "#\(i.channel.name)"
-        return MentionCandidate(token: token(slack: i), title: firstLine(i.triage?.summary, else: i.text),
-                                detail: "Slack · \(place) · \(i.author.name)", symbol: MentionSource.slack.symbol, ref: .slack(i.id))
-    }
-
-    nonisolated static func candidate(teams i: TeamsItem) -> MentionCandidate {
-        MentionCandidate(token: token(teams: i), title: firstLine(i.triage?.summary, else: i.text),
-                         detail: "Teams · \(i.place.name) · \(i.author.name)", symbol: MentionSource.teams.symbol, ref: .teams(i.id))
-    }
-
-    private nonisolated static func firstLine(_ summary: String?, else text: String) -> String {
-        let s = summary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return ChatItems.firstLine(s.isEmpty ? text : s)
     }
 
     // MARK: - What the agent reads
@@ -455,9 +424,6 @@ enum SessionMentions {
         if kept.count < i.comments.count { text += "\n[Earlier comments are left out: too long to read here.]" }
         return text + "\n\n" + kept.reversed().joined(separator: "\n\n")
     }
-
-    nonisolated static func context(slack i: SlackItem) -> String { SlackItems.quoted(i) }
-    nonisolated static func context(teams i: TeamsItem) -> String { TeamsItems.ticketDraft(i).description }
 
     /// What goes after the message's words: each mention under its token, cut to `tokens`.
     nonisolated static func block(_ entries: [MentionEntry], tokens: Int) -> String {

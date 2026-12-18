@@ -41,8 +41,6 @@ struct NotchInboxCard: View {
     let entry: InboxQueue.Entry
     var deck: InboxDeck = .shared
     var place: Place = .queue(index: 0, count: 1)
-    /// A P0 message riding under the card, as a strip.
-    var rider: InboxQueue.Entry? = nil
     var now = Date()
 
     private var drafts: IslandDrafts { .shared }
@@ -54,7 +52,6 @@ struct NotchInboxCard: View {
             head
             titleRow
             content
-            if let rider, rider.id != entry.id { NotchInboxStrip(entry: rider, now: now) }
             if let r = deck.refusal, r.id == entry.id {
                 Text(r.text).font(.system(size: 11)).foregroundStyle(NotchInk.text(NotchInk.alarm)).lineLimit(1)
                     .transition(.opacity)
@@ -122,8 +119,6 @@ struct NotchInboxCard: View {
             if let line = entry.item?.text {
                 Text(line).font(.system(size: 12)).foregroundStyle(Color.white.opacity(0.7)).lineLimit(1)
             }
-        case .message:
-            EmptyView()
         case .quiet:
             if let last = entry.quiet?.last {
                 Text(last).font(.system(size: 12)).foregroundStyle(Color.white.opacity(0.7)).lineLimit(1)
@@ -313,9 +308,6 @@ struct NotchInboxCard: View {
             ForEach(buttons.filter { $0.style == .link }, id: \.action) { b in
                 NotchInboxLink(title: Self.linkTitle(b)) { deck.perform(b.action, on: entry) }
             }
-            if let rider, rider.id != entry.id, let m = rider.message {
-                NotchInboxLink(title: "Reply to \(m.author) ↗") { deck.perform(.replyMessage, on: rider) }
-            }
         }
         .lineLimit(1)
     }
@@ -341,27 +333,5 @@ struct NotchInboxLink: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
-    }
-}
-
-/// A P0 message riding under the item: "P0 Mika · #incidents  beta.14
-/// crashes on wake  12 m".
-struct NotchInboxStrip: View {
-    let entry: InboxQueue.Entry
-    var now = Date()
-
-    var body: some View {
-        let m = entry.message
-        HStack(spacing: 8) {
-            NotchPriorityBadge(priority: .p0)
-            Text([m?.author, m?.place].compactMap { $0 }.joined(separator: " · ")).font(.system(size: 11.5, weight: .bold))
-                .foregroundStyle(NotchInk.primary)
-            Text(m?.text ?? "").font(.system(size: 11.5)).foregroundStyle(Color.white.opacity(0.7))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            NotchClockPill(InboxQueue.age(entry.since, now: now), tone: NotchClockPill.Tone.over)
-        }
-        .lineLimit(1)
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .background(Color(hex: NotchInk.alarm).opacity(0.14), in: .rect(cornerRadius: 10, style: .continuous))
     }
 }

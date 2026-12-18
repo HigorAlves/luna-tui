@@ -5,8 +5,8 @@ import LunaDesign
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     case general, buddy, writing, focus, snapping
     case mod, agents, sessions, mcp, assistant, usage
-    case island, vercel, machine, teams
-    case machineGitHub = "machine.github", machineJira = "machine.jira", machineSlack = "machine.slack"
+    case island, vercel, machine
+    case machineGitHub = "machine.github", machineJira = "machine.jira"
     case projects = "machine.projects", machineTickets = "machine.tickets", machineInbox = "machine.inbox", budgets = "machine.budgets"
     case storage = "machine.storage"
     case about, labs
@@ -15,7 +15,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 
     /// Sidebar sections, in display order. The first has no heading.
     enum Group: String, CaseIterable {
-        case app, claudeCode, integrations, machine, chat, system
+        case app, claudeCode, integrations, machine, system
 
         var title: String? {
             switch self {
@@ -23,7 +23,6 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
             case .claudeCode:   "AI Tools"
             case .integrations: "Integrations"
             case .machine:      "Harness"
-            case .chat:         "Chat"
             case .system:       "System"
             }
         }
@@ -34,7 +33,6 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
             case .claudeCode:   [.mod, .agents, .sessions, .mcp, .assistant, .usage]
             case .integrations: [.island, .vercel, .machine, .machineGitHub, .machineJira]
             case .machine:      [.projects, .machineTickets, .machineInbox, .budgets, .storage]
-            case .chat:         [.teams, .machineSlack]
             case .system:       [.about, .labs]
             }
         }
@@ -49,15 +47,14 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     /// The Labs flag that shows this pane; nil for a pane always shown.
     var flag: FeatureFlag? {
         switch self {
-        case .teams: .integrationsTeams
         case .vercel: .integrationsVercel
         case .mcp:    .sessionsPro
         default:     nil
         }
     }
 
-    /// The panes that are the Harness's: its group, GitHub, Jira and Slack. Settings → Harness itself is not one.
-    var needsHarness: Bool { Group.machine.panes.contains(self) || [.machineGitHub, .machineJira, .machineSlack].contains(self) }
+    /// The panes that are the Harness's: its group, GitHub and Jira. Settings → Harness itself is not one.
+    var needsHarness: Bool { Group.machine.panes.contains(self) || [.machineGitHub, .machineJira].contains(self) }
 
     /// Whether the sidebar lists it and a request may open it.
     func isShown(labsUnlocked: Bool, isOn: (FeatureFlag) -> Bool, machine: MachineGroupState = .hidden) -> Bool {
@@ -95,13 +92,11 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .machine:   "Harness"
         case .machineGitHub: "GitHub"
         case .machineJira: "Jira"
-        case .machineSlack: "Slack"
         case .projects: "Projects"
         case .machineTickets: "Tickets & Planner"
         case .machineInbox: "Inbox"
         case .budgets: "Budgets"
         case .storage: "Storage"
-        case .teams:     "Microsoft Teams"
         case .about:     "About"
         case .labs:      "Labs"
         }
@@ -125,13 +120,11 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .machine:   "server.rack"
         case .machineGitHub: "chevron.left.forwardslash.chevron.right"
         case .machineJira: "diamond.fill"
-        case .machineSlack: "number"
         case .projects: "folder.fill"
         case .machineTickets: "calendar"
         case .machineInbox: "tray.full.fill"
         case .budgets: "dollarsign.circle.fill"
         case .storage: "internaldrive.fill"
-        case .teams:     "person.2.fill"
         case .about:     "info"
         case .labs:      "flask.fill"
         }
@@ -158,13 +151,11 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .machine:   Color(hex: "#33333B")
         case .machineGitHub: Color(hex: Integration.github.brandColorHex)
         case .machineJira: Color(hex: Self.jiraColorHex)
-        case .machineSlack: Color(hex: Self.slackColorHex)
         case .projects:  Color(hex: "#3B82F6")
         case .machineTickets: Color(hex: "#E0803A")
         case .machineInbox: Color(hex: "#2F7FD0")
         case .budgets:   Color(hex: "#2F9E6B")
         case .storage:   Color(hex: "#5E6AD2")
-        case .teams:     Color(hex: Self.teamsColorHex)
         case .about:     Color(hex: "#6B6460")
         case .labs:      Color(hex: "#2F9E6B")
         }
@@ -175,21 +166,13 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     /// brand is kept here.
     static let jiraColorHex = "#0052CC"
 
-    /// Slack's aubergine, from thesvg.org's registry: the tile behind its mark.
-    static let slackColorHex = "#4A154B"
-
-    /// Teams' indigo, the study's tile (`TeamsSettings.dc.html`): behind its mark.
-    static let teamsColorHex = "#4B53BC"
-
     /// The mark drawn on the sidebar's tile, and its brand colour: an
     /// integration's, or Jira's.
     var brand: (glyph: String, colorHex: String)? {
         if let integration { return (integration.glyphAsset, integration.brandColorHex) }
         switch self {
         case .machineJira:  return ("Glyph-jira", Self.jiraColorHex)
-        case .machineSlack: return ("Glyph-slack", Self.slackColorHex)
         case .machineGitHub: return (Integration.github.glyphAsset, Integration.github.brandColorHex)
-        case .teams: return ("Glyph-teams", Self.teamsColorHex)
         default:     return nil
         }
     }

@@ -2,7 +2,7 @@ import Foundation
 
 /// Where a key is read. The sheet and the rows are named after it.
 enum KeyScope: String, CaseIterable, Hashable, Sendable {
-    case board, ticket, inbox, pulls, slack, watches, jira
+    case board, ticket, inbox, pulls, jira
     case tickets, backlog, economy, compliance, floor, running, digest, design, repos, log
     /// Settings → Machine → Projects, and a project's modal.
     case projects, project
@@ -19,8 +19,6 @@ enum KeyScope: String, CaseIterable, Hashable, Sendable {
         case .ticket: "Ticket"
         case .inbox: "Inbox"
         case .pulls: "Pulls"
-        case .slack: "Slack"
-        case .watches: "Watches"
         case .jira: "Jira"
         case .tickets: "Tickets"
         case .backlog: "Backlog"
@@ -63,8 +61,6 @@ enum KeyGroup: Int, CaseIterable, Hashable, Sendable {
             case .backlog: "Item"
             case .economy: "Row"
             case .compliance: "Draft"
-            case .slack: "Message"
-            case .watches: "Watch"
             case .jira: "Issue"
             case .repos: "Repository"
             case .design: "Report"

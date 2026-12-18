@@ -136,16 +136,12 @@ private struct SlotMeter: View {
 }
 
 /// What the rung reads besides the island's own state: the focus, the timer, the board and the
-/// chats' lines. The defaults are the app's; a root's view hands in what it reads from the environment.
+/// Inbox's line. The defaults are the app's; a root's view hands in what it reads from the environment.
 @MainActor
 struct RungSources {
     var focus: FocusSession = .shared
     var engine: PomodoroEngine = .shared
     var board: BoardStore = .shared
-    var slackSay: SlackSay = .shared
-    var teamsSay: TeamsSay = .shared
-    var slack: SlackInbox = .shared
-    var teams: TeamsInbox = .shared
     var inboxSay: InboxSay = .shared
 }
 
@@ -157,7 +153,6 @@ extension IslandState {
                            needsYou: needsYou(),
                            focusRunning: focusRunning,
                            quietFocus: sources.focus.holdsRequests,
-                           letThrough: letThroughLines(from: sources),
                            events: calendarEvents,
                            unseenFinished: unseenFinished,
                            fiveHour: rateLimits.first { $0.kind == "five_hour" },
@@ -167,19 +162,6 @@ extension IslandState {
                            timebox: planNow,
                            phases: runPhases(board: sources.board),
                            now: now)
-    }
-
-    /// Slack's and Teams' lines let through this focus, still open.
-    func letThroughLines(from sources: RungSources = RungSources()) -> Int {
-        let focus = sources.engine.focusID
-        let slack = sources.slackSay, teams = sources.teamsSay
-        var n = 0
-        if let s = slack.said, CompactRung.stillLetThrough(saidInFocus: slack.saidInFocus, focusID: focus,
-                                                          open: sources.slack.item(s.itemId)?.doneAt == nil) { n += 1 }
-        if let t = teams.said, CompactRung.stillLetThrough(saidInFocus: teams.saidInFocus, focusID: focus,
-                                                          open: sources.teams.item(t.itemId)?.doneAt == nil) { n += 1 }
-        if sources.inboxSay.letThrough(focusID: focus) { n += 1 }
-        return n
     }
 
     /// Each Luna-run session's phase, from its ticket's latest run, by the

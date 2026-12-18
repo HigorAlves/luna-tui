@@ -20,12 +20,6 @@ struct TicketCallsTests {
         #expect(wire.lastBody?["description"] == nil, "what isn't set isn't sent")
     }
 
-    @Test func aTicketMadeFromAChatMessageSaysWhatItStandsFor() async throws {
-        let wire = wire(201)
-        _ = try await wire.client.create(TicketDraft(id: "0f8c", title: "T", standsFor: "teams:19:abc"), key: "k2")
-        #expect(wire.lastBody?["source"] == ["kind": "notch", "ref": "teams:19:abc", "id": "0f8c"])
-    }
-
     @Test func anEditGoesToItsRouteOnItsSeq() async throws {
         let edit = try TicketEdit(["title": "T", "day": nil])
         let wire = wire()

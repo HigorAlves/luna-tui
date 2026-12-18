@@ -9,12 +9,12 @@ import Foundation
 enum SessionToolList {
     nonisolated static let reads: Set<String> = [
         "luna_search", "ticket_list", "ticket_read", "pr_list", "pr_read", "inbox_read", "jira_search", "jira_read",
-        "slack_list", "slack_read", "backlog_list", "plan_read",
+        "backlog_list", "plan_read",
     ]
     /// The ticket the machine says this session holds. The first four are the harness's own (docs/notch/HARNESS.md).
     nonisolated static let own: Set<String> = ["task_read", "task_comment", "task_status", "task_check", "task_update", "task_pr"]
     nonisolated static let proposals: Set<String> = [
-        "ticket_propose", "ticket_handoff", "jira_propose", "slack_propose", "github_propose", "ticket_start_work",
+        "ticket_propose", "ticket_handoff", "jira_propose", "github_propose", "ticket_start_work",
     ]
     nonisolated static var names: Set<String> { reads.union(own).union(proposals).union(["plan_write", "proposal_status"]) }
     /// What the machine's tickets add: the four ticket tools and `notify` are listed as they always were.
@@ -40,7 +40,7 @@ enum SessionToolList {
 
     /// In this order.
     nonisolated static var tools: [[String: Any]] { [
-        tool("luna_search", "Search what Luna holds: tickets, pull requests, Jira issues, Slack threads, the backlog." + untrusted, ["query": text("Words.")], required: ["query"]),
+        tool("luna_search", "Search what Luna holds: tickets, pull requests, Jira issues, the backlog." + untrusted, ["query": text("Words.")], required: ["query"]),
         tool("ticket_list", "List the Harness's tickets, the newest first.",
              ["project": text("A project's name or prefix."), "column": text("Intake, Triage, Plan, Build, Verify, Evidence, Ship or Done."), "query": text("Words in the title.")]),
         tool("ticket_read", "Read one ticket: its text, criteria, state, gate, runs, findings, comments; with diff, what its branch changes.",
@@ -52,8 +52,6 @@ enum SessionToolList {
         tool("inbox_read", "Read what needs the user now, as the notch lists it." + untrusted),
         tool("jira_search", "Search Jira through the Harness." + untrusted, ["query": text("A key or words."), "site": text("acme.atlassian.net, for one site.")], required: ["query"]),
         tool("jira_read", "Read one Jira issue with its comments." + untrusted, ["issue": text("acme.atlassian.net/PLAT-12, or the key where one site has it.")], required: ["issue"]),
-        tool("slack_list", "List the Slack threads that wait on the user." + untrusted),
-        tool("slack_read", "Read one Slack thread." + untrusted, ["item": text("Its id, from slack_list.")], required: ["item"]),
         tool("backlog_list", "List the Harness's backlog: candidates that are no ticket yet.", ["query": text("Words.")]),
         tool("plan_read", "Read this session's plan, as plan_write left it."),
         tool("plan_write", "Write this session's plan where the user reads it: Docs in Luna's window, and its steps over the composer. It sends nothing.",
@@ -79,7 +77,6 @@ enum SessionToolList {
              ["action": ["type": "string", "enum": ["comment", "create"]], "issue": text("comment: acme.atlassian.net/PLAT-12."), "text": text("comment: its words, in Markdown."),
               "site": text("create: acme.atlassian.net."), "project": text("create: the project's key."), "issueType": text("create: Task, Bug…"),
               "summary": text("create: the title."), "description": text("create: the text.")], required: ["action"]),
-        tool("slack_propose", "Propose a reply in a Slack thread, sent as the user. " + shown, ["item": text("Its id, from slack_list."), "text": text("The reply.")], required: ["item", "text"]),
         tool("github_propose", "Propose a comment on a pull request, a reply in one of its threads, or opening a pull request for a branch already pushed. " + shown,
              ["action": ["type": "string", "enum": ["comment", "reply", "open"]], "pr": text("comment, reply: owner/name#42."), "thread": text("reply: the thread's id, from pr_read."),
               "text": text("comment, reply: its words, in Markdown."), "repo": text("open: owner/name."), "branch": text("open: the branch, already on GitHub."),

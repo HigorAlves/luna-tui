@@ -9,8 +9,7 @@ import LunaDesign
 /// and an unasked one's only once the pointer comes; one press one answer,
 /// none in a card's first moment; a snooze leaving the queue; Inbox zero
 /// after the last answer, and its own close. Nothing here reaches
-/// `HookServer`, the board or GitHub: the queue is a review and a message
-/// handed in, and the island is a stub.
+/// `HookServer`, the board or GitHub: the queue is a review handed in, and the island is a stub.
 @MainActor
 @Suite(.serialized, .tags(.serial))
 struct InboxDeckTests {

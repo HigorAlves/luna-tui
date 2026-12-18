@@ -60,7 +60,6 @@ struct MachineConnectSnapshot {
         let was = connection.isSetUp
         defer { connection.isSetUp = was }
         try draw(BoardView(selectedTask: .constant(nil), filter: .constant(.init()), onOpenSession: { _ in }), "board", width: 1100, height: 520)
-        try draw(InboxSlackView(board: Board(), onOpen: { _ in }), "slack-tab", width: 1100, height: 420)
         connection.isSetUp = false
         try draw(MachineModeView(), "machine-mode", width: 1100, height: 420)
         try draw(MachineGroupPane(pane: .machineJira, state: .hidden).padding(24), "settings-pane", width: 556)

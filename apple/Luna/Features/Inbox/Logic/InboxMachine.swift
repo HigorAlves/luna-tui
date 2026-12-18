@@ -6,9 +6,8 @@ import Observation
 /// what the window's Inbox, the notch's, the counts and Up next draw while it
 /// is on. `MachineInboxDomain` is the source; none, and everything here is as
 /// it always was. Only what the machine reads comes from it: the tickets once
-/// it keeps the board, the pull requests once it reads GitHub, Slack once it
-/// reads Slack. What this Mac still reads itself it still derives itself, and
-/// never both. Held requests of this Mac's sessions and Teams are always local.
+/// it keeps the board and the pull requests once it reads GitHub. What this Mac still reads itself it still derives itself, and
+/// never both. Held requests of this Mac's sessions are always local.
 @MainActor
 protocol InboxMachineSource: AnyObject {
     /// Everything that waits, as the machine lists it, the marks on their way on top.
@@ -37,13 +36,12 @@ final class InboxMachine {
 
     /// What the machine reads in place of this Mac.
     struct Reads: Equatable, Sendable {
-        var tickets = false, github = false, slack = false
+        var tickets = false, github = false
 
         func has(_ kind: MachineInbox.Kind) -> Bool {
             switch kind {
             case .ticket, .budget, .jira: tickets
             case .pr: github
-            case .slack: slack
             case .ticketDraft, .complianceDraft, .base, .mcp, .unknown: true
             }
         }
@@ -51,7 +49,6 @@ final class InboxMachine {
         func has(_ notice: MachineNotice) -> Bool {
             switch notice.ref.entity {
             case "pr": github
-            case "slack": slack
             default: tickets
             }
         }
@@ -179,7 +176,7 @@ final class InboxMachine {
 // MARK: - The window's rules, pure
 
 extension InboxMachine {
-    /// The source chips of the window's Inbox, one stream narrowed to where an item comes from. Slack's and Teams' follow them.
+    /// The source chips of the window's Inbox, one stream narrowed to where an item comes from.
     enum Source: String, CaseIterable, Sendable {
         case all, tickets, pulls, setup
 
@@ -266,7 +263,7 @@ extension InboxMachine {
                 switch item.kind {
                 case .ticket: .tickets
                 case .pr: .pulls
-                case .budget, .jira, .ticketDraft, .complianceDraft, .base, .mcp, .slack, .unknown: .setup
+                case .budget, .jira, .ticketDraft, .complianceDraft, .base, .mcp, .unknown: .setup
                 }
             }
         }
@@ -281,9 +278,9 @@ extension InboxMachine {
         var priority: Int { item?.priority.flatMap(InboxSay.priority)?.rank ?? 9 }
     }
 
-    /// Held requests and the machine's items but its Slack threads, which Slack's chip holds.
+    /// Held requests and the machine's items.
     nonisolated static func rows(asks: [Inbox.Item], items: [MachineInbox.Item]) -> [Row] {
-        asks.map(Row.local) + items.filter { $0.kind != .slack }.map(Row.machine)
+        asks.map(Row.local) + items.map(Row.machine)
     }
 
     /// The stream for a chip: what asks you first, late and pressing on top (overdue, then P0 to P3, then oldest), then what waits.
@@ -302,18 +299,18 @@ extension InboxMachine {
         }
     }
 
-    /// The chips: All with the one count (the sum of the others), the machine's sources, then Slack's and Teams'.
-    nonisolated static func chips(_ rows: [Row], more: [Inbox.Tab]) -> [Inbox.Tab] {
+    /// The chips: All with the one count (the sum of the others), then the machine's sources.
+    nonisolated static func chips(_ rows: [Row]) -> [Inbox.Tab] {
         let sources = Source.allCases.filter { $0 != .all }.map { source in
             Inbox.Tab(id: source.rawValue, label: source.label, symbol: source.symbol, count: rows.filter { $0.source == source }.count)
         }
-        let all = sources.reduce(0) { $0 + $1.count } + more.reduce(0) { $0 + $1.count }
-        return [Inbox.Tab(id: Source.all.rawValue, label: Source.all.label, count: all)] + sources.filter { $0.count > 0 || $0.id == Source.tickets.rawValue } + more
+        let all = sources.reduce(0) { $0 + $1.count }
+        return [Inbox.Tab(id: Source.all.rawValue, label: Source.all.label, count: all)] + sources.filter { $0.count > 0 || $0.id == Source.tickets.rawValue }
     }
 
-    /// The chip shown for a kept one: a source Slack or Teams no longer offers, or an old tab's name, is All.
-    nonisolated static func chip(_ kept: String, more: [Inbox.Tab]) -> String {
-        Source(rawValue: kept) != nil || more.contains { $0.id == kept } ? kept : Source.all.rawValue
+    /// The chip shown for a kept one: an old tab's name is All.
+    nonisolated static func chip(_ kept: String) -> String {
+        Source(rawValue: kept) != nil ? kept : Source.all.rawValue
     }
 
     /// The tab `by` away, round the end.
@@ -335,8 +332,6 @@ extension InboxMachine {
         case .review: "Review"
         case .failed: "Failed"
         case .stale: "Stale"
-        case .reply: "Reply"
-        case .decide: "Decide"
         case .pr: "PR"
         case .machine: "Harness"
         case .unknown: "Waits"
@@ -353,7 +348,6 @@ extension InboxMachine {
             default: "questionmark.circle"
             }
         case .pr: "arrow.triangle.pull"
-        case .slack: "bubble.left"
         case .ticketDraft, .complianceDraft: "doc.text"
         case .base: "shippingbox.circle"
         case .budget: "dollarsign.circle"
@@ -367,7 +361,6 @@ extension InboxMachine {
     enum Place: Equatable, Sendable {
         case ticket(UUID)
         case pull(URL)
-        case slack(String)
         case machine(MachineView)
         case machineSettings
         case nowhere
@@ -376,7 +369,6 @@ extension InboxMachine {
     nonisolated static func place(_ item: MachineInbox.Item) -> Place {
         switch item.kind {
         case .pr: return pullURL(item.key).map(Place.pull) ?? .nowhere
-        case .slack: return .slack(String(item.key.dropFirst("slack:".count)))
         case .ticketDraft: return .machine(.tickets)
         case .complianceDraft: return .machine(.compliance)
         case .base: return .machine(.repos)
@@ -531,9 +523,6 @@ extension InboxMachine {
                 }
                 out.status = item.why + (waited.map { " · \($0)" } ?? "")
                 out.consequences = [.init(verb: "Open in Git", text: "Opens the pull request in Git, where its threads, checks and the merge are acted on.")] + snoozeDone
-            case .slack:
-                out.eyebrow = "Slack"
-                out.status = item.why
             case .ticketDraft, .complianceDraft:
                 out.eyebrow = "Draft waiting"
                 out.status = "Nothing leaves before you approve" + (waited.map { " · \($0)" } ?? "")

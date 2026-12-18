@@ -11,7 +11,6 @@ import LunaMachine
 enum MachineCredentials {
     static let github = CredentialDesk(.github, client: client)
     static let jira = CredentialDesk(.jira, client: client)
-    static let slack = CredentialDesk(.slack, client: client)
 
     /// The connection's own client, so its address and token are the ones set. The test host's reaches nothing.
     private static func client() -> MachineClient {
@@ -37,7 +36,6 @@ enum MachineCredentialWords {
         guard let identity else { return nil }
         switch kind {
         case .github: return identity.login
-        case .slack: return identity.teamName ?? identity.teamId
         case .jira: return identity.site ?? identity.displayName
         case .unknown: return nil
         }
@@ -47,7 +45,6 @@ enum MachineCredentialWords {
     nonisolated static func account(_ identity: MachineCredential.Identity?, kind: MachineCredential.Kind) -> String? {
         switch kind {
         case .github: identity?.login
-        case .slack: identity?.userName ?? identity?.userId
         case .jira: identity?.displayName ?? identity?.accountId
         case .unknown: nil
         }
@@ -55,7 +52,7 @@ enum MachineCredentialWords {
 
     nonisolated static func title(_ c: MachineCredential) -> String { name(c.identity, kind: c.kind) ?? "Not tested yet" }
 
-    /// "As me · •••• 9f2a · kept by the Harness · slack.com".
+    /// "As me · •••• 9f2a · kept by the Harness · acme.atlassian.net".
     nonisolated static func detail(_ c: MachineCredential) -> String {
         let account = account(c.identity, kind: c.kind)
         return [account.flatMap { $0 == title(c) ? nil : "As \($0)" },
@@ -112,18 +109,15 @@ enum MachineCredentialWords {
                      Field(id: "token", label: "API token", hint: "ATATT… from id.atlassian.com"),
                      Field(id: "expiresAt", label: "Token expires", hint: "2027-01-31 (optional, Jira never says)", isSecret: false, isOptional: true),
                      Field(id: "cloudId", label: "Cloud ID", hint: "Only for a scoped token (optional)", isSecret: false, isOptional: true)]
-        case .slack: [Field(id: "userToken", label: "Your token", hint: "xoxp-…"),
-                      Field(id: "appToken", label: "App token", hint: "xapp-… (optional, live updates)", isOptional: true)]
         case .unknown: []
         }
     }
 
-    /// The kind's one thing: a workspace, a site, an account.
+    /// The kind's one thing: a site, an account.
     nonisolated static func thing(_ kind: MachineCredential.Kind) -> String {
         switch kind {
         case .github: "account"
         case .jira: "site"
-        case .slack: "workspace"
         case .unknown: "credential"
         }
     }
@@ -132,7 +126,6 @@ enum MachineCredentialWords {
         switch kind {
         case .github: "GitHub"
         case .jira: "Jira"
-        case .slack: "Slack"
         case .unknown: "its service"
         }
     }

@@ -25,7 +25,7 @@ struct TaskScreenTests {
         #expect(mark(.agent, "Apple Intelligence", nil) == .harness(.apple) && mark(.agent, "OpenCode", nil) == .harness(.opencode))
         #expect(mark(.system, "Luna", nil) == .luna && mark(.system, "Luna machine", nil) == .luna && mark(.system, "", nil) == .luna)
         #expect(mark(.agent, "Luna", nil) == .luna, "Luna is Luna whatever kind the machine gave it")
-        #expect(mark(.system, "Jira", nil) == .integration(.machineJira) && mark(.system, "Slack", nil) == .integration(.machineSlack) && mark(.system, "GitHub", nil) == .integration(.machineGitHub))
+        #expect(mark(.system, "Jira", nil) == .integration(.machineJira) && mark(.system, "GitHub", nil) == .integration(.machineGitHub))
         #expect(mark(.person, "you", nil) == .person && mark(.person, "Claude Code", nil) == .person, "a person is their initials, whatever their name")
         #expect(mark(.agent, "A session", nil) == .agent && mark(.agent, "", "gemini:pro") == .agent, "an agent nobody knows is the neutral glyph")
         #expect(TaskAvatar.initials("Higor Alves") == "HA" && TaskAvatar.initials("") == "Y")

@@ -55,7 +55,7 @@ private func fixture(_ name: String) throws -> String {
     @Test func readsActivityAndLeavesEverythingElseAsOtherWithoutStopping() {
         let activity = StreamMessage.read(ServerSentEvent(event: "github.activity", data: #"{"type":"github.activity","activity":[{"kind":"checks_failed","repo":"o/a","number":1,"title":"t","url":"u","at":"2026-11-27T10:00:00Z"}]}"#))
         #expect(activity == .githubActivity([PrActivity(kind: .checksFailed, repo: "o/a", number: 1, title: "t", url: "u", at: "2026-11-27T10:00:00Z")]))
-        #expect(StreamMessage.read(ServerSentEvent(event: "slack.items", data: "{}")) == .other("slack.items"))
+        #expect(StreamMessage.read(ServerSentEvent(event: "murals.items", data: "{}")) == .other("murals.items"))
         #expect(StreamMessage.read(ServerSentEvent(event: "github.prs", data: "not json")) == .unreadable(event: "github.prs", id: nil, seq: nil))
         #expect(StreamMessage.read(ServerSentEvent(event: "ready", data: "{}")) == .ready)
         #expect(StreamMessage.read(ServerSentEvent(event: "ping", data: "{}")) == .ping)

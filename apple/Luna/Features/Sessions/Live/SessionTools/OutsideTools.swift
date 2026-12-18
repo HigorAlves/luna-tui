@@ -13,7 +13,7 @@ final class OutsideTools {
     static let shared = OutsideTools()
 
     nonisolated static var names: Set<String> {
-        SessionToolList.reads.subtracting(["plan_read"]).union(["ticket_propose", "jira_propose", "slack_propose", "github_propose", "proposal_status"])
+        SessionToolList.reads.subtracting(["plan_read"]).union(["ticket_propose", "jira_propose", "github_propose", "proposal_status"])
     }
     nonisolated static var tools: [[String: Any]] { SessionToolList.tools.filter { names.contains($0["name"] as? String ?? "") } }
     nonisolated static let sessionsAtMost = 64

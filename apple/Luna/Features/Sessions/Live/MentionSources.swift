@@ -3,9 +3,8 @@ import LunaMachine
 
 /// What `@` can name in a session's composer, read from what Luna already
 /// holds: the board's tickets, the GitHub poll's pull requests, your Jira
-/// issues, Slack's and Teams' open threads. Each source only behind its own
-/// gate (`BoardStore.shown`, the poll's snapshot, `JiraStore.canRead`,
-/// `SlackInbox.isSetUp`, `TeamsInbox.isSetUp`): off, it is neither offered
+/// issues. Each source only behind its own
+/// gate (`BoardStore.shown`, the poll's snapshot, `JiraStore.canRead`): off, it is neither offered
 /// nor read. Nothing is fetched for the list; on send a Jira issue is read
 /// whole (its comments too), the rest is written from memory
 /// (`SessionMentions`) and goes as the message's context, never stored.
@@ -13,7 +12,7 @@ import LunaMachine
 enum MentionSources {
     /// The rows, read on the keystroke: the session's own ticket first, then
     /// its project's, then the rest of the open board; pull requests; Jira;
-    /// Slack; Teams. `query` adds a Jira key typed but not among yours.
+    /// `query` adds a Jira key typed but not among yours.
     static func candidates(query: String, folder: URL?, session: UUID?, stores: MentionStores = MentionStores()) -> [MentionCandidate] {
         var rows: [MentionCandidate] = []
         let board = stores.board.board
@@ -36,16 +35,6 @@ enum MentionSources {
             if JiraKey.isValid(typed), !issues.contains(where: { $0.key == typed }), board.tasks.allSatisfy({ board.displayId(of: $0) != typed }) {
                 rows.append(MentionCandidate(token: typed, title: "Read from Jira when sent", detail: "Jira", symbol: "ticket", ref: .jira(typed)))
             }
-        }
-        let slack = stores.slack
-        if slack.isSetUp {
-            rows += slack.items.values.filter { $0.doneAt == nil && !$0.text.isEmpty }
-                .sorted { $0.arrivedAt > $1.arrivedAt }.map(SessionMentions.candidate(slack:))
-        }
-        let teams = stores.teams
-        if teams.isSetUp {
-            rows += teams.items.values.filter { $0.doneAt == nil && !$0.text.isEmpty }
-                .sorted { $0.arrivedAt > $1.arrivedAt }.map(SessionMentions.candidate(teams:))
         }
         return SessionMentions.unique(rows)
     }
@@ -101,8 +90,6 @@ enum MentionSources {
     nonisolated static func mark(_ ref: MentionRef, task: BoardTask?, ticket: MachineTicket?) -> String? {
         switch ref {
         case .jira: "Jira"
-        case .slack: "Slack"
-        case .teams: "Teams"
         case .pull: "GitHub"
         case .session: "another session"
         case .task:
@@ -131,27 +118,19 @@ enum MentionSources {
         case .jira(let key):
             guard stores.jira.canRead else { return nil }
             return readCards[ref] ?? stores.jira.issue(key).map(MentionCardModel.jira)
-        case .slack(let id):
-            guard stores.slack.isSetUp, let item = stores.slack.item(id) else { return nil }
-            return MentionCardModel.slack(item)
-        case .teams(let id):
-            guard stores.teams.isSetUp, let item = stores.teams.item(id), item.hydrated else { return nil }
-            return MentionCardModel.teams(item)
         case .session(let id):
             return stores.sessions.sessions.first { $0.id == id }.map(MentionCardModel.session)
         }
     }
 
     /// A card clicked: where the thing lives in the window (the ticket on the
-    /// board, the pull request in Git, the issue in Jira, the thread's Inbox tab).
+    /// board, the pull request in Git, the issue in Jira).
     static func open(_ ref: MentionRef, stores: MentionStores = MentionStores()) {
         let nav = stores.navigator
         switch ref {
         case .task(let id): nav.show(task: id)
         case .pull(let id): if let url = SessionMentions.pullURL(id) { nav.open(pullRequest: url) }
         case .jira(let key): nav.showJira(issue: key)
-        case .slack: nav.showInbox(tab: InboxSlack.tabId)
-        case .teams: nav.showInbox(tab: InboxTeams.tabId)
         case .session(let id): nav.show(session: id.uuidString)
         }
     }
@@ -192,12 +171,6 @@ enum MentionSources {
             let store = stores.jira
             guard store.canRead, !HookServer.isTestHost else { return nil }
             return await machineBody(key, ref: ref, store: store, tokens: tokens)
-        case .slack(let id):
-            guard stores.slack.isSetUp, let item = stores.slack.item(id) else { return nil }
-            return SessionMentions.context(slack: item)
-        case .teams(let id):
-            guard stores.teams.isSetUp, let item = stores.teams.item(id), item.hydrated else { return nil }
-            return SessionMentions.context(teams: item)
         case .session(let id):
             // Written from what the window holds of it now; nothing is read from disk.
             return stores.sessions.sessions.first { $0.id == id }.map { SessionMentions.context(session: $0) }
@@ -213,8 +186,6 @@ struct MentionStores {
     var island: IslandState = .shared
     var jira: JiraStore = .shared
     var jiraWindow: JiraWindow = .shared
-    var slack: SlackInbox = .shared
-    var teams: TeamsInbox = .shared
     var flags: FeatureFlags = .shared
     var sessions: AgentSessionStore = .shared
     var githubMentions: GitHubMentions = .shared

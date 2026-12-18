@@ -8,7 +8,7 @@ import SwiftUI
 struct MachineConnectCard: View {
     enum Layout { case centered, row }
 
-    /// What the screen is, as a subject: "The board", "Pull requests", "Slack", "Jira", "The Harness's views".
+    /// What the screen is, as a subject: "The board", "Pull requests", "Jira", "The Harness's views".
     var subject: String
     /// A plural subject takes "are".
     var plural = false

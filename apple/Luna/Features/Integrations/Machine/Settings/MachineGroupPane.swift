@@ -37,7 +37,6 @@ struct MachineGroupPane: View {
         switch pane {
         case .machineGitHub: MachineGitHubPane(flash: flash)
         case .machineJira: MachineJiraPane()
-        case .machineSlack: MachineSlackPane(flash: flash)
         case .projects: ProjectsPane(desk: MachinePanes.projects, budgets: MachinePanes.budgets, off: state.off)
         case .machineTickets: MachineTicketsPane(desk: MachinePanes.planner)
         case .machineInbox: MachineInboxPane()

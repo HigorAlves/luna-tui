@@ -101,7 +101,7 @@ struct HarnessUnavailableTests {
 
     @Test func aNameKeepsItsCapitalMidSentence() {
         let off = facts(setUp: false, .off)
-        #expect(H.page(.notSetUp, subject: .init(name: "Slack"), facts: off).title == "Connect a Harness to use Slack")
+        #expect(H.page(.notSetUp, subject: .init(name: "Jira"), facts: off).title == "Connect a Harness to use Jira")
         #expect(H.page(.notSetUp, subject: .init(name: "Today"), facts: off).title == "Connect a Harness to use Today")
         #expect(H.page(.notSetUp, subject: .init(name: "Harness mode"), facts: off).title == "Connect a Harness to use Harness mode")
         #expect(H.page(.notSetUp, subject: .init(name: "The Inbox"), facts: off).title == "Connect a Harness to use the Inbox")

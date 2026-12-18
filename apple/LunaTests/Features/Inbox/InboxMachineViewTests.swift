@@ -44,7 +44,7 @@ struct InboxMachineViewTests {
         let rig = MachineBoardRig(tickets: [Self.gate(own, 14, "Resume sessions", state: "awaiting_approval", gate: "g1", reason: reason),
                                             Self.gate(Self.ship, 26, "Cut 1.2", state: "awaiting_ship", gate: "g2", confirm: "This merges the pull request.")])
         try await rig.live()
-        let inbox = InboxMachine(reads: { .init(tickets: true, github: true, slack: true) })
+        let inbox = InboxMachine(reads: { .init(tickets: true, github: true) })
         let source = FakeInboxSource(items ?? [InboxJSON.item(InboxJSON.taskKey, actions: [TicketJSON.action("approve", reason)]),
                                                InboxJSON.item("task:" + Self.ship, task: Self.ship, title: "Cut 1.2", why: "choose ship", since: "2026-12-01T10:01:00.000Z", gate: "g2",
                                                               actions: [TicketJSON.action("approve", confirm: "This merges the pull request.")]), InboxJSON.pr])
