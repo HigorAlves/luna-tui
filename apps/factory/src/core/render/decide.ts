@@ -208,6 +208,8 @@ export function renderPlan(plan: PlanContext): string {
 
 const bullets = (title: string, items: string[] | undefined): string[] => (items?.length ? [`${title}:\n${items.map((i) => `- ${i}`).join("\n")}`] : []);
 
+const RED_TOUCHPOINTS = 12;
+
 /** A check context as text: a red's slice and failing output, or a change's scope facts. */
 export function renderCheck(check: CheckContext, pack?: string): string {
   if (check.kind === "red") {
@@ -216,8 +218,11 @@ export function renderCheck(check: CheckContext, pack?: string): string {
         ? [`Scenario ${check.scenario.id}: ${check.scenario.given && check.scenario.when && check.scenario.then ? `given ${check.scenario.given}, when ${check.scenario.when}, then ${check.scenario.then}` : (check.scenario.approach ?? check.scenario.title)}`, `The tagged test exists in the diff: ${check.exists ? "yes" : "no"}`]
         : []),
       ...(check.slice ? [`Slice ${check.slice.id}: ${check.slice.title}`, ...bullets("Acceptance", check.slice.acceptance)] : []),
+      ...(check.language || check.runner ? [`Language: ${check.language ?? "?"}; runner: ${check.runner ?? "?"}`] : []),
+      ...(check.touchpoints?.length ? [`The plan's touchpoints: ${check.touchpoints.slice(0, RED_TOUCHPOINTS).join(", ")}${check.touchpoints.length > RED_TOUCHPOINTS ? `, and ${check.touchpoints.length - RED_TOUCHPOINTS} more` : ""}`] : []),
+      ...(check.failingLine ? [`Failing line: ${check.failingLine}`] : []),
       ...(check.test ? [`The test, as the machine read it from the worktree:\n${check.test}`] : []),
-      `Failing output (the report of the agent that ran the test):\n${check.output ?? "(none)"}`,
+      `Failing output ${check.outputSource === "machine" ? "(the test runner's own lines)" : "(the report of the agent that ran the test)"}:\n${check.output ?? "(none)"}`,
     ].join("\n");
   }
   if (check.kind === "escalation") {

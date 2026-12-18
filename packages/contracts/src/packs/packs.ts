@@ -720,11 +720,16 @@ const RED_CHECK_QUESTIONS: QuestionSet = {
       "- In a compiled language (Rust, Go, Java), the test build fails on code that the change has not written yet (a function, an argument, a field). This is a yes for every test in that build.",
       "- The change removes a thing, and the test fails because the thing is still there (a guard still finds references, an old route still answers).",
       "- The test checks for a file that the change creates.",
+      "- A setup step fails, and that step calls or reads what the change adds.",
+      "- An assertion compares an actual value (today's behaviour) with the expected value (the planned behaviour).",
+      "- The test names an attribute, a function or a field that the plan adds.",
       "Answer no in each of these cases:",
       "- The test has a syntax error or a spelling error.",
       "- A test helper or a dependency does not load.",
       "- The test uses a wrong path to a thing that exists.",
       "- A fixture is broken.",
+      "- A setup step fails on code that exists and that the plan does not change.",
+      "- The runner's own line contradicts the report's commentary: trust the runner's line.",
     ].join("\n"),
   },
   not_tautological: {
@@ -734,6 +739,18 @@ const RED_CHECK_QUESTIONS: QuestionSet = {
       "Answer yes when the test would fail if the behaviour were absent. A scenario that something stays unchanged is a yes when the test acts on something else and checks that the thing did not change.",
       "Answer no when the assertions would hold with the behaviour absent. For example, the test checks only a status code, a type or a count, but the scenario names which rows, keys or values.",
     ].join("\n"),
+  },
+  // Not read by the application yet: its bar is the lowest the registry allows, so it changes no verdict.
+  fails_at: {
+    type: "choice",
+    instructions: "Where does the test stop? Read the runner's own lines and the test's source.",
+    criteria: {
+      before_body: "The test stops before its body runs: an import, a collection or a syntax error",
+      setup_needs_change: "A setup step fails because it needs what the change adds",
+      setup_broken: "A setup step fails on code that exists and that the plan does not change",
+      outcome_assertion: "The scenario's own assertion fails on the outcome",
+      unclear: "The lines do not show where the test stops",
+    },
   },
 };
 
@@ -2115,7 +2132,7 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
   coverage_check: { ...planDecision("coverage_check", COVERAGE_QUESTIONS) },
   plan_check: { ...planDecision("plan_check", PLAN_CHECK_QUESTIONS) },
   // The Build stage's decisions: each reads a check context, one call, no worktree.
-  red_check: { ...planDecision("red_check", RED_CHECK_QUESTIONS) },
+  red_check: { ...planDecision("red_check", RED_CHECK_QUESTIONS), policy: { ...samePolicy(RED_CHECK_QUESTIONS, { proceed: 0.7, flag: 0.5 }), fails_at: { proceed: 0.01, flag: 0.01 } } },
   scope_check: { ...planDecision("scope_check", SCOPE_CHECK_QUESTIONS) },
   escalation_reason: { ...planDecision("escalation_reason", ESCALATION_REASON_QUESTIONS) },
   gate_resolve: { ...planDecision("gate_resolve", GATE_RESOLVE_QUESTIONS) },

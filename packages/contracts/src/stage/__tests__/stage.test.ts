@@ -478,6 +478,9 @@ describe("TriageRecord and EvidencePack", () => {
     expect(CheckContext.safeParse({ kind: "frames", frames: { texts: Array.from({ length: 41 }, () => "x") } }).success).toBe(false);
     expect(CheckContext.safeParse({ kind: "frames", frames: { texts: ["x".repeat(1001)] } }).success).toBe(false);
     expect(CheckContext.safeParse({ kind: "red" }).success).toBe(true);
+    // A red's new facts are optional, so an older context still parses.
+    expect(CheckContext.safeParse({ kind: "red", language: "python", runner: "pytest", failingLine: 12, touchpoints: ["acme/cart.py"], outputSource: "machine" }).success).toBe(true);
+    expect(CheckContext.safeParse({ kind: "red", outputSource: "agent" }).success).toBe(false);
     expect(CheckContext.safeParse({ kind: "loop", loop: { digest: "turns=30", pack: "implementing", calls: 30 } }).success).toBe(true);
     expect(CheckContext.safeParse({ kind: "loop", loop: { digest: "x".repeat(6001), pack: "implementing", calls: 30 } }).success).toBe(false);
   });

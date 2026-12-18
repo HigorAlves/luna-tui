@@ -127,7 +127,7 @@ describe("the plan stage's decision packs", () => {
   });
 
   it("red_check asks whether the red is for the right reason and the test asserts the behaviour; scope_check asks the two yes/no questions the facts cannot answer", () => {
-    expect(Object.keys(PACKS.red_check.questions)).toEqual(["right_reason", "not_tautological"]);
+    expect(Object.keys(PACKS.red_check.questions)).toEqual(["right_reason", "not_tautological", "fails_at"]);
     // A test written first fails because what it tests is not there: that is the behaviour missing, not a broken import.
     expect(PACKS.red_check.questions.right_reason).toMatchObject({ type: "yesno", instructions: expect.stringContaining("does not exist yet") });
     expect(Object.keys(PACKS.scope_check.questions)).toEqual(["planned_or_declared", "unrelated_refactors"]);
@@ -135,6 +135,20 @@ describe("the plan stage's decision packs", () => {
     for (const pack of [PACKS.red_check, PACKS.scope_check]) {
       expect(Object.keys(pack.policy).sort()).toEqual(Object.keys(pack.questions).sort());
     }
+  });
+
+  it("red_check right_reason names the setup, plain value and planned name shapes, and fails_at records where the test stops without changing a verdict", () => {
+    const right = PACKS.red_check.questions.right_reason!;
+    expect(right.type === "yesno" && right.instructions).toEqual(expect.stringContaining("A setup step fails, and that step calls or reads what the change adds."));
+    expect(right.type === "yesno" && right.instructions).toEqual(expect.stringContaining("An assertion compares an actual value (today's behaviour) with the expected value (the planned behaviour)."));
+    expect(right.type === "yesno" && right.instructions).toEqual(expect.stringContaining("The test names an attribute, a function or a field that the plan adds."));
+    expect(right.type === "yesno" && right.instructions).toEqual(expect.stringContaining("A setup step fails on code that exists and that the plan does not change."));
+    expect(right.type === "yesno" && right.instructions).toEqual(expect.stringContaining("trust the runner's line"));
+    const at = PACKS.red_check.questions.fails_at!;
+    expect(at.type === "choice" && Object.keys(at.criteria)).toEqual(["before_body", "setup_needs_change", "setup_broken", "outcome_assertion", "unclear"]);
+    // A low-confidence fails_at must not flag or ask: the application does not read it yet.
+    const answer = { right_reason: { value: true, p: 0.99 }, not_tautological: { value: true, p: 0.99 }, fails_at: { choice: "unclear", confidence: 0.05 } };
+    expect(applyPolicy(PACKS.red_check, answer).overall).toBe("proceed");
   });
 
   it("finding_classify asks one severity choice (blocker, should_fix, nit) and e2e_failure_cause one cause choice (product_bug, test_bug, env_flake), both decisions on the check context", () => {
