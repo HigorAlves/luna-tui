@@ -111,8 +111,8 @@ const TICKET_TOOLS = {
 // Luna, there are none. A proposal sends nothing: the user reads it as a card
 // in Luna and only their click sends.
 const SESSION_TOOLS = [
-  'luna_search', 'ticket_list', 'ticket_read', 'pr_list', 'pr_read', 'inbox_read', 'jira_search', 'jira_read', 'slack_list', 'slack_read',
-  'backlog_list', 'ticket_propose', 'jira_propose', 'slack_propose', 'github_propose', 'proposal_status',
+  'luna_search', 'ticket_list', 'ticket_read', 'pr_list', 'pr_read', 'inbox_read', 'jira_search', 'jira_read',
+  'backlog_list', 'ticket_propose', 'jira_propose', 'github_propose', 'proposal_status',
 ]
 // The start waits for Luna this long at most: a Luna that is there answers in milliseconds.
 const GREET_TIMEOUT_MS = 1_000
